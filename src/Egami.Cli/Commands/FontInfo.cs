@@ -30,24 +30,29 @@ internal static class FontInfo
         Option<bool> recursive = new("--recursive", "-r") { Description = "Take every font in folders given as inputs, at any depth." };
         Option<int> jobs = new("--jobs", "-j") { Description = "How many files to read at once; 0 (the default) for one per processor.", HelpName = "count" };
         Option<bool> failFast = new("--fail-fast") { Description = "Stop at the first file that fails." };
-        Command command = new("info", "Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered.");
+        Option<bool> tex = FontCommands.TexOption();
+        Command command = new("info", "Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered. "
+            + "Also Type 1 fonts and TeX's TFM, VF, PK, GF, encoding and map files, and with --tex what an installed TeX has for a font name.");
         command.Arguments.Add(inputs);
         command.Options.Add(json);
         command.Options.Add(recursive);
         command.Options.Add(jobs);
         command.Options.Add(failFast);
+        command.Options.Add(tex);
         command.SetAction(result =>
         {
-            List<InputFile> files = FontCommands.Expand(session, result.GetValue(inputs), result.GetValue(recursive));
+            TexFonts fonts = new(session);
+            bool byName = result.GetValue(tex);
+            List<InputFile> files = byName ? fonts.Find(result.GetValue(inputs)) : FontCommands.Expand(session, result.GetValue(inputs), result.GetValue(recursive));
             if (result.GetValue(jobs) < 0)
             {
                 throw new UsageException("--jobs must be 0 or more.");
             }
 
-            Report?[] reports = new Report?[files.Count];
+            object?[] reports = new object?[files.Count];
             int code = Batch.Run(session, files, new BatchOptions(result.GetValue(jobs), result.GetValue(failFast), false), InputSource.Each(input =>
             {
-                reports[input.File.Index] = Read(session, input);
+                reports[input.File.Index] = byName ? Installed(fonts, input, session) : Read(session, input);
                 return [];
             }));
             if (result.GetValue(json))
@@ -56,11 +61,15 @@ internal static class FontInfo
                 {
                     writer.WriteStartObject();
                     writer.WriteStartArray("files");
-                    foreach (Report? report in reports)
+                    foreach (object? report in reports)
                     {
-                        if (report is not null)
+                        if (report is Report font)
                         {
-                            WriteJson(writer, report);
+                            WriteJson(writer, font);
+                        }
+                        else if (report is TexReport other)
+                        {
+                            TexFontInfo.WriteJson(writer, other);
                         }
                     }
 
@@ -70,11 +79,15 @@ internal static class FontInfo
             }
             else
             {
-                foreach (Report? report in reports)
+                foreach (object? report in reports)
                 {
-                    if (report is not null)
+                    if (report is Report font)
                     {
-                        WriteText(session.Console.Text, report);
+                        WriteText(session.Console.Text, font);
+                    }
+                    else if (report is TexReport other)
+                    {
+                        TexFontInfo.WriteText(session.Console.Text, other);
                     }
                 }
             }
@@ -106,13 +119,27 @@ internal static class FontInfo
         return [.. codes.Where(c => face.TryGetGlyph(c, out ushort glyph) && glyph != 0)];
     }
 
-    private static Report Read(CliSession session, InputSource input)
+    // The metrics of a font of the installed TeX, with what the installation has to draw it.
+    private static TexReport Installed(TexFonts fonts, InputSource input, CliSession session)
+    {
+        Fonts.TeX.TexFont font = fonts.Load(input, installed: true);
+        TexReport report = TexFontInfo.Read(input.File.Display, "tfm", input.Bytes(session), new FontLoadOptions { Context = session.Context });
+        report.Facts.InsertRange(0, TexFontInfo.Installed(font));
+        return report;
+    }
+
+    private static object Read(CliSession session, InputSource input)
     {
         ReadOnlyMemory<byte> data = input.Bytes(session);
+        if (TexFontInfo.KindOf(input.File.Path, data.Span) is { } kind)
+        {
+            return TexFontInfo.Read(input.File.Display, kind, data, new FontLoadOptions { Context = session.Context });
+        }
+
         FontProbe probe = FontLoader.Probe(data.Span);
         if (probe.Kind == FontFileKind.Unknown)
         {
-            throw new UnsupportedFormatException($"{input.File.Display} is not a TrueType, OpenType, collection, WOFF, WOFF2 or CFF font.");
+            throw new UnsupportedFormatException($"{input.File.Display} is not a TrueType, OpenType, collection, WOFF, WOFF2, CFF, Type 1 or TeX font.");
         }
 
         FontLoadOptions options = new() { Context = session.Context };

@@ -59,8 +59,14 @@ internal static class FontCommands
     /// <summary>The inputs argument of the font commands.</summary>
     internal static Argument<string[]> Inputs() => new("inputs")
     {
-        Description = "Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.",
+        Description = "Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex.",
         Arity = ArgumentArity.OneOrMore,
+    };
+
+    /// <summary>The --tex option of the commands that take TeX font names.</summary>
+    internal static Option<bool> TexOption() => new("--tex")
+    {
+        Description = "The inputs are names of fonts of the installed TeX Live or MiKTeX, such as cmr10 or ptmr8t, not files.",
     };
 
     /// <summary>The inputs, expanded with folders taking font files.</summary>
@@ -79,11 +85,13 @@ internal static class FontCommands
         Option<string?> metadata = new("--metadata") { Description = "An XML file to store as the WOFF or WOFF2 extended metadata block, replacing the source's.", HelpName = "file" };
         Option<bool> loadable = new("--loadable") { Description = "Make the font loadable by Windows and other loaders: add a Windows Unicode character map, Windows names, OS/2 and post tables where the font lacks them (Macintosh fonts often do), and write TTF, WOFF or WOFF2 (TTF by default). Reads Macintosh .dfont files and suitcases too." };
         Option<int> loadableFace = new("--face") { Description = "With --loadable, which font of a collection or a .dfont file or suitcase to write, from 0; needed when the input has more than one.", HelpName = "index", DefaultValueFactory = _ => -1 };
+        Option<bool> tex = TexOption();
         BatchFlags batch = new();
         Command command = new(
             "convert",
             "Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. "
-            + "Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs.");
+            + "Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs. "
+            + "Type 1 fonts (PFB, PFA) and TeX fonts (a TFM file, or a name with --tex) become OpenType, WOFF2 or WOFF fonts.");
         command.Arguments.Add(inputs);
         command.Options.Add(output);
         command.Options.Add(format);
@@ -91,10 +99,13 @@ internal static class FontCommands
         command.Options.Add(metadata);
         command.Options.Add(loadable);
         command.Options.Add(loadableFace);
+        command.Options.Add(tex);
         batch.AddTo(command);
         command.SetAction(result =>
         {
-            List<InputFile> files = Expand(session, result.GetValue(inputs), result.GetValue(batch.Recursive));
+            TexFonts fonts = new(session);
+            bool byName = result.GetValue(tex);
+            List<InputFile> files = byName ? fonts.Find(result.GetValue(inputs)) : Expand(session, result.GetValue(inputs), result.GetValue(batch.Recursive));
             BatchOptions options = batch.Options(session, result);
             OutputTemplate? template = Template(session, result.GetValue(output), files.Count);
             FontFileFormat? requested = ParseFormat(result.GetValue(format));
@@ -110,6 +121,18 @@ internal static class FontCommands
             return Batch.Run(session, files, options with { Jobs = template?.IsStdout == true ? 1 : options.Jobs }, InputSource.Each(input =>
             {
                 ReadOnlyMemory<byte> data = input.Bytes(session);
+                bool metrics = byName || TexFontInfo.KindOf(input.File.Path, data.Span) == "tfm";
+                if (metrics || FontLoader.Probe(data.Span).Kind == FontFileKind.Type1)
+                {
+                    // Their own format is no output: nothing is written in place.
+                    if (template is null)
+                    {
+                        throw new UsageException($"{input.File.Display} cannot be converted in place; give -o.");
+                    }
+
+                    return Make(session, template, input, data, metrics ? fonts.Load(input, byName) : null, requested, transform, metadataText);
+                }
+
                 FontProbe probe = Probe(input, data.Span, allowResourceFork: makeLoadable);
                 bool collection = IsCollection(probe);
                 FontFileFormat target = FormatFor(session, template, input, requested, makeLoadable ? FontFileFormat.Ttf : FontFileFormat.Woff2);
@@ -161,6 +184,53 @@ internal static class FontCommands
             }));
         });
         return command;
+    }
+
+    // A Type 1 or TeX font as an OpenType font, or that as WOFF2 or WOFF.
+    private static string[] Make(CliSession session, OutputTemplate template, InputSource input, ReadOnlyMemory<byte> data, Fonts.TeX.TexFont? tex, FontFileFormat? requested, bool transform, string? metadata)
+    {
+        FontFileFormat target = FormatFor(session, template, input, requested);
+        if (target is not (FontFileFormat.Otf or FontFileFormat.Woff or FontFileFormat.Woff2))
+        {
+            throw new UsageException($"{input.File.Display} has CFF outlines: write .otf, .woff2 or .woff.");
+        }
+
+        if (metadata is not null && target == FontFileFormat.Otf)
+        {
+            throw new UsageException("--metadata goes in WOFF and WOFF2 files only; an OTF has no metadata block.");
+        }
+
+        Typeface face;
+        if (tex is null)
+        {
+            face = Typeface.FromMemory(data, 0, new FontLoadOptions { Context = session.Context });
+        }
+        else if (tex.Kind == Fonts.TeX.TexFontKind.MetricsOnly)
+        {
+            throw new UnsupportedFormatException("only metrics were found; no outline, virtual or bitmap font of this name.");
+        }
+        else
+        {
+            face = tex.ToTypeface();
+            if (tex.TypefaceLimits != Fonts.TeX.TexTypefaceLimits.None)
+            {
+                session.Info($"{input.File.Display}: differs from TeX in: {tex.TypefaceLimits}");
+            }
+        }
+
+        ReadOnlyMemory<byte> font = LoadableFont.Make(face).Data;
+        ReadOnlyMemory<byte> written = target == FontFileFormat.Otf ? font : WebFontWriter.Write(font, new WebFontOptions
+        {
+            Format = target == FontFileFormat.Woff ? WebFontFormat.Woff : WebFontFormat.Woff2,
+            TransformGlyf = transform,
+            TransformHmtx = transform,
+            Metadata = metadata,
+            Context = session.Context,
+        });
+        string path = Path(session, template, input, target);
+        Output.Write(session, path, stream => stream.Write(written.Span));
+        session.Info($"{input.File.Display}: {data.Length:N0} -> {written.Length:N0} bytes ({Extension(target)})");
+        return path == "-" ? [] : [path];
     }
 
     // --loadable: one face with what Windows needs added, as a TTF, or wrapped as WOFF or WOFF2.
@@ -492,7 +562,7 @@ internal static class FontCommands
         {
             FontFileKind.Unknown => throw new UnsupportedFormatException($"{input.File.Display} is not a TrueType, OpenType, collection, WOFF or WOFF2 font."),
             FontFileKind.ResourceFork when !allowResourceFork => throw new UnsupportedFormatException($"{input.File.Display} is a Macintosh resource fork (a .dfont file or suitcase); egami font info reads it, and convert --loadable makes a TrueType font of one of its fonts; the other commands read TrueType, OpenType, collections, WOFF and WOFF2."),
-            FontFileKind.Type1 => throw new UnsupportedFormatException($"{input.File.Display} is a Type 1 font (PFB or PFA), which has no sfnt tables; egami font reads TrueType, OpenType, collections, WOFF and WOFF2."),
+            FontFileKind.Type1 => throw new UnsupportedFormatException($"{input.File.Display} is a Type 1 font (PFB or PFA), which has no sfnt tables; egami font convert makes an OpenType font of it, which the other commands read."),
             FontFileKind.Cff => throw new UnsupportedFormatException($"{input.File.Display} is a bare CFF font, which has no sfnt tables; egami font reads TrueType, OpenType, collections, WOFF and WOFF2."),
             _ => probe,
         };

@@ -313,7 +313,8 @@ egami trace "scans/*.png" --preset sketch -o "svg/{name}.svg" --preview-png "pre
 
 ## Fonts
 
-`font` works on font files rather than images, with [Egami.Fonts](../guides/text.md) (TTF, OTF, TTC, WOFF and WOFF2 in;
+`font` works on font files rather than images, with [Egami.Fonts](../guides/text.md) (TTF, OTF, TTC, WOFF and WOFF2 in,
+and Type 1 and TeX fonts, below;
 every command takes many files, globs and folders with `--recursive` as the image commands do):
 
 - `font convert` writes fonts losslessly: WOFF2 by default, or WOFF, or a WOFF or WOFF2 file back to TTF, OTF or, for a
@@ -337,6 +338,16 @@ every command takes many files, globs and folders with `--recursive` as the imag
 - `font info` prints each font's names, container, outlines, glyph count, units per em, variation axes, embedding rights,
   tables and the Unicode blocks it covers; `--json` adds every name and table and the coverage as a CSS `unicode-range`.
 
+`font convert` and `font info` also read the fonts of TeX (see [TeX fonts](../guides/text.md#tex-fonts-as-typefaces)):
+
+- `font info` describes a `.tfm` (design size, coding scheme, characters, ligature and kern pairs), a `.vf` (the fonts it
+  uses), a `.pk` or `.gf` (resolution and glyphs), a `.pfb` or `.pfa` (names and glyphs), an `.enc` (glyph names) and a `.map`
+  (its entries); `--json` lists whole what text cuts short.
+- `font convert` makes an OpenType, WOFF2 or WOFF font of a Type 1 font, with a character map from its glyph names and no
+  kerning, or of a TeX font given by its `.tfm`, with TeX's kerns and ligatures. The TeX font's glyphs come from the files
+  beside the `.tfm` first, then from the installed TeX Live or MiKTeX. It prints where the result differs from TeX.
+- `--tex` takes font names such as `cmr10` instead of files, and finds them in the installed TeX Live or MiKTeX.
+
 ```sh
 egami font convert NotoSans-Regular.ttf -o web/
 egami font convert "fonts/*.woff2" -o "ttf/{name}.ttf"
@@ -345,6 +356,9 @@ egami font subset NotoSans-Regular.ttf --text-file "site/**/*.html" -o web/NotoS
 egami font subset NotoSans-Regular.ttf --unicodes U+0020-007E,U+00A0-00FF --no-layout -o latin1.woff2
 egami font subset RobotoFlex.ttf --text "Headline" --variation wght=800 -o headline.woff2
 egami font info NotoSans-Regular.ttf --json
+egami font info cmr10.tfm utmr8a.pfb
+egami font convert utmr8a.pfb -o Times.woff2
+egami font convert --tex cmr10 ptmr8t -o "web/{name}.woff2"
 ```
 
 ## DICOM anonymization

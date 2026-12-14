@@ -437,6 +437,69 @@ public sealed class FontCommandTests : IDisposable
         Assert.Equal(FontFileKind.Sfnt, Probe("out/NotoSans-Regular.ttf").Kind);
     }
 
+    [Fact]
+    public void InfoDescribesTexAndType1Files()
+    {
+        Seed("tfm", "text.tfm");
+        Seed("vf", "sample.vf");
+        Seed("pk", "sample.pk", "sample.600pk");
+        Seed("type1", "binary.pfb");
+        File.WriteAllText(_tool.PathOf("my.enc"), "/MyEncoding [ /A /B 254 { /.notdef } repeat ] def\n");
+        File.WriteAllText(_tool.PathOf("my.map"), "ptmr8r Times-Roman \"TeXBase1Encoding ReEncodeFont\" <8r.enc <utmr8a.pfb\n");
+
+        ToolRun run = _tool.Run("font", "info", "--json", "text.tfm", "sample.vf", "sample.600pk", "binary.pfb", "my.enc", "my.map");
+        Expect(0, run);
+        using JsonDocument json = JsonDocument.Parse(run.Text);
+        JsonElement[] files = [.. json.RootElement.GetProperty("files").EnumerateArray()];
+        Assert.Equal(["tfm", "vf", "pk", "type1", "enc", "map"], files.Select(f => f.GetProperty("container").GetString()!));
+        Assert.True(files[0].GetProperty("tex").GetProperty("characters").GetInt32() > 0);
+        Assert.Equal("TeX text", files[0].GetProperty("tex").GetProperty("codingScheme").GetString());
+        Assert.Equal(JsonValueKind.Array, files[1].GetProperty("tex").GetProperty("fonts").ValueKind);
+        Assert.True(files[2].GetProperty("tex").GetProperty("glyphs").GetInt32() > 0);
+        Assert.True(files[3].GetProperty("tex").GetProperty("glyphs").GetInt32() > 0);
+        Assert.Equal("MyEncoding", files[4].GetProperty("tex").GetProperty("encodingName").GetString());
+        Assert.Equal("Times-Roman", files[5].GetProperty("tex").GetProperty("fonts")[0].GetProperty("postScriptName").GetString());
+
+        ToolRun text = _tool.Run("font", "info", "text.tfm", "my.map");
+        Expect(0, text);
+        Assert.Contains("text.tfm: TeX font metrics", text.Text, StringComparison.Ordinal);
+        Assert.Contains("ligature pairs:", text.Text, StringComparison.Ordinal);
+        Assert.Contains("TFM ptmr8r", text.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Type1AndTexFontsConvertToOpenType()
+    {
+        Seed("type1", "binary.pfb");
+        Expect(0, _tool.Run("font", "convert", "binary.pfb", "-o", "out.otf"));
+        Typeface source = Typeface.FromFile(_tool.PathOf("binary.pfb")), made = Typeface.FromFile(_tool.PathOf("out.otf"));
+        Assert.Equal(FontFileKind.Sfnt, made.Container);
+        Assert.Equal(source.GlyphCount, made.GlyphCount);
+        for (ushort g = 0; g < source.GlyphCount; g++)
+        {
+            Assert.Equal(source.GetAdvance(g), made.GetAdvance(g));
+        }
+
+        Expect(0, _tool.Run("font", "convert", "binary.pfb", "-o", "out.woff2"));
+        Assert.Equal(FontFileKind.Woff2, Probe("out.woff2").Kind);
+        Expect(ExitCodes.Usage, _tool.Run("font", "convert", "binary.pfb", "-o", "out.ttf"));
+        Expect(ExitCodes.Usage, _tool.Run("font", "convert", "binary.pfb", "--in-place"));
+
+        // A metrics file takes its glyphs from the bitmap font beside it.
+        Seed("tfm", "text.tfm", "pair/sample.tfm");
+        Seed("pk", "sample.pk", "pair/sample.600pk");
+        Expect(0, _tool.Run("font", "convert", "pair/sample.tfm", "-o", "tex.otf"));
+        Assert.True(Typeface.FromFile(_tool.PathOf("tex.otf")).GlyphCount > 1);
+
+        Seed("tfm", "text.tfm", "lone/egami-no-such-font.tfm");
+        ToolRun lone = _tool.Run("font", "convert", "lone/egami-no-such-font.tfm", "-o", "none.otf");
+        Assert.NotEqual(0, lone.Code);
+        Assert.Contains("only metrics were found", lone.Error, StringComparison.Ordinal);
+        Expect(ExitCodes.Usage, _tool.Run("font", "convert", "--tex", "egami-no-such-font", "-o", "none.otf"));
+    }
+
+    private void Seed(string kind, string file, string? name = null) => _tool.Copy(Path.Combine("fuzz", kind + "-seeds", file), name ?? file);
+
     private void Font(string file, string? name = null) => _tool.Copy(Path.Combine("..", "fonts", file), name ?? Path.GetFileName(file));
 
     private FontProbe Probe(string name) => FontLoader.Probe(File.ReadAllBytes(_tool.PathOf(name)));

@@ -16,7 +16,8 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
 - `run`: a chain of steps (`resize 800x + sharpen 0.5 + save out.webp`), or a JSON workflow file with `--workflow`.
 - `compare`, `stats`: differences and channel statistics; `compare` exits 1 when the images differ.
 - `frames split`, `frames join`, `layers`, `metadata show|set|strip|copy`, `color`, `text`, `overlay`, `montage`, `trace`, `ocr`.
-- `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2) to WOFF2, WOFF or back to TTF/OTF/TTC; subsets for the web;
+- `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2; Type 1 and TeX fonts for convert and info, `--tex` for names
+  in an installed TeX) to WOFF2, WOFF or back to TTF/OTF/TTC; subsets for the web;
   names, tables and Unicode coverage.
 - `dicom anonymize` (preview): DICOM files de-identified by the PS3.15 basic profile, the options as flags and the key
   from a file.

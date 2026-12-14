@@ -2588,7 +2588,7 @@
     {
       "name": "font_convert",
       "title": "egami font convert",
-      "description": "Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs.",
+      "description": "Convert fonts losslessly: to WOFF2 (the default) or WOFF for the web, or from WOFF and WOFF2 back to TTF, OTF or a TTC collection. Collections convert to WOFF2 or TTC only. --loadable also reads Macintosh .dfont and suitcase files and adds what Windows needs. Type 1 fonts (PFB, PFA) and TeX fonts (a TFM file, or a name with --tex) become OpenType, WOFF2 or WOFF fonts.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2597,7 +2597,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input."
+            "description": "Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex."
           },
           "output": {
             "type": "string",
@@ -2622,6 +2622,10 @@
           "face": {
             "type": "integer",
             "description": "With --loadable, which font of a collection or a .dfont file or suitcase to write, from 0; needed when the input has more than one."
+          },
+          "tex": {
+            "type": "boolean",
+            "description": "The inputs are names of fonts of the installed TeX Live or MiKTeX, such as cmr10 or ptmr8t, not files."
           },
           "recursive": {
             "type": "boolean",
@@ -2676,7 +2680,7 @@
             "items": {
               "type": "string"
             },
-            "description": "Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input."
+            "description": "Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex."
           },
           "output": {
             "type": "string",
@@ -2783,7 +2787,7 @@
     {
       "name": "font_info",
       "title": "egami font info",
-      "description": "Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered.",
+      "description": "Describe fonts: names, container, outlines, glyphs, units per em, variation axes, embedding rights, tables and the Unicode blocks covered. Also Type 1 fonts and TeX's TFM, VF, PK, GF, encoding and map files, and with --tex what an installed TeX has for a font name.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2792,11 +2796,15 @@
             "items": {
               "type": "string"
             },
-            "description": "Font files (TTF, OTF, TTC, WOFF, WOFF2), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input."
+            "description": "Font files (TTF, OTF, TTC, WOFF, WOFF2; convert and info also PFB, PFA and TeX's TFM, info also VF, PK, GF, ENC and MAP), globs (*, ?, **) expanded the same way in every shell, folders with --recursive, - for standard input, or TeX font names with --tex."
           },
           "recursive": {
             "type": "boolean",
             "description": "Take every font in folders given as inputs, at any depth."
+          },
+          "tex": {
+            "type": "boolean",
+            "description": "The inputs are names of fonts of the installed TeX Live or MiKTeX, such as cmr10 or ptmr8t, not files."
           },
           "animate": {
             "type": "number",
