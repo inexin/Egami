@@ -91,6 +91,32 @@ calling thread before its rows are spread over the workers; both misses were acc
 its keyframes decode several at once with their slices in parallel. The clips are 120 frames (FFV1: 60) of the crowd_run test
 sequence at 1080p. [Decoding on several threads](guides/video.md#decoding-on-several-threads) explains the options.
 
+## H.264 and HEVC decoding on one thread
+
+A second run of the two codecs that matter most on one thread, on 13 December 2026 against Egami 505bcca9 (after the one-thread
+kernel round, #587 to #596), set beside Egami c225d79a from before it. Same PC, FFmpeg 8.1.1 with `-threads 1`, and method as in
+the section above: milliseconds a frame, best of three passes, decoding from memory through `IVideoDecoder`, 120 frames (60 at
+2160p), with the load on the PC at 5 to 20 percent during the runs. The clips are the crowd and old town test sequences at the sizes
+shown. The ratio is Egami's time over FFmpeg's.
+
+| Clip | Before | After | Change | FFmpeg | Ratio |
+| --- | --- | --- | --- | --- | --- |
+| H.264, crowd 1080p | 16.67 ms | 16.04 ms | -3.8% | 10.16 ms | 1.58× |
+| H.264, old town 1080p | 7.91 ms | 7.64 ms | -3.4% | 5.48 ms | 1.39× |
+| H.264, crowd 720p | 7.75 ms | 7.36 ms | -5.0% | 4.78 ms | 1.54× |
+| H.264, crowd 2160p | 61.48 ms | 58.01 ms | -5.6% | 37.60 ms | 1.54× |
+| HEVC, crowd 1080p | 20.38 ms | 15.99 ms | -21.5% | 11.82 ms | 1.35× |
+| HEVC, old town 1080p | 8.72 ms | 6.31 ms | -27.6% | 5.05 ms | 1.25× |
+| HEVC, crowd 720p | 9.29 ms | 7.25 ms | -22.0% | 5.53 ms | 1.31× |
+| HEVC, crowd 2160p | 66.01 ms | 51.29 ms | -22.3% | 38.22 ms | 1.34× |
+| HEVC, crowd 1080p, 10-bit | 20.70 ms | 18.07 ms | -12.7% | 13.38 ms | 1.35× |
+
+HEVC gained most from keeping 8-bit pictures as bytes, from vector inverse transforms and boundary strengths, and from
+faster residual parsing; H.264 gained from byte motion compensation and the same parsing work. Memory allocated a frame did
+not change. Repeat runs on the same PC differ by 2 to 3 percent, so treat a difference of that size as a tie. HEIC stills,
+which share the HEVC decoder, loaded 3 to 12 percent faster (a 12-megapixel photo 439 to 388 ms, 546 to 476 ms and 289 to
+265 ms in the same run).
+
 ## How it was measured
 
 The numbers come from a comparison harness kept apart from the Egami repository, so that Egami itself never references the
