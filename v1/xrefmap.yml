@@ -71386,6 +71386,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.RasterInfo.Access
   nameWithType: RasterInfo.Access
+- uid: Egami.Formats.RasterInfo.BitsPerIndex
+  name: BitsPerIndex
+  href: api/Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_BitsPerIndex
+  commentId: P:Egami.Formats.RasterInfo.BitsPerIndex
+  fullName: Egami.Formats.RasterInfo.BitsPerIndex
+  nameWithType: RasterInfo.BitsPerIndex
+- uid: Egami.Formats.RasterInfo.BitsPerIndex*
+  name: BitsPerIndex
+  href: api/Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_BitsPerIndex_
+  commentId: Overload:Egami.Formats.RasterInfo.BitsPerIndex
+  isSpec: "True"
+  fullName: Egami.Formats.RasterInfo.BitsPerIndex
+  nameWithType: RasterInfo.BitsPerIndex
 - uid: Egami.Formats.RasterInfo.EstimatedBytes
   name: EstimatedBytes
   href: api/Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_EstimatedBytes
@@ -97583,12 +97596,272 @@ references:
   isSpec: "True"
   fullName: Egami.Quantization.ErrorDiffusionKernel.Weights
   nameWithType: ErrorDiffusionKernel.Weights
+- uid: Egami.Quantization.IndexedAnimation
+  name: IndexedAnimation
+  href: api/Egami.Quantization.IndexedAnimation.html
+  commentId: T:Egami.Quantization.IndexedAnimation
+  fullName: Egami.Quantization.IndexedAnimation
+  nameWithType: IndexedAnimation
+- uid: Egami.Quantization.IndexedAnimation.BackgroundIndex
+  name: BackgroundIndex
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_BackgroundIndex
+  commentId: P:Egami.Quantization.IndexedAnimation.BackgroundIndex
+  fullName: Egami.Quantization.IndexedAnimation.BackgroundIndex
+  nameWithType: IndexedAnimation.BackgroundIndex
+- uid: Egami.Quantization.IndexedAnimation.BackgroundIndex*
+  name: BackgroundIndex
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_BackgroundIndex_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.BackgroundIndex
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.BackgroundIndex
+  nameWithType: IndexedAnimation.BackgroundIndex
+- uid: Egami.Quantization.IndexedAnimation.CanvasHeight
+  name: CanvasHeight
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_CanvasHeight
+  commentId: P:Egami.Quantization.IndexedAnimation.CanvasHeight
+  fullName: Egami.Quantization.IndexedAnimation.CanvasHeight
+  nameWithType: IndexedAnimation.CanvasHeight
+- uid: Egami.Quantization.IndexedAnimation.CanvasHeight*
+  name: CanvasHeight
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_CanvasHeight_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.CanvasHeight
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.CanvasHeight
+  nameWithType: IndexedAnimation.CanvasHeight
+- uid: Egami.Quantization.IndexedAnimation.CanvasWidth
+  name: CanvasWidth
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_CanvasWidth
+  commentId: P:Egami.Quantization.IndexedAnimation.CanvasWidth
+  fullName: Egami.Quantization.IndexedAnimation.CanvasWidth
+  nameWithType: IndexedAnimation.CanvasWidth
+- uid: Egami.Quantization.IndexedAnimation.CanvasWidth*
+  name: CanvasWidth
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_CanvasWidth_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.CanvasWidth
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.CanvasWidth
+  nameWithType: IndexedAnimation.CanvasWidth
+- uid: Egami.Quantization.IndexedAnimation.Dispose
+  name: Dispose()
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Dispose
+  commentId: M:Egami.Quantization.IndexedAnimation.Dispose
+  fullName: Egami.Quantization.IndexedAnimation.Dispose()
+  nameWithType: IndexedAnimation.Dispose()
+- uid: Egami.Quantization.IndexedAnimation.Dispose*
+  name: Dispose
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Dispose_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.Dispose
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.Dispose
+  nameWithType: IndexedAnimation.Dispose
+- uid: Egami.Quantization.IndexedAnimation.Frames
+  name: Frames
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Frames
+  commentId: P:Egami.Quantization.IndexedAnimation.Frames
+  fullName: Egami.Quantization.IndexedAnimation.Frames
+  nameWithType: IndexedAnimation.Frames
+- uid: Egami.Quantization.IndexedAnimation.Frames*
+  name: Frames
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Frames_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.Frames
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.Frames
+  nameWithType: IndexedAnimation.Frames
+- uid: Egami.Quantization.IndexedAnimation.GlobalPalette
+  name: GlobalPalette
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_GlobalPalette
+  commentId: P:Egami.Quantization.IndexedAnimation.GlobalPalette
+  fullName: Egami.Quantization.IndexedAnimation.GlobalPalette
+  nameWithType: IndexedAnimation.GlobalPalette
+- uid: Egami.Quantization.IndexedAnimation.GlobalPalette*
+  name: GlobalPalette
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_GlobalPalette_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.GlobalPalette
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.GlobalPalette
+  nameWithType: IndexedAnimation.GlobalPalette
+- uid: Egami.Quantization.IndexedAnimation.Load(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: Load(Stream, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Quantization.IndexedAnimation.Load(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: Load(Stream, EgamiContext, ReaderOptions)
+  fullName: Egami.Quantization.IndexedAnimation.Load(System.IO.Stream, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Quantization.IndexedAnimation.Load(System.IO.Stream, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: IndexedAnimation.Load(Stream, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: IndexedAnimation.Load(Stream, EgamiContext, ReaderOptions)
+- uid: Egami.Quantization.IndexedAnimation.Load(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: Load(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Load_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Quantization.IndexedAnimation.Load(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: Load(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+  fullName: Egami.Quantization.IndexedAnimation.Load(System.ReadOnlyMemory<byte>, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Quantization.IndexedAnimation.Load(System.ReadOnlyMemory(Of Byte), Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: IndexedAnimation.Load(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: IndexedAnimation.Load(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+- uid: Egami.Quantization.IndexedAnimation.Load(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: Load(string, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Quantization.IndexedAnimation.Load(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: Load(String, EgamiContext, ReaderOptions)
+  fullName: Egami.Quantization.IndexedAnimation.Load(string, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Quantization.IndexedAnimation.Load(String, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: IndexedAnimation.Load(string, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: IndexedAnimation.Load(String, EgamiContext, ReaderOptions)
+- uid: Egami.Quantization.IndexedAnimation.Load*
+  name: Load
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Load_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.Load
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.Load
+  nameWithType: IndexedAnimation.Load
+- uid: Egami.Quantization.IndexedAnimation.LoopCount
+  name: LoopCount
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_LoopCount
+  commentId: P:Egami.Quantization.IndexedAnimation.LoopCount
+  fullName: Egami.Quantization.IndexedAnimation.LoopCount
+  nameWithType: IndexedAnimation.LoopCount
+- uid: Egami.Quantization.IndexedAnimation.LoopCount*
+  name: LoopCount
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_LoopCount_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.LoopCount
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.LoopCount
+  nameWithType: IndexedAnimation.LoopCount
+- uid: Egami.Quantization.IndexedAnimation.Metadata
+  name: Metadata
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Metadata
+  commentId: P:Egami.Quantization.IndexedAnimation.Metadata
+  fullName: Egami.Quantization.IndexedAnimation.Metadata
+  nameWithType: IndexedAnimation.Metadata
+- uid: Egami.Quantization.IndexedAnimation.Metadata*
+  name: Metadata
+  href: api/Egami.Quantization.IndexedAnimation.html#Egami_Quantization_IndexedAnimation_Metadata_
+  commentId: Overload:Egami.Quantization.IndexedAnimation.Metadata
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimation.Metadata
+  nameWithType: IndexedAnimation.Metadata
+- uid: Egami.Quantization.IndexedAnimationFrame
+  name: IndexedAnimationFrame
+  href: api/Egami.Quantization.IndexedAnimationFrame.html
+  commentId: T:Egami.Quantization.IndexedAnimationFrame
+  fullName: Egami.Quantization.IndexedAnimationFrame
+  nameWithType: IndexedAnimationFrame
+- uid: Egami.Quantization.IndexedAnimationFrame.#ctor(Egami.Quantization.IndexedImage,System.Int32,System.Int32,System.TimeSpan,Egami.Metadata.FrameDisposal,Egami.Metadata.FrameBlend)
+  name: IndexedAnimationFrame(IndexedImage, int, int, TimeSpan, FrameDisposal, FrameBlend)
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame__ctor_Egami_Quantization_IndexedImage_System_Int32_System_Int32_System_TimeSpan_Egami_Metadata_FrameDisposal_Egami_Metadata_FrameBlend_
+  commentId: M:Egami.Quantization.IndexedAnimationFrame.#ctor(Egami.Quantization.IndexedImage,System.Int32,System.Int32,System.TimeSpan,Egami.Metadata.FrameDisposal,Egami.Metadata.FrameBlend)
+  name.vb: New(IndexedImage, Integer, Integer, TimeSpan, FrameDisposal, FrameBlend)
+  fullName: Egami.Quantization.IndexedAnimationFrame.IndexedAnimationFrame(Egami.Quantization.IndexedImage, int, int, System.TimeSpan, Egami.Metadata.FrameDisposal, Egami.Metadata.FrameBlend)
+  fullName.vb: Egami.Quantization.IndexedAnimationFrame.New(Egami.Quantization.IndexedImage, Integer, Integer, System.TimeSpan, Egami.Metadata.FrameDisposal, Egami.Metadata.FrameBlend)
+  nameWithType: IndexedAnimationFrame.IndexedAnimationFrame(IndexedImage, int, int, TimeSpan, FrameDisposal, FrameBlend)
+  nameWithType.vb: IndexedAnimationFrame.New(IndexedImage, Integer, Integer, TimeSpan, FrameDisposal, FrameBlend)
+- uid: Egami.Quantization.IndexedAnimationFrame.#ctor*
+  name: IndexedAnimationFrame
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame__ctor_
+  commentId: Overload:Egami.Quantization.IndexedAnimationFrame.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Quantization.IndexedAnimationFrame.IndexedAnimationFrame
+  fullName.vb: Egami.Quantization.IndexedAnimationFrame.New
+  nameWithType: IndexedAnimationFrame.IndexedAnimationFrame
+  nameWithType.vb: IndexedAnimationFrame.New
+- uid: Egami.Quantization.IndexedAnimationFrame.Blend
+  name: Blend
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Blend
+  commentId: P:Egami.Quantization.IndexedAnimationFrame.Blend
+  fullName: Egami.Quantization.IndexedAnimationFrame.Blend
+  nameWithType: IndexedAnimationFrame.Blend
+- uid: Egami.Quantization.IndexedAnimationFrame.Blend*
+  name: Blend
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Blend_
+  commentId: Overload:Egami.Quantization.IndexedAnimationFrame.Blend
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimationFrame.Blend
+  nameWithType: IndexedAnimationFrame.Blend
+- uid: Egami.Quantization.IndexedAnimationFrame.Disposal
+  name: Disposal
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Disposal
+  commentId: P:Egami.Quantization.IndexedAnimationFrame.Disposal
+  fullName: Egami.Quantization.IndexedAnimationFrame.Disposal
+  nameWithType: IndexedAnimationFrame.Disposal
+- uid: Egami.Quantization.IndexedAnimationFrame.Disposal*
+  name: Disposal
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Disposal_
+  commentId: Overload:Egami.Quantization.IndexedAnimationFrame.Disposal
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimationFrame.Disposal
+  nameWithType: IndexedAnimationFrame.Disposal
+- uid: Egami.Quantization.IndexedAnimationFrame.Duration
+  name: Duration
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Duration
+  commentId: P:Egami.Quantization.IndexedAnimationFrame.Duration
+  fullName: Egami.Quantization.IndexedAnimationFrame.Duration
+  nameWithType: IndexedAnimationFrame.Duration
+- uid: Egami.Quantization.IndexedAnimationFrame.Duration*
+  name: Duration
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Duration_
+  commentId: Overload:Egami.Quantization.IndexedAnimationFrame.Duration
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimationFrame.Duration
+  nameWithType: IndexedAnimationFrame.Duration
+- uid: Egami.Quantization.IndexedAnimationFrame.Image
+  name: Image
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Image
+  commentId: P:Egami.Quantization.IndexedAnimationFrame.Image
+  fullName: Egami.Quantization.IndexedAnimationFrame.Image
+  nameWithType: IndexedAnimationFrame.Image
+- uid: Egami.Quantization.IndexedAnimationFrame.Image*
+  name: Image
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Image_
+  commentId: Overload:Egami.Quantization.IndexedAnimationFrame.Image
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimationFrame.Image
+  nameWithType: IndexedAnimationFrame.Image
+- uid: Egami.Quantization.IndexedAnimationFrame.X
+  name: X
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_X
+  commentId: P:Egami.Quantization.IndexedAnimationFrame.X
+  fullName: Egami.Quantization.IndexedAnimationFrame.X
+  nameWithType: IndexedAnimationFrame.X
+- uid: Egami.Quantization.IndexedAnimationFrame.X*
+  name: X
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_X_
+  commentId: Overload:Egami.Quantization.IndexedAnimationFrame.X
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimationFrame.X
+  nameWithType: IndexedAnimationFrame.X
+- uid: Egami.Quantization.IndexedAnimationFrame.Y
+  name: Y
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Y
+  commentId: P:Egami.Quantization.IndexedAnimationFrame.Y
+  fullName: Egami.Quantization.IndexedAnimationFrame.Y
+  nameWithType: IndexedAnimationFrame.Y
+- uid: Egami.Quantization.IndexedAnimationFrame.Y*
+  name: Y
+  href: api/Egami.Quantization.IndexedAnimationFrame.html#Egami_Quantization_IndexedAnimationFrame_Y_
+  commentId: Overload:Egami.Quantization.IndexedAnimationFrame.Y
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedAnimationFrame.Y
+  nameWithType: IndexedAnimationFrame.Y
 - uid: Egami.Quantization.IndexedImage
   name: IndexedImage
   href: api/Egami.Quantization.IndexedImage.html
   commentId: T:Egami.Quantization.IndexedImage
   fullName: Egami.Quantization.IndexedImage
   nameWithType: IndexedImage
+- uid: Egami.Quantization.IndexedImage.BitsPerIndex
+  name: BitsPerIndex
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_BitsPerIndex
+  commentId: P:Egami.Quantization.IndexedImage.BitsPerIndex
+  fullName: Egami.Quantization.IndexedImage.BitsPerIndex
+  nameWithType: IndexedImage.BitsPerIndex
+- uid: Egami.Quantization.IndexedImage.BitsPerIndex*
+  name: BitsPerIndex
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_BitsPerIndex_
+  commentId: Overload:Egami.Quantization.IndexedImage.BitsPerIndex
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedImage.BitsPerIndex
+  nameWithType: IndexedImage.BitsPerIndex
 - uid: Egami.Quantization.IndexedImage.Dispose
   name: Dispose()
   href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Dispose
@@ -97628,6 +97901,62 @@ references:
   isSpec: "True"
   fullName: Egami.Quantization.IndexedImage.Indices
   nameWithType: IndexedImage.Indices
+- uid: Egami.Quantization.IndexedImage.Load(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: Load(Stream, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Quantization.IndexedImage.Load(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: Load(Stream, EgamiContext, ReaderOptions)
+  fullName: Egami.Quantization.IndexedImage.Load(System.IO.Stream, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Quantization.IndexedImage.Load(System.IO.Stream, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: IndexedImage.Load(Stream, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: IndexedImage.Load(Stream, EgamiContext, ReaderOptions)
+- uid: Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: Load(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: Load(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+  fullName: Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory<byte>, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory(Of Byte), Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: IndexedImage.Load(ReadOnlyMemory<byte>, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: IndexedImage.Load(ReadOnlyMemory(Of Byte), EgamiContext, ReaderOptions)
+- uid: Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.Formats.FormatInfo,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: Load(ReadOnlyMemory<byte>, FormatInfo, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_Formats_FormatInfo_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.Formats.FormatInfo,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: Load(ReadOnlyMemory(Of Byte), FormatInfo, EgamiContext, ReaderOptions)
+  fullName: Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory<byte>, Egami.Formats.FormatInfo, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory(Of Byte), Egami.Formats.FormatInfo, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: IndexedImage.Load(ReadOnlyMemory<byte>, FormatInfo, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: IndexedImage.Load(ReadOnlyMemory(Of Byte), FormatInfo, EgamiContext, ReaderOptions)
+- uid: Egami.Quantization.IndexedImage.Load(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name: Load(string, EgamiContext?, ReaderOptions?)
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_
+  commentId: M:Egami.Quantization.IndexedImage.Load(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)
+  name.vb: Load(String, EgamiContext, ReaderOptions)
+  fullName: Egami.Quantization.IndexedImage.Load(string, Egami.EgamiContext?, Egami.Formats.ReaderOptions?)
+  fullName.vb: Egami.Quantization.IndexedImage.Load(String, Egami.EgamiContext, Egami.Formats.ReaderOptions)
+  nameWithType: IndexedImage.Load(string, EgamiContext?, ReaderOptions?)
+  nameWithType.vb: IndexedImage.Load(String, EgamiContext, ReaderOptions)
+- uid: Egami.Quantization.IndexedImage.Load*
+  name: Load
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_
+  commentId: Overload:Egami.Quantization.IndexedImage.Load
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedImage.Load
+  nameWithType: IndexedImage.Load
+- uid: Egami.Quantization.IndexedImage.Metadata
+  name: Metadata
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Metadata
+  commentId: P:Egami.Quantization.IndexedImage.Metadata
+  fullName: Egami.Quantization.IndexedImage.Metadata
+  nameWithType: IndexedImage.Metadata
+- uid: Egami.Quantization.IndexedImage.Metadata*
+  name: Metadata
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Metadata_
+  commentId: Overload:Egami.Quantization.IndexedImage.Metadata
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedImage.Metadata
+  nameWithType: IndexedImage.Metadata
 - uid: Egami.Quantization.IndexedImage.Palette
   name: Palette
   href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Palette
@@ -97657,6 +97986,19 @@ references:
   isSpec: "True"
   fullName: Egami.Quantization.IndexedImage.Row
   nameWithType: IndexedImage.Row
+- uid: Egami.Quantization.IndexedImage.ToRaster
+  name: ToRaster()
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_ToRaster
+  commentId: M:Egami.Quantization.IndexedImage.ToRaster
+  fullName: Egami.Quantization.IndexedImage.ToRaster()
+  nameWithType: IndexedImage.ToRaster()
+- uid: Egami.Quantization.IndexedImage.ToRaster*
+  name: ToRaster
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_ToRaster_
+  commentId: Overload:Egami.Quantization.IndexedImage.ToRaster
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedImage.ToRaster
+  nameWithType: IndexedImage.ToRaster
 - uid: Egami.Quantization.IndexedImage.Width
   name: Width
   href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Width

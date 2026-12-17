@@ -145,7 +145,37 @@ byte[] samples = indexed.Indices.ToArray();
 </code></pre>
 <p><code>Raster.ToIndexed</code> returns an <code>IndexedImage</code>: a byte per pixel and the palette, as a palette PNG would store them. The indices are
 pooled, so dispose it.</p>
-<h2 id="dominant-colors">Dominant colors</h2>
+<h2 id="indices-a-file-stores">Indices a file stores</h2>
+<p><code>IndexedImage.Load</code> reads the palette indices of a PNG or GIF without turning them into colors. Other images throw
+<code>NotSupportedException</code>: load them with <code>Raster.Load</code> and call <code>ToIndexed</code>.</p>
+<ul>
+<li>The palette holds the file's entries, in the file's order, repeats included. Alpha comes from a PNG's <code>tRNS</code> chunk or a GIF
+frame's transparent index, which is also <code>Palette.TransparentIndex</code>.</li>
+<li>Indices take a byte each. <code>BitsPerIndex</code> says how many bits the file used; <code>Raster.Probe</code> reports the same number.</li>
+<li>An index past the end of the palette is kept, with a warning in <code>Metadata</code>.</li>
+<li>Rows run from the top and interlacing is undone, as for <code>Raster.Load</code>. <code>ToRaster</code> gives the pixels <code>Raster.Load</code> gives.</li>
+<li>An animation gives its first frame on the whole canvas (an APNG its default image). Outside a GIF's first frame the indices
+are the transparent index, or the background index when there is none.</li>
+<li>Safety limits, recovery and diagnostics work as for <code>Raster.Load</code>. <code>Region</code>, <code>MinimumSize</code> and <code>ConvertColorTo</code> throw.</li>
+</ul>
+<p><code>IndexedAnimation.Load</code> reads every frame of a GIF or palette APNG as stored, each with its own rectangle and palette.</p>
+<h2 id="recipes">Recipes</h2>
+<h3 id="read-a-logos-palette-as-stored">Read a logo's palette as stored</h3>
+<pre><code class="lang-csharp">// The indices and palette as the file stores them: no quantizing, no lookup back from colors.
+using IndexedImage stored = IndexedImage.Load(&quot;logo.png&quot;);
+Rgba8 topLeft = stored.Palette.Colors[stored.Row(0)[0]];
+Console.WriteLine($&quot;{stored.Palette.Count} colors at {stored.BitsPerIndex} bits&quot;);
+
+// The same pixels Raster.Load gives, when you need colors after all.
+using Raster&lt;Rgba8&gt; colors = stored.ToRaster();
+</code></pre><h3 id="list-the-frames-of-a-gif-as-stored">List the frames of a GIF as stored</h3>
+<pre><code class="lang-csharp">// Every frame as stored, with its own rectangle and palette; nothing is composed onto the canvas.
+using IndexedAnimation animation = IndexedAnimation.Load(&quot;spinner.gif&quot;);
+foreach (IndexedAnimationFrame frame in animation.Frames)
+{
+    Console.WriteLine($&quot;{frame.Image.Width}×{frame.Image.Height} at {frame.X},{frame.Y}, {frame.Image.Palette.Count} colors, {frame.Duration}&quot;);
+}
+</code></pre><h2 id="dominant-colors">Dominant colors</h2>
 <pre><code class="lang-csharp">// The main colors and how much of the picture each covers, e.g. to pick brand colors from a logo or a placeholder color.
 IReadOnlyList&lt;WeightedColor&gt; colors = logo.DominantColors(5);
 foreach ((Rgba8 color, double weight) in colors)

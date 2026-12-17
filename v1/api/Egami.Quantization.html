@@ -103,9 +103,21 @@ non-zero, since the rest have been mapped already.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Quantization.IndexedAnimation.html">IndexedAnimation</a></dt>
+      <dd><p>An animation as palette indices: every frame of a GIF or palette APNG as the file stores it, each with its own rectangle and
+palette. Nothing is drawn or composed. Dispose it to return the frames' pooled indices.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Quantization.IndexedAnimationFrame.html">IndexedAnimationFrame</a></dt>
+      <dd><p>One frame of an <a class="xref" href="Egami.Quantization.IndexedAnimation.html">IndexedAnimation</a>, as the file stores it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Quantization.IndexedImage.html">IndexedImage</a></dt>
-      <dd><p>An image as palette indices: one byte per pixel and the palette they index, for formats and APIs that want indexed color,
-such as a PDF indexed image. The indices are pooled; dispose the image to return them.</p>
+      <dd><p>An image as palette indices: one byte per pixel and the palette they index. <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>
+reads the indices a file stores, and <a class="xref" href="Egami.Raster.html#Egami_Raster_ToIndexed_Egami_Quantization_PaletteOptions_System_Int32_">ToIndexed(PaletteOptions?, int)</a> makes them from any image. The indices are pooled; dispose
+the image to return them.</p>
 </dd>
     </dl>
     <dl class="jumplist">

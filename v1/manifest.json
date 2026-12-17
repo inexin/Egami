@@ -15309,6 +15309,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Quantization.IndexedAnimation.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Quantization.IndexedAnimation.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Quantization.IndexedAnimation",
+      "Summary": "<p sourcefile=\"api/Egami.Quantization.IndexedAnimation.yml\" sourcestartlinenumber=\"1\">An animation as palette indices: every frame of a GIF or palette APNG as the file stores it, each with its own rectangle and\npalette. Nothing is drawn or composed. Dispose it to return the frames' pooled indices.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Quantization.IndexedAnimationFrame.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Quantization.IndexedAnimationFrame.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Quantization.IndexedAnimationFrame",
+      "Summary": "<p sourcefile=\"api/Egami.Quantization.IndexedAnimationFrame.yml\" sourcestartlinenumber=\"1\">One frame of an <xref href=\"Egami.Quantization.IndexedAnimation\" data-throw-if-not-resolved=\"false\"></xref>, as the file stores it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Quantization.IndexedImage.yml",
       "output": {
         ".html": {
@@ -15319,7 +15347,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Quantization.IndexedImage",
-      "Summary": "<p sourcefile=\"api/Egami.Quantization.IndexedImage.yml\" sourcestartlinenumber=\"1\">An image as palette indices: one byte per pixel and the palette they index, for formats and APIs that want indexed color,\nsuch as a PDF indexed image. The indices are pooled; dispose the image to return them.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Quantization.IndexedImage.yml\" sourcestartlinenumber=\"1\">An image as palette indices: one byte per pixel and the palette they index. <xref href=\"Egami.Quantization.IndexedImage.Load(System.IO.Stream%2cEgami.EgamiContext%2cEgami.Formats.ReaderOptions)\" data-throw-if-not-resolved=\"false\"></xref>\nreads the indices a file stores, and <xref href=\"Egami.Raster.ToIndexed(Egami.Quantization.PaletteOptions%2cSystem.Int32)\" data-throw-if-not-resolved=\"false\"></xref> makes them from any image. The indices are pooled; dispose\nthe image to return them.</p>\n"
     },
     {
       "type": "ManagedReference",

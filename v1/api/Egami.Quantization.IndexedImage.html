@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class IndexedImage | Egami ">
       
-      <meta name="description" content="An image as palette indices: one byte per pixel and the palette they index, for formats and APIs that want indexed color, such as a PDF indexed image. The indices are pooled; dispose the image to return them.">
+      <meta name="description" content="An image as palette indices: one byte per pixel and the palette they index.  reads the indices a file stores, and  makes them from any image. The indices are pooled; dispose the image to return them.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Quantization_IndexedImage" data-uid="Egami.Quantization.IndexedImage" class="text-break">
-Class IndexedImage  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L125"><i class="bi bi-code-slash"></i></a>
+Class IndexedImage  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L15"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,8 +97,9 @@ Class IndexedImage  <a class="header-action link-secondary" title="View source" 
   <dl><dt>Assembly</dt><dd>Egami.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>An image as palette indices: one byte per pixel and the palette they index, for formats and APIs that want indexed color,
-such as a PDF indexed image. The indices are pooled; dispose the image to return them.</p>
+  <div class="markdown summary"><p>An image as palette indices: one byte per pixel and the palette they index. <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>
+reads the indices a file stores, and <a class="xref" href="Egami.Raster.html#Egami_Raster_ToIndexed_Egami_Quantization_PaletteOptions_System_Int32_">ToIndexed(PaletteOptions?, int)</a> makes them from any image. The indices are pooled; dispose
+the image to return them.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -163,11 +164,44 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 </h2>
 
 
+  <a id="Egami_Quantization_IndexedImage_BitsPerIndex_" data-uid="Egami.Quantization.IndexedImage.BitsPerIndex*"></a>
+
+  <h3 id="Egami_Quantization_IndexedImage_BitsPerIndex" data-uid="Egami.Quantization.IndexedImage.BitsPerIndex">
+  BitsPerIndex
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the bits each index takes in the file: 1, 2, 4 or 8. It is 8 for an image <a class="xref" href="Egami.Raster.html#Egami_Raster_ToIndexed_Egami_Quantization_PaletteOptions_System_Int32_">ToIndexed(PaletteOptions?, int)</a> made. The
+indices here always take one byte each.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int BitsPerIndex { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Quantization_IndexedImage_Height_" data-uid="Egami.Quantization.IndexedImage.Height*"></a>
 
   <h3 id="Egami_Quantization_IndexedImage_Height" data-uid="Egami.Quantization.IndexedImage.Height">
   Height
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L141"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L50"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the height in pixels.</p>
@@ -199,10 +233,11 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 
   <h3 id="Egami_Quantization_IndexedImage_Indices" data-uid="Egami.Quantization.IndexedImage.Indices">
   Indices
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L148"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L72"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets every index, row after row, <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Width">Width</a> per row.</p>
+  <div class="markdown level1 summary"><p>Gets every index, row after row, <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Width">Width</a> per row. A damaged file can hold an index past the end of the palette;
+it is kept as stored.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -233,14 +268,47 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 
 
 
+  <a id="Egami_Quantization_IndexedImage_Metadata_" data-uid="Egami.Quantization.IndexedImage.Metadata*"></a>
+
+  <h3 id="Egami_Quantization_IndexedImage_Metadata" data-uid="Egami.Quantization.IndexedImage.Metadata">
+  Metadata
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the metadata the file holds, with any warnings from a lenient read. It is empty for an image
+<a class="xref" href="Egami.Raster.html#Egami_Raster_ToIndexed_Egami_Quantization_PaletteOptions_System_Int32_">ToIndexed(PaletteOptions?, int)</a> made.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public RasterMetadata Metadata { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Quantization_IndexedImage_Palette_" data-uid="Egami.Quantization.IndexedImage.Palette*"></a>
 
   <h3 id="Egami_Quantization_IndexedImage_Palette" data-uid="Egami.Quantization.IndexedImage.Palette">
   Palette
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L144"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L53"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the palette the indices refer to.</p>
+  <div class="markdown level1 summary"><p>Gets the palette the indices refer to. A loaded image has the file's entries, in the file's order.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -269,7 +337,7 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 
   <h3 id="Egami_Quantization_IndexedImage_Width" data-uid="Egami.Quantization.IndexedImage.Width">
   Width
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L138"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L47"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the width in pixels.</p>
@@ -305,7 +373,7 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 
   <h3 id="Egami_Quantization_IndexedImage_Dispose" data-uid="Egami.Quantization.IndexedImage.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L163"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L242"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the pooled indices.</p>
@@ -328,11 +396,304 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 
 
 
+  <a id="Egami_Quantization_IndexedImage_Load_" data-uid="Egami.Quantization.IndexedImage.Load*"></a>
+
+  <h3 id="Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  Load(Stream, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the palette indices an image file stores, without turning them into colors: PNG and GIF files with a palette. Rows run
+from the top, interlacing is undone and the EXIF orientation is reported, not applied, as for
+<a class="xref" href="Egami.Raster.html#Egami_Raster_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>. An animation gives its first frame on the whole canvas
+(an APNG its default image); <a class="xref" href="Egami.Quantization.IndexedAnimation.html">IndexedAnimation</a> gives every frame.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IndexedImage Load(Stream stream, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The encoded image. It is read from its current position and left open.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Quantization.IndexedImage.html">IndexedImage</a></dt>
+    <dd><p>The indexed image. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The indices and palette as the file stores them: no quantizing, no lookup back from colors.
+using IndexedImage stored = IndexedImage.Load("logo.png");
+Rgba8 topLeft = stored.Palette.Colors[stored.Row(0)[0]];
+Console.WriteLine($"{stored.Palette.Count} colors at {stored.BitsPerIndex} bits");
+
+// The same pixels Raster.Load gives, when you need colors after all.
+using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The image is not stored as palette indices of 8 bits or fewer; load it with <a class="xref" href="Egami.Raster.html#Egami_Raster_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>
+and call <a class="xref" href="Egami.Raster.html#Egami_Raster_ToIndexed_Egami_Quantization_PaletteOptions_System_Int32_">ToIndexed(PaletteOptions?, int)</a>. Also thrown for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Region">Region</a>, <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_MinimumSize">MinimumSize</a>,
+<a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_ConvertColorTo">ConvertColorTo</a> and <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Frames">Frames</a> starting after the first frame.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The image breaks a safety limit.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">stream</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Quantization_IndexedImage_Load_" data-uid="Egami.Quantization.IndexedImage.Load*"></a>
+
+  <h3 id="Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  Load(ReadOnlyMemory&lt;byte&gt;, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L145"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the palette indices of an image in memory. See <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IndexedImage Load(ReadOnlyMemory&lt;byte&gt; data, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlymemory-1">ReadOnlyMemory</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The encoded image.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Quantization.IndexedImage.html">IndexedImage</a></dt>
+    <dd><p>The indexed image. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The indices and palette as the file stores them: no quantizing, no lookup back from colors.
+using IndexedImage stored = IndexedImage.Load("logo.png");
+Rgba8 topLeft = stored.Palette.Colors[stored.Row(0)[0]];
+Console.WriteLine($"{stored.Palette.Count} colors at {stored.BitsPerIndex} bits");
+
+// The same pixels Raster.Load gives, when you need colors after all.
+using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The image is not stored as palette indices.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The image breaks a safety limit.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Quantization_IndexedImage_Load_" data-uid="Egami.Quantization.IndexedImage.Load*"></a>
+
+  <h3 id="Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_Formats_FormatInfo_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.Formats.FormatInfo,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  Load(ReadOnlyMemory&lt;byte&gt;, FormatInfo, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L167"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the palette indices of an image of a known format, without detecting it. See <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IndexedImage Load(ReadOnlyMemory&lt;byte&gt; data, FormatInfo format, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlymemory-1">ReadOnlyMemory</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The encoded image.</p>
+</dd>
+    <dt><code>format</code> <a class="xref" href="Egami.Formats.FormatInfo.html">FormatInfo</a></dt>
+    <dd><p>The format to read with, such as <a class="xref" href="Egami.Formats.Png.PngFormat.html#Egami_Formats_Png_PngFormat_Info">Info</a>. It need not be registered in the context.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Quantization.IndexedImage.html">IndexedImage</a></dt>
+    <dd><p>The indexed image. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_Formats_FormatInfo_Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The indices and palette as the file stores them: no quantizing, no lookup back from colors.
+using IndexedImage stored = IndexedImage.Load("logo.png");
+Rgba8 topLeft = stored.Palette.Colors[stored.Row(0)[0]];
+Console.WriteLine($"{stored.Palette.Count} colors at {stored.BitsPerIndex} bits");
+
+// The same pixels Raster.Load gives, when you need colors after all.
+using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The image is not stored as palette indices.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p><code class="paramref">format</code> has no reader.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The image breaks a safety limit.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">format</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Quantization_IndexedImage_Load_" data-uid="Egami.Quantization.IndexedImage.Load*"></a>
+
+  <h3 id="Egami_Quantization_IndexedImage_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
+  Load(string, EgamiContext?, ReaderOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L127"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads the palette indices of an image file. See <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static IndexedImage Load(string path, EgamiContext? context = null, ReaderOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The file path.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.ReaderOptions.html">ReaderOptions</a></dt>
+    <dd><p>How to read, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Quantization.IndexedImage.html">IndexedImage</a></dt>
+    <dd><p>The indexed image. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Quantization_IndexedImage_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The indices and palette as the file stores them: no quantizing, no lookup back from colors.
+using IndexedImage stored = IndexedImage.Load("logo.png");
+Rgba8 topLeft = stored.Palette.Colors[stored.Row(0)[0]];
+Console.WriteLine($"{stored.Palette.Count} colors at {stored.BitsPerIndex} bits");
+
+// The same pixels Raster.Load gives, when you need colors after all.
+using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The image is not stored as palette indices.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>No registered format matches the data.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The data breaks the format's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The image breaks a safety limit.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>The file does not exist.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Quantization_IndexedImage_Row_" data-uid="Egami.Quantization.IndexedImage.Row*"></a>
 
   <h3 id="Egami_Quantization_IndexedImage_Row_System_Int32_" data-uid="Egami.Quantization.IndexedImage.Row(System.Int32)">
   Row(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L155"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L177"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the indices of one row.</p>
@@ -376,11 +737,63 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 
 
 
+  <a id="Egami_Quantization_IndexedImage_ToRaster_" data-uid="Egami.Quantization.IndexedImage.ToRaster*"></a>
+
+  <h3 id="Egami_Quantization_IndexedImage_ToRaster" data-uid="Egami.Quantization.IndexedImage.ToRaster">
+  ToRaster()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L194"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the image as colors: the pixels <a class="xref" href="Egami.Raster.html#Egami_Raster_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a> gives for the file
+it was loaded from, with a copy of the metadata.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Raster&lt;Rgba8&gt; ToRaster()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;<a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a>&gt;</dt>
+    <dd><p>The raster. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Quantization_IndexedImage_ToRaster_examples">Examples</h4>
+  <pre><code class="lang-csharp">// The indices and palette as the file stores them: no quantizing, no lookup back from colors.
+using IndexedImage stored = IndexedImage.Load("logo.png");
+Rgba8 topLeft = stored.Palette.Colors[stored.Row(0)[0]];
+Console.WriteLine($"{stored.Palette.Count} colors at {stored.BitsPerIndex} bits");
+
+// The same pixels Raster.Load gives, when you need colors after all.
+using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The image has been disposed.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
+    <dd><p>The image is an animation frame with no pixels.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/QuantizeOperation.cs/#L125" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L15" class="edit-link">Edit this page</a>
         </div>
 
 
