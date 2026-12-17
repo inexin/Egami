@@ -5,6 +5,10 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `Raster.CopyToTensor` writes a raster, or a batch of them, as the float or `Half` input of a machine learning model
+  (planes or interleaved; RGB, BGR, gray or with alpha; a mean and standard deviation per channel, with presets for ImageNet,
+  CLIP, -1 to 1 and Caffe). `Raster.FromTensor` turns a model's output back into a raster, and `Raster.FromClassScores` a
+  segmentation model's scores into a class map.
 - Egami: reads JPEG XR (ITU-T T.832, HD Photo; `.jxr`, `.wdp`, `.hdp`, and JPX files that hold it): every pixel format,
   from black and white to floating point, CMYK and up to eight channels, in spatial and frequency order, with every overlap
   mode and chroma subsampling, tiles and alpha, and HD Photo 1.0 streams, bit for bit as Microsoft's jxrlib decodes them.

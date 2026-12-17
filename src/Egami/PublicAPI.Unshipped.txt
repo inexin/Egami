@@ -146,11 +146,38 @@ Egami.Metadata.RasterMetadata.SetDescription(string? description) -> void
 Egami.Metadata.RasterMetadata.SetKeywords(params string![]! keywords) -> void
 Egami.Metadata.RasterMetadata.SetOrientation(Egami.Metadata.ImageOrientation orientation) -> void
 Egami.Metadata.RasterMetadata.SetRating(int? rating) -> void
+Egami.Raster.CopyToTensor(System.Span<float> destination, Egami.TensorOptions? options = null, int frame = 0) -> void
+Egami.Raster.CopyToTensor(System.Span<System.Half> destination, Egami.TensorOptions? options = null, int frame = 0) -> void
 Egami.Streaming.HttpRangeStream
 Egami.Streaming.HttpRangeStream.BytesReceived.get -> long
 Egami.Streaming.HttpRangeStream.HttpRangeStream(System.Uri! uri, System.Net.Http.HttpClient? client = null) -> void
 Egami.Streaming.HttpRangeStream.RequestCount.get -> int
 Egami.Streaming.HttpRangeStream.Uri.get -> System.Uri!
+Egami.TensorChannels
+Egami.TensorChannels.Bgr = 1 -> Egami.TensorChannels
+Egami.TensorChannels.Bgra = 4 -> Egami.TensorChannels
+Egami.TensorChannels.Gray = 2 -> Egami.TensorChannels
+Egami.TensorChannels.Rgb = 0 -> Egami.TensorChannels
+Egami.TensorChannels.Rgba = 3 -> Egami.TensorChannels
+Egami.TensorLayout
+Egami.TensorLayout.Chw = 0 -> Egami.TensorLayout
+Egami.TensorLayout.Hwc = 1 -> Egami.TensorLayout
+Egami.TensorOptions
+Egami.TensorOptions.<Clone>$() -> Egami.TensorOptions!
+Egami.TensorOptions.ChannelCount.get -> int
+Egami.TensorOptions.Channels.get -> Egami.TensorChannels
+Egami.TensorOptions.Channels.init -> void
+Egami.TensorOptions.Equals(Egami.TensorOptions? other) -> bool
+Egami.TensorOptions.Layout.get -> Egami.TensorLayout
+Egami.TensorOptions.Layout.init -> void
+Egami.TensorOptions.LengthFor(int width, int height) -> int
+Egami.TensorOptions.Mean.get -> System.ReadOnlyMemory<float>
+Egami.TensorOptions.Mean.init -> void
+Egami.TensorOptions.Scale.get -> float
+Egami.TensorOptions.Scale.init -> void
+Egami.TensorOptions.Std.get -> System.ReadOnlyMemory<float>
+Egami.TensorOptions.Std.init -> void
+Egami.TensorOptions.TensorOptions() -> void
 override Egami.Compression.DeflateWriteStream.CanRead.get -> bool
 override Egami.Compression.DeflateWriteStream.CanSeek.get -> bool
 override Egami.Compression.DeflateWriteStream.CanWrite.get -> bool
@@ -191,6 +218,9 @@ override Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory<byte> buffer, S
 override Egami.Streaming.HttpRangeStream.Seek(long offset, System.IO.SeekOrigin origin) -> long
 override Egami.Streaming.HttpRangeStream.SetLength(long value) -> void
 override Egami.Streaming.HttpRangeStream.Write(byte[]! buffer, int offset, int count) -> void
+override Egami.TensorOptions.Equals(object? obj) -> bool
+override Egami.TensorOptions.GetHashCode() -> int
+override Egami.TensorOptions.ToString() -> string!
 override sealed Egami.Formats.JpegXr.JpegXrReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
 static Egami.Compression.DeflateCompressor.GetMaxCompressedLength(int length, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
 static Egami.Formats.Jbig2.Jbig2Encoder.Encode(Egami.Formats.Jbig2.Jbig2Page! page, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
@@ -206,14 +236,24 @@ static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(string! path) -> Egami.F
 static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream! stream) -> Egami.Formats.Tiff.CloudOptimizedCheck!
 static Egami.Metadata.MetadataEditOptions.operator !=(Egami.Metadata.MetadataEditOptions? left, Egami.Metadata.MetadataEditOptions? right) -> bool
 static Egami.Metadata.MetadataEditOptions.operator ==(Egami.Metadata.MetadataEditOptions? left, Egami.Metadata.MetadataEditOptions? right) -> bool
+static Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList<Egami.Raster!>! batch, System.Span<float> destination, Egami.TensorOptions? options = null) -> void
 static Egami.Raster.EditMetadata(string! path, System.Action<Egami.Metadata.RasterMetadata!>! edit, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!
 static Egami.Raster.EditMetadata(System.IO.Stream! source, System.IO.Stream! destination, Egami.Metadata.RasterMetadata! metadata, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!
 static Egami.Raster.EditMetadata(System.IO.Stream! source, System.IO.Stream! destination, System.Action<Egami.Metadata.RasterMetadata!>! edit, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!
+static Egami.Raster.FromClassScores(System.ReadOnlySpan<float> scores, int classes, int width, int height, Egami.TensorLayout layout = Egami.TensorLayout.Chw, Egami.EgamiContext? context = null) -> Egami.Raster!
+static Egami.Raster.FromTensor<TPixel>(System.ReadOnlySpan<float> source, int width, int height, Egami.TensorOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Raster<TPixel>!
 static Egami.Raster.ReadMetadata(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Metadata.RasterMetadata!
 static Egami.Raster.ReadMetadata(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Metadata.RasterMetadata!
 static Egami.Raster.ReadMetadata(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Metadata.RasterMetadata!
 static Egami.Raster.ReadMetadataAsync(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Metadata.RasterMetadata!>!
 static Egami.Raster.ReadMetadataAsync(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Metadata.RasterMetadata!>!
 static Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri! uri, System.Net.Http.HttpClient? client = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Streaming.HttpRangeStream!>!
+static Egami.TensorOptions.Caffe.get -> Egami.TensorOptions!
+static Egami.TensorOptions.Clip.get -> Egami.TensorOptions!
+static Egami.TensorOptions.Default.get -> Egami.TensorOptions!
+static Egami.TensorOptions.ImageNet.get -> Egami.TensorOptions!
+static Egami.TensorOptions.MinusOneToOne.get -> Egami.TensorOptions!
+static Egami.TensorOptions.operator !=(Egami.TensorOptions? left, Egami.TensorOptions? right) -> bool
+static Egami.TensorOptions.operator ==(Egami.TensorOptions? left, Egami.TensorOptions? right) -> bool
 ~override Egami.Formats.Jbig2.Jbig2Placement.Equals(object obj) -> bool
 ~override Egami.Formats.Jbig2.Jbig2Placement.ToString() -> string

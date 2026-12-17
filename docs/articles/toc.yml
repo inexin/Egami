@@ -134,6 +134,8 @@
       href: guides/keying-and-arithmetic.md
     - name: Lighting and relief
       href: guides/lighting-and-relief.md
+    - name: Pixels for machine learning
+      href: guides/machine-learning.md
     - name: Regions, masks and channels
       href: guides/regions-and-masks.md
     - name: Resizing and geometry

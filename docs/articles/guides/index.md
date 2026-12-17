@@ -65,6 +65,7 @@ Operations that run on a raster through `Apply` and `Derive`.
 - [Filters](filters.md): blurs, sharpening, convolution, noise and median.
 - [Keying and arithmetic](keying-and-arithmetic.md): transparent colors, flood fill and arithmetic between images.
 - [Lighting and relief](lighting-and-relief.md): bevels, embossing and lighting from a height map.
+- [Pixels for machine learning](machine-learning.md): rasters to a model's float tensor, and its output back to a picture.
 - [Regions, masks and channels](regions-and-masks.md): edit part of an image, and move channels around.
 - [Resizing and geometry](resizing-and-geometry.md): resize, crop, rotate, warp and combine images.
 - [Tone and color](tone-and-color.md): levels, curves, grading, auto fixes and thresholds.

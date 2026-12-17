@@ -18,6 +18,8 @@ Namespaces: `Egami` (rasters, `EgamiContext`), `Egami.Pixels` (pixel types), `Eg
 - `Raster.Create<TPixel>(width, height, fill)`: a new image.
 - `raster.Apply(ops => ...)` and `raster.Derive(ops => ...)`: `Fit`, `Resize`, `Crop`, `AutoOrient`, `Grayscale`, `Blur`,
   `Sharpen`, `Saturation` and the other operations, chained.
+- `raster.CopyToTensor(span, TensorOptions.ImageNet)`: pixels as a model's float input (CHW or HWC, per-channel mean and
+  std); `Raster.FromTensor<Rgb8>` and `Raster.FromClassScores` turn output back into a raster.
 - `raster.Row(y)`: one row of pixels as a `Span<TPixel>`, for your own pixel loops.
 - `raster.Save`, `raster.SaveAsync`: by extension, or with a `FormatInfo` such as `JpegFormat.Info` and writer options such as
   `JpegWriterOptions`.
