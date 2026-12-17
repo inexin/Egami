@@ -24,7 +24,7 @@ public abstract partial class Raster
     /// </para>
     /// <para>
     /// Scale, mean and standard deviation are folded into one multiply-add per value, so a result can differ from the same
-    /// formula computed step by step in float by about one unit in the last place.
+    /// formula computed step by step in float by a unit or two in the last place.
     /// </para>
     /// </remarks>
     /// <param name="destination">Where to write. Its length must be exactly <see cref="TensorOptions.LengthFor"/> of this raster's size.</param>

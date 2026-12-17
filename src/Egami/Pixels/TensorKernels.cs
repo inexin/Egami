@@ -451,6 +451,11 @@ internal static class TensorKernels
         nint x = 0;
         if (vectorBits >= 128)
         {
+            if (typeof(TSource) == typeof(TensorU8x3) || typeof(TSource) == typeof(TensorU8x4))
+            {
+                x = Bytes(row, destination, TSource.BytesPerPixel, channels, order, a, b);
+            }
+
             // Each store writes four lanes, so a 3-channel row's last pixel is left to the loop below.
             nint limit = channels == 4 ? width : width - 1;
             for (; x < limit; x++)
@@ -468,6 +473,54 @@ internal static class TensorKernels
                 destination[(int)(x * channels) + c] = float.MultiplyAddEstimate(pixel.GetElement(order.GetElement(c)), a.GetElement(c), b.GetElement(c));
             }
         }
+    }
+
+    // 8-bit channels moved or dropped, 12 values a step: a byte shuffle puts them in output order, then they widen like a flat
+    // row. Returns the pixels written; a constant channel (an a of 0, with no byte to read) leaves them all to the caller.
+    private static nint Bytes(ReadOnlySpan<byte> row, Span<float> destination, int bytesPerPixel, int channels, Vector128<int> order, Vector128<float> a, Vector128<float> b)
+    {
+        Span<byte> shuffle = stackalloc byte[16];
+        shuffle.Fill(0x80);
+        for (int i = 0; i < 12; i++)
+        {
+            int from = order.GetElement(i % channels);
+            if (from >= bytesPerPixel)
+            {
+                return 0;
+            }
+
+            shuffle[i] = (byte)((i / channels * bytesPerPixel) + from);
+        }
+
+        Span<float> multiply = stackalloc float[12];
+        Span<float> add = stackalloc float[12];
+        for (int i = 0; i < 12; i++)
+        {
+            multiply[i] = a.GetElement(i % channels);
+            add[i] = b.GetElement(i % channels);
+        }
+
+        Vector128<byte> mask = Vector128.Create<byte>(shuffle);
+        Vector128<float> a0 = Vector128.Create<float>(multiply), a1 = Vector128.Create<float>(multiply[4..]), a2 = Vector128.Create<float>(multiply[8..]);
+        Vector128<float> b0 = Vector128.Create<float>(add), b1 = Vector128.Create<float>(add[4..]), b2 = Vector128.Create<float>(add[8..]);
+        ref byte source = ref MemoryMarshal.GetReference(row);
+        ref float target = ref MemoryMarshal.GetReference(destination);
+        int step = 12 / channels;
+        nint width = destination.Length / channels;
+        nint x = 0;
+        for (; x + step <= width && (x * bytesPerPixel) + 16 <= row.Length; x += step)
+        {
+            Vector128<byte> bytes = Vector128.Shuffle(Vector128.LoadUnsafe(ref source, (nuint)(x * bytesPerPixel)), mask);
+            (Vector128<ushort> low, Vector128<ushort> high) = Vector128.Widen(bytes);
+            (Vector128<uint> first, Vector128<uint> second) = Vector128.Widen(low);
+            Vector128<uint> third = Vector128.WidenLower(high);
+            nuint at = (nuint)(x * channels);
+            Vector128.MultiplyAddEstimate(Vector128.ConvertToSingle(first.AsInt32()), a0, b0).StoreUnsafe(ref target, at);
+            Vector128.MultiplyAddEstimate(Vector128.ConvertToSingle(second.AsInt32()), a1, b1).StoreUnsafe(ref target, at + 4);
+            Vector128.MultiplyAddEstimate(Vector128.ConvertToSingle(third.AsInt32()), a2, b2).StoreUnsafe(ref target, at + 8);
+        }
+
+        return x;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
