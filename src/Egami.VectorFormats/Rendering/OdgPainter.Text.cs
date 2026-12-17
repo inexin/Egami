@@ -43,8 +43,8 @@ internal static partial class OdgPainter
         float blockWidth = 0;
         foreach (OdgParagraph paragraph in text.Paragraphs)
         {
-            Paragraph content = Content(paragraph, styles, render);
             float scale = scales[paragraph] = Scale(paragraph, render);
+            Paragraph content = Content(paragraph, scale, styles, render);
             float width = wrap ? Math.Max(1, area.Width - paragraph.MarginLeft - paragraph.MarginRight) * Units / scale : NoWrapWidth;
             TextLayout layout = content.Layout(width);
             TextLayout? label = null;
@@ -59,7 +59,9 @@ internal static partial class OdgPainter
             }
 
             laid.Add((paragraph, content, layout, label));
-            blockWidth = Math.Max(blockWidth, (layout.LongestLine * scale / Units) + paragraph.MarginLeft + paragraph.MarginRight);
+            // An indented line is as wide as its indent and text together, which the max-content width counts.
+            float longest = content.Style.TextIndent == TextIndent.None ? layout.LongestLine : layout.MaxIntrinsicWidth;
+            blockWidth = Math.Max(blockWidth, (longest * scale / Units) + paragraph.MarginLeft + paragraph.MarginRight);
         }
 
         if (!wrap)
@@ -236,7 +238,7 @@ internal static partial class OdgPainter
     }
 
     /// <summary>A paragraph's runs as rich text in its style; an empty paragraph keeps its line.</summary>
-    private static Paragraph Content(OdgParagraph paragraph, Dictionary<OdgRunStyle, TextStyle> styles, OdgRenderContext render)
+    private static Paragraph Content(OdgParagraph paragraph, float scale, Dictionary<OdgRunStyle, TextStyle> styles, OdgRenderContext render)
     {
         RichTextBuilder builder = new();
         foreach (OdgRun run in paragraph.Runs)
@@ -257,6 +259,9 @@ internal static partial class OdgPainter
             Align = paragraph.Align,
             DefaultStyle = Style(root, paragraph, styles, render),
             Fallback = render.Fonts.Fallback,
+
+            // A list paragraph's indent places its label, which is drawn on its own, so its text keeps the margin.
+            TextIndent = paragraph.Label is null && float.IsFinite(paragraph.Indent) ? new TextIndent(paragraph.Indent * Units / scale) : TextIndent.None,
             TabStops = paragraph.TabInterval is > 0 and float interval ? [.. Enumerable.Range(1, TabStopCount).Select(i => new TabStop(i * interval * Units))] : null,
         });
     }

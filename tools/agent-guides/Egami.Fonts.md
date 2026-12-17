@@ -17,6 +17,8 @@ draw.
 - `canvas.DrawText(text, baseline, font, paint)`: one line, from Egami.Drawing.
 - `Paragraph.Create(text, ParagraphStyle)` and `paragraph.Layout(width)`: wrapped lines; `canvas.DrawText(text, rect, style)` and
   `canvas.DrawTextLayout` draw them.
+- `ParagraphStyle.TextIndent = new TextIndent(size, Hanging: false, EachLine: false)`: a first-line or hanging indent (CSS
+  `text-indent`). Tab stops count from the box's edge, not the indented line; `LineFlow.NextLine` takes the full width.
 - `TextShaper.Shape(text, font, ShapingOptions)`: shaped runs with bidi and fallback, for your own layout.
 - `FontSubsetter.Subset(face, glyphs, SubsetOptions)`: a font with only some glyphs; `WebFontWriter.Write(face or subset)`
   writes WOFF2 (or WOFF with `WebFontOptions.Format`); `WebFontReader.ToSfnt(data)` turns WOFF or WOFF2 back into TTF, OTF

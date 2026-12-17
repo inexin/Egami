@@ -98,6 +98,8 @@ Egami.Formats.JpegXr.JpegXrReaderOptions.Equals(Egami.Formats.JpegXr.JpegXrReade
 Egami.Formats.JpegXr.JpegXrReaderOptions.JpegXrReaderOptions() -> void
 Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.get -> int
 Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.init -> void
+Egami.Formats.RasterInfo.BitsPerIndex.get -> int?
+Egami.Formats.RasterInfo.BitsPerIndex.init -> void
 Egami.Formats.Tiff.CloudOptimizedCheck
 Egami.Formats.Tiff.CloudOptimizedCheck.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
 Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized.get -> bool
@@ -146,6 +148,35 @@ Egami.Metadata.RasterMetadata.SetDescription(string? description) -> void
 Egami.Metadata.RasterMetadata.SetKeywords(params string![]! keywords) -> void
 Egami.Metadata.RasterMetadata.SetOrientation(Egami.Metadata.ImageOrientation orientation) -> void
 Egami.Metadata.RasterMetadata.SetRating(int? rating) -> void
+Egami.Quantization.IndexedAnimation
+Egami.Quantization.IndexedAnimation.BackgroundIndex.get -> int?
+Egami.Quantization.IndexedAnimation.CanvasHeight.get -> int
+Egami.Quantization.IndexedAnimation.CanvasWidth.get -> int
+Egami.Quantization.IndexedAnimation.Dispose() -> void
+Egami.Quantization.IndexedAnimation.Frames.get -> System.Collections.Generic.IReadOnlyList<Egami.Quantization.IndexedAnimationFrame!>!
+Egami.Quantization.IndexedAnimation.GlobalPalette.get -> Egami.Quantization.Palette?
+Egami.Quantization.IndexedAnimation.LoopCount.get -> int
+Egami.Quantization.IndexedAnimation.Metadata.get -> Egami.Metadata.RasterMetadata!
+Egami.Quantization.IndexedAnimationFrame
+Egami.Quantization.IndexedAnimationFrame.<Clone>$() -> Egami.Quantization.IndexedAnimationFrame!
+Egami.Quantization.IndexedAnimationFrame.Blend.get -> Egami.Metadata.FrameBlend
+Egami.Quantization.IndexedAnimationFrame.Blend.init -> void
+Egami.Quantization.IndexedAnimationFrame.Deconstruct(out Egami.Quantization.IndexedImage! Image, out int X, out int Y, out System.TimeSpan Duration, out Egami.Metadata.FrameDisposal Disposal, out Egami.Metadata.FrameBlend Blend) -> void
+Egami.Quantization.IndexedAnimationFrame.Disposal.get -> Egami.Metadata.FrameDisposal
+Egami.Quantization.IndexedAnimationFrame.Disposal.init -> void
+Egami.Quantization.IndexedAnimationFrame.Duration.get -> System.TimeSpan
+Egami.Quantization.IndexedAnimationFrame.Duration.init -> void
+Egami.Quantization.IndexedAnimationFrame.Equals(Egami.Quantization.IndexedAnimationFrame? other) -> bool
+Egami.Quantization.IndexedAnimationFrame.Image.get -> Egami.Quantization.IndexedImage!
+Egami.Quantization.IndexedAnimationFrame.Image.init -> void
+Egami.Quantization.IndexedAnimationFrame.IndexedAnimationFrame(Egami.Quantization.IndexedImage! Image, int X, int Y, System.TimeSpan Duration, Egami.Metadata.FrameDisposal Disposal, Egami.Metadata.FrameBlend Blend) -> void
+Egami.Quantization.IndexedAnimationFrame.X.get -> int
+Egami.Quantization.IndexedAnimationFrame.X.init -> void
+Egami.Quantization.IndexedAnimationFrame.Y.get -> int
+Egami.Quantization.IndexedAnimationFrame.Y.init -> void
+Egami.Quantization.IndexedImage.BitsPerIndex.get -> int
+Egami.Quantization.IndexedImage.Metadata.get -> Egami.Metadata.RasterMetadata!
+Egami.Quantization.IndexedImage.ToRaster() -> Egami.Raster<Egami.Pixels.Rgba8>!
 Egami.Raster.CopyToTensor(System.Span<float> destination, Egami.TensorOptions? options = null, int frame = 0) -> void
 Egami.Raster.CopyToTensor(System.Span<System.Half> destination, Egami.TensorOptions? options = null, int frame = 0) -> void
 Egami.Streaming.HttpRangeStream
@@ -204,6 +235,9 @@ override Egami.Formats.JpegXr.JpegXrReaderOptions.ToString() -> string!
 override Egami.Metadata.MetadataEditOptions.Equals(object? obj) -> bool
 override Egami.Metadata.MetadataEditOptions.GetHashCode() -> int
 override Egami.Metadata.MetadataEditOptions.ToString() -> string!
+override Egami.Quantization.IndexedAnimationFrame.Equals(object? obj) -> bool
+override Egami.Quantization.IndexedAnimationFrame.GetHashCode() -> int
+override Egami.Quantization.IndexedAnimationFrame.ToString() -> string!
 override Egami.Streaming.HttpRangeStream.CanRead.get -> bool
 override Egami.Streaming.HttpRangeStream.CanSeek.get -> bool
 override Egami.Streaming.HttpRangeStream.CanWrite.get -> bool
@@ -236,6 +270,15 @@ static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(string! path) -> Egami.F
 static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream! stream) -> Egami.Formats.Tiff.CloudOptimizedCheck!
 static Egami.Metadata.MetadataEditOptions.operator !=(Egami.Metadata.MetadataEditOptions? left, Egami.Metadata.MetadataEditOptions? right) -> bool
 static Egami.Metadata.MetadataEditOptions.operator ==(Egami.Metadata.MetadataEditOptions? left, Egami.Metadata.MetadataEditOptions? right) -> bool
+static Egami.Quantization.IndexedAnimation.Load(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedAnimation!
+static Egami.Quantization.IndexedAnimation.Load(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedAnimation!
+static Egami.Quantization.IndexedAnimation.Load(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedAnimation!
+static Egami.Quantization.IndexedAnimationFrame.operator !=(Egami.Quantization.IndexedAnimationFrame? left, Egami.Quantization.IndexedAnimationFrame? right) -> bool
+static Egami.Quantization.IndexedAnimationFrame.operator ==(Egami.Quantization.IndexedAnimationFrame? left, Egami.Quantization.IndexedAnimationFrame? right) -> bool
+static Egami.Quantization.IndexedImage.Load(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
+static Egami.Quantization.IndexedImage.Load(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
+static Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
+static Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory<byte> data, Egami.Formats.FormatInfo! format, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
 static Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList<Egami.Raster!>! batch, System.Span<float> destination, Egami.TensorOptions? options = null) -> void
 static Egami.Raster.EditMetadata(string! path, System.Action<Egami.Metadata.RasterMetadata!>! edit, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!
 static Egami.Raster.EditMetadata(System.IO.Stream! source, System.IO.Stream! destination, Egami.Metadata.RasterMetadata! metadata, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!

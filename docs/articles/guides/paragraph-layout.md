@@ -204,7 +204,25 @@ order. A run is glyphs (`Glyphs`, a `GlyphRun` already at its layout position), 
 - `LineFill.Balanced` evens the lines of a short paragraph (up to 6 lines): of the breaks that fit, the ones that leave the
   least squared space on every line, the last included, as Chromium's `text-wrap: balance` does.
 - `LineFill.Optimal` chooses all the breaks at once, as TeX does (below).
-- `float.PositiveInfinity` lays the paragraph out without wrapping; the box is then as wide as the longest line.
+- `float.PositiveInfinity` lays the paragraph out without wrapping; the box is then as wide as the longest line, its indent
+  included.
+
+### Indents
+
+`ParagraphStyle.TextIndent` indents lines at their start edge, as CSS `text-indent` does: left in left-to-right paragraphs,
+right in right-to-left ones, the top in vertical lines. `new TextIndent(24)` indents the first line by 24 units;
+`Hanging: true` indents every other line instead; `EachLine: true` treats each line after a hard break as a first line too. A
+negative size moves the line out past the start edge. Percentages and ems are yours to resolve, and margins on both sides
+belong to the box: make it narrower and draw it further in.
+
+- An indented line has the width less the indent to fill. Alignment, justification, filling and the ellipsis work in that room,
+  so a centred first line is centred in what is left.
+- Tab stops are measured from the box's start edge, not from the indented line, so one list of stops serves every line.
+- `TextLine.Left` includes the indent and `Width` does not, so carets, hit testing, selections and drawing need nothing more.
+- Without wrapping the box is as wide as the widest indent and line together, as are `MinIntrinsicWidth` and
+  `MaxIntrinsicWidth`. A negative indent hangs past the box's start edge.
+- `LineFlow.NextLine` takes each line's full width and takes the indent off itself. A flow knows a first line from where it
+  is, so `Rewind` and `Reset` keep the indents right.
 
 ### Optimal lines
 
@@ -534,6 +552,13 @@ at its last letter.
 
 The line before `\n` stretches to the width like a wrapped line; the paragraph's last line stays at the start, and the
 no-break space keeps "10 kg" at its natural width.
+
+### First-line and hanging indents
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#text-indent)]
+
+A hanging indent with a tab stop at the same position makes a list item: the marker sits at the edge, and the text after its
+tab and every wrapped line start together.
 
 ### A chat bubble with an emoji
 

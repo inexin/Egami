@@ -53,6 +53,32 @@ one from every frame of an image; `Nearest` and `NearestIndex` look colors up.
 `Raster.ToIndexed` returns an `IndexedImage`: a byte per pixel and the palette, as a palette PNG would store them. The indices are
 pooled, so dispose it.
 
+## Indices a file stores
+
+`IndexedImage.Load` reads the palette indices of a PNG or GIF without turning them into colors. Other images throw
+`NotSupportedException`: load them with `Raster.Load` and call `ToIndexed`.
+
+- The palette holds the file's entries, in the file's order, repeats included. Alpha comes from a PNG's `tRNS` chunk or a GIF
+  frame's transparent index, which is also `Palette.TransparentIndex`.
+- Indices take a byte each. `BitsPerIndex` says how many bits the file used; `Raster.Probe` reports the same number.
+- An index past the end of the palette is kept, with a warning in `Metadata`.
+- Rows run from the top and interlacing is undone, as for `Raster.Load`. `ToRaster` gives the pixels `Raster.Load` gives.
+- An animation gives its first frame on the whole canvas (an APNG its default image). Outside a GIF's first frame the indices
+  are the transparent index, or the background index when there is none.
+- Safety limits, recovery and diagnostics work as for `Raster.Load`. `Region`, `MinimumSize` and `ConvertColorTo` throw.
+
+`IndexedAnimation.Load` reads every frame of a GIF or palette APNG as stored, each with its own rectangle and palette.
+
+## Recipes
+
+### Read a logo's palette as stored
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Palettes.cs#load-indexed)]
+
+### List the frames of a GIF as stored
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Palettes.cs#indexed-animation)]
+
 ## Dominant colors
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Palettes.cs#dominant)]

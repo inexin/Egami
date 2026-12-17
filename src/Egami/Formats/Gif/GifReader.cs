@@ -10,7 +10,7 @@ namespace Egami.Formats.Gif;
 /// Reads GIF87a and GIF89a files, written from the GIF89a specification. Frames are LZW-decoded into a pooled index buffer and
 /// drawn onto a shared <see cref="AnimationCanvas{TCanvas}"/>, which every kept frame is copied out of at full size.
 /// </summary>
-internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader, IMetadataEditor
+internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader, IMetadataEditor
 {
     internal static readonly GifReader Instance = new();
 
@@ -40,6 +40,7 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
                 Height = state.Height,
                 Layout = Rgba8.Layout,
                 FrameCount = state.FramesSeen,
+                BitsPerIndex = state.FirstBits,
                 HasMetadata = state.Metadata.Text.Count > 0 || !state.Metadata.Xmp.IsEmpty || !state.Metadata.IccProfile.IsEmpty,
                 EstimatedBytes = (canvas * state.FramesSeen) + canvas,
                 LoopCount = state.Metadata.LoopCount,
@@ -100,7 +101,7 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
     }
 
     /// <summary>One read of a file: the block walk, and for a full read the frames decoded so far.</summary>
-    private sealed class Decoding<TPixel> : IDisposable
+    private sealed partial class Decoding<TPixel> : IDisposable
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         private readonly EgamiInput _input;
@@ -370,7 +371,7 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
             {
             }
 
-            if (!_probe && _frames.Count == 0)
+            if (!_probe && _indexed is null && _frames.Count == 0)
             {
                 throw _input.Corrupt(_input.Position, FramesSeen == 0 ? "The GIF has no image." : "No frame is in the requested range.");
             }
@@ -821,6 +822,10 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
             TimeSpan delay = _hasControl ? _delay : TimeSpan.Zero;
             int transparent = _hasControl ? _transparent : -1;
             _hasControl = false;
+            if (index == 0)
+            {
+                FirstBits = TableBits(local.Length > 0 ? local : _global);
+            }
 
             int minCodeSize;
             try
@@ -833,7 +838,7 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
                 return false;
             }
 
-            if (_probe)
+            if (_probe || _indexed is { Full: true })
             {
                 bool done = GifSubBlocks.Skip(_input);
                 if (!done)
@@ -857,6 +862,16 @@ internal sealed partial class GifReader : IFormatReader, Streaming.IRowSourceRea
             // Frames before the range are still drawn, because later frames build on them, but not kept.
             (int length, bool complete) = GifSubBlocks.ReadAll(_input, ref _data);
             Rect bounds = Clip(at, left, top, width, height);
+            if (_indexed is not null)
+            {
+                if (index >= first && index < end)
+                {
+                    AddIndexed(at, _data.AsSpan(0, length), minCodeSize, new Rect(left, top, width, height), interlaced, local, transparent, disposal, delay, complete);
+                }
+
+                return complete;
+            }
+
             _canvas ??= new AnimationCanvas<Rgba8>(Width, Height, _input.Memory);
             _canvas.Begin(bounds, disposal);
             int decoded = width * height > 0 ? Draw(at, _data.AsSpan(0, length), minCodeSize, left, top, width, height, interlaced,

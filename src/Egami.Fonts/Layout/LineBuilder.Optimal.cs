@@ -64,7 +64,7 @@ internal sealed partial class LineBuilder
 
     /// <summary>
     /// The line ends <see cref="LineFill.Optimal"/> chooses from <paramref name="start"/> to the paragraph's end: the first line
-    /// <paramref name="first"/> wide, the others <paramref name="following"/>. Each run of text between mandatory breaks is
+    /// <paramref name="first"/> wide, the others <paramref name="following"/>, indents included. Each run of text between mandatory breaks is
     /// broken on its own.
     /// </summary>
     public List<OptimalBreak> OptimalEnds(int start, float first, float following)
@@ -78,7 +78,7 @@ internal sealed partial class LineBuilder
         {
             candidates.Clear();
             Candidates(segmentStart, options, candidates);
-            BreakSegment(segmentStart, candidates, firstLine ? first : following, following, options, ends);
+            BreakSegment(segmentStart, candidates, Room(firstLine ? first : following, segmentStart), Less(following, RestIndent), options, ends);
             segmentStart = candidates[^1].Index;
             firstLine = false;
         }

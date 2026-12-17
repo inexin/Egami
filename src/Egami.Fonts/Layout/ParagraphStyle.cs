@@ -21,6 +21,7 @@ public sealed record class ParagraphStyle
     private readonly float _punctuationShrink;
     private readonly float _autospaceSize = 0.125f;
     private readonly float _spaceShrink;
+    private readonly TextIndent _textIndent;
     private readonly RubyOptions _ruby = RubyOptions.Default;
 
     /// <summary>Gets the default paragraph style.</summary>
@@ -47,6 +48,25 @@ public sealed record class ParagraphStyle
 
     /// <summary>Gets how far <see cref="TextJustify.Kashida"/> lengthens words before word spaces take the rest.</summary>
     public KashidaLevel Kashida { get; init; } = KashidaLevel.Medium;
+
+    /// <summary>
+    /// Gets the indent at the start edge of the paragraph's lines (CSS <c>text-indent</c>), <see cref="TextIndent.None"/> by
+    /// default: of the first line, or with <see cref="TextIndent.Hanging"/> of every other line. The start edge is the left in
+    /// left-to-right paragraphs, the right in right-to-left ones and the top in vertical lines. An indented line has the width
+    /// less <see cref="TextIndent.Size"/> to fill, and lines align, justify and take their ellipsis in that room. Tab stops
+    /// stay measured from the box's start edge. <see cref="TextLine.Left"/> includes the indent, <see cref="TextLine.Width"/>
+    /// does not. Without wrapping the box is as wide as the widest indent and line together, and
+    /// <see cref="TextLayout.MinIntrinsicWidth"/> and <see cref="TextLayout.MaxIntrinsicWidth"/> count the indent too.
+    /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">The size is not finite.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="text-indent"/>
+    /// </example>
+    public TextIndent TextIndent
+    {
+        get => _textIndent;
+        init => _textIndent = float.IsFinite(value.Size) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "A finite size.");
+    }
 
     /// <summary>
     /// Gets how far word spaces on justified lines may shrink to fit more on a line, as a share of their width: from 0 (the
@@ -293,6 +313,23 @@ public sealed record class ParagraphStyle
         get => _ruby;
         init => _ruby = value ?? throw new ArgumentNullException(nameof(value));
     }
+}
+
+/// <summary>The indent at the start edge of a paragraph's lines (CSS <c>text-indent</c>), for
+/// <see cref="ParagraphStyle.TextIndent"/>.</summary>
+/// <param name="Size">The indent in canvas units; a negative size moves the line out past the start edge. Resolve percentages
+/// and ems yourself.</param>
+/// <param name="Hanging">Whether the indent goes on every line but the first lines, for hanging indents (CSS
+/// <c>hanging</c>).</param>
+/// <param name="EachLine">Whether a line after a hard break counts as a first line too (CSS <c>each-line</c>); without it only
+/// the paragraph's first line does.</param>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="text-indent"/>
+/// </example>
+public readonly record struct TextIndent(float Size, bool Hanging = false, bool EachLine = false)
+{
+    /// <summary>Gets no indent.</summary>
+    public static TextIndent None => default;
 }
 
 /// <summary>How lines align in their width (CSS <c>text-align</c>).</summary>
@@ -546,7 +583,8 @@ public enum TextOrientation
 }
 
 /// <summary>An explicit tab stop.</summary>
-/// <param name="Position">The stop's distance from the line's start, in canvas units.</param>
+/// <param name="Position">The stop's distance from the box's start edge, in canvas units; <see cref="ParagraphStyle.TextIndent"/>
+/// does not move it.</param>
 /// <param name="Alignment">How the text after the tab aligns on the stop.</param>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/ParagraphLayout.cs" region="rich-text"/>

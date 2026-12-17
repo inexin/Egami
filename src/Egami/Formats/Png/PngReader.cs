@@ -14,7 +14,7 @@ namespace Egami.Formats.Png;
 /// Reads static PNG images, written from the W3C PNG Specification (Third Edition) and RFC 1950/1951.
 /// The reader streams: it holds two scanlines and writes each finished row straight into the raster.
 /// </summary>
-internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader, IMetadataEditor
+internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader, Streaming.IRowSourceReader, Streaming.IIncrementalFormatReader, IMetadataReader, IMetadataEditor
 {
     internal static readonly PngReader Instance = new();
 
@@ -50,6 +50,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
             Height = state.Header.Height,
             Layout = layout,
             FrameCount = frames,
+            BitsPerIndex = state.Header.ColorType == PngColorType.Palette ? state.Header.BitDepth : null,
             HasMetadata = state.HasMetadata,
             EstimatedBytes = animated ? (frameBytes * frames) + frameBytes : frameBytes,
             Orientation = state.Metadata.Exif?.Orientation ?? ImageOrientation.Normal,
@@ -809,6 +810,14 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         where TNatural : unmanaged, IPixelType<TNatural>
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        RasterRows<TNatural, TPixel> sink = new(state, raster, unpack);
+        DecodeStream(state, idat, ref sink);
+    }
+
+    /// <summary>Inflates one image's data from <paramref name="idat"/> into <paramref name="sink"/>, which takes the rows.</summary>
+    private static void DecodeStream<TSink>(State state, IdatStream idat, ref TSink sink)
+        where TSink : struct, IImageRows
+    {
         PngHeader header = state.Header;
         EgamiInput input = state.Input;
         {
@@ -823,18 +832,13 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
                 long imageBytes = (header.RowBytes(header.Width) + 1) * header.Height;
                 using ReadAheadInflater? ahead = ReadAheadInflater.Worth(input, imageBytes) ? new(deflate, input.CancellationToken) : null;
                 using InflatedReader inflated = new((Stream?)ahead ?? deflate, (int)header.RowBytes(header.Width) + 1);
-                RowDecoder<TNatural, TPixel> rows = new(state, raster, inflated, unpack);
-                complete = header.Interlaced ? rows.DecodeInterlaced() : rows.DecodeSequential();
-                adler = rows.Adler;
+                complete = sink.Rows(inflated, out adler);
                 checkAdler = complete && IsEndOfImageData(state, inflated);
                 ahead?.Dispose();
             }
             else
             {
-                for (int y = 0; y < header.Height; y++)
-                {
-                    raster.Row(y).Clear();
-                }
+                sink.NoData();
             }
 
             try
@@ -869,7 +873,6 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         EgamiInput input = state.Input;
-        PngChunkReader chunks = state.Chunks;
         PngHeader header = state.Header;
         Range range = state.Options.Frames;
         bool fromEnd = range.Start.IsFromEnd || range.End.IsFromEnd;
@@ -877,86 +880,10 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         int end = fromEnd ? int.MaxValue : range.End.Value;
         List<Frame<TPixel>> frames = [];
         using AnimationCanvas<TCanvas> canvas = new(header.Width, header.Height, input.Memory);
-        int index = 0;
-        bool stopped = false;
         try
         {
-            state.SeenImageData = true;
-            state.Position = PngChunkPosition.AfterImageData;
-            IdatStream idat = new(chunks, state.FirstIdatLength);
-            if (state.FirstControl is FrameControl control)
-            {
-                if (control.Bounds != new Rect(0, 0, header.Width, header.Height))
-                {
-                    throw input.Corrupt(chunks.ChunkOffset, "The first frame is the default image but its fcTL does not cover the whole image.");
-                }
-
-                stopped = !DrawFrame(state, canvas, control, idat, index++, first, end, frames);
-            }
-            else
-            {
-                idat.Drain();
-            }
-
-            (uint Length, uint Type)? next = idat.Ended && !idat.Truncated && idat.NextType != 0 ? (idat.NextLength, idat.NextType) : null;
-            while (!stopped && index < end)
-            {
-                if (next is null)
-                {
-                    chunks.Recoverable("Png.IendMissing", input.Position, "The file ends before IEND.");
-                    break;
-                }
-
-                (uint length, uint type) = next.Value;
-                if (type == PngChunkType.Iend)
-                {
-                    ReadChunk(state, type, length);
-                    break;
-                }
-
-                if (type == PngChunkType.Fctl)
-                {
-                    FrameControl? frame = ReadFrameControl(state, length);
-                    if (frame is null || !chunks.TryReadHeader(out length, out type))
-                    {
-                        break;
-                    }
-
-                    if (type != PngChunkType.Fdat)
-                    {
-                        chunks.Recoverable("Png.FdatMissing", chunks.ChunkOffset, "An fcTL chunk is not followed by fdAT; the animation ends there.");
-                        break;
-                    }
-
-                    if (index >= state.AnimationFrames)
-                    {
-                        chunks.Recoverable("Png.FramesExtra", chunks.ChunkOffset, $"There are more frames than the {state.AnimationFrames} acTL gives; the rest were ignored.");
-                        break;
-                    }
-
-                    IdatStream fdat = new(chunks, length, PngChunkType.Fdat, state.CheckSequence);
-                    stopped = !DrawFrame(state, canvas, frame.Value, fdat, index++, first, end, frames);
-                    next = fdat.Ended && !fdat.Truncated && fdat.NextType != 0 ? (fdat.NextLength, fdat.NextType) : null;
-                    continue;
-                }
-
-                if (type is PngChunkType.Idat or PngChunkType.Fdat)
-                {
-                    chunks.Recoverable("Png.ChunkOutOfPlace", chunks.ChunkOffset, $"A {PngChunkType.Name(type)} chunk is out of place. It was ignored.");
-                    chunks.Skip(type, length);
-                }
-                else
-                {
-                    ReadChunk(state, type, length);
-                }
-
-                next = chunks.TryReadHeader(out length, out type) ? (length, type) : null;
-            }
-
-            if (!stopped && index < state.AnimationFrames && index < end)
-            {
-                chunks.Recoverable("Png.FramesMissing", input.Position, $"acTL gives {state.AnimationFrames} frames but the file has {index}.");
-            }
+            RasterFrames<TCanvas, TPixel> sink = new(state, canvas, first, end, frames);
+            WalkFrames(state, ref sink, end);
         }
         catch (CorruptDataException e) when (state.Options.Recovery == RecoveryMode.Lenient && e.IsTruncation && frames.Count > 0)
         {
@@ -994,6 +921,107 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
         RasterMetadata metadata = new() { LoopCount = state.Plays };
         CopyMetadata(state, metadata);
         return new Raster<TPixel>(frames, metadata, input.Context);
+    }
+
+    /// <summary>Walks an APNG's frames from the first IDAT, giving each to <paramref name="sink"/> until it or <paramref name="end"/> stops the walk.</summary>
+    private static void WalkFrames<TSink>(State state, ref TSink sink, int end)
+        where TSink : struct, IFrameSink
+    {
+        EgamiInput input = state.Input;
+        PngChunkReader chunks = state.Chunks;
+        PngHeader header = state.Header;
+        int index = 0;
+        bool stopped = false;
+        state.SeenImageData = true;
+        state.Position = PngChunkPosition.AfterImageData;
+        IdatStream idat = new(chunks, state.FirstIdatLength);
+        if (state.FirstControl is FrameControl control)
+        {
+            if (control.Bounds != new Rect(0, 0, header.Width, header.Height))
+            {
+                throw input.Corrupt(chunks.ChunkOffset, "The first frame is the default image but its fcTL does not cover the whole image.");
+            }
+
+            stopped = !sink.Draw(control, idat, index++);
+        }
+        else
+        {
+            idat.Drain();
+        }
+
+        (uint Length, uint Type)? next = idat.Ended && !idat.Truncated && idat.NextType != 0 ? (idat.NextLength, idat.NextType) : null;
+        while (!stopped && index < end)
+        {
+            if (next is null)
+            {
+                chunks.Recoverable("Png.IendMissing", input.Position, "The file ends before IEND.");
+                break;
+            }
+
+            (uint length, uint type) = next.Value;
+            if (type == PngChunkType.Iend)
+            {
+                ReadChunk(state, type, length);
+                break;
+            }
+
+            if (type == PngChunkType.Fctl)
+            {
+                FrameControl? frame = ReadFrameControl(state, length);
+                if (frame is null || !chunks.TryReadHeader(out length, out type))
+                {
+                    break;
+                }
+
+                if (type != PngChunkType.Fdat)
+                {
+                    chunks.Recoverable("Png.FdatMissing", chunks.ChunkOffset, "An fcTL chunk is not followed by fdAT; the animation ends there.");
+                    break;
+                }
+
+                if (index >= state.AnimationFrames)
+                {
+                    chunks.Recoverable("Png.FramesExtra", chunks.ChunkOffset, $"There are more frames than the {state.AnimationFrames} acTL gives; the rest were ignored.");
+                    break;
+                }
+
+                IdatStream fdat = new(chunks, length, PngChunkType.Fdat, state.CheckSequence);
+                stopped = !sink.Draw(frame.Value, fdat, index++);
+                next = fdat.Ended && !fdat.Truncated && fdat.NextType != 0 ? (fdat.NextLength, fdat.NextType) : null;
+                continue;
+            }
+
+            if (type is PngChunkType.Idat or PngChunkType.Fdat)
+            {
+                chunks.Recoverable("Png.ChunkOutOfPlace", chunks.ChunkOffset, $"A {PngChunkType.Name(type)} chunk is out of place. It was ignored.");
+                chunks.Skip(type, length);
+            }
+            else
+            {
+                ReadChunk(state, type, length);
+            }
+
+            next = chunks.TryReadHeader(out length, out type) ? (length, type) : null;
+        }
+
+        if (!stopped && index < state.AnimationFrames && index < end)
+        {
+            chunks.Recoverable("Png.FramesMissing", input.Position, $"acTL gives {state.AnimationFrames} frames but the file has {index}.");
+        }
+    }
+
+    /// <summary>What takes the frames of an animation.</summary>
+    private interface IFrameSink
+    {
+        /// <summary>Takes one frame's data; returns <see langword="false"/> if the animation ends here.</summary>
+        bool Draw(FrameControl control, IdatStream data, int index);
+    }
+
+    private readonly struct RasterFrames<TCanvas, TPixel>(State state, AnimationCanvas<TCanvas> canvas, int first, int end, List<Frame<TPixel>> frames) : IFrameSink
+        where TCanvas : unmanaged, IPixelType<TCanvas>
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        public bool Draw(FrameControl control, IdatStream data, int index) => DrawFrame(state, canvas, control, data, index, first, end, frames);
     }
 
     /// <summary>Decodes one frame, draws it on the canvas and keeps a full-size copy when it is in the range.</summary>
@@ -1155,11 +1183,7 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
     {
         try
         {
-            ReadTrailingChunks(state);
-        }
-        catch (CorruptDataException e) when (state.Options.Recovery == RecoveryMode.Lenient && e.IsTruncation)
-        {
-            state.Metadata.WarningList.Add("Png.ChunkTruncated", "The file ends inside a chunk after the image data. That chunk was ignored.");
+            ReadToEnd(state);
         }
         catch
         {
@@ -1169,6 +1193,19 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
 
         CopyMetadata(state, raster.Metadata);
         return raster;
+    }
+
+    /// <summary>Reads the chunks after the image data through IEND, keeping what a lenient read can of a file cut short there.</summary>
+    private static void ReadToEnd(State state)
+    {
+        try
+        {
+            ReadTrailingChunks(state);
+        }
+        catch (CorruptDataException e) when (state.Options.Recovery == RecoveryMode.Lenient && e.IsTruncation)
+        {
+            state.Metadata.WarningList.Add("Png.ChunkTruncated", "The file ends inside a chunk after the image data. That chunk was ignored.");
+        }
     }
 
     private static void ReadTrailingChunks(State state)
@@ -1413,8 +1450,10 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
     {
         private readonly PngHeader _header = state.Header;
 
+        private uint _adler = 1;
+
         /// <summary>Gets the Adler-32 checksum of every byte decoded so far.</summary>
-        public uint Adler { get; private set; } = 1;
+        public uint Adler => _adler;
 
         /// <summary>Decodes the rows top to bottom, unfiltering each into the raster as it arrives.</summary>
         /// <returns><see langword="true"/> if every row was read; <see langword="false"/> if the data ended early in lenient mode.</returns>
@@ -1584,28 +1623,64 @@ internal sealed partial class PngReader : IFormatReader, Streaming.IRowSourceRea
             return ReadScanline(line[..1], line[1..], previous, index);
         }
 
-        /// <summary>Reads the filter byte into <paramref name="filter"/> and the scanline into <paramref name="row"/>, then reverses the filter.</summary>
-        /// <returns><see langword="false"/> if the data ended first in lenient mode.</returns>
         private bool ReadScanline(Span<byte> filter, Span<byte> row, ReadOnlySpan<byte> previous, int index)
         {
-            state.Input.CancellationToken.ThrowIfCancellationRequested();
-            int read = inflated.Read(filter);
-            read += read == 1 ? inflated.Read(row) : 0;
-            if (read < 1 + row.Length)
-            {
-                string? problem = inflated.Problem;
-                state.Chunks.Recoverable("Png.RowsMissing", state.Input.Position, (problem ?? "The image data ends early.") + $" Decoded {index} of the scanlines; the rest are transparent black.");
-                return false;
-            }
+            return PngReader.ReadScanline(state, inflated, ref _adler, filter, row, previous, index);
+        }
+    }
 
-            Adler = Adler32.Update(Adler32.Update(Adler, filter), row);
-            if (filter[0] > PngFilter.Paeth)
-            {
-                throw state.Input.Corrupt(state.Input.Position, $"Scanline {index} has filter type {filter[0]}; only 0 to 4 exist.");
-            }
+    /// <summary>Reads the filter byte into <paramref name="filter"/> and the scanline into <paramref name="row"/>, then reverses the filter.</summary>
+    /// <returns><see langword="false"/> if the data ended first in lenient mode.</returns>
+    private static bool ReadScanline(State state, InflatedReader inflated, ref uint adler, Span<byte> filter, Span<byte> row, ReadOnlySpan<byte> previous, int index)
+    {
+        state.Input.CancellationToken.ThrowIfCancellationRequested();
+        int read = inflated.Read(filter);
+        read += read == 1 ? inflated.Read(row) : 0;
+        if (read < 1 + row.Length)
+        {
+            string? problem = inflated.Problem;
+            state.Chunks.Recoverable("Png.RowsMissing", state.Input.Position, (problem ?? "The image data ends early.") + $" Decoded {index} of the scanlines; the rest are transparent black.");
+            return false;
+        }
 
-            PngFilterSimd.Unfilter(filter[0], row, previous, _header.FilterStride);
-            return true;
+        adler = Adler32.Update(Adler32.Update(adler, filter), row);
+        if (filter[0] > PngFilter.Paeth)
+        {
+            throw state.Input.Corrupt(state.Input.Position, $"Scanline {index} has filter type {filter[0]}; only 0 to 4 exist.");
+        }
+
+        PngFilterSimd.Unfilter(filter[0], row, previous, state.Header.FilterStride);
+        return true;
+    }
+
+    /// <summary>What takes the rows of one image as they inflate.</summary>
+    private interface IImageRows
+    {
+        /// <summary>Takes every row; returns <see langword="false"/> if the data ended early.</summary>
+        bool Rows(InflatedReader inflated, out uint adler);
+
+        /// <summary>There is no image data at all.</summary>
+        void NoData();
+    }
+
+    private readonly struct RasterRows<TNatural, TPixel>(State state, Raster<TPixel> raster, UnpackRow<TNatural> unpack) : IImageRows
+        where TNatural : unmanaged, IPixelType<TNatural>
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        public bool Rows(InflatedReader inflated, out uint adler)
+        {
+            RowDecoder<TNatural, TPixel> rows = new(state, raster, inflated, unpack);
+            bool complete = state.Header.Interlaced ? rows.DecodeInterlaced() : rows.DecodeSequential();
+            adler = rows.Adler;
+            return complete;
+        }
+
+        public void NoData()
+        {
+            for (int y = 0; y < state.Header.Height; y++)
+            {
+                raster.Row(y).Clear();
+            }
         }
     }
 }

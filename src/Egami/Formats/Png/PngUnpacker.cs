@@ -307,7 +307,7 @@ internal sealed class PngUnpacker
     }
 
     /// <summary>Returns the palette indices of a row, expanded to one byte each, and counts any outside the palette.</summary>
-    private ReadOnlySpan<byte> Indices(ReadOnlySpan<byte> scanline, int width)
+    internal ReadOnlySpan<byte> Indices(ReadOnlySpan<byte> scanline, int width)
     {
         ReadOnlySpan<byte> indices;
         if (_header.BitDepth == 8)

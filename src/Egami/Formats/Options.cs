@@ -212,6 +212,12 @@ public sealed record RasterInfo
     /// </summary>
     public int? ImageCount { get; init; }
 
+    /// <summary>
+    /// Gets the bits each palette index takes as stored, 1, 2, 4 or 8, or <see langword="null"/> when the image is not stored as
+    /// palette indices or the format's reader does not say. See <see cref="Quantization.IndexedImage.Load(Stream, EgamiContext?, ReaderOptions?)"/>.
+    /// </summary>
+    public int? BitsPerIndex { get; init; }
+
     /// <summary>Gets whether the header shows any metadata, such as EXIF, ICC, XMP or text.</summary>
     public bool HasMetadata { get; init; }
 
