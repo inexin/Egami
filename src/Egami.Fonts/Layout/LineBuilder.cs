@@ -310,6 +310,7 @@ internal sealed partial class LineBuilder
     /// <summary>Decides the line starting at <paramref name="start"/> for a width, greedily.</summary>
     public LineDraft Fill(int start, float width)
     {
+        width = Room(width, start);
         _width = width;
         LineBreak[] breaks = _paragraph.Breaks;
         int k = FirstBreakAfter(start);
@@ -1078,6 +1079,9 @@ internal sealed partial class LineBuilder
             }
 
             int n = candidates.Count;
+            // Only the segment's first line can have other room than the rest.
+            float firstRoom = Room(width, segmentStart);
+            float restRoom = Less(width, RestIndent);
             double[] cost = new double[n + 1];
             int[] from = new int[n + 1];
             Array.Fill(cost, double.PositiveInfinity);
@@ -1093,17 +1097,25 @@ internal sealed partial class LineBuilder
                     }
 
                     int start = i == 0 ? segmentStart : candidates[i - 1].Index;
+                    float room = i == 0 ? firstRoom : restRoom;
                     float w = LineWidth(start, end);
-                    if (w > width + Epsilon)
+                    if (w > room + Epsilon)
                     {
                         // Longer lines from earlier starts only get wider; a single overflowing piece still has to go somewhere.
                         if (i < j - 1)
                         {
+                            if (i > 0 && firstRoom > restRoom)
+                            {
+                                // A hanging indent: the segment's first line has more room, so it may still fit.
+                                i = 1;
+                                continue;
+                            }
+
                             break;
                         }
                     }
 
-                    double slack = Math.Max(0, width - w);
+                    double slack = Math.Max(0, room - w);
                     double c = cost[i] + (slack * slack);
                     if (c < cost[j])
                     {
@@ -1130,7 +1142,7 @@ internal sealed partial class LineBuilder
     /// <summary>Decides the line from <paramref name="start"/> to a chosen end, for a line <paramref name="width"/> wide.</summary>
     public LineDraft FillTo(int start, int end, float width)
     {
-        _width = width;
+        _width = Room(width, start);
         LineBreak b = _paragraph.Breaks[FirstBreakAfter(end - 1)];
         bool hard = b.Index == end && b.IsMandatory && IsHardBreakAt(end - 1);
         bool hyphen = b.Index == end && b.IsSoftHyphen && !b.IsMandatory;
@@ -1140,7 +1152,7 @@ internal sealed partial class LineBuilder
     /// <summary>Decides the line from <paramref name="start"/> to a chosen end, which may be an automatic hyphenation point.</summary>
     public LineDraft FillTo(int start, OptimalBreak end, float width)
     {
-        _width = width;
+        _width = Room(width, start);
         return end.AutoHyphen ? Build(start, end.End, false, true, autoHyphen: true) : FillTo(start, end.End, width);
     }
 
@@ -1217,13 +1229,14 @@ internal sealed partial class LineBuilder
         else
         {
             float pen = 0;
+            float indent = IndentAt(start);
             int cur = start;
             for (int i = start; i < end; i++)
             {
                 if (_text[i] == '\t')
                 {
                     pen += p[i] - p[cur];
-                    pen += TabAdvance(pen, i, end);
+                    pen += TabAdvance(pen, i, end, indent);
                     cur = i + 1;
                 }
             }
@@ -1324,14 +1337,16 @@ internal sealed partial class LineBuilder
     /// <summary>
     /// The advance of the tab at <paramref name="tab"/> with the pen at <paramref name="pen"/>: to the next tab stop, where the
     /// text up to the next tab (or <paramref name="limit"/>) starts, ends, centres or puts its first decimal separator by the
-    /// stop's alignment; never backwards.
+    /// stop's alignment; never backwards. Stops are measured from the box's start edge, <paramref name="indent"/> before the
+    /// line's (<see cref="ParagraphStyle.TextIndent"/>).
     /// </summary>
-    private float TabAdvance(float pen, int tab, int limit)
+    private float TabAdvance(float pen, int tab, int limit, float indent)
     {
-        TabStop stop = NextTabStop(pen);
+        TabStop stop = NextTabStop(pen + indent);
+        float position = stop.Position - indent;
         if (stop.Alignment == TabAlignment.Start)
         {
-            return stop.Position - pen;
+            return position - pen;
         }
 
         int end = tab + 1;
@@ -1348,7 +1363,7 @@ internal sealed partial class LineBuilder
             TabAlignment.Center => segment / 2,
             _ => DecimalOffset(tab + 1, end),
         };
-        return Math.Max(0, stop.Position - before - pen);
+        return Math.Max(0, position - before - pen);
     }
 
     /// <summary>The width from a segment's start to its first decimal separator (a full stop, comma or U+066B), or the whole
@@ -1470,7 +1485,7 @@ internal sealed partial class LineBuilder
         List<DraftRuby>? rubies = boxes is null ? null : new(boxes.Count);
         List<DraftRun> pieces = rubies is null ? [] : new RubyPieces(rubies);
         float pen = 0;
-        AddSegment(pieces, boxes, rubies, start, end, levels, hyphen, ref pen, start, contentEnd, paragraphLevel);
+        AddSegment(pieces, boxes, rubies, start, end, levels, hyphen, ref pen, start, contentEnd, paragraphLevel, IndentAt(start));
         float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
         if (Edges && contentEnd > start)
         {
@@ -1572,10 +1587,10 @@ internal sealed partial class LineBuilder
     /// Adds the pieces of the text <c>[start, end)</c> in logical order, <paramref name="levels"/> (from <paramref name="start"/>)
     /// giving their bidi levels, and spaces the ruby bases of <paramref name="boxes"/> into <paramref name="rubies"/>.
     /// <paramref name="lineStart"/> and <paramref name="contentEnd"/> are the line's edges for ruby overhang, -1 where the segment
-    /// does not touch that edge.
+    /// does not touch that edge; its tabs count from <paramref name="tabIndent"/>, the line's indent.
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private void AddSegment(List<DraftRun> pieces, List<RubyBox>? boxes, List<DraftRuby>? rubies, int start, int end, byte[] levels, bool hyphen, ref float pen, int lineStart, int contentEnd, int paragraphLevel)
+    private void AddSegment(List<DraftRun> pieces, List<RubyBox>? boxes, List<DraftRuby>? rubies, int start, int end, byte[] levels, bool hyphen, ref float pen, int lineStart, int contentEnd, int paragraphLevel, float tabIndent)
     {
         int i = start;
         int nextBox = 0, boxFirst = 0;
@@ -1611,7 +1626,7 @@ internal sealed partial class LineBuilder
 
             cut &= j == pieceEnd;
             pieceEnd = j;
-            AddPieces(pieces, run, i, pieceEnd, level, ref pen, hyphen && pieceEnd == end && run.Kind == RunKind.Text ? HyphenGlyphs(end) : null, end, cutBefore, cut);
+            AddPieces(pieces, run, i, pieceEnd, level, ref pen, hyphen && pieceEnd == end && run.Kind == RunKind.Text ? HyphenGlyphs(end) : null, end, tabIndent, cutBefore, cut);
             cutBefore = cut;
             i = pieceEnd;
             if (boxes is not null && nextBox < boxes.Count && i == boxes[nextBox].End)
@@ -1780,14 +1795,14 @@ internal sealed partial class LineBuilder
     /// ligatures carry across a color change; a glyph cluster that crosses a style change (a ligature) takes the style of its
     /// first character. The hyphen goes on the last piece.
     /// </summary>
-    private void AddPieces(List<DraftRun> pieces, ParagraphRun run, int start, int end, int level, ref float pen, GlyphBuffer? hyphen, int lineEnd, bool keepStart = false, bool keepEnd = false)
+    private void AddPieces(List<DraftRun> pieces, ParagraphRun run, int start, int end, int level, ref float pen, GlyphBuffer? hyphen, int lineEnd, float tabIndent, bool keepStart = false, bool keepEnd = false)
     {
         if (run.Kind != RunKind.Text)
         {
             float boxAdvance = run.Kind switch
             {
                 RunKind.Placeholder => _paragraph.RichText.Placeholders[run.Placeholder].Width + _m.Spacing[start] + _m.LeadAt(start),
-                RunKind.Tab => TabAdvance(pen, start, lineEnd),
+                RunKind.Tab => TabAdvance(pen, start, lineEnd, tabIndent),
                 _ => 0,
             };
             pen += boxAdvance;
@@ -2249,25 +2264,25 @@ internal sealed partial class LineBuilder
                 for (int g = start; g < b.Index; g = NextBreakableGrapheme(g))
                 {
                     int next = NextBreakableGrapheme(g);
-                    min = Math.Max(min, Measure(g, ContentEnd(g, next)));
+                    min = Math.Max(min, Measure(g, ContentEnd(g, next)) + IndentAt(g));
                 }
             }
             else
             {
-                min = Math.Max(min, Measure(start, ContentEnd(start, b.Index)) + (b.IsSoftHyphen && !b.IsMandatory ? HyphenWidth(b.Index) : 0));
+                min = Math.Max(min, Measure(start, ContentEnd(start, b.Index)) + (b.IsSoftHyphen && !b.IsMandatory ? HyphenWidth(b.Index) : 0) + IndentAt(start));
             }
 
             start = b.Index;
             if (b.IsMandatory)
             {
-                max = Math.Max(max, Measure(lineStart, ContentEnd(lineStart, b.Index)));
+                max = Math.Max(max, Measure(lineStart, ContentEnd(lineStart, b.Index)) + IndentAt(lineStart));
                 lineStart = b.Index;
             }
         }
 
         if (lineStart < _text.Length)
         {
-            max = Math.Max(max, Measure(lineStart, ContentEnd(lineStart, _text.Length)));
+            max = Math.Max(max, Measure(lineStart, ContentEnd(lineStart, _text.Length)) + IndentAt(lineStart));
         }
 
         // Negative letter spacing can make a whole line narrower than its widest piece; max-content is never below min-content,
@@ -2317,8 +2332,8 @@ internal sealed partial class LineBuilder
     /// <summary>A length floored to 1/64, browsers' layout unit.</summary>
     internal static float LayoutUnit(float value) => MathF.Floor(value * 64) / 64;
 
-    /// <summary>Places a draft: its content starts at the start edge (left, or right in right-to-left paragraphs), its top at
-    /// <paramref name="top"/>.</summary>
+    /// <summary>Places a draft: its content starts at the start edge (left, or right in right-to-left paragraphs), moved in by
+    /// its <see cref="ParagraphStyle.TextIndent"/>, its top at <paramref name="top"/>.</summary>
     public TextLine Finish(LineDraft draft, float width, float top, bool trimTop = false, bool trimBottom = false, float blockSize = float.NaN)
     {
         // CSS text-box-trim: the first line's box starts at the root font's ascent, the last one's ends at its descent.
@@ -2331,7 +2346,9 @@ internal sealed partial class LineBuilder
         }
 
         bool rtl = (draft.ParagraphLevel & 1) != 0;
-        float boxWidth = float.IsFinite(width) ? width : draft.ContentWidth;
+        // The room beside the indent, which lies left of it in left-to-right paragraphs and right of it in right-to-left ones.
+        float indent = IndentAt(draft.Start);
+        float boxWidth = float.IsFinite(width) ? Less(width, indent) : draft.ContentWidth;
 
         // Alignment: the last line and lines before a hard break use AlignLast (unless JustifyLineBreaks justifies the latter);
         // justified lines stretch from the start edge.
@@ -2378,6 +2395,10 @@ internal sealed partial class LineBuilder
             _ => !rtl,
         };
         float left = alignment == TextAlignLast.Center ? (boxWidth - contentWidth) / 2 : leftEdge ? 0 : boxWidth - contentWidth;
+        if (!rtl)
+        {
+            left += indent;
+        }
 
         // Hanging spaces sit past the content's end: right of it in left-to-right paragraphs, left of it in right-to-left ones.
         float origin = rtl ? left - draft.HangWidth : left;
@@ -2917,6 +2938,9 @@ internal sealed partial class LineBuilder
     /// </summary>
     public LineDraft Ellipsize(LineDraft line, float width, out int hiddenStart, out int hiddenEnd)
     {
+        // The cut line's own room; the line filled after it may have set another.
+        width = Room(width, line.Start);
+        _width = width;
         EllipsisPosition position = _paragraph.Style.EllipsisPosition;
         if (position != EllipsisPosition.End && Splice(line, width, position, out hiddenStart, out hiddenEnd) is LineDraft spliced)
         {
@@ -3108,11 +3132,12 @@ internal sealed partial class LineBuilder
         List<DraftRuby>? rubies = boxes == 0 ? null : new(boxes);
         List<DraftRun> pieces = rubies is null ? [] : new RubyPieces(rubies);
         float pen = 0;
-        AddSegment(pieces, headBoxes, rubies, start, head, headLevels, false, ref pen, start, -1, paragraphLevel);
+        float indent = IndentAt(start);
+        AddSegment(pieces, headBoxes, rubies, start, head, headLevels, false, ref pen, start, -1, paragraphLevel, indent);
         DraftRun ellipsis = EllipsisPiece(head, styleIndex, ellipsisLevel);
         pieces.Add(ellipsis);
         pen += ellipsis.Advance;
-        AddSegment(pieces, tailBoxes, rubies, tail, end, tailLevels, false, ref pen, -1, end, paragraphLevel);
+        AddSegment(pieces, tailBoxes, rubies, tail, end, tailLevels, false, ref pen, -1, end, paragraphLevel, indent);
         Reorder(pieces);
         float x = Place(pieces);
         (float ascent, float descent) = LineMetrics(pieces, start, rubies);
