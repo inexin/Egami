@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 
 using Egami.Colors;
@@ -282,27 +283,60 @@ internal static class JxlColor
     /// <summary>Converts Cb, Y, Cr planes in place to R, G, B with the JPEG (JFIF) matrix, Y offset by 128/255, as libjxl does.</summary>
     internal static void YCbCrToRgb(float[][] planes, int count, JxlParallel parallel)
     {
-        const float C128 = 128f / 255;
-        const float CrCr = 1.402f;
-        const float CgCb = -0.114f * 1.772f / 0.587f;
-        const float CgCr = -0.299f * 1.402f / 0.587f;
-        const float CbCb = 1.772f;
         float[] cb = planes[0];
         float[] yy = planes[1];
         float[] cr = planes[2];
         const int Chunk = 1 << 15;
         parallel.For((count + Chunk - 1) / Chunk, k =>
         {
-            for (int i = k * Chunk; i < Math.Min(count, (k + 1) * Chunk); i++)
-            {
-                float y = yy[i] + C128;
-                float b = cb[i];
-                float r = cr[i];
-                cb[i] = MathF.FusedMultiplyAdd(CrCr, r, y);
-                yy[i] = MathF.FusedMultiplyAdd(CgCr, r, MathF.FusedMultiplyAdd(CgCb, b, y));
-                cr[i] = MathF.FusedMultiplyAdd(CbCb, b, y);
-            }
+            int from = k * Chunk;
+            int length = Math.Min(count, from + Chunk) - from;
+            YCbCrToRgb(cb.AsSpan(from, length), yy.AsSpan(from, length), cr.AsSpan(from, length));
         });
+    }
+
+    /// <summary>
+    /// <see cref="YCbCrToRgb(float[][], int, JxlParallel)"/> on a run of samples (Cb, Y and Cr of one length, which become R, G
+    /// and B), eight at a time with FMA, the same fused sums as one at a time.
+    /// </summary>
+    internal static void YCbCrToRgb(Span<float> cb, Span<float> yy, Span<float> cr)
+    {
+        const float C128 = 128f / 255;
+        const float CrCr = 1.402f;
+        const float CgCb = -0.114f * 1.772f / 0.587f;
+        const float CgCr = -0.299f * 1.402f / 0.587f;
+        const float CbCb = 1.772f;
+        int i = 0;
+        if (System.Runtime.Intrinsics.X86.Fma.IsSupported && yy.Length >= cb.Length && cr.Length >= cb.Length)
+        {
+            ref float r0 = ref MemoryMarshal.GetReference(cb);
+            ref float r1 = ref MemoryMarshal.GetReference(yy);
+            ref float r2 = ref MemoryMarshal.GetReference(cr);
+            Vector256<float> c128 = Vector256.Create(C128);
+            Vector256<float> crcr = Vector256.Create(CrCr);
+            Vector256<float> cgcb = Vector256.Create(CgCb);
+            Vector256<float> cgcr = Vector256.Create(CgCr);
+            Vector256<float> cbcb = Vector256.Create(CbCb);
+            for (; i + 8 <= cb.Length; i += 8)
+            {
+                Vector256<float> y = Vector256.LoadUnsafe(ref r1, (nuint)i) + c128;
+                Vector256<float> b = Vector256.LoadUnsafe(ref r0, (nuint)i);
+                Vector256<float> r = Vector256.LoadUnsafe(ref r2, (nuint)i);
+                System.Runtime.Intrinsics.X86.Fma.MultiplyAdd(crcr, r, y).StoreUnsafe(ref r0, (nuint)i);
+                System.Runtime.Intrinsics.X86.Fma.MultiplyAdd(cgcr, r, System.Runtime.Intrinsics.X86.Fma.MultiplyAdd(cgcb, b, y)).StoreUnsafe(ref r1, (nuint)i);
+                System.Runtime.Intrinsics.X86.Fma.MultiplyAdd(cbcb, b, y).StoreUnsafe(ref r2, (nuint)i);
+            }
+        }
+
+        for (; i < cb.Length; i++)
+        {
+            float y = yy[i] + C128;
+            float b = cb[i];
+            float r = cr[i];
+            cb[i] = MathF.FusedMultiplyAdd(CrCr, r, y);
+            yy[i] = MathF.FusedMultiplyAdd(CgCr, r, MathF.FusedMultiplyAdd(CgCb, b, y));
+            cr[i] = MathF.FusedMultiplyAdd(CbCb, b, y);
+        }
     }
 
     /// <summary>Gets whether linear sRGB converts to the color encoding by a transfer function alone (sRGB primaries, D65).</summary>

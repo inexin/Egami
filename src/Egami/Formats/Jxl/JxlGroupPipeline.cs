@@ -109,6 +109,9 @@ internal sealed class JxlGroupPipeline
     // The frame's planes when it is filtered from them rather than decoded group by group.
     private readonly float[][]? _source;
 
+    // A frame with subsampled chroma (a recompressed JPEG), already decoded into its planes, to be upsampled and converted.
+    private JxlFrameChannels? _subsampled;
+
     // XYB to 8-bit sRGB in one step, when the output is plain sRGB (see WriteSrgbBytes).
     private readonly JxlXyb8? _srgb8;
 
@@ -193,14 +196,34 @@ internal sealed class JxlGroupPipeline
     /// </summary>
     internal static JxlGroupPipeline? For(JxlFrameDecoder decoder, JxlFrameHeader f, JxlImageHeader h, JxlFile file, int regularFrames, float[][]? lfFrame)
     {
-        bool fits = !t_disabled && regularFrames == 1 && f is { Modular: false, YCbCr: false, Upsampling: 1, HaveCrop: false, Type: JxlFrameType.Regular, IsLast: true }
-            && (f.Flags & (0x01 | 0x02 | 0x10)) == 0 && ((f.Flags & 0x20) == 0 || lfFrame is not null) && f.Blending.Mode == JxlBlendMode.Replace
-            && f.ExtraChannelBlending.All(b => b.Mode == JxlBlendMode.Replace) && f.ExtraChannelUpsampling.All(u => u == 1)
-            && !h.ExtraChannels.Any(e => e.Type is JxlExtraChannelType.SpotColor or JxlExtraChannelType.Black || e.AlphaAssociated)
+        bool fits = Renderable(f, h, regularFrames) && !Subsampled(f) && ((f.Flags & 0x20) == 0 || lfFrame is not null)
             && decoder.Needed is null && decoder.Arrived == long.MaxValue && !decoder.CoefficientsOnly;
         (long w, long ht) = f.CodedSize;
         return fits ? new JxlGroupPipeline(decoder, f, file, (int)w, (int)ht, decoder.Parallel, filters: true, lfFrame, source: null) : null;
     }
+
+    /// <summary>
+    /// Gets a pipeline that upsamples and converts a decoded frame with subsampled chroma (a recompressed JPEG's) straight into
+    /// pixels, a tile at a time, when nothing else is to be done to it: otherwise as <see cref="For"/>, with no restoration
+    /// filter and no alpha channel. Returns <see langword="null"/> otherwise.
+    /// </summary>
+    internal static JxlGroupPipeline? ForSubsampled(JxlFrameChannels frame, JxlFrameHeader f, JxlImageHeader h, JxlFile file, int regularFrames)
+    {
+        bool fits = Renderable(f, h, regularFrames) && Subsampled(f) && frame.ColorPlanes is not null && !frame.Filtered
+            && !f.Gaborish && f.EpfIterations == 0 && h.AlphaIndex < 0;
+        return fits
+            ? new JxlGroupPipeline(null, f, file, frame.Width, frame.Height, file.Parallel, filters: false, null, frame.ColorPlanes) { _subsampled = frame }
+            : null;
+    }
+
+    private static bool Renderable(JxlFrameHeader f, JxlImageHeader h, int regularFrames) =>
+        !t_disabled && regularFrames == 1 && f is { Modular: false, Upsampling: 1, HaveCrop: false, Type: JxlFrameType.Regular, IsLast: true }
+        && (f.Flags & (0x01 | 0x02 | 0x10)) == 0 && f.Blending.Mode == JxlBlendMode.Replace
+        && f.ExtraChannelBlending.All(b => b.Mode == JxlBlendMode.Replace) && f.ExtraChannelUpsampling.All(u => u == 1)
+        && !h.ExtraChannels.Any(e => e.Type is JxlExtraChannelType.SpotColor or JxlExtraChannelType.Black || e.AlphaAssociated);
+
+    // Channels with differing sampling modes differ in size; with one mode for all three, none is subsampled.
+    private static bool Subsampled(JxlFrameHeader f) => f.YCbCr && f.JpegUpsampling.Any(m => m != f.JpegUpsampling[0]);
 
     /// <summary>
     /// Decodes a VarDCT frame without subsampled chroma group by group into its X, Y and B planes (the coded size, a row the
@@ -255,7 +278,11 @@ internal sealed class JxlGroupPipeline
     {
         try
         {
-            if (_decoder is null)
+            if (_subsampled is not null)
+            {
+                RunSubsampled(_subsampled, sink);
+            }
+            else if (_decoder is null)
             {
                 RunPlanes(sink);
             }
@@ -287,6 +314,46 @@ internal sealed class JxlGroupPipeline
             try
             {
                 RenderTile(source, x0, y0, Math.Min(_width, x0 + _groupDim), Math.Min(_height, y0 + TileRows), worker, sink);
+            }
+            finally
+            {
+                _workers.Add(worker);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Renders a frame with subsampled chroma from its planes, in tiles: Cb and Cr upsampled to the tile (read straight from
+    /// their planes, so tiles have no seams), then all three converted to RGB and given to the sink.
+    /// </summary>
+    private void RunSubsampled(JxlFrameChannels frame, ISink sink)
+    {
+        float[][] planes = frame.ColorPlanes!;
+        int[] strides = frame.ColorStrides;
+        JxlVarDct varDct = frame.VarDct!;
+        int tilesX = (_width + _groupDim - 1) / _groupDim;
+        int tilesY = (_height + TileRows - 1) / TileRows;
+        _parallel.For(tilesX * tilesY, t =>
+        {
+            int x0 = t % tilesX * _groupDim;
+            int y0 = t / tilesX * TileRows;
+            int x1 = Math.Min(_width, x0 + _groupDim);
+            int y1 = Math.Min(_height, y0 + TileRows);
+            Worker worker = Take();
+            try
+            {
+                Area area = new(x0, y0, x1 - x0, y1 - y0);
+                worker.Ensure(area.Stride * area.Rows);
+                float[][] tile = worker.Input;
+                for (int c = 0; c < 3; c++)
+                {
+                    int hs = varDct.HShift(c);
+                    int vs = varDct.VShift(c);
+                    JxlChromaUpsampler.Tile(planes[c], strides[c], (_width + (1 << hs) - 1) >> hs, (_height + (1 << vs) - 1) >> vs, hs, vs,
+                        x0, y0, x1, y1, tile[c], worker.Factor(JxlChromaUpsampler.Scratch(x1 - x0)));
+                }
+
+                sink.Write(tile, area, x0, y0, x1, y1, worker);
             }
             finally
             {
@@ -1341,6 +1408,15 @@ internal sealed class JxlGroupPipeline
             JxlOutput outputSpace = file.Output!;
             float[][] color = worker.Color;
             (color[0], color[1], color[2]) = (planes[0], planes[1], planes[2]);
+            if (pipeline._frame.YCbCr)
+            {
+                // A recompressed JPEG: Cb, Y and Cr become R, G and B in the tile's own buffers.
+                for (int y = y0; y < y1; y++)
+                {
+                    int at = area.Index(x0, y);
+                    JxlColor.YCbCrToRgb(color[0].AsSpan(at, x1 - x0), color[1].AsSpan(at, x1 - x0), color[2].AsSpan(at, x1 - x0));
+                }
+            }
             PixelLayoutInfo layout = TPixel.Layout;
             bool bytes = layout.ChannelType == PixelChannelType.Unorm8 && (layout.ChannelCount is 1 or 3 ? !layout.HasAlpha : layout.ChannelCount == 4 && layout.HasAlpha);
             if (bytes && pipeline._srgb4 is JxlXyb4 xyb4)

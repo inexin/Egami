@@ -477,6 +477,12 @@ internal static class JxlImageDecoder
                 return;
             }
 
+            if (pixels && !layers && !referenced && f.IsKeyFrame && JxlGroupPipeline.ForSubsampled(frame, f, h, file, sequence.Count - lfFrameCount) is JxlGroupPipeline jpeg)
+            {
+                emit(new JxlDecoded(file, frame.Width, frame.Height, jpeg), f);
+                return;
+            }
+
             JxlPlanes planes = Render(f, frame, h, references, visible, invisible, file.Parallel);
             if (f.Type == JxlFrameType.Lf)
             {
@@ -631,7 +637,7 @@ internal static class JxlImageDecoder
     /// Brings a subsampled JPEG chroma plane to full size as libjxl does: each step doubles it with weights of 3/4 for the
     /// sample and 1/4 for its neighbor on that side, mirrored at the edges; horizontally first, then vertically.
     /// </summary>
-    private static float[] ChromaUpsample(float[] plane, int stride, int hs, int vs, int width, int height)
+    internal static float[] ChromaUpsample(float[] plane, int stride, int hs, int vs, int width, int height)
     {
         int w = (width + (1 << hs) - 1) >> hs;
         int h = (height + (1 << vs) - 1) >> vs;
