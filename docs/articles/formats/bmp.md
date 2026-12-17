@@ -25,3 +25,6 @@ OS/2 Huffman 1D files (compression 3 under an OS/2 2.x header, 1 bit a pixel) ho
 Egami's CCITT decoder reads with or without EOL codes before the rows, or byte-aligned as TIFF's modified Huffman. White runs
 are palette entry 0 and black runs entry 1; the `BmpDetails.Compression` of such a file is `Huffman1D`. Rows the data does not
 reach are left black with the `Bmp.RowsMissing` warning, or throw in strict mode.
+
+`IndexedImage.Load` reads the indices of 1, 2, 4 and 8-bit files, run-length and Huffman 1D ones included, with the color table
+as the palette. Pixels a run-length file skips are index 0, and `ToRaster` shows them black, as `Raster.Load` does. See [Indices a file stores](../guides/palettes.md#indices-a-file-stores).

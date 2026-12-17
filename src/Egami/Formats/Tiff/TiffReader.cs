@@ -11,7 +11,7 @@ namespace Egami.Formats.Tiff;
 /// note, starting from Lars's ClassicMac reader. Load reads one page (the first full-resolution page unless
 /// <see cref="TiffReaderOptions.Page"/> says otherwise) into its natural pixel type, a strip or row of tiles at a time.
 /// </summary>
-internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader, IMetadataEditor
+internal sealed partial class TiffReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader, IMetadataEditor
 {
     bool IMetadataEditor.NeedsSeek => true;
 
@@ -76,6 +76,7 @@ internal sealed class TiffReader : IFormatReader, IRowSourceReader, IMultiImageR
             Width = page.Width,
             Height = page.Height,
             Layout = page.Layout,
+            BitsPerIndex = HasIndices(page) ? page.Bits : null,
             FrameCount = 1,
             ImageCount = image.Images(options).Count,
             HasMetadata = hasMetadata,

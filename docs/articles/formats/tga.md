@@ -17,3 +17,6 @@ files load straight into `Bgr555` and `Bgra5551`.
 The writer's pixel format and run-length coding, and the origin and alpha type a file states, read back through `TgaDetails`:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ApiExamples.cs#tga-writer)]
+
+`IndexedImage.Load` reads the indices of color-mapped files with 8-bit pixels. The palette is the color map as the pixel values
+index it: when the map starts after 0, the entries before it are black. See [Indices a file stores](../guides/palettes.md#indices-a-file-stores).

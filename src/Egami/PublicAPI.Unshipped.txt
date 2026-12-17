@@ -260,3 +260,11 @@ static Egami.Raster.ReadMetadataAsync(System.IO.Stream! stream, Egami.EgamiConte
 static Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri! uri, System.Net.Http.HttpClient? client = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Streaming.HttpRangeStream!>!
 ~override Egami.Formats.Jbig2.Jbig2Placement.Equals(object obj) -> bool
 ~override Egami.Formats.Jbig2.Jbig2Placement.ToString() -> string
+Egami.Formats.Psd.PsdDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Psd.PsdDetails.Palette.set -> void
+Egami.Formats.Tga.TgaDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Tga.TgaDetails.Palette.set -> void
+Egami.Formats.Tiff.TiffDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Tiff.TiffDetails.Palette.set -> void
+Egami.Formats.Ico.IcoDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Ico.IcoDetails.Palette.set -> void

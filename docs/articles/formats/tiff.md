@@ -5,6 +5,9 @@ design note, starting from the reader in Lars's ClassicMac. `TiffFormat.Info` is
 `Raster.Load` recognizes TIFF from its first bytes and `Save("x.tif")` picks the writer. Every page of libtiff's own sample images and of Egami's corpus decodes to the
 samples libtiff gives.
 
+`IndexedImage.Load` reads the indices of palette pages of 1, 2, 4 and 8 bits (`TiffReaderOptions.Page` picks the page). The
+ColorMap's 16-bit values are rounded to 8 bits. See [Indices a file stores](../guides/palettes.md#indices-a-file-stores).
+
 ## Reading
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tiff.cs#tiff-load)]

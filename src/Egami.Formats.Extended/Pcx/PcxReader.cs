@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Quantization;
 
 namespace Egami.Formats.Extended.Pcx;
 
@@ -11,7 +12,7 @@ namespace Egami.Formats.Extended.Pcx;
 /// images of 2 to 4 planes (EGA), and 8-bit images of 3 (RGB) or 4 (RGBA) planes. Rows stream from the input, except for 8-bit
 /// indexed images, whose palette follows the pixels: those read the rest of the file first.
 /// </summary>
-internal sealed class PcxReader : ExtendedReader
+internal sealed partial class PcxReader : ExtendedReader
 {
     internal const int HeaderLength = 128;
     internal const int SignatureLength = 68;
@@ -35,7 +36,8 @@ internal sealed class PcxReader : ExtendedReader
     public override RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         Header header = ReadHeader(input);
-        return Describe(PcxFormat.Info, header.Width, header.Height, header.Layout, RasterAccess.Streamed, header.WorkingBytes);
+        RasterInfo info = Describe(PcxFormat.Info, header.Width, header.Height, header.Layout, RasterAccess.Streamed, header.WorkingBytes);
+        return info with { BitsPerIndex = BitsPerIndex(header) };
     }
 
     public override RowReader Open(EgamiInput input, ReaderOptions options)
@@ -157,7 +159,14 @@ internal sealed class PcxReader : ExtendedReader
 
     private interface IPcxRows
     {
+        Header Header { get; }
+
+        Rgb8[] Palette { get; }
+
         void PaletteMissing();
+
+        /// <summary>Reads the next scanline's indices; returns <see langword="false"/> when the data ended in it, having noted it.</summary>
+        bool ReadIndices(int y, Span<byte> indices);
     }
 
     /// <summary>The scanlines, decoded one at a time; a run may carry on into the next scanline.</summary>
@@ -190,6 +199,47 @@ internal sealed class PcxReader : ExtendedReader
             {
                 Metadata.Resolution = new Resolution(header.HorizontalDpi, header.VerticalDpi, ResolutionUnit.PerInch);
             }
+        }
+
+        public Header Header => _header;
+
+        public Rgb8[] Palette => _palette;
+
+        public bool ReadIndices(int y, Span<byte> indices)
+        {
+            int filled = Fill(_line);
+            _line.AsSpan(filled).Clear();
+            if (_header.Planes == 1)
+            {
+                IndexedImage.Unpack(_line, _header.Bits, 0, indices);
+            }
+            else
+            {
+                for (int x = 0; x < indices.Length; x++)
+                {
+                    indices[x] = (byte)PlanarIndex(x);
+                }
+            }
+
+            if (filled == _line.Length)
+            {
+                return true;
+            }
+
+            Truncated(y);
+            return false;
+        }
+
+        /// <summary>A pixel's index in an image of several 1-bit planes, plane 0 its lowest bit.</summary>
+        private int PlanarIndex(int x)
+        {
+            int index = 0;
+            for (int p = 0; p < _header.Planes; p++)
+            {
+                index |= ((_line[(p * _header.LineBytes) + (x >> 3)] >> (7 - (x & 7))) & 1) << p;
+            }
+
+            return index;
         }
 
         public void PaletteMissing()
@@ -231,10 +281,7 @@ internal sealed class PcxReader : ExtendedReader
                     }
                     else
                     {
-                        for (int p = 0; p < _header.Planes; p++)
-                        {
-                            index |= ((_line[(p * lineBytes) + (x >> 3)] >> (7 - (x & 7))) & 1) << p;
-                        }
+                        index = PlanarIndex(x);
                     }
 
                     Rgb8 color = (uint)index < (uint)palette.Length ? palette[index] : default;

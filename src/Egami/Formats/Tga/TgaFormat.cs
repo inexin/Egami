@@ -87,6 +87,12 @@ public sealed class TgaDetails : FormatDetails
     /// <summary>Gets or sets the image ID field, up to 255 bytes. Empty if the file had none.</summary>
     public ReadOnlyMemory<byte> ImageId { get; set; }
 
+    /// <summary>
+    /// Gets or sets the color map of a color-mapped file as the pixel values index it (black before the map's first index), or
+    /// empty for other files.
+    /// </summary>
+    public ReadOnlyMemory<Pixels.Rgb8> Palette { get; set; }
+
     /// <summary>Gets or sets the alpha type from the TGA 2.0 extension area, or <see langword="null"/> if the file had none.</summary>
     public TgaAlphaType? AlphaType { get; set; }
 
@@ -113,6 +119,7 @@ public sealed class TgaDetails : FormatDetails
             Origin = Origin,
             ImageId = ImageId.ToArray(),
             AlphaType = AlphaType,
+            Palette = Palette.ToArray(),
             Timestamp = Timestamp,
             JobName = JobName,
             Software = Software,

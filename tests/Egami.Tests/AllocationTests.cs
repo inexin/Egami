@@ -41,6 +41,9 @@ public class AllocationTests
     [InlineData("png", 4)]
     [InlineData("png", 8)]
     [InlineData("gif", 8)]
+    [InlineData("bmp", 4)]
+    [InlineData("bmp", 8)]
+    [InlineData("tga", 8)]
     public void IndexedLoadAllocatesTheSameForTenRowsAndThousands(string format, int depth)
     {
         AllocationMeter.SkipUnlessOnDemand();
@@ -52,9 +55,18 @@ public class AllocationTests
             {
                 raster.Save(stream, PngFormat.Info, new PngWriterOptions { ColorType = PngColorType.Palette, BitDepth = depth });
             }
-            else
+            else if (format == "gif")
             {
                 raster.Save(stream, Egami.Formats.Gif.GifFormat.Info);
+            }
+            else if (format == "bmp")
+            {
+                Egami.Formats.Bmp.BmpPixelFormat indexed = depth == 4 ? Egami.Formats.Bmp.BmpPixelFormat.Indexed4 : Egami.Formats.Bmp.BmpPixelFormat.Indexed8;
+                raster.Save(stream, Egami.Formats.Bmp.BmpFormat.Info, new Egami.Formats.Bmp.BmpWriterOptions { PixelFormat = indexed });
+            }
+            else
+            {
+                raster.Save(stream, Egami.Formats.Tga.TgaFormat.Info, new Egami.Formats.Tga.TgaWriterOptions { PixelFormat = Egami.Formats.Tga.TgaPixelFormat.Indexed8 });
             }
 
             return stream.ToArray();

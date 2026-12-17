@@ -179,12 +179,15 @@ public sealed class IcoDetails : FormatDetails
     /// <summary>Gets or sets the cursor's hotspot, or <see langword="null"/> for an icon.</summary>
     public Point? Hotspot { get; set; }
 
+    /// <summary>Gets or sets the palette of the entry loaded, or empty when it has none.</summary>
+    public ReadOnlyMemory<Pixels.Rgb8> Palette { get; set; }
+
     /// <summary>Gets or sets the whole directory, every entry that could be read, so the sizes are known without decoding them.</summary>
     public IReadOnlyList<IcoEntry> Entries { get; set; } = [];
 
     /// <inheritdoc/>
     public override FormatDetails Copy()
     {
-        return new IcoDetails { Index = Index, Encoding = Encoding, BitsPerPixel = BitsPerPixel, Hotspot = Hotspot, Entries = [.. Entries] };
+        return new IcoDetails { Index = Index, Encoding = Encoding, BitsPerPixel = BitsPerPixel, Hotspot = Hotspot, Palette = Palette.ToArray(), Entries = [.. Entries] };
     }
 }

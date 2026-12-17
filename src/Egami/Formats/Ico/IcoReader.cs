@@ -16,7 +16,7 @@ namespace Egami.Formats.Ico;
 /// only pixel code here is the AND mask, which marks transparent pixels: it applies to entries below 32 bits, and to 32-bit
 /// entries whose alpha is 0 everywhere (old writers left it so), as Windows does.
 /// </summary>
-internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader
+internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMultiImageReader, IMetadataReader
 {
     internal static readonly IcoReader Icon = new(IcoDirectory.IconType);
     internal static readonly IcoReader Cursor = new(IcoDirectory.CursorType);
@@ -70,7 +70,7 @@ internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageRe
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
-        return Run(input, options, (directory, _) =>
+        return Run(input, options, (directory, data) =>
         {
             IcoDirectory.Entry entry = directory.Candidates(options)[0];
             return new RasterInfo
@@ -79,6 +79,7 @@ internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageRe
                 Width = entry.Width,
                 Height = entry.Height,
                 Layout = Rgba8.Layout,
+                BitsPerIndex = BitsPerIndex(data.Span.Slice(entry.Offset, entry.Size), entry),
                 FrameCount = 1,
                 ImageCount = directory.Entries.Count,
                 HasMetadata = false,
@@ -156,16 +157,9 @@ internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageRe
 
             try
             {
-                raster.Metadata.FormatDetails = new IcoDetails
-                {
-                    Index = entry.Index,
-                    Encoding = entry.Encoding,
-                    BitsPerPixel = entry.Bits,
-                    Hotspot = entry.Hotspot,
-                    Entries = [.. directory.Entries.Select(e => e.Public)],
-                };
-                raster.Metadata.WarningList.Prepend(directory.Warnings);
-                raster.Metadata.WarningList.AddRange(skipped);
+                ReadOnlyMemory<Rgb8> palette = entry.Encoding == IcoEntryEncoding.Bmp ? Colors(data.Span.Slice(entry.Offset, entry.Size), entry.Dib!)
+                    : Colors(raster.Metadata.FormatDetails as PngDetails);
+                Describe(raster.Metadata, directory, entry, palette, skipped);
                 return raster;
             }
             catch
@@ -174,6 +168,50 @@ internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageRe
                 throw;
             }
         }
+    }
+
+    /// <summary>Sets what a load of <paramref name="entry"/> says about the icon.</summary>
+    private static void Describe(RasterMetadata metadata, IcoDirectory directory, IcoDirectory.Entry entry, ReadOnlyMemory<Rgb8> palette, WarningList skipped)
+    {
+        metadata.FormatDetails = new IcoDetails
+        {
+            Index = entry.Index,
+            Encoding = entry.Encoding,
+            BitsPerPixel = entry.Bits,
+            Hotspot = entry.Hotspot,
+            Palette = palette,
+            Entries = [.. directory.Entries.Select(e => e.Public)],
+        };
+        metadata.WarningList.Prepend(directory.Warnings);
+        metadata.WarningList.AddRange(skipped);
+    }
+
+    /// <summary>A PNG entry's palette without its alpha, or empty.</summary>
+    private static Rgb8[] Colors(PngDetails? png)
+    {
+        ReadOnlySpan<Rgba8> entries = png is null ? default : png.Palette.Span;
+        Rgb8[] colors = new Rgb8[entries.Length];
+        PixelConvert.Convert(entries, colors.AsSpan());
+        return colors;
+    }
+
+    /// <summary>A BMP entry's color table, or empty above 8 bits.</summary>
+    private static Rgb8[] Colors(ReadOnlySpan<byte> entry, DibLayout dib)
+    {
+        if (dib.Bits > 8)
+        {
+            return [];
+        }
+
+        int size = dib.HeaderSize == 12 ? 3 : 4;
+        Rgb8[] colors = new Rgb8[Math.Max(0, Math.Min(dib.PixelOffset, entry.Length) - dib.HeaderSize) / size];
+        for (int i = 0; i < colors.Length; i++)
+        {
+            ReadOnlySpan<byte> bgr = entry[(dib.HeaderSize + (i * size))..];
+            colors[i] = new Rgb8(bgr[2], bgr[1], bgr[0]);
+        }
+
+        return colors;
     }
 
     /// <summary>The options an entry's own reader gets: the caller's recovery and metadata choices, nothing that reshapes.</summary>
@@ -231,17 +269,9 @@ internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageRe
         }
     }
 
-    /// <summary>
-    /// Decodes a BMP entry: a 14-byte file header and the halved height make it a BMP file the BMP reader decodes, then the AND
-    /// mask sets alpha where it applies.
-    /// </summary>
-    internal static Raster<Rgba8> DecodeBmp(EgamiInput input, ReadOnlySpan<byte> entry, DibLayout dib, ReaderOptions options)
+    /// <summary>Returns a BMP entry as a BMP file: a file header in front and the height without the mask's rows.</summary>
+    private static byte[] BmpFile(ReadOnlySpan<byte> entry, DibLayout dib)
     {
-        if (dib.HeaderSize == 40 && dib.Compression == 0 && dib.Bits is 24 or 32 && dib.PixelOffset + (dib.ColorStride * dib.Height) <= entry.Length)
-        {
-            return DecodeDirect(input, entry, dib, options);
-        }
-
         byte[] file = new byte[14 + entry.Length];
         file[0] = (byte)'B';
         file[1] = (byte)'M';
@@ -257,6 +287,21 @@ internal sealed class IcoReader : IFormatReader, IRowSourceReader, IMultiImageRe
             BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(14 + 8), dib.Height);
         }
 
+        return file;
+    }
+
+    /// <summary>
+    /// Decodes a BMP entry: a 14-byte file header and the halved height make it a BMP file the BMP reader decodes, then the AND
+    /// mask sets alpha where it applies.
+    /// </summary>
+    internal static Raster<Rgba8> DecodeBmp(EgamiInput input, ReadOnlySpan<byte> entry, DibLayout dib, ReaderOptions options)
+    {
+        if (dib.HeaderSize == 40 && dib.Compression == 0 && dib.Bits is 24 or 32 && dib.PixelOffset + (dib.ColorStride * dib.Height) <= entry.Length)
+        {
+            return DecodeDirect(input, entry, dib, options);
+        }
+
+        byte[] file = BmpFile(entry, dib);
         Raster<Rgba8> raster = WithInput(input, file, sub => BmpReader.Instance.Read<Rgba8>(sub, Inner(options)));
         try
         {

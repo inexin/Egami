@@ -5,9 +5,11 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
-- Egami: `IndexedImage.Load` reads the palette indices a PNG or GIF stores, without turning them into colors, and
+- Egami and Egami.Formats.Extended: `IndexedImage.Load` reads the palette indices a PNG, GIF, BMP, TGA, TIFF, ICO, CUR, PSD or
+  PCX file stores, without turning them into colors, and
   `IndexedAnimation.Load` every frame of a GIF or palette APNG as stored. `IndexedImage` also gains `BitsPerIndex`,
-  `Metadata` and `ToRaster`, and `RasterInfo.BitsPerIndex` says how many bits a file's indices take.
+  `Metadata` and `ToRaster`, `RasterInfo.BitsPerIndex` says how many bits a file's indices take, and `TgaDetails`,
+  `TiffDetails`, `IcoDetails` and `PsdDetails` gain `Palette`.
 - Egami: reads JPEG XR (ITU-T T.832, HD Photo; `.jxr`, `.wdp`, `.hdp`, and JPX files that hold it): every pixel format,
   from black and white to floating point, CMYK and up to eight channels, in spatial and frequency order, with every overlap
   mode and chroma subsampling, tiles and alpha, and HD Photo 1.0 streams, bit for bit as Microsoft's jxrlib decodes them.

@@ -206,7 +206,8 @@ internal abstract class ExtendedRows<TNatural, TWork> : RowReader<TNatural>, IWh
         base.Dispose(disposing);
     }
 
-    private void Truncated(int y)
+    /// <summary>Notes that the data ended in row <paramref name="y"/>, or throws when strict.</summary>
+    protected void Truncated(int y)
     {
         if (Strict)
         {

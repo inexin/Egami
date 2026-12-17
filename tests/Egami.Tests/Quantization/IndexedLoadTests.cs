@@ -1,8 +1,13 @@
 using System.Buffers.Binary;
 
 using Egami.Formats;
+using Egami.Formats.Bmp;
 using Egami.Formats.Gif;
+using Egami.Formats.Ico;
 using Egami.Formats.Png;
+using Egami.Formats.Psd;
+using Egami.Formats.Tga;
+using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Quantization;
@@ -18,14 +23,14 @@ public class IndexedLoadTests
     public static TheoryData<string> Files() =>
     [
         .. Directory.EnumerateFiles(Images, "*", SearchOption.AllDirectories)
-            .Where(f => Path.GetExtension(f) is ".png" or ".gif" or ".apng")
+            .Where(f => Path.GetExtension(f) is ".png" or ".gif" or ".apng" or ".bmp" or ".tga" or ".tif" or ".tiff" or ".ico" or ".cur" or ".psd")
             .Select(f => Path.GetRelativePath(Images, f).Replace('\\', '/'))
             .Where(f => !f.StartsWith("fuzz/", StringComparison.Ordinal))
             .Order(StringComparer.Ordinal),
     ];
 
     /// <summary>
-    /// Every PNG and GIF file, whole and cut at three places: an indexed load succeeds exactly when the file has a palette, and
+    /// Every file of a format with palettes, whole and cut at three places: an indexed load succeeds exactly when the file has a palette, and
     /// its colors are Load's pixels, with the same warnings.
     /// </summary>
     [Theory]
@@ -72,7 +77,7 @@ public class IndexedLoadTests
     {
         byte[] data = File.ReadAllBytes(Path.Combine(Images, name));
         using Raster<Rgba8>? loaded = TryLoad(data);
-        if (loaded is null || !IsPalette(data))
+        if (loaded is null || Path.GetExtension(name) is not (".png" or ".gif" or ".apng") || !IsPalette(data))
         {
             return;
         }
@@ -241,8 +246,114 @@ public class IndexedLoadTests
 
     private static byte[] Rgb(byte r, byte g, byte b) => [r, g, b];
 
-    private static bool IsPalette(byte[] data) =>
-        data.Length > 25 && (data[0] == 'G' || (data[0] == 0x89 && data[25] == 3));
+    private static bool IsPalette(byte[] data)
+    {
+        try
+        {
+            return Raster.Probe(data).BitsPerIndex is not null;
+        }
+        catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>A format's details give the palette an indexed load gives, without its alpha.</summary>
+    [Theory]
+    [MemberData(nameof(Files))]
+    public void DetailsHoldThePalette(string name)
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(Images, name));
+        using Raster<Rgba8>? loaded = TryLoad(data);
+        if (loaded is null || !IsPalette(data))
+        {
+            return;
+        }
+
+        ReadOnlyMemory<Rgb8>? details = loaded.Metadata.FormatDetails switch
+        {
+            BmpDetails bmp => bmp.Palette,
+            TgaDetails tga => tga.Palette,
+            TiffDetails tiff => tiff.Palette,
+            IcoDetails ico => ico.Palette,
+            PsdDetails psd => psd.Palette,
+            _ => default(ReadOnlyMemory<Rgb8>?),
+        };
+        if (details is not ReadOnlyMemory<Rgb8> palette)
+        {
+            return;
+        }
+
+        using IndexedImage image = IndexedImage.Load(data);
+        Assert.Equal(image.Palette.Colors.Select(c => new Rgb8(c.R, c.G, c.B)), palette.ToArray().Take(image.Palette.Count));
+    }
+
+    [Fact]
+    public void BmpRunsThatSkipPixelsShowThemBlack()
+    {
+        // 6 x 3, RLE8, bottom row first: two pixels, a delta of 1 right and 1 up, two pixels, end of bitmap.
+        byte[] data = Bmp(6, 3, 8, 1, 2, [255, 0, 0, 0, 255, 0], [2, 1, 0, 2, 1, 1, 2, 1, 0, 1]);
+        using Raster<Rgba8> loaded = Raster.Load<Rgba8>(data);
+        using IndexedImage image = IndexedImage.Load(data);
+        using Raster<Rgba8> colors = image.ToRaster();
+
+        AssertSame(loaded, colors, "RLE with a delta");
+        Assert.Equal([1, 1, 0, 0, 0, 0], image.Row(2).ToArray());
+        Assert.Equal([0, 0, 0, 1, 1, 0], image.Row(1).ToArray());
+        Assert.Equal(Rgba8.Black, colors.Frames[0].Row(0)[0]);
+    }
+
+    [Theory]
+    [InlineData(false, 0x00)]
+    [InlineData(false, 0x20)]
+    [InlineData(false, 0x30)]
+    [InlineData(true, 0x10)]
+    public void TgaColorMapThatStartsLaterKeepsThePixelValues(bool rle, int origin)
+    {
+        // A map of 2 entries starting at 3; one pixel value below it.
+        byte[] pixels = [3, 4, 1, 4, 4, 3];
+        byte[] body = rle ? [0x82, 3, 0x02, 1, 4, 4] : pixels;
+        byte[] data =
+        [
+            0, 1, (byte)(rle ? 9 : 1), 3, 0, 2, 0, 24, 0, 0, 0, 0, 3, 0, 2, 0, 8, (byte)origin,
+            10, 20, 30, 40, 50, 60,
+            .. body,
+        ];
+        using Raster<Rgba8> loaded = Raster.Load<Rgba8>(data, TgaFormat.Info);
+        using IndexedImage image = IndexedImage.Load(data, TgaFormat.Info);
+        using Raster<Rgba8> colors = image.ToRaster();
+
+        AssertSame(loaded, colors, "TGA color map from 3");
+        Assert.Equal(5, image.Palette.Count);
+        Assert.Equal(Rgba8.Black, image.Palette.Colors[0]);
+        Assert.Equal(new Rgba8(30, 20, 10, 255), image.Palette.Colors[3]);
+        Assert.Contains(image.Metadata.Warnings, w => w.Id == "Tga.IndexOutOfRange");
+        Assert.Equal(loaded.Metadata.Warnings, image.Metadata.Warnings);
+    }
+
+    /// <summary>A bottom-up BMP with a BITMAPINFOHEADER, a BGR0 color table and the given pixel data.</summary>
+    private static byte[] Bmp(int width, int height, int bits, int compression, int colors, byte[] bgr, byte[] pixels)
+    {
+        int offset = 14 + 40 + (colors * 4);
+        byte[] data = new byte[offset + pixels.Length];
+        "BM"u8.CopyTo(data);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(2), data.Length);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(10), offset);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(14), 40);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(18), width);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(22), height);
+        data[26] = 1;
+        data[28] = (byte)bits;
+        data[30] = (byte)compression;
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(46), colors);
+        for (int i = 0; i < colors; i++)
+        {
+            bgr.AsSpan(i * 3, 3).CopyTo(data.AsSpan(54 + (i * 4)));
+        }
+
+        pixels.CopyTo(data.AsSpan(offset));
+        return data;
+    }
 
     private static Raster<Rgba8>? TryLoad(byte[] data)
     {
