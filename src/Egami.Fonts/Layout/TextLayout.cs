@@ -52,7 +52,7 @@ public sealed partial class TextLayout
     /// <summary>Gets the layout box's height: the bottom of the last line.</summary>
     public float Height { get; }
 
-    /// <summary>Gets the widest line's width, without its hanging trailing spaces.</summary>
+    /// <summary>Gets the widest line's width, without its hanging trailing spaces or indent.</summary>
     public float LongestLine { get; }
 
     /// <summary>Gets the lines, top to bottom.</summary>
@@ -274,7 +274,8 @@ public sealed class TextLine
     /// <summary>Gets the line box's height.</summary>
     public float Height => Ascent + Descent;
 
-    /// <summary>Gets the x where the line's content starts on the left, hanging spaces aside.</summary>
+    /// <summary>Gets the x where the line's content starts on the left, hanging spaces aside and
+    /// <see cref="ParagraphStyle.TextIndent"/> included.</summary>
     public float Left { get; }
 
     /// <summary>Gets the width of the line's content, without hanging trailing spaces.</summary>
@@ -429,7 +430,8 @@ public sealed class LineFlow
 
     /// <summary>
     /// Gets or sets the width lines after the next one are expected to have, for <see cref="LineFill.Optimal"/>, which plans the
-    /// rest of the paragraph at once: the width after a first-line indent, say. Null, the default, expects the next line's
+    /// rest of the paragraph at once: the width below a picture, say. Like <see cref="NextLine(float)"/>'s, it includes any
+    /// <see cref="ParagraphStyle.TextIndent"/>, which needs no width of its own. Null, the default, expects the next line's
     /// width. A call to <see cref="NextLine(float)"/> with a width the plan did not expect plans again from there.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
@@ -449,7 +451,9 @@ public sealed class LineFlow
     public bool IsComplete => _next >= Paragraph.Text.Length;
 
     /// <summary>Lays out the next line in the available width.</summary>
-    /// <param name="availableWidth">The line's width in canvas units; <see cref="float.PositiveInfinity"/> for no wrapping.</param>
+    /// <param name="availableWidth">The line's full width in canvas units, its <see cref="ParagraphStyle.TextIndent"/> included
+    /// (the flow takes the indent off and adds it to <see cref="TextLine.Left"/>); <see cref="float.PositiveInfinity"/> for no
+    /// wrapping.</param>
     /// <returns>The line, its top at 0, or null when the paragraph is done.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="availableWidth"/> is negative or not a number.</exception>
     public TextLine? NextLine(float availableWidth)
@@ -520,8 +524,9 @@ public sealed class LineFlow
         }
 
         LineDraft draft = _builder.FillTo(_next, plan.Ends[k], width);
-        if (draft.ContentWidth > width + 1e-4f && Paragraph.Style.LineBreaking.OverflowWrap != OverflowWrap.Normal
-            && draft.ContentWidth - _builder.Shrinkable(draft) > width + 1e-4f)
+        float room = _builder.Room(width, _next);
+        if (draft.ContentWidth > room + 1e-4f && Paragraph.Style.LineBreaking.OverflowWrap != OverflowWrap.Normal
+            && draft.ContentWidth - _builder.Shrinkable(draft) > room + 1e-4f)
         {
             // A piece too wide for any line, even with its spaces shrunk: break it as greedy filling does, and plan again after
             // it.

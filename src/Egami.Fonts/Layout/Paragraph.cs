@@ -188,7 +188,7 @@ public sealed class Paragraph
             drafts[^1] = flow.Builder.Ellipsize(drafts[^1], width, out hidden, out hiddenEnd);
         }
 
-        float boxWidth = float.IsFinite(width) ? width : drafts.Count == 0 ? 0 : drafts.Max(d => d.ContentWidth);
+        float boxWidth = float.IsFinite(width) ? width : drafts.Count == 0 ? 0 : flow.Builder.BoxWidth(drafts);
         List<TextLine> lines = new(drafts.Count);
         float top = 0;
         float blockSize = drafts.Sum(d => d.Ascent + d.Descent);

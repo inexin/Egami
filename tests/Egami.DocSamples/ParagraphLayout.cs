@@ -393,6 +393,33 @@ public class ParagraphLayout
     }
 
     [Fact]
+    public void Indents()
+    {
+        FontFamily family = Noto();
+        #region text-indent
+        // A first-line indent of one em and a hanging indent for a list item, as CSS text-indent sets them: each line's room is
+        // the width less its indent, and tab stops stay where they are, so the text after the bullet's tab and the lines
+        // under it line up on the stop.
+        TextStyle body = new() { FontFamilies = [family], Size = 14 };
+        ParagraphStyle prose = new() { DefaultStyle = body, TextIndent = new TextIndent(body.Size!.Value) };
+        TextLayout story = Paragraph.Create("Once upon a time, in a land of many long lines, a paragraph began a little further in.", prose).Layout(220);
+
+        ParagraphStyle item = new()
+        {
+            DefaultStyle = body,
+            TextIndent = new TextIndent(20, Hanging: true),
+            TabStops = [new TabStop(20)],
+        };
+        TextLayout bullet = Paragraph.Create("\u2022\tA list item long enough to wrap onto a second line, under its first word.", item).Layout(220);
+        #endregion
+
+        Assert.Equal(14, story.Lines[0].Left);
+        Assert.Equal(0, story.Lines[1].Left);
+        Assert.Equal(20, bullet.Lines[1].Left);
+        Assert.Equal(bullet.Lines[1].Left, bullet.Lines[0].Runs[^1].X, 3);
+    }
+
+    [Fact]
     public void JustifiedLineBreaks()
     {
         FontFamily family = Noto();

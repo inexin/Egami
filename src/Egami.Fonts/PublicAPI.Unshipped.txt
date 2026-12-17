@@ -516,3 +516,22 @@ static Egami.Fonts.Type1GlyphMetrics.operator ==(Egami.Fonts.Type1GlyphMetrics l
 ~override Egami.Fonts.Type1CharString.ToString() -> string
 ~override Egami.Fonts.Type1GlyphMetrics.Equals(object obj) -> bool
 ~override Egami.Fonts.Type1GlyphMetrics.ToString() -> string
+Egami.Fonts.Layout.TextIndent
+Egami.Fonts.Layout.TextIndent.Deconstruct(out float Size, out bool Hanging, out bool EachLine) -> void
+Egami.Fonts.Layout.TextIndent.EachLine.get -> bool
+Egami.Fonts.Layout.TextIndent.EachLine.init -> void
+Egami.Fonts.Layout.TextIndent.Equals(Egami.Fonts.Layout.TextIndent other) -> bool
+Egami.Fonts.Layout.TextIndent.Hanging.get -> bool
+Egami.Fonts.Layout.TextIndent.Hanging.init -> void
+Egami.Fonts.Layout.TextIndent.Size.get -> float
+Egami.Fonts.Layout.TextIndent.Size.init -> void
+Egami.Fonts.Layout.TextIndent.TextIndent() -> void
+Egami.Fonts.Layout.TextIndent.TextIndent(float Size, bool Hanging = false, bool EachLine = false) -> void
+Egami.Fonts.Layout.ParagraphStyle.TextIndent.get -> Egami.Fonts.Layout.TextIndent
+Egami.Fonts.Layout.ParagraphStyle.TextIndent.init -> void
+override Egami.Fonts.Layout.TextIndent.GetHashCode() -> int
+static Egami.Fonts.Layout.TextIndent.None.get -> Egami.Fonts.Layout.TextIndent
+static Egami.Fonts.Layout.TextIndent.operator !=(Egami.Fonts.Layout.TextIndent left, Egami.Fonts.Layout.TextIndent right) -> bool
+static Egami.Fonts.Layout.TextIndent.operator ==(Egami.Fonts.Layout.TextIndent left, Egami.Fonts.Layout.TextIndent right) -> bool
+~override Egami.Fonts.Layout.TextIndent.Equals(object obj) -> bool
+~override Egami.Fonts.Layout.TextIndent.ToString() -> string

@@ -237,8 +237,16 @@ changes that break code come only in a new major version.
   clamped, an uncompressed track that large is refused with `NotSupportedException`, and a packet that leaves a gap of more
   than 4,194,304 frames is refused with `ArgumentException`.
 
+## Egami.VectorFormats 0.1.0-preview.2 (unreleased)
+
+- Egami.VectorFormats: ODG and CorelDRAW first-line indents are drawn.
+
 ## Egami.Fonts 1.7.0 (unreleased)
 
+- Egami.Fonts: paragraph indents. `ParagraphStyle.TextIndent` indents the first line, or with `Hanging` every other line, and
+  with `EachLine` the lines after hard breaks too, as CSS `text-indent`; negative sizes outdent. Every line filling, `LineFlow`,
+  alignment, justification, ellipsis and intrinsic widths use each line's own room; tab stops stay measured from the box's
+  start edge.
 - Egami.Fonts: `LoadableFont.Make` makes an OpenType font of a Type 1 font: its CFF conversion with the sfnt tables, a
   character map from its glyph names and encoding, and its widths.
 - Egami.Fonts: TeX fonts as typefaces. `TexFont.ToTypeface` makes an OpenType font (CFF) of a TeX font's Type 1, TrueType,
