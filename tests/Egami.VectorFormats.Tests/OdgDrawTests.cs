@@ -443,4 +443,38 @@ public class OdgDrawTests
         EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxPixels = 100 } };
         Assert.Throws<LimitExceededException>(() => page.Rasterize<Rgba8>(new VectorRenderOptions { Context = context }));
     }
+
+    // A paragraph's fo:text-indent moves its first line only; 20 mm is 20 pixels here.
+    [Theory]
+    [InlineData("true")]
+    [InlineData("false")]
+    public void AFirstLineIndentIsDrawn(string wrap)
+    {
+        string automatic = Style("gr1", $"draw:fill=\"none\" draw:stroke=\"none\" fo:wrap-option=\"{(wrap == "true" ? "wrap" : "no-wrap")}\" draw:textarea-horizontal-align=\"left\" fo:padding=\"0mm\"")
+            + "<style:style style:name=\"P1\" style:family=\"paragraph\"><style:paragraph-properties fo:text-indent=\"20mm\"/><style:text-properties fo:font-size=\"24pt\"/></style:style>";
+        using Raster<Rgba8> raster = Draw(
+            "<draw:frame draw:style-name=\"gr1\" svg:x=\"0mm\" svg:y=\"0mm\" svg:width=\"100mm\" svg:height=\"50mm\"><draw:text-box>"
+            + "<text:p text:style-name=\"P1\">HHHH<text:line-break/>HHHH</text:p></draw:text-box></draw:frame>",
+            automatic);
+
+        Assert.InRange(FirstInk(raster, 0, 9), 20, 23);
+        Assert.InRange(FirstInk(raster, 9, 18), 0, 3);
+    }
+
+    /// <summary>The leftmost column with dark ink in a band of rows.</summary>
+    private static int FirstInk(Raster<Rgba8> raster, int top, int bottom)
+    {
+        for (int x = 0; x < raster.Width; x++)
+        {
+            for (int y = top; y < bottom; y++)
+            {
+                if (Near(raster.GetPixel(x, y), 0, 0, 0, 128))
+                {
+                    return x;
+                }
+            }
+        }
+
+        return raster.Width;
+    }
 }

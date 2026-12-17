@@ -136,6 +136,36 @@ public class CdrTextTests
     }
 
     [Fact]
+    public void AFirstLineIndentIsDrawn()
+    {
+        // The same paragraph text with and without half an inch of first-line indent: its ink starts 50 pixels further in.
+        static int FirstInk(double first)
+        {
+            CdrFiles w = new(V);
+            byte[] stlt = Stlt([new Style(100, 0, "base", Indent: 50)], indents: [(50, 0, first, 0)]);
+            byte[] body = Txsm(V, [5], [Paragraph(V, 100, [Run(V, 1, points: 36)], "HHH")]);
+            byte[] file = File(w, [Font(V, 1, "Arial"), stlt, body], TextObject(w, 5, w.Trfd(), paragraph: (4, 2)));
+            using Raster<Rgba8> raster = VectorDrawing.Load(file).Pages[0].Rasterize<Rgba8>(new VectorRenderOptions { Dpi = 100 });
+            for (int x = 0; x < raster.Width; x++)
+            {
+                for (int y = 0; y < raster.Height; y++)
+                {
+                    if (raster.GetPixel(x, y) is { R: < 128, G: < 128, B: < 128, A: > 128 })
+                    {
+                        return x;
+                    }
+                }
+            }
+
+            return -1;
+        }
+
+        int plain = FirstInk(0);
+        Assert.True(plain >= 0);
+        Assert.InRange(FirstInk(0.5) - plain, 49, 51);
+    }
+
+    [Fact]
     public void AnEmptyParagraphTakesALineAndTabsAreKept()
     {
         CdrFiles w = new(V);
