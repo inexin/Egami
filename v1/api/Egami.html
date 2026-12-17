@@ -259,6 +259,13 @@ input order, so the same inputs always give the same sheet. Sprites are never ro
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.TensorOptions.html">TensorOptions</a></dt>
+      <dd><p>How pixels become a model's input, and a model's output pixels: the dimension order, the channels, and the normalization
+<code>out = (v × Scale − Mean[c]) / Std[c]</code>, where v is the stored value on the pixel type's own 0 to 1 scale (an 8-bit value
+/ 255, a 16-bit one / 65535, a float as it is, not clamped). Change a preset with a <code>with</code> expression.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
       <dd><p>Thrown when no registered format matches the data, or the matching format cannot read or write.</p>
 </dd>
@@ -375,6 +382,16 @@ Enums
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.InkDepth.html">InkDepth</a></dt>
       <dd><p>How many bits each plane of an <a class="xref" href="Egami.InkRaster.html">InkRaster</a> stores per pixel.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.TensorChannels.html">TensorChannels</a></dt>
+      <dd><p>The channels of a tensor, in order.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.TensorLayout.html">TensorLayout</a></dt>
+      <dd><p>The order of a tensor's dimensions.</p>
 </dd>
     </dl>
     <h3 id="delegates">

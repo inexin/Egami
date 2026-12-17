@@ -18977,6 +18977,48 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.TensorChannels.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.TensorChannels.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.TensorChannels",
+      "Summary": "<p sourcefile=\"api/Egami.TensorChannels.yml\" sourcestartlinenumber=\"1\">The channels of a tensor, in order.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.TensorLayout.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.TensorLayout.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.TensorLayout",
+      "Summary": "<p sourcefile=\"api/Egami.TensorLayout.yml\" sourcestartlinenumber=\"1\">The order of a tensor's dimensions.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.TensorOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.TensorOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.TensorOptions",
+      "Summary": "<p sourcefile=\"api/Egami.TensorOptions.yml\" sourcestartlinenumber=\"1\">How pixels become a model's input, and a model's output pixels: the dimension order, the channels, and the normalization\n<code>out = (v × Scale − Mean[c]) / Std[c]</code>, where v is the stored value on the pixel type's own 0 to 1 scale (an 8-bit value\n/ 255, a 16-bit one / 65535, a float as it is, not clamped). Change a preset with a <code>with</code> expression.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.UnsupportedFormatException.yml",
       "output": {
         ".html": {
@@ -24660,6 +24702,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/guides/lossless-archiving.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/guides/machine-learning.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/machine-learning.html"
         }
       },
       "version": ""

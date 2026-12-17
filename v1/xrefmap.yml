@@ -98462,6 +98462,40 @@ references:
   fullName.vb: Egami.Raster.ConvertColor(Of TTo)(Egami.Colors.ColorProfile, Egami.Colors.ColorTransformOptions)
   nameWithType: Raster.ConvertColor<TTo>(ColorProfile, ColorTransformOptions?)
   nameWithType.vb: Raster.ConvertColor(Of TTo)(ColorProfile, ColorTransformOptions)
+- uid: Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList{Egami.Raster},System.Span{System.Single},Egami.TensorOptions)
+  name: CopyToTensor(IReadOnlyList<Raster>, Span<float>, TensorOptions?)
+  href: api/Egami.Raster.html#Egami_Raster_CopyToTensor_System_Collections_Generic_IReadOnlyList_Egami_Raster__System_Span_System_Single__Egami_TensorOptions_
+  commentId: M:Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList{Egami.Raster},System.Span{System.Single},Egami.TensorOptions)
+  name.vb: CopyToTensor(IReadOnlyList(Of Raster), Span(Of Single), TensorOptions)
+  fullName: Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList<Egami.Raster>, System.Span<float>, Egami.TensorOptions?)
+  fullName.vb: Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList(Of Egami.Raster), System.Span(Of Single), Egami.TensorOptions)
+  nameWithType: Raster.CopyToTensor(IReadOnlyList<Raster>, Span<float>, TensorOptions?)
+  nameWithType.vb: Raster.CopyToTensor(IReadOnlyList(Of Raster), Span(Of Single), TensorOptions)
+- uid: Egami.Raster.CopyToTensor(System.Span{System.Half},Egami.TensorOptions,System.Int32)
+  name: CopyToTensor(Span<Half>, TensorOptions?, int)
+  href: api/Egami.Raster.html#Egami_Raster_CopyToTensor_System_Span_System_Half__Egami_TensorOptions_System_Int32_
+  commentId: M:Egami.Raster.CopyToTensor(System.Span{System.Half},Egami.TensorOptions,System.Int32)
+  name.vb: CopyToTensor(Span(Of Half), TensorOptions, Integer)
+  fullName: Egami.Raster.CopyToTensor(System.Span<System.Half>, Egami.TensorOptions?, int)
+  fullName.vb: Egami.Raster.CopyToTensor(System.Span(Of System.Half), Egami.TensorOptions, Integer)
+  nameWithType: Raster.CopyToTensor(Span<Half>, TensorOptions?, int)
+  nameWithType.vb: Raster.CopyToTensor(Span(Of Half), TensorOptions, Integer)
+- uid: Egami.Raster.CopyToTensor(System.Span{System.Single},Egami.TensorOptions,System.Int32)
+  name: CopyToTensor(Span<float>, TensorOptions?, int)
+  href: api/Egami.Raster.html#Egami_Raster_CopyToTensor_System_Span_System_Single__Egami_TensorOptions_System_Int32_
+  commentId: M:Egami.Raster.CopyToTensor(System.Span{System.Single},Egami.TensorOptions,System.Int32)
+  name.vb: CopyToTensor(Span(Of Single), TensorOptions, Integer)
+  fullName: Egami.Raster.CopyToTensor(System.Span<float>, Egami.TensorOptions?, int)
+  fullName.vb: Egami.Raster.CopyToTensor(System.Span(Of Single), Egami.TensorOptions, Integer)
+  nameWithType: Raster.CopyToTensor(Span<float>, TensorOptions?, int)
+  nameWithType.vb: Raster.CopyToTensor(Span(Of Single), TensorOptions, Integer)
+- uid: Egami.Raster.CopyToTensor*
+  name: CopyToTensor
+  href: api/Egami.Raster.html#Egami_Raster_CopyToTensor_
+  commentId: Overload:Egami.Raster.CopyToTensor
+  isSpec: "True"
+  fullName: Egami.Raster.CopyToTensor
+  nameWithType: Raster.CopyToTensor
 - uid: Egami.Raster.CountColors(System.Int32)
   name: CountColors(int)
   href: api/Egami.Raster.html#Egami_Raster_CountColors_System_Int32_
@@ -98703,6 +98737,38 @@ references:
   isSpec: "True"
   fullName: Egami.Raster.FrameCount
   nameWithType: Raster.FrameCount
+- uid: Egami.Raster.FromClassScores(System.ReadOnlySpan{System.Single},System.Int32,System.Int32,System.Int32,Egami.TensorLayout,Egami.EgamiContext)
+  name: FromClassScores(ReadOnlySpan<float>, int, int, int, TensorLayout, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_FromClassScores_System_ReadOnlySpan_System_Single__System_Int32_System_Int32_System_Int32_Egami_TensorLayout_Egami_EgamiContext_
+  commentId: M:Egami.Raster.FromClassScores(System.ReadOnlySpan{System.Single},System.Int32,System.Int32,System.Int32,Egami.TensorLayout,Egami.EgamiContext)
+  name.vb: FromClassScores(ReadOnlySpan(Of Single), Integer, Integer, Integer, TensorLayout, EgamiContext)
+  fullName: Egami.Raster.FromClassScores(System.ReadOnlySpan<float>, int, int, int, Egami.TensorLayout, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.FromClassScores(System.ReadOnlySpan(Of Single), Integer, Integer, Integer, Egami.TensorLayout, Egami.EgamiContext)
+  nameWithType: Raster.FromClassScores(ReadOnlySpan<float>, int, int, int, TensorLayout, EgamiContext?)
+  nameWithType.vb: Raster.FromClassScores(ReadOnlySpan(Of Single), Integer, Integer, Integer, TensorLayout, EgamiContext)
+- uid: Egami.Raster.FromClassScores*
+  name: FromClassScores
+  href: api/Egami.Raster.html#Egami_Raster_FromClassScores_
+  commentId: Overload:Egami.Raster.FromClassScores
+  isSpec: "True"
+  fullName: Egami.Raster.FromClassScores
+  nameWithType: Raster.FromClassScores
+- uid: Egami.Raster.FromTensor*
+  name: FromTensor
+  href: api/Egami.Raster.html#Egami_Raster_FromTensor_
+  commentId: Overload:Egami.Raster.FromTensor
+  isSpec: "True"
+  fullName: Egami.Raster.FromTensor
+  nameWithType: Raster.FromTensor
+- uid: Egami.Raster.FromTensor``1(System.ReadOnlySpan{System.Single},System.Int32,System.Int32,Egami.TensorOptions,Egami.EgamiContext)
+  name: FromTensor<TPixel>(ReadOnlySpan<float>, int, int, TensorOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_FromTensor__1_System_ReadOnlySpan_System_Single__System_Int32_System_Int32_Egami_TensorOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.FromTensor``1(System.ReadOnlySpan{System.Single},System.Int32,System.Int32,Egami.TensorOptions,Egami.EgamiContext)
+  name.vb: FromTensor(Of TPixel)(ReadOnlySpan(Of Single), Integer, Integer, TensorOptions, EgamiContext)
+  fullName: Egami.Raster.FromTensor<TPixel>(System.ReadOnlySpan<float>, int, int, Egami.TensorOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.FromTensor(Of TPixel)(System.ReadOnlySpan(Of Single), Integer, Integer, Egami.TensorOptions, Egami.EgamiContext)
+  nameWithType: Raster.FromTensor<TPixel>(ReadOnlySpan<float>, int, int, TensorOptions?, EgamiContext?)
+  nameWithType.vb: Raster.FromTensor(Of TPixel)(ReadOnlySpan(Of Single), Integer, Integer, TensorOptions, EgamiContext)
 - uid: Egami.Raster.GetColors(System.Int32,System.Int32)
   name: GetColors(int, int)
   href: api/Egami.Raster.html#Egami_Raster_GetColors_System_Int32_System_Int32_
@@ -133928,6 +133994,225 @@ references:
   isSpec: "True"
   fullName: Egami.SystemDrawing.ToolboxBitmapAttribute.GetImageFromResource
   nameWithType: ToolboxBitmapAttribute.GetImageFromResource
+- uid: Egami.TensorChannels
+  name: TensorChannels
+  href: api/Egami.TensorChannels.html
+  commentId: T:Egami.TensorChannels
+  fullName: Egami.TensorChannels
+  nameWithType: TensorChannels
+- uid: Egami.TensorChannels.Bgr
+  name: Bgr
+  href: api/Egami.TensorChannels.html#Egami_TensorChannels_Bgr
+  commentId: F:Egami.TensorChannels.Bgr
+  fullName: Egami.TensorChannels.Bgr
+  nameWithType: TensorChannels.Bgr
+- uid: Egami.TensorChannels.Bgra
+  name: Bgra
+  href: api/Egami.TensorChannels.html#Egami_TensorChannels_Bgra
+  commentId: F:Egami.TensorChannels.Bgra
+  fullName: Egami.TensorChannels.Bgra
+  nameWithType: TensorChannels.Bgra
+- uid: Egami.TensorChannels.Gray
+  name: Gray
+  href: api/Egami.TensorChannels.html#Egami_TensorChannels_Gray
+  commentId: F:Egami.TensorChannels.Gray
+  fullName: Egami.TensorChannels.Gray
+  nameWithType: TensorChannels.Gray
+- uid: Egami.TensorChannels.Rgb
+  name: Rgb
+  href: api/Egami.TensorChannels.html#Egami_TensorChannels_Rgb
+  commentId: F:Egami.TensorChannels.Rgb
+  fullName: Egami.TensorChannels.Rgb
+  nameWithType: TensorChannels.Rgb
+- uid: Egami.TensorChannels.Rgba
+  name: Rgba
+  href: api/Egami.TensorChannels.html#Egami_TensorChannels_Rgba
+  commentId: F:Egami.TensorChannels.Rgba
+  fullName: Egami.TensorChannels.Rgba
+  nameWithType: TensorChannels.Rgba
+- uid: Egami.TensorLayout
+  name: TensorLayout
+  href: api/Egami.TensorLayout.html
+  commentId: T:Egami.TensorLayout
+  fullName: Egami.TensorLayout
+  nameWithType: TensorLayout
+- uid: Egami.TensorLayout.Chw
+  name: Chw
+  href: api/Egami.TensorLayout.html#Egami_TensorLayout_Chw
+  commentId: F:Egami.TensorLayout.Chw
+  fullName: Egami.TensorLayout.Chw
+  nameWithType: TensorLayout.Chw
+- uid: Egami.TensorLayout.Hwc
+  name: Hwc
+  href: api/Egami.TensorLayout.html#Egami_TensorLayout_Hwc
+  commentId: F:Egami.TensorLayout.Hwc
+  fullName: Egami.TensorLayout.Hwc
+  nameWithType: TensorLayout.Hwc
+- uid: Egami.TensorOptions
+  name: TensorOptions
+  href: api/Egami.TensorOptions.html
+  commentId: T:Egami.TensorOptions
+  fullName: Egami.TensorOptions
+  nameWithType: TensorOptions
+- uid: Egami.TensorOptions.Caffe
+  name: Caffe
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Caffe
+  commentId: P:Egami.TensorOptions.Caffe
+  fullName: Egami.TensorOptions.Caffe
+  nameWithType: TensorOptions.Caffe
+- uid: Egami.TensorOptions.Caffe*
+  name: Caffe
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Caffe_
+  commentId: Overload:Egami.TensorOptions.Caffe
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Caffe
+  nameWithType: TensorOptions.Caffe
+- uid: Egami.TensorOptions.ChannelCount
+  name: ChannelCount
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_ChannelCount
+  commentId: P:Egami.TensorOptions.ChannelCount
+  fullName: Egami.TensorOptions.ChannelCount
+  nameWithType: TensorOptions.ChannelCount
+- uid: Egami.TensorOptions.ChannelCount*
+  name: ChannelCount
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_ChannelCount_
+  commentId: Overload:Egami.TensorOptions.ChannelCount
+  isSpec: "True"
+  fullName: Egami.TensorOptions.ChannelCount
+  nameWithType: TensorOptions.ChannelCount
+- uid: Egami.TensorOptions.Channels
+  name: Channels
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Channels
+  commentId: P:Egami.TensorOptions.Channels
+  fullName: Egami.TensorOptions.Channels
+  nameWithType: TensorOptions.Channels
+- uid: Egami.TensorOptions.Channels*
+  name: Channels
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Channels_
+  commentId: Overload:Egami.TensorOptions.Channels
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Channels
+  nameWithType: TensorOptions.Channels
+- uid: Egami.TensorOptions.Clip
+  name: Clip
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Clip
+  commentId: P:Egami.TensorOptions.Clip
+  fullName: Egami.TensorOptions.Clip
+  nameWithType: TensorOptions.Clip
+- uid: Egami.TensorOptions.Clip*
+  name: Clip
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Clip_
+  commentId: Overload:Egami.TensorOptions.Clip
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Clip
+  nameWithType: TensorOptions.Clip
+- uid: Egami.TensorOptions.Default
+  name: Default
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Default
+  commentId: P:Egami.TensorOptions.Default
+  fullName: Egami.TensorOptions.Default
+  nameWithType: TensorOptions.Default
+- uid: Egami.TensorOptions.Default*
+  name: Default
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Default_
+  commentId: Overload:Egami.TensorOptions.Default
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Default
+  nameWithType: TensorOptions.Default
+- uid: Egami.TensorOptions.ImageNet
+  name: ImageNet
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_ImageNet
+  commentId: P:Egami.TensorOptions.ImageNet
+  fullName: Egami.TensorOptions.ImageNet
+  nameWithType: TensorOptions.ImageNet
+- uid: Egami.TensorOptions.ImageNet*
+  name: ImageNet
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_ImageNet_
+  commentId: Overload:Egami.TensorOptions.ImageNet
+  isSpec: "True"
+  fullName: Egami.TensorOptions.ImageNet
+  nameWithType: TensorOptions.ImageNet
+- uid: Egami.TensorOptions.Layout
+  name: Layout
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Layout
+  commentId: P:Egami.TensorOptions.Layout
+  fullName: Egami.TensorOptions.Layout
+  nameWithType: TensorOptions.Layout
+- uid: Egami.TensorOptions.Layout*
+  name: Layout
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Layout_
+  commentId: Overload:Egami.TensorOptions.Layout
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Layout
+  nameWithType: TensorOptions.Layout
+- uid: Egami.TensorOptions.LengthFor(System.Int32,System.Int32)
+  name: LengthFor(int, int)
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_LengthFor_System_Int32_System_Int32_
+  commentId: M:Egami.TensorOptions.LengthFor(System.Int32,System.Int32)
+  name.vb: LengthFor(Integer, Integer)
+  fullName: Egami.TensorOptions.LengthFor(int, int)
+  fullName.vb: Egami.TensorOptions.LengthFor(Integer, Integer)
+  nameWithType: TensorOptions.LengthFor(int, int)
+  nameWithType.vb: TensorOptions.LengthFor(Integer, Integer)
+- uid: Egami.TensorOptions.LengthFor*
+  name: LengthFor
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_LengthFor_
+  commentId: Overload:Egami.TensorOptions.LengthFor
+  isSpec: "True"
+  fullName: Egami.TensorOptions.LengthFor
+  nameWithType: TensorOptions.LengthFor
+- uid: Egami.TensorOptions.Mean
+  name: Mean
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Mean
+  commentId: P:Egami.TensorOptions.Mean
+  fullName: Egami.TensorOptions.Mean
+  nameWithType: TensorOptions.Mean
+- uid: Egami.TensorOptions.Mean*
+  name: Mean
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Mean_
+  commentId: Overload:Egami.TensorOptions.Mean
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Mean
+  nameWithType: TensorOptions.Mean
+- uid: Egami.TensorOptions.MinusOneToOne
+  name: MinusOneToOne
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_MinusOneToOne
+  commentId: P:Egami.TensorOptions.MinusOneToOne
+  fullName: Egami.TensorOptions.MinusOneToOne
+  nameWithType: TensorOptions.MinusOneToOne
+- uid: Egami.TensorOptions.MinusOneToOne*
+  name: MinusOneToOne
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_MinusOneToOne_
+  commentId: Overload:Egami.TensorOptions.MinusOneToOne
+  isSpec: "True"
+  fullName: Egami.TensorOptions.MinusOneToOne
+  nameWithType: TensorOptions.MinusOneToOne
+- uid: Egami.TensorOptions.Scale
+  name: Scale
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Scale
+  commentId: P:Egami.TensorOptions.Scale
+  fullName: Egami.TensorOptions.Scale
+  nameWithType: TensorOptions.Scale
+- uid: Egami.TensorOptions.Scale*
+  name: Scale
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Scale_
+  commentId: Overload:Egami.TensorOptions.Scale
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Scale
+  nameWithType: TensorOptions.Scale
+- uid: Egami.TensorOptions.Std
+  name: Std
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Std
+  commentId: P:Egami.TensorOptions.Std
+  fullName: Egami.TensorOptions.Std
+  nameWithType: TensorOptions.Std
+- uid: Egami.TensorOptions.Std*
+  name: Std
+  href: api/Egami.TensorOptions.html#Egami_TensorOptions_Std_
+  commentId: Overload:Egami.TensorOptions.Std
+  isSpec: "True"
+  fullName: Egami.TensorOptions.Std
+  nameWithType: TensorOptions.Std
 - uid: Egami.UnsupportedFormatException
   name: UnsupportedFormatException
   href: api/Egami.UnsupportedFormatException.html

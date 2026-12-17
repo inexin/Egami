@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Pixels for machine learning | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Pixels for machine learning | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/machine-learning.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="pixels-for-machine-learning">Pixels for machine learning</h1>
+
+<p>A model takes a flat array of floats and a shape; a raster holds pixels. <code>CopyToTensor</code> turns one into the other, and
+<code>FromTensor</code> and <code>FromClassScores</code> turn a model's output back into a picture. They are part of core Egami and work with any
+runtime: you hand the array to ONNX Runtime, ML.NET or anything else.</p>
+<h2 id="a-classifier">A classifier</h2>
+<pre><code class="lang-csharp">// An ImageNet classifier: the shorter side to 224, cut at the center, RGB planes with ImageNet's mean and std.
+using Raster&lt;Rgb8&gt; photo = Raster.Load&lt;Rgb8&gt;(&quot;duck.png&quot;);
+using Raster&lt;Rgb8&gt; square = photo.Derive(o =&gt; o.Cover(224, 224), Ct);
+float[] input = new float[TensorOptions.ImageNet.LengthFor(224, 224)];
+square.CopyToTensor(input, TensorOptions.ImageNet);
+long[] shape = [1, 3, 224, 224];
+</code></pre>
+<p><code>input</code> is a 1 × 3 × 224 × 224 tensor. Give it to ONNX Runtime with
+<a href="https://onnxruntime.ai/docs/tutorials/csharp/basic_csharp.html"><code>OrtValue.CreateTensorValueFromMemory</code></a>, which wraps the
+array without a copy, or to ML.NET as a <code>float[]</code> column of its
+<a href="https://learn.microsoft.com/en-us/dotnet/api/microsoft.ml.onnxcatalog.applyonnxmodel">ONNX transform</a>.</p>
+<p>Sizing is an ordinary chain in front of the call: <code>Cover</code> is the center crop shown here, <code>Fit</code> with <code>Pad</code> is the letterbox
+below, <code>Resize</code> stretches.</p>
+<h2 id="options">Options</h2>
+<p>Each value written is <code>(v × Scale − Mean[c]) / Std[c]</code>, where <code>v</code> is the stored value on the pixel type's own 0 to 1 scale:
+an 8-bit value / 255, a 16-bit one / 65535, a float as it is, not clamped. <code>Mean</code> and <code>Std</code> are in the order of the channels.</p>
+<table>
+<thead>
+<tr>
+<th>Preset</th>
+<th>Channels</th>
+<th>Values</th>
+<th>Models</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Default</code></td>
+<td>RGB</td>
+<td>0 to 1</td>
+<td>YOLO, many upscalers</td>
+</tr>
+<tr>
+<td><code>ImageNet</code></td>
+<td>RGB</td>
+<td>mean 0.485, 0.456, 0.406, std 0.229, 0.224, 0.225</td>
+<td>most ImageNet-trained PyTorch exports</td>
+</tr>
+<tr>
+<td><code>Clip</code></td>
+<td>RGB</td>
+<td>CLIP's mean and std</td>
+<td>CLIP image encoders</td>
+</tr>
+<tr>
+<td><code>MinusOneToOne</code></td>
+<td>RGB</td>
+<td>-1 to 1</td>
+<td>Inception, MobileNet, many TensorFlow exports</td>
+</tr>
+<tr>
+<td><code>Caffe</code></td>
+<td>BGR</td>
+<td>0 to 255 minus 103.94, 116.78, 123.68</td>
+<td>Caffe and older OpenCV DNN models</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">// A preset, changed where a model differs: here interleaved BGR from -1 to 1.
+TensorOptions options = TensorOptions.MinusOneToOne with { Layout = TensorLayout.Hwc, Channels = TensorChannels.Bgr };
+
+// A mean and std of your own, one per channel.
+TensorOptions custom = TensorOptions.Default with
+{
+    Mean = new float[] { 0.5f, 0.4f, 0.3f },
+    Std = new float[] { 0.25f, 0.25f, 0.25f },
+};
+</code></pre>
+<p>The layout is <code>Chw</code>, a plane per channel, as PyTorch and most ONNX models take it, or <code>Hwc</code>, interleaved, as TensorFlow
+does:</p>
+<pre><code class="lang-csharp">// Two red pixels, one above the other. Planes: R R G G B B. Interleaved: R G B R G B.
+float[] planes = new float[6], interleaved = new float[6];
+pixel.CopyToTensor(planes, new TensorOptions { Layout = TensorLayout.Chw });
+pixel.CopyToTensor(interleaved, new TensorOptions { Layout = TensorLayout.Hwc, Channels = TensorChannels.Rgb });
+</code></pre>
+<ul>
+<li><code>Rgb</code>, <code>Bgr</code> and <code>Gray</code> drop alpha; <code>Rgba</code> and <code>Bgra</code> keep it, and premultiplied pixels are unpremultiplied first.</li>
+<li>A gray picture asked for color repeats its gray value. Gray from color is 0.299 R + 0.587 G + 0.114 B (BT.601), as Pillow,
+torchvision and OpenCV compute it.</li>
+<li>The destination must be exactly <code>LengthFor(width, height)</code> long; a wrong size throws with the expected shape, before
+inference. With a bigger buffer, pass a slice of it.</li>
+<li><code>CopyToTensor(Span&lt;Half&gt;, …)</code> writes 16-bit floats for half-precision models:</li>
+</ul>
+<pre><code class="lang-csharp">// A half-precision model takes 16-bit floats.
+Half[] input = new Half[TensorOptions.ImageNet.LengthFor(photo.Width, photo.Height)];
+photo.CopyToTensor(input, TensorOptions.ImageNet);
+</code></pre><h2 id="a-detector-with-a-letterbox">A detector with a letterbox</h2>
+<pre><code class="lang-csharp">// YOLO: the whole picture fitted into 640 × 640, the rest gray 114, values from 0 to 1.
+using Raster&lt;Rgb8&gt; photo = Raster.Load&lt;Rgb8&gt;(&quot;duck.png&quot;);
+using Raster&lt;Rgb8&gt; boxed = photo.Derive(o =&gt; o.Fit(640, 640), Ct);
+int width = boxed.Width, height = boxed.Height;
+boxed.Apply(o =&gt; o.Pad(640, 640, new Rgba8(114, 114, 114, 255)), Ct);
+float[] input = new float[TensorOptions.Default.LengthFor(640, 640)];
+boxed.CopyToTensor(input);
+
+// A box the model reports in its 640 × 640 input, mapped back to the photo. Pad centers, rounding toward the top left.
+(float x, float y, float boxWidth, float boxHeight) = (320f, 320f, 100f, 50f);
+int left = (640 - width) / 2, top = (640 - height) / 2;
+float scaleX = (float)photo.Width / width, scaleY = (float)photo.Height / height;
+(float x, float y, float width, float height) inPhoto =
+    ((x - left) * scaleX, (y - top) * scaleY, boxWidth * scaleX, boxHeight * scaleY);
+</code></pre><h2 id="a-batch">A batch</h2>
+<pre><code class="lang-csharp">// N pictures of one size fill an N × 3 × 224 × 224 tensor. The list may mix pixel types.
+List&lt;Raster&gt; batch = [];
+foreach (string path in paths)
+{
+    using Raster photo = Raster.Load(path);
+    batch.Add(photo.Derive(o =&gt; o.Cover(224, 224), Ct));
+}
+
+float[] input = new float[batch.Count * TensorOptions.ImageNet.LengthFor(224, 224)];
+Raster.CopyToTensor(batch, input, TensorOptions.ImageNet);
+batch.ForEach(picture =&gt; picture.Dispose());
+</code></pre>
+<p>One picture can also go into a slice of a batch buffer, so a batch can fill as frames arrive, for example from Egami.Video.</p>
+<h2 id="back-to-pictures">Back to pictures</h2>
+<p><code>FromTensor</code> runs the formula backwards, <code>v = (x × Std + Mean) / Scale</code>, and then converts as the pixel type converts:
+integer types clamp and round, float types keep the value. The options that made a model's input give back the same 8-bit
+pixels. One channel makes a gray picture, three an opaque one.</p>
+<pre><code class="lang-csharp">// An upscaler's or style model's output, in the scaling its input had: the same options turn it into pixels.
+using Raster&lt;Rgb8&gt; result = Raster.FromTensor&lt;Rgb8&gt;(output, width, height, TensorOptions.Default);
+result.Save(&quot;result.png&quot;);
+
+// A depth or saliency model gives one plane: keep its values as floats.
+float[] depth = new float[width * height];
+using Raster&lt;GrayF32&gt; plane = Raster.FromTensor&lt;GrayF32&gt;(depth, width, height, TensorOptions.Default with { Channels = TensorChannels.Gray });
+</code></pre>
+<p><code>FromClassScores</code> takes the best class of each pixel, the lowest class winning a tie, as NumPy's argmax does:</p>
+<pre><code class="lang-csharp">// A segmentation model's scores, classes × height × width, become a picture of class numbers.
+using Raster map = Raster.FromClassScores(scores, Classes, Width, Height);
+
+// Each class in a color of its own, for a look at the result.
+using Raster&lt;Rgb8&gt; view = map.As&lt;Rgb8&gt;();
+view.Apply(o =&gt; o.Posterize(Classes), Ct);
+</code></pre><h2 id="color">Color</h2>
+<p>The stored values go out as they are, as Pillow, torchvision and OpenCV pass them, with no color conversion. Models are
+trained on sRGB pictures, so convert a Display P3 or Adobe RGB photo first, with <code>ReaderOptions.ConvertColorTo</code> while
+loading or the <code>ConvertColor</code> operation after (<a href="color-management.html">Color management</a>).</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/machine-learning.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

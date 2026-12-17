@@ -832,6 +832,200 @@ using Raster&lt;Rgb8&gt; screen = print.ConvertColor&lt;Rgb8&gt;(ColorProfile.Sr
 
 
 
+  <a id="Egami_Raster_CopyToTensor_" data-uid="Egami.Raster.CopyToTensor*"></a>
+
+  <h3 id="Egami_Raster_CopyToTensor_System_Collections_Generic_IReadOnlyList_Egami_Raster__System_Span_System_Single__Egami_TensorOptions_" data-uid="Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList{Egami.Raster},System.Span{System.Single},Egami.TensorOptions)">
+  CopyToTensor(IReadOnlyList&lt;Raster&gt;, Span&lt;float&gt;, TensorOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Tensors.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes the first frame of every image of <code class="paramref">batch</code> to <code class="paramref">destination</code>, one after another
+(N×C×H×W or N×H×W×C), as <a class="xref" href="Egami.Raster.html#Egami_Raster_CopyToTensor_System_Span_System_Single__Egami_TensorOptions_System_Int32_">CopyToTensor(Span&lt;float&gt;, TensorOptions?, int)</a> writes one.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static void CopyToTensor(IReadOnlyList&lt;Raster&gt; batch, Span&lt;float&gt; destination, TensorOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>batch</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Raster.html">Raster</a>&gt;</dt>
+    <dd><p>The images, all of one size. Their pixel types may differ.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.span-1">Span</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a>&gt;</dt>
+    <dd><p>Where to write. Its length must be exactly the number of images × <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_LengthFor_System_Int32_System_Int32_">LengthFor(int, int)</a> of their size.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.TensorOptions.html">TensorOptions</a></dt>
+    <dd><p>The layout, channels and normalization, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_CopyToTensor_System_Collections_Generic_IReadOnlyList_Egami_Raster__System_Span_System_Single__Egami_TensorOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// N pictures of one size fill an N × 3 × 224 × 224 tensor. The list may mix pixel types.
+List&lt;Raster&gt; batch = [];
+foreach (string path in paths)
+{
+    using Raster photo = Raster.Load(path);
+    batch.Add(photo.Derive(o =&gt; o.Cover(224, 224), Ct));
+}
+
+float[] input = new float[batch.Count * TensorOptions.ImageNet.LengthFor(224, 224)];
+Raster.CopyToTensor(batch, input, TensorOptions.ImageNet);
+batch.ForEach(picture =&gt; picture.Dispose());</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">batch</code> or one of its images is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The batch is empty, its images differ in size, <code class="paramref">destination</code> has the wrong length, or
+<code class="paramref">options</code> holds a value the formula cannot use.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>A raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_CopyToTensor_" data-uid="Egami.Raster.CopyToTensor*"></a>
+
+  <h3 id="Egami_Raster_CopyToTensor_System_Span_System_Half__Egami_TensorOptions_System_Int32_" data-uid="Egami.Raster.CopyToTensor(System.Span{System.Half},Egami.TensorOptions,System.Int32)">
+  CopyToTensor(Span&lt;Half&gt;, TensorOptions?, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Tensors.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes one frame's pixels to <code class="paramref">destination</code> as 16-bit floats, for half-precision models. The values are
+those of <a class="xref" href="Egami.Raster.html#Egami_Raster_CopyToTensor_System_Span_System_Single__Egami_TensorOptions_System_Int32_">CopyToTensor(Span&lt;float&gt;, TensorOptions?, int)</a>, rounded to the nearest <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.half">Half</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CopyToTensor(Span&lt;Half&gt; destination, TensorOptions? options = null, int frame = 0)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.span-1">Span</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.half">Half</a>&gt;</dt>
+    <dd><p>Where to write. Its length must be exactly <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_LengthFor_System_Int32_System_Int32_">LengthFor(int, int)</a> of this raster's size.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.TensorOptions.html">TensorOptions</a></dt>
+    <dd><p>The layout, channels and normalization, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_Default">Default</a>.</p>
+</dd>
+    <dt><code>frame</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The frame.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_CopyToTensor_System_Span_System_Half__Egami_TensorOptions_System_Int32__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A half-precision model takes 16-bit floats.
+Half[] input = new Half[TensorOptions.ImageNet.LengthFor(photo.Width, photo.Height)];
+photo.CopyToTensor(input, TensorOptions.ImageNet);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">destination</code> has the wrong length, or <code class="paramref">options</code> holds a value the formula cannot use.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">frame</code> is outside the raster.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_CopyToTensor_" data-uid="Egami.Raster.CopyToTensor*"></a>
+
+  <h3 id="Egami_Raster_CopyToTensor_System_Span_System_Single__Egami_TensorOptions_System_Int32_" data-uid="Egami.Raster.CopyToTensor(System.Span{System.Single},Egami.TensorOptions,System.Int32)">
+  CopyToTensor(Span&lt;float&gt;, TensorOptions?, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Tensors.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Writes one frame's pixels to <code class="paramref">destination</code> as a model's input: each value is
+<code>(v × Scale − Mean[c]) / Std[c]</code>, where v is the stored value on the pixel type's own 0 to 1 scale.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CopyToTensor(Span&lt;float&gt; destination, TensorOptions? options = null, int frame = 0)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.span-1">Span</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a>&gt;</dt>
+    <dd><p>Where to write. Its length must be exactly <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_LengthFor_System_Int32_System_Int32_">LengthFor(int, int)</a> of this raster's size.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.TensorOptions.html">TensorOptions</a></dt>
+    <dd><p>The layout, channels and normalization, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_Default">Default</a>.</p>
+</dd>
+    <dt><code>frame</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The frame.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_CopyToTensor_System_Span_System_Single__Egami_TensorOptions_System_Int32__examples">Examples</h4>
+  <pre><code class="lang-csharp">// An ImageNet classifier: the shorter side to 224, cut at the center, RGB planes with ImageNet's mean and std.
+using Raster&lt;Rgb8&gt; photo = Raster.Load&lt;Rgb8&gt;("duck.png");
+using Raster&lt;Rgb8&gt; square = photo.Derive(o =&gt; o.Cover(224, 224), Ct);
+float[] input = new float[TensorOptions.ImageNet.LengthFor(224, 224)];
+square.CopyToTensor(input, TensorOptions.ImageNet);
+long[] shape = [1, 3, 224, 224];</code></pre>
+
+
+  <h4 class="section" id="Egami_Raster_CopyToTensor_System_Span_System_Single__Egami_TensorOptions_System_Int32__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>
+The stored values go out as they are, with no color conversion: convert a picture in another color space first, with
+<a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_ConvertColorTo">ConvertColorTo</a> or <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_ConvertColor_Egami_Colors_ColorProfile_Egami_Colors_ColorTransformOptions_">ConvertColor(ColorProfile, ColorTransformOptions?)</a>. Premultiplied pixels are
+unpremultiplied first. A gray raster asked for color channels repeats its gray value.
+</p>
+<p>
+Scale, mean and standard deviation are folded into one multiply-add per value, so a result can differ from the same
+formula computed step by step in float by a unit or two in the last place.
+</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">destination</code> has the wrong length, or <code class="paramref">options</code> holds a value the formula cannot use.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">frame</code> is outside the raster.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Raster_CountColors_" data-uid="Egami.Raster.CountColors*"></a>
 
   <h3 id="Egami_Raster_CountColors_System_Int32_" data-uid="Egami.Raster.CountColors(System.Int32)">
@@ -1863,6 +2057,158 @@ photo.Apply(ops =&gt; ops
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
     <dd><p>The raster has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_FromClassScores_" data-uid="Egami.Raster.FromClassScores*"></a>
+
+  <h3 id="Egami_Raster_FromClassScores_System_ReadOnlySpan_System_Single__System_Int32_System_Int32_System_Int32_Egami_TensorLayout_Egami_EgamiContext_" data-uid="Egami.Raster.FromClassScores(System.ReadOnlySpan{System.Single},System.Int32,System.Int32,System.Int32,Egami.TensorLayout,Egami.EgamiContext)">
+  FromClassScores(ReadOnlySpan&lt;float&gt;, int, int, int, TensorLayout, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Tensors.cs/#L184"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates the class map of a segmentation model's output: each pixel holds the number of the class with the highest score,
+the lowest number winning a tie, as NumPy's argmax does (a NaN counts as the highest).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Raster FromClassScores(ReadOnlySpan&lt;float&gt; scores, int classes, int width, int height, TensorLayout layout = TensorLayout.Chw, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>scores</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a>&gt;</dt>
+    <dd><p>The scores of one image, classes × width × height values.</p>
+</dd>
+    <dt><code>classes</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The number of classes, 1 to 65536.</p>
+</dd>
+    <dt><code>width</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The width in pixels, at least 1.</p>
+</dd>
+    <dt><code>height</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The height in pixels, at least 1.</p>
+</dd>
+    <dt><code>layout</code> <a class="xref" href="Egami.TensorLayout.html">TensorLayout</a></dt>
+    <dd><p>Whether each class is a plane (<a class="xref" href="Egami.TensorLayout.html#Egami_TensorLayout_Chw">Chw</a>) or each pixel's scores are together.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context to allocate from, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster.html">Raster</a></dt>
+    <dd><p>A <a class="xref" href="Egami.Pixels.Gray8.html">Gray8</a> raster for up to 256 classes, a <a class="xref" href="Egami.Pixels.Gray16.html">Gray16</a> one for more. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_FromClassScores_System_ReadOnlySpan_System_Single__System_Int32_System_Int32_System_Int32_Egami_TensorLayout_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A segmentation model's scores, classes × height × width, become a picture of class numbers.
+using Raster map = Raster.FromClassScores(scores, Classes, Width, Height);
+
+// Each class in a color of its own, for a look at the result.
+using Raster&lt;Rgb8&gt; view = map.As&lt;Rgb8&gt;();
+view.Apply(o =&gt; o.Posterize(Classes), Ct);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A size or <code class="paramref">classes</code> is out of range.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">scores</code> has the wrong length, or <code class="paramref">layout</code> is not defined.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Raster_FromTensor_" data-uid="Egami.Raster.FromTensor*"></a>
+
+  <h3 id="Egami_Raster_FromTensor__1_System_ReadOnlySpan_System_Single__System_Int32_System_Int32_Egami_TensorOptions_Egami_EgamiContext_" data-uid="Egami.Raster.FromTensor``1(System.ReadOnlySpan{System.Single},System.Int32,System.Int32,Egami.TensorOptions,Egami.EgamiContext)">
+  FromTensor&lt;TPixel&gt;(ReadOnlySpan&lt;float&gt;, int, int, TensorOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.Tensors.cs/#L126"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a raster from a model's output, undoing <code class="paramref">options</code>: each value is
+<code>v = (x × Std[c] + Mean[c]) / Scale</code> on the 0 to 1 scale, then converted as the pixel type converts it (integer types
+clamp and round, float types keep the value). The options that made a model's input give back the same 8-bit pixels.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Raster&lt;TPixel&gt; FromTensor&lt;TPixel&gt;(ReadOnlySpan&lt;float&gt; source, int width, int height, TensorOptions? options = null, EgamiContext? context = null) where TPixel : unmanaged, IPixelType&lt;TPixel&gt;</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a>&gt;</dt>
+    <dd><p>The tensor of one image. Its length must be exactly <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_LengthFor_System_Int32_System_Int32_">LengthFor(int, int)</a>.</p>
+</dd>
+    <dt><code>width</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The width in pixels, at least 1.</p>
+</dd>
+    <dt><code>height</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The height in pixels, at least 1.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.TensorOptions.html">TensorOptions</a></dt>
+    <dd><p>The layout, channels and normalization, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.TensorOptions.html#Egami_TensorOptions_Default">Default</a>.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context to allocate from, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;TPixel&gt;</dt>
+    <dd><p>The new raster. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>TPixel</code></dt>
+    <dd><p>The pixel type of the result.</p>
+</dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section" id="Egami_Raster_FromTensor__1_System_ReadOnlySpan_System_Single__System_Int32_System_Int32_Egami_TensorOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// An upscaler's or style model's output, in the scaling its input had: the same options turn it into pixels.
+using Raster&lt;Rgb8&gt; result = Raster.FromTensor&lt;Rgb8&gt;(output, width, height, TensorOptions.Default);
+result.Save("result.png");
+
+// A depth or saliency model gives one plane: keep its values as floats.
+float[] depth = new float[width * height];
+using Raster&lt;GrayF32&gt; plane = Raster.FromTensor&lt;GrayF32&gt;(depth, width, height, TensorOptions.Default with { Channels = TensorChannels.Gray });</code></pre>
+
+
+  <h4 class="section" id="Egami_Raster_FromTensor__1_System_ReadOnlySpan_System_Single__System_Int32_System_Int32_Egami_TensorOptions_Egami_EgamiContext__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>One channel makes a gray picture; three an opaque one; four keep the fourth as alpha.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A size is less than 1.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">source</code> has the wrong length, or <code class="paramref">options</code> holds a value the formula cannot use.</p>
 </dd>
   </dl>
 
