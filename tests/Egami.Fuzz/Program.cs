@@ -184,6 +184,7 @@ static Action<Stream> Target(string name) => name switch
     "exif" => ParseExif,
     "icc" => ParseIcc,
     "gif" => LoadGif,
+    "indexed" => stream => Egami.Fuzz.IndexedFuzzTarget.Run(ReadAll(stream), Context()),
     "apng" => LoadApng,
     "lzw" => DecodeLzw,
     "bmp" => stream => LoadSimple(stream, Egami.Formats.Bmp.BmpFormat.Info),

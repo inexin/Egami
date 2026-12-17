@@ -1,5 +1,6 @@
 using Egami.Analysis;
 using Egami.Formats.Gif;
+using Egami.Formats.Png;
 using Egami.Pixels;
 using Egami.Quantization;
 
@@ -105,6 +106,51 @@ public class Palettes
 
         Assert.Equal(photo.Width * photo.Height, samples.Length);
         Assert.True(lookup.Length <= 64 * 3);
+    }
+
+    [Fact]
+    public void LoadIndexed()
+    {
+        using SampleFiles files = new();
+        using (Raster photo = Raster.Load("duck.png"))
+        {
+            photo.Save("logo.png", new PngWriterOptions { ColorType = PngColorType.Palette });
+        }
+
+        #region load-indexed
+        // The indices and palette as the file stores them: no quantizing, no lookup back from colors.
+        using IndexedImage stored = IndexedImage.Load("logo.png");
+        Rgba8 topLeft = stored.Palette.Colors[stored.Row(0)[0]];
+        Console.WriteLine($"{stored.Palette.Count} colors at {stored.BitsPerIndex} bits");
+
+        // The same pixels Raster.Load gives, when you need colors after all.
+        using Raster<Rgba8> colors = stored.ToRaster();
+        #endregion
+
+        using Raster<Rgba8> loaded = Raster.Load<Rgba8>("logo.png");
+        Assert.Equal(loaded.Frames[0].Row(0)[0], topLeft);
+        Assert.Equal(loaded.Frames[0].Row(0)[0], colors.Frames[0].Row(0)[0]);
+    }
+
+    [Fact]
+    public void IndexedFrames()
+    {
+        using SampleFiles files = new();
+        using (Raster photo = Raster.Load("duck.png"))
+        {
+            photo.Save("spinner.gif");
+        }
+
+        #region indexed-animation
+        // Every frame as stored, with its own rectangle and palette; nothing is composed onto the canvas.
+        using IndexedAnimation animation = IndexedAnimation.Load("spinner.gif");
+        foreach (IndexedAnimationFrame frame in animation.Frames)
+        {
+            Console.WriteLine($"{frame.Image.Width}×{frame.Image.Height} at {frame.X},{frame.Y}, {frame.Image.Palette.Count} colors, {frame.Duration}");
+        }
+        #endregion
+
+        Assert.Single(animation.Frames);
     }
 
     [Fact]

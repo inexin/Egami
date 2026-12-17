@@ -22,7 +22,7 @@ public abstract partial class Raster
     {
         CheckFrame(frame);
         IndexedFrame mapped = IndexedFrame.Map(Width, Height, (y, row) => ReadFrameRow(frame, y, 0, row), options ?? PaletteOptions.Default, CancellationToken.None);
-        return new IndexedImage(mapped, Width, Height);
+        return new IndexedImage(mapped, Width, Height, Context);
     }
 
     /// <summary>
