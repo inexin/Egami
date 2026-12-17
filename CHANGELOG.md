@@ -111,6 +111,8 @@ changes that break code come only in a new major version.
   and, a little, the distance to the target; each larger level weighs them against the fill one level up; and that smallest level
   is now up to 384 pixels on its longer side (was 256). On the egami-compare gates (Kodak's 24 photos, blob and logo holes) the
   wrong-fragment fills drop from 18 of 48 holes to 1. Patch fills change; the API does not.
+- Egami: lossy JPEG XL decodes faster: a one-block colour channel with no detail is filled with its value instead of being
+  dequantized and transformed. The pixels are the same.
 
 ## Egami.Metafiles 1.2.0 (unreleased)
 
