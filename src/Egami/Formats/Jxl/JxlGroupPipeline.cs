@@ -1,4 +1,4 @@
-using System.Buffers;
+﻿using System.Buffers;
 using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.CompilerServices;
@@ -78,6 +78,9 @@ internal sealed class JxlGroupPipeline
 {
     // The largest piece rendered at once: a group's width, and up to 128 rows, so a thread's buffers stay near its L2 cache.
     private const int TileRows = 128;
+
+    // Blocks with a smaller EPF sigma are not filtered.
+    private const float MinSigma = 0.3f;
 
     // EPF tap offsets (x, y) and the patch offsets summed for each tap, by step.
     private static readonly int[] EpfKernel0 = [0, -2, -1, -1, 0, -1, 1, -1, -2, 0, -1, 0, 1, 0, 2, 0, -1, 1, 0, 1, 1, 1, 0, 2];
@@ -596,71 +599,135 @@ internal sealed class JxlGroupPipeline
     private void Gaborish(float[][] input, float[][] output, Area area, int x0, int y0, int x1, int y1)
     {
         float[] weights = _frame.LoopFilter.GaborishWeights;
-        int lanes = Vector<float>.Count;
         for (int c = 0; c < 3; c++)
         {
             float w0 = weights[2 * c];
             float w1 = weights[(2 * c) + 1];
             float norm = 1 / (1 + (4 * w0) + (4 * w1));
-            Vector<float> vw0 = new(w0);
-            Vector<float> vw1 = new(w1);
-            Vector<float> vnorm = new(norm);
             ref float p = ref MemoryMarshal.GetArrayDataReference(input[c]);
             ref float o = ref MemoryMarshal.GetArrayDataReference(output[c]);
             for (int y = y0; y < y1; y++)
             {
                 int row = area.Index(x0, y);
-                int up = row - area.Stride;
-                int down = row + area.Stride;
-                int n = x1 - x0;
-                int x = 0;
-                if (Vector.IsHardwareAccelerated)
-                {
-                    for (; x + lanes <= n; x += lanes)
-                    {
-                        Vector<float> side = Load(ref p, up + x) + Load(ref p, down + x) + Load(ref p, row + x - 1) + Load(ref p, row + x + 1);
-                        Vector<float> diag = Load(ref p, up + x - 1) + Load(ref p, up + x + 1) + Load(ref p, down + x - 1) + Load(ref p, down + x + 1);
-                        Store(ref o, row + x, MulAdd(diag, vw1, MulAdd(side, vw0, Load(ref p, row + x))) * vnorm);
-                    }
-                }
-
-                for (; x < n; x++)
-                {
-                    float side = Unsafe.Add(ref p, up + x) + Unsafe.Add(ref p, down + x) + Unsafe.Add(ref p, row + x - 1) + Unsafe.Add(ref p, row + x + 1);
-                    float diag = Unsafe.Add(ref p, up + x - 1) + Unsafe.Add(ref p, up + x + 1) + Unsafe.Add(ref p, down + x - 1) + Unsafe.Add(ref p, down + x + 1);
-                    Unsafe.Add(ref o, row + x) = MulAdd(diag, w1, MulAdd(side, w0, Unsafe.Add(ref p, row + x))) * norm;
-                }
+                GaborishRow(ref Unsafe.Add(ref p, row - area.Stride), ref Unsafe.Add(ref p, row), ref Unsafe.Add(ref p, row + area.Stride), ref Unsafe.Add(ref o, row), x1 - x0, w0, w1, norm);
             }
         }
     }
 
     /// <summary>
-    /// One EPF step (J.3) on (x0, y0) to (x1, y1): <see cref="JxlFilters.Epf"/>'s arithmetic, eight rows at a time, the
-    /// neighbours read from the buffer's border. Each tap's patch distance (its weighted differences summed over the patch) is
-    /// worked out once for the rows' pixels, and only for one tap of each opposite pair: the distance for −t at z is the one for
-    /// t at z − t, since the differences are absolute, so the other tap reads it shifted. The weights are applied with fused
-    /// multiply-adds and the sums divided by one reciprocal.
+    /// Writes <paramref name="n"/> pixels of one row of Gaborish from the pixels above, at and below them. The places of the
+    /// 3×3 window are stepped along together; the last vector ends at the row's end.
+    /// </summary>
+    private static void GaborishRow(ref float up, ref float mid, ref float down, ref float o, nint n, float w0, float w1, float norm)
+    {
+        nint lanes = Vector<float>.Count;
+        if (Vector.IsHardwareAccelerated && n >= lanes)
+        {
+            Vector<float> vw0 = new(w0);
+            Vector<float> vw1 = new(w1);
+            Vector<float> vnorm = new(norm);
+            ref float upLeft = ref Unsafe.Subtract(ref up, 1);
+            ref float midLeft = ref Unsafe.Subtract(ref mid, 1);
+            ref float downLeft = ref Unsafe.Subtract(ref down, 1);
+            ref float upRight = ref Unsafe.Add(ref up, 1);
+            ref float midRight = ref Unsafe.Add(ref mid, 1);
+            ref float downRight = ref Unsafe.Add(ref down, 1);
+            for (nint next = 0; next < n; next += lanes)
+            {
+                nuint x = (nuint)Math.Min(next, n - lanes);
+                Vector<float> side = Vector.LoadUnsafe(ref up, x) + Vector.LoadUnsafe(ref down, x) + Vector.LoadUnsafe(ref midLeft, x) + Vector.LoadUnsafe(ref midRight, x);
+                Vector<float> diag = Vector.LoadUnsafe(ref upLeft, x) + Vector.LoadUnsafe(ref upRight, x) + Vector.LoadUnsafe(ref downLeft, x) + Vector.LoadUnsafe(ref downRight, x);
+                (MulAdd(diag, vw1, MulAdd(side, vw0, Vector.LoadUnsafe(ref mid, x))) * vnorm).StoreUnsafe(ref o, x);
+            }
+
+            return;
+        }
+
+        for (nint x = 0; x < n; x++)
+        {
+            float side = Unsafe.Add(ref up, x) + Unsafe.Add(ref down, x) + Unsafe.Add(ref mid, x - 1) + Unsafe.Add(ref mid, x + 1);
+            float diag = Unsafe.Add(ref up, x - 1) + Unsafe.Add(ref up, x + 1) + Unsafe.Add(ref down, x - 1) + Unsafe.Add(ref down, x + 1);
+            Unsafe.Add(ref o, x) = MulAdd(diag, w1, MulAdd(side, w0, Unsafe.Add(ref mid, x))) * norm;
+        }
+    }
+
+    /// <summary>
+    /// One EPF step (J.3) on (x0, y0) to (x1, y1): <see cref="JxlFilters.Epf"/>'s arithmetic, the rows of one block row at a
+    /// time, the neighbours read from the buffer's border. Blocks whose sigma is under 0.3 keep their input, so they are only
+    /// copied (libjxl's kMinSigma, <c>stage_epf.cc</c>), and only the runs of filtered blocks between them are worked out.
     /// </summary>
     private void Epf(int step, float[][] input, float[][] output, Area area, int x0, int y0, int x1, int y1, Worker worker)
+    {
+        float[]? sigma = _sigma;
+        int blocksX = _sigmaBlocksX;
+
+        // The runs of filtered blocks of one block row, as (first pixel, end) pairs.
+        Span<int> runs = stackalloc int[(x1 - x0) / 8 + 4];
+        for (int band = y0; band < y1;)
+        {
+            int bandEnd = Math.Min(y1, (band & ~7) + 8);
+            int row = sigma is null ? 0 : (band >> 3) * blocksX;
+            int count = 0;
+            for (int x = x0; x < x1;)
+            {
+                bool skip = !(BlockSigma(sigma, row, x) >= MinSigma);
+                int end = Math.Min(x1, (x & ~7) + 8);
+                while (end < x1 && !(BlockSigma(sigma, row, end) >= MinSigma) == skip)
+                {
+                    end = Math.Min(x1, end + 8);
+                }
+
+                if (skip)
+                {
+                    for (int c = 0; c < 3; c++)
+                    {
+                        for (int y = band; y < bandEnd; y++)
+                        {
+                            int at = area.Index(x, y);
+                            input[c].AsSpan(at, end - x).CopyTo(output[c].AsSpan(at));
+                        }
+                    }
+                }
+                else
+                {
+                    runs[count++] = x;
+                    runs[count++] = end;
+                }
+
+                x = end;
+            }
+
+            if (count > 0)
+            {
+                EpfBand(step, input, output, area, x0, band, x1, bandEnd, row, runs[..count], worker);
+            }
+
+            band = bandEnd;
+        }
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private float BlockSigma(float[]? sigma, int row, int x) => sigma is null ? _modularSigma : sigma[row + (x >> 3)];
+
+    /// <summary>
+    /// Filters the <paramref name="runs"/> of blocks in the rows <paramref name="band"/> to <paramref name="bandEnd"/> of one
+    /// block row, within the columns <paramref name="x0"/> to <paramref name="x1"/>. Each tap's patch
+    /// distance (its weighted differences summed over the patch) is worked out once for the rows' pixels, and only for one tap
+    /// of each opposite pair: the distance for âˆ’t at z is the one for t at z âˆ’ t, since the differences are absolute, so the
+    /// other tap reads it shifted. The weights are applied with fused multiply-adds and the sums divided by one reciprocal.
+    /// </summary>
+    private void EpfBand(int step, float[][] input, float[][] output, Area area, int x0, int band, int x1, int bandEnd, int sigmaRow, ReadOnlySpan<int> runs, Worker worker)
     {
         JxlLoopFilter lf = _frame.LoopFilter;
         int[] kernel = step == 0 ? EpfKernel0 : EpfKernel12;
         int[] dist = step switch { 0 => EpfDistance0, 1 => EpfDistance1, _ => EpfDistance2 };
         float stepMultiplier = step == 0 ? lf.Pass0SigmaScale : step == 2 ? lf.Pass2SigmaScale : 1;
-        float border = lf.BorderSadMul;
         float k0 = lf.ChannelScale[0];
         float k1 = lf.ChannelScale[1];
         float k2 = lf.ChannelScale[2];
         int taps = kernel.Length / 2;
-        int n = dist.Length / 2;
         int reach = step == 2 ? 0 : 1;
-        float[]? sigma = _sigma;
-        int blocksX = _sigmaBlocksX;
-        float scaleFactor = 6.6f * (MathF.Sqrt(0.5f) - 1);
-        float inner = stepMultiplier;
-        float edge = stepMultiplier * border;
         int width = x1 - x0;
-        int lanes = Vector<float>.Count;
         float[] p0 = input[0];
         float[] p1 = input[1];
         float[] p2 = input[2];
@@ -697,7 +764,7 @@ internal sealed class JxlGroupPipeline
             }
         }
 
-        // A pair's distances cover the band and, toward −t, |t| more, so its opposite can read them shifted.
+        // A pair's distances cover the columns and, toward âˆ’t, |t| more, so its opposite can read them shifted.
         Span<int> sx0 = stackalloc int[pairs];
         Span<int> sy0 = stackalloc int[pairs];
         Span<int> sWidth = stackalloc int[pairs];
@@ -710,156 +777,132 @@ internal sealed class JxlGroupPipeline
             tapOffsets[k] = (kernel[(2 * k) + 1] * area.Stride) + kernel[2 * k];
         }
 
-        for (int band = y0; band < y1; band += 8)
+        int total = 0;
+        int scratch = 0;
+        for (int j = 0; j < pairs; j++)
         {
-            int bandEnd = Math.Min(y1, band + 8);
-            int total = 0;
-            int scratch = 0;
+            int tx = kernel[2 * pairTap[j]];
+            int ty = kernel[(2 * pairTap[j]) + 1];
+            sx0[j] = x0 + Math.Min(0, -tx);
+            sy0[j] = band + Math.Min(0, -ty);
+            sWidth[j] = width + Math.Abs(tx);
+            int rows = bandEnd - band + Math.Abs(ty);
+            sStart[j] = total;
+            sRows[j] = rows;
+            total += sWidth[j] * rows;
+            scratch = Math.Max(scratch, (sWidth[j] + (2 * reach)) * (rows + (2 * reach)));
+        }
+
+        float[] w = worker.Differences(total + (reach == 0 ? 0 : scratch));
+        for (int run = 0; run < runs.Length; run += 2)
+        {
+            // The columns of a pair's distances that this run reads.
+            int column = runs[run] - x0;
             for (int j = 0; j < pairs; j++)
             {
                 int tx = kernel[2 * pairTap[j]];
-                int ty = kernel[(2 * pairTap[j]) + 1];
-                sx0[j] = x0 + Math.Min(0, -tx);
-                sy0[j] = band + Math.Min(0, -ty);
-                sWidth[j] = width + Math.Abs(tx);
-                int rows = bandEnd - band + Math.Abs(ty);
-                sStart[j] = total;
-                sRows[j] = rows;
-                total += sWidth[j] * rows;
-                scratch = Math.Max(scratch, (sWidth[j] + (2 * reach)) * (rows + (2 * reach)));
-            }
-
-            float[] w = worker.Differences(total + (reach == 0 ? 0 : scratch));
-            for (int j = 0; j < pairs; j++)
-            {
                 int shift = tapOffsets[pairTap[j]];
+                int columns = runs[run + 1] - runs[run] + Math.Abs(tx);
                 int rows = sRows[j];
+                int to = sStart[j] + column;
+                int left = sx0[j] + column;
                 if (reach == 0)
                 {
                     // A one-place patch: the distances are the differences.
-                    for (int r = 0; r < rows; r++)
+                    Differences(p0, p1, p2, w, to, sWidth[j], columns, rows, area.Index(left, sy0[j]), area.Stride, shift, k0, k1, k2);
+                    continue;
+                }
+
+                // The differences one place further each way, then each place's sum over the patch in the patch's order.
+                int dWidth = columns + (2 * reach);
+                Differences(p0, p1, p2, w, total, dWidth, dWidth, rows + (2 * reach), area.Index(left - reach, sy0[j] - reach), area.Stride, shift, k0, k1, k2);
+                PatchSums(w, total, dWidth, w.AsSpan(to, (sWidth[j] * (rows - 1)) + columns), sWidth[j], columns, rows, dist, reach);
+            }
+        }
+
+        // The factors, 6.6 (√0.5 − 1) / sigma · sm, one row for the block row's inner rows (whose first and last columns in
+        // each block take the edge factor) and one for its first and last rows.
+        float scaleFactor = 6.6f * (MathF.Sqrt(0.5f) - 1);
+        float edgeMultiplier = stepMultiplier * lf.BorderSadMul;
+        Span<float> factors = worker.Factor(2 * width);
+        Span<float> inner = factors[..width];
+        Span<float> border = factors.Slice(width, width);
+        float[]? sigma = _sigma;
+        for (int run = 0; run < runs.Length; run += 2)
+        {
+            for (int x = runs[run]; x < runs[run + 1];)
+            {
+                int end = Math.Min(runs[run + 1], (x & ~7) + 8);
+                float t = scaleFactor / BlockSigma(sigma, sigmaRow, x);
+                float fi = t * stepMultiplier;
+                float fe = t * edgeMultiplier;
+                border[(x - x0)..(end - x0)].Fill(fe);
+                for (; x < end; x++)
+                {
+                    inner[x - x0] = (x & 7) is 0 or 7 ? fe : fi;
+                }
+            }
+        }
+
+        // Where each tap's distances for the first row's first column are, and how far the next row's are.
+        Span<int> tapRow = stackalloc int[taps];
+        for (int k = 0; k < taps; k++)
+        {
+            int j = pairOf[k];
+            bool own = pairTap[j] == k;
+            int ox = own ? 0 : kernel[2 * k];
+            int oy = own ? 0 : kernel[(2 * k) + 1];
+            tapAt[k] = sStart[j] + ((band + oy - sy0[j]) * sWidth[j]) + x0 + ox - sx0[j];
+            tapRow[k] = sWidth[j];
+        }
+
+        ref float r0 = ref MemoryMarshal.GetArrayDataReference(p0);
+        ref float r1 = ref MemoryMarshal.GetArrayDataReference(p1);
+        ref float r2 = ref MemoryMarshal.GetArrayDataReference(p2);
+        ref float o0 = ref MemoryMarshal.GetArrayDataReference(output[0]);
+        ref float o1 = ref MemoryMarshal.GetArrayDataReference(output[1]);
+        ref float o2 = ref MemoryMarshal.GetArrayDataReference(output[2]);
+        ref float wr = ref MemoryMarshal.GetArrayDataReference(w);
+        Span<int> rowAt = stackalloc int[taps];
+        for (int run = 0; run < runs.Length; run += 2)
+        {
+            int column = runs[run] - x0;
+            int length = runs[run + 1] - runs[run];
+            for (int y = band; y < bandEnd; y++)
+            {
+                Span<float> factor = (((y + 1) & 6) == 0 ? border : inner).Slice(column, length);
+                for (int k = 0; k < taps; k++)
+                {
+                    rowAt[k] = tapAt[k] + ((y - band) * tapRow[k]) + column;
+                }
+
+                int at = area.Index(runs[run], y);
+                if (Vector.IsHardwareAccelerated && length >= Vector<float>.Count)
+                {
+                    ref float fr = ref MemoryMarshal.GetReference(factor);
+                    if (step == 0)
                     {
-                        int b = area.Index(sx0[j], sy0[j] + r);
-                        Differences(p0, p1, p2, w.AsSpan(sStart[j] + (r * sWidth[j]), sWidth[j]), b, b + shift, k0, k1, k2);
+                        Epf12(ref r0, ref r1, ref r2, ref o0, ref o1, ref o2, ref wr, rowAt, ref fr, at, area.Stride, length);
+                    }
+                    else
+                    {
+                        Epf4(ref r0, ref r1, ref r2, ref o0, ref o1, ref o2, ref wr, rowAt, ref fr, at, area.Stride, length);
                     }
 
                     continue;
                 }
 
-                // The differences one place further each way, then each place's sum over the patch in the patch's order.
-                int dWidth = sWidth[j] + (2 * reach);
-                int dRows = rows + (2 * reach);
-                for (int r = 0; r < dRows; r++)
-                {
-                    int b = area.Index(sx0[j] - reach, sy0[j] - reach + r);
-                    Differences(p0, p1, p2, w.AsSpan(total + (r * dWidth), dWidth), b, b + shift, k0, k1, k2);
-                }
-
-                PatchSums(w, total, dWidth, w.AsSpan(sStart[j], sWidth[j] * rows), sWidth[j], rows, dist, reach);
-            }
-
-            // The factors start at the block x0 is in (lead places before it) and run to the end of x1's block.
-            int lead = x0 & 7;
-            Span<float> factors = worker.Factor(lead + width + 8);
-            Span<float> factor = factors[lead..];
-            for (int y = band; y < bandEnd; y++)
-            {
-                // The same values as 6.6 (√0.5 − 1) / sigma · sm, worked out once a block.
-                bool yBorder = ((y + 1) & 6) == 0;
-                for (int bx = x0 >> 3; bx * 8 < x1; bx++)
-                {
-                    float s = sigma is null ? _modularSigma : sigma[((y >> 3) * blocksX) + bx];
-                    float t = scaleFactor / s;
-                    float fi = s < 0.3f ? float.NaN : t * (yBorder ? edge : inner);
-                    float fe = s < 0.3f ? float.NaN : t * edge;
-                    Span<float> block = factors.Slice((bx * 8) - x0 + lead, 8);
-                    if (Vector256.IsHardwareAccelerated)
-                    {
-                        // A block's first and last columns take the edge factor.
-                        Vector256.ConditionalSelect(Vector256.Create(-1, 0, 0, 0, 0, 0, 0, -1).AsSingle(), Vector256.Create(fe), Vector256.Create(fi)).CopyTo(block);
-                    }
-                    else
-                    {
-                        block.Fill(fi);
-                        block[0] = fe;
-                        block[7] = fe;
-                    }
-                }
-
-                // Where each tap's distances for this row's first pixel are.
-                for (int k = 0; k < taps; k++)
-                {
-                    int j = pairOf[k];
-                    bool own = pairTap[j] == k;
-                    int ox = own ? 0 : kernel[2 * k];
-                    int oy = own ? 0 : kernel[(2 * k) + 1];
-                    tapAt[k] = sStart[j] + ((y + oy - sy0[j]) * sWidth[j]) + x0 + ox - sx0[j];
-                }
-
-                int at = area.Index(x0, y);
-                int px = 0;
-                if (Vector.IsHardwareAccelerated)
-                {
-                    ref float wr = ref MemoryMarshal.GetArrayDataReference(w);
-                    ref float r0 = ref MemoryMarshal.GetArrayDataReference(p0);
-                    ref float r1 = ref MemoryMarshal.GetArrayDataReference(p1);
-                    ref float r2 = ref MemoryMarshal.GetArrayDataReference(p2);
-                    ref float o0 = ref MemoryMarshal.GetArrayDataReference(output[0]);
-                    ref float o1 = ref MemoryMarshal.GetArrayDataReference(output[1]);
-                    ref float o2 = ref MemoryMarshal.GetArrayDataReference(output[2]);
-                    ref float fr = ref MemoryMarshal.GetReference(factor);
-                    ref int dr = ref MemoryMarshal.GetReference(tapAt);
-                    ref int tr = ref MemoryMarshal.GetReference(tapOffsets);
-                    for (; px + lanes <= width; px += lanes)
-                    {
-                        Vector<float> f = Load(ref fr, px);
-                        int a = at + px;
-                        Vector<float> c0 = Load(ref r0, a);
-                        Vector<float> c1 = Load(ref r1, a);
-                        Vector<float> c2 = Load(ref r2, a);
-                        Vector<float> s0 = c0;
-                        Vector<float> s1 = c1;
-                        Vector<float> s2 = c2;
-                        Vector<float> sumW = Vector<float>.One;
-                        for (int k = 0; k < taps; k++)
-                        {
-                            Vector<float> d = Load(ref wr, Unsafe.Add(ref dr, k) + px);
-                            Vector<float> weight = MaxZero(MulAdd(d, f, Vector<float>.One));
-                            int t = a + Unsafe.Add(ref tr, k);
-                            sumW += weight;
-                            s0 = MulAdd(weight, Load(ref r0, t), s0);
-                            s1 = MulAdd(weight, Load(ref r1, t), s1);
-                            s2 = MulAdd(weight, Load(ref r2, t), s2);
-                        }
-
-                        // Pixels the filter leaves as they are (a NaN factor) keep their input.
-                        Vector<int> filtered = Vector.Equals(f, f);
-                        Vector<float> inverse = Vector<float>.One / sumW;
-                        Store(ref o0, a, Vector.ConditionalSelect(filtered, s0 * inverse, c0));
-                        Store(ref o1, a, Vector.ConditionalSelect(filtered, s1 * inverse, c1));
-                        Store(ref o2, a, Vector.ConditionalSelect(filtered, s2 * inverse, c2));
-                    }
-                }
-
-                for (; px < width; px++)
+                for (int px = 0; px < length; px++)
                 {
                     int a = at + px;
                     float f = factor[px];
-                    if (float.IsNaN(f))
-                    {
-                        output[0][a] = p0[a];
-                        output[1][a] = p1[a];
-                        output[2][a] = p2[a];
-                        continue;
-                    }
-
                     float s0 = p0[a];
                     float s1 = p1[a];
                     float s2 = p2[a];
                     float sumW = 1;
                     for (int k = 0; k < taps; k++)
                     {
-                        float weight = MathF.Max(0, MulAdd(w[tapAt[k] + px], f, 1));
+                        float weight = MathF.Max(0, MulAdd(w[rowAt[k] + px], f, 1));
                         int t = a + tapOffsets[k];
                         sumW += weight;
                         s0 = MulAdd(weight, p0[t], s0);
@@ -877,78 +920,172 @@ internal sealed class JxlGroupPipeline
     }
 
     /// <summary>
+    /// A row of EPF step 1 or 2, a vector at a time: the four taps of <see cref="EpfKernel12"/> written out. The last vector
+    /// ends at the row's end, over pixels already filtered, which come out the same.
+    /// </summary>
+    private static void Epf4(ref float r0, ref float r1, ref float r2, ref float o0, ref float o1, ref float o2, ref float wr,
+        ReadOnlySpan<int> tapAt, ref float factor, nint at, nint stride, nint width)
+    {
+        ref float d0 = ref Unsafe.Add(ref wr, tapAt[0]);
+        ref float d1 = ref Unsafe.Add(ref wr, tapAt[1]);
+        ref float d2 = ref Unsafe.Add(ref wr, tapAt[2]);
+        ref float d3 = ref Unsafe.Add(ref wr, tapAt[3]);
+        nint lanes = Vector<float>.Count;
+        for (nint next = 0; next < width; next += lanes)
+        {
+            nint x = Math.Min(next, width - lanes);
+            nint a = at + x;
+            Vector<float> f = Vector.LoadUnsafe(ref factor, (nuint)x);
+            Vector<float> s0 = Vector.LoadUnsafe(ref r0, (nuint)a);
+            Vector<float> s1 = Vector.LoadUnsafe(ref r1, (nuint)a);
+            Vector<float> s2 = Vector.LoadUnsafe(ref r2, (nuint)a);
+            Vector<float> sumW = Vector<float>.One;
+            EpfTap(Vector.LoadUnsafe(ref d0, (nuint)x), f, a - stride, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref d1, (nuint)x), f, a + stride, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref d2, (nuint)x), f, a - 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref d3, (nuint)x), f, a + 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            Vector<float> inverse = Vector<float>.One / sumW;
+            (s0 * inverse).StoreUnsafe(ref o0, (nuint)a);
+            (s1 * inverse).StoreUnsafe(ref o1, (nuint)a);
+            (s2 * inverse).StoreUnsafe(ref o2, (nuint)a);
+        }
+    }
+
+    /// <summary>A row of EPF step 0: as <see cref="Epf4"/>, with the twelve taps of <see cref="EpfKernel0"/>.</summary>
+    private static void Epf12(ref float r0, ref float r1, ref float r2, ref float o0, ref float o1, ref float o2, ref float wr,
+        ReadOnlySpan<int> tapAt, ref float factor, nint at, nint stride, nint width)
+    {
+        nint d0 = tapAt[0], d1 = tapAt[1], d2 = tapAt[2], d3 = tapAt[3], d4 = tapAt[4], d5 = tapAt[5];
+        nint d6 = tapAt[6], d7 = tapAt[7], d8 = tapAt[8], d9 = tapAt[9], d10 = tapAt[10], d11 = tapAt[11];
+        nint lanes = Vector<float>.Count;
+        for (nint next = 0; next < width; next += lanes)
+        {
+            nint x = Math.Min(next, width - lanes);
+            nint a = at + x;
+            Vector<float> f = Vector.LoadUnsafe(ref factor, (nuint)x);
+            Vector<float> s0 = Vector.LoadUnsafe(ref r0, (nuint)a);
+            Vector<float> s1 = Vector.LoadUnsafe(ref r1, (nuint)a);
+            Vector<float> s2 = Vector.LoadUnsafe(ref r2, (nuint)a);
+            Vector<float> sumW = Vector<float>.One;
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d0 + x)), f, a - (2 * stride), ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d1 + x)), f, a - stride - 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d2 + x)), f, a - stride, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d3 + x)), f, a - stride + 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d4 + x)), f, a - 2, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d5 + x)), f, a - 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d6 + x)), f, a + 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d7 + x)), f, a + 2, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d8 + x)), f, a + stride - 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d9 + x)), f, a + stride, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d10 + x)), f, a + stride + 1, ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            EpfTap(Vector.LoadUnsafe(ref wr, (nuint)(d11 + x)), f, a + (2 * stride), ref r0, ref r1, ref r2, ref sumW, ref s0, ref s1, ref s2);
+            Vector<float> inverse = Vector<float>.One / sumW;
+            (s0 * inverse).StoreUnsafe(ref o0, (nuint)a);
+            (s1 * inverse).StoreUnsafe(ref o1, (nuint)a);
+            (s2 * inverse).StoreUnsafe(ref o2, (nuint)a);
+        }
+    }
+
+    /// <summary>Adds the samples at <paramref name="t"/>, weighted by the patch distance <paramref name="d"/>, to the sums.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static void EpfTap(Vector<float> d, Vector<float> f, nint t, ref float r0, ref float r1, ref float r2,
+        ref Vector<float> sumW, ref Vector<float> s0, ref Vector<float> s1, ref Vector<float> s2)
+    {
+        Vector<float> weight = MaxZero(MulAdd(d, f, Vector<float>.One));
+        sumW += weight;
+        s0 = MulAdd(weight, Vector.LoadUnsafe(ref r0, (nuint)t), s0);
+        s1 = MulAdd(weight, Vector.LoadUnsafe(ref r1, (nuint)t), s1);
+        s2 = MulAdd(weight, Vector.LoadUnsafe(ref r2, (nuint)t), s2);
+    }
+
+    /// <summary>
     /// Writes each place's patch distance: the sum of the differences (<paramref name="dWidth"/> a row from
     /// <paramref name="dStart"/> in <paramref name="w"/>, <paramref name="reach"/> places more each way) over the patch offsets
     /// <paramref name="dist"/>, added in their order.
     /// </summary>
-    private static void PatchSums(float[] w, int dStart, int dWidth, Span<float> sums, int sWidth, int rows, int[] dist, int reach)
+    private static void PatchSums(float[] w, int dStart, int dWidth, Span<float> sums, int sStride, int columns, int rows, int[] dist, int reach)
     {
-        int n = dist.Length / 2;
-        Span<int> offsets = stackalloc int[n];
-        for (int i = 0; i < n; i++)
-        {
-            offsets[i] = dStart + ((reach + dist[(2 * i) + 1]) * dWidth) + reach + dist[2 * i];
-        }
-
+        // Both patches of more than one place have five.
+        int center = dStart + (reach * dWidth) + reach;
+        nint o0 = center + (dist[1] * dWidth) + dist[0];
+        nint o1 = center + (dist[3] * dWidth) + dist[2];
+        nint o2 = center + (dist[5] * dWidth) + dist[4];
+        nint o3 = center + (dist[7] * dWidth) + dist[6];
+        nint o4 = center + (dist[9] * dWidth) + dist[8];
         ref float wr = ref MemoryMarshal.GetArrayDataReference(w);
         ref float sr = ref MemoryMarshal.GetReference(sums);
         int lanes = Vector<float>.Count;
+        bool vectors = Vector.IsHardwareAccelerated && columns >= lanes;
         for (int r = 0; r < rows; r++)
         {
-            int from = r * dWidth;
-            int to = r * sWidth;
-            int x = 0;
-            if (Vector.IsHardwareAccelerated)
+            nint from = r * dWidth;
+            nint to = r * sStride;
+            if (vectors)
             {
-                for (; x + lanes <= sWidth; x += lanes)
+                for (int next = 0; next < columns; next += lanes)
                 {
-                    Vector<float> d = Load(ref wr, offsets[0] + from + x);
-                    for (int i = 1; i < n; i++)
-                    {
-                        d += Load(ref wr, offsets[i] + from + x);
-                    }
-
-                    Store(ref sr, to + x, d);
+                    int x = Math.Min(next, columns - lanes);
+                    nint at = from + x;
+                    Vector<float> d = Vector.LoadUnsafe(ref wr, (nuint)(o0 + at)) + Vector.LoadUnsafe(ref wr, (nuint)(o1 + at))
+                        + Vector.LoadUnsafe(ref wr, (nuint)(o2 + at)) + Vector.LoadUnsafe(ref wr, (nuint)(o3 + at)) + Vector.LoadUnsafe(ref wr, (nuint)(o4 + at));
+                    d.StoreUnsafe(ref sr, (nuint)(to + x));
                 }
+
+                continue;
             }
 
-            for (; x < sWidth; x++)
+            for (int x = 0; x < columns; x++)
             {
-                float d = Unsafe.Add(ref wr, offsets[0] + from + x);
-                for (int i = 1; i < n; i++)
-                {
-                    d += Unsafe.Add(ref wr, offsets[i] + from + x);
-                }
-
-                Unsafe.Add(ref sr, to + x) = d;
+                nint at = from + x;
+                Unsafe.Add(ref sr, to + x) = Unsafe.Add(ref wr, o0 + at) + Unsafe.Add(ref wr, o1 + at) + Unsafe.Add(ref wr, o2 + at)
+                    + Unsafe.Add(ref wr, o3 + at) + Unsafe.Add(ref wr, o4 + at);
             }
         }
     }
 
-    /// <summary>Writes the weighted three-channel difference |p(z + tap) − p(z)| for a row of places z starting at <paramref name="b"/> (z + tap at <paramref name="a"/>).</summary>
-    private static void Differences(float[] p0, float[] p1, float[] p2, Span<float> w, int b, int a, float k0, float k1, float k2)
+    /// <summary>
+    /// Writes the weighted three-channel difference |p(z + shift) − p(z)| for a rectangle of <paramref name="columns"/> ×
+    /// <paramref name="rows"/> places, the first at <paramref name="from"/> in the planes (rows <paramref name="stride"/>
+    /// apart), into <paramref name="w"/> from <paramref name="to"/> (rows <paramref name="toStride"/> apart).
+    /// </summary>
+    private static void Differences(float[] p0, float[] p1, float[] p2, float[] w, int to, int toStride, int columns, int rows,
+        int from, int stride, int shift, float k0, float k1, float k2)
     {
-        int z = 0;
-        if (Vector.IsHardwareAccelerated)
+        ref float r0 = ref MemoryMarshal.GetArrayDataReference(p0);
+        ref float r1 = ref MemoryMarshal.GetArrayDataReference(p1);
+        ref float r2 = ref MemoryMarshal.GetArrayDataReference(p2);
+        ref float wr = ref MemoryMarshal.GetArrayDataReference(w);
+        int lanes = Vector<float>.Count;
+        if (Vector.IsHardwareAccelerated && columns >= lanes)
         {
-            ref float r0 = ref MemoryMarshal.GetArrayDataReference(p0);
-            ref float r1 = ref MemoryMarshal.GetArrayDataReference(p1);
-            ref float r2 = ref MemoryMarshal.GetArrayDataReference(p2);
-            ref float wr = ref MemoryMarshal.GetReference(w);
             Vector<float> v0 = new(k0);
             Vector<float> v1 = new(k1);
             Vector<float> v2 = new(k2);
-            int lanes = Vector<float>.Count;
-            for (; z + lanes <= w.Length; z += lanes)
+            for (int r = 0; r < rows; r++)
             {
-                Vector<float> d = MulAdd(v2, Vector.Abs(Load(ref r2, a + z) - Load(ref r2, b + z)), MulAdd(v1, Vector.Abs(Load(ref r1, a + z) - Load(ref r1, b + z)), v0 * Vector.Abs(Load(ref r0, a + z) - Load(ref r0, b + z))));
-                Store(ref wr, z, d);
+                int b = from + (r * stride);
+                for (int next = 0; next < columns; next += lanes)
+                {
+                    int z = Math.Min(next, columns - lanes);
+                    int here = b + z;
+                    Vector<float> d = MulAdd(v2, Vector.Abs(Load(ref r2, here + shift) - Load(ref r2, here)),
+                        MulAdd(v1, Vector.Abs(Load(ref r1, here + shift) - Load(ref r1, here)), v0 * Vector.Abs(Load(ref r0, here + shift) - Load(ref r0, here))));
+                    Store(ref wr, to + (r * toStride) + z, d);
+                }
             }
+
+            return;
         }
 
-        for (; z < w.Length; z++)
+        for (int r = 0; r < rows; r++)
         {
-            w[z] = MulAdd(k2, MathF.Abs(p2[a + z] - p2[b + z]), MulAdd(k1, MathF.Abs(p1[a + z] - p1[b + z]), k0 * MathF.Abs(p0[a + z] - p0[b + z])));
+            int b = from + (r * stride);
+            for (int z = 0; z < columns; z++)
+            {
+                int here = b + z;
+                w[to + (r * toStride) + z] = MulAdd(k2, MathF.Abs(p2[here + shift] - p2[here]),
+                    MulAdd(k1, MathF.Abs(p1[here + shift] - p1[here]), k0 * MathF.Abs(p0[here + shift] - p0[here])));
+            }
         }
     }
 
