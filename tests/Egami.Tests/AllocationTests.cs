@@ -37,6 +37,40 @@ public class AllocationTests
         Assert.True(loadLarge - loadSmall < 1024, $"Loading 3,000 rows allocated {loadLarge:N0} bytes against {loadSmall:N0} for 10 rows.");
     }
 
+    [Theory]
+    [InlineData("png", 4)]
+    [InlineData("png", 8)]
+    [InlineData("gif", 8)]
+    public void IndexedLoadAllocatesTheSameForTenRowsAndThousands(string format, int depth)
+    {
+        AllocationMeter.SkipUnlessOnDemand();
+        byte[] File(int rows)
+        {
+            using Raster<Rgba8> raster = Raster.Create(300, rows, Rgba8.Red);
+            using MemoryStream stream = new();
+            if (format == "png")
+            {
+                raster.Save(stream, PngFormat.Info, new PngWriterOptions { ColorType = PngColorType.Palette, BitDepth = depth });
+            }
+            else
+            {
+                raster.Save(stream, Egami.Formats.Gif.GifFormat.Info);
+            }
+
+            return stream.ToArray();
+        }
+
+        byte[] smallFile = File(10);
+        byte[] largeFile = File(3000);
+
+        // Warmed up, the pool holds the indices: what reaches the GC is the palette, the metadata and the reader's state.
+        long small = Allocated(() => Egami.Quantization.IndexedImage.Load(smallFile).Dispose());
+        long large = Allocated(() => Egami.Quantization.IndexedImage.Load(largeFile).Dispose());
+        long pixels = Allocated(() => Raster.Load(largeFile).Dispose());
+        Assert.True(large - small < 1024, $"Loading 3,000 rows of indices allocated {large:N0} bytes against {small:N0} for 10 rows.");
+        Assert.True(large < pixels + 4096, $"Loading indices allocated {large:N0} bytes against {pixels:N0} for a raster.");
+    }
+
     [Fact]
     public void AniStepsThatRepeatAFrameAllocateLittleEach()
     {

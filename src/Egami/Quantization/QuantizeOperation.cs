@@ -53,7 +53,7 @@ internal sealed class IndexedFrame : IDisposable
 {
     private byte[]? _indices;
 
-    private IndexedFrame(Rgba8[] colors, int transparentIndex, bool withAlpha, byte[] indices, int width)
+    internal IndexedFrame(Rgba8[] colors, int transparentIndex, bool withAlpha, byte[] indices, int width)
     {
         Colors = colors;
         TransparentIndex = transparentIndex;
@@ -113,52 +113,4 @@ internal sealed class IndexedFrame : IDisposable
             ArrayPool<byte>.Shared.Return(indices);
         }
     }
-}
-
-/// <summary>
-/// An image as palette indices: one byte per pixel and the palette they index, for formats and APIs that want indexed color,
-/// such as a PDF indexed image. The indices are pooled; dispose the image to return them.
-/// </summary>
-/// <example>
-/// <code language="csharp" source="../../../tests/Egami.DocSamples/Palettes.cs" region="indexed"/>
-/// </example>
-public sealed class IndexedImage : IDisposable
-{
-    private readonly IndexedFrame _frame;
-
-    internal IndexedImage(IndexedFrame frame, int width, int height)
-    {
-        _frame = frame;
-        Width = width;
-        Height = height;
-        Palette = Palette.FromColors(frame.Colors, frame.TransparentIndex >= 0 ? frame.TransparentIndex : null);
-    }
-
-    /// <summary>Gets the width in pixels.</summary>
-    public int Width { get; }
-
-    /// <summary>Gets the height in pixels.</summary>
-    public int Height { get; }
-
-    /// <summary>Gets the palette the indices refer to.</summary>
-    public Palette Palette { get; }
-
-    /// <summary>Gets every index, row after row, <see cref="Width"/> per row.</summary>
-    /// <exception cref="ObjectDisposedException">The image has been disposed.</exception>
-    public ReadOnlySpan<byte> Indices => _frame.Indices.AsSpan(0, Width * Height);
-
-    /// <summary>Returns the indices of one row.</summary>
-    /// <param name="y">The row.</param>
-    /// <returns>The row's <see cref="Width"/> indices.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="y"/> is outside the image.</exception>
-    /// <exception cref="ObjectDisposedException">The image has been disposed.</exception>
-    public ReadOnlySpan<byte> Row(int y)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegative(y);
-        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(y, Height);
-        return _frame.Row(y);
-    }
-
-    /// <summary>Returns the pooled indices.</summary>
-    public void Dispose() => _frame.Dispose();
 }
