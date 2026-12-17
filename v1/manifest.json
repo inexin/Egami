@@ -5691,6 +5691,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Fonts.Layout.TextIndent.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Fonts.Layout.TextIndent.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Fonts.Layout.TextIndent",
+      "Summary": "<p sourcefile=\"api/Egami.Fonts.Layout.TextIndent.yml\" sourcestartlinenumber=\"1\">The indent at the start edge of a paragraph's lines (CSS <code>text-indent</code>), for\n<xref href=\"Egami.Fonts.Layout.ParagraphStyle.TextIndent\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Fonts.Layout.TextJustify.yml",
       "output": {
         ".html": {

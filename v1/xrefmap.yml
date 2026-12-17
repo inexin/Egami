@@ -33650,6 +33650,19 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.ParagraphStyle.TabStops
   nameWithType: ParagraphStyle.TabStops
+- uid: Egami.Fonts.Layout.ParagraphStyle.TextIndent
+  name: TextIndent
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_TextIndent
+  commentId: P:Egami.Fonts.Layout.ParagraphStyle.TextIndent
+  fullName: Egami.Fonts.Layout.ParagraphStyle.TextIndent
+  nameWithType: ParagraphStyle.TextIndent
+- uid: Egami.Fonts.Layout.ParagraphStyle.TextIndent*
+  name: TextIndent
+  href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_TextIndent_
+  commentId: Overload:Egami.Fonts.Layout.ParagraphStyle.TextIndent
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.ParagraphStyle.TextIndent
+  nameWithType: ParagraphStyle.TextIndent
 - uid: Egami.Fonts.Layout.ParagraphStyle.TextOrientation
   name: TextOrientation
   href: api/Egami.Fonts.Layout.ParagraphStyle.html#Egami_Fonts_Layout_ParagraphStyle_TextOrientation
@@ -35075,6 +35088,83 @@ references:
   isSpec: "True"
   fullName: Egami.Fonts.Layout.TextEmphasis.Position
   nameWithType: TextEmphasis.Position
+- uid: Egami.Fonts.Layout.TextIndent
+  name: TextIndent
+  href: api/Egami.Fonts.Layout.TextIndent.html
+  commentId: T:Egami.Fonts.Layout.TextIndent
+  fullName: Egami.Fonts.Layout.TextIndent
+  nameWithType: TextIndent
+- uid: Egami.Fonts.Layout.TextIndent.#ctor(System.Single,System.Boolean,System.Boolean)
+  name: TextIndent(float, bool, bool)
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent__ctor_System_Single_System_Boolean_System_Boolean_
+  commentId: M:Egami.Fonts.Layout.TextIndent.#ctor(System.Single,System.Boolean,System.Boolean)
+  name.vb: New(Single, Boolean, Boolean)
+  fullName: Egami.Fonts.Layout.TextIndent.TextIndent(float, bool, bool)
+  fullName.vb: Egami.Fonts.Layout.TextIndent.New(Single, Boolean, Boolean)
+  nameWithType: TextIndent.TextIndent(float, bool, bool)
+  nameWithType.vb: TextIndent.New(Single, Boolean, Boolean)
+- uid: Egami.Fonts.Layout.TextIndent.#ctor*
+  name: TextIndent
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent__ctor_
+  commentId: Overload:Egami.Fonts.Layout.TextIndent.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Fonts.Layout.TextIndent.TextIndent
+  fullName.vb: Egami.Fonts.Layout.TextIndent.New
+  nameWithType: TextIndent.TextIndent
+  nameWithType.vb: TextIndent.New
+- uid: Egami.Fonts.Layout.TextIndent.EachLine
+  name: EachLine
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_EachLine
+  commentId: P:Egami.Fonts.Layout.TextIndent.EachLine
+  fullName: Egami.Fonts.Layout.TextIndent.EachLine
+  nameWithType: TextIndent.EachLine
+- uid: Egami.Fonts.Layout.TextIndent.EachLine*
+  name: EachLine
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_EachLine_
+  commentId: Overload:Egami.Fonts.Layout.TextIndent.EachLine
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.TextIndent.EachLine
+  nameWithType: TextIndent.EachLine
+- uid: Egami.Fonts.Layout.TextIndent.Hanging
+  name: Hanging
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_Hanging
+  commentId: P:Egami.Fonts.Layout.TextIndent.Hanging
+  fullName: Egami.Fonts.Layout.TextIndent.Hanging
+  nameWithType: TextIndent.Hanging
+- uid: Egami.Fonts.Layout.TextIndent.Hanging*
+  name: Hanging
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_Hanging_
+  commentId: Overload:Egami.Fonts.Layout.TextIndent.Hanging
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.TextIndent.Hanging
+  nameWithType: TextIndent.Hanging
+- uid: Egami.Fonts.Layout.TextIndent.None
+  name: None
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_None
+  commentId: P:Egami.Fonts.Layout.TextIndent.None
+  fullName: Egami.Fonts.Layout.TextIndent.None
+  nameWithType: TextIndent.None
+- uid: Egami.Fonts.Layout.TextIndent.None*
+  name: None
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_None_
+  commentId: Overload:Egami.Fonts.Layout.TextIndent.None
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.TextIndent.None
+  nameWithType: TextIndent.None
+- uid: Egami.Fonts.Layout.TextIndent.Size
+  name: Size
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_Size
+  commentId: P:Egami.Fonts.Layout.TextIndent.Size
+  fullName: Egami.Fonts.Layout.TextIndent.Size
+  nameWithType: TextIndent.Size
+- uid: Egami.Fonts.Layout.TextIndent.Size*
+  name: Size
+  href: api/Egami.Fonts.Layout.TextIndent.html#Egami_Fonts_Layout_TextIndent_Size_
+  commentId: Overload:Egami.Fonts.Layout.TextIndent.Size
+  isSpec: "True"
+  fullName: Egami.Fonts.Layout.TextIndent.Size
+  nameWithType: TextIndent.Size
 - uid: Egami.Fonts.Layout.TextJustify
   name: TextJustify
   href: api/Egami.Fonts.Layout.TextJustify.html
