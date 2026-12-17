@@ -88,6 +88,7 @@ settings, safety limits and registered formats a call uses.
 - [Filters](https://inexin.github.io/Egami/v1/articles/guides/filters.html): `Blur(sigma)` computes the exact Gaussian, so its cost grows with sigma.
 - [Keying and arithmetic](https://inexin.github.io/Egami/v1/articles/guides/keying-and-arithmetic.html): Operations that ImageMagick users expect.
 - [Lighting and relief](https://inexin.github.io/Egami/v1/articles/guides/lighting-and-relief.html): Three steps treat an image as a height field and light it.
+- [Pixels for machine learning](https://inexin.github.io/Egami/v1/articles/guides/machine-learning.html): A model takes a flat array of floats and a shape; a raster holds pixels.
 - [Regions, masks and channels](https://inexin.github.io/Egami/v1/articles/guides/regions-and-masks.html): Any chain that keeps the image's size can run on part of the image.
 - [Resizing and geometry](https://inexin.github.io/Egami/v1/articles/guides/resizing-and-geometry.html): Every operation is a step in a chain you record in a lambda.
 - [Tone and color](https://inexin.github.io/Egami/v1/articles/guides/tone-and-color.html): Egami has the tone and color tools photo editors have.
