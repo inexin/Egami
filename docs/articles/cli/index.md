@@ -266,6 +266,11 @@ With `--all`, each file also has `metadata`: the blocks it holds (`icc`, `exif`,
 profile's name and size, resolution, gamma, EXIF's camera, date, orientation and location, the XMP size, IPTC datasets and
 text entries. `info` never decodes pixels; `--all` reads the metadata, which may decode a pixel.
 
+A file stored as palette indices (PNG, GIF, BMP, TGA, TIFF, ICO, PSD, PCX) also has `bitsPerIndex`, the bits each index takes, and
+`paletteColors`, the entries in its palette (`null` when the format does not give them without decoding pixels); other files have neither. The text output says the same
+(`4-bit palette indices, 15 colors`). `convert` keeps the indices and palette of such a file written to PNG, GIF, BMP, TGA or TIFF
+with no step or setting that needs colors, instead of turning them into colors and quantizing them again.
+
 Each file also has `geo`, where a map image lies, or `null`: the CRS's model type, EPSG codes, citations and units, the raster
 space, the stored transform and `geoTransform` (GDAL's six numbers, as `gdalinfo -json` gives them), ground control points, the
 model bounds, the latitude and longitude of the corners when Egami converts the CRS itself, the no-data value and the GeoKey and

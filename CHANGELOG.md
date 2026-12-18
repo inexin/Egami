@@ -5,6 +5,11 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: `IndexedImage.Create` makes an image from palette indices and a palette, and `IndexedImage.Save` writes it to PNG, GIF,
+  BMP, TGA or TIFF with the indices and palette exactly as given, at the smallest bit depth that holds them unless the format's
+  options say otherwise. `egami convert` keeps the indices and palette of a palette image written to one of those formats with no
+  other step, `egami info` and the MCP `info` tool show the index depth and palette size (`bitsPerIndex` and `paletteColors` in
+  `info --json`), and Egami.SystemDrawing loads indexed PNG, GIF, BMP and TIFF files with the indices they store.
 - Egami: lossy JPEG XL decodes with less work in its restoration filters: blocks the edge-preserving filter leaves as they
   are are now skipped, and it and Gaborish run faster. The pixels are the same.
 - Egami and Egami.Formats.Extended: `IndexedImage.Load` reads the palette indices a PNG, GIF, BMP, TGA, TIFF, ICO, CUR, PSD or

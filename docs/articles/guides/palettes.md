@@ -70,6 +70,27 @@ colors, and of PCX with Egami.Formats.Extended. Images not stored as indices of 
 
 `IndexedAnimation.Load` reads every frame of a GIF or palette APNG as stored, each with its own rectangle and palette.
 
+## Write indices
+
+`IndexedImage.Create` makes an image from indices and a palette you give it (or take it from `Load`, or `Raster.ToIndexed`), and
+`Save` writes it to PNG, GIF, BMP, TGA or TIFF with the indices and palette exactly as they are: nothing is quantized or
+looked up again, and unused or repeated entries stay. Other formats, and options that ask for colors (a 24-bit BMP, a PNG
+`Rgb` color type, a JPEG-compressed TIFF), throw `NotSupportedException`.
+
+- The depth is the smallest of 1, 2, 4 or 8 bits that holds the highest index and every palette entry, unless the format's
+  options say otherwise (`PngWriterOptions.BitDepth`, `BmpWriterOptions.PixelFormat`). An option too small for the indices
+  throws `ArgumentException`. BMP skips 2 bits, which few readers accept, unless `BmpPixelFormat.Indexed2` is asked
+  for; GIF and TGA write 8-bit indices; TIFF always takes the smallest depth.
+- Alpha: PNG stores it in `tRNS` (the transparent index is made fully transparent), GIF has one transparent index
+  (`Palette.TransparentIndex`, else the first fully transparent entry; other alpha is dropped with a warning), and TGA keeps
+  alpha in a 32-bit color map. BMP and TIFF palettes are opaque, so alpha is dropped and `Save.AlphaDropped` is reported.
+- The image's `Metadata` is written as for `Raster.Save`. An index past the end of the palette throws `InvalidOperationException`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Palettes.cs#create-indexed)]
+
+The `egami convert` command keeps indices and palette when a palette image goes to PNG, GIF, BMP, TGA or TIFF with no other step
+or setting that needs colors, and `egami info` shows the index depth and palette size.
+
 ## Recipes
 
 ### Read a logo's palette as stored
