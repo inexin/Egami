@@ -6,7 +6,13 @@ using Egami.Cli.Pipeline;
 using Egami.Cli.Steps;
 using Egami.Colors;
 using Egami.Formats;
+using Egami.Formats.Bmp;
+using Egami.Formats.Gif;
 using Egami.Formats.Jpeg;
+using Egami.Formats.Png;
+using Egami.Formats.Tga;
+using Egami.Formats.Tiff;
+using Egami.Quantization;
 
 namespace Egami.Cli.Commands;
 
@@ -20,8 +26,52 @@ internal static class EverydayCommands
         options.AddTo(command);
         command.SetAction(result => ImageCommand.Run(session, result, options, () => new Plan(
             [.. ImageCommand.Leading(result, options), new SaveItem(options.Save(result))],
-            options.Read(result))));
+            options.Read(result)), KeepIndices(session, result, options)));
         return command;
+    }
+
+    /// <summary>
+    /// The palette route: an image stored as palette indices, written to PNG, GIF, BMP, TGA or TIFF with no step, color conversion
+    /// or setting that needs colors, keeps its indices and its palette as they are instead of becoming colors and being
+    /// quantized again. A file or setting it cannot keep them for goes through the plan as any other.
+    /// </summary>
+    private static Func<InputSource, OutputTemplate?, IReadOnlyList<string>?>? KeepIndices(CliSession session, ParseResult result, ImageOptions options)
+    {
+        if (ImageCommand.Leading(result, options).Count > 0 || options.Read(result) is not { ConvertTo: null })
+        {
+            return null;
+        }
+
+        SaveSpec save = options.Save(result);
+        return (input, output) =>
+        {
+            RasterInfo info = input.Probe(session);
+            if (info.BitsPerIndex is null || info.FrameCount is > 1)
+            {
+                return null;
+            }
+
+            (_, string path, FormatInfo format) = Runner.Resolve(session, input, save, output, info.Format);
+            if (format != PngFormat.Info && format != GifFormat.Info && format != BmpFormat.Info && format != TgaFormat.Info && format != TiffFormat.Info)
+            {
+                return null;
+            }
+
+            try
+            {
+                WriterOptions writer = Runner.Options(session, save, format);
+                using Stream source = input.Open(session);
+                using IndexedImage image = IndexedImage.Load(source, session.Context);
+                Output.Write(session, path, destination => image.Save(destination, format, writer));
+                session.Info($"{input.File.Display}: palette indices kept");
+                return [path];
+            }
+            catch (Exception e) when (e is NotSupportedException or ArgumentException)
+            {
+                // The settings ask for colors (a 24-bit BMP, JPEG-compressed TIFF), or for a depth the indices do not fit.
+                return null;
+            }
+        };
     }
 
     public static Command Resize(CliSession session)

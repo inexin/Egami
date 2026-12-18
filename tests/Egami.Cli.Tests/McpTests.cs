@@ -137,6 +137,18 @@ public sealed class McpTests : IAsyncDisposable
         Assert.Equal(JsonValueKind.Object, geo.GetProperty("corners").GetProperty("center").ValueKind);
     }
 
+    [Fact]
+    public async Task InfoSaysHowManyBitsAPaletteImageStoresAnIndexIn()
+    {
+        string name = _tool.Copy("pngsuite/basn3p04.png");
+        McpClient client = await Connect();
+        CallToolResult result = await client.CallToolAsync("info", new Dictionary<string, object?> { ["inputs"] = new[] { name } }, cancellationToken: Token);
+        Assert.False(result.IsError, Text(result));
+        JsonElement file = result.StructuredContent!.Value.GetProperty("output").GetProperty("files")[0];
+        Assert.Equal(4, file.GetProperty("bitsPerIndex").GetInt32());
+        Assert.Equal(15, file.GetProperty("paletteColors").GetInt32());
+    }
+
     private static readonly string[] DemTif = ["dem.tif"];
     private static readonly string[] CogTif = ["cog.tif"];
 

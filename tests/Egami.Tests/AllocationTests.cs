@@ -1,3 +1,4 @@
+using Egami.Formats;
 using Egami.Formats.Ani;
 using Egami.Formats.Png;
 using Egami.Formats.Tiff;
@@ -81,6 +82,49 @@ public class AllocationTests
         long pixels = Allocated(() => Raster.Load(largeFile).Dispose());
         Assert.True(large - small < 1024, $"Loading 3,000 rows of indices allocated {large:N0} bytes against {small:N0} for 10 rows.");
         Assert.True(large < pixels + 4096, $"Loading indices allocated {large:N0} bytes against {pixels:N0} for a raster.");
+    }
+
+    [Theory]
+    [InlineData("png")]
+    [InlineData("gif")]
+    [InlineData("bmp")]
+    [InlineData("tga")]
+    [InlineData("tif")]
+    public void IndexedSaveAllocatesTheSameForTenRowsAndThousands(string extension)
+    {
+        AllocationMeter.SkipUnlessOnDemand();
+        static Egami.Quantization.IndexedImage Make(int rows)
+        {
+            byte[] indices = new byte[300 * rows];
+            for (int i = 0; i < indices.Length; i++)
+            {
+                indices[i] = (byte)(i % 13);
+            }
+
+            return Egami.Quantization.IndexedImage.Create(300, rows, Egami.Quantization.Palette.FromColors([.. Enumerable.Range(0, 13).Select(i => new Rgba8((byte)(i * 20), (byte)(255 - (i * 20)), (byte)i, 255))]), indices);
+        }
+
+        FormatInfo format = extension switch
+        {
+            "png" => PngFormat.Info,
+            "gif" => Egami.Formats.Gif.GifFormat.Info,
+            "bmp" => Egami.Formats.Bmp.BmpFormat.Info,
+            "tga" => Egami.Formats.Tga.TgaFormat.Info,
+            _ => TiffFormat.Info,
+        };
+        using Egami.Quantization.IndexedImage small = Make(10);
+        using Egami.Quantization.IndexedImage large = Make(3000);
+
+        // Warmed up, the pool holds the carrier rows and the encoder's buffers.
+        long smallBytes = Allocated(() => small.Save(Stream.Null, format));
+        long largeBytes = Allocated(() => large.Save(Stream.Null, format));
+        using Raster<Gray8> grayLarge = Raster.Create<Gray8>(300, 3000);
+        using Raster<Gray8> graySmall = Raster.Create<Gray8>(300, 10);
+        long rasterSmall = Allocated(() => graySmall.Save(Stream.Null, format));
+        long rasterLarge = Allocated(() => grayLarge.Save(Stream.Null, format));
+        // A format's strip tables grow with the rows for any raster; the indices add nothing to them.
+        long growth = Math.Max(0, rasterLarge - rasterSmall);
+        Assert.True(largeBytes - smallBytes < growth + 4096, $"Saving 3,000 rows of indices allocated {largeBytes:N0} bytes against {smallBytes:N0} for 10 rows (a gray raster grows by {growth:N0}).");
     }
 
     [Fact]

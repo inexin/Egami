@@ -16,7 +16,7 @@ namespace Egami.Formats.Png;
 /// frame. A non-interlaced image streams: one row at a time is filtered and compressed, and IDAT (or fdAT) chunks are written as
 /// compressed data fills them. With ParallelCompression, large images are compressed in bands on several threads.
 /// </summary>
-internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
+internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.IIndexedFormatWriter
 {
     internal static readonly PngWriter Instance = new();
 
@@ -28,9 +28,53 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
         RowEncoding.Save(this, raster, output, options);
     }
 
+    public void WriteIndexed(Quantization.IndexedImage image, Stream output, WriterOptions options)
+    {
+        Quantization.IndexedImage.Write(this, image, output, options);
+    }
+
+    /// <summary>
+    /// Starts writing a palette image's indices as they are: a palette PNG of the smallest depth that holds them and every entry,
+    /// or of the depth the options give.
+    /// </summary>
+    private static RowEncoder<TPixel> StartIndexed<TPixel>(Stream output, EncodeStart<TPixel> start, Quantization.IndexedImage image)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        PngWriterOptions png = start.Options as PngWriterOptions ?? new PngWriterOptions { StripMetadata = start.Options.StripMetadata };
+        if (png.ColorType is not (null or PngColorType.Palette))
+        {
+            throw new NotSupportedException($"PNG: palette indices are written as a palette image, not ColorType {png.ColorType}. Leave ColorType unset or set it to Palette, or save ToRaster().");
+        }
+
+        int needed = image.SmallestDepth();
+        int depth = png.BitDepth ?? needed;
+        if (depth is not (1 or 2 or 4 or 8))
+        {
+            throw new ArgumentException($"PNG: a palette image has 1, 2, 4 or 8 bits an index; BitDepth {depth} was given.", nameof(start));
+        }
+
+        if (depth < needed)
+        {
+            throw new ArgumentException($"PNG: BitDepth {depth} cannot hold the image's highest index {image.HighestIndex()} and {image.Palette.Count} palette colors; it needs {needed}.", nameof(start));
+        }
+
+        Rgba8[] colors = [.. image.Palette.Colors];
+        if (image.Palette.TransparentIndex is int clear)
+        {
+            colors[clear].A = 0;
+        }
+
+        return new Encoder<TPixel>(output, start, png, new Plan(PngColorType.Palette, depth, colors, Indices: true), animated: false);
+    }
+
     public RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        if (start.Indexed is { } indexed)
+        {
+            return StartIndexed(output, start, indexed);
+        }
+
         PngWriterOptions png = start.Options as PngWriterOptions ?? new PngWriterOptions { StripMetadata = start.Options.StripMetadata };
         Raster<TPixel>? raster = start.Whole;
         if (png.ColorType == PngColorType.Palette)
@@ -1233,7 +1277,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>The output form: color type, bit depth, and the palette for palette images.</summary>
-    private sealed record Plan(PngColorType ColorType, int BitDepth, Rgba8[] Palette);
+    private sealed record Plan(PngColorType ColorType, int BitDepth, Rgba8[] Palette, bool Indices = false);
 
     /// <summary>What a full scan of the image found, for <see cref="PngWriterOptions.Reduce"/> and palette output.</summary>
     private sealed class Scan
@@ -1376,13 +1420,15 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
     {
         private readonly PngHeader _header;
         private readonly Dictionary<Rgba8, byte> _indices = [];
+        private readonly bool _rawIndices;
         private readonly byte[] _buffer;
         private readonly Gray16[]? _gray16;
 
         public RowPacker(PngHeader header, Plan plan)
         {
             _header = header;
-            for (int i = 0; i < plan.Palette.Length; i++)
+            _rawIndices = plan.Indices;
+            for (int i = 0; i < plan.Palette.Length && !_rawIndices; i++)
             {
                 _indices[plan.Palette[i]] = (byte)i;
             }
@@ -1446,6 +1492,25 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter
                     break;
                 case (PngColorType.Rgba, _):
                     BinaryPrimitives.ReverseEndianness(Convert<Rgba16, ushort>(row), MemoryMarshal.Cast<byte, ushort>(scanline));
+                    break;
+                case (PngColorType.Palette, _) when _rawIndices:
+                    // The pixels are the indices themselves (an indexed image's 8-bit carrier), packed at the file's depth.
+                    ReadOnlySpan<byte> raw = MemoryMarshal.AsBytes(row);
+                    if (_header.BitDepth == 8)
+                    {
+                        raw.CopyTo(scanline);
+                    }
+                    else
+                    {
+                        scanline.Clear();
+                        int rawDepth = _header.BitDepth;
+                        for (int x = 0; x < width; x++)
+                        {
+                            int bit = x * rawDepth;
+                            scanline[bit >> 3] |= (byte)(raw[x] << (8 - rawDepth - (bit & 7)));
+                        }
+                    }
+
                     break;
                 default:
                     ReadOnlySpan<Rgba8> colors = MemoryMarshal.Cast<byte, Rgba8>(Convert<Rgba8, byte>(row));

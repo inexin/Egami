@@ -95,9 +95,23 @@ internal static class TiffReduce
     }
 
     /// <summary>Packs a row as 1-bit WhiteIsZero (a black pixel is a 1 bit) or as palette indexes of the plan's bits.</summary>
-    public static void Pack<TPixel>(ReadOnlySpan<TPixel> row, Span<byte> target, TiffPlan plan, Dictionary<int, int>? lookup, Span<Rgb8> scratch)
+    public static void Pack<TPixel>(ReadOnlySpan<TPixel> row, Span<byte> target, TiffPlan plan, Dictionary<int, int>? lookup, Span<Rgb8> scratch, bool indices = false)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        if (indices)
+        {
+            // The pixels are an indexed image's indices, one byte each; they are packed at the page's depth as they are.
+            ReadOnlySpan<byte> raw = MemoryMarshal.AsBytes(row);
+            target.Clear();
+            for (int x = 0; x < raw.Length; x++)
+            {
+                int bit = x * plan.Bits;
+                target[bit >> 3] |= (byte)(raw[x] << (8 - plan.Bits - (bit & 7)));
+            }
+
+            return;
+        }
+
         if (plan.Store == TiffStore.Bilevel && typeof(TPixel) == typeof(Gray8))
         {
             PackGray(MemoryMarshal.AsBytes(row), target);

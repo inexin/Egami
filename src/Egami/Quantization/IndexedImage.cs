@@ -14,7 +14,7 @@ namespace Egami.Quantization;
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Palettes.cs" region="indexed"/>
 /// </example>
-public sealed class IndexedImage : IDisposable
+public sealed partial class IndexedImage : IDisposable
 {
     private readonly IndexedFrame _frame;
     private readonly EgamiContext _context;

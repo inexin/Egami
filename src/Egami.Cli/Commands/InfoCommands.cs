@@ -6,6 +6,12 @@ using Egami.Cli.Host;
 using Egami.Cli.Pipeline;
 using Egami.Cli.Steps;
 using Egami.Formats;
+using Egami.Formats.Bmp;
+using Egami.Formats.Gif;
+using Egami.Formats.Ico;
+using Egami.Formats.Png;
+using Egami.Formats.Psd;
+using Egami.Formats.Tga;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
 
@@ -38,6 +44,7 @@ internal static class InfoCommands
             BatchOptions batch = options.Batch(session, result);
             List<InputFile> inputs = options.ExpandInputs(session, result);
             bool everything = result.GetValue(all), asJson = result.GetValue(json), check = result.GetValue(checkCog);
+            int?[] paletteColors = new int?[inputs.Count];
             List<(InputFile File, RasterInfo? Info, RasterMetadata? Metadata, CloudOptimizedCheck? Cog)> found = [.. inputs.Select(i => (i, (RasterInfo?)null, (RasterMetadata?)null, (CloudOptimizedCheck?)null))];
             int code = Batch.Run(session, inputs, batch with { FailFast = batch.FailFast }, InputSource.Each(input =>
             {
@@ -58,9 +65,12 @@ internal static class InfoCommands
                     }
                 }
 
+                // An indexed file's palette size comes from its header, as its index depth does; no pixel is decoded.
+                int? colors = info.BitsPerIndex is null ? null : PaletteColors(metadata ?? TryReadMetadata(session, input));
                 lock (found)
                 {
                     found[input.File.Index] = (input.File, info, metadata, cog);
+                    paletteColors[input.File.Index] = colors;
                 }
 
                 return [];
@@ -83,7 +93,7 @@ internal static class InfoCommands
                     {
                         if (info is not null)
                         {
-                            WriteJson(writer, file, info, metadata, cog, check);
+                            WriteJson(writer, file, info, metadata, cog, check, paletteColors[file.Index]);
                         }
                     }
 
@@ -97,7 +107,7 @@ internal static class InfoCommands
                 {
                     if (info is not null)
                     {
-                        WriteText(session.Console.Text, file, info, metadata, cog, check);
+                        WriteText(session.Console.Text, file, info, metadata, cog, check, paletteColors[file.Index]);
                     }
                 }
             }
@@ -131,13 +141,45 @@ internal static class InfoCommands
         return command;
     }
 
-    private static void WriteText(TextWriter output, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check)
+    /// <summary>Reads a file's metadata for its palette; <see langword="null"/> when the format cannot give it without pixels.</summary>
+    private static RasterMetadata? TryReadMetadata(CliSession session, InputSource input)
+    {
+        try
+        {
+            return input.ReadMetadata(session);
+        }
+        catch (Exception e) when (e is UnsupportedFormatException or NotSupportedException or EgamiException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Returns the number of colors in the palette a file's details hold, or <see langword="null"/>.</summary>
+    private static int? PaletteColors(RasterMetadata? metadata)
+    {
+        int count = metadata?.FormatDetails switch
+        {
+            PngDetails png => png.Palette.Length,
+            GifDetails gif => gif.GlobalPalette.Length,
+            BmpDetails bmp => bmp.Palette.Length,
+            TgaDetails tga => tga.Palette.Length,
+            TiffDetails tiff => tiff.Palette.Length,
+            IcoDetails ico => ico.Palette.Length,
+            PsdDetails psd => psd.Palette.Length,
+            Egami.Formats.Extended.Pcx.PcxDetails pcx => pcx.Palette.Length,
+            _ => 0,
+        };
+        return count > 0 ? count : null;
+    }
+
+    private static void WriteText(TextWriter output, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check, int? colors)
     {
         string frames = info.FrameCount is > 1 ? $", {info.FrameCount} frames" : string.Empty;
         string images = info.ImageCount is > 1 ? $", {info.ImageCount} images" : string.Empty;
         string orientation = info.Orientation is ImageOrientation.Normal or ImageOrientation.Unknown ? string.Empty : $", {MetadataReport.Orientation(info.Orientation)}";
         string meta = info.HasMetadata ? ", metadata" : string.Empty;
-        output.WriteLine($"{file.Display}: {info.Format.Name} {info.Width}x{info.Height}{frames}{images}, {MetadataReport.Pixels(info.Layout)}{orientation}{meta}");
+        string indices = info.BitsPerIndex is int bits ? $", {bits}-bit palette indices{(colors is int count ? $", {count} colors" : string.Empty)}" : string.Empty;
+        output.WriteLine($"{file.Display}: {info.Format.Name} {info.Width}x{info.Height}{frames}{images}, {MetadataReport.Pixels(info.Layout)}{indices}{orientation}{meta}");
         if (info.GeoReference is { } geo)
         {
             GeoReport.WriteText(output, geo, info.Width, info.Height, everything: false);
@@ -177,7 +219,7 @@ internal static class InfoCommands
         }
     }
 
-    private static void WriteJson(Utf8JsonWriter json, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check)
+    private static void WriteJson(Utf8JsonWriter json, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check, int? colors)
     {
         json.WriteStartObject();
         json.WriteString("path", file.Display);
@@ -196,6 +238,12 @@ internal static class InfoCommands
         json.WriteString("channelType", ValueParsers.Kebab(info.Layout.ChannelType.ToString()));
         json.WriteString("alpha", info.Layout.HasAlpha ? ValueParsers.Kebab(info.Layout.Alpha.ToString()) : "none");
         json.WriteEndObject();
+        if (info.BitsPerIndex is int bitsPerIndex)
+        {
+            json.WriteNumber("bitsPerIndex", bitsPerIndex);
+            json.Number("paletteColors", colors);
+        }
+
         json.WriteBoolean("hasMetadata", info.HasMetadata);
         json.WriteNumber("estimatedBytes", info.EstimatedBytes);
         json.WriteBoolean("streams", info.Access == RasterAccess.Streamed);
