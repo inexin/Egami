@@ -3,7 +3,7 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
-## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
+## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 
 The release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and
 Egami.Cli) moves to 1.7.0 together. It adds API and removes none, so code built against 1.6.0 keeps working. The sections
@@ -17,12 +17,14 @@ below list the changes package by package.
 - PNG and TIFF writers compress at level 6 by default (it was 5) with the new encoder, so their files differ from 1.6.0's
   byte for byte at default settings; the pixels do not.
 - Egami.Metafiles 1.2.0 reads CGM. It needs the 1.7.0 train.
+- Egami.SystemDrawing 1.0.0-preview.6 loads indexed PNG, GIF, BMP and TIFF files with the palette indices they store. It stays a
+  preview and needs the 1.7.0 train and Egami.Metafiles 1.2.0.
 - Egami.VectorFormats 0.1.0-preview.2 draws ODG and CorelDRAW first-line indents. It stays a preview, and needs the 1.7.0
   train and Egami.Metafiles 1.2.0.
 - Egami.Svg and Egami.Css have no changes and ship as 1.7.0 to keep the train together. Egami.Heic and
   Egami.Formats.Extended depend on exactly Egami 1.7.0.
-- Egami.Video, its codec packages, Egami.Video.Hardware, Egami.Barcodes, Egami.SystemDrawing, Egami.Fonts.Substitutes and
-  Egami.Cli.Host are not part of this release. Egami.Css stays unlisted on NuGet.
+- Egami.Video, its codec packages, Egami.Video.Hardware, Egami.Barcodes, Egami.Fonts.Substitutes and Egami.Cli.Host
+  are not part of this release. Egami.Css stays unlisted on NuGet.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (2026-12-18)
 
@@ -215,6 +217,12 @@ below list the changes package by package.
 - `egami metadata show` and `copy --from` read metadata without decoding pixels, so files whose pixels Egami.Cli cannot decode
   are read too.
 - `egami mcp` has the tool `metadata_set`.
+
+## Egami.SystemDrawing 1.0.0-preview.6 (2026-12-18)
+
+- Indexed PNG, GIF, BMP and TIFF files load with the palette indices they store. Before, the indices were rebuilt by looking
+  each pixel's color up in the palette, which gave wrong indices where a palette repeats a color and lost a TIFF palette's
+  order. `Bitmap.LockBits` over such an image now gives the file's own indices.
 
 ## Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 
