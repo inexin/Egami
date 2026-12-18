@@ -5,6 +5,9 @@ Specification. `PsdFormat.Info` is registered in `EgamiContext.Default`; PSD is 
 Photoshop stores after the layers, in every color mode and depth, and lists the layers as metadata; `PsdImage.ReadLayers` reads
 every layer with its pixels and mask (see [Reading layers](#reading-layers)).
 
+`IndexedImage.Load` reads the indices of an indexed-color file without an alpha channel, with its 256-color table as the
+palette and the transparent index, when the file names one, at alpha 0. See [Indices a file stores](../guides/palettes.md#indices-a-file-stores).
+
 ## Reading files
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Psd.cs#psd-load)]

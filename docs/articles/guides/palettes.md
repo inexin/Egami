@@ -55,11 +55,12 @@ pooled, so dispose it.
 
 ## Indices a file stores
 
-`IndexedImage.Load` reads the palette indices of a PNG or GIF without turning them into colors. Other images throw
+`IndexedImage.Load` reads the palette indices of a PNG, GIF, BMP, TGA, TIFF, ICO, CUR or PSD file without turning them into
+colors, and of PCX with Egami.Formats.Extended. Images not stored as indices of 8 bits or fewer throw
 `NotSupportedException`: load them with `Raster.Load` and call `ToIndexed`.
 
-- The palette holds the file's entries, in the file's order, repeats included. Alpha comes from a PNG's `tRNS` chunk or a GIF
-  frame's transparent index, which is also `Palette.TransparentIndex`.
+- The palette holds the file's entries, in the file's order, repeats included. Alpha comes from a PNG's `tRNS` chunk, a 32-bit
+  TGA color map, or the transparent index of a GIF frame or PSD file, which is also `Palette.TransparentIndex`.
 - Indices take a byte each. `BitsPerIndex` says how many bits the file used; `Raster.Probe` reports the same number.
 - An index past the end of the palette is kept, with a warning in `Metadata`.
 - Rows run from the top and interlacing is undone, as for `Raster.Load`. `ToRaster` gives the pixels `Raster.Load` gives.

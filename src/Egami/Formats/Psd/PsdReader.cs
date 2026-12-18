@@ -57,7 +57,7 @@ internal static class PsdLab
 /// <see cref="Natural"/>): CMYK inverted to ink amounts, Lab converted to sRGB, bitmap and duotone as gray, the first channel of a
 /// multichannel file as gray. A flattened image with transparency is stored flattened onto white; the white is divided out.
 /// </summary>
-internal sealed class PsdReader : IFormatReader, IRowSourceReader, IMetadataReader, IMetadataEditor
+internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMetadataReader, IMetadataEditor
 {
     bool IMetadataEditor.NeedsSeek => true;
 
@@ -102,6 +102,7 @@ internal sealed class PsdReader : IFormatReader, IRowSourceReader, IMetadataRead
             Width = file.Width,
             Height = file.Height,
             Layout = layout,
+            BitsPerIndex = HasIndices(file) ? 8 : null,
             FrameCount = 1,
             ImageCount = 1,
             HasMetadata = file.Resources.Any(r => r.Id is 1039 or 1058 or 1060 or 1028 or 1005),
@@ -402,6 +403,7 @@ internal sealed class PsdReader : IFormatReader, IRowSourceReader, IMetadataRead
             HasRealComposite = file.HasRealComposite,
             Layers = file.Layers,
             ColorModeData = file.Mode == PsdColorMode.Indexed ? default : file.ColorData,
+            Palette = file.Mode == PsdColorMode.Indexed ? ColorTable(file) : [],
         };
         int extraStart = file.ColorChannels + (file.MergedAlpha ? 1 : 0);
         int named = 0;
@@ -467,6 +469,19 @@ internal sealed class PsdReader : IFormatReader, IRowSourceReader, IMetadataRead
         }
 
         return metadata;
+    }
+
+    /// <summary>An indexed file's color table: 256 reds, then 256 greens, then 256 blues.</summary>
+    private static Rgb8[] ColorTable(PsdFile file)
+    {
+        byte[] data = file.ColorData;
+        Rgb8[] colors = new Rgb8[256];
+        for (int i = 0; i < 256; i++)
+        {
+            colors[i] = new Rgb8(data[i], data[256 + i], data[512 + i]);
+        }
+
+        return colors;
     }
 
     /// <summary>Reads every row in the natural pixel type.</summary>

@@ -1,3 +1,5 @@
+using System.Buffers;
+
 using Egami.Formats;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -16,7 +18,7 @@ public sealed class IndexedImage : IDisposable
 {
     private readonly IndexedFrame _frame;
     private readonly EgamiContext _context;
-    private readonly IndexedDisplay _display;
+    private IndexedDisplay _display;
 
     internal IndexedImage(IndexedFrame frame, int width, int height, EgamiContext context)
     {
@@ -72,8 +74,9 @@ public sealed class IndexedImage : IDisposable
     public ReadOnlySpan<byte> Indices => _frame.Indices.AsSpan(0, Width * Height);
 
     /// <summary>
-    /// Reads the palette indices an image file stores, without turning them into colors: PNG and GIF files with a palette. Rows run
-    /// from the top, interlacing is undone and the EXIF orientation is reported, not applied, as for
+    /// Reads the palette indices an image file stores, without turning them into colors: PNG, GIF, BMP, TGA, TIFF, ICO, CUR and
+    /// PSD files with a palette of 1 to 8-bit indices, and PCX files from Egami.Formats.Extended. Rows run from the top,
+    /// interlacing is undone and the EXIF orientation is reported, not applied, as for
     /// <see cref="Raster.Load(Stream, EgamiContext?, ReaderOptions?)"/>. An animation gives its first frame on the whole canvas
     /// (an APNG its default image); <see cref="IndexedAnimation"/> gives every frame.
     /// </summary>
@@ -226,9 +229,17 @@ public sealed class IndexedImage : IDisposable
             {
                 for (int x = 0; x < row.Length; x++)
                 {
-                    if (missing[(y * Width) + x] != 0)
+                    switch (missing[(y * Width) + x])
                     {
-                        row[x] = default;
+                        case IndexedDisplay.Unwritten:
+                            row[x] = default;
+                            break;
+                        case IndexedDisplay.Blank:
+                            row[x] = _display.Outside;
+                            break;
+                        case IndexedDisplay.Masked:
+                            row[x].A = 0;
+                            break;
                     }
                 }
             }
@@ -236,6 +247,38 @@ public sealed class IndexedImage : IDisposable
 
         FrameMetadata frame = _display.Frame?.Copy() ?? new FrameMetadata();
         return new Raster<Rgba8>([new Frame<Rgba8>(plane, frame)], Metadata.Copy(), _context);
+    }
+
+    /// <summary>
+    /// Hides the pixels a 1-bit mask marks, as <see cref="ToRaster"/> shows them, and makes every other pixel opaque; an icon's
+    /// AND mask. The indices and palette stay as they are. Rows run bottom-up in <paramref name="bits"/>, <paramref name="stride"/>
+    /// bytes each; rows past its end hide nothing.
+    /// </summary>
+    /// <returns>The number of rows <paramref name="bits"/> does not hold.</returns>
+    internal int ApplyMask(ReadOnlySpan<byte> bits, long stride)
+    {
+        byte[] missing = _display.Missing ?? new byte[Width * Height];
+        int rowBytes = (Width + 7) / 8;
+        int shortRows = 0;
+        for (int fileRow = 0; fileRow < Height; fileRow++)
+        {
+            long at = fileRow * stride;
+            ReadOnlySpan<byte> mask = at + rowBytes <= bits.Length ? bits.Slice((int)at, rowBytes) : default;
+            shortRows += mask.IsEmpty ? 1 : 0;
+            Span<byte> row = missing.AsSpan((Height - 1 - fileRow) * Width, Width);
+            for (int x = 0; x < row.Length; x++)
+            {
+                bool hide = !mask.IsEmpty && (mask[x >> 3] & (0x80 >> (x & 7))) != 0;
+                row[x] = row[x] switch
+                {
+                    0 => hide ? IndexedDisplay.Masked : (byte)0,
+                    _ => hide ? IndexedDisplay.Unwritten : IndexedDisplay.Blank,
+                };
+            }
+        }
+
+        _display = _display with { Missing = missing };
+        return shortRows;
     }
 
     /// <summary>Returns the pooled indices.</summary>
@@ -253,6 +296,52 @@ public sealed class IndexedImage : IDisposable
     internal static NotSupportedException NotIndexed(string format) =>
         new($"This {format} image is not stored as palette indices; load it with Raster.Load and call Raster.ToIndexed.");
 
+    /// <summary>Rents the indices of one image, checked against the limits with the <paramref name="held"/> bytes of earlier frames.</summary>
+    internal static byte[] RentIndices(EgamiInput input, int width, int height, long held = 0)
+    {
+        input.CheckFrameSize(width, height);
+        long count = (long)width * height;
+        input.CheckMemory(held + count);
+        if (count > Array.MaxLength)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), Array.MaxLength, count);
+        }
+
+        return ArrayPool<byte>.Shared.Rent((int)count);
+    }
+
+    /// <summary>Returns a file's palette of up to 256 opaque colors.</summary>
+    internal static Palette Opaque(ReadOnlySpan<Rgb8> colors)
+    {
+        Span<Rgba8> entries = stackalloc Rgba8[colors.Length];
+        for (int i = 0; i < colors.Length; i++)
+        {
+            entries[i] = new Rgba8(colors[i].R, colors[i].G, colors[i].B, 255);
+        }
+
+        return Palette.FromColors(entries);
+    }
+
+    /// <summary>
+    /// Unpacks indices of 1, 2, 4 or 8 bits, the first pixel in the highest bits of its byte, from pixel <paramref name="first"/> of
+    /// <paramref name="packed"/> on, one into each byte of <paramref name="indices"/>.
+    /// </summary>
+    internal static void Unpack(ReadOnlySpan<byte> packed, int bits, int first, Span<byte> indices)
+    {
+        if (bits == 8)
+        {
+            packed.Slice(first, indices.Length).CopyTo(indices);
+            return;
+        }
+
+        int mask = (1 << bits) - 1;
+        for (int i = 0; i < indices.Length; i++)
+        {
+            int bit = (first + i) * bits;
+            indices[i] = (byte)((packed[bit >> 3] >> (8 - bits - (bit & 7))) & mask);
+        }
+    }
+
     private static IIndexedFormatReader Reader(FormatInfo format) =>
         format.Reader as IIndexedFormatReader ?? throw NotIndexed(format.Name);
 }
@@ -260,6 +349,19 @@ public sealed class IndexedImage : IDisposable
 /// <summary>What <see cref="IndexedImage.ToRaster"/> needs besides the indices and palette to give Load's pixels.</summary>
 /// <param name="Outside">The color of an index past the palette's end.</param>
 /// <param name="ClearIndex">The index shown as transparent black, or -1.</param>
-/// <param name="Missing">Non-zero for each pixel the file never gave, shown as transparent black; <see langword="null"/> when there are none.</param>
+/// <param name="Missing">
+/// For each pixel, 0 or what <see cref="IndexedImage.ToRaster"/> shows instead of the palette's color (<see cref="Unwritten"/>,
+/// <see cref="Blank"/> or <see cref="Masked"/>); <see langword="null"/> when every pixel is 0.
+/// </param>
 /// <param name="Frame">The frame metadata Load gives, or <see langword="null"/> for the default.</param>
-internal readonly record struct IndexedDisplay(Rgba8 Outside, int ClearIndex, byte[]? Missing, FrameMetadata? Frame);
+internal readonly record struct IndexedDisplay(Rgba8 Outside, int ClearIndex, byte[]? Missing, FrameMetadata? Frame)
+{
+    /// <summary>A pixel the file never gave: transparent black.</summary>
+    public const byte Unwritten = 1;
+
+    /// <summary>A pixel the file skips, drawn as <see cref="Outside"/>.</summary>
+    public const byte Blank = 2;
+
+    /// <summary>A pixel a mask hides: its color with alpha 0.</summary>
+    public const byte Masked = 3;
+}

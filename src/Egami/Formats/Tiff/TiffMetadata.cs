@@ -180,6 +180,7 @@ internal static class TiffMetadata
             InkNames = [.. page.InkNames],
             Unchanged = true,
             JpegLossless = page.LosslessJpeg,
+            Palette = page.Photometric == 3 && page.Bits <= 8 && page.ColorMap is ushort[] map ? TiffPage.PaletteOf(map) : [],
         };
         return details;
     }

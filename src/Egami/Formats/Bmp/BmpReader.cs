@@ -56,6 +56,7 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
             Width = header.Width,
             Height = header.Height,
             Layout = layout,
+            BitsPerIndex = HasIndices(header) ? header.Bits : null,
             FrameCount = 1,
             HasMetadata = header.ProfileSize > 0,
             EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
@@ -490,55 +491,42 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
     /// <summary>
     /// Decodes OS/2 Huffman 1D rows: CCITT T.4 one-dimensional codes, white runs first as in fax, with or without EOL codes before
     /// each row; when those do not decode, as TIFF's modified Huffman, each row starting on a byte. Bit 0 (white) is palette
-    /// entry 0 and bit 1 (black) entry 1.
+    /// entry 0 and bit 1 (black) entry 1. Returns how many rows decoded and, when not all, what stopped them.
     /// </summary>
-    private static void DecodeHuffman<TPixel>(EgamiInput input, Header header, Raster<TPixel> raster, bool strict)
-        where TPixel : unmanaged, IPixelType<TPixel>
+    private static (int Done, string Reason) HuffmanRows<TSink>(EgamiInput input, Header header, ref TSink sink)
+        where TSink : struct, IHuffmanRows
     {
         byte[] data = ReadRest(input, header);
         int width = header.Width;
         int rowBytes = (width + 7) / 8;
         byte[] packed = ArrayPool<byte>.Shared.Rent(rowBytes);
-        Bgr8[] row = ArrayPool<Bgr8>.Shared.Rent(width);
         try
         {
-            Bgr8 white = Entry(header, 0);
-            Bgr8 black = Entry(header, 1);
             CcittDecoder decoder = new(0, false, false, width, header.Height, 0);
-            int done = Rows(decoder);
+            int done = Rows(decoder, ref sink);
             if (decoder.Damage is not null)
             {
                 CcittDecoder aligned = new(0, false, true, width, header.Height, 0, eolsPossible: false);
-                int alignedDone = Rows(aligned);
+                int alignedDone = Rows(aligned, ref sink);
                 if (aligned.Damage is null || alignedDone > done)
                 {
                     (decoder, done) = (aligned, alignedDone);
                 }
                 else
                 {
-                    Rows(new CcittDecoder(0, false, false, width, header.Height, 0));
+                    Rows(new CcittDecoder(0, false, false, width, header.Height, 0), ref sink);
                 }
             }
 
-            if (done < header.Height)
-            {
-                string reason = decoder.Damage ?? "The Huffman 1D data ends early.";
-                Damaged(header, raster, done, new CorruptDataException(BmpFormat.Info.Name, input.Position, reason), strict);
-            }
+            return (done, decoder.Damage ?? "The Huffman 1D data ends early.");
 
-            int Rows(CcittDecoder d)
+            int Rows(CcittDecoder d, ref TSink rows)
             {
                 Span<byte> bits = packed.AsSpan(0, rowBytes);
-                Span<Bgr8> colors = row.AsSpan(0, width);
                 while (d.NextRow(data, bits))
                 {
                     input.CancellationToken.ThrowIfCancellationRequested();
-                    for (int x = 0; x < width; x++)
-                    {
-                        colors[x] = (bits[x >> 3] & (0x80 >> (x & 7))) != 0 ? black : white;
-                    }
-
-                    PixelConvert.Convert<Bgr8, TPixel>(colors, raster.Row(header.RowOf(d.RowsDone - 1)));
+                    rows.Row(bits, header.RowOf(d.RowsDone - 1));
                 }
 
                 return d.RowsDone;
@@ -547,7 +535,46 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
         finally
         {
             ArrayPool<byte>.Shared.Return(packed);
+        }
+    }
+
+    private static void DecodeHuffman<TPixel>(EgamiInput input, Header header, Raster<TPixel> raster, bool strict)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Bgr8[] row = ArrayPool<Bgr8>.Shared.Rent(header.Width);
+        try
+        {
+            HuffmanColors<TPixel> sink = new(raster, row.AsMemory(0, header.Width), Entry(header, 0), Entry(header, 1));
+            (int done, string reason) = HuffmanRows(input, header, ref sink);
+            if (done < header.Height)
+            {
+                Damaged(header, raster, done, new CorruptDataException(BmpFormat.Info.Name, input.Position, reason), strict);
+            }
+        }
+        finally
+        {
             ArrayPool<Bgr8>.Shared.Return(row);
+        }
+    }
+
+    /// <summary>Takes the packed bits of one Huffman 1D row.</summary>
+    private interface IHuffmanRows
+    {
+        void Row(ReadOnlySpan<byte> bits, int y);
+    }
+
+    private readonly struct HuffmanColors<TPixel>(Raster<TPixel> raster, Memory<Bgr8> colors, Bgr8 white, Bgr8 black) : IHuffmanRows
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        public void Row(ReadOnlySpan<byte> bits, int y)
+        {
+            Span<Bgr8> row = colors.Span;
+            for (int x = 0; x < row.Length; x++)
+            {
+                row[x] = (bits[x >> 3] & (0x80 >> (x & 7))) != 0 ? black : white;
+            }
+
+            PixelConvert.Convert<Bgr8, TPixel>(row, raster.Row(y));
         }
     }
 

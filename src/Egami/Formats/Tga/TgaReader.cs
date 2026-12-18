@@ -129,6 +129,7 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
             Width = header.Width,
             Height = header.Height,
             Layout = layout,
+            BitsPerIndex = HasIndices(header) ? 8 : null,
             FrameCount = 1,
             HasMetadata = header.ImageId.Length > 0 || header.Extension is not null,
             EstimatedBytes = (long)header.Width * header.Height * layout.BytesPerPixel,
@@ -388,6 +389,7 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
             },
             ImageId = header.ImageId,
             AlphaType = header.AlphaType,
+            Palette = MapColors(header),
         };
         metadata.FormatDetails = details;
         metadata.WarningList.AddRange(header.Warnings);
@@ -428,6 +430,24 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
             metadata.ColorSpace = ColorSpaceHint.Gamma;
             metadata.Gamma = (double)gammaNumerator / gammaDenominator;
         }
+    }
+
+    /// <summary>The color map's colors as the pixel values index them, black before its first index, up to 65536 entries.</summary>
+    private static Rgb8[] MapColors(Header header)
+    {
+        if (!header.Mapped || header.Palette.Length == 0)
+        {
+            return [];
+        }
+
+        Rgb8[] colors = new Rgb8[Math.Min(header.MapFirst + header.Palette.Length, 1 << header.Depth)];
+        for (int i = header.MapFirst; i < colors.Length; i++)
+        {
+            Bgra8 c = header.Palette[i - header.MapFirst];
+            colors[i] = new Rgb8(c.R, c.G, c.B);
+        }
+
+        return colors;
     }
 
     private static string? NullIfEmpty(string text)
@@ -874,7 +894,7 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
             }
         }
 
-        private static void Unpremultiply(Span<Bgra8> pixels)
+        public static void Unpremultiply(Span<Bgra8> pixels)
         {
             foreach (ref Bgra8 p in pixels)
             {

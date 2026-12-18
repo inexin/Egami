@@ -7,9 +7,11 @@ changes that break code come only in a new major version.
 
 - Egami: lossy JPEG XL decodes with less work in its restoration filters: blocks the edge-preserving filter leaves as they
   are are now skipped, and it and Gaborish run faster. The pixels are the same.
-- Egami: `IndexedImage.Load` reads the palette indices a PNG or GIF stores, without turning them into colors, and
+- Egami and Egami.Formats.Extended: `IndexedImage.Load` reads the palette indices a PNG, GIF, BMP, TGA, TIFF, ICO, CUR, PSD or
+  PCX file stores, without turning them into colors, and
   `IndexedAnimation.Load` every frame of a GIF or palette APNG as stored. `IndexedImage` also gains `BitsPerIndex`,
-  `Metadata` and `ToRaster`, and `RasterInfo.BitsPerIndex` says how many bits a file's indices take.
+  `Metadata` and `ToRaster`, `RasterInfo.BitsPerIndex` says how many bits a file's indices take, and `TgaDetails`,
+  `TiffDetails`, `IcoDetails` and `PsdDetails` gain `Palette`.
 - Egami: `Raster.CopyToTensor` writes a raster, or a batch of them, as the float or `Half` input of a machine learning model
   (planes or interleaved; RGB, BGR, gray or with alpha; a mean and standard deviation per channel, with presets for ImageNet,
   CLIP, -1 to 1 and Caffe). `Raster.FromTensor` turns a model's output back into a raster, and `Raster.FromClassScores` a

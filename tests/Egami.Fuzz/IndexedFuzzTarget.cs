@@ -7,7 +7,7 @@ using Egami.Quantization;
 namespace Egami.Fuzz;
 
 /// <summary>
-/// The indexed target: loads a PNG or GIF's palette indices, still and frame by frame. When Load reads the file too, the still's
+/// The indexed target: loads a file's palette indices (every format that has them, PCX too), still and frame by frame. When Load reads the file too, the still's
 /// colors must be Load's pixels, apart from the color under alpha 0, which an APNG's blending drops.
 /// </summary>
 internal static class IndexedFuzzTarget

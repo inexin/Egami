@@ -22,3 +22,6 @@ palette says; ImageMagick writes and reads such files the other way round, so it
 
 The files Egami writes have no alpha and no metadata but the resolution; a save that drops alpha or deeper samples says so in
 the Warnings. Images are at most 65,534 pixels wide and 65,536 high.
+
+`IndexedImage.Load` reads the indices of images of up to 8 bits a pixel over all planes; the palette has one entry for every
+index those bits can hold. It needs `using Egami.Quantization;` and this package's formats registered, as `Raster.Load` does. See [Indices a file stores](../guides/palettes.md#indices-a-file-stores).

@@ -19,7 +19,7 @@ internal sealed record Pyramid(int Width, int Height, int Scale, int MaxScale, T
 /// samples as they are asked for, so a load holds the raw band and the raster, nothing more. JPEG and WebP units, and subsampled
 /// YCbCr, are converted into a band of natural pixels instead.
 /// </summary>
-internal sealed class TiffRows<TNatural> : RowSource
+internal sealed partial class TiffRows<TNatural> : RowSource
     where TNatural : unmanaged, IPixelType<TNatural>
 {
     private readonly EgamiInput _input;

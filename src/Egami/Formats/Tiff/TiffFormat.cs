@@ -1,6 +1,7 @@
 using Egami.Compression;
 using Egami.Metadata;
 using Egami.Operations;
+using Egami.Pixels;
 
 namespace Egami.Formats.Tiff;
 
@@ -581,6 +582,12 @@ public sealed class TiffDetails : FormatDetails
     /// <inheritdoc/>
     protected internal override void PixelsChanged() => Unchanged = false;
 
+    /// <summary>
+    /// Gets or sets the color map of a palette page of 8 bits or fewer, or empty for other pages. The file's 16-bit values are
+    /// rounded to 8 bits.
+    /// </summary>
+    public ReadOnlyMemory<Rgb8> Palette { get; set; }
+
     /// <inheritdoc/>
     public override FormatDetails Copy()
     {
@@ -604,6 +611,7 @@ public sealed class TiffDetails : FormatDetails
             ExtraSamples = [.. ExtraSamples],
             InkNames = [.. InkNames],
             Unchanged = Unchanged,
+            Palette = Palette.ToArray(),
             WebpLossless = WebpLossless,
             JpegLossless = JpegLossless,
         };

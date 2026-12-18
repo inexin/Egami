@@ -111,6 +111,21 @@ internal sealed class TiffPage
     /// <summary>Gets whether the alpha sample is associated (premultiplied).</summary>
     public bool AssociatedAlpha { get; private set; }
 
+    /// <summary>Returns the colors of a ColorMap of up to 256 entries, each 16-bit value rounded to 8 bits as a load's conversion rounds it.</summary>
+    internal static Rgb8[] PaletteOf(ushort[] map)
+    {
+        int entries = map.Length / 3;
+        Span<Rgb16> wide = stackalloc Rgb16[entries];
+        for (int i = 0; i < entries; i++)
+        {
+            wide[i] = new Rgb16(map[i], map[entries + i], map[(2 * entries) + i]);
+        }
+
+        Rgb8[] colors = new Rgb8[entries];
+        PixelConvert.Convert<Rgb16, Rgb8>(wide, colors.AsSpan());
+        return colors;
+    }
+
     /// <summary>Gets the ColorMap, reds then greens then blues, 16 bits each.</summary>
     public ushort[]? ColorMap { get; private set; }
 

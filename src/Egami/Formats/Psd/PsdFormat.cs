@@ -195,6 +195,9 @@ public sealed class PsdDetails : FormatDetails
     /// <summary>Gets the image resources Egami does not map, such as the thumbnail (1036), kept as they were read.</summary>
     public IList<PsdResource> OtherResources { get; } = [];
 
+    /// <summary>Gets or sets the 256-color table of an indexed file, or empty for other color modes.</summary>
+    public ReadOnlyMemory<Pixels.Rgb8> Palette { get; set; }
+
     /// <inheritdoc/>
     public override FormatDetails Copy()
     {
@@ -209,6 +212,7 @@ public sealed class PsdDetails : FormatDetails
             ExtraChannels = [.. ExtraChannels],
             Layers = [.. Layers],
             ColorModeData = ColorModeData,
+            Palette = Palette.ToArray(),
         };
         foreach (PsdResource resource in OtherResources)
         {

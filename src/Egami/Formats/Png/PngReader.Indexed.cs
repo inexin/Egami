@@ -101,7 +101,7 @@ internal sealed partial class PngReader
         state.SeenImageData = true;
         state.Position = PngChunkPosition.AfterImageData;
         IdatStream idat = new(state.Chunks, state.FirstIdatLength);
-        byte[] indices = RentIndices(state.Input, header.Width, header.Height, 0);
+        byte[] indices = IndexedImage.RentIndices(state.Input, header.Width, header.Height, 0);
         try
         {
             byte[]? missing = DecodeIndices(state, idat, indices);
@@ -115,20 +115,6 @@ internal sealed partial class PngReader
             ArrayPool<byte>.Shared.Return(indices);
             throw;
         }
-    }
-
-    /// <summary>Rents the indices of one image, checked against the limits with the <paramref name="held"/> bytes of earlier frames.</summary>
-    private static byte[] RentIndices(EgamiInput input, int width, int height, long held)
-    {
-        input.CheckFrameSize(width, height);
-        long count = (long)width * height;
-        input.CheckMemory(held + count);
-        if (count > Array.MaxLength)
-        {
-            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), Array.MaxLength, count);
-        }
-
-        return ArrayPool<byte>.Shared.Rent((int)count);
     }
 
     /// <summary>Decodes one image's data as indices; returns a mask of the pixels a cut-short file never gave, or null.</summary>
@@ -316,7 +302,7 @@ internal sealed partial class PngReader
 
             Rect bounds = control.Bounds;
             State frame = state.ForFrame(state.Header with { Width = bounds.Width, Height = bounds.Height });
-            byte[] indices = RentIndices(input, bounds.Width, bounds.Height, _held);
+            byte[] indices = IndexedImage.RentIndices(input, bounds.Width, bounds.Height, _held);
             byte[]? missing;
             try
             {
