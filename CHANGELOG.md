@@ -5,6 +5,8 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: lossy JPEG XL decodes with less work in its restoration filters: blocks the edge-preserving filter leaves as they
+  are are now skipped, and it and Gaborish run faster. The pixels are the same.
 - Egami: `IndexedImage.Load` reads the palette indices a PNG or GIF stores, without turning them into colors, and
   `IndexedAnimation.Load` every frame of a GIF or palette APNG as stored. `IndexedImage` also gains `BitsPerIndex`,
   `Metadata` and `ToRaster`, and `RasterInfo.BitsPerIndex` says how many bits a file's indices take.
