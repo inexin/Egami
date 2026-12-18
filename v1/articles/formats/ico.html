@@ -92,6 +92,8 @@
 a whole PNG file or a BMP without its file header; Egami's own PNG and BMP readers decode them, so an entry loads exactly as the
 same PNG or BMP would. Every entry of the test corpus decodes as ImageMagick and Pillow decode it, and the icons Egami writes
 open in ImageMagick, Pillow, SkiaSharp and Windows' own decoder (WIC) with the same pixels.</p>
+<p><code>IndexedImage.Load</code> reads the indices of the entry <code>Raster.Load</code> picks, when it is a palette PNG or a BMP of 1, 4 or 8 bits.
+The AND mask changes neither the indices nor the palette; <code>ToRaster</code> shows the pixels it hides as transparent. See <a href="../guides/palettes.html#indices-a-file-stores">Indices a file stores</a>.</p>
 <h2 id="reading-icons">Reading icons</h2>
 <p><code>Raster.Load</code> returns the best entry: the largest, then the deepest (a PNG entry counts as 32 bits), then the first. SkiaSharp
 picks the same entry, except that among entries of the largest size it takes the first where Egami takes the deepest, as Windows

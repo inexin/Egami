@@ -91,6 +91,8 @@
 design note, starting from the reader in Lars's ClassicMac. <code>TiffFormat.Info</code> is registered in <code>EgamiContext.Default</code>, so
 <code>Raster.Load</code> recognizes TIFF from its first bytes and <code>Save(&quot;x.tif&quot;)</code> picks the writer. Every page of libtiff's own sample images and of Egami's corpus decodes to the
 samples libtiff gives.</p>
+<p><code>IndexedImage.Load</code> reads the indices of palette pages of 1, 2, 4 and 8 bits (<code>TiffReaderOptions.Page</code> picks the page). The
+ColorMap's 16-bit values are rounded to 8 bits. See <a href="../guides/palettes.html#indices-a-file-stores">Indices a file stores</a>.</p>
 <h2 id="reading">Reading</h2>
 <pre><code class="lang-csharp">// Load reads the first full-resolution page in the pixel type that fits it: Rgb16 for 16-bit color, Cmyk8 for CMYK.
 using Raster page = Raster.Load(&quot;scan.tif&quot;);

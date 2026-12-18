@@ -229,7 +229,7 @@ foreach (IcoEntry entry in ((IcoDetails)best.Metadata.FormatDetails!).Entries)
 
   <h3 id="Egami_Formats_Ico_IcoDetails_Entries" data-uid="Egami.Formats.Ico.IcoDetails.Entries">
   Entries
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Ico/IcoFormat.cs/#L183"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Ico/IcoFormat.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the whole directory, every entry that could be read, so the sizes are known without decoding them.</p>
@@ -321,6 +321,38 @@ foreach (IcoEntry entry in ((IcoDetails)best.Metadata.FormatDetails!).Entries)
 
 
 
+  <a id="Egami_Formats_Ico_IcoDetails_Palette_" data-uid="Egami.Formats.Ico.IcoDetails.Palette*"></a>
+
+  <h3 id="Egami_Formats_Ico_IcoDetails_Palette" data-uid="Egami.Formats.Ico.IcoDetails.Palette">
+  Palette
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Ico/IcoFormat.cs/#L183"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the palette of the entry loaded, or empty when it has none.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ReadOnlyMemory&lt;Rgb8&gt; Palette { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlymemory-1">ReadOnlyMemory</a>&lt;<a class="xref" href="Egami.Pixels.Rgb8.html">Rgb8</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <h2 class="section" id="methods">Methods
 </h2>
 
@@ -329,7 +361,7 @@ foreach (IcoEntry entry in ((IcoDetails)best.Metadata.FormatDetails!).Entries)
 
   <h3 id="Egami_Formats_Ico_IcoDetails_Copy" data-uid="Egami.Formats.Ico.IcoDetails.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Ico/IcoFormat.cs/#L186"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Ico/IcoFormat.cs/#L189"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy.</p>

@@ -146,11 +146,12 @@ byte[] samples = indexed.Indices.ToArray();
 <p><code>Raster.ToIndexed</code> returns an <code>IndexedImage</code>: a byte per pixel and the palette, as a palette PNG would store them. The indices are
 pooled, so dispose it.</p>
 <h2 id="indices-a-file-stores">Indices a file stores</h2>
-<p><code>IndexedImage.Load</code> reads the palette indices of a PNG or GIF without turning them into colors. Other images throw
+<p><code>IndexedImage.Load</code> reads the palette indices of a PNG, GIF, BMP, TGA, TIFF, ICO, CUR or PSD file without turning them into
+colors, and of PCX with Egami.Formats.Extended. Images not stored as indices of 8 bits or fewer throw
 <code>NotSupportedException</code>: load them with <code>Raster.Load</code> and call <code>ToIndexed</code>.</p>
 <ul>
-<li>The palette holds the file's entries, in the file's order, repeats included. Alpha comes from a PNG's <code>tRNS</code> chunk or a GIF
-frame's transparent index, which is also <code>Palette.TransparentIndex</code>.</li>
+<li>The palette holds the file's entries, in the file's order, repeats included. Alpha comes from a PNG's <code>tRNS</code> chunk, a 32-bit
+TGA color map, or the transparent index of a GIF frame or PSD file, which is also <code>Palette.TransparentIndex</code>.</li>
 <li>Indices take a byte each. <code>BitsPerIndex</code> says how many bits the file used; <code>Raster.Probe</code> reports the same number.</li>
 <li>An index past the end of the palette is kept, with a warning in <code>Metadata</code>.</li>
 <li>Rows run from the top and interlacing is undone, as for <code>Raster.Load</code>. <code>ToRaster</code> gives the pixels <code>Raster.Load</code> gives.</li>

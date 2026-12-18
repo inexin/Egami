@@ -183,7 +183,7 @@ Console.WriteLine($"PNM {pnmDetails.Kind}, maxval {pnmDetails.MaxValue}, plain t
 
   <h3 id="Egami_Formats_Tga_TgaDetails_AlphaType" data-uid="Egami.Formats.Tga.TgaDetails.AlphaType">
   AlphaType
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L91"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L97"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the alpha type from the TGA 2.0 extension area, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if the file had none.</p>
@@ -343,7 +343,7 @@ Console.WriteLine($"PNM {pnmDetails.Kind}, maxval {pnmDetails.MaxValue}, plain t
 
   <h3 id="Egami_Formats_Tga_TgaDetails_JobName" data-uid="Egami.Formats.Tga.TgaDetails.JobName">
   JobName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L97"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L103"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the job name from the extension area. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if absent.</p>
@@ -403,11 +403,44 @@ Console.WriteLine($"PNM {pnmDetails.Kind}, maxval {pnmDetails.MaxValue}, plain t
 
 
 
+  <a id="Egami_Formats_Tga_TgaDetails_Palette_" data-uid="Egami.Formats.Tga.TgaDetails.Palette*"></a>
+
+  <h3 id="Egami_Formats_Tga_TgaDetails_Palette" data-uid="Egami.Formats.Tga.TgaDetails.Palette">
+  Palette
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L94"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the color map of a color-mapped file as the pixel values index it (black before the map's first index), or
+empty for other files.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ReadOnlyMemory&lt;Rgb8&gt; Palette { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlymemory-1">ReadOnlyMemory</a>&lt;<a class="xref" href="Egami.Pixels.Rgb8.html">Rgb8</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Formats_Tga_TgaDetails_PixelAspectRatio_" data-uid="Egami.Formats.Tga.TgaDetails.PixelAspectRatio*"></a>
 
   <h3 id="Egami_Formats_Tga_TgaDetails_PixelAspectRatio" data-uid="Egami.Formats.Tga.TgaDetails.PixelAspectRatio">
   PixelAspectRatio
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L103"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L109"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the pixel aspect ratio (width over height) from the extension area, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if absent.</p>
@@ -439,7 +472,7 @@ Console.WriteLine($"PNM {pnmDetails.Kind}, maxval {pnmDetails.MaxValue}, plain t
 
   <h3 id="Egami_Formats_Tga_TgaDetails_Software" data-uid="Egami.Formats.Tga.TgaDetails.Software">
   Software
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L100"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L106"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the software ID from the extension area. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if absent.</p>
@@ -471,7 +504,7 @@ Console.WriteLine($"PNM {pnmDetails.Kind}, maxval {pnmDetails.MaxValue}, plain t
 
   <h3 id="Egami_Formats_Tga_TgaDetails_Timestamp" data-uid="Egami.Formats.Tga.TgaDetails.Timestamp">
   Timestamp
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L94"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L100"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets the date and time from the extension area, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> if absent or invalid.</p>
@@ -507,7 +540,7 @@ Console.WriteLine($"PNM {pnmDetails.Kind}, maxval {pnmDetails.MaxValue}, plain t
 
   <h3 id="Egami_Formats_Tga_TgaDetails_Copy" data-uid="Egami.Formats.Tga.TgaDetails.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Tga/TgaFormat.cs/#L112"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a deep copy.</p>

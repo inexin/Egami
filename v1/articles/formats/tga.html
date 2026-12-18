@@ -107,6 +107,9 @@ TgaDetails details = (TgaDetails)back.Metadata.FormatDetails!;
 bool upsideDown = details.Origin is TgaOrigin.BottomLeft or TgaOrigin.BottomRight;
 bool hasAlpha = details.AlphaType is TgaAlphaType.Straight or TgaAlphaType.Premultiplied;
 </code></pre>
+<p><code>IndexedImage.Load</code> reads the indices of color-mapped files with 8-bit pixels. The palette is the color map as the pixel values
+index it: when the map starts after 0, the entries before it are black. See <a href="../guides/palettes.html#indices-a-file-stores">Indices a file stores</a>.</p>
+
 </article>
 
         <div class="contribution d-print-none">

@@ -64838,6 +64838,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Ico.IcoDetails.Index
   nameWithType: IcoDetails.Index
+- uid: Egami.Formats.Ico.IcoDetails.Palette
+  name: Palette
+  href: api/Egami.Formats.Ico.IcoDetails.html#Egami_Formats_Ico_IcoDetails_Palette
+  commentId: P:Egami.Formats.Ico.IcoDetails.Palette
+  fullName: Egami.Formats.Ico.IcoDetails.Palette
+  nameWithType: IcoDetails.Palette
+- uid: Egami.Formats.Ico.IcoDetails.Palette*
+  name: Palette
+  href: api/Egami.Formats.Ico.IcoDetails.html#Egami_Formats_Ico_IcoDetails_Palette_
+  commentId: Overload:Egami.Formats.Ico.IcoDetails.Palette
+  isSpec: "True"
+  fullName: Egami.Formats.Ico.IcoDetails.Palette
+  nameWithType: IcoDetails.Palette
 - uid: Egami.Formats.Ico.IcoEntry
   name: IcoEntry
   href: api/Egami.Formats.Ico.IcoEntry.html
@@ -70206,6 +70219,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Psd.PsdDetails.OtherResources
   nameWithType: PsdDetails.OtherResources
+- uid: Egami.Formats.Psd.PsdDetails.Palette
+  name: Palette
+  href: api/Egami.Formats.Psd.PsdDetails.html#Egami_Formats_Psd_PsdDetails_Palette
+  commentId: P:Egami.Formats.Psd.PsdDetails.Palette
+  fullName: Egami.Formats.Psd.PsdDetails.Palette
+  nameWithType: PsdDetails.Palette
+- uid: Egami.Formats.Psd.PsdDetails.Palette*
+  name: Palette
+  href: api/Egami.Formats.Psd.PsdDetails.html#Egami_Formats_Psd_PsdDetails_Palette_
+  commentId: Overload:Egami.Formats.Psd.PsdDetails.Palette
+  isSpec: "True"
+  fullName: Egami.Formats.Psd.PsdDetails.Palette
+  nameWithType: PsdDetails.Palette
 - uid: Egami.Formats.Psd.PsdDetails.Version
   name: Version
   href: api/Egami.Formats.Psd.PsdDetails.html#Egami_Formats_Psd_PsdDetails_Version
@@ -72522,6 +72548,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tga.TgaDetails.Origin
   nameWithType: TgaDetails.Origin
+- uid: Egami.Formats.Tga.TgaDetails.Palette
+  name: Palette
+  href: api/Egami.Formats.Tga.TgaDetails.html#Egami_Formats_Tga_TgaDetails_Palette
+  commentId: P:Egami.Formats.Tga.TgaDetails.Palette
+  fullName: Egami.Formats.Tga.TgaDetails.Palette
+  nameWithType: TgaDetails.Palette
+- uid: Egami.Formats.Tga.TgaDetails.Palette*
+  name: Palette
+  href: api/Egami.Formats.Tga.TgaDetails.html#Egami_Formats_Tga_TgaDetails_Palette_
+  commentId: Overload:Egami.Formats.Tga.TgaDetails.Palette
+  isSpec: "True"
+  fullName: Egami.Formats.Tga.TgaDetails.Palette
+  nameWithType: TgaDetails.Palette
 - uid: Egami.Formats.Tga.TgaDetails.PixelAspectRatio
   name: PixelAspectRatio
   href: api/Egami.Formats.Tga.TgaDetails.html#Egami_Formats_Tga_TgaDetails_PixelAspectRatio
@@ -73128,6 +73167,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Tiff.TiffDetails.PageIndex
   nameWithType: TiffDetails.PageIndex
+- uid: Egami.Formats.Tiff.TiffDetails.Palette
+  name: Palette
+  href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_Palette
+  commentId: P:Egami.Formats.Tiff.TiffDetails.Palette
+  fullName: Egami.Formats.Tiff.TiffDetails.Palette
+  nameWithType: TiffDetails.Palette
+- uid: Egami.Formats.Tiff.TiffDetails.Palette*
+  name: Palette
+  href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_Palette_
+  commentId: Overload:Egami.Formats.Tiff.TiffDetails.Palette
+  isSpec: "True"
+  fullName: Egami.Formats.Tiff.TiffDetails.Palette
+  nameWithType: TiffDetails.Palette
 - uid: Egami.Formats.Tiff.TiffDetails.Photometric
   name: Photometric
   href: api/Egami.Formats.Tiff.TiffDetails.html#Egami_Formats_Tiff_TiffDetails_Photometric

@@ -115,6 +115,8 @@ run-length encoded, and asking for it throws <code>ArgumentException</code>.</p>
 Egami's CCITT decoder reads with or without EOL codes before the rows, or byte-aligned as TIFF's modified Huffman. White runs
 are palette entry 0 and black runs entry 1; the <code>BmpDetails.Compression</code> of such a file is <code>Huffman1D</code>. Rows the data does not
 reach are left black with the <code>Bmp.RowsMissing</code> warning, or throw in strict mode.</p>
+<p><code>IndexedImage.Load</code> reads the indices of 1, 2, 4 and 8-bit files, run-length and Huffman 1D ones included, with the color table
+as the palette. Pixels a run-length file skips are index 0, and <code>ToRaster</code> shows them black, as <code>Raster.Load</code> does. See <a href="../guides/palettes.html#indices-a-file-stores">Indices a file stores</a>.</p>
 
 </article>
 
