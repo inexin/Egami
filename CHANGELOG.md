@@ -88,7 +88,7 @@ below list the changes package by package.
   second after fdeflate's run-length mode); `Auto`, `Standard` and `Filtered` use the level's parser. With
   `ParallelCompression` each band now sees the 32 KiB before it as history. Files written are different bytes from 1.6's, and
   usually smaller at the same level: photographs about 1% smaller at about the same speed, flat images such as screenshots
-  about 15% smaller but up to 3 times as slow to save, and some noisy images a few percent larger.
+  about 15% smaller but up to 4 times as slow to save, and some noisy images a few percent larger.
   `Ktx2WriterOptions.CompressionLevel` takes zlib levels up to 12.
 - Egami: 1-bit TIFF and COG pages are written at Deflate level 7 when `TiffWriterOptions.CompressionLevel` is not set (what
   GDAL's level 6 is in libdeflate), so they are about the size of GDAL's. A set level applies as given.
