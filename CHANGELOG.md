@@ -21,6 +21,8 @@ changes that break code come only in a new major version.
   1/4 and 1/16 sizes (`ReaderOptions.Region`, `MinimumSize`) and decodes without the finer bands
   (`JpegXrReaderOptions.Bands`) parse only what they need, several threads decode as one does, and the transforms are
   vectorized.
+- Egami: recompressed JPEG frames in JPEG XL files decode with about half the instructions and much less memory, on one
+  thread and on several. The pixels are unchanged.
 - Egami: `Raster.ReadMetadata` and `ReadMetadataAsync` read a file's metadata without decoding any pixel.
 - Egami: `Raster.EditMetadata` changes the EXIF, XMP, IPTC, ICC profile, text and resolution of JPEG, PNG, APNG, WebP,
   GIF, TIFF (BigTIFF too), PSD and PSB files without re-encoding their pixels, replacing a file in one step or copying a
