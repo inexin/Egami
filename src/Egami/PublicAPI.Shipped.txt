@@ -6188,3 +6188,312 @@ override Egami.Formats.Webp.Vp8DecoderOptions.ToString() -> string!
 static Egami.Formats.Webp.Vp8DecoderOptions.Default.get -> Egami.Formats.Webp.Vp8DecoderOptions!
 static Egami.Formats.Webp.Vp8DecoderOptions.operator !=(Egami.Formats.Webp.Vp8DecoderOptions? left, Egami.Formats.Webp.Vp8DecoderOptions? right) -> bool
 static Egami.Formats.Webp.Vp8DecoderOptions.operator ==(Egami.Formats.Webp.Vp8DecoderOptions? left, Egami.Formats.Webp.Vp8DecoderOptions? right) -> bool
+const Egami.Compression.DeflateCompressor.DefaultLevel = 6 -> int
+const Egami.Compression.DeflateCompressor.MaxLevel = 12 -> int
+const Egami.Compression.DeflateCompressor.MinLevel = 0 -> int
+const Egami.Compression.DeflateWriteStream.DefaultChunkSize = 1048576 -> int
+const Egami.Compression.DeflateWriteStream.MinChunkSize = 65536 -> int
+const Egami.Compression.DeflateWriteStream.WholeStream = 2147483647 -> int
+Egami.Compression.DeflateCompressor
+Egami.Compression.DeflateCompressor.Compress(System.ReadOnlySpan<byte> source, System.Span<byte> destination, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
+Egami.Compression.DeflateCompressor.DeflateCompressor(int level = 6) -> void
+Egami.Compression.DeflateCompressor.Level.get -> int
+Egami.Compression.DeflateCompressor.TryCompress(System.ReadOnlySpan<byte> source, System.Span<byte> destination, out int bytesWritten, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> bool
+Egami.Compression.DeflateFormat
+Egami.Compression.DeflateFormat.Gzip = 2 -> Egami.Compression.DeflateFormat
+Egami.Compression.DeflateFormat.Raw = 0 -> Egami.Compression.DeflateFormat
+Egami.Compression.DeflateFormat.ZLib = 1 -> Egami.Compression.DeflateFormat
+Egami.Compression.DeflateWriteStream
+Egami.Compression.DeflateWriteStream.DeflateWriteStream(System.IO.Stream! output, int level = 6, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib, int chunkSize = 1048576, bool leaveOpen = false) -> void
+Egami.Formats.Jbig2.Jbig2Encoder
+Egami.Formats.Jbig2.Jbig2Page
+Egami.Formats.Jbig2.Jbig2Page.Bitmap.get -> System.ReadOnlyMemory<byte>
+Egami.Formats.Jbig2.Jbig2Page.Bitmap.set -> void
+Egami.Formats.Jbig2.Jbig2Page.Height.get -> int
+Egami.Formats.Jbig2.Jbig2Page.Jbig2Page(int width, int height) -> void
+Egami.Formats.Jbig2.Jbig2Page.Placements.get -> System.Collections.Generic.IList<Egami.Formats.Jbig2.Jbig2Placement>!
+Egami.Formats.Jbig2.Jbig2Page.Resolution.get -> double
+Egami.Formats.Jbig2.Jbig2Page.Resolution.set -> void
+Egami.Formats.Jbig2.Jbig2Page.Symbols.get -> System.Collections.Generic.IList<Egami.Formats.Jbig2.Jbig2Symbol!>!
+Egami.Formats.Jbig2.Jbig2Page.Width.get -> int
+Egami.Formats.Jbig2.Jbig2Placement
+Egami.Formats.Jbig2.Jbig2Placement.Deconstruct(out int Symbol, out int X, out int Y) -> void
+Egami.Formats.Jbig2.Jbig2Placement.Equals(Egami.Formats.Jbig2.Jbig2Placement other) -> bool
+Egami.Formats.Jbig2.Jbig2Placement.Jbig2Placement() -> void
+Egami.Formats.Jbig2.Jbig2Placement.Jbig2Placement(int Symbol, int X, int Y) -> void
+Egami.Formats.Jbig2.Jbig2Placement.Symbol.get -> int
+Egami.Formats.Jbig2.Jbig2Placement.Symbol.init -> void
+Egami.Formats.Jbig2.Jbig2Placement.X.get -> int
+Egami.Formats.Jbig2.Jbig2Placement.X.init -> void
+Egami.Formats.Jbig2.Jbig2Placement.Y.get -> int
+Egami.Formats.Jbig2.Jbig2Placement.Y.init -> void
+Egami.Formats.Jbig2.Jbig2Symbol
+Egami.Formats.Jbig2.Jbig2Symbol.Height.get -> int
+Egami.Formats.Jbig2.Jbig2Symbol.Jbig2Symbol(int width, int height, System.ReadOnlyMemory<byte> rows) -> void
+Egami.Formats.Jbig2.Jbig2Symbol.Rows.get -> System.ReadOnlyMemory<byte>
+Egami.Formats.Jbig2.Jbig2Symbol.Width.get -> int
+Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrAlphaStorage.Interleaved = 1 -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrAlphaStorage.None = 0 -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrAlphaStorage.Separate = 2 -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.All = 0 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.DcOnly = 3 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.NoFlexbits = 1 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrBands.NoHighpass = 2 -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrComponents
+Egami.Formats.JpegXr.JpegXrComponents.Color = 0 -> Egami.Formats.JpegXr.JpegXrComponents
+Egami.Formats.JpegXr.JpegXrComponents.Raw = 1 -> Egami.Formats.JpegXr.JpegXrComponents
+Egami.Formats.JpegXr.JpegXrDetails
+Egami.Formats.JpegXr.JpegXrDetails.AlphaStorage.get -> Egami.Formats.JpegXr.JpegXrAlphaStorage
+Egami.Formats.JpegXr.JpegXrDetails.AlphaStorage.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.Bands.get -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrDetails.Bands.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.BitDepth.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.BitDepth.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.ColorCoding.get -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrDetails.ColorCoding.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.IsFrequencyOrder.get -> bool
+Egami.Formats.JpegXr.JpegXrDetails.IsFrequencyOrder.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.IsHdr.get -> bool
+Egami.Formats.JpegXr.JpegXrDetails.IsHdr.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.IsPremultiplied.get -> bool
+Egami.Formats.JpegXr.JpegXrDetails.IsPremultiplied.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.JpegXrDetails() -> void
+Egami.Formats.JpegXr.JpegXrDetails.Overlap.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.Overlap.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormat.get -> string!
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormat.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormatId.get -> System.Guid
+Egami.Formats.JpegXr.JpegXrDetails.PixelFormatId.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.TileColumns.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.TileColumns.set -> void
+Egami.Formats.JpegXr.JpegXrDetails.TileRows.get -> int
+Egami.Formats.JpegXr.JpegXrDetails.TileRows.set -> void
+Egami.Formats.JpegXr.JpegXrFormat
+Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.NComponent = 6 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.YOnly = 0 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.Yuv420 = 1 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.Yuv422 = 2 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.Yuv444 = 3 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrInternalColor.YuvK = 4 -> Egami.Formats.JpegXr.JpegXrInternalColor
+Egami.Formats.JpegXr.JpegXrReaderOptions
+Egami.Formats.JpegXr.JpegXrReaderOptions.Bands.get -> Egami.Formats.JpegXr.JpegXrBands
+Egami.Formats.JpegXr.JpegXrReaderOptions.Bands.init -> void
+Egami.Formats.JpegXr.JpegXrReaderOptions.Components.get -> Egami.Formats.JpegXr.JpegXrComponents
+Egami.Formats.JpegXr.JpegXrReaderOptions.Components.init -> void
+Egami.Formats.JpegXr.JpegXrReaderOptions.Equals(Egami.Formats.JpegXr.JpegXrReaderOptions? other) -> bool
+Egami.Formats.JpegXr.JpegXrReaderOptions.JpegXrReaderOptions() -> void
+Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.get -> int
+Egami.Formats.Png.PngWriterOptions.CompressionChunkSize.init -> void
+Egami.Formats.RasterInfo.BitsPerIndex.get -> int?
+Egami.Formats.RasterInfo.BitsPerIndex.init -> void
+Egami.Formats.Tiff.CloudOptimizedCheck
+Egami.Formats.Tiff.CloudOptimizedCheck.Errors.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Formats.Tiff.CloudOptimizedCheck.IsCloudOptimized.get -> bool
+Egami.Formats.Tiff.CloudOptimizedCheck.Overviews.get -> System.Collections.Generic.IReadOnlyList<Egami.Size>!
+Egami.Formats.Tiff.CloudOptimizedCheck.Warnings.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Formats.Tiff.TiffDetails.IsCloudOptimized.get -> bool
+Egami.Formats.Tiff.TiffDetails.IsCloudOptimized.set -> void
+Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized.get -> bool
+Egami.Formats.Tiff.TiffWriterOptions.CloudOptimized.init -> void
+Egami.Formats.Tiff.TiffWriterOptions.OverviewCount.get -> int?
+Egami.Formats.Tiff.TiffWriterOptions.OverviewCount.init -> void
+Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter.get -> Egami.Operations.ResampleFilter?
+Egami.Formats.Tiff.TiffWriterOptions.OverviewFilter.init -> void
+Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.All = Egami.Metadata.MetadataBlocks.Exif | Egami.Metadata.MetadataBlocks.Xmp | Egami.Metadata.MetadataBlocks.Iptc | Egami.Metadata.MetadataBlocks.Icc | Egami.Metadata.MetadataBlocks.Text | Egami.Metadata.MetadataBlocks.Resolution -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.Exif = 1 -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.Icc = 8 -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.Iptc = 4 -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.None = 0 -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.Resolution = 32 -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.Text = 16 -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataBlocks.Xmp = 2 -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataEditOptions
+Egami.Metadata.MetadataEditOptions.<Clone>$() -> Egami.Metadata.MetadataEditOptions!
+Egami.Metadata.MetadataEditOptions.Blocks.get -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataEditOptions.Blocks.init -> void
+Egami.Metadata.MetadataEditOptions.Equals(Egami.Metadata.MetadataEditOptions? other) -> bool
+Egami.Metadata.MetadataEditOptions.KeepExifThumbnail.get -> bool
+Egami.Metadata.MetadataEditOptions.KeepExifThumbnail.init -> void
+Egami.Metadata.MetadataEditOptions.KeepOtherData.get -> bool
+Egami.Metadata.MetadataEditOptions.KeepOtherData.init -> void
+Egami.Metadata.MetadataEditOptions.MetadataEditOptions() -> void
+Egami.Metadata.MetadataEditOptions.Recovery.get -> Egami.Formats.RecoveryMode
+Egami.Metadata.MetadataEditOptions.Recovery.init -> void
+Egami.Metadata.MetadataEditResult
+Egami.Metadata.MetadataEditResult.BytesAfter.get -> long
+Egami.Metadata.MetadataEditResult.BytesBefore.get -> long
+Egami.Metadata.MetadataEditResult.ChangedBlocks.get -> Egami.Metadata.MetadataBlocks
+Egami.Metadata.MetadataEditResult.DroppedOtherData.get -> bool
+Egami.Metadata.MetadataEditResult.Warnings.get -> System.Collections.Generic.IReadOnlyList<Egami.EgamiDiagnostic>!
+Egami.Metadata.RasterMetadata.RemoveGps() -> void
+Egami.Metadata.RasterMetadata.SetArtist(params string![]! names) -> void
+Egami.Metadata.RasterMetadata.SetCopyright(string? notice) -> void
+Egami.Metadata.RasterMetadata.SetDateTaken(System.DateTime? date, System.TimeSpan? offset = null) -> void
+Egami.Metadata.RasterMetadata.SetDescription(string? description) -> void
+Egami.Metadata.RasterMetadata.SetKeywords(params string![]! keywords) -> void
+Egami.Metadata.RasterMetadata.SetOrientation(Egami.Metadata.ImageOrientation orientation) -> void
+Egami.Metadata.RasterMetadata.SetRating(int? rating) -> void
+Egami.Quantization.IndexedAnimation
+Egami.Quantization.IndexedAnimation.BackgroundIndex.get -> int?
+Egami.Quantization.IndexedAnimation.CanvasHeight.get -> int
+Egami.Quantization.IndexedAnimation.CanvasWidth.get -> int
+Egami.Quantization.IndexedAnimation.Dispose() -> void
+Egami.Quantization.IndexedAnimation.Frames.get -> System.Collections.Generic.IReadOnlyList<Egami.Quantization.IndexedAnimationFrame!>!
+Egami.Quantization.IndexedAnimation.GlobalPalette.get -> Egami.Quantization.Palette?
+Egami.Quantization.IndexedAnimation.LoopCount.get -> int
+Egami.Quantization.IndexedAnimation.Metadata.get -> Egami.Metadata.RasterMetadata!
+Egami.Quantization.IndexedAnimationFrame
+Egami.Quantization.IndexedAnimationFrame.<Clone>$() -> Egami.Quantization.IndexedAnimationFrame!
+Egami.Quantization.IndexedAnimationFrame.Blend.get -> Egami.Metadata.FrameBlend
+Egami.Quantization.IndexedAnimationFrame.Blend.init -> void
+Egami.Quantization.IndexedAnimationFrame.Deconstruct(out Egami.Quantization.IndexedImage! Image, out int X, out int Y, out System.TimeSpan Duration, out Egami.Metadata.FrameDisposal Disposal, out Egami.Metadata.FrameBlend Blend) -> void
+Egami.Quantization.IndexedAnimationFrame.Disposal.get -> Egami.Metadata.FrameDisposal
+Egami.Quantization.IndexedAnimationFrame.Disposal.init -> void
+Egami.Quantization.IndexedAnimationFrame.Duration.get -> System.TimeSpan
+Egami.Quantization.IndexedAnimationFrame.Duration.init -> void
+Egami.Quantization.IndexedAnimationFrame.Equals(Egami.Quantization.IndexedAnimationFrame? other) -> bool
+Egami.Quantization.IndexedAnimationFrame.Image.get -> Egami.Quantization.IndexedImage!
+Egami.Quantization.IndexedAnimationFrame.Image.init -> void
+Egami.Quantization.IndexedAnimationFrame.IndexedAnimationFrame(Egami.Quantization.IndexedImage! Image, int X, int Y, System.TimeSpan Duration, Egami.Metadata.FrameDisposal Disposal, Egami.Metadata.FrameBlend Blend) -> void
+Egami.Quantization.IndexedAnimationFrame.X.get -> int
+Egami.Quantization.IndexedAnimationFrame.X.init -> void
+Egami.Quantization.IndexedAnimationFrame.Y.get -> int
+Egami.Quantization.IndexedAnimationFrame.Y.init -> void
+Egami.Quantization.IndexedImage.BitsPerIndex.get -> int
+Egami.Quantization.IndexedImage.Metadata.get -> Egami.Metadata.RasterMetadata!
+Egami.Quantization.IndexedImage.ToRaster() -> Egami.Raster<Egami.Pixels.Rgba8>!
+Egami.Raster.CopyToTensor(System.Span<float> destination, Egami.TensorOptions? options = null, int frame = 0) -> void
+Egami.Raster.CopyToTensor(System.Span<System.Half> destination, Egami.TensorOptions? options = null, int frame = 0) -> void
+Egami.Streaming.HttpRangeStream
+Egami.Streaming.HttpRangeStream.BytesReceived.get -> long
+Egami.Streaming.HttpRangeStream.HttpRangeStream(System.Uri! uri, System.Net.Http.HttpClient? client = null) -> void
+Egami.Streaming.HttpRangeStream.RequestCount.get -> int
+Egami.Streaming.HttpRangeStream.Uri.get -> System.Uri!
+Egami.TensorChannels
+Egami.TensorChannels.Bgr = 1 -> Egami.TensorChannels
+Egami.TensorChannels.Bgra = 4 -> Egami.TensorChannels
+Egami.TensorChannels.Gray = 2 -> Egami.TensorChannels
+Egami.TensorChannels.Rgb = 0 -> Egami.TensorChannels
+Egami.TensorChannels.Rgba = 3 -> Egami.TensorChannels
+Egami.TensorLayout
+Egami.TensorLayout.Chw = 0 -> Egami.TensorLayout
+Egami.TensorLayout.Hwc = 1 -> Egami.TensorLayout
+Egami.TensorOptions
+Egami.TensorOptions.<Clone>$() -> Egami.TensorOptions!
+Egami.TensorOptions.ChannelCount.get -> int
+Egami.TensorOptions.Channels.get -> Egami.TensorChannels
+Egami.TensorOptions.Channels.init -> void
+Egami.TensorOptions.Equals(Egami.TensorOptions? other) -> bool
+Egami.TensorOptions.Layout.get -> Egami.TensorLayout
+Egami.TensorOptions.Layout.init -> void
+Egami.TensorOptions.LengthFor(int width, int height) -> int
+Egami.TensorOptions.Mean.get -> System.ReadOnlyMemory<float>
+Egami.TensorOptions.Mean.init -> void
+Egami.TensorOptions.Scale.get -> float
+Egami.TensorOptions.Scale.init -> void
+Egami.TensorOptions.Std.get -> System.ReadOnlyMemory<float>
+Egami.TensorOptions.Std.init -> void
+Egami.TensorOptions.TensorOptions() -> void
+override Egami.Compression.DeflateWriteStream.CanRead.get -> bool
+override Egami.Compression.DeflateWriteStream.CanSeek.get -> bool
+override Egami.Compression.DeflateWriteStream.CanWrite.get -> bool
+override Egami.Compression.DeflateWriteStream.DisposeAsync() -> System.Threading.Tasks.ValueTask
+override Egami.Compression.DeflateWriteStream.Flush() -> void
+override Egami.Compression.DeflateWriteStream.FlushAsync(System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override Egami.Compression.DeflateWriteStream.Length.get -> long
+override Egami.Compression.DeflateWriteStream.Position.get -> long
+override Egami.Compression.DeflateWriteStream.Position.set -> void
+override Egami.Compression.DeflateWriteStream.Read(byte[]! buffer, int offset, int count) -> int
+override Egami.Compression.DeflateWriteStream.Seek(long offset, System.IO.SeekOrigin origin) -> long
+override Egami.Compression.DeflateWriteStream.SetLength(long value) -> void
+override Egami.Compression.DeflateWriteStream.Write(byte[]! buffer, int offset, int count) -> void
+override Egami.Compression.DeflateWriteStream.Write(System.ReadOnlySpan<byte> buffer) -> void
+override Egami.Compression.DeflateWriteStream.WriteAsync(byte[]! buffer, int offset, int count, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task!
+override Egami.Compression.DeflateWriteStream.WriteAsync(System.ReadOnlyMemory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+override Egami.Compression.DeflateWriteStream.WriteByte(byte value) -> void
+override Egami.Formats.Jbig2.Jbig2Placement.GetHashCode() -> int
+override Egami.Formats.JpegXr.JpegXrDetails.Copy() -> Egami.Metadata.FormatDetails!
+override Egami.Formats.JpegXr.JpegXrReaderOptions.<Clone>$() -> Egami.Formats.JpegXr.JpegXrReaderOptions!
+override Egami.Formats.JpegXr.JpegXrReaderOptions.Equals(object? obj) -> bool
+override Egami.Formats.JpegXr.JpegXrReaderOptions.GetHashCode() -> int
+override Egami.Formats.JpegXr.JpegXrReaderOptions.ToString() -> string!
+override Egami.Metadata.MetadataEditOptions.Equals(object? obj) -> bool
+override Egami.Metadata.MetadataEditOptions.GetHashCode() -> int
+override Egami.Metadata.MetadataEditOptions.ToString() -> string!
+override Egami.Quantization.IndexedAnimationFrame.Equals(object? obj) -> bool
+override Egami.Quantization.IndexedAnimationFrame.GetHashCode() -> int
+override Egami.Quantization.IndexedAnimationFrame.ToString() -> string!
+override Egami.Streaming.HttpRangeStream.CanRead.get -> bool
+override Egami.Streaming.HttpRangeStream.CanSeek.get -> bool
+override Egami.Streaming.HttpRangeStream.CanWrite.get -> bool
+override Egami.Streaming.HttpRangeStream.Flush() -> void
+override Egami.Streaming.HttpRangeStream.Length.get -> long
+override Egami.Streaming.HttpRangeStream.Position.get -> long
+override Egami.Streaming.HttpRangeStream.Position.set -> void
+override Egami.Streaming.HttpRangeStream.Read(byte[]! buffer, int offset, int count) -> int
+override Egami.Streaming.HttpRangeStream.Read(System.Span<byte> buffer) -> int
+override Egami.Streaming.HttpRangeStream.ReadAsync(byte[]! buffer, int offset, int count, System.Threading.CancellationToken cancellationToken) -> System.Threading.Tasks.Task<int>!
+override Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory<byte> buffer, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<int>
+override Egami.Streaming.HttpRangeStream.Seek(long offset, System.IO.SeekOrigin origin) -> long
+override Egami.Streaming.HttpRangeStream.SetLength(long value) -> void
+override Egami.Streaming.HttpRangeStream.Write(byte[]! buffer, int offset, int count) -> void
+override Egami.TensorOptions.Equals(object? obj) -> bool
+override Egami.TensorOptions.GetHashCode() -> int
+override Egami.TensorOptions.ToString() -> string!
+override sealed Egami.Formats.JpegXr.JpegXrReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
+static Egami.Compression.DeflateCompressor.GetMaxCompressedLength(int length, Egami.Compression.DeflateFormat format = Egami.Compression.DeflateFormat.ZLib) -> int
+static Egami.Formats.Jbig2.Jbig2Encoder.Encode(Egami.Formats.Jbig2.Jbig2Page! page, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Encoder.Encode(System.ReadOnlySpan<byte> rows, int width, int height) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Encoder.EncodeFile(System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Page!>! pages, System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>? shared = null) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Encoder.EncodeGlobals(System.Collections.Generic.IReadOnlyList<Egami.Formats.Jbig2.Jbig2Symbol!>! shared) -> byte[]!
+static Egami.Formats.Jbig2.Jbig2Placement.operator !=(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
+static Egami.Formats.Jbig2.Jbig2Placement.operator ==(Egami.Formats.Jbig2.Jbig2Placement left, Egami.Formats.Jbig2.Jbig2Placement right) -> bool
+static Egami.Formats.JpegXr.JpegXrFormat.Info.get -> Egami.Formats.FormatInfo!
+static Egami.Formats.JpegXr.JpegXrReaderOptions.operator !=(Egami.Formats.JpegXr.JpegXrReaderOptions? left, Egami.Formats.JpegXr.JpegXrReaderOptions? right) -> bool
+static Egami.Formats.JpegXr.JpegXrReaderOptions.operator ==(Egami.Formats.JpegXr.JpegXrReaderOptions? left, Egami.Formats.JpegXr.JpegXrReaderOptions? right) -> bool
+static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(string! path) -> Egami.Formats.Tiff.CloudOptimizedCheck!
+static Egami.Formats.Tiff.TiffImage.CheckCloudOptimized(System.IO.Stream! stream) -> Egami.Formats.Tiff.CloudOptimizedCheck!
+static Egami.Metadata.MetadataEditOptions.operator !=(Egami.Metadata.MetadataEditOptions? left, Egami.Metadata.MetadataEditOptions? right) -> bool
+static Egami.Metadata.MetadataEditOptions.operator ==(Egami.Metadata.MetadataEditOptions? left, Egami.Metadata.MetadataEditOptions? right) -> bool
+static Egami.Quantization.IndexedAnimation.Load(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedAnimation!
+static Egami.Quantization.IndexedAnimation.Load(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedAnimation!
+static Egami.Quantization.IndexedAnimation.Load(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedAnimation!
+static Egami.Quantization.IndexedAnimationFrame.operator !=(Egami.Quantization.IndexedAnimationFrame? left, Egami.Quantization.IndexedAnimationFrame? right) -> bool
+static Egami.Quantization.IndexedAnimationFrame.operator ==(Egami.Quantization.IndexedAnimationFrame? left, Egami.Quantization.IndexedAnimationFrame? right) -> bool
+static Egami.Quantization.IndexedImage.Load(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
+static Egami.Quantization.IndexedImage.Load(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
+static Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
+static Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory<byte> data, Egami.Formats.FormatInfo! format, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Quantization.IndexedImage!
+static Egami.Raster.CopyToTensor(System.Collections.Generic.IReadOnlyList<Egami.Raster!>! batch, System.Span<float> destination, Egami.TensorOptions? options = null) -> void
+static Egami.Raster.EditMetadata(string! path, System.Action<Egami.Metadata.RasterMetadata!>! edit, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!
+static Egami.Raster.EditMetadata(System.IO.Stream! source, System.IO.Stream! destination, Egami.Metadata.RasterMetadata! metadata, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!
+static Egami.Raster.EditMetadata(System.IO.Stream! source, System.IO.Stream! destination, System.Action<Egami.Metadata.RasterMetadata!>! edit, Egami.Metadata.MetadataEditOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Metadata.MetadataEditResult!
+static Egami.Raster.FromClassScores(System.ReadOnlySpan<float> scores, int classes, int width, int height, Egami.TensorLayout layout = Egami.TensorLayout.Chw, Egami.EgamiContext? context = null) -> Egami.Raster!
+static Egami.Raster.FromTensor<TPixel>(System.ReadOnlySpan<float> source, int width, int height, Egami.TensorOptions? options = null, Egami.EgamiContext? context = null) -> Egami.Raster<TPixel>!
+static Egami.Raster.ReadMetadata(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Metadata.RasterMetadata!
+static Egami.Raster.ReadMetadata(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Metadata.RasterMetadata!
+static Egami.Raster.ReadMetadata(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null) -> Egami.Metadata.RasterMetadata!
+static Egami.Raster.ReadMetadataAsync(string! path, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Metadata.RasterMetadata!>!
+static Egami.Raster.ReadMetadataAsync(System.IO.Stream! stream, Egami.EgamiContext? context = null, Egami.Formats.ReaderOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Metadata.RasterMetadata!>!
+static Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri! uri, System.Net.Http.HttpClient? client = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Streaming.HttpRangeStream!>!
+static Egami.TensorOptions.Caffe.get -> Egami.TensorOptions!
+static Egami.TensorOptions.Clip.get -> Egami.TensorOptions!
+static Egami.TensorOptions.Default.get -> Egami.TensorOptions!
+static Egami.TensorOptions.ImageNet.get -> Egami.TensorOptions!
+static Egami.TensorOptions.MinusOneToOne.get -> Egami.TensorOptions!
+static Egami.TensorOptions.operator !=(Egami.TensorOptions? left, Egami.TensorOptions? right) -> bool
+static Egami.TensorOptions.operator ==(Egami.TensorOptions? left, Egami.TensorOptions? right) -> bool
+~override Egami.Formats.Jbig2.Jbig2Placement.Equals(object obj) -> bool
+~override Egami.Formats.Jbig2.Jbig2Placement.ToString() -> string
+Egami.Formats.Psd.PsdDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Psd.PsdDetails.Palette.set -> void
+Egami.Formats.Tga.TgaDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Tga.TgaDetails.Palette.set -> void
+Egami.Formats.Tiff.TiffDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Tiff.TiffDetails.Palette.set -> void
+Egami.Formats.Ico.IcoDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Ico.IcoDetails.Palette.set -> void

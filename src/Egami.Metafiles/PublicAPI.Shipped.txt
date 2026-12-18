@@ -107,3 +107,38 @@ override Egami.Metafiles.EmfWriteOptions.ToString() -> string!
 static Egami.Metafiles.EmfWriteOptions.Default.get -> Egami.Metafiles.EmfWriteOptions!
 static Egami.Metafiles.EmfWriteOptions.operator !=(Egami.Metafiles.EmfWriteOptions? left, Egami.Metafiles.EmfWriteOptions? right) -> bool
 static Egami.Metafiles.EmfWriteOptions.operator ==(Egami.Metafiles.EmfWriteOptions? left, Egami.Metafiles.EmfWriteOptions? right) -> bool
+Egami.Metafiles.Metafile.Objects.get -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.MetafileObject!>!
+Egami.Metafiles.MetafileKind.Cgm = 4 -> Egami.Metafiles.MetafileKind
+Egami.Metafiles.MetafileLink
+Egami.Metafiles.MetafileLink.<Clone>$() -> Egami.Metafiles.MetafileLink!
+Egami.Metafiles.MetafileLink.Behavior.get -> string!
+Egami.Metafiles.MetafileLink.Behavior.init -> void
+Egami.Metafiles.MetafileLink.Deconstruct(out string! Uri, out string! Title, out string! Behavior) -> void
+Egami.Metafiles.MetafileLink.Equals(Egami.Metafiles.MetafileLink? other) -> bool
+Egami.Metafiles.MetafileLink.MetafileLink(string! Uri, string! Title, string! Behavior) -> void
+Egami.Metafiles.MetafileLink.Title.get -> string!
+Egami.Metafiles.MetafileLink.Title.init -> void
+Egami.Metafiles.MetafileLink.Uri.get -> string!
+Egami.Metafiles.MetafileLink.Uri.init -> void
+Egami.Metafiles.MetafileObject
+Egami.Metafiles.MetafileObject.Content.get -> string?
+Egami.Metafiles.MetafileObject.Id.get -> string!
+Egami.Metafiles.MetafileObject.IsInteractive.get -> bool
+Egami.Metafiles.MetafileObject.IsVisible.get -> bool
+Egami.Metafiles.MetafileObject.LayerDescription.get -> string?
+Egami.Metafiles.MetafileObject.LayerName.get -> string?
+Egami.Metafiles.MetafileObject.Links.get -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.MetafileLink!>!
+Egami.Metafiles.MetafileObject.Names.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.Metafiles.MetafileObject.Parent.get -> Egami.Metafiles.MetafileObject?
+Egami.Metafiles.MetafileObject.Region.get -> Egami.Drawing.Path?
+Egami.Metafiles.MetafileObject.ScreenTip.get -> string?
+Egami.Metafiles.MetafileObject.Type.get -> string!
+Egami.Metafiles.MetafileObject.ViewContext.get -> Egami.Drawing.RectF?
+override Egami.Metafiles.MetafileLink.Equals(object? obj) -> bool
+override Egami.Metafiles.MetafileLink.GetHashCode() -> int
+override Egami.Metafiles.MetafileLink.ToString() -> string!
+static Egami.Metafiles.Metafile.LoadAll(string! path, Egami.Metafiles.MetafileLoadOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.Metafile!>!
+static Egami.Metafiles.Metafile.LoadAll(System.IO.Stream! stream, Egami.Metafiles.MetafileLoadOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.Metafile!>!
+static Egami.Metafiles.Metafile.LoadAll(System.ReadOnlyMemory<byte> data, Egami.Metafiles.MetafileLoadOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Metafiles.Metafile!>!
+static Egami.Metafiles.MetafileLink.operator !=(Egami.Metafiles.MetafileLink? left, Egami.Metafiles.MetafileLink? right) -> bool
+static Egami.Metafiles.MetafileLink.operator ==(Egami.Metafiles.MetafileLink? left, Egami.Metafiles.MetafileLink? right) -> bool
