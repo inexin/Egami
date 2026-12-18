@@ -358,6 +358,10 @@ has a version, <code>&quot;schema&quot;: 1</code>, which changes only when a fie
 <p>With <code>--all</code>, each file also has <code>metadata</code>: the blocks it holds (<code>icc</code>, <code>exif</code>, <code>xmp</code>, <code>iptc</code>, <code>text</code>, <code>gain-map</code>), the color
 profile's name and size, resolution, gamma, EXIF's camera, date, orientation and location, the XMP size, IPTC datasets and
 text entries. <code>info</code> never decodes pixels; <code>--all</code> reads the metadata, which may decode a pixel.</p>
+<p>A file stored as palette indices (PNG, GIF, BMP, TGA, TIFF, ICO, PSD, PCX) also has <code>bitsPerIndex</code>, the bits each index takes, and
+<code>paletteColors</code>, the entries in its palette (<code>null</code> when the format does not give them without decoding pixels); other files have neither. The text output says the same
+(<code>4-bit palette indices, 15 colors</code>). <code>convert</code> keeps the indices and palette of such a file written to PNG, GIF, BMP, TGA or TIFF
+with no step or setting that needs colors, instead of turning them into colors and quantizing them again.</p>
 <p>Each file also has <code>geo</code>, where a map image lies, or <code>null</code>: the CRS's model type, EPSG codes, citations and units, the raster
 space, the stored transform and <code>geoTransform</code> (GDAL's six numbers, as <code>gdalinfo -json</code> gives them), ground control points, the
 model bounds, the latitude and longitude of the corners when Egami converts the CRS itself, the no-data value and the GeoKey and

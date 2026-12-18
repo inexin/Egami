@@ -97914,6 +97914,22 @@ references:
   isSpec: "True"
   fullName: Egami.Quantization.IndexedImage.BitsPerIndex
   nameWithType: IndexedImage.BitsPerIndex
+- uid: Egami.Quantization.IndexedImage.Create(System.Int32,System.Int32,Egami.Quantization.Palette,System.ReadOnlySpan{System.Byte},Egami.EgamiContext)
+  name: Create(int, int, Palette, ReadOnlySpan<byte>, EgamiContext?)
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Create_System_Int32_System_Int32_Egami_Quantization_Palette_System_ReadOnlySpan_System_Byte__Egami_EgamiContext_
+  commentId: M:Egami.Quantization.IndexedImage.Create(System.Int32,System.Int32,Egami.Quantization.Palette,System.ReadOnlySpan{System.Byte},Egami.EgamiContext)
+  name.vb: Create(Integer, Integer, Palette, ReadOnlySpan(Of Byte), EgamiContext)
+  fullName: Egami.Quantization.IndexedImage.Create(int, int, Egami.Quantization.Palette, System.ReadOnlySpan<byte>, Egami.EgamiContext?)
+  fullName.vb: Egami.Quantization.IndexedImage.Create(Integer, Integer, Egami.Quantization.Palette, System.ReadOnlySpan(Of Byte), Egami.EgamiContext)
+  nameWithType: IndexedImage.Create(int, int, Palette, ReadOnlySpan<byte>, EgamiContext?)
+  nameWithType.vb: IndexedImage.Create(Integer, Integer, Palette, ReadOnlySpan(Of Byte), EgamiContext)
+- uid: Egami.Quantization.IndexedImage.Create*
+  name: Create
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Create_
+  commentId: Overload:Egami.Quantization.IndexedImage.Create
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedImage.Create
+  nameWithType: IndexedImage.Create
 - uid: Egami.Quantization.IndexedImage.Dispose
   name: Dispose()
   href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Dispose
@@ -98038,6 +98054,31 @@ references:
   isSpec: "True"
   fullName: Egami.Quantization.IndexedImage.Row
   nameWithType: IndexedImage.Row
+- uid: Egami.Quantization.IndexedImage.Save(System.IO.Stream,Egami.Formats.FormatInfo,Egami.Formats.WriterOptions)
+  name: Save(Stream, FormatInfo, WriterOptions?)
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_
+  commentId: M:Egami.Quantization.IndexedImage.Save(System.IO.Stream,Egami.Formats.FormatInfo,Egami.Formats.WriterOptions)
+  name.vb: Save(Stream, FormatInfo, WriterOptions)
+  fullName: Egami.Quantization.IndexedImage.Save(System.IO.Stream, Egami.Formats.FormatInfo, Egami.Formats.WriterOptions?)
+  fullName.vb: Egami.Quantization.IndexedImage.Save(System.IO.Stream, Egami.Formats.FormatInfo, Egami.Formats.WriterOptions)
+  nameWithType: IndexedImage.Save(Stream, FormatInfo, WriterOptions?)
+  nameWithType.vb: IndexedImage.Save(Stream, FormatInfo, WriterOptions)
+- uid: Egami.Quantization.IndexedImage.Save(System.String,Egami.Formats.WriterOptions)
+  name: Save(string, WriterOptions?)
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Save_System_String_Egami_Formats_WriterOptions_
+  commentId: M:Egami.Quantization.IndexedImage.Save(System.String,Egami.Formats.WriterOptions)
+  name.vb: Save(String, WriterOptions)
+  fullName: Egami.Quantization.IndexedImage.Save(string, Egami.Formats.WriterOptions?)
+  fullName.vb: Egami.Quantization.IndexedImage.Save(String, Egami.Formats.WriterOptions)
+  nameWithType: IndexedImage.Save(string, WriterOptions?)
+  nameWithType.vb: IndexedImage.Save(String, WriterOptions)
+- uid: Egami.Quantization.IndexedImage.Save*
+  name: Save
+  href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Save_
+  commentId: Overload:Egami.Quantization.IndexedImage.Save
+  isSpec: "True"
+  fullName: Egami.Quantization.IndexedImage.Save
+  nameWithType: IndexedImage.Save
 - uid: Egami.Quantization.IndexedImage.ToRaster
   name: ToRaster()
   href: api/Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_ToRaster

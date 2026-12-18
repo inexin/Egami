@@ -160,6 +160,36 @@ are the transparent index, or the background index when there is none.</li>
 <li>Safety limits, recovery and diagnostics work as for <code>Raster.Load</code>. <code>Region</code>, <code>MinimumSize</code> and <code>ConvertColorTo</code> throw.</li>
 </ul>
 <p><code>IndexedAnimation.Load</code> reads every frame of a GIF or palette APNG as stored, each with its own rectangle and palette.</p>
+<h2 id="write-indices">Write indices</h2>
+<p><code>IndexedImage.Create</code> makes an image from indices and a palette you give it (or take it from <code>Load</code>, or <code>Raster.ToIndexed</code>), and
+<code>Save</code> writes it to PNG, GIF, BMP, TGA or TIFF with the indices and palette exactly as they are: nothing is quantized or
+looked up again, and unused or repeated entries stay. Other formats, and options that ask for colors (a 24-bit BMP, a PNG
+<code>Rgb</code> color type, a JPEG-compressed TIFF), throw <code>NotSupportedException</code>.</p>
+<ul>
+<li>The depth is the smallest of 1, 2, 4 or 8 bits that holds the highest index and every palette entry, unless the format's
+options say otherwise (<code>PngWriterOptions.BitDepth</code>, <code>BmpWriterOptions.PixelFormat</code>). An option too small for the indices
+throws <code>ArgumentException</code>. BMP skips 2 bits, which few readers accept, unless <code>BmpPixelFormat.Indexed2</code> is asked
+for; GIF and TGA write 8-bit indices; TIFF always takes the smallest depth.</li>
+<li>Alpha: PNG stores it in <code>tRNS</code> (the transparent index is made fully transparent), GIF has one transparent index
+(<code>Palette.TransparentIndex</code>, else the first fully transparent entry; other alpha is dropped with a warning), and TGA keeps
+alpha in a 32-bit color map. BMP and TIFF palettes are opaque, so alpha is dropped and <code>Save.AlphaDropped</code> is reported.</li>
+<li>The image's <code>Metadata</code> is written as for <code>Raster.Save</code>. An index past the end of the palette throws <code>InvalidOperationException</code>.</li>
+</ul>
+<pre><code class="lang-csharp">// Indices and a palette you made yourself: written as given, at the smallest depth that holds them.
+Palette palette = Palette.FromColors([new Rgba8(255, 255, 255, 255), new Rgba8(200, 30, 30, 255), new Rgba8(30, 30, 200, 255)]);
+byte[] indices = new byte[64 * 64];
+for (int i = 0; i &lt; indices.Length; i++)
+{
+    indices[i] = (byte)((i / 64 / 16) % 3);
+}
+
+using IndexedImage image = IndexedImage.Create(64, 64, palette, indices);
+image.Save(&quot;stripes.png&quot;);                        // 2-bit palette PNG
+image.Save(&quot;stripes.gif&quot;);                        // one frame, one global table
+image.Save(&quot;stripes.bmp&quot;, new BmpWriterOptions { PixelFormat = BmpPixelFormat.Indexed4 });
+</code></pre>
+<p>The <code>egami convert</code> command keeps indices and palette when a palette image goes to PNG, GIF, BMP, TGA or TIFF with no other step
+or setting that needs colors, and <code>egami info</code> shows the index depth and palette size.</p>
 <h2 id="recipes">Recipes</h2>
 <h3 id="read-a-logos-palette-as-stored">Read a logo's palette as stored</h3>
 <pre><code class="lang-csharp">// The indices and palette as the file stores them: no quantizing, no lookup back from colors.
