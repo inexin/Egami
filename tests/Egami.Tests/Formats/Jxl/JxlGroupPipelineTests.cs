@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 using Egami.Formats.Jxl;
 using Egami.Pixels;
 using Egami.Tests.Formats.Tiff;
@@ -49,6 +51,49 @@ public class JxlGroupPipelineTests
             using MemoryStream stream = new();
             raster.Save(stream, JxlFormat.Info, options);
             Same(stream.ToArray(), $"{width}×{height} {options.Effort}");
+        }
+    }
+
+    /// <summary>
+    /// The tiled restoration filters give the whole-frame filters' planes bit for bit when blocks with a sigma under 0.3, which
+    /// the tiles only copy, lie scattered among filtered ones.
+    /// </summary>
+    [Theory]
+    [InlineData(5, 3, 1)]
+    [InlineData(61, 45, 2)]
+    [InlineData(300, 280, 1)]
+    [InlineData(300, 280, 2)]
+    [InlineData(531, 140, 3)]
+    public void FiltersWithSkippedBlocksAreTheSameAsTheWholeFrame(int width, int height, int iterations)
+    {
+        JxlFrameHeader frame = new() { LoopFilter = new JxlLoopFilter { EpfIterations = iterations } };
+        int blocksX = (width + 7) / 8;
+        float[] sigma = new float[blocksX * ((height + 7) / 8)];
+        float[][] planes = [new float[width * height], new float[width * height], new float[width * height]];
+        uint seed = 11;
+        float Next() => (seed = (seed * 1664525) + 1013904223) >> 24;
+        for (int i = 0; i < sigma.Length; i++)
+        {
+            // Half the blocks are skipped, some with exactly the smallest filtered sigma.
+            sigma[i] = (int)(Next() % 4) switch { 0 => 0, 1 => 0.29f, 2 => 0.3f, _ => 1 + (Next() / 64) };
+        }
+
+        foreach (float[] plane in planes)
+        {
+            for (int i = 0; i < plane.Length; i++)
+            {
+                plane[i] = Next() / 2048;
+            }
+        }
+
+        JxlParallel parallel = new(1, CancellationToken.None);
+        float[][] tiled = JxlGroupPipeline.Filter([.. planes.Select(p => (float[])p.Clone())], width, height, frame, sigma, blocksX, parallel);
+        float[][] whole = [.. planes.Select(p => (float[])p.Clone())];
+        JxlFilters.Gaborish(whole, width, height, width, frame.LoopFilter.GaborishWeights, parallel);
+        JxlFilters.Epf(whole, width, height, width, frame.LoopFilter, (bx, by) => sigma[(by * blocksX) + bx], parallel);
+        for (int c = 0; c < 3; c++)
+        {
+            Assert.True(MemoryMarshal.AsBytes(whole[c].AsSpan()).SequenceEqual(MemoryMarshal.AsBytes(tiled[c].AsSpan())), $"channel {c}");
         }
     }
 

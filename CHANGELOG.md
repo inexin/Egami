@@ -5,6 +5,8 @@ changes that break code come only in a new major version.
 
 ## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
 
+- Egami: lossy JPEG XL decodes with less work in its restoration filters: blocks the edge-preserving filter leaves as they
+  are are now skipped, and it and Gaborish run faster. The pixels are the same.
 - Egami and Egami.Formats.Extended: `IndexedImage.Load` reads the palette indices a PNG, GIF, BMP, TGA, TIFF, ICO, CUR, PSD or
   PCX file stores, without turning them into colors, and
   `IndexedAnimation.Load` every frame of a GIF or palette APNG as stored. `IndexedImage` also gains `BitsPerIndex`,
@@ -21,6 +23,8 @@ changes that break code come only in a new major version.
   1/4 and 1/16 sizes (`ReaderOptions.Region`, `MinimumSize`) and decodes without the finer bands
   (`JpegXrReaderOptions.Bands`) parse only what they need, several threads decode as one does, and the transforms are
   vectorized.
+- Egami: recompressed JPEG frames in JPEG XL files decode with about half the instructions and much less memory, on one
+  thread and on several. The pixels are unchanged.
 - Egami: `Raster.ReadMetadata` and `ReadMetadataAsync` read a file's metadata without decoding any pixel.
 - Egami: `Raster.EditMetadata` changes the EXIF, XMP, IPTC, ICC profile, text and resolution of JPEG, PNG, APNG, WebP,
   GIF, TIFF (BigTIFF too), PSD and PSB files without re-encoding their pixels, replacing a file in one step or copying a
@@ -113,6 +117,8 @@ changes that break code come only in a new major version.
   and, a little, the distance to the target; each larger level weighs them against the fill one level up; and that smallest level
   is now up to 384 pixels on its longer side (was 256). On the egami-compare gates (Kodak's 24 photos, blob and logo holes) the
   wrong-fragment fills drop from 18 of 48 holes to 1. Patch fills change; the API does not.
+- Egami: lossy JPEG XL decodes faster: a one-block colour channel with no detail is filled with its value instead of being
+  dequantized and transformed. The pixels are the same.
 
 ## Egami.Metafiles 1.2.0 (unreleased)
 

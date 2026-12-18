@@ -25,6 +25,9 @@ internal sealed class JxlVarDct
         206, 206, 206, 206, 206, 206, 206, 206, 206, 206, 206,
     ];
 
+    // The X, Y and B bits of a set of channels.
+    private const int AllChannels = 7;
+
     // The zero density contexts (I.3.3) before the last bit: twice CoeffNumNonzeroContext[n] + CoeffFreqContext[k], at n * 64 + k.
     private static readonly int[] ZeroDensityContext = MakeZeroDensityContext();
 
@@ -436,6 +439,8 @@ internal sealed class JxlVarDct
                     }
                 }
 
+                // The channels with coefficients, a bit each.
+                int coded = 0;
                 for (int k = 0; k < 3; k++)
                 {
                     int c = channelOrder[k];
@@ -476,6 +481,8 @@ internal sealed class JxlVarDct
                     {
                         continue;
                     }
+
+                    coded |= 1 << c;
 
                     // The frame's plane, or the varblock's own coefficients in the scratch.
                     int[] plane = direct is null ? _coeffs[c] : direct.Coefficients[c];
@@ -531,7 +538,7 @@ internal sealed class JxlVarDct
 
                 if (direct is not null)
                 {
-                    ReconstructVarblock(direct, bx0 + x, by0 + y, t, qf, direct.Coefficients, 0, w8 * 8);
+                    ReconstructVarblock(direct, bx0 + x, by0 + y, t, qf, direct.Coefficients, 0, w8 * 8, coded);
                 }
             }
         }
@@ -591,7 +598,7 @@ internal sealed class JxlVarDct
                     continue;
                 }
 
-                ReconstructVarblock(s, bx0 + x, by0 + y, (JxlTransformType)type, _hfMul[at], _coeffs, ((by0 + y) * 8 * stride) + ((bx0 + x) * 8), stride);
+                ReconstructVarblock(s, bx0 + x, by0 + y, (JxlTransformType)type, _hfMul[at], _coeffs, ((by0 + y) * 8 * stride) + ((bx0 + x) * 8), stride, AllChannels);
             }
         }
     }
@@ -615,9 +622,11 @@ internal sealed class JxlVarDct
     /// from luma, places its LF and runs its inverse transform into the scratch's group pixels: the steps of
     /// <see cref="Reconstruct"/>, in its order and with its arithmetic, for one varblock. The coefficients are read from
     /// <paramref name="coefficients"/> from <paramref name="from"/>, <paramref name="rowStride"/> a row; the scratch's own are
-    /// cleared after use.
+    /// cleared after use. <paramref name="coded"/> has a bit for each channel that has coefficients. A channel of a one-block
+    /// varblock with none, and none from chroma from luma, is its LF value all over, whatever the transform, so it is only
+    /// filled (jxl-rs does the same, <c>frame/group.rs</c>).
     /// </summary>
-    private void ReconstructVarblock(JxlGroupScratch s, int bx, int by, JxlTransformType t, int hfMul, int[][] coefficients, int from, int rowStride)
+    private void ReconstructVarblock(JxlGroupScratch s, int bx, int by, JxlTransformType t, int hfMul, int[][] coefficients, int from, int rowStride, int coded)
     {
         JxlHfGlobal hf = _hf!;
         (int w8, int h8) = JxlTransforms8.Size(t);
@@ -625,46 +634,153 @@ internal sealed class JxlVarDct
         int height = h8 * 8;
         int stride = s.Stride;
         int o = ((by - s.By0) * 8 * stride) + ((bx - s.Bx0) * 8);
+        int tileRows = _xFromY.Length / _tiles;
+        bool luma = (coded & 2) != 0;
+
+        int flat = 0;
+        if (width == 8 && height == 8 && coded != AllChannels)
+        {
+            int tile = (Math.Min(by / 8, tileRows - 1) * _tiles) + Math.Min(bx / 8, _tiles - 1);
+            flat = ~coded & AllChannels;
+            if (luma)
+            {
+                // Chroma from luma gives X and B the Y channel's coefficients, unless the factor is 0.
+                if (_global.BaseCorrelationX + (_xFromY[tile] / (float)_global.ColourFactor) != 0)
+                {
+                    flat &= ~1;
+                }
+
+                if (_global.BaseCorrelationB + (_bFromY[tile] / (float)_global.ColourFactor) != 0)
+                {
+                    flat &= ~4;
+                }
+            }
+        }
+
         for (int c = 0; c < 3; c++)
         {
-            int[] coeffs = coefficients[c];
             float[] plane = s.Planes[c];
-            float mul = 65536f / (_global.GlobalScale * (float)hfMul) * _qmScale[c];
-            float[] matrix = hf.Matrices.Get(c, t);
-            float bias = _quantBias[c];
-            float numerator = _numerator;
-            for (int y = 0; y < height; y++)
+            if ((flat & (1 << c)) != 0)
             {
-                DequantizeRow(coeffs.AsSpan(from + (y * rowStride), width), matrix.AsSpan(y * width, width), plane.AsSpan(o + (y * stride), width), bias, numerator, mul);
+                continue;
             }
 
+            if ((coded & (1 << c)) == 0)
+            {
+                // No coefficients: they all dequantize to 0, and nothing was written that would need clearing.
+                for (int y = 0; y < height; y++)
+                {
+                    plane.AsSpan(o + (y * stride), width).Clear();
+                }
+
+                continue;
+            }
+
+            int[] coeffs = coefficients[c];
+            float mul = 65536f / (_global.GlobalScale * (float)hfMul) * _qmScale[c];
+            DequantizeBlock(coeffs.AsSpan(from, ((height - 1) * rowStride) + width), rowStride, hf.Matrices.Get(c, t), plane.AsSpan(o, ((height - 1) * stride) + width), stride,
+                width, height, _quantBias[c], _numerator, mul);
             if (coefficients == s.Coefficients)
             {
                 coeffs.AsSpan(0, width * height).Clear();
             }
         }
 
-        // Chroma from luma, with each 64×64 tile's factors (the last tile also takes any columns or rows past it).
-        float[] px = s.Planes[0];
-        float[] py = s.Planes[1];
-        float[] pb = s.Planes[2];
-        int tileRows = _xFromY.Length / _tiles;
-        for (int y = 0; y < height; y++)
+        // Chroma from luma, with each 64×64 tile's factors (the last tile also takes any columns or rows past it). Without
+        // Y coefficients it adds nothing.
+        if (luma)
         {
-            int tileRow = Math.Min(((by * 8) + y) / 64, tileRows - 1) * _tiles;
-            int row = o + (y * stride);
+            float[] px = s.Planes[0];
+            float[] py = s.Planes[1];
+            float[] pb = s.Planes[2];
             for (int x0 = 0; x0 < width; x0 += 64)
             {
-                int tile = tileRow + Math.Min(((bx * 8) + x0) / 64, _tiles - 1);
-                float kx = _global.BaseCorrelationX + (_xFromY[tile] / (float)_global.ColourFactor);
-                float kb = _global.BaseCorrelationB + (_bFromY[tile] / (float)_global.ColourFactor);
-                ChromaFromLumaRow(px, py, pb, row + x0, Math.Min(width - x0, 64), kx, kb);
+                int column = Math.Min(((bx * 8) + x0) / 64, _tiles - 1);
+                for (int y = 0; y < height;)
+                {
+                    // The rows from y on that lie in the same tile.
+                    int tileRow = Math.Min(((by * 8) + y) / 64, tileRows - 1);
+                    int end = tileRow == tileRows - 1 ? height : Math.Min(height, ((tileRow + 1) * 64) - (by * 8));
+                    int tile = (tileRow * _tiles) + column;
+                    float kx = _global.BaseCorrelationX + (_xFromY[tile] / (float)_global.ColourFactor);
+                    float kb = _global.BaseCorrelationB + (_bFromY[tile] / (float)_global.ColourFactor);
+                    for (; y < end; y++)
+                    {
+                        ChromaFromLumaRow(px, py, pb, o + (y * stride) + x0, Math.Min(width - x0, 64), kx, kb);
+                    }
+                }
             }
         }
 
         for (int c = 0; c < 3; c++)
         {
-            PlaceLfAndTransform(s.Planes[c], o, stride, _lf[c], PlaneBlocksX(c), bx, by, t);
+            if ((flat & (1 << c)) != 0)
+            {
+                Fill8x8(s.Planes[c], o, stride, _lf[c][(by * PlaneBlocksX(c)) + bx]);
+            }
+            else
+            {
+                PlaceLfAndTransform(s.Planes[c], o, stride, _lf[c], PlaneBlocksX(c), bx, by, t);
+            }
+        }
+    }
+
+    private static void Fill8x8(float[] plane, int o, int stride, float value)
+    {
+        for (int y = 0; y < 8; y++)
+        {
+            if (Vector256.IsHardwareAccelerated)
+            {
+                Vector256.Create(value).CopyTo(plane, o + (y * stride));
+            }
+            else
+            {
+                plane.AsSpan(o + (y * stride), 8).Fill(value);
+            }
+        }
+    }
+
+    /// <summary><see cref="DequantizeRow"/> over a varblock of coefficients <paramref name="from"/> a row into pixels <paramref name="stride"/> a row.</summary>
+    private static void DequantizeBlock(ReadOnlySpan<int> coeffs, int from, ReadOnlySpan<float> matrix, Span<float> output, int stride, int width, int height, float bias, float numerator, float mul)
+    {
+        if (!JxlColor.Fused256)
+        {
+            for (int y = 0; y < height; y++)
+            {
+                DequantizeRow(coeffs.Slice(y * from, width), matrix.Slice(y * width, width), output.Slice(y * stride, width), bias, numerator, mul);
+            }
+
+            return;
+        }
+
+        // Varblock widths are multiples of 8. The spans' lengths are checked once, here.
+        if (coeffs.Length < ((height - 1) * from) + width || matrix.Length < width * height || output.Length < ((height - 1) * stride) + width)
+        {
+            throw new ArgumentException("A varblock lies outside its planes.");
+        }
+
+        ref int c = ref MemoryMarshal.GetReference(coeffs);
+        ref float m = ref MemoryMarshal.GetReference(matrix);
+        ref float to = ref MemoryMarshal.GetReference(output);
+        Vector256<float> vBias = Vector256.Create(bias);
+        Vector256<float> vNumerator = Vector256.Create(numerator);
+        Vector256<float> vMul = Vector256.Create(mul);
+        Vector256<float> two = Vector256.Create(2f);
+        for (int y = 0; y < height; y++)
+        {
+            nuint ci = (nuint)(y * from);
+            nuint mi = (nuint)(y * width);
+            nuint oi = (nuint)(y * stride);
+            for (nuint x = 0; x < (nuint)width; x += 8)
+            {
+                // At q = 0 the reciprocal is infinite and the large form NaN, in a lane not chosen.
+                Vector256<float> q = Vector256.ConvertToSingle(Vector256.LoadUnsafe(ref c, ci + x));
+                Vector256<float> small = Vector256.LessThanOrEqual(Vector256.Abs(q), Vector256<float>.One);
+                Vector256<float> r = System.Runtime.Intrinsics.X86.Avx.Reciprocal(q);
+                r *= System.Runtime.Intrinsics.X86.Fma.MultiplyAddNegated(q, r, two);
+                q = Vector256.ConditionalSelect(small, q * vBias, System.Runtime.Intrinsics.X86.Fma.MultiplyAddNegated(vNumerator, r, q));
+                (q * Vector256.LoadUnsafe(ref m, mi + x) * vMul).StoreUnsafe(ref to, oi + x);
+            }
         }
     }
 
