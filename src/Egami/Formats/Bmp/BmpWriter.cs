@@ -14,7 +14,7 @@ namespace Egami.Formats.Bmp;
 /// a BITMAPV4HEADER and bit-field masks, or a 1, 2, 4 or 8-bit palette, the 4 and 8-bit ones optionally run-length encoded. An ICC profile switches to a BITMAPV5HEADER with the profile after the pixels. Only the first frame
 /// is written.
 /// </summary>
-internal sealed class BmpWriter : IFormatWriter, IRowFormatWriter
+internal sealed class BmpWriter : IFormatWriter, IRowFormatWriter, Quantization.IIndexedFormatWriter
 {
     internal static readonly BmpWriter Instance = new();
 
@@ -24,10 +24,50 @@ internal sealed class BmpWriter : IFormatWriter, IRowFormatWriter
         RowEncoding.Save(this, raster, output, options);
     }
 
+    public void WriteIndexed(Quantization.IndexedImage image, Stream output, WriterOptions options)
+    {
+        Quantization.IndexedImage.Write(this, image, output, options);
+    }
+
+    /// <summary>
+    /// Returns the pixel format an indexed image is written in: the options' indexed format, or the smallest of 1, 4 and 8 bits (BMP
+    /// readers do not all take 2) that holds the highest index and every palette entry.
+    /// </summary>
+    private static BmpPixelFormat IndexedFormat(BmpWriterOptions bmp, Quantization.IndexedImage image)
+    {
+        int needed = image.SmallestDepth(skipTwo: true);
+        int needsAtLeast = image.SmallestDepth();
+        BmpPixelFormat format = bmp.PixelFormat switch
+        {
+            BmpPixelFormat.Auto => needed switch { 1 => BmpPixelFormat.Indexed1, 4 => BmpPixelFormat.Indexed4, _ => BmpPixelFormat.Indexed8 },
+            BmpPixelFormat.Indexed1 or BmpPixelFormat.Indexed2 or BmpPixelFormat.Indexed4 or BmpPixelFormat.Indexed8 => bmp.PixelFormat,
+            _ => throw new NotSupportedException($"BMP: palette indices are written as an indexed image, not PixelFormat {bmp.PixelFormat}. Leave PixelFormat on Auto or choose Indexed1, Indexed2, Indexed4 or Indexed8, or save ToRaster()."),
+        };
+        int depth = format switch { BmpPixelFormat.Indexed1 => 1, BmpPixelFormat.Indexed2 => 2, BmpPixelFormat.Indexed4 => 4, _ => 8 };
+        if (depth < needsAtLeast)
+        {
+            throw new ArgumentException($"BMP: {format} cannot hold the image's highest index {image.HighestIndex()} and {image.Palette.Count} palette colors; it needs {needsAtLeast} bits.", nameof(bmp));
+        }
+
+        if (bmp.RunLength && depth is not (4 or 8))
+        {
+            throw new ArgumentException($"BMP run-length encoding needs PixelFormat Indexed4 or Indexed8, not {format}.", nameof(bmp));
+        }
+
+        return format;
+    }
+
     public RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         BmpWriterOptions bmp = start.Options as BmpWriterOptions ?? new BmpWriterOptions { StripMetadata = start.Options.StripMetadata };
+        if (start.Indexed is { } image)
+        {
+            BmpPixelFormat indexed = IndexedFormat(bmp, image);
+            Quantization.IndexedImage.ReportAlphaDropped(start.Context, "BMP", image);
+            return new Encoder<TPixel>(output, start, bmp, indexed);
+        }
+
         if (bmp.RunLength && bmp.PixelFormat is not (BmpPixelFormat.Indexed4 or BmpPixelFormat.Indexed8))
         {
             throw new ArgumentException($"BMP run-length encoding needs PixelFormat Indexed4 or Indexed8, not {bmp.PixelFormat}.", nameof(start));
@@ -64,15 +104,16 @@ internal sealed class BmpWriter : IFormatWriter, IRowFormatWriter
         private readonly BottomUpRows? _rows;
         private readonly BuiltPalette? _palette;
         private readonly byte[]? _indices;
+        private readonly bool _indexedRows;
         private readonly ArrayBufferWriter<byte>? _runs;
         private int _y;
 
-        internal Encoder(Stream output, EncodeStart<TPixel> start, BmpWriterOptions bmp)
+        internal Encoder(Stream output, EncodeStart<TPixel> start, BmpWriterOptions bmp, BmpPixelFormat? indexed = null)
         {
             _output = output;
             SaveLosses.Report(start, "BMP", SaveKeeps.Alpha | SaveKeeps.Icc | SaveKeeps.Resolution);
             Raster<TPixel>? raster = start.Whole;
-            BmpPixelFormat layout = _layout = bmp.PixelFormat != BmpPixelFormat.Auto ? bmp.PixelFormat : !TPixel.Layout.HasAlpha || IsOpaque(raster!) ? BmpPixelFormat.Bgr24 : BmpPixelFormat.Bgra32;
+            BmpPixelFormat layout = _layout = indexed ?? (bmp.PixelFormat != BmpPixelFormat.Auto ? bmp.PixelFormat : !TPixel.Layout.HasAlpha || IsOpaque(raster!) ? BmpPixelFormat.Bgr24 : BmpPixelFormat.Bgra32);
             bool masked = layout is BmpPixelFormat.Bgra32 or BmpPixelFormat.Bgr565 or BmpPixelFormat.Bgra5551;
             _bits = layout switch
             {
@@ -95,12 +136,20 @@ internal sealed class BmpWriter : IFormatWriter, IRowFormatWriter
 
             if (_bits <= 8)
             {
-                (_palette, _indices) = MapToPalette(raster!, bmp.Palette, 1 << _bits);
+                if (start.Indexed is { } image)
+                {
+                    _indexedRows = true;
+                    _palette = image.ToBuiltPalette();
+                }
+                else
+                {
+                    (_palette, _indices) = MapToPalette(raster!, bmp.Palette, 1 << _bits);
+                }
             }
 
             if (bmp.RunLength)
             {
-                _runs = BmpRunLength.Encode(_indices.AsSpan(0, width * height), width, height, _bits);
+                _runs = BmpRunLength.Encode(start.Indexed is { } whole ? whole.Indices : _indices.AsSpan(0, width * height), width, height, _bits);
                 imageSize = _runs.WrittenCount;
             }
 
@@ -268,7 +317,7 @@ internal sealed class BmpWriter : IFormatWriter, IRowFormatWriter
                 default:
                     // Only Save maps to a palette, so the row's place in the image is known.
                     row.Clear();
-                    ReadOnlySpan<byte> indices = _indices.AsSpan(_y * width, width);
+                    ReadOnlySpan<byte> indices = _indexedRows ? MemoryMarshal.AsBytes(source) : _indices.AsSpan(_y * width, width);
                     int perByte = 8 / _bits;
                     for (int x = 0; x < width; x++)
                     {

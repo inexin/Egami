@@ -15,7 +15,7 @@ namespace Egami.Formats.Tiff;
 /// default. Each page's data comes first and its IFD after it; the header's first-IFD offset and each page's link are patched once
 /// known, so a stream that cannot seek is written into memory first.
 /// </summary>
-internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageWriter
+internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageWriter, Quantization.IIndexedFormatWriter
 {
     internal static readonly TiffWriter Instance = new();
 
@@ -25,9 +25,27 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
         RowEncoding.Save(this, raster, output, options);
     }
 
+    public void WriteIndexed(Quantization.IndexedImage image, Stream output, WriterOptions options)
+    {
+        Quantization.IndexedImage.Write(this, image, output, options);
+    }
+
     public RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        if (start.Indexed is { } indexed)
+        {
+            if (start.Options is TiffWriterOptions { CloudOptimized: true })
+            {
+                throw new NotSupportedException("TIFF: a Cloud Optimized GeoTIFF is written from colors, not palette indices; save ToRaster().");
+            }
+
+            TiffPlan plan = TiffPlan.ForIndexed(start.Metadata, start.Options, indexed);
+            Quantization.IndexedImage.ReportAlphaDropped(start.Context, "TIFF", indexed);
+            TiffOutput indexedFile = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor(start.Options, start.Width, start.Height, TPixel.Layout, 1));
+            return new TiffPageEncoder<TPixel>(indexedFile, start, pageIndex: 0, pageCount: 1, ownsFile: true, plan);
+        }
+
         if (start.Options is TiffWriterOptions { CloudOptimized: true })
         {
             return new TiffCogEncoder<TPixel>(output, start);
@@ -553,6 +571,45 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             Palette = palette,
             Quality = tiff.Quality,
             Lossless = lossless,
+        };
+    }
+
+    /// <summary>
+    /// Chooses how an indexed image is stored: a palette page of the smallest depth that holds the highest index and every entry,
+    /// with a lossless compression (the TIFF source's, or Deflate).
+    /// </summary>
+    public static TiffPlan ForIndexed(RasterMetadata metadata, WriterOptions options, Quantization.IndexedImage image)
+    {
+        TiffWriterOptions tiff = options as TiffWriterOptions ?? TiffWriterOptions.Default;
+        TiffDetails? source = metadata.FormatDetails as TiffDetails;
+        int compression = tiff.Compression is TiffCompression chosen ? (int)chosen : SourceCompression(source, tiff);
+        if (compression is TiffCodes.AdobeDeflate)
+        {
+            compression = TiffCodes.Deflate;
+        }
+
+        if (compression is TiffCodes.Jpeg or TiffCodes.Webp or TiffCodes.JpegXl or TiffCodes.CcittGroup3 or TiffCodes.CcittGroup4)
+        {
+            if (tiff.Compression is not null)
+            {
+                throw new ArgumentException($"TIFF: palette indices are stored with a lossless compression that takes any index, not {TiffCodes.Name(compression)}. Use None, LZW, Deflate, Zstd, LZMA or PackBits, or save ToRaster().", nameof(options));
+            }
+
+            compression = TiffCodes.Deflate;
+        }
+
+        if (compression is not (TiffCodes.None or TiffCodes.Lzw or TiffCodes.Deflate or TiffCodes.Zstd or TiffCodes.Lzma or TiffCodes.PackBits))
+        {
+            throw new ArgumentException($"TIFF: {TiffCodes.Name(compression)} compression is read only; it cannot be written.", nameof(options));
+        }
+
+        int bits = image.SmallestDepth();
+        Rgb8[] palette = [.. image.Palette.Colors.Select(c => new Rgb8(c.R, c.G, c.B))];
+        int tile = tiff.TileSize ?? (source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
+        return new TiffPlan(TiffStore.Palette, 3, 1, bits, 1, -1, compression, 1, tile, false)
+        {
+            Palette = palette,
+            Quality = tiff.Quality,
         };
     }
 

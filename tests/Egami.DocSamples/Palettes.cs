@@ -1,4 +1,5 @@
 using Egami.Analysis;
+using Egami.Formats.Bmp;
 using Egami.Formats.Gif;
 using Egami.Formats.Png;
 using Egami.Pixels;
@@ -130,6 +131,34 @@ public class Palettes
         using Raster<Rgba8> loaded = Raster.Load<Rgba8>("logo.png");
         Assert.Equal(loaded.Frames[0].Row(0)[0], topLeft);
         Assert.Equal(loaded.Frames[0].Row(0)[0], colors.Frames[0].Row(0)[0]);
+    }
+
+    [Fact]
+    public void CreateIndexed()
+    {
+        using SampleFiles files = new();
+
+        #region create-indexed
+        // Indices and a palette you made yourself: written as given, at the smallest depth that holds them.
+        Palette palette = Palette.FromColors([new Rgba8(255, 255, 255, 255), new Rgba8(200, 30, 30, 255), new Rgba8(30, 30, 200, 255)]);
+        byte[] indices = new byte[64 * 64];
+        for (int i = 0; i < indices.Length; i++)
+        {
+            indices[i] = (byte)((i / 64 / 16) % 3);
+        }
+
+        using IndexedImage image = IndexedImage.Create(64, 64, palette, indices);
+        image.Save("stripes.png");                        // 2-bit palette PNG
+        image.Save("stripes.gif");                        // one frame, one global table
+        image.Save("stripes.bmp", new BmpWriterOptions { PixelFormat = BmpPixelFormat.Indexed4 });
+        #endregion
+
+        using IndexedImage back = IndexedImage.Load("stripes.png");
+        Assert.Equal(2, back.BitsPerIndex);
+        Assert.True(back.Indices.SequenceEqual(indices));
+        using IndexedImage bmp = IndexedImage.Load("stripes.bmp");
+        Assert.Equal(4, bmp.BitsPerIndex);
+        Assert.True(bmp.Indices.SequenceEqual(indices));
     }
 
     [Fact]

@@ -20,10 +20,10 @@ internal static class RowEncoding
         encoder.Complete();
     }
 
-    public static EncodeStart<TPixel> Whole<TPixel>(Raster<TPixel> raster, WriterOptions options)
+    public static EncodeStart<TPixel> Whole<TPixel>(Raster<TPixel> raster, WriterOptions options, Quantization.IndexedImage? indexed = null)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        return new EncodeStart<TPixel>(raster.Width, raster.Height, raster.Metadata, options, raster.Context, raster, seekable: false);
+        return new EncodeStart<TPixel>(raster.Width, raster.Height, raster.Metadata, options, raster.Context, raster, seekable: false, indexed);
     }
 }
 

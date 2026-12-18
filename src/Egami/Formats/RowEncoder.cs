@@ -39,8 +39,9 @@ public interface IRowFormatWriter
 public sealed class EncodeStart<TPixel>
     where TPixel : unmanaged, IPixelType<TPixel>
 {
-    internal EncodeStart(int width, int height, RasterMetadata metadata, WriterOptions options, EgamiContext context, Raster<TPixel>? whole, bool seekable)
+    internal EncodeStart(int width, int height, RasterMetadata metadata, WriterOptions options, EgamiContext context, Raster<TPixel>? whole, bool seekable, Quantization.IndexedImage? indexed = null)
     {
+        Indexed = indexed;
         Width = width;
         Height = height;
         Metadata = metadata;
@@ -73,6 +74,12 @@ public sealed class EncodeStart<TPixel>
 
     /// <summary>Gets whether the output can seek back: when streaming, bottom-up rows can then land in place and counts be patched at the end.</summary>
     public bool Seekable { get; }
+
+    /// <summary>
+    /// Gets the indexed image whose indices <see cref="Whole"/> holds as 8-bit gray, when a save writes palette indices as they are
+    /// instead of mapping colors to a palette; otherwise <see langword="null"/>.
+    /// </summary>
+    internal Quantization.IndexedImage? Indexed { get; }
 
     /// <summary>Gets whether this is a streamed encode, without the whole image.</summary>
     public bool Streaming => Whole is null;
