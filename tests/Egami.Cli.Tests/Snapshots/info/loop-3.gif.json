@@ -18,6 +18,8 @@
         "channelType": "unorm8",
         "alpha": "straight"
       },
+      "bitsPerIndex": 2,
+      "paletteColors": 4,
       "hasMetadata": false,
       "estimatedBytes": 86016,
       "streams": true,
