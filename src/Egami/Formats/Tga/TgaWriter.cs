@@ -15,7 +15,7 @@ namespace Egami.Formats.Tga;
 /// with an extension area whose alpha type says straight alpha or none, holding the Author and Comment text entries. Only the
 /// first frame is written.
 /// </summary>
-internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter
+internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter, Quantization.IIndexedFormatWriter
 {
     internal static readonly TgaWriter Instance = new();
 
@@ -25,10 +25,20 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter
         RowEncoding.Save(this, raster, output, options);
     }
 
+    public void WriteIndexed(Quantization.IndexedImage image, Stream output, WriterOptions options)
+    {
+        Quantization.IndexedImage.Write(this, image, output, options);
+    }
+
     public RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         TgaWriterOptions tga = start.Options as TgaWriterOptions ?? new TgaWriterOptions { StripMetadata = start.Options.StripMetadata };
+        if (start.Indexed is not null && tga.PixelFormat is not (TgaPixelFormat.Auto or TgaPixelFormat.Indexed8))
+        {
+            throw new NotSupportedException($"TGA: palette indices are written as a color-mapped image, not PixelFormat {tga.PixelFormat}. Leave PixelFormat on Auto or set it to Indexed8, or save ToRaster().");
+        }
+
         if (start.Width > ushort.MaxValue || start.Height > ushort.MaxValue)
         {
             throw new ArgumentException($"TGA holds at most 65535×65535 pixels; the image is {start.Width}×{start.Height}.");
@@ -63,6 +73,7 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter
         private readonly bool _alpha;
         private readonly BuiltPalette? _palette;
         private readonly byte[]? _indices;
+        private readonly bool _indexed;
         private readonly byte[] _row;
         private readonly uint[] _keys;
         private readonly BottomUpRows? _rows;
@@ -77,7 +88,7 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter
             int width = _width = start.Width;
             int height = start.Height;
             PixelLayoutInfo layout = TPixel.Layout;
-            TgaPixelFormat bits = tga.PixelFormat;
+            TgaPixelFormat bits = start.Indexed is null ? tga.PixelFormat : TgaPixelFormat.Indexed8;
             if (bits == TgaPixelFormat.Auto)
             {
                 bool opaque = !layout.HasAlpha || IsOpaque(start.Whole!);
@@ -88,7 +99,16 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter
             int mapEntry = 0;
             if (bits == TgaPixelFormat.Indexed8)
             {
-                (_palette, _indices) = MapToPalette(start.Whole!, tga.Palette);
+                if (start.Indexed is { } image)
+                {
+                    _indexed = true;
+                    _palette = image.ToBuiltPalette();
+                }
+                else
+                {
+                    (_palette, _indices) = MapToPalette(start.Whole!, tga.Palette);
+                }
+
                 mapEntry = _palette.Colors.Any(c => c.A != 255) ? 32 : 24;
             }
 
@@ -158,8 +178,16 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter
                     PixelConvert.Convert<TPixel, Gray8>(source, MemoryMarshal.Cast<byte, Gray8>(pixels));
                     break;
                 case TgaPixelFormat.Indexed8:
-                    // Only Save maps to a palette, so the row's place in the image is known.
-                    _indices.AsSpan(_y * width, width).CopyTo(pixels);
+                    // Only Save maps to a palette, so the row's place in the image is known; an indexed image's rows are its indices.
+                    if (_indexed)
+                    {
+                        MemoryMarshal.AsBytes(source).CopyTo(pixels);
+                    }
+                    else
+                    {
+                        _indices.AsSpan(_y * width, width).CopyTo(pixels);
+                    }
+
                     break;
                 case TgaPixelFormat.Bgr24:
                     PixelConvert.Convert<TPixel, Bgr8>(source, MemoryMarshal.Cast<byte, Bgr8>(pixels));

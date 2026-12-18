@@ -207,4 +207,63 @@ public class CodecTests
 
         return b;
     }
+
+    /// <summary>
+    /// An indexed file loads with the indices it stores, also where its palette repeats a color (a lookup by color would give
+    /// the first of the equal entries) and where entries are unused.
+    /// </summary>
+    [Theory]
+    [InlineData("png")]
+    [InlineData("gif")]
+    [InlineData("bmp")]
+    [InlineData("tif")]
+    public void IndexedFilesKeepTheirIndices(string extension)
+    {
+        Egami.Pixels.Rgba8[] colors = [new(200, 10, 10, 255), new(10, 200, 10, 255), new(200, 10, 10, 255), new(10, 10, 200, 255), new(10, 200, 10, 255), new(0, 0, 0, 255)];
+        byte[] indices = new byte[7 * 5];
+        for (int i = 0; i < indices.Length; i++)
+        {
+            indices[i] = (byte)(((i * 3) + (i / 7)) % 6);
+        }
+
+        using Egami.Quantization.IndexedImage source = Egami.Quantization.IndexedImage.Create(7, 5, Egami.Quantization.Palette.FromColors(colors), indices);
+        using MemoryStream file = new();
+        source.Save(file, extension == "png" ? Egami.Formats.Png.PngFormat.Info : extension == "gif" ? Egami.Formats.Gif.GifFormat.Info
+            : extension == "bmp" ? Egami.Formats.Bmp.BmpFormat.Info : Egami.Formats.Tiff.TiffFormat.Info);
+        file.Position = 0;
+        using Bitmap bitmap = (Bitmap)Image.FromStream(file);
+        Assert.True((bitmap.PixelFormat & PixelFormat.Indexed) != 0);
+        int bits = bitmap.PixelFormat == PixelFormat.Format1bppIndexed ? 1 : bitmap.PixelFormat == PixelFormat.Format4bppIndexed ? 4 : 8;
+        BitmapData data = bitmap.LockBits(new Rectangle(0, 0, 7, 5), ImageLockMode.ReadOnly, bitmap.PixelFormat);
+        try
+        {
+            byte[] row = new byte[Math.Abs(data.Stride)];
+            for (int y = 0; y < 5; y++)
+            {
+                System.Runtime.InteropServices.Marshal.Copy(data.Scan0 + (y * data.Stride), row, 0, row.Length);
+                for (int x = 0; x < 7; x++)
+                {
+                    int index = bits == 8 ? row[x] : bits == 4 ? (row[x >> 1] >> ((1 - (x & 1)) * 4)) & 0xF : (row[x >> 3] >> (7 - (x & 7))) & 1;
+                    Assert.Equal(indices[(y * 7) + x], index);
+                }
+            }
+        }
+        finally
+        {
+            bitmap.UnlockBits(data);
+        }
+    }
+
+    /// <summary>A two-color palette TIFF loads as 1 bit a pixel, as GDI+ loads it, and keeps its indices.</summary>
+    [Fact]
+    public void TwoColorPaletteTiffIsOneBitIndexed()
+    {
+        using Egami.Quantization.IndexedImage source = Egami.Quantization.IndexedImage.Create(
+            9, 3, Egami.Quantization.Palette.FromColors([new Egami.Pixels.Rgba8(10, 20, 30, 255), new Egami.Pixels.Rgba8(10, 20, 30, 255)]), [.. Enumerable.Range(0, 27).Select(i => (byte)((i / 2) % 2))]);
+        using MemoryStream file = new();
+        source.Save(file, Egami.Formats.Tiff.TiffFormat.Info);
+        file.Position = 0;
+        using Bitmap bitmap = (Bitmap)Image.FromStream(file);
+        Assert.Equal(PixelFormat.Format1bppIndexed, bitmap.PixelFormat);
+    }
 }

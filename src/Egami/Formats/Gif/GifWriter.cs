@@ -52,7 +52,7 @@ public sealed class GifWriterOptions : WriterOptions
 /// pixels inside it become the transparent index, and a frame whose successor must make pixels transparent again is disposed of
 /// by clearing. Bounds, disposal and blend read from a file are never reused, since edits make them wrong.
 /// </summary>
-internal sealed class GifWriter : IFormatWriter, IRowFormatWriter
+internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.IIndexedFormatWriter
 {
     internal static readonly GifWriter Instance = new();
 
@@ -60,6 +60,11 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         RowEncoding.Save(this, raster, output, options);
+    }
+
+    public void WriteIndexed(Quantization.IndexedImage image, Stream output, WriterOptions options)
+    {
+        Quantization.IndexedImage.Write(this, image, output, options);
     }
 
     public RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
@@ -87,6 +92,7 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         private readonly Raster<TPixel>? _raster;
+        private readonly Quantization.IndexedImage? _indexed;
         private readonly Stream _output;
         private readonly GifWriterOptions _options;
         private readonly ReadOnlyMemory<byte> _profile;
@@ -122,6 +128,7 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter
         internal Encoding(Stream output, EncodeStart<TPixel> start, GifWriterOptions options)
         {
             _raster = start.Whole;
+            _indexed = start.Indexed;
             _output = output;
             _options = options;
             _metadata = start.Metadata;
@@ -168,6 +175,12 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter
 
         public override IEnumerable<int> WriteWhole(Raster<TPixel> raster)
         {
+            if (_indexed is not null)
+            {
+                WriteIndexedImage(_indexed);
+                yield break;
+            }
+
             int frames = raster.FrameCount;
             Begin(animated: frames > 1);
             _current = Next(0);
@@ -241,9 +254,40 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter
             base.Dispose(disposing);
         }
 
+        /// <summary>
+        /// Writes an indexed image as one frame: its palette as the global color table, its indices as they are. The transparent index
+        /// is the palette's, or else its first entry with alpha 0; any other alpha is dropped, as GIF has one transparent index.
+        /// </summary>
+        private void WriteIndexedImage(Quantization.IndexedImage image)
+        {
+            Begin(animated: false);
+            Rect all = new(0, 0, _width, _height);
+            byte[] indices = ArrayPool<byte>.Shared.Rent(_pixels);
+            image.Indices.CopyTo(indices);
+            using Frame frame = new(0, _global!, indices, TimeSpan.Zero, all, ownsPalette: false);
+            WriteFrame(_output, frame, all, FrameDisposal.None, null);
+        }
+
         /// <summary>Chooses the palettes and writes everything before the first frame.</summary>
         private void Begin(bool animated)
         {
+            if (_indexed is { } image)
+            {
+                BuiltPalette own = image.ToBuiltPalette();
+                int clear = own.TransparentIndex >= 0 ? own.TransparentIndex : Array.FindIndex(own.Colors, c => c.A == 0);
+                Quantization.IndexedImage.ReportAlphaDropped(_context, "GIF", image, clear);
+                _global = own with { TransparentIndex = clear };
+                _animated = false;
+                WriteHeader(_metadata.FormatDetails as GifDetails);
+                if (!_options.StripMetadata)
+                {
+                    WriteMetadata(_metadata.FormatDetails as GifDetails);
+                }
+
+                _buffer.Flush();
+                return;
+            }
+
             _animated = animated;
             _optimize = animated && _options.OptimizeFrames;
             PaletteOptions palette = _options.Palette;

@@ -6497,3 +6497,6 @@ Egami.Formats.Tiff.TiffDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels
 Egami.Formats.Tiff.TiffDetails.Palette.set -> void
 Egami.Formats.Ico.IcoDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
 Egami.Formats.Ico.IcoDetails.Palette.set -> void
+Egami.Quantization.IndexedImage.Save(System.IO.Stream! stream, Egami.Formats.FormatInfo! format, Egami.Formats.WriterOptions? options = null) -> void
+Egami.Quantization.IndexedImage.Save(string! path, Egami.Formats.WriterOptions? options = null) -> void
+static Egami.Quantization.IndexedImage.Create(int width, int height, Egami.Quantization.Palette! palette, System.ReadOnlySpan<byte> indices, Egami.EgamiContext? context = null) -> Egami.Quantization.IndexedImage!

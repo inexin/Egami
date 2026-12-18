@@ -115,7 +115,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
         if (_plan.Store is TiffStore.Bilevel or TiffStore.Palette)
         {
             _rgb = new Rgb8[_padded!.Length];
-            _lookup = _plan.Store == TiffStore.Palette ? TiffReduce.Lookup(_plan.Palette) : null;
+            _lookup = _plan.Store == TiffStore.Palette && start.Indexed is null ? TiffReduce.Lookup(_plan.Palette) : null;
         }
 
         int down = (_height + _unitRows - 1) / _unitRows;
@@ -232,7 +232,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
     {
         if (_plan.Store is TiffStore.Bilevel or TiffStore.Palette)
         {
-            TiffReduce.Pack(row, target, _plan, _lookup, _rgb);
+            TiffReduce.Pack(row, target, _plan, _lookup, _rgb, _start.Indexed is not null);
             return;
         }
 

@@ -93,7 +93,7 @@ internal static partial class Codecs
 
                 if (rgba.FrameCount == 1)
                 {
-                    frames.Add(GifFrame(rgba, 0));
+                    frames.Add(GifFrame(rgba, 0, data));
                 }
                 else
                 {
@@ -107,9 +107,9 @@ internal static partial class Codecs
             }
             else if (name == "TIFF")
             {
-                foreach (Raster page in all)
+                for (int pageIndex = 0; pageIndex < all.Count; pageIndex++)
                 {
-                    (Frame frame, bool isGray) = TiffFrame(page);
+                    (Frame frame, bool isGray) = TiffFrame(all[pageIndex], data, pageIndex);
                     frames.Add(frame);
                     gray |= isGray && frames.Count == 1;
                 }
@@ -118,7 +118,7 @@ internal static partial class Codecs
             {
                 (Frame frame, bool isGray) = name switch
                 {
-                    "PNG" => PngFrame(first),
+                    "PNG" => PngFrame(first, data),
                     "JPEG" => JpegFrame(first),
                     "BMP" => BmpFrame(first, data),
                     "ICO" or "CUR" => (IconFrame(first), false),
@@ -460,7 +460,7 @@ internal static partial class Codecs
         }
     }
 
-    private static (Frame Frame, bool Gray) PngFrame(Raster raster)
+    private static (Frame Frame, bool Gray) PngFrame(Raster raster, byte[] data)
     {
         PngDetails? png = raster.Metadata.FormatDetails as PngDetails;
         int depth = png?.BitDepth ?? 8;
@@ -477,11 +477,11 @@ internal static partial class Codecs
                         entries[i] = ((uint)c.A << 24) | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
                     }
 
-                    return (Indexed(raster, format, entries, 0), false);
+                    return (Indexed(data, null, raster, format, entries, 0), false);
                 }
 
             case PngColorType.Gray when depth == 1 && png.Transparency.IsEmpty:
-                return (Indexed(raster, PixelFormat.Format1bppIndexed, [0xFF000000, 0xFFFFFFFF], (int)PaletteFlags.GrayScale), false);
+                return (Gray(raster, PixelFormat.Format1bppIndexed, [0xFF000000, 0xFFFFFFFF]), false);
             case PngColorType.Rgb when depth == 8 && png.Transparency.IsEmpty:
                 return (FromRgba(raster, PixelFormat.Format24bppRgb), false);
             default:
@@ -537,7 +537,7 @@ internal static partial class Codecs
     {
         if (raster.Metadata.FormatDetails is JpegDetails { ColorSpace: JpegColorSpace.Gray })
         {
-            return (Indexed(raster, PixelFormat.Format8bppIndexed, GrayRamp(256), (int)PaletteFlags.GrayScale), true);
+            return (Gray(raster, PixelFormat.Format8bppIndexed, GrayRamp(256)), true);
         }
 
         return (FromRgba(raster, PixelFormat.Format24bppRgb), false);
@@ -556,7 +556,7 @@ internal static partial class Codecs
         {
             PixelFormat format = bits == 1 ? PixelFormat.Format1bppIndexed : bits == 4 ? PixelFormat.Format4bppIndexed : PixelFormat.Format8bppIndexed;
             uint[] entries = [.. bmp.Palette.ToArray().Select(c => 0xFF000000 | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B)];
-            return (Indexed(raster, format, entries, 0), false);
+            return (Indexed(data, null, raster, format, entries, 0), false);
         }
 
         // GDI+ keeps alpha only from a 32-bit file whose bit fields name an alpha mask; plain 32-bit files load as 32bppRgb.
@@ -601,7 +601,7 @@ internal static partial class Codecs
         return frame;
     }
 
-    private static (Frame Frame, bool Gray) TiffFrame(Raster raster)
+    private static (Frame Frame, bool Gray) TiffFrame(Raster raster, byte[] data, int page)
     {
         TiffDetails? tiff = raster.Metadata.FormatDetails as TiffDetails;
         int bits = tiff?.BitsPerSample ?? 8;
@@ -611,16 +611,16 @@ internal static partial class Codecs
         {
             if (bits == 1 && !alpha)
             {
-                return (Indexed(raster, PixelFormat.Format1bppIndexed, [0xFF000000, 0xFFFFFFFF], (int)PaletteFlags.GrayScale), false);
+                return (Gray(raster, PixelFormat.Format1bppIndexed, [0xFF000000, 0xFFFFFFFF]), false);
             }
 
-            return bits <= 8 && !alpha ? (Indexed(raster, PixelFormat.Format8bppIndexed, GrayRamp(256), (int)PaletteFlags.GrayScale), true) : (FromRgba(raster, PixelFormat.Format32bppArgb), true);
+            return bits <= 8 && !alpha ? (Gray(raster, PixelFormat.Format8bppIndexed, GrayRamp(256)), true) : (FromRgba(raster, PixelFormat.Format32bppArgb), true);
         }
 
         if (photometric == TiffPhotometric.Palette)
         {
-            PixelFormat format = bits <= 4 ? PixelFormat.Format4bppIndexed : PixelFormat.Format8bppIndexed;
-            return (Indexed(raster, format, null, 0, 1 << bits), false);
+            PixelFormat format = bits == 1 ? PixelFormat.Format1bppIndexed : bits <= 4 ? PixelFormat.Format4bppIndexed : PixelFormat.Format8bppIndexed;
+            return (Indexed(data, new TiffReaderOptions { Page = page }, raster, format, null, 0, 1 << bits), false);
         }
 
         if (bits == 16)
@@ -633,7 +633,7 @@ internal static partial class Codecs
     }
 
     /// <summary>A single GIF frame as 8-bit indexed with its color table, the transparent index transparent.</summary>
-    private static Frame GifFrame(Raster<Rgba8> raster, int frame)
+    private static Frame GifFrame(Raster<Rgba8> raster, int frame, byte[] data)
     {
         GifDetails? gif = raster.Metadata.FormatDetails as GifDetails;
         GifFrameDetails? local = raster.Frames[frame].Metadata.FormatDetails as GifFrameDetails;
@@ -649,59 +649,73 @@ internal static partial class Codecs
             entries[i] = (local?.TransparentIndex == i ? 0u : 0xFF000000) | ((uint)table[i].R << 16) | ((uint)table[i].G << 8) | table[i].B;
         }
 
-        return Indexed(raster, PixelFormat.Format8bppIndexed, entries, local?.TransparentIndex is null ? 0 : (int)PaletteFlags.HasAlpha);
+        return Indexed(data, null, raster, PixelFormat.Format8bppIndexed, entries, local?.TransparentIndex is null ? 0 : (int)PaletteFlags.HasAlpha);
     }
 
     private static uint[] GrayRamp(int count) => [.. Enumerable.Range(0, count).Select(i => 0xFF000000 | (uint)(i * 0x010101))];
 
     /// <summary>
-    /// An indexed frame whose indices are found by looking each decoded color up in the palette (the first entry with that color);
-    /// with no palette given, the image's own colors become one, in the order they appear, padded to <paramref name="size"/>.
+    /// An indexed frame holding the indices the file stores, with the palette given (the file's entries, as GDI+ lists them); with
+    /// none given, the file's own palette padded to <paramref name="size"/> entries. An image that is not stored as indices
+    /// (or one the file's decoder cannot give them for) becomes 32-bit ARGB.
     /// </summary>
-    private static Frame Indexed(Raster raster, PixelFormat format, uint[]? palette, int flags, int size = 0)
+    private static Frame Indexed(byte[] data, ReaderOptions? options, Raster raster, PixelFormat format, uint[]? palette, int flags, int size = 0)
     {
-        using Raster<Rgba8> rgba = raster.As<Rgba8>();
-        List<uint> entries = palette is null ? [] : [.. palette];
-        Dictionary<uint, int> lookup = [];
-        for (int i = entries.Count - 1; i >= 0; i--)
+        IndexedImage image;
+        try
         {
-            lookup[entries[i]] = i;
+            image = IndexedImage.Load(data, options: options);
+        }
+        catch (Exception e) when (e is NotSupportedException or EgamiException)
+        {
+            return FromRgba(raster, PixelFormat.Format32bppArgb);
         }
 
+        using (image)
+        {
+            List<uint> entries = palette is null
+                ? [.. image.Palette.Colors.ToArray().Select(c => 0xFF000000 | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B)]
+                : [.. palette];
+            while (entries.Count < size)
+            {
+                entries.Add(0xFF000000);
+            }
+
+            Frame frame = new(image.Width, image.Height, format);
+            for (int y = 0; y < image.Height; y++)
+            {
+                ReadOnlySpan<byte> row = image.Row(y);
+                Span<byte> target = frame.Row(y);
+                for (int x = 0; x < row.Length; x++)
+                {
+                    GdiPixels.SetIndex(format, target, x, row[x]);
+                }
+            }
+
+            frame.Palette = [.. entries];
+            frame.PaletteFlags = flags;
+            return frame;
+        }
+    }
+
+    /// <summary>A gray image as an indexed frame over a gray ramp: a gray value is its own index (1-bit gray is 0 or 1).</summary>
+    private static Frame Gray(Raster raster, PixelFormat format, uint[] ramp)
+    {
+        using Raster<Rgba8> rgba = raster.As<Rgba8>();
         Frame frame = new(rgba.Width, rgba.Height, format);
+        bool oneBit = GdiPixels.Bits(format) == 1;
         for (int y = 0; y < rgba.Height; y++)
         {
             Span<Rgba8> row = rgba.Row(y);
             Span<byte> target = frame.Row(y);
             for (int x = 0; x < row.Length; x++)
             {
-                Rgba8 c = row[x];
-                uint argb = ((uint)c.A << 24) | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B;
-                if (!lookup.TryGetValue(argb, out int index))
-                {
-                    if (palette is null && entries.Count < (1 << GdiPixels.Bits(format)))
-                    {
-                        index = entries.Count;
-                        entries.Add(argb);
-                        lookup[argb] = index;
-                    }
-                    else
-                    {
-                        index = GdiPalettes.Nearest(CollectionsMarshal.AsSpan(entries), argb);
-                    }
-                }
-
-                GdiPixels.SetIndex(format, target, x, index);
+                GdiPixels.SetIndex(format, target, x, oneBit ? row[x].R >> 7 : row[x].R);
             }
         }
 
-        while (entries.Count < size)
-        {
-            entries.Add(0xFF000000);
-        }
-
-        frame.Palette = [.. entries];
-        frame.PaletteFlags = flags;
+        frame.Palette = ramp;
+        frame.PaletteFlags = (int)PaletteFlags.GrayScale;
         return frame;
     }
 
