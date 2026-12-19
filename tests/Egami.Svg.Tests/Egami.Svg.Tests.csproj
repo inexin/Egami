@@ -23,5 +23,6 @@
   <ItemGroup>
     <Compile Include="..\Egami.Fuzz\SvgFuzzTarget.cs" Link="SvgFuzzTarget.cs" />
     <EmbeddedResource Include="..\Egami.Fuzz\NotoSansArabic-subset.ttf" LogicalName="NotoSansArabic-subset.ttf" />
+    <None Include="..\images\c2pa\signed.svg" Link="images\c2pa\signed.svg" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

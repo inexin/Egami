@@ -41,3 +41,6 @@ tests/video/corpus/subtitles/** -text
 tests/images/deflate/** binary
 # CGM metafiles keep their exact bytes, binary and clear text.
 *.cgm binary
+# C2PA test files are signed: hashes cover their exact bytes.
+tests/images/c2pa/** binary
+tests/images/fuzz/c2pa-seeds/** binary

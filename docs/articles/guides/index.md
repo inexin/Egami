@@ -22,6 +22,7 @@ What every user meets: pixel types, metadata, and how Egami uses memory and hand
 - [Memory and threading](memory-and-threading.md): pooled memory, streaming decode and parallel work.
 - [Metadata](metadata.md): EXIF, IPTC and XMP, kept, edited or stripped.
 - [Editing metadata without re-encoding](metadata-editing.md): read and change a file's metadata; its pixels are copied as they are.
+- [Content Credentials](content-credentials.md): read the C2PA manifest store of a file.
 - [Performance](../performance.md): what keeps loading, editing and saving fast.
 - [Pixel types](pixel-types.md): how pixels are stored, and which type to pick.
 - [Security](security.md): the limits that make untrusted files safe to load.
