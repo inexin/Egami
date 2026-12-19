@@ -115,7 +115,7 @@ internal sealed class ContentCredentialsLocator
     {
         List<(int Marker, ushort Instance, uint Sequence, ulong BoxLength, int Header, long Data, int Length)> parts = [];
         List<ushort> stores = [];
-        Span<byte> head = stackalloc byte[40];
+        Span<byte> head = stackalloc byte[48];
         Span<byte> two = stackalloc byte[2];
         long position = 2;
         for (int marker = 0; position < _length; marker++)
@@ -156,7 +156,7 @@ internal sealed class ContentCredentialsLocator
 
             if (code == 0xEB && length >= 18)
             {
-                Span<byte> segment = head[..ReadSome(position + 4, head[..Math.Min(40, length - 2)])];
+                Span<byte> segment = head[..ReadSome(position + 4, head[..Math.Min(48, length - 2)])];
                 if (segment.Length >= 16 && BinaryPrimitives.ReadUInt16BigEndian(segment) == Jp)
                 {
                     ushort instance = BinaryPrimitives.ReadUInt16BigEndian(segment[2..]);
