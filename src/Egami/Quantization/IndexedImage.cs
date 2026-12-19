@@ -45,6 +45,9 @@ public sealed partial class IndexedImage : IDisposable
         Palette = palette;
     }
 
+    /// <summary>Gets the context the image was loaded or made with, for a plugin's indexed writer.</summary>
+    internal EgamiContext Context => _context;
+
     /// <summary>Gets the width in pixels.</summary>
     public int Width { get; }
 

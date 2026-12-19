@@ -532,7 +532,7 @@ public abstract partial class Canvas : IDisposable
                 case PointMode.Points:
                     foreach (Vector2 p in points)
                     {
-                        DrawWithEffect(new PathBuilder().MoveTo(p).LineTo(p).ToPath(), stroke.Cap == LineCap.Butt ? stroke with { Cap = LineCap.Square } : stroke, paint);
+                        DrawWithEffect(new PathBuilder().MoveTo(p).LineTo(p).ToPath(), Dots(stroke), paint);
                     }
 
                     break;
@@ -760,9 +760,10 @@ public abstract partial class Canvas : IDisposable
         switch (mode)
         {
             case PointMode.Points:
+                Stroke dot = Dots(stroke);
                 foreach (Vector2 p in points)
                 {
-                    OnDrawPath(new PathBuilder().MoveTo(p).LineTo(p).ToPath(), stroke.Cap == LineCap.Butt ? stroke with { Cap = LineCap.Square } : stroke, paint);
+                    OnDrawPath(new PathBuilder().MoveTo(p).LineTo(p).ToPath(), dot, paint);
                 }
 
                 break;
@@ -852,6 +853,13 @@ public abstract partial class Canvas : IDisposable
         {
             _state = _state with { ClipBounds = localBounds.IsEmpty ? RectF.Empty : _state.ClipBounds.Intersect(MapRect(localBounds, _state.Matrix)) };
         }
+    }
+
+    /// <summary>The pen that draws a point as a dot: a butt cap gives a square, and a dot has the pen's own width.</summary>
+    private static Stroke Dots(Stroke stroke)
+    {
+        Stroke dot = stroke.Widths is null ? stroke : stroke with { Widths = null };
+        return dot.Cap == LineCap.Butt ? dot with { Cap = LineCap.Square } : dot;
     }
 
     /// <summary>Strokes the path a stroke's effect makes, with the effect taken off the stroke: backends see the result only.</summary>

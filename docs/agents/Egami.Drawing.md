@@ -32,6 +32,7 @@ and no `Configuration`.
   `Stroke` methods, `DrawImage`, `DrawText`; `Save` and `Restore` around `Translate`, `Rotate`, `Scale` and clips.
 - `Path`: immutable; build one with a `PathBuilder` (`MoveTo`, `LineTo`, `CubicTo`, `Close`, then `ToPath()`), or take
   `Path.RegularPolygon`, `Path.Star` and similar. `Union`, `Intersect`, `Difference` and `Xor` combine paths.
+- `Stroke`: width, caps, joins, dashes; `Stroke.Widths` takes a `WidthProfile` for tapered and brush-like lines.
 - Paints: a color converts to a `SolidPaint`; gradients, image and noise paints carry a `BlendMode` and an `Opacity`.
 - `ops.Draw(canvas => ...)`: drawing as one step of an `Apply` or `Derive` chain, also per frame of an animation.
 
@@ -108,6 +109,28 @@ canvas.FillPath(frame, Rgba8.Black);
 
 bool hit = heart.Contains(new Vector2(150, 100));   // hit testing on the curves themselves
 RectF box = heart.TightBounds;                       // curves measured at their extremes
+```
+
+A stroke whose width changes along the path:
+
+```csharp
+// A profile's widths are multiples of Stroke.Width, at positions along each contour from 0 to 1.
+Stroke brush = new(12)
+{
+    Cap = LineCap.Round,
+    Widths = WidthProfile.Create(new(0, 0.2f), new(0.4f, 1), new(1, 0)),
+};
+Path wave = new PathBuilder().MoveTo(20, 140).CubicTo(80, 20, 180, 220, 280, 60).ToPath();
+canvas.StrokePath(wave, brush, Rgba8.Black);
+
+// Straight changes between the stops instead of the smooth curve; a closed contour wants equal ends.
+Stroke ring = new(10)
+{
+    Widths = WidthProfile.Create(new(0, 0.3f), new(0.5f, 1), new(1, 0.3f)) with { Interpolation = WidthInterpolation.Linear },
+};
+canvas.StrokeCircle(new Vector2(150, 100), 70, ring, new Rgba8(30, 90, 200, 255));
+
+Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 ```
 
 Paints, blend modes and opacity:

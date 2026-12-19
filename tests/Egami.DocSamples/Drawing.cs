@@ -128,6 +128,36 @@ public class Drawing
     }
 
     [Fact]
+    public void VariableWidth()
+    {
+        using Raster<Rgba8> raster = Raster.Create(300, 200, Rgba8.White);
+        using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
+
+        #region variableWidth
+        // A profile's widths are multiples of Stroke.Width, at positions along each contour from 0 to 1.
+        Stroke brush = new(12)
+        {
+            Cap = LineCap.Round,
+            Widths = WidthProfile.Create(new(0, 0.2f), new(0.4f, 1), new(1, 0)),
+        };
+        Path wave = new PathBuilder().MoveTo(20, 140).CubicTo(80, 20, 180, 220, 280, 60).ToPath();
+        canvas.StrokePath(wave, brush, Rgba8.Black);
+
+        // Straight changes between the stops instead of the smooth curve; a closed contour wants equal ends.
+        Stroke ring = new(10)
+        {
+            Widths = WidthProfile.Create(new(0, 0.3f), new(0.5f, 1), new(1, 0.3f)) with { Interpolation = WidthInterpolation.Linear },
+        };
+        canvas.StrokeCircle(new Vector2(150, 100), 70, ring, new Rgba8(30, 90, 200, 255));
+
+        Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
+        #endregion
+
+        Assert.NotEqual(Rgba8.White, raster.GetPixel(20, 140));
+        Assert.True(outline.Contains(new Vector2(20, 140)));
+    }
+
+    [Fact]
     public void Paints()
     {
         using Raster<RgbaF32> raster = Raster.Create<RgbaF32>(200, 100);
