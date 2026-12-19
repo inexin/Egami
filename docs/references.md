@@ -132,6 +132,10 @@ For the Deflate encoder, IETF RFC 1951 (DEFLATE), RFC 1950 (zlib) and RFC 1952 (
 1.27 ported as the encoder and its library as the oracle (`tools/make-deflate-references.py`), and fdeflate's run-length
 parser. The test checker of the streams (`tests/Egami.Tests/Compression/DeflateStreamChecker.cs`) is written from the RFCs.
 
+For C2PA Content Credentials, the C2PA Technical Specification 2.5 (CC BY 4.0; 1.4 for `c2pa.training-mining`) and IETF RFC 8949
+(CBOR) are the references. [c2pa-rs](https://github.com/contentauth/c2pa-rs) (MIT or Apache 2.0) is a behaviour reference; its
+c2patool 0.27.23 also runs as a black box, to sign test files and as the oracle of egami-compare's gates.
+
 For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, for the content checksum) are the references,
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in
 Docker to make the corpus (`tools/make-zstd-references.py`).
