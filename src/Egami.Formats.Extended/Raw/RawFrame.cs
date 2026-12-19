@@ -240,6 +240,12 @@ internal sealed class RawFrame
 
     public byte[]? Opcodes3 { get; set; }
 
+    /// <summary>Gets or sets what <see cref="Opcodes3"/> corrects when Egami built it from the camera's lens data.</summary>
+    public string? InCameraLens { get; set; }
+
+    /// <summary>Gets or sets why the camera's lens data is not applied, when it is there but unusable.</summary>
+    public string? InCameraLensSkipped { get; set; }
+
     public double[]? NoiseProfile { get; set; }
 
     public int Orientation { get; set; } = 1;

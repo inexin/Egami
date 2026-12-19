@@ -83,7 +83,7 @@ internal static class DngSources
     {
         Rect active = frame.Active;
         if ((active.X == 0 && active.Y == 0 && active.Width == pixels.Width && active.Height == pixels.Height)
-            || frame.Opcodes1 is not null || frame.Opcodes2 is not null || frame.Opcodes3 is not null || pixels.IsFloat)
+            || frame.Opcodes1 is not null || frame.Opcodes2 is not null || (frame.Opcodes3 is not null && frame.InCameraLens is null) || pixels.IsFloat)
         {
             return pixels;
         }
