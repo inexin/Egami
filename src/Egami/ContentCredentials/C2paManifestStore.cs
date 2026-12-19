@@ -23,11 +23,35 @@ public enum C2paStoreLocation
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentials.cs" region="assertions"/>
 /// </example>
-public sealed record C2paStatus(string Code, string? Uri, string Explanation);
+public sealed record C2paStatus(string Code, string? Uri, string Explanation)
+{
+    /// <summary>Gets whether the code is one of the specification's success, informational or failure codes (appendix D).</summary>
+    public C2paStatusKind Kind => Code switch
+    {
+        "claimSignature.insideValidity" or "claimSignature.validated" or "ingredient.claimSignature.validated"
+            or "ingredient.manifest.validated" or "signingCredential.ocsp.notRevoked" or "signingCredential.trusted"
+            or "timeStamp.trusted" or "timeStamp.validated" or "assertion.accessible"
+            or "assertion.alternativeContentRepresentation.match" or "assertion.bmffHash.match" or "assertion.boxesHash.match"
+            or "assertion.collectionHash.match" or "assertion.dataHash.match" or "assertion.hashedURI.match"
+            or "assertion.linkedResourceIntegrity.match" or "assertion.multiAssetHash.match"
+            or "assertion.segmentHash.match" => C2paStatusKind.Success,
+        "algorithm.deprecated" or "assertion.action.ingredientLocationMismatch"
+            or "assertion.bmffHash.additionalExclusionsPresent" or "assertion.boxesHash.additionalExclusionsPresent"
+            or "assertion.dataHash.additionalExclusionsPresent" or "assertion.linkedResourceIntegrity.formatMismatch"
+            or "assertion.linkedResourceIntegrity.hashMismatch" or "assertion.linkedResourceIntegrity.inaccessible"
+            or "assertion.linkedResourceIntegrity.sizeMismatch" or "assertion.linkedResourceIntegrity.skipped"
+            or "assertion.redacted" or "ingredient.unknownProvenance" or "signingCredential.ocsp.inaccessible"
+            or "signingCredential.ocsp.skipped" or "signingCredential.ocsp.unknown" or "timeOfSigning.insideValidity"
+            or "timeOfSigning.outsideValidity" or "timeStamp.credentialInvalid" or "timeStamp.malformed"
+            or "timeStamp.mismatch" or "timeStamp.outsideValidity" or "timeStamp.untrusted" => C2paStatusKind.Informational,
+        _ => C2paStatusKind.Failure,
+    };
+}
 
 /// <summary>
 /// A C2PA manifest store (Content Credentials, C2PA specification 2.5): the manifests a file carries about how it was made and
 /// changed. Reading does not check signatures, hashes or trust: the store says what the file claims, not that it is true.
+/// <see cref="VerifySignatures"/> checks who signed it.
 /// </summary>
 /// <remarks>
 /// Read one from a file with <see cref="Raster.ReadContentCredentials(string, EgamiContext?)"/>, or parse the store's own
@@ -77,6 +101,69 @@ public sealed class C2paManifestStore
     /// <exception cref="CorruptDataException">The data is built to exhaust resources, such as by nesting too deeply.</exception>
     public static C2paManifestStore Parse(ReadOnlyMemory<byte> data, EgamiContext? context = null) =>
         ContentCredentialsParser.Parse(data, (context ?? EgamiContext.Default).Limits, C2paStoreLocation.Embedded);
+
+    /// <summary>
+    /// Checks every manifest's claim signature: the signature itself, the signing certificate against the certificate
+    /// profile and the trust anchors, its time stamp and its revocation. Hashes of assertions and of the file are not
+    /// checked.
+    /// </summary>
+    /// <param name="options">What to trust, or <see langword="null"/> for nothing: every signer is then untrusted.</param>
+    /// <returns>One result for each manifest, in the order of <see cref="Manifests"/>.</returns>
+    /// <remarks>Nothing is fetched unless <see cref="ContentCredentialsOptions.Http"/> is set.</remarks>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentials.cs" region="verify"/>
+    /// </example>
+    public IReadOnlyList<C2paSignatureVerification> VerifySignatures(ContentCredentialsOptions? options = null)
+    {
+        options ??= new ContentCredentialsOptions();
+        Dictionary<string, OcspResponse?> answers = new(StringComparer.Ordinal);
+        SignatureValidator validator = new(this, options, answers);
+        List<C2paSignatureVerification> results = validator.Validate();
+        if (validator.Wanted.Count == 0)
+        {
+            return results;
+        }
+
+        foreach (OcspQuery query in validator.Wanted)
+        {
+            answers[SignatureValidator.Key(query)] = OcspClient.Send(options.Http!, query);
+        }
+
+        return new SignatureValidator(this, options, answers).Validate();
+    }
+
+    /// <summary>
+    /// Checks every manifest's claim signature, fetching revocation responses without blocking. See
+    /// <see cref="VerifySignatures"/>.
+    /// </summary>
+    /// <param name="options">What to trust, or <see langword="null"/> for nothing.</param>
+    /// <param name="cancellationToken">Cancels the queries.</param>
+    /// <returns>One result for each manifest.</returns>
+    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentials.cs" region="verify"/>
+    /// </example>
+    public async Task<IReadOnlyList<C2paSignatureVerification>> VerifySignaturesAsync(
+        ContentCredentialsOptions? options = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        options ??= new ContentCredentialsOptions();
+        Dictionary<string, OcspResponse?> answers = new(StringComparer.Ordinal);
+        SignatureValidator validator = new(this, options, answers);
+        List<C2paSignatureVerification> results = validator.Validate();
+        if (validator.Wanted.Count == 0)
+        {
+            return results;
+        }
+
+        foreach (OcspQuery query in validator.Wanted)
+        {
+            answers[SignatureValidator.Key(query)] =
+                await OcspClient.SendAsync(options.Http!, query, cancellationToken).ConfigureAwait(false);
+        }
+
+        return new SignatureValidator(this, options, answers).Validate();
+    }
 
     /// <summary>Gets the manifest with a label, or <see langword="null"/> when there is none, or more than one (the reference is then ambiguous).</summary>
     /// <param name="label">The label, such as <c>urn:c2pa:...</c>.</param>

@@ -1,4 +1,5 @@
 #nullable enable
+const Egami.ContentCredentials.ContentCredentialsOptions.ClaimSigningPurpose = "1.3.6.1.4.1.62558.2.1" -> string!
 Egami.ContentCredentials.C2paAction
 Egami.ContentCredentials.C2paAction.Action.get -> string?
 Egami.ContentCredentials.C2paAction.Action.init -> void
@@ -145,6 +146,8 @@ Egami.ContentCredentials.C2paManifestStore.Manifests.get -> System.Collections.G
 Egami.ContentCredentials.C2paManifestStore.RemoteUri.get -> string?
 Egami.ContentCredentials.C2paManifestStore.Resolve(Egami.ContentCredentials.C2paManifest! from, string! uri) -> object?
 Egami.ContentCredentials.C2paManifestStore.Status.get -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paStatus!>!
+Egami.ContentCredentials.C2paManifestStore.VerifySignatures(Egami.ContentCredentials.ContentCredentialsOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paSignatureVerification!>!
+Egami.ContentCredentials.C2paManifestStore.VerifySignaturesAsync(Egami.ContentCredentials.ContentCredentialsOptions? options = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paSignatureVerification!>!>!
 Egami.ContentCredentials.C2paMetadataAssertion
 Egami.ContentCredentials.C2paMetadataAssertion.TryGetProperty(string! name, out System.Text.Json.JsonElement value) -> bool
 Egami.ContentCredentials.C2paRange
@@ -183,6 +186,20 @@ Egami.ContentCredentials.C2paShape.Vertices.get -> System.Collections.Generic.IR
 Egami.ContentCredentials.C2paShape.Vertices.init -> void
 Egami.ContentCredentials.C2paShape.Width.get -> double?
 Egami.ContentCredentials.C2paShape.Width.init -> void
+Egami.ContentCredentials.C2paSignatureVerification
+Egami.ContentCredentials.C2paSignatureVerification.Algorithm.get -> string?
+Egami.ContentCredentials.C2paSignatureVerification.Certificates.get -> System.Collections.Generic.IReadOnlyList<System.ReadOnlyMemory<byte>>!
+Egami.ContentCredentials.C2paSignatureVerification.ClaimedSigningTime.get -> System.DateTimeOffset?
+Egami.ContentCredentials.C2paSignatureVerification.HasNoFailure.get -> bool
+Egami.ContentCredentials.C2paSignatureVerification.IsSignatureValid.get -> bool
+Egami.ContentCredentials.C2paSignatureVerification.IsSignerTrusted.get -> bool
+Egami.ContentCredentials.C2paSignatureVerification.Manifest.get -> Egami.ContentCredentials.C2paManifest!
+Egami.ContentCredentials.C2paSignatureVerification.SignerIssuer.get -> string?
+Egami.ContentCredentials.C2paSignatureVerification.SignerSerialNumber.get -> string?
+Egami.ContentCredentials.C2paSignatureVerification.SignerSubject.get -> string?
+Egami.ContentCredentials.C2paSignatureVerification.Status.get -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paStatus!>!
+Egami.ContentCredentials.C2paSignatureVerification.TimeStamp.get -> System.DateTimeOffset?
+Egami.ContentCredentials.C2paSignatureVerification.TimeStampAuthority.get -> string?
 Egami.ContentCredentials.C2paSoftBindingAssertion
 Egami.ContentCredentials.C2paSoftBindingAssertion.Algorithm.get -> string?
 Egami.ContentCredentials.C2paSoftBindingAssertion.Blocks.get -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paSoftBindingBlock!>!
@@ -204,8 +221,13 @@ Egami.ContentCredentials.C2paStatus.Deconstruct(out string! Code, out string? Ur
 Egami.ContentCredentials.C2paStatus.Equals(Egami.ContentCredentials.C2paStatus? other) -> bool
 Egami.ContentCredentials.C2paStatus.Explanation.get -> string!
 Egami.ContentCredentials.C2paStatus.Explanation.init -> void
+Egami.ContentCredentials.C2paStatus.Kind.get -> Egami.ContentCredentials.C2paStatusKind
 Egami.ContentCredentials.C2paStatus.Uri.get -> string?
 Egami.ContentCredentials.C2paStatus.Uri.init -> void
+Egami.ContentCredentials.C2paStatusKind
+Egami.ContentCredentials.C2paStatusKind.Failure = 2 -> Egami.ContentCredentials.C2paStatusKind
+Egami.ContentCredentials.C2paStatusKind.Informational = 1 -> Egami.ContentCredentials.C2paStatusKind
+Egami.ContentCredentials.C2paStatusKind.Success = 0 -> Egami.ContentCredentials.C2paStatusKind
 Egami.ContentCredentials.C2paStoreLocation
 Egami.ContentCredentials.C2paStoreLocation.Embedded = 0 -> Egami.ContentCredentials.C2paStoreLocation
 Egami.ContentCredentials.C2paStoreLocation.Remote = 2 -> Egami.ContentCredentials.C2paStoreLocation
@@ -225,6 +247,23 @@ Egami.ContentCredentials.C2paTrainingMiningEntry.Name.get -> string!
 Egami.ContentCredentials.C2paTrainingMiningEntry.Name.init -> void
 Egami.ContentCredentials.C2paTrainingMiningEntry.Use.get -> string?
 Egami.ContentCredentials.C2paTrainingMiningEntry.Use.init -> void
+Egami.ContentCredentials.C2paTrustAnchor
+Egami.ContentCredentials.C2paTrustAnchor.C2paTrustAnchor(System.ReadOnlyMemory<byte> certificate) -> void
+Egami.ContentCredentials.C2paTrustAnchor.Certificate.get -> System.ReadOnlyMemory<byte>
+Egami.ContentCredentials.C2paTrustAnchor.NotAfter.get -> System.DateTimeOffset?
+Egami.ContentCredentials.C2paTrustAnchor.NotAfter.init -> void
+Egami.ContentCredentials.C2paTrustAnchor.NotBefore.get -> System.DateTimeOffset?
+Egami.ContentCredentials.C2paTrustAnchor.NotBefore.init -> void
+Egami.ContentCredentials.ContentCredentialsOptions
+Egami.ContentCredentials.ContentCredentialsOptions.ContentCredentialsOptions() -> void
+Egami.ContentCredentials.ContentCredentialsOptions.Http.get -> System.Net.Http.HttpClient?
+Egami.ContentCredentials.ContentCredentialsOptions.Http.set -> void
+Egami.ContentCredentials.ContentCredentialsOptions.PrivateCredentials.get -> System.Collections.Generic.IList<System.ReadOnlyMemory<byte>>!
+Egami.ContentCredentials.ContentCredentialsOptions.PurposeTrustAnchors.get -> System.Collections.Generic.IDictionary<string!, System.Collections.Generic.IList<Egami.ContentCredentials.C2paTrustAnchor!>!>!
+Egami.ContentCredentials.ContentCredentialsOptions.Time.get -> System.DateTimeOffset?
+Egami.ContentCredentials.ContentCredentialsOptions.Time.set -> void
+Egami.ContentCredentials.ContentCredentialsOptions.TimeStampTrustAnchors.get -> System.Collections.Generic.IList<Egami.ContentCredentials.C2paTrustAnchor!>!
+Egami.ContentCredentials.ContentCredentialsOptions.TrustAnchors.get -> System.Collections.Generic.IList<Egami.ContentCredentials.C2paTrustAnchor!>!
 override Egami.ContentCredentials.C2paAssetType.Equals(object? obj) -> bool
 override Egami.ContentCredentials.C2paAssetType.GetHashCode() -> int
 override Egami.ContentCredentials.C2paAssetType.ToString() -> string!
@@ -251,6 +290,7 @@ static Egami.ContentCredentials.C2paStatus.operator !=(Egami.ContentCredentials.
 static Egami.ContentCredentials.C2paStatus.operator ==(Egami.ContentCredentials.C2paStatus? left, Egami.ContentCredentials.C2paStatus? right) -> bool
 static Egami.ContentCredentials.C2paTrainingMiningEntry.operator !=(Egami.ContentCredentials.C2paTrainingMiningEntry? left, Egami.ContentCredentials.C2paTrainingMiningEntry? right) -> bool
 static Egami.ContentCredentials.C2paTrainingMiningEntry.operator ==(Egami.ContentCredentials.C2paTrainingMiningEntry? left, Egami.ContentCredentials.C2paTrainingMiningEntry? right) -> bool
+static Egami.ContentCredentials.C2paTrustAnchor.ReadPem(string! pem) -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paTrustAnchor!>!
 static Egami.Raster.ReadContentCredentials(string! path, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paManifestStore?
 static Egami.Raster.ReadContentCredentials(System.IO.Stream! stream, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paManifestStore?
 static Egami.Raster.ReadContentCredentials(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paManifestStore?

@@ -131,7 +131,7 @@ internal static class Cbor
         return true;
     }
 
-    private static bool ReadHead(ReadOnlySpan<byte> data, ref int position, out int major, out int info, out ulong argument)
+    internal static bool ReadHead(ReadOnlySpan<byte> data, ref int position, out int major, out int info, out ulong argument)
     {
         argument = 0;
         if (position >= data.Length)
