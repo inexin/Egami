@@ -2021,7 +2021,7 @@ governing permissions and limitations under the License.
 
 ## craft-raw (craft-libs)
 
-`src/Egami.Formats.Extended/Raw/RawInCameraLens.cs` holds code translated from craft-raw (`crates/raw` of
+`src/Egami.Formats.Extended/Raw/SonyArw6.cs`, `SonyLlvc.cs` and `RawInCameraLens.cs` hold code translated from craft-raw (`crates/raw` of
 <https://github.com/storytold/craft-libs>, commit 2c189086), which came there from LightCraft
 (<https://github.com/storytold/lightcraft>). craft-libs is licensed MIT OR Apache-2.0; Egami takes it under the MIT
 license:
