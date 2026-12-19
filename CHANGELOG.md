@@ -3,6 +3,11 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Unreleased
+
+- Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
+  12-bit Compressed mode is refused.
+
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 
 The release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and
