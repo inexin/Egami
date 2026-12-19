@@ -19,6 +19,9 @@ internal static partial class Stroker
     /// <summary>How many points back an inner corner looks for the crossing that ends its loop.</summary>
     private const int MaxTrim = 32;
 
+    /// <summary>A side piece this steep is the edge of the bigger disc at its end: a width step, or as good as one.</summary>
+    private const float StepSlope = 0.999f;
+
     private static void VariableContour(List<Vector2> points, List<bool> smooth, bool closed, Stroke stroke, float half, float tolerance, VariableBuffers buffers, PathBuilder builder)
     {
         if (points.Count == 0)
@@ -140,6 +143,7 @@ internal static partial class Stroker
         int stop = StartStop(stops);
         (float A, float B, float C, float D) piece = profile.Piece(stop);
         double position = 0, run = 0;
+        float epsilon = Epsilon * half * profile.MaxWidth;
         samples.Add(new(points[0], half * Value(piece, Parameter(stops, stop, 0)), smooth[0]));
         for (int i = 1; i < points.Count; i++)
         {
@@ -153,15 +157,31 @@ internal static partial class Stroker
             {
                 double at = stops[stop + 1].Position;
                 Cut(samples, piece, stops, stop, position, at, line, half, tolerance);
-                samples.Add(new(At(line, at), half * Value(piece, Parameter(stops, stop, at)), true));
+                AddSample(samples, new(At(line, at), half * Value(piece, Parameter(stops, stop, at)), true), epsilon);
                 position = at;
                 piece = profile.Piece(++stop);
             }
 
             Cut(samples, piece, stops, stop, position, end, line, half, tolerance);
-            samples.Add(new(points[i], half * Value(piece, Parameter(stops, stop, end)), smooth[i]));
+            AddSample(samples, new(points[i], half * Value(piece, Parameter(stops, stop, end)), smooth[i]), epsilon);
             position = end;
         }
+    }
+
+    /// <summary>
+    /// Adds a sample. Those at one point (a stop on a vertex, a step) are smooth only when all are: a corner of the path stays one,
+    /// whichever of them is kept.
+    /// </summary>
+    private static void AddSample(List<WidthSample> samples, WidthSample sample, float epsilon)
+    {
+        for (int i = samples.Count - 1; i >= 0 && Vector2.DistanceSquared(samples[i].Point, sample.Point) <= epsilon * epsilon; i--)
+        {
+            bool smooth = samples[i].Smooth && sample.Smooth;
+            samples[i] = samples[i] with { Smooth = smooth };
+            sample = sample with { Smooth = smooth };
+        }
+
+        samples.Add(sample);
     }
 
     /// <summary>The last stop at the contour's start, or −1 when the first one comes later.</summary>
@@ -384,6 +404,37 @@ internal static partial class Stroker
 
         side.Add(a);
         LineJoin join = at.Smooth || (straight && dot > 0) ? LineJoin.Round : stroke.Join;
+
+        // At a width step the tilted side is the big disc's own edge, not a line to join: round that part, and give the pen's
+        // join to the path's turn alone.
+        float tiltOut = 0;
+        bool stepIn = before.Slope > StepSlope, stepOut = after.Slope < -StepSlope;
+        if (join != LineJoin.Round && (stepIn || stepOut))
+        {
+            if (!(turn < 0))
+            {
+                join = LineJoin.Round;
+            }
+            else
+            {
+                if (stepIn)
+                {
+                    ArcSweep(side, point, u0, -before.Angle, radius, tolerance);
+                    u0 = before.Normal;
+                }
+
+                if (stepOut)
+                {
+                    tiltOut = after.Angle;
+                    u1 = after.Normal;
+                    b = point + (radius * u1);
+                }
+
+                sweep = turn + (stepOut ? 0 : after.Angle) - (stepIn ? 0 : before.Angle);
+                cosine = Vector2.Dot(u0, u1);
+            }
+        }
+
         switch (join)
         {
             case LineJoin.Round:
@@ -404,6 +455,11 @@ internal static partial class Stroker
             default:
                 side.Add(b);
                 break;
+        }
+
+        if (tiltOut != 0)
+        {
+            ArcSweep(side, point, u1, tiltOut, radius, tolerance);
         }
     }
 

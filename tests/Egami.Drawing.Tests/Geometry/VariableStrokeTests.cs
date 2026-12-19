@@ -92,6 +92,38 @@ public class VariableStrokeTests
         Assert.DoesNotContain(points, p => p.X < 39 && p.Y > 2.001f);
     }
 
+    [Theory]
+    [InlineData(LineJoin.Miter)]
+    [InlineData(LineJoin.Bevel)]
+    [InlineData(LineJoin.Round)]
+    public void AStopOnACornerLeavesItTheStrokesJoin(LineJoin join)
+    {
+        Path corner = new PathBuilder().MoveTo(0, 0).LineTo(100, 0).LineTo(100, 100).ToPath();
+        WidthProfile profile = WidthProfile.Create(new(0, 1), new(0.5f, 2), new(1, 1)) with { Interpolation = WidthInterpolation.Linear };
+        Path outline = new Stroke(10) { Join = join, Widths = profile }.ToPath(corner);
+
+        // The radius at the corner is 10: the bevel passes 7 from it, the round join 10, the miter 14.
+        Assert.Equal(join != LineJoin.Bevel, outline.Contains(new Vector2(106, -6)));
+        Assert.Equal(join == LineJoin.Miter, outline.Contains(new Vector2(109, -9)));
+    }
+
+    [Theory]
+    [InlineData(LineJoin.Miter, 1, 3)]
+    [InlineData(LineJoin.Miter, 3, 1)]
+    [InlineData(LineJoin.Bevel, 1, 3)]
+    [InlineData(LineJoin.Bevel, 3, 1)]
+    public void AStepOnACornerTakesTheJoinAtTheWiderWidth(LineJoin join, float before, float after)
+    {
+        Path corner = new PathBuilder().MoveTo(0, 0).LineTo(100, 0).LineTo(100, 100).ToPath();
+        WidthProfile profile = WidthProfile.Create(new(0, before), new(0.5f, before), new(0.5f, after), new(1, after));
+        Path outline = new Stroke(10) { Join = join, Widths = profile }.ToPath(corner);
+
+        // The join has the radius 15 of the wider side; that side's disc rounds its own quarter.
+        Assert.Equal(join == LineJoin.Miter, outline.Contains(new Vector2(113, -13)));
+        Assert.True(outline.Contains(new Vector2(104, -4)));
+        Assert.True(outline.Contains(before > after ? new Vector2(110, 9) : new Vector2(91, -10)));
+    }
+
     [Fact]
     public void AClosedContourStepsAtItsStartWhenItsEndsDiffer()
     {
