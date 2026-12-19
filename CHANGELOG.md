@@ -5,6 +5,9 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
+- Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
+  else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
+  `--frame` and `--play` for animations. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
   12-bit Compressed mode is refused.
 - Egami.Formats.Extended: reads and writes Sixel (`.six`, `.sixel`), DEC's terminal graphics: `SixelFormat`,

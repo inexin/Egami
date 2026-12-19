@@ -25,12 +25,18 @@ internal enum Verbosity
 /// <param name="Error">Standard error.</param>
 internal sealed record CliConsole(Func<Stream> In, Func<Stream> Out, TextWriter Text, TextWriter Error)
 {
+    /// <summary>Gets the terminal standard output goes to, or <see langword="null"/> when there is none (a file, a pipe, a server).</summary>
+    public ITerminal? Terminal { get; init; }
+
     /// <summary>Gets the process's own standard streams.</summary>
     public static CliConsole System { get; } = new(
         Console.OpenStandardInput,
         Console.OpenStandardOutput,
         Console.Out,
-        TextWriter.Synchronized(Console.Error));
+        TextWriter.Synchronized(Console.Error))
+    {
+        Terminal = SystemTerminal.Create(),
+    };
 }
 
 /// <summary>

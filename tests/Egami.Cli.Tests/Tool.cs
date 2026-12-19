@@ -26,6 +26,9 @@ internal sealed class Tool : IDisposable
     /// <summary>Gets the environment variables the tool sees.</summary>
     public Dictionary<string, string> Environment { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>Gets or sets the terminal the tool draws in; <see langword="null"/> (the default) when output goes to a pipe.</summary>
+    public ITerminal? Terminal { get; set; }
+
     /// <summary>The repository's test images folder.</summary>
     public static string Images { get; } = FindImages();
 
@@ -51,7 +54,7 @@ internal sealed class Tool : IDisposable
         MemoryStream output = new();
         StringWriter text = new() { NewLine = "\n" };
         StringWriter error = new() { NewLine = "\n" };
-        CliConsole console = new(() => new MemoryStream(stdin ?? []), () => new KeepOpen(output), text, TextWriter.Synchronized(error));
+        CliConsole console = new(() => new MemoryStream(stdin ?? []), () => new KeepOpen(output), text, TextWriter.Synchronized(error)) { Terminal = Terminal };
         int code = Cli.Run(args, console, Folder, name => Environment.TryGetValue(name, out string? value) ? value : null);
         return new ToolRun(code, text.ToString(), output.ToArray(), error.ToString());
     }
