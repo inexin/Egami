@@ -411,7 +411,8 @@ public sealed record RawReaderOptions : ReaderOptions
 
     /// <summary>
     /// Gets whether the lens corrections the file carries are applied: distortion, vignetting and lateral chromatic aberration
-    /// from DNG opcodes, and the distortion and vignetting a Panasonic or Fujifilm camera records in its raw files. Defaults to
+    /// from DNG opcodes, and the distortion (and Fujifilm's vignetting) that Panasonic, Fujifilm, Sony and Nikon Z cameras record in their raw
+    /// files. Defaults to
     /// <see langword="true"/>.
     /// </summary>
     public bool LensCorrections { get; init; } = true;

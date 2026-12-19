@@ -8,7 +8,8 @@ changes that break code come only in a new major version.
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
   12-bit Compressed mode is refused.
 - Egami.Formats.Extended: a develop and a DNG conversion apply the lens corrections a camera records in the raw file:
-  Panasonic's distortion, and Fujifilm's distortion and vignetting on checked bodies. `RawReaderOptions.LensCorrections` turns
+  Panasonic's distortion, Fujifilm's distortion and vignetting, and Sony's and Nikon Z's distortion, the last three on checked
+  bodies. `RawReaderOptions.LensCorrections` turns
   them off. They take the place of a matching lens profile, so those files develop differently than before.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)

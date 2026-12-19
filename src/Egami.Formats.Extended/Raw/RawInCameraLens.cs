@@ -5,7 +5,8 @@ namespace Egami.Formats.Extended.Raw;
 /// <summary>
 /// The lens corrections a camera records in every raw file, expressed as the DNG opcodes a develop and a DNG writer already
 /// handle: Fujifilm's distortion (tag 0xF00B) and vignetting (0xF010) tables of the raw IFD, and Panasonic's distortion words
-/// (tag 0x0119). The table layouts, fits and limits are craft-raw's (see THIRD-PARTY-NOTICES.md).
+/// (tag 0x0119); Sony's distortion table (0x7037) and Nikon Z's
+/// (0xC7D5). The table layouts, fits and limits are craft-raw's (see THIRD-PARTY-NOTICES.md).
 /// <para>
 /// Radii are measured about the centre of the recorded image (Fujifilm's crop, Panasonic's sensor borders), which the active
 /// area may extend past; DNG normalises them by the distance from that centre to the farthest corner of the active area.
@@ -22,6 +23,13 @@ internal static class RawInCameraLens
     // gain from the vignetting table, relative.
     private const double MaxWarpError = 0.0008;
     private const double MaxGainError = 0.025;
+
+    private const int SonyDistortionSetting = 0x7036;
+    private const int SonyDistortion = 0x7037;
+    private const int NikonNefInfo = 0xC7D5;
+
+    /// <summary>The Nikon bodies whose files were checked; the tags alone do not give another body's image area.</summary>
+    private static readonly HashSet<string> NikonModels = new(StringComparer.Ordinal) { "NIKON Z 6", "NIKON Z 7", "NIKON Z 6_2", "NIKON Z 8", "NIKON Z f" };
 
     /// <summary>The bodies whose tables were checked against the camera's own JPEG; others stay uncorrected.</summary>
     private static readonly HashSet<string> FujifilmModels = new(StringComparer.Ordinal)
@@ -136,6 +144,264 @@ internal static class RawInCameraLens
         }
 
         Set(frame, "Panasonic", geometry, null, warp, warp is null);
+    }
+
+    /// <summary>
+    /// Adds a Sony ARW's distortion correction, on the checked bodies, when the camera recorded it as on. Sony's tables follow
+    /// three conventions, by body: the ILCE-7RM4A's and 7M3's are read at the output radius; the others' at the corrected
+    /// radius, with knots and unit of their own.
+    /// </summary>
+    public static void Sony(RawFrame frame, RawIfd raw)
+    {
+        string model = frame.Model.Trim();
+        bool output = model is "ILCE-7RM4A" or "ILCE-7M3";
+        if (frame.Opcodes3 is not null || frame.Cfa is null || !(output || model is "ILCE-7CR" or "ILCE-7RM6" or "ILCE-6700" or "ZV-E10")
+            || raw.Ints(SonyDistortionSetting, 1) is not [1 or 17])
+        {
+            return;
+        }
+
+        // The count of knots (16, or 11 in APS-C), then the knots, the rest padding.
+        if (raw.Ints(SonyDistortion, 17) is not { Length: 17 } words || words[0] is not (11 or 16))
+        {
+            return;
+        }
+
+        double[] table = [.. words.Skip(1).Take((int)words[0]).Select(v => (double)v)];
+        if (table.All(v => v == 0))
+        {
+            return;
+        }
+
+        Rect? image = Pair(raw, 0x74C7, 0x74C8), framed = Pair(raw, RawTags.DefaultCropOrigin, RawTags.DefaultCropSize) ?? image;
+        if (framed is not Rect crop || !Is32(crop) || (image is Rect other && !Is32(other)))
+        {
+            return; // only the native 3:2 framing was checked
+        }
+
+        double cw = crop.Width, ch = crop.Height;
+        Geometry geometry = new(frame.Active, crop.X + (cw / 2), crop.Y + (ch / 2));
+        double half = Hypot(cw, ch) / 2;
+        double[]? warp = null;
+        if (table.All(v => Math.Abs(v) <= 4096))
+        {
+            if (output)
+            {
+                warp = table.Length == 16 ? AtOutputRadius(table, cw, ch, geometry.Far / half) : null;
+            }
+            else
+            {
+                (double spacing, double unit, double gate) = model switch
+                {
+                    "ILCE-7CR" => (Hypot(9504, 6336) / 30, 15559.300457825264, 0.25),
+                    "ILCE-7RM6" => (Hypot(9984, 6656) / 30, 15000, 0.25),
+                    "ILCE-6700" when frame.LensModel?.Trim() == "10-18mm F2.8 DC DN | Contemporary 023" && frame.FocalLength is > 0 and <= 10.5 => (416.0, 14250, 0.5),
+                    "ILCE-6700" => (half / (table.Length - 1), 15000, 0.5),
+                    _ => (half / (table.Length - 1), 16384.0, 0.5),
+                };
+                if (model != "ILCE-7CR" || (crop.Width == 9504 && crop.Height == 6336 && table.Length == 16))
+                {
+                    warp = AtCorrectedRadius(table, spacing, unit, cw, ch, geometry.Far, gate);
+                }
+                else
+                {
+                    return; // the A7CR was checked in its full frame only
+                }
+            }
+        }
+
+        Set(frame, "Sony", geometry, null, warp, warp is null);
+    }
+
+    /// <summary>
+    /// Adds a Nikon Z NEF's distortion correction, on the checked bodies in their full 3:2 image area, when the camera
+    /// recorded it as on: the source radius is r (1 + k3 r² + k2 r⁴ + k1 r⁶) / (1 + zoom), r in half diagonals of the image
+    /// area, about a centre the camera may have moved with its stabilised sensor.
+    /// </summary>
+    public static void Nikon(RawFrame frame, RawIfd raw)
+    {
+        Rect active = frame.Active;
+        (double x, double y, double cw, double ch) = frame.Crop;
+        if (frame.Opcodes3 is not null || !NikonModels.Contains(frame.Model.Trim()) || cw < 2 || ch < 2
+            || Math.Abs((cw / ch) - 1.5) > 0.005 || cw < active.Width * 0.95)
+        {
+            return; // the stored radius is the full-frame half diagonal: not for a DX or other crop
+        }
+
+        // "Nikon\0", a 4-byte version, then a little TIFF of its own.
+        ReadOnlySpan<byte> blob = raw.Bytes(NikonNefInfo);
+        if (blob.Length < 18 || !blob.StartsWith("Nikon\0"u8) || !RawTiff.TryHeader(blob[10..], out bool bigEndian, out _, out uint first))
+        {
+            return;
+        }
+
+        byte[] tiff = blob[10..].ToArray();
+        using RawSource source = new(tiff, tiff.Length);
+        if (new RawTiff(source, bigEndian).ReadIfd(first) is not RawIfd info)
+        {
+            return;
+        }
+
+        // DistortionInfo: "0100", the mode (1 or 3 on), the radius in mm at 8, the term count at 16, k1 to k3 at 20, the zoom
+        // at 64, each a signed rational.
+        ReadOnlySpan<byte> d = info.Bytes(0x0005);
+        if (d.Length < 72 || !d.StartsWith("0100"u8) || d[4] is not (1 or 3))
+        {
+            return;
+        }
+
+        Geometry geometry;
+        double[]? warp = null;
+        double offsetX = 0, offsetY = 0;
+        ReadOnlySpan<byte> centre = info.Bytes(0x0008);
+        if (centre.Length >= 20 && centre.StartsWith("0100"u8)
+            && Rational(centre, 4, bigEndian) is double ox && Rational(centre, 12, bigEndian) is double oy)
+        {
+            (offsetX, offsetY) = (ox, oy);
+        }
+
+        geometry = new(active, active.X + x + (cw / 2) + offsetX, active.Y + y + (ch / 2) + offsetY);
+        int terms = bigEndian ? BinaryPrimitives.ReadInt32BigEndian(d[16..]) : BinaryPrimitives.ReadInt32LittleEndian(d[16..]);
+        if (Rational(d, 8, bigEndian) is double radius && Math.Abs(radius - 21.6) <= 0.05 && terms == 4
+            && Rational(d, 20, bigEndian) is double k1 && Rational(d, 28, bigEndian) is double k2 && Rational(d, 36, bigEndian) is double k3
+            && Rational(d, 64, bigEndian) is double zoom && Math.Abs(k1) < 1 && Math.Abs(k2) < 1 && Math.Abs(k3) < 1 && Math.Abs(zoom) < 0.5
+            && Math.Abs(offsetX) <= cw * 0.05 && Math.Abs(offsetY) <= ch * 0.05)
+        {
+            // The camera's polynomial is exact: only the radius unit changes, to the farthest corner of the active area.
+            double reach = geometry.Far / (Hypot(cw, ch) / 2), s = 1 / (1 + zoom), a2 = reach * reach;
+            bool folds = false;
+            double previous = -1;
+            for (int i = 0; i <= 256; i++)
+            {
+                double r = reach * i / 256, r2 = r * r, value = r * (1 + (r2 * (k3 + (r2 * (k2 + (r2 * k1)))))) * s;
+                folds |= value <= previous;
+                previous = value;
+            }
+
+            warp = folds ? null : [s, k3 * a2 * s, k2 * a2 * a2 * s, k1 * a2 * a2 * a2 * s];
+        }
+
+        Set(frame, "Nikon", geometry, null, warp, warp is null);
+    }
+
+    private static double? Rational(ReadOnlySpan<byte> bytes, int at, bool bigEndian)
+    {
+        int n = bigEndian ? BinaryPrimitives.ReadInt32BigEndian(bytes[at..]) : BinaryPrimitives.ReadInt32LittleEndian(bytes[at..]);
+        int d = bigEndian ? BinaryPrimitives.ReadInt32BigEndian(bytes[(at + 4)..]) : BinaryPrimitives.ReadInt32LittleEndian(bytes[(at + 4)..]);
+        return d > 0 ? n / (double)d : null;
+    }
+
+    private static Rect? Pair(RawIfd raw, int origin, int size) =>
+        raw.Doubles(origin, 2) is [>= 0 and < 1 << 20, >= 0 and < 1 << 20] o && raw.Doubles(size, 2) is [>= 1 and < 1 << 20, >= 1 and < 1 << 20] s
+            ? new Rect((int)o[0], (int)o[1], (int)s[0], (int)s[1])
+            : null;
+
+    private static bool Is32(Rect r) => Math.Abs((r.Width / (double)r.Height) - 1.5) <= 0.005;
+
+    /// <summary>A table linear between knots <paramref name="spacing"/> apart, its last segment extended.</summary>
+    private static double Linear(double[] table, double spacing, double r)
+    {
+        double t = r / spacing;
+        int i = t > 0 ? (int)Math.Min(t, table.Length - 2) : 0;
+        return table[i] + ((table[i + 1] - table[i]) * (t - i));
+    }
+
+    /// <summary>
+    /// The ILCE-7RM4A's convention: 16 scales at even steps of the output radius to the crop's corner, and the zoom that keeps
+    /// the output inside the source. <paramref name="reach"/> is the DNG radius unit in half diagonals of the crop.
+    /// </summary>
+    private static double[]? AtOutputRadius(double[] table, double cw, double ch, double reach)
+    {
+        double Scale(double r) => 1 + (Linear(table, 1.0 / 15, Math.Clamp(r, 0, 1)) / 16384);
+        double nearest = Math.Min(cw - 1, ch - 1) / Hypot(cw - 1, ch - 1);
+        double largest = Scale(nearest);
+        for (int i = 0; i < 16; i++)
+        {
+            if (i / 15.0 >= nearest)
+            {
+                largest = Math.Max(largest, Scale(i / 15.0));
+            }
+        }
+
+        double Source(double r) => r * Scale(r) / largest;
+        if (Folds(Source) || LeastSquares(Source, Samples, 0.0005, 1) is not double[] c || Folds(u => u * (c[0] + (u * u * (c[1] + (u * u * (c[2] + (u * u * c[3]))))))))
+        {
+            return null;
+        }
+
+        for (int i = 1; i < 4; i++)
+        {
+            c[i] *= Math.Pow(reach, 2 * i);
+        }
+
+        return c;
+    }
+
+    /// <summary>
+    /// The other Sony bodies' convention: a corrected radius r (pixels) reads the source radius r (1 + v(r) / unit), v from
+    /// knots <paramref name="spacing"/> apart, and the camera zooms so the largest source to output ratio over the crop's
+    /// border is 1. <paramref name="far"/> is the DNG radius unit in pixels; the fit may miss by <paramref name="gate"/>
+    /// pixels at 1440.
+    /// </summary>
+    private static double[]? AtCorrectedRadius(double[] table, double spacing, double unit, double cw, double ch, double far, double gate)
+    {
+        double Source(double r) => r * (1 + (Linear(table, spacing, r) / unit));
+        double near = Math.Min(cw, ch) / 2, corner = Hypot(cw, ch) / 2;
+        bool Overshoots(double zoom)
+        {
+            for (int k = 0; k <= 4096; k++)
+            {
+                double border = near + ((corner - near) * k / 4096);
+                if (Source(border / zoom) > border)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        double low = 0.5, high = 2;
+        if (!Overshoots(low) || Overshoots(high))
+        {
+            return null;
+        }
+
+        for (int i = 0; i < 60; i++)
+        {
+            double middle = 0.5 * (low + high);
+            if (Overshoots(middle))
+            {
+                low = middle;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        double z = 0.5 * (low + high);
+        double Map(double u) => Source(u * far / z) / far;
+        double[]? c = Folds(Map) ? null : LeastSquares(Map, 64, gate * (Math.Max(cw, ch) / 1440) / far, corner / far);
+        return c is null || Folds(u => u * (c[0] + (u * u * (c[1] + (u * u * (c[2] + (u * u * c[3]))))))) ? null : c;
+    }
+
+    /// <summary>Whether a radial map fails to grow with the radius from 0 to 1.</summary>
+    private static bool Folds(Func<double, double> map)
+    {
+        double previous = -1;
+        for (int i = 0; i <= Samples; i++)
+        {
+            double value = map(i / (double)Samples);
+            if (!(value > previous))
+            {
+                return true;
+            }
+
+            previous = value;
+        }
+
+        return false;
     }
 
     private static void Set(RawFrame frame, string maker, Geometry geometry, double[]? gain, double[]? warp, bool skipped)
@@ -368,13 +634,40 @@ internal static class RawInCameraLens
             return 0.5 * (low + high);
         }
 
-        const int Points = 64;
+        return LeastSquares(Source, 64, 1e-3, 1);
+    }
+
+    /// <summary>
+    /// Least squares for <c>source(u) = u (k0 + k1 u² + k2 u⁴ + k3 u⁶)</c> over <paramref name="points"/> steps of u from 0
+    /// to 1; <see langword="null"/> when it strays further than <paramref name="maxError"/> at a sample up to
+    /// <paramref name="shown"/>, the radii the image shows.
+    /// </summary>
+    private static double[]? LeastSquares(Func<double, double> source, int points, double maxError, double shown)
+    {
         double[,] a = new double[4, 4];
-        double[] b = new double[4], terms = new double[4];
-        for (int i = 0; i <= Points; i++)
+        double[] b = new double[4], terms = new double[4], samples = new double[points + 1];
+        for (int i = 0; i <= points; i++)
         {
-            double u = i / (double)Points;
-            Accumulate(a, b, terms, u, Source(u), 1);
+            double u = i / (double)points;
+            samples[i] = source(u);
+            if (!double.IsFinite(samples[i]))
+            {
+                return null;
+            }
+
+            for (int k = 0; k < 4; k++)
+            {
+                terms[k] = Math.Pow(u, (2 * k) + 1);
+            }
+
+            for (int j = 0; j < 4; j++)
+            {
+                b[j] += terms[j] * samples[i];
+                for (int k = 0; k < 4; k++)
+                {
+                    a[j, k] += terms[j] * terms[k];
+                }
+            }
         }
 
         if (Solve(a, b) is not double[] c)
@@ -382,33 +675,17 @@ internal static class RawInCameraLens
             return null;
         }
 
-        for (int i = 0; i <= Points; i++)
+        double last = Math.Min(Math.Ceiling(shown * points), points);
+        for (int i = 0; i <= last; i++)
         {
-            double u = i / (double)Points, u2 = u * u;
-            if (!(Math.Abs((u * (c[0] + (u2 * (c[1] + (u2 * (c[2] + (u2 * c[3]))))))) - Source(u)) <= 1e-3))
+            double u = i / (double)points, u2 = u * u;
+            if (!(Math.Abs((u * (c[0] + (u2 * (c[1] + (u2 * (c[2] + (u2 * c[3]))))))) - samples[i]) <= maxError))
             {
                 return null;
             }
         }
 
         return c;
-
-        static void Accumulate(double[,] a, double[] b, double[] terms, double u, double y, double weight)
-        {
-            for (int k = 0; k < 4; k++)
-            {
-                terms[k] = Math.Pow(u, (2 * k) + 1);
-            }
-
-            for (int i = 0; i < 4; i++)
-            {
-                b[i] += weight * terms[i] * y;
-                for (int j = 0; j < 4; j++)
-                {
-                    a[i, j] += weight * terms[i] * terms[j];
-                }
-            }
-        }
     }
 
     /// <summary>
