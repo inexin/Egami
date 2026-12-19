@@ -2,7 +2,10 @@ using System.Numerics;
 
 namespace Egami.Formats.Extended.Tests.Raw;
 
-/// <summary>An encoder for the coefficient lines and the 5/3 transform of SMPTE RDD 34, to make test data for the decoder.</summary>
+/// <summary>
+/// An encoder for the coefficient lines and the 5/3 transform of SMPTE RDD 34, with Sony's rule that a zero set at bit depth 0
+/// starts a run, to make test data for the decoder.
+/// </summary>
 internal sealed class LlvcEncoder
 {
     private readonly List<byte> _bytes = [];
@@ -57,6 +60,10 @@ internal sealed class LlvcEncoder
                 if (next == depth)
                 {
                     Put(0, 1);
+                    if (depth == 0)
+                    {
+                        state = 1;
+                    }
                 }
                 else if (next > depth)
                 {
@@ -145,28 +152,30 @@ internal sealed class LlvcEncoder
         }
     }
 
-    /// <summary>The forward 5/3 lifting the decoder's two steps undo.</summary>
-    public static (int[] Low, int[] High) Forward(int[] samples)
+    /// <summary>
+    /// The forward 5/3 lifting the decoder's two steps undo. The low samples are those whose position has the parity
+    /// <paramref name="phase"/>; values past either end mirror about the end sample.
+    /// </summary>
+    public static (int[] Low, int[] High) Forward(int[] samples, int phase = 0)
     {
         int n = samples.Length;
-        int[] low = new int[(n + 1) / 2], high = new int[n / 2];
         if (n == 1)
         {
-            low[0] = samples[0];
-            return (low, high);
+            return phase == 0 ? ([samples[0]], []) : ([], [samples[0]]);
         }
 
-        for (int i = 0; i < high.Length; i++)
+        int At(int i) => samples[i < 0 ? -i : i >= n ? (2 * (n - 1)) - i : i];
+        int[] low = new int[(n + 1 - phase) / 2], high = new int[n - low.Length];
+        for (int k = 0; k < high.Length; k++)
         {
-            int right = (2 * i) + 2 < n ? samples[(2 * i) + 2] : samples[2 * i];
-            high[i] = samples[(2 * i) + 1] - ((samples[2 * i] + right) >> 1);
+            int at = (2 * k) + 1 - phase;
+            high[k] = samples[at] - ((At(at - 1) + At(at + 1)) >> 1);
         }
 
-        for (int i = 0; i < low.Length; i++)
+        for (int j = 0; j < low.Length; j++)
         {
-            int before = high[i == 0 ? 0 : i - 1];
-            int after = high[i < high.Length ? i : high.Length - 1];
-            low[i] = samples[2 * i] + ((before + after + 2) >> 2);
+            int before = high[Math.Clamp(j - 1 + phase, 0, high.Length - 1)], after = high[Math.Clamp(j + phase, 0, high.Length - 1)];
+            low[j] = samples[(2 * j) + phase] + ((before + after + 2) >> 2);
         }
 
         return (low, high);

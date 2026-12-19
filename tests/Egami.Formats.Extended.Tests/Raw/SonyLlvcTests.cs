@@ -76,12 +76,12 @@ public class SonyLlvcTests
             }
 
             SonyLlvc.Bits bits = new(encoder.ToArray());
-            int shift = random.Next(16);
+            int qi = random.Next(16);
             foreach (int[] expected in lines)
             {
                 int[] line = new int[expected.Length];
-                Assert.True(SonyLlvc.DecodeLine(ref bits, line, shift));
-                Assert.Equal(expected.Select(v => v << shift), line);
+                Assert.True(SonyLlvc.DecodeLine(ref bits, line, qi));
+                Assert.Equal(expected.Select(v => SonyLlvc.Dequantise(v, qi)), line);
             }
         }
     }
@@ -123,18 +123,35 @@ public class SonyLlvcTests
         }
     }
 
+    [Theory]
+    [InlineData(0, 0, 0)]
+    [InlineData(5, 0, 5)]
+    [InlineData(5, 1, 10)]
+    [InlineData(-5, 1, -10)]
+    [InlineData(1, 1, 2)]
+    [InlineData(2, 3, 20)]
+    public void DequantisesAsSonyDoes(int q, int qi, int expected) => Assert.Equal(expected, SonyLlvc.Dequantise(q, qi));
+
     [Fact]
-    public void InverseUndoesTheForwardTransform()
+    public void LiftingInPlaceUndoesTheForwardTransform()
     {
         Random random = new(53);
         for (int length = 1; length <= 64; length++)
         {
-            int[] samples = [.. Enumerable.Range(0, length).Select(_ => random.Next(-20000, 20000))];
-            (int[] low, int[] high) = LlvcEncoder.Forward(samples);
-            int[] output = new int[length];
-            SonyLlvc.Inverse(low, high, output);
+            foreach (int step in new[] { 1, 2, 4 })
+            {
+                int[] samples = [.. Enumerable.Range(0, length).Select(_ => random.Next(-4000, 4000))];
+                (int[] low, int[] high) = LlvcEncoder.Forward(samples);
+                short[] line = new short[length * step];
+                for (int i = 0; i < length; i++)
+                {
+                    line[i * step] = (short)(i % 2 == 0 ? low[i / 2] : high[i / 2]);
+                }
 
-            Assert.Equal(samples, output);
+                SonyLlvc.LiftAlong(line, step);
+
+                Assert.Equal(samples, Enumerable.Range(0, length).Select(i => (int)line[i * step]));
+            }
         }
     }
 }

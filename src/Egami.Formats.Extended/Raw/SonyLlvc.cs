@@ -1,25 +1,28 @@
+// The coefficient decoder, dequantiser and lifting as Sony's compressed raw uses them are translated from craft-raw
+// (crates/raw/src/llvc.rs, commit 2c189086), MIT OR Apache-2.0, taken under MIT. See THIRD-PARTY-NOTICES.md.
+
 using System.Buffers.Binary;
 using System.Numerics;
 
 namespace Egami.Formats.Extended.Raw;
 
 /// <summary>
-/// The parts of SMPTE RDD 34:2015 (LLVC) that Sony's compressed raw builds on, written from the RDD: the coefficient decoder
-/// for one line of a sub-band (section 6.3), the dequantiser (section 6.4) and the two-step inverse 5/3 wavelet transform
-/// (sections 6.5 and 6.6). The checklist in docs/research/arw6 records each section against the code.
+/// The parts of SMPTE RDD 34:2015 (LLVC) that Sony's compressed raw builds on: the coefficient decoder for one line of a
+/// sub-band (section 6.3), the dequantiser (section 6.4) and the two-step inverse 5/3 wavelet transform (sections 6.5 and
+/// 6.6). Sony departs from the RDD in two places: a zero set at bit depth 0 starts a run, and the dequantiser adds half a
+/// step. The checklist in docs/research/arw6 records each section against the code.
 /// </summary>
 internal static class SonyLlvc
 {
-    /// <summary>The largest bit depth a coefficient set may have here; with the largest shift (15) it still fits an int.</summary>
+    /// <summary>The largest bit depth a coefficient set may have here; dequantised with shift 15 it still fits an int.</summary>
     internal const int MaxDepth = 16;
 
     /// <summary>
-    /// Decodes one line of a sub-band (RDD 34, section 6.3) into <paramref name="line"/>, each value shifted left by
-    /// <paramref name="shift"/> (section 6.4). Coefficients come in sets of four; those of the last set past the line's end
-    /// are read and discarded (section 6.2). Returns <see langword="false"/> when the data is damaged or ends early; the
-    /// line's remaining values are then zero.
+    /// Decodes one line of a sub-band (RDD 34, section 6.3) into <paramref name="line"/>, each value dequantised with
+    /// <paramref name="qi"/>. Coefficients come in sets of four; those of the last set past the line's end are read and
+    /// discarded (section 6.2). Returns <see langword="false"/> when the data is damaged or ends early.
     /// </summary>
-    public static bool DecodeLine(ref Bits bits, Span<int> line, int shift)
+    public static bool DecodeLine(ref Bits bits, Span<int> line, int qi)
     {
         line.Clear();
         int sets = (line.Length + 3) / 4;
@@ -45,7 +48,7 @@ internal static class SonyLlvc
             // A set's signs follow the next set's depth (Figures 6.4, 6.7 and 6.9).
             if (set > 0)
             {
-                Signs(ref bits, previous, line, (set - 1) * 4, shift);
+                Signs(ref bits, previous, line, (set - 1) * 4, qi);
             }
 
             for (int i = 0; i < 4; i++)
@@ -62,10 +65,26 @@ internal static class SonyLlvc
 
         if (sets > 0)
         {
-            Signs(ref bits, previous, line, (sets - 1) * 4, shift);
+            Signs(ref bits, previous, line, (sets - 1) * 4, qi);
         }
 
         return !bits.Overrun;
+    }
+
+    /// <summary>
+    /// Sony's dequantiser, in place of the RDD's plain shift (section 6.4): a value that is not zero becomes
+    /// <c>((2|q| + 1) &lt;&lt; (qi - 1)) - (|q| &amp; 1)</c> with its sign; <paramref name="qi"/> 0 leaves it as it is.
+    /// </summary>
+    public static int Dequantise(int q, int qi)
+    {
+        if (q == 0 || qi == 0)
+        {
+            return q;
+        }
+
+        int a = Math.Abs(q);
+        int m = (((2 * a) + 1) << (qi - 1)) - (a & 1);
+        return q < 0 ? -m : m;
     }
 
     /// <summary>The DPT value of the next coefficient set (RDD 34, Figure 6.6).</summary>
@@ -75,6 +94,12 @@ internal static class SonyLlvc
         {
             if (bits.Read(1) == 0)
             {
+                // Sony: a zero set at depth 0 also enters the run state.
+                if (depth == 0)
+                {
+                    state = 1;
+                }
+
                 return true;
             }
 
@@ -131,15 +156,7 @@ internal static class SonyLlvc
                 m++;
             }
 
-            if (m == limit)
-            {
-                run = after + 2;
-            }
-            else
-            {
-                run = (1 << m) | (int)bits.Read(m);
-            }
-
+            run = m == limit ? after + 2 : (1 << m) | (int)bits.Read(m);
             state = 2;
             return true;
         }
@@ -171,7 +188,7 @@ internal static class SonyLlvc
     }
 
     /// <summary>Reads a sign bit for each value of a set that is not zero and stores the set (RDD 34, Figure 6.7).</summary>
-    private static void Signs(ref Bits bits, scoped ReadOnlySpan<int> set, scoped Span<int> line, int at, int shift)
+    private static void Signs(ref Bits bits, scoped ReadOnlySpan<int> set, scoped Span<int> line, int at, int qi)
     {
         for (int i = 0; i < set.Length; i++)
         {
@@ -183,50 +200,68 @@ internal static class SonyLlvc
 
             if (at + i < line.Length)
             {
-                line[at + i] = value << shift;
+                line[at + i] = Dequantise(value, qi);
             }
         }
     }
 
     /// <summary>
-    /// One-dimensional inverse 5/3 lifting (RDD 34, section 6.5): <paramref name="low"/> holds the even positions and
-    /// <paramref name="high"/> the odd ones, so <paramref name="low"/> has as many values as <paramref name="high"/> or one more.
-    /// Values past either end mirror about the end sample (Figure 6.13).
+    /// One vertical lifting step (section 6.5) of a row, in place: <paramref name="row"/>'s values at every
+    /// <paramref name="step"/>th position, from its neighbour rows <paramref name="above"/> and <paramref name="below"/>.
+    /// A low (even) row subtracts <c>(a + b + 2) &gt;&gt; 2</c>; a high (odd) row then adds <c>(a + b) &gt;&gt; 1</c>.
     /// </summary>
-    public static void Inverse(ReadOnlySpan<int> low, ReadOnlySpan<int> high, Span<int> output)
+    public static void LiftAcross(Span<short> row, ReadOnlySpan<short> above, ReadOnlySpan<short> below, int step, bool low)
     {
-        int length = output.Length;
-        if (low.Length != (length + 1) / 2 || high.Length != length / 2)
+        if (low)
         {
-            throw new ArgumentException("The sub-bands do not split the output.", nameof(output));
+            for (int x = 0; x < row.Length; x += step)
+            {
+                row[x] = Saturate(row[x] - ((above[x] + below[x] + 2) >> 2));
+            }
         }
-
-        if (length == 1)
+        else
         {
-            output[0] = low[0];
-            return;
-        }
-
-        // Step 1: the even samples.
-        for (int i = 0; i < low.Length; i++)
-        {
-            int before = high[i == 0 ? 0 : i - 1];
-            int after = high[i < high.Length ? i : high.Length - 1];
-            output[2 * i] = low[i] - ((before + after + 2) >> 2);
-        }
-
-        // Step 2: the odd samples.
-        for (int i = 0; i < high.Length; i++)
-        {
-            int left = output[2 * i];
-            int right = (2 * i) + 2 < length ? output[(2 * i) + 2] : left;
-            output[(2 * i) + 1] = high[i] + ((left + right) >> 1);
+            for (int x = 0; x < row.Length; x += step)
+            {
+                row[x] = Saturate(row[x] + ((above[x] + below[x]) >> 1));
+            }
         }
     }
 
     /// <summary>
-    /// A most-significant-bit-first reader of a coding unit's body. RDD 34 counts the body in 128-bit words and leaves the
-    /// order of bits within them to the reader of its figures: the first bit read is the first byte's most significant one.
+    /// The inverse 5/3 transform of one line in place (section 6.5): the values at every <paramref name="step"/>th position
+    /// are low and high coefficients in turn, the first one low. Values past either end mirror about the end sample
+    /// (Figure 6.13); a single value stays as it is.
+    /// </summary>
+    public static void LiftAlong(Span<short> line, int step)
+    {
+        int count = (line.Length + step - 1) / step;
+        if (count < 2)
+        {
+            return;
+        }
+
+        for (int i = 0; i < count; i += 2)
+        {
+            int before = line[(i == 0 ? 1 : i - 1) * step];
+            int after = line[(i + 1 < count ? i + 1 : i - 1) * step];
+            line[i * step] = Saturate(line[i * step] - ((before + after + 2) >> 2));
+        }
+
+        for (int i = 1; i < count; i += 2)
+        {
+            int before = line[(i - 1) * step];
+            int after = line[(i + 1 < count ? i + 1 : i - 1) * step];
+            line[i * step] = Saturate(line[i * step] + ((before + after) >> 1));
+        }
+    }
+
+    /// <summary>Narrows a sample to 16 bits, which every value of a 12-bit picture fits; damaged data clamps.</summary>
+    public static short Saturate(int value) => (short)Math.Clamp(value, short.MinValue, short.MaxValue);
+
+    /// <summary>
+    /// A most-significant-bit-first reader of a coding unit's body: the first bit read is the first byte's most significant
+    /// one.
     /// </summary>
     internal ref struct Bits(ReadOnlySpan<byte> data)
     {
