@@ -132,6 +132,10 @@ For the Deflate encoder, IETF RFC 1951 (DEFLATE), RFC 1950 (zlib) and RFC 1952 (
 1.27 ported as the encoder and its library as the oracle (`tools/make-deflate-references.py`), and fdeflate's run-length
 parser. The test checker of the streams (`tests/Egami.Tests/Compression/DeflateStreamChecker.cs`) is written from the RFCs.
 
+For C2PA Content Credentials, the C2PA Technical Specification 2.5 (CC BY 4.0; 1.4 for `c2pa.training-mining`) and IETF RFC 8949
+(CBOR) are the references. [c2pa-rs](https://github.com/contentauth/c2pa-rs) (MIT or Apache 2.0) is a behaviour reference; its
+c2patool 0.27.23 also runs as a black box, to sign test files and as the oracle of egami-compare's gates.
+
 For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, for the content checksum) are the references,
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in
 Docker to make the corpus (`tools/make-zstd-references.py`).
@@ -385,7 +389,7 @@ LGPL code is never read.
 | Apple ALAC (macosforge/alac, commit c38887c) | Apache-2.0 | The ALAC decoder and encoder (`src/Egami.Video/Audio/Codecs/Alac`), so packets equal Apple's encoder's byte for byte; `tools/video/alacref` builds Apple's code as the reference |
 | minimp3 (lieff) | CC0 1.0 | The MPEG audio decoder (`src/Egami.Video/Audio/Codecs/Mp3`): frame decoding, tables, synthesis and frame search; its copies of the ISO compliance streams and references test it |
 | oxideav-aac (Karpelès Lab, commit ff39596) | MIT | The AAC LC decoder (`src/Egami.Video/Audio/Codecs/Aac`): syntax parsing, tables, inverse quantization, stereo tools, noise substitution, TNS and the filterbank, rewritten over float buffers; parts of the AAC LC encoder: window switching and grouping, the intensity and noise tests, codebook costs and sections, TNS analysis and the block layout |
-| craft-raw (`crates/raw` of storytold/craft-libs, commit 2c189086) | MIT OR Apache-2.0, taken under MIT | Sony ARW6 in Egami.Formats.Extended (`Raw/SonyArw6.cs`, `Raw/SonyLlvc.cs`): the strip layout, the departures from SMPTE RDD 34, the colour reconstruction and the companding curve. Its ORF decoder is not read |
+| craft-raw (`crates/raw` of storytold/craft-libs, commit 2c189086) | MIT OR Apache-2.0, taken under MIT | Sony ARW6 in Egami.Formats.Extended (`Raw/SonyArw6.cs`, `Raw/SonyLlvc.cs`): the strip layout, the departures from SMPTE RDD 34, the colour reconstruction and the companding curve. In-camera lens corrections (`Raw/RawInCameraLens.cs`): the makers' table layouts, fits and limits. Its ORF decoder is not read |
 
 ### Tools run as black boxes only (never read)
 
