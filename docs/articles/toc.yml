@@ -22,6 +22,8 @@
       href: guides/metadata.md
     - name: Editing metadata
       href: guides/metadata-editing.md
+    - name: Content Credentials
+      href: guides/content-credentials.md
     - name: Performance
       href: performance.md
     - name: Pixel types
@@ -100,6 +102,8 @@
       href: formats/radiance.md
     - name: SGI
       href: formats/sgi.md
+    - name: Sixel
+      href: formats/sixel.md
     - name: Sun raster
       href: formats/sun-raster.md
     - name: TGA

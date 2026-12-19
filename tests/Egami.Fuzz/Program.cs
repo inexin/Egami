@@ -80,7 +80,7 @@ using DrawingPath = Egami.Drawing.Path;
 // its bytes choose as a COG on one thread, on three and spilled to a temporary file; the three must match, pass and load back.
 // The httprange target (COG stage C, HttpRangeFuzzTarget.cs) scripts a web server's answers (status, Content-Range, ETag, body)
 // from its first 32 bytes and serves the rest as a file through HttpRangeStream, read at offsets, copied, probed and loaded.
-// The pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw and djvu targets (Egami.Formats.Extended, ExtendedFuzzTarget.cs) load each format
+// The pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu and sixel targets (Egami.Formats.Extended, ExtendedFuzzTarget.cs) load each format
 // every way, Probe, Load, Load from a stream that cannot seek and RasterDecoder, which must agree, and save what loads back; dds,
 // ktx and ktx2 also load every surface and mip level with LoadAll, and the smallest mip with MinimumSize (ktx and ktx2 also
 // with the stored layout); jpegls also saves what loads near-lossless, sample-interleaved, with HP3 and restarts, which
@@ -263,7 +263,7 @@ static Action<Stream> Target(string name) => name switch
     "avifbox" => stream => Egami.Fuzz.AvifFuzzTarget.LoadBoxes(ReadAll(stream), Context()),
     "av1" => stream => Egami.Fuzz.AvifFuzzTarget.DecodeAv1(ReadAll(stream), Context()),
     "av1stream" => stream => Egami.Fuzz.AvifFuzzTarget.DecodeStream(ReadAll(stream), Context()),
-    "pcx" or "sgi" or "sun" or "xbm" or "xpm" or "wbmp" or "farbfeld" or "dds" or "ktx" or "ktx2" or "jpegls" or "dpx" or "cineon" or "fits" or "raw" or "djvu" => stream => Egami.Fuzz.ExtendedFuzzTarget.Load(ReadAll(stream), Context(), name),
+    "pcx" or "sgi" or "sun" or "xbm" or "xpm" or "wbmp" or "farbfeld" or "dds" or "ktx" or "ktx2" or "jpegls" or "dpx" or "cineon" or "fits" or "raw" or "djvu" or "sixel" => stream => Egami.Fuzz.ExtendedFuzzTarget.Load(ReadAll(stream), Context(), name),
     "dicom" => stream => Egami.Fuzz.DicomFuzzTarget.Load(ReadAll(stream), Context()),
     "heic" => stream => Egami.Fuzz.HeicFuzzTarget.Load(ReadAll(stream), Context()),
     "isobox" => stream => Egami.Fuzz.IsoBoxFuzzTarget.Walk(ReadAll(stream)),
@@ -284,6 +284,7 @@ static Action<Stream> Target(string name) => name switch
     "trace" => stream => Egami.Fuzz.TraceFuzzTarget.Run(ReadAll(stream)),
     "geotiff" => stream => Egami.Fuzz.GeoTiffFuzzTarget.Run(ReadAll(stream)),
     "cog" => stream => Egami.Fuzz.CogFuzzTarget.Run(ReadAll(stream)),
+    "c2pa" => stream => Egami.Fuzz.C2paFuzzTarget.Run(ReadAll(stream)),
     "httprange" => stream => Egami.Fuzz.HttpRangeFuzzTarget.Run(ReadAll(stream)),
     "eps" => stream => Egami.Fuzz.EpsFuzzTarget.Run(stream, Context()),
     "odg" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),
@@ -300,7 +301,7 @@ static Action<Stream> Target(string name) => name switch
     "barcode-micropdf417-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MicroPdf417Read(ReadAll(stream)),
     "barcode-maxicode-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MaxiCodeRead(ReadAll(stream)),
     "paragraph" => stream => Egami.Fuzz.ParagraphFuzzTarget.Run(ReadAll(stream), ParagraphFaces(), DrawParagraph),
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: geotiff, cog, httprange, hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, jpegxr, font, cff, subset, woff2, eot, dfont, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, cdr, wmf, emf, cgm, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: geotiff, cog, c2pa, httprange, hinting, radiance, exr, gainmap, avif, avifbox, av1, av1stream, avif-write, heic, heicbox, hevc, hevcstream, heic-write, isobox, jxl, jxlbox, jxlentropy, jxl-write, jxl-jpeg, jxl-lossy, jxl-frames, jxl-partial, png, jpeg, jpeg-depth, jpeg-write, jpeg-transform, exif, icc, iptc, psd, xmp, rawprofile, gif, apng, lzw, bmp, tga, qoi, pnm, pfm, detect, stream, tiff, tiffcodec, lossless-write, webp, webpcodec, vp8video, jbig2, jbig2codec, ccitt, cube, jpeg2000, jpeg2000codec, jpegxr, font, cff, subset, woff2, eot, dfont, gvar, cff2, colr, instance, svgpath, ico, icoentry, psdfile, psddata, psdlayers, egdr, inktiff, shaping, bidi, css, hocr, alto, paragraph, svg, svg-timeline, trace, odg, cdr, wmf, emf, cgm, emfplus, sysdrawing, barcode-qr, barcode-rmqr, barcode-microqr, barcode-datamatrix, barcode-pdf417, barcode-micropdf417, barcode-maxicode, barcode-aztec, barcode-code128, barcode-code39, barcode-code93, barcode-codabar, barcode-databar, barcode-databar-limited, barcode-databar-expanded, barcode-itf, barcode-eanupc, barcode-read, barcode-rmqr-read, barcode-micropdf417-read, barcode-maxicode-read, barcode-sequence."),
 };
 
 static EgamiContext Context()

@@ -7,6 +7,12 @@ changes that break code come only in a new major version.
 
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
   12-bit Compressed mode is refused.
+- Egami.Formats.Extended: a develop and a DNG conversion apply the lens corrections a camera records in the raw file:
+  Panasonic's distortion, and Fujifilm's distortion and vignetting on checked bodies. `RawReaderOptions.LensCorrections` turns
+  them off. They take the place of a matching lens profile, so those files develop differently than before.
+- Egami.Formats.Extended: reads and writes Sixel (`.six`, `.sixel`), DEC's terminal graphics: `SixelFormat`,
+  `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
+  sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
 - Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
 
 ## Egami.Drawing 1.8.0 (unreleased)
@@ -25,6 +31,14 @@ changes that break code come only in a new major version.
   `TraceOptions.StrokeWidth` sets one width.
 - New types `WidthProfile`, `WidthStop`, `WidthInterpolation` and `WidthProfileKind`. Strokes without a profile draw as
   before.
+
+## Egami and Egami.Svg 1.8.0 (unreleased)
+
+- Egami: `Raster.ReadContentCredentials` reads the C2PA manifest store (Content Credentials) of JPEG, PNG, TIFF, DNG, GIF, WebP,
+  HEIF, HEIC, AVIF and JPEG XL files and of .c2pa sidecars, without decoding pixels or using the network: the manifests,
+  claims and standard assertions, and the URI of a remote store. Nothing is verified yet: signatures, hashes and trust are not
+  checked.
+- Egami.Svg: `SvgDocument.ReadContentCredentials` reads the store an SVG document carries.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 
