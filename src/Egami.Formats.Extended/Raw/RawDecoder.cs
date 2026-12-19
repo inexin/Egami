@@ -38,7 +38,7 @@ internal static class RawDecoder
             try
             {
                 ParallelOptions options = new() { MaxDegreeOfParallelism = Math.Max(1, input.Context.MaxParallelism), CancellationToken = input.CancellationToken };
-                MakerDecoders.Decode(sensor, tiff, maker, options, damaged);
+                MakerDecoders.Decode(sensor, tiff, maker, input, options, damaged);
                 return maker;
             }
             catch

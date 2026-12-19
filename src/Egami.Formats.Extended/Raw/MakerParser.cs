@@ -29,6 +29,7 @@ internal enum RawCodec
     SonyArw2,
     SonyArw1,
     SonyLossless,
+    SonyArw6,
     Olympus,
     OlympusPacked,
     PanasonicV4,
@@ -38,6 +39,7 @@ internal enum RawCodec
     PanasonicV8,
     Canon,
     Packed12Lsb,
+    Packed14,
     Unpacked16,
     FujiCompressed,
     CanonSraw,
@@ -464,7 +466,7 @@ internal static class MakerParser
 
     private static RawFrame Arw(RawTiff tiff, RawIfd ifd0, List<RawIfd> all)
     {
-        RawIfd raw = Largest(all, i => i.Int(RawTags.Compression) is 32767 or 7 or 1 && i.Int(RawTags.BitsPerSample, 8) >= 8 && i.Int(RawTags.Photometric, DngParser.PhotometricCfa) == DngParser.PhotometricCfa && i.Int(RawTags.ImageWidth) > 640)
+        RawIfd raw = Largest(all, i => i.Int(RawTags.Compression) is 32766 or 32767 or 7 or 1 && i.Int(RawTags.BitsPerSample, 8) >= 8 && i.Int(RawTags.Photometric, DngParser.PhotometricCfa) == DngParser.PhotometricCfa && (i.Int(RawTags.Compression) == 32766 || i.Int(RawTags.ImageWidth) > 640))
             ?? ((ifd0.Ascii(RawTags.Model) ?? "").Equals("DSLR-A100", StringComparison.OrdinalIgnoreCase)
                 ? throw new NotSupportedException("Egami does not read the Sony A100's raw layout yet.")
                 : throw new InvalidDataException("The ARW has no raw IFD."));
@@ -474,7 +476,14 @@ internal static class MakerParser
         RawCodec codec;
         object? data = null;
         int white = 16383;
-        if (compression == 7)
+        if (compression == 32766)
+        {
+            // ARW6 decodes to twice the 14-bit scale; its own bit depth says which mode it is.
+            codec = RawCodec.SonyArw6;
+            data = new SonyArw6Tags(bits);
+            bits = 16;
+        }
+        else if (compression == 7)
         {
             codec = RawCodec.SonyLossless;
         }
@@ -516,7 +525,30 @@ internal static class MakerParser
         }
 
         SonyPrivate.Read(tiff, ifd0, frame, codec == RawCodec.Packed12Lsb);
+        if (codec == RawCodec.SonyArw6)
+        {
+            Arw6Levels(raw, frame, width, height);
+        }
+
         return frame;
+    }
+
+    /// <summary>
+    /// An ARW6's levels and crop: its samples are on twice the 14-bit scale, so the black (512) and the raw IFD's white level
+    /// (16383) double; the crop is in tags 0x74c7 and 0x74c8.
+    /// </summary>
+    private static void Arw6Levels(RawIfd raw, RawFrame frame, int width, int height)
+    {
+        frame.Black = frame.HasOwnLevels ? [.. frame.Black.Select(v => 2 * v)] : [1024];
+        frame.HasOwnLevels = true;
+        frame.White = [raw.Doubles(RawTags.WhiteLevel, 1) is { Length: 1 } white && white[0] > 0 ? 2 * white[0] : 32766];
+        if (raw.Ints(0x74c7, 2) is { Length: 2 } origin && raw.Ints(0x74c8, 2) is { Length: 2 } size
+            && origin[0] >= 0 && origin[1] >= 0 && size[0] > 0 && size[1] > 0 && origin[0] <= width - size[0] && origin[1] <= height - size[1])
+        {
+            frame.Active = new Rect(0, 0, width, height);
+            frame.Crop = (origin[0], origin[1], size[0], size[1]);
+            frame.HasOwnCrop = true;
+        }
     }
 
     /// <summary>Builds the ARW2 tone curve from tag 0x7010: slopes 1, 2, 4, 8 and 16 between its points (Sony spec, section 3).</summary>

@@ -3,6 +3,21 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Unreleased
+
+- Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
+  12-bit Compressed mode is refused.
+- Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
+
+## Egami.Drawing 1.8.0 (unreleased)
+
+### Variable-width strokes
+
+- `Stroke.Widths` takes a `WidthProfile`: widths at positions along each contour, as multiples of `Stroke.Width`, for tapered
+  ends, swelling brush lines and pen pressure. The stroke is what a round pen leaves when it grows and shrinks along the path;
+  corners take the join and ends the cap at the width there. The raster canvas and `Stroke.ToPath` draw it.
+- New types `WidthProfile`, `WidthStop` and `WidthInterpolation`. Strokes without a profile draw as before.
+
 ## Egami and Egami.Svg 1.8.0 (unreleased)
 
 - Egami: `Raster.ReadContentCredentials` reads the C2PA manifest store (Content Credentials) of JPEG, PNG, TIFF, DNG, GIF, WebP,
