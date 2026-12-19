@@ -7,6 +7,9 @@ changes that break code come only in a new major version.
 
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
   12-bit Compressed mode is refused.
+- Egami.Formats.Extended: reads and writes Sixel (`.six`, `.sixel`), DEC's terminal graphics: `SixelFormat`,
+  `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
+  sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
 - Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
 
 ## Egami.Drawing 1.8.0 (unreleased)
