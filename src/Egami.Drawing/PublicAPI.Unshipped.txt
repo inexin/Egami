@@ -1,1 +1,29 @@
 #nullable enable
+Egami.Drawing.Stroke.Widths.get -> Egami.Drawing.WidthProfile?
+Egami.Drawing.Stroke.Widths.init -> void
+Egami.Drawing.WidthInterpolation
+Egami.Drawing.WidthInterpolation.Linear = 1 -> Egami.Drawing.WidthInterpolation
+Egami.Drawing.WidthInterpolation.Smooth = 0 -> Egami.Drawing.WidthInterpolation
+Egami.Drawing.WidthProfile
+Egami.Drawing.WidthProfile.<Clone>$() -> Egami.Drawing.WidthProfile!
+Egami.Drawing.WidthProfile.Equals(Egami.Drawing.WidthProfile? other) -> bool
+Egami.Drawing.WidthProfile.Interpolation.get -> Egami.Drawing.WidthInterpolation
+Egami.Drawing.WidthProfile.Interpolation.init -> void
+Egami.Drawing.WidthProfile.Stops.get -> System.Collections.Generic.IReadOnlyList<Egami.Drawing.WidthStop>!
+Egami.Drawing.WidthStop
+Egami.Drawing.WidthStop.Equals(Egami.Drawing.WidthStop other) -> bool
+Egami.Drawing.WidthStop.Position.get -> float
+Egami.Drawing.WidthStop.Width.get -> float
+Egami.Drawing.WidthStop.WidthStop() -> void
+Egami.Drawing.WidthStop.WidthStop(float position, float width) -> void
+override Egami.Drawing.WidthProfile.Equals(object? obj) -> bool
+override Egami.Drawing.WidthProfile.GetHashCode() -> int
+override Egami.Drawing.WidthProfile.ToString() -> string!
+override Egami.Drawing.WidthStop.GetHashCode() -> int
+static Egami.Drawing.WidthProfile.Create(params System.ReadOnlySpan<Egami.Drawing.WidthStop> stops) -> Egami.Drawing.WidthProfile!
+static Egami.Drawing.WidthProfile.operator !=(Egami.Drawing.WidthProfile? left, Egami.Drawing.WidthProfile? right) -> bool
+static Egami.Drawing.WidthProfile.operator ==(Egami.Drawing.WidthProfile? left, Egami.Drawing.WidthProfile? right) -> bool
+static Egami.Drawing.WidthStop.operator !=(Egami.Drawing.WidthStop left, Egami.Drawing.WidthStop right) -> bool
+static Egami.Drawing.WidthStop.operator ==(Egami.Drawing.WidthStop left, Egami.Drawing.WidthStop right) -> bool
+~override Egami.Drawing.WidthStop.Equals(object obj) -> bool
+~override Egami.Drawing.WidthStop.ToString() -> string

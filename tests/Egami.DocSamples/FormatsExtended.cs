@@ -9,6 +9,7 @@ using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.Pcx;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sgi;
+using Egami.Formats.Extended.Sixel;
 using Egami.Formats.Extended.SunRaster;
 using Egami.Formats.Extended.Textures;
 using Egami.Formats.Extended.Xbm;
@@ -16,6 +17,7 @@ using Egami.Metadata;
 using Egami.Ocr;
 using Egami.Operations;
 using Egami.Pixels;
+using Egami.Quantization;
 
 namespace Egami.DocSamples;
 
@@ -1245,6 +1247,35 @@ public class FormatsExtended
         Assert.True(new FileInfo("duck-near.jls").Length < new FileInfo("duck-hp1.jls").Length);
         JpegLsDetails details = Assert.IsType<JpegLsDetails>(Raster.Load("scan-12.jls", EgamiContext.Default.WithJpegLs()).Metadata.FormatDetails);
         Assert.Equal(12, details.BitsPerSample);
+    }
+
+    [Fact]
+    public void Sixel()
+    {
+        using SampleFiles files = new();
+
+        #region sixel
+        // Sixel (.six, .sixel) is the graphics many terminals draw; WithExtendedFormats() registers it too.
+        EgamiContext context = EgamiContext.Default.WithSixel();
+        using Raster duck = Raster.Load("duck.png", context);
+
+        // 64 colors, dithered. Write the file's bytes to a terminal that draws Sixel to see the picture.
+        using (FileStream output = File.Create("duck.six"))
+        {
+            duck.Save(output, SixelFormat.Info, new SixelWriterOptions { Palette = new PaletteOptions { MaxColors = 64 } });
+        }
+
+        using Raster back = Raster.Load("duck.six", context);
+        SixelDetails details = (SixelDetails)back.Metadata.FormatDetails!;
+        Console.WriteLine($"{back.Width}×{back.Height}, {details.ColorRegistersUsed} registers, aspect {details.PixelAspectRatio}");
+
+        // A capture from another program may have tall pixels: ask for the shape a terminal shows.
+        using Raster shown = Raster.Load("duck.six", context, new SixelReaderOptions { ApplyAspectRatio = true });
+        #endregion
+
+        Assert.Equal((duck.Width, duck.Height), (back.Width, back.Height));
+        Assert.InRange(details.ColorRegistersUsed, 2, 64);
+        Assert.Equal(back.Height, shown.Height);
     }
 
     private static byte[] SavePcx(Raster image)
