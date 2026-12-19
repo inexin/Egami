@@ -3,6 +3,11 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Unreleased
+
+- Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
+  12-bit Compressed mode is refused.
+
 ## Egami.Drawing 1.8.0 (unreleased)
 
 ### Variable-width strokes
