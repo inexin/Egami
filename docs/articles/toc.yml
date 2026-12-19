@@ -22,6 +22,8 @@
       href: guides/metadata.md
     - name: Editing metadata
       href: guides/metadata-editing.md
+    - name: Content Credentials
+      href: guides/content-credentials.md
     - name: Performance
       href: performance.md
     - name: Pixel types

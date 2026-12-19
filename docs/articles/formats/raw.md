@@ -126,7 +126,33 @@ The develop runs in parallel bands, and its output is the same for any `EgamiCon
 
 ## Lens profiles
 
-A file that carries its own lens corrections (a DNG's warp and vignetting opcodes) is corrected with those. For other files,
+A file that carries its own lens corrections (a DNG's warp and vignetting opcodes) is corrected with those. So is a file that
+records what its camera corrects in its own JPEGs: Panasonic's distortion (on every body, when the camera has it on) and
+Fujifilm's distortion and vignetting (on the bodies whose tables were checked against the camera's JPEG). Egami turns that data
+into the same DNG opcodes, so a converted DNG carries them, and `RawDetails.LensProfile` names the source, for example
+"Fujifilm in-camera: distortion, vignetting". Lateral chromatic aberration is not part of it; `AutoChromaticAberration` still
+applies on request. Data that is not plausible is not applied, with a `Raw.LensCorrectionSkipped` warning.
+
+How close a corrected develop comes to the camera's own JPEG was measured on one raw per body (CC0 sample files): the
+largest shift of the four corners, in pixels of a 1440 pixel wide image.
+
+| Body | Without the correction | With it |
+| --- | --- | --- |
+| Fujifilm X-T3 | 28.8 | 2.7 |
+| Fujifilm X-T4 | 27.6 | 0.8 |
+| Fujifilm X-T5 | 25.6 | 1.8 |
+| Fujifilm X-E3 | 12.7 | 0.1 (8.9 in one corner of this scene, in Adobe's DNG as well) |
+| Fujifilm X-S10 | 9.5 | 1.2 |
+| Fujifilm X-Pro3 (little detail in the corners) | 31.2 | 1.2 |
+| Fujifilm X-T30 | 22.7 | 1.2 |
+| Fujifilm GFX100S | 10.6 | 0.2 |
+| Fujifilm X-T2, X100V, X-H2 (no distortion to correct) | 0.1 to 0.2 | 0.1 to 0.2 |
+| Panasonic GX85, G9, LX100, TZ100, FZ1000, GH5S, G85, S5, GM1, GX9 | 1.2 to 32.2 | 0.0 |
+
+Where Adobe DNG Converter writes its own correction for these Fujifilm files, its DNG is as far from the JPEG (0.8 to
+2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off.
+
+For other files,
 `RawReaderOptions.LensProfiles` names folders of lens profiles that Egami reads at run time: Lensfun database files (`.xml`)
 and Adobe lens profiles (`.lcp`). Two kinds of folders are searched as well when they are there: a system Lensfun install (such
 as `/usr/share/lensfun` on Linux), and the folders Adobe's software (Camera Raw, Lightroom, DNG Converter) installs its lens
@@ -168,8 +194,8 @@ EXIF (with GPS) and XMP come through as for TIFF.
 - Non-square pixels (DefaultScale other than 1) are developed square. The third calibration illuminant of DNG 1.6, profile gain
   table maps, semantic masks and extra camera profiles are not read; opcode TrimBounds and WarpRectilinear2 are skipped with a
   warning.
-- Lens corrections that cameras record in their own maker notes (Fujifilm, Micro Four Thirds, Nikon Z, Sony) are not read;
-  a lens profile, or `AutoChromaticAberration`, corrects those files instead.
+- Of the lens corrections cameras record in their own tags, those of Nikon Z and Sony, and of Olympus and OM System Micro Four
+  Thirds bodies, are not read; a lens profile, or `AutoChromaticAberration`, corrects those files instead.
 - Without a NoiseProfile (maker formats), luminance noise reduction measures the noise from the flattest parts of the image.
   Over the corpus the measure is a median 1.2 times Adobe's calibrated profiles, but for a few files (strongly textured scenes,
   the Canon EOS 350D, the Panasonic GH6) it reads up to several times higher, so the same setting reduces more. Luminance

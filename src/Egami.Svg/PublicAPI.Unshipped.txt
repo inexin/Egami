@@ -1,1 +1,2 @@
 #nullable enable
+Egami.Svg.SvgDocument.ReadContentCredentials(Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paManifestStore?
