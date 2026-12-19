@@ -130,18 +130,29 @@ internal sealed class Certificate
     /// <summary>Returns whether two DER encoded names are the same (RFC 5280, 7.1).</summary>
     internal static bool SameName(ReadOnlyMemory<byte> first, ReadOnlyMemory<byte> second) =>
         first.Span.SequenceEqual(second.Span)
-        || string.Equals(Canonical(first), Canonical(second), StringComparison.Ordinal);
+        || (Canonical(first) is string one && string.Equals(one, Canonical(second), StringComparison.Ordinal));
 
-    /// <summary>Returns a name's attributes in a form that two equal names share, one relative name to a line.</summary>
-    internal static string Canonical(ReadOnlyMemory<byte> name)
+    /// <summary>
+    /// Returns a name's attributes in a form that two equal names share, one relative name to a line, or
+    /// <see langword="null"/> when the bytes are not a name: names also come from OCSP responses, time stamps and
+    /// constraints, which are not read as closely as a certificate's own.
+    /// </summary>
+    internal static string? Canonical(ReadOnlyMemory<byte> name)
     {
-        StringBuilder canonical = new();
-        foreach (List<(string Oid, string Value)> relative in Relatives(name))
+        try
         {
-            canonical.AppendJoin('+', relative.Select(a => a.Oid + "=" + Fold(a.Value)).Order(StringComparer.Ordinal)).Append('\n');
-        }
+            StringBuilder canonical = new();
+            foreach (List<(string Oid, string Value)> relative in Relatives(name))
+            {
+                canonical.AppendJoin('+', relative.Select(a => a.Oid + "=" + Fold(a.Value)).Order(StringComparer.Ordinal)).Append('\n');
+            }
 
-        return canonical.ToString();
+            return canonical.ToString();
+        }
+        catch (Exception exception) when (exception is AsnContentException or ArgumentException)
+        {
+            return null;
+        }
     }
 
     private static string Fold(string value) =>
@@ -429,7 +440,9 @@ internal sealed class NameConstraints
         switch (name.Type)
         {
             case GeneralName.Directory:
-                return Certificate.Canonical(name.Value).StartsWith(Certificate.Canonical(subtree.Value), StringComparison.Ordinal);
+                return Certificate.Canonical(name.Value) is string full && Certificate.Canonical(subtree.Value) is string prefix
+                    ? full.StartsWith(prefix, StringComparison.Ordinal)
+                    : null;
             case GeneralName.Address:
                 ReadOnlySpan<byte> address = name.Value.Span;
                 ReadOnlySpan<byte> range = subtree.Value.Span;

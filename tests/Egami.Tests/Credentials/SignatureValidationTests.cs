@@ -1,7 +1,9 @@
 using System.Net;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+
 using Egami.ContentCredentials;
+
 using Pki = Egami.Tests.Credentials.TestPki;
 
 namespace Egami.Tests.Credentials;
@@ -431,7 +433,7 @@ public class SignatureValidationTests
         // The signature does not depend on the assertion: it is stamped, then added.
         byte[] claim = C2paBuilder.Cbor(C2paBuilder.ClaimV2("c2pa.actions.v2"));
         byte[] cose = Pki.Sign(claim, old.Key, [(1, -7), (33, Pki.Chain(old, Authority))]);
-        byte[] signature = cose[cose.AsSpan().LastIndexOf(new byte[] { 0xF6, 0x58, 0x40 }) ..][1..];
+        byte[] signature = cose[cose.AsSpan().LastIndexOf(new byte[] { 0xF6, 0x58, 0x40 })..][1..];
         byte[] token = Pki.TimeStamp(Countersigned(signature, old), Tsa, Stamped);
         byte[] bad = Pki.TimeStamp([1], Tsa, Stamped);
 
@@ -657,5 +659,34 @@ public class SignatureValidationTests
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => store.VerifySignaturesAsync(cancellationToken: new CancellationToken(canceled: true)));
+    }
+
+    // The padding a claim generator leaves in the signature box must be passed over, not copied.
+    [Fact]
+    public void CheckingASignatureDoesNotCopyItsPadding()
+    {
+        C2paManifestStore store = C2paManifestStore.Parse(ByLeaf(unprotected: (_, _) => [("pad", new byte[4 << 20])]));
+        ContentCredentialsOptions options = Options();
+        long allocated = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            Assert.True(store.VerifySignatures(options)[0].IsSignatureValid);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        Assert.True(allocated < 128 * 1024, $"{allocated:N0} bytes allocated; the budget is 131,072");
+    }
+
+    // Found by fuzzing: the responder's name in a response is compared, not read with a certificate.
+    [Theory]
+    [InlineData(new byte[] { 0x30, 0x03, 0x41, 0x01, 0x00 })]
+    [InlineData(new byte[] { 0x30, 0x05, 0x31, 0x7F })]
+    [InlineData(new byte[] { 0x30, 0x0C, 0x31, 0x0A, 0x30, 0x08, 0x06, 0x03, 0x55, 0x04, 0x03, 0x13, 0x01, 0x24 })]
+    [InlineData(new byte[0])]
+    public void ANameThatCannotBeReadIsNobodys(byte[] name)
+    {
+        Assert.Null(Certificate.Canonical(name));
+        Assert.False(Certificate.SameName(name, new byte[] { 0x30, 0x00 }));
     }
 }

@@ -28,8 +28,11 @@ changes that break code come only in a new major version.
 
 - Egami: `Raster.ReadContentCredentials` reads the C2PA manifest store (Content Credentials) of JPEG, PNG, TIFF, DNG, GIF, WebP,
   HEIF, HEIC, AVIF and JPEG XL files and of .c2pa sidecars, without decoding pixels or using the network: the manifests,
-  claims and standard assertions, and the URI of a remote store. Nothing is verified yet: signatures, hashes and trust are not
-  checked.
+  claims and standard assertions, and the URI of a remote store. Reading verifies nothing.
+- Egami: `C2paManifestStore.VerifySignatures` checks claim signatures (ECDSA, RSA-PSS, Ed25519 and ML-DSA), the signing
+  certificate and its path to trust anchors the app gives, RFC 3161 time stamps and OCSP revocation, with the specification's
+  status codes. No trust list is included, and the network is used only for online OCSP, when `ContentCredentialsOptions.Http`
+  is set. Hashes of assertions and of the file are not checked yet.
 - Egami.Svg: `SvgDocument.ReadContentCredentials` reads the store an SVG document carries.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)

@@ -31,6 +31,38 @@ public class ContentCredentials
     }
 
     [Fact]
+    public void Verify()
+    {
+        using SampleFiles files = new();
+
+        // Stands for the trust list an app keeps: here the root of the sample's own signer.
+        byte[] root = Raster.ReadContentCredentials("signed.jpg")!.VerifySignatures()[0].Certificates[^1].ToArray();
+        File.WriteAllText("trust-list.pem", System.Security.Cryptography.PemEncoding.WriteString("CERTIFICATE", root));
+
+        #region verify
+        // Nothing is trusted until the app says so, and nothing is fetched unless options.Http is set.
+        ContentCredentialsOptions options = new();
+        foreach (C2paTrustAnchor anchor in C2paTrustAnchor.ReadPem(File.ReadAllText("trust-list.pem")))
+        {
+            options.TrustAnchors.Add(anchor);
+        }
+
+        C2paManifestStore store = Raster.ReadContentCredentials("signed.jpg")!;
+        foreach (C2paSignatureVerification result in store.VerifySignatures(options))
+        {
+            Console.WriteLine($"{result.SignerSubject}: signature valid {result.IsSignatureValid}, "
+                + $"signer trusted {result.IsSignerTrusted}, signed at {result.TimeStamp:u}");
+            foreach (C2paStatus status in result.Status.Where(s => s.Kind == C2paStatusKind.Failure))
+            {
+                Console.WriteLine($"{status.Code}: {status.Explanation}");
+            }
+        }
+        #endregion
+
+        Assert.True(store.VerifySignatures(options)[^1].IsSignatureValid);
+    }
+
+    [Fact]
     public void Assertions()
     {
         using SampleFiles files = new();
