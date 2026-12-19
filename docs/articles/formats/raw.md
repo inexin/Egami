@@ -41,7 +41,8 @@ develop if that does, else the full develop. LoadAll gives the developed image, 
 A maker file goes through the same develop as a DNG. What a DNG carries in its tags comes from elsewhere:
 
 - The sensor data is decoded by each maker's codec: Canon's sliced lossless JPEG and sRAW and mRAW, Nikon's Huffman coding and
-  curve, Pentax's Huffman coding, Sony's ARW2, ARW1 and lossless JPEG tiles, Olympus's and Panasonic's own codings (Panasonic
+  curve, Pentax's Huffman coding, Sony's ARW2, ARW1, lossless JPEG tiles and ARW6 (the Compressed and Compressed
+  HQ raw of the ILCE-7RM6 and ILCE-7M5), Olympus's and Panasonic's own codings (Panasonic
   RawFormat 4 to 8, and the 12-bit packed and 16-bit data of older files without a RawFormat tag, such as the DMC-FZ8, FZ50
   and LX1 and the Leica Digilux 3), Fujifilm's compressed codec (lossless and lossy, X-Trans and Bayer), Samsung's three
   SRW codecs and the plain packings. Decoded mosaics are bit for bit those Adobe DNG Converter stores (on 41 CC0 sample files), but for defective
@@ -57,7 +58,7 @@ A maker file goes through the same develop as a DNG. What a DNG carries in its t
   dynamic-range setting moves the baseline exposure as it does in Adobe's DNGs.
 
 Not read: Sony SRF, Nikon's small (sNEF) and High Efficiency raws, the Sony A100, RAFs from before 2012 whose CFA section is not
-a TIFF, and 14-bit packed RAFs. They throw `NotSupportedException`.
+a TIFF, and 14-bit packed RAFs, and the 12-bit Compressed mode of ARW6. They throw `NotSupportedException`.
 
 ## Canon CR3
 

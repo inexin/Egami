@@ -12,7 +12,7 @@ namespace Egami.Formats.Extended.Raw;
 /// </summary>
 internal static class MakerDecoders
 {
-    public static void Decode(RawSensor sensor, RawTiff tiff, RawPixels pixels, ParallelOptions parallel, Action<int, string> damaged)
+    public static void Decode(RawSensor sensor, RawTiff tiff, RawPixels pixels, EgamiInput input, ParallelOptions parallel, Action<int, string> damaged)
     {
         long offset = tiff.Origin + (sensor.Offsets.Length > 0 ? sensor.Offsets[0] : 0);
         // A count of 0 means the data runs to the end of the file (Panasonic).
@@ -35,7 +35,7 @@ internal static class MakerDecoders
 
         try
         {
-            Dispatch(sensor, tiff, pixels, parallel, damaged, offset, count);
+            Dispatch(sensor, tiff, pixels, input, parallel, damaged, offset, count);
         }
         catch (Exception e) when (Malformed(e))
         {
@@ -55,7 +55,7 @@ internal static class MakerDecoders
         or OverflowException or DivideByZeroException
         || (e is AggregateException a && a.InnerExceptions.All(Malformed));
 
-    private static void Dispatch(RawSensor sensor, RawTiff tiff, RawPixels pixels, ParallelOptions parallel, Action<int, string> damaged, long offset, long count)
+    private static void Dispatch(RawSensor sensor, RawTiff tiff, RawPixels pixels, EgamiInput input, ParallelOptions parallel, Action<int, string> damaged, long offset, long count)
     {
         ReadOnlySpan<byte> data = tiff.Data.AsSpan((int)offset, (int)count);
         switch (sensor.Codec)
@@ -80,6 +80,14 @@ internal static class MakerDecoders
                 break;
             case RawCodec.SonyLossless:
                 SonyLossless(sensor, tiff, pixels, parallel, damaged);
+                break;
+            case RawCodec.SonyArw6:
+                if (sensor.Offsets.Length != 1)
+                {
+                    throw new NotSupportedException("Egami reads an ARW6 image stored in one strip only.");
+                }
+
+                SonyArw6.Decode(tiff.Data.AsMemory((int)offset, (int)count), ((SonyArw6Tags)sensor.CodecData!).Bits, pixels, input, parallel, damaged);
                 break;
             case RawCodec.Olympus:
                 Olympus(data, pixels, (OlympusParams)sensor.CodecData!);

@@ -5,6 +5,8 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
+- Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
+  12-bit Compressed mode is refused.
 - Egami.Formats.Extended: a develop and a DNG conversion apply the lens corrections a camera records in the raw file:
   Panasonic's distortion, and Fujifilm's distortion and vignetting on checked bodies. `RawReaderOptions.LensCorrections` turns
   them off. They take the place of a matching lens profile, so those files develop differently than before.
