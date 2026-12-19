@@ -54,6 +54,23 @@ points, for code that reads paths back.
 - Overlaps within one stroke never double the color.
 - `DrawPoints` takes a `PointMode`: dots, pairs of points as lines, or one polyline.
 
+### Variable width
+
+`Stroke.Widths` takes a `WidthProfile`: `WidthStop` widths along each contour, for tapered ends, swelling brush lines and pen pressure.
+Positions are fractions of the contour's length and widths are multiples of `Stroke.Width`, so one profile serves any pen
+size. The width goes from stop to stop on a smooth curve that never overshoots them, or in straight steps with
+`WidthInterpolation.Linear`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#variableWidth)]
+
+- The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the circles centred on
+  the path. A corner takes the join, and each end the cap, at the width there; a width of 0 ends in a point.
+- On a closed contour give positions 0 and 1 the same width, or the width takes a step at the start.
+- The raster canvas and `Stroke.ToPath` follow the profile. Other canvases (PDF, SVG, EMF, ink) and saved pictures do not yet.
+- Where a variable stroke's outline overlaps itself (inside tight turns, and where the path crosses itself) a few edge pixels
+  can come out darker than the exact shape, as with any stroke that crosses itself. `ToPath(path, scale, simplify: true)`
+  removes the overlaps.
+
 ## Paints
 
 A color converts to a `SolidPaint` wherever a `Paint` is expected. The paint also carries a `BlendMode`, an `Opacity` and
