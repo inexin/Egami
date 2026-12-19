@@ -133,6 +133,7 @@ public class SignatureValidationTests
         byte[] changed = [.. store];
         changed[changed.AsSpan().IndexOf("xmp:iid:1"u8)] ^= 1;
         Assert.Contains("claimSignature.mismatch", Verified(changed));
+        Assert.DoesNotContain("claimSignature.insideValidity", Verified(changed));
     }
 
     [Fact]

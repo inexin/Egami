@@ -135,7 +135,8 @@ internal sealed class SignatureValidator(
             Add("signingCredential.untrusted", "The signing credential does not lead to a trust anchor, or an authority on the way was revoked.");
         }
 
-        if (algorithm.Verify(signer, cose.ToBeSigned("Signature1", claim.Data.Span), cose.Signature.Span))
+        bool signed = algorithm.Verify(signer, cose.ToBeSigned("Signature1", claim.Data.Span), cose.Signature.Span);
+        if (signed)
         {
             Add("claimSignature.validated", "The claim signature is valid.");
         }
@@ -144,14 +145,15 @@ internal sealed class SignatureValidator(
             Add("claimSignature.mismatch", "The claim signature does not match the claim and the signing certificate.");
         }
 
-        // The attested time when there is a trusted time stamp, else now (14.8.2).
-        if (CertificatePath.ValidAt(certificates, stamped ?? _now))
-        {
-            Add("claimSignature.insideValidity", "The claim was signed while its certificates were valid.");
-        }
-        else
+        // The attested time when there is a trusted time stamp, else now (14.8.2). A claim that was not signed was signed at
+        // no time.
+        if (!CertificatePath.ValidAt(certificates, stamped ?? _now))
         {
             Add("claimSignature.outsideValidity", "A certificate of the signing credential was not valid at the time.");
+        }
+        else if (signed)
+        {
+            Add("claimSignature.insideValidity", "The claim was signed while its certificates were valid.");
         }
 
         DateTimeOffset? claimed = cose.ClaimedSigningTime;
