@@ -9,8 +9,8 @@ changes that break code come only in a new major version.
   12-bit Compressed mode is refused.
 - Egami.Formats.Extended: a develop and a DNG conversion apply the lens corrections a camera records in the raw file:
   Panasonic's distortion, Fujifilm's distortion and vignetting, and Sony's and Nikon Z's distortion, the last three on checked
-  bodies. `RawReaderOptions.LensCorrections` turns
-  them off. They take the place of a matching lens profile, so those files develop differently than before.
+  bodies. `RawReaderOptions.LensCorrections` turns them off. They take the place of a matching lens profile, so those files
+  develop differently than before.
 - Egami.Formats.Extended: reads and writes Sixel (`.six`, `.sixel`), DEC's terminal graphics: `SixelFormat`,
   `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
   sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.

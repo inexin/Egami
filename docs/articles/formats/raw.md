@@ -150,9 +150,18 @@ largest shift of the four corners, in pixels of a 1440 pixel wide image.
 | Fujifilm GFX100S | 10.6 | 0.2 |
 | Fujifilm X-T2, X100V, X-H2 (no distortion to correct) | 0.1 to 0.2 | 0.1 to 0.2 |
 | Panasonic GX85, G9, LX100, TZ100, FZ1000, GH5S, G85, S5, GM1, GX9 | 1.2 to 32.2 | 0.0 |
+| Sony ILCE-7RM4A | 15.5 | 0.8 |
+| Sony ILCE-6700 (little detail in the corners) | 29 | 3.6 |
+| Nikon Z 6 | 22.2 | 1.4 |
+| Nikon Z 6II | 22.2 | 0.9 |
+| Nikon Z 7 | 25.2 | 1.8 |
+| Nikon Z 8 | 5.5 | 0.1 |
+| Nikon Z f (little detail in the corners) | 15 | 0.3 |
 
 Where Adobe DNG Converter writes its own correction for these Fujifilm files, its DNG is as far from the JPEG (0.8 to
-2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off.
+2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off. It writes no distortion
+for the Sony and Nikon Z files, so those have only the camera's JPEG to compare with. The Sony ILCE-7M3, 7CR, 7RM6, 7M5 and
+ZV-E10 samples were shot with the camera's correction off or in 16:9, so their correction was not measured.
 
 For other files,
 `RawReaderOptions.LensProfiles` names folders of lens profiles that Egami reads at run time: Lensfun database files (`.xml`)
