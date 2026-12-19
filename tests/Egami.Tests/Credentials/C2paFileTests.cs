@@ -392,4 +392,26 @@ public class C2paFileTests
     {
         public override bool CanSeek => false;
     }
+
+    [Fact]
+    public void ReadsALargeStoreWithoutCopyingItOverAndOver()
+    {
+        byte[] thumbnail = Super(
+            "bfdb",
+            "c2pa.thumbnail.claim",
+            Box("bfdb", [0, .. "image/jpeg"u8.ToArray(), 0]),
+            Box("bidb", new byte[4 << 20]));
+        byte[] store = Store(Manifest("urn:c2pa:test", thumbnail));
+        long allocated = 0;
+        for (int i = 0; i < 3; i++)
+        {
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            C2paManifestStore.Parse(store);
+            allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        // The parsed store keeps one copy of the data; nothing is allocated per byte beyond that.
+        long budget = store.Length + (64 * 1024);
+        Assert.True(allocated < budget, $"{allocated:N0} bytes allocated; the budget is {budget:N0}");
+    }
 }
