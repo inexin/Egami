@@ -165,6 +165,12 @@ internal sealed class ContentCredentialsLocator
                     int header = 8;
                     if (boxLength == 1)
                     {
+                        if (segment.Length < 24)
+                        {
+                            position += 2 + length;
+                            continue;
+                        }
+
                         boxLength = BinaryPrimitives.ReadUInt64BigEndian(segment[16..]);
                         header = 16;
                     }
