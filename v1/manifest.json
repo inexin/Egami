@@ -1561,6 +1561,412 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paAction.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paAction.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paAction",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paAction.yml\" sourcestartlinenumber=\"1\">One action of an actions assertion (C2PA specification 16.4.1), with its template's values merged in.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paActionsAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paActionsAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paActionsAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paActionsAssertion.yml\" sourcestartlinenumber=\"1\">An actions assertion (<code>c2pa.actions</code>, deprecated, or <code>c2pa.actions.v2</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paAiDisclosureAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paAiDisclosureAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paAiDisclosureAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paAiDisclosureAssertion.yml\" sourcestartlinenumber=\"1\">An AI disclosure assertion (<code>c2pa.ai-disclosure</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paAlternativeContentAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paAlternativeContentAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paAlternativeContentAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paAlternativeContentAssertion.yml\" sourcestartlinenumber=\"1\">An alternative content representation assertion (16.6.2), such as an original preservation image.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paAssertion.yml\" sourcestartlinenumber=\"1\">One assertion of a manifest: a labelled statement about the asset. The standard assertions of the C2PA specification have\ntheir own classes, such as <xref href=\"Egami.ContentCredentials.C2paActionsAssertion\" data-throw-if-not-resolved=\"false\"></xref>; every other keeps its <xref href=\"Egami.ContentCredentials.C2paAssertion.Value\" data-throw-if-not-resolved=\"false\"></xref> or <xref href=\"Egami.ContentCredentials.C2paAssertion.Data\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paAssetType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paAssetType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paAssetType",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paAssetType.yml\" sourcestartlinenumber=\"1\">A type of an asset.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paAssetTypeAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paAssetTypeAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paAssetTypeAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paAssetTypeAssertion.yml\" sourcestartlinenumber=\"1\">An asset type assertion (<code>c2pa.asset-type.v2</code>, or the deprecated <code>c2pa.asset-type</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paCertificateStatusAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paCertificateStatusAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paCertificateStatusAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paCertificateStatusAssertion.yml\" sourcestartlinenumber=\"1\">A certificate status assertion (<code>c2pa.certificate-status</code>): stored OCSP responses.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paClaim.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paClaim.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paClaim",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paClaim.yml\" sourcestartlinenumber=\"1\">The claim of a manifest (C2PA specification, clause 10): the assertions, the generator and the signature's place.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paContentType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paContentType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paContentType",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paContentType.yml\" sourcestartlinenumber=\"1\">How an assertion's content is stored.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paEmbeddedDataAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paEmbeddedDataAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paEmbeddedDataAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paEmbeddedDataAssertion.yml\" sourcestartlinenumber=\"1\">A thumbnail, icon or other embedded file assertion.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paGenerator.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paGenerator.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paGenerator",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paGenerator.yml\" sourcestartlinenumber=\"1\">The software or hardware that made a claim or did an action.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paHashedUri.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paHashedUri.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paHashedUri",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paHashedUri.yml\" sourcestartlinenumber=\"1\">A reference to part of the manifest store, or to external data, with a hash of it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paIngredientAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paIngredientAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paIngredientAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paIngredientAssertion.yml\" sourcestartlinenumber=\"1\">An ingredient assertion: a file the asset was made from (C2PA specification 16.5).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paManifest.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paManifest.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paManifest",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paManifest.yml\" sourcestartlinenumber=\"1\">One manifest of a store: a set of assertions, the claim that lists them and the claim's signature.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paManifestKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paManifestKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paManifestKind",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paManifestKind.yml\" sourcestartlinenumber=\"1\">The kind of a manifest.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paManifestStore.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paManifestStore.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paManifestStore",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paManifestStore.yml\" sourcestartlinenumber=\"1\">A C2PA manifest store (Content Credentials, C2PA specification 2.5): the manifests a file carries about how it was made and\nchanged. Reading does not check signatures, hashes or trust: the store says what the file claims, not that it is true.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paMetadataAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paMetadataAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paMetadataAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paMetadataAssertion.yml\" sourcestartlinenumber=\"1\">A metadata assertion (<code>c2pa.metadata</code>, a label ending in <code>.metadata</code>, or the deprecated <code>stds.exif</code>,\n<code>stds.iptc</code> and <code>stds.schema-org</code> ones): JSON-LD in <xref href=\"Egami.ContentCredentials.C2paAssertion.Value\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paRange.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paRange.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paRange",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paRange.yml\" sourcestartlinenumber=\"1\">One range of a region: <code>spatial</code>, <code>temporal</code>, <code>frame</code>, <code>textual</code> or <code>identified</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paRegion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paRegion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paRegion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paRegion.yml\" sourcestartlinenumber=\"1\">A region of an asset (C2PA specification 16.9.2), made of one or more ranges.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paShape.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paShape.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paShape",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paShape.yml\" sourcestartlinenumber=\"1\">The shape of a spatial range: <code>rectangle</code>, <code>circle</code> or <code>polygon</code>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paSoftBindingAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paSoftBindingAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paSoftBindingAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSoftBindingAssertion.yml\" sourcestartlinenumber=\"1\">A soft binding assertion (<code>c2pa.soft-binding</code>): invisible watermarks or fingerprints.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paSoftBindingBlock.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paSoftBindingBlock.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paSoftBindingBlock",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSoftBindingBlock.yml\" sourcestartlinenumber=\"1\">One block of a soft binding: a watermark or fingerprint value and where it applies.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paStatus.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paStatus.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paStatus",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paStatus.yml\" sourcestartlinenumber=\"1\">A validation status of the C2PA specification, such as <code>claim.missing</code>, about one part of a manifest store.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paStoreLocation.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paStoreLocation.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paStoreLocation",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paStoreLocation.yml\" sourcestartlinenumber=\"1\">Where a manifest store was found.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paTimeStampAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paTimeStampAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paTimeStampAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paTimeStampAssertion.yml\" sourcestartlinenumber=\"1\">A time stamp assertion (<code>c2pa.time-stamp</code>): time stamp tokens (RFC 3161) for manifests of the store.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paTrainingMiningAssertion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paTrainingMiningAssertion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paTrainingMiningAssertion",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paTrainingMiningAssertion.yml\" sourcestartlinenumber=\"1\">A training and data mining assertion (<code>c2pa.training-mining</code> of earlier versions of the specification, or\n<code>cawg.training-mining</code>).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paTrainingMiningEntry.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paTrainingMiningEntry.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paTrainingMiningEntry",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paTrainingMiningEntry.yml\" sourcestartlinenumber=\"1\">One entry of a training and data mining assertion.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.CorruptDataException.yml",
       "output": {
         ".html": {
@@ -24674,6 +25080,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/guides/compression.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/guides/content-credentials.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/content-credentials.html"
         }
       },
       "version": ""
