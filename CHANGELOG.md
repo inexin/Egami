@@ -10,6 +10,7 @@ changes that break code come only in a new major version.
 - Egami.Formats.Extended: a develop and a DNG conversion apply the lens corrections a camera records in the raw file:
   Panasonic's distortion, and Fujifilm's distortion and vignetting on checked bodies. `RawReaderOptions.LensCorrections` turns
   them off. They take the place of a matching lens profile, so those files develop differently than before.
+- Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 

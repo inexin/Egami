@@ -66,6 +66,9 @@ internal static class MakerDecoders
             case RawCodec.Packed12Lsb:
                 Packed12Lsb(data, pixels);
                 break;
+            case RawCodec.Packed14:
+                Packed14(data, pixels);
+                break;
             case RawCodec.PentaxHuffman:
                 Pentax(data, pixels, (PentaxTable?)sensor.CodecData, sensor.Bits);
                 break;
@@ -216,6 +219,34 @@ internal static class MakerDecoders
         {
             out16[i] = (ushort)(data[p] | ((data[p + 1] & 0xF) << 8));
             out16[i + 1] = (ushort)((data[p + 1] >> 4) | (data[p + 2] << 4));
+        }
+    }
+
+    /// <summary>
+    /// 14-bit samples packed without gaps into little-endian 32-bit words, each read from its most significant bit
+    /// (Fujifilm's 14-bit uncompressed RAF of a Bayer body, measured).
+    /// </summary>
+    private static void Packed14(ReadOnlySpan<byte> data, RawPixels pixels)
+    {
+        Span<ushort> out16 = pixels.U16;
+        ulong buffer = 0;
+        int held = 0;
+        for (int i = 0, p = 0; i < out16.Length; i++)
+        {
+            if (held < 14)
+            {
+                if (p + 4 > data.Length)
+                {
+                    break;
+                }
+
+                buffer = (buffer << 32) | BinaryPrimitives.ReadUInt32LittleEndian(data[p..]);
+                p += 4;
+                held += 32;
+            }
+
+            held -= 14;
+            out16[i] = (ushort)((buffer >> held) & 0x3FFF);
         }
     }
 

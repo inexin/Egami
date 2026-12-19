@@ -39,6 +39,7 @@ internal enum RawCodec
     PanasonicV8,
     Canon,
     Packed12Lsb,
+    Packed14,
     Unpacked16,
     FujiCompressed,
     CanonSraw,

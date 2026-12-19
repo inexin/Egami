@@ -57,7 +57,11 @@ internal static class RafParser
         {
             codec = RawCodec.Unpacked16;
         }
-        else if (count >= (long)width * height * 3 / 2)
+        else if (bits == 14 && count * 8 >= (long)width * height * 14)
+        {
+            codec = RawCodec.Packed14;
+        }
+        else if (bits == 12 && count >= (long)width * height * 3 / 2)
         {
             codec = RawCodec.Packed12Lsb;
         }
