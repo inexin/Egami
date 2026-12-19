@@ -31,6 +31,8 @@ and no `Configuration`.
   `ReaderOptions`.
 - `Raster.ReadMetadata(path)`: EXIF, XMP, IPTC, ICC and resolution without decoding. `Raster.EditMetadata(path, m => ...)`:
   changes metadata (JPEG, PNG, WebP, GIF, TIFF, PSD, AVIF, HEIC, JPEG XL) without re-encoding pixels (`m.RemoveGps()`, `m.SetCopyright(...)`, `m.SetKeywords(...)`).
+- `Raster.ReadContentCredentials(path)`: the C2PA manifest store (`Egami.ContentCredentials`), or null. It reads what
+  the file claims; signatures, hashes and trust are not verified, so never report it as proven.
 - `Raster.Create<TPixel>(width, height, fill)`: a new image.
 - `raster.Apply(ops => ...)` and `raster.Derive(ops => ...)`: `Fit`, `Resize`, `Crop`, `AutoOrient`, `Grayscale`, `Blur`,
   `Sharpen`, `Saturation` and the other operations, chained.
