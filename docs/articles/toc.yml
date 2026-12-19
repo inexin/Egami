@@ -102,6 +102,8 @@
       href: formats/radiance.md
     - name: SGI
       href: formats/sgi.md
+    - name: Sixel
+      href: formats/sixel.md
     - name: Sun raster
       href: formats/sun-raster.md
     - name: TGA

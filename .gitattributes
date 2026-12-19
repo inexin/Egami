@@ -44,3 +44,8 @@ tests/images/deflate/** binary
 # C2PA test files are signed: hashes cover their exact bytes.
 tests/images/c2pa/** binary
 tests/images/fuzz/c2pa-seeds/** binary
+
+
+# Sixel files are escape sequences: raw bytes.
+*.six binary
+*.sixel binary
