@@ -322,6 +322,14 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
     {
         RawSensor sensor = file.Frame.Sensor;
         using RawPixels pixels = Pixels(file, sensor, input, strict, warnings);
+        if (typeof(TPixel) == typeof(Gray16) && pixels.Samples == 1 && !pixels.IsFloat)
+        {
+            // The buffer holds exactly the raster's pixels: it becomes the raster's memory.
+            Raster<TPixel> adopted = input.AdoptRaster<TPixel>(pixels.Width, pixels.Height, pixels.Detach());
+            adopted.Metadata.ColorSpace = ColorSpaceHint.Linear;
+            return adopted;
+        }
+
         Raster<TPixel> raster = input.CreateRaster<TPixel>(sensor.Width, sensor.Height);
         try
         {

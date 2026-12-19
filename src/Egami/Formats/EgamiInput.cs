@@ -244,6 +244,31 @@ public sealed class EgamiInput : IDisposable
     }
 
     /// <summary>
+    /// Makes a raster of a buffer this load rented that already holds its pixels, row by row without padding, so a decoder whose
+    /// working buffer is the image does not copy it. The raster owns the buffer, which counts against the memory budget once.
+    /// </summary>
+    internal Raster<TPixel> AdoptRaster<TPixel>(int width, int height, IMemoryOwner<byte> pixels)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        try
+        {
+            if (width < 1 || height < 1)
+            {
+                throw new CorruptDataException(FormatName, -1, $"The image size {width}×{height} is invalid.");
+            }
+
+            Limits.CheckFrameSize(width, height);
+            PixelPlane<TPixel> plane = new(width, height, height, [pixels]);
+            return new Raster<TPixel>(plane, new RasterMetadata { FormatName = FormatName }, Context);
+        }
+        catch
+        {
+            pixels.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Appends a new frame the raster's size to a raster this load created with <see cref="CreateRaster"/>, for readers of animated
     /// formats. The frame counts against <see cref="SafetyLimits.MaxFrames"/> and the load's memory budget. Unless
     /// <paramref name="clear"/> asks for it, its pixels are not cleared.

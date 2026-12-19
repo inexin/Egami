@@ -50,6 +50,9 @@ internal sealed class RawPixels : IDisposable
 
     private Memory<byte> Memory => (_memory ?? throw new ObjectDisposedException(nameof(RawPixels))).Memory;
 
+    /// <summary>Hands the buffer to the caller, who disposes it; this object is empty from then on.</summary>
+    public IMemoryOwner<byte> Detach() => Interlocked.Exchange(ref _memory, null) ?? throw new ObjectDisposedException(nameof(RawPixels));
+
     public void Dispose()
     {
         Interlocked.Exchange(ref _memory, null)?.Dispose();
