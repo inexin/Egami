@@ -133,7 +133,28 @@ bodies whose tables were checked against the camera's JPEG: Sony's ILCE-7RM4A, I
 ZV-E10, in a 3:2 frame, and Nikon's Z 6, Z 6II, Z 7, Z 8 and Z f, in their full 3:2 image area. Sony's and Nikon's are applied
 when the camera had the correction on. Egami turns that data into the same DNG opcodes, so a converted DNG carries them, and `RawDetails.LensProfile` names the source, for example
 "Fujifilm in-camera: distortion, vignetting". Lateral chromatic aberration is not part of it; `AutoChromaticAberration` still
-applies on request. Data that is not plausible is not applied, with a `Raw.LensCorrectionSkipped` warning. For other files,
+applies on request. Data that is not plausible is not applied, with a `Raw.LensCorrectionSkipped` warning.
+
+How close a corrected develop comes to the camera's own JPEG was measured on one raw per body (CC0 sample files): the
+largest shift of the four corners, in pixels of a 1440 pixel wide image.
+
+| Body | Without the correction | With it |
+| --- | --- | --- |
+| Fujifilm X-T3 | 28.8 | 2.7 |
+| Fujifilm X-T4 | 27.6 | 0.8 |
+| Fujifilm X-T5 | 25.6 | 1.8 |
+| Fujifilm X-E3 | 12.7 | 0.1 (8.9 in one corner of this scene, in Adobe's DNG as well) |
+| Fujifilm X-S10 | 9.5 | 1.2 |
+| Fujifilm X-Pro3 (little detail in the corners) | 31.2 | 1.2 |
+| Fujifilm X-T30 | 22.7 | 1.2 |
+| Fujifilm GFX100S | 10.6 | 0.2 |
+| Fujifilm X-T2, X100V, X-H2 (no distortion to correct) | 0.1 to 0.2 | 0.1 to 0.2 |
+| Panasonic GX85, G9, LX100, TZ100, FZ1000, GH5S, G85, S5, GM1, GX9 | 1.2 to 32.2 | 0.0 |
+
+Where Adobe DNG Converter writes its own correction for these Fujifilm files, its DNG is as far from the JPEG (0.8 to
+2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off.
+
+For other files,
 `RawReaderOptions.LensProfiles` names folders of lens profiles that Egami reads at run time: Lensfun database files (`.xml`)
 and Adobe lens profiles (`.lcp`). Two kinds of folders are searched as well when they are there: a system Lensfun install (such
 as `/usr/share/lensfun` on Linux), and the folders Adobe's software (Camera Raw, Lightroom, DNG Converter) installs its lens

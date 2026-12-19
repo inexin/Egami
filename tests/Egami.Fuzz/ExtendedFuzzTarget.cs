@@ -7,12 +7,14 @@ using Egami.Formats.Extended.Fits;
 using Egami.Formats.Extended.JpegLs;
 using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.Raw;
+using Egami.Formats.Extended.Sixel;
 using Egami.Pixels;
+using Egami.Quantization;
 
 namespace Egami.Fuzz;
 
 /// <summary>
-/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw and djvu): each loads its format every way, Probe,
+/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu and sixel): each loads its format every way, Probe,
 /// Load leniently and strictly, as Rgba8 from a stream that cannot seek and row by row through RasterDecoder, which must agree
 /// with Load; a file that loads is saved back in its format and must load again at its size. Only EgamiExceptions may escape.
 /// </summary>
@@ -135,6 +137,27 @@ internal static class ExtendedFuzzTarget
 
                     using RasterList all = Raster.LoadAll(data, format, context, options);
                     using Raster small = Raster.Load(data, format, context, options with { MinimumSize = new Size(1, 1) });
+                }
+
+                if (format == SixelFormat.Info)
+                {
+                    // Every string as a frame, and the register numbers.
+                    using RasterList all = Raster.LoadAll(data, format, context, options);
+                    try
+                    {
+                        using IndexedImage indexed = IndexedImage.Load(data, context, options);
+                        using MemoryStream coded = new();
+                        indexed.Save(coded, format);
+                        using Raster again = Raster.Load(coded.ToArray(), format, context);
+                        if (again.Width != indexed.Width || again.Height != indexed.Height)
+                        {
+                            throw new InvalidOperationException($"{name}: a saved indexed image loads at another size.");
+                        }
+                    }
+                    catch (NotSupportedException)
+                    {
+                        // More than 256 registers, or a register redefined after it was drawn with.
+                    }
                 }
 
                 if (recovery == RecoveryMode.Lenient && format.Writer is not null)

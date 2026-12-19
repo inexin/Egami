@@ -16,6 +16,7 @@ clashes with `System.IO.Path`: add `using Path = Egami.Drawing.Path;` where you 
   `Stroke` methods, `DrawImage`, `DrawText`; `Save` and `Restore` around `Translate`, `Rotate`, `Scale` and clips.
 - `Path`: immutable; build one with a `PathBuilder` (`MoveTo`, `LineTo`, `CubicTo`, `Close`, then `ToPath()`), or take
   `Path.RegularPolygon`, `Path.Star` and similar. `Union`, `Intersect`, `Difference` and `Xor` combine paths.
+- `Stroke`: width, caps, joins, dashes; `Stroke.Widths` takes a `WidthProfile` for tapered and brush-like lines.
 - Paints: a color converts to a `SolidPaint`; gradients, image and noise paints carry a `BlendMode` and an `Opacity`.
 - `ops.Draw(canvas => ...)`: drawing as one step of an `Apply` or `Derive` chain, also per frame of an animation.
 
@@ -32,6 +33,10 @@ Shapes and paths:
 Paths from a builder:
 
 {{sample Drawing.cs#paths}}
+
+A stroke whose width changes along the path:
+
+{{sample Drawing.cs#variableWidth}}
 
 Paints, blend modes and opacity:
 

@@ -396,13 +396,16 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
             float deviceWidth = stroke.Width * MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
             rule = FillRule.NonZero;
-            if (_rasterizer.GdiPlus && deviceWidth <= GdiPlusThinPen)
+
+            // A width profile is outlined at any size: its coverage thins by itself, and the thin pens below have one width.
+            bool variable = !stroke.IsHairline && stroke.Widths is { IsOne: false };
+            if (!variable && _rasterizer.GdiPlus && deviceWidth <= GdiPlusThinPen)
             {
                 // GDI+'s thin pens: one pixel thick across the major axis at full strength, whatever the width and caps.
                 Path outline = Hairline.GdiPlusOutline(path.TransformForDrawing(m), Options.Tolerance);
                 Flattener.Flatten(outline, Matrix3x2.Identity, Options.Tolerance, _edges);
             }
-            else if (stroke.IsHairline || deviceWidth < 1)
+            else if (!variable && (stroke.IsHairline || deviceWidth < 1))
             {
                 // A hairline is one device pixel wide whatever the transform; a thinner stroke draws as one, fainter by its width.
                 scale = stroke.IsHairline ? (byte)255 : (byte)Math.Clamp((int)MathF.Round(deviceWidth * 255), 0, 255);

@@ -1,1 +1,43 @@
 #nullable enable
+Egami.Formats.Extended.Sixel.SixelDetails
+Egami.Formats.Extended.Sixel.SixelDetails.BackgroundMode.get -> int
+Egami.Formats.Extended.Sixel.SixelDetails.BackgroundMode.set -> void
+Egami.Formats.Extended.Sixel.SixelDetails.ColorRegistersUsed.get -> int
+Egami.Formats.Extended.Sixel.SixelDetails.ColorRegistersUsed.set -> void
+Egami.Formats.Extended.Sixel.SixelDetails.DeclaredHeight.get -> int?
+Egami.Formats.Extended.Sixel.SixelDetails.DeclaredHeight.set -> void
+Egami.Formats.Extended.Sixel.SixelDetails.DeclaredWidth.get -> int?
+Egami.Formats.Extended.Sixel.SixelDetails.DeclaredWidth.set -> void
+Egami.Formats.Extended.Sixel.SixelDetails.GridSize.get -> int
+Egami.Formats.Extended.Sixel.SixelDetails.GridSize.set -> void
+Egami.Formats.Extended.Sixel.SixelDetails.Palette.get -> System.ReadOnlyMemory<Egami.Pixels.Rgb8>
+Egami.Formats.Extended.Sixel.SixelDetails.Palette.set -> void
+Egami.Formats.Extended.Sixel.SixelDetails.PixelAspectRatio.get -> double?
+Egami.Formats.Extended.Sixel.SixelDetails.PixelAspectRatio.set -> void
+Egami.Formats.Extended.Sixel.SixelDetails.SixelDetails() -> void
+Egami.Formats.Extended.Sixel.SixelFormat
+Egami.Formats.Extended.Sixel.SixelReaderOptions
+Egami.Formats.Extended.Sixel.SixelReaderOptions.ApplyAspectRatio.get -> bool
+Egami.Formats.Extended.Sixel.SixelReaderOptions.ApplyAspectRatio.init -> void
+Egami.Formats.Extended.Sixel.SixelReaderOptions.Background.get -> Egami.Pixels.Rgba8?
+Egami.Formats.Extended.Sixel.SixelReaderOptions.Background.init -> void
+Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(Egami.Formats.Extended.Sixel.SixelReaderOptions? other) -> bool
+Egami.Formats.Extended.Sixel.SixelReaderOptions.SixelReaderOptions() -> void
+Egami.Formats.Extended.Sixel.SixelWriterOptions
+Egami.Formats.Extended.Sixel.SixelWriterOptions.EightBitControls.get -> bool
+Egami.Formats.Extended.Sixel.SixelWriterOptions.EightBitControls.init -> void
+Egami.Formats.Extended.Sixel.SixelWriterOptions.Palette.get -> Egami.Quantization.PaletteOptions!
+Egami.Formats.Extended.Sixel.SixelWriterOptions.Palette.init -> void
+Egami.Formats.Extended.Sixel.SixelWriterOptions.SixelWriterOptions() -> void
+override Egami.Formats.Extended.Sixel.SixelDetails.Copy() -> Egami.Metadata.FormatDetails!
+override Egami.Formats.Extended.Sixel.SixelReaderOptions.<Clone>$() -> Egami.Formats.Extended.Sixel.SixelReaderOptions!
+override Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(object? obj) -> bool
+override Egami.Formats.Extended.Sixel.SixelReaderOptions.GetHashCode() -> int
+override Egami.Formats.Extended.Sixel.SixelReaderOptions.ToString() -> string!
+override sealed Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
+static Egami.Formats.Extended.ExtendedContextExtensions.WithSixel(this Egami.EgamiContext! context) -> Egami.EgamiContext!
+static Egami.Formats.Extended.Sixel.SixelFormat.Info.get -> Egami.Formats.FormatInfo!
+static Egami.Formats.Extended.Sixel.SixelReaderOptions.Default.get -> Egami.Formats.Extended.Sixel.SixelReaderOptions!
+static Egami.Formats.Extended.Sixel.SixelReaderOptions.operator !=(Egami.Formats.Extended.Sixel.SixelReaderOptions? left, Egami.Formats.Extended.Sixel.SixelReaderOptions? right) -> bool
+static Egami.Formats.Extended.Sixel.SixelReaderOptions.operator ==(Egami.Formats.Extended.Sixel.SixelReaderOptions? left, Egami.Formats.Extended.Sixel.SixelReaderOptions? right) -> bool
+static Egami.Formats.Extended.Sixel.SixelWriterOptions.Default.get -> Egami.Formats.Extended.Sixel.SixelWriterOptions!
