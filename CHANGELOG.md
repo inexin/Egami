@@ -3,7 +3,30 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
-## Egami and Egami.Formats.Extended 1.7.0 (unreleased)
+## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
+
+The release train (Egami, Egami.Drawing, Egami.Fonts, Egami.Svg, Egami.Css, Egami.Heic, Egami.Formats.Extended and
+Egami.Cli) moves to 1.7.0 together. It adds API and removes none, so code built against 1.6.0 keeps working. The sections
+below list the changes package by package.
+
+- Highlights: JPEG XR reading; reading and editing metadata without decoding or re-encoding pixels; palette indices of
+  indexed files (`IndexedImage.Load`); pixels as machine learning tensors; a managed Deflate encoder (libdeflate 1.27),
+  now behind the PNG, TIFF and other writers; Cloud Optimized GeoTIFF writing and `HttpRangeStream`; JBIG2 writing and
+  `DjVuBook`; faster JPEG XL and HEVC decoding; Type 1, TeX and Macintosh fonts; paragraph indents and East Asian line
+  breaking in Egami.Fonts; and the matching `egami` commands.
+- PNG and TIFF writers compress at level 6 by default (it was 5) with the new encoder, so their files differ from 1.6.0's
+  byte for byte at default settings; the pixels do not.
+- Egami.Metafiles 1.2.0 reads CGM. It needs the 1.7.0 train.
+- Egami.SystemDrawing 1.0.0-preview.6 loads indexed PNG, GIF, BMP and TIFF files with the palette indices they store. It stays a
+  preview and needs the 1.7.0 train and Egami.Metafiles 1.2.0.
+- Egami.VectorFormats 0.1.0-preview.2 draws ODG and CorelDRAW first-line indents. It stays a preview, and needs the 1.7.0
+  train and Egami.Metafiles 1.2.0.
+- Egami.Svg and Egami.Css have no changes and ship as 1.7.0 to keep the train together. Egami.Heic and
+  Egami.Formats.Extended depend on exactly Egami 1.7.0.
+- Egami.Video, its codec packages, Egami.Video.Hardware, Egami.Barcodes, Egami.Fonts.Substitutes and Egami.Cli.Host
+  are not part of this release. Egami.Css stays unlisted on NuGet.
+
+## Egami and Egami.Formats.Extended 1.7.0 (2026-12-18)
 
 - Egami: `IndexedImage.Create` makes an image from palette indices and a palette, and `IndexedImage.Save` writes it to PNG, GIF,
   BMP, TGA or TIFF with the indices and palette exactly as given, at the smallest bit depth that holds them unless the format's
@@ -67,7 +90,7 @@ changes that break code come only in a new major version.
   second after fdeflate's run-length mode); `Auto`, `Standard` and `Filtered` use the level's parser. With
   `ParallelCompression` each band now sees the 32 KiB before it as history. Files written are different bytes from 1.6's, and
   usually smaller at the same level: photographs about 1% smaller at about the same speed, flat images such as screenshots
-  about 15% smaller but up to 3 times as slow to save, and some noisy images a few percent larger.
+  about 15% smaller but up to 4 times as slow to save, and some noisy images a few percent larger.
   `Ktx2WriterOptions.CompressionLevel` takes zlib levels up to 12.
 - Egami: 1-bit TIFF and COG pages are written at Deflate level 7 when `TiffWriterOptions.CompressionLevel` is not set (what
   GDAL's level 6 is in libdeflate), so they are about the size of GDAL's. A set level applies as given.
@@ -125,7 +148,7 @@ changes that break code come only in a new major version.
 - Egami: lossy JPEG XL decodes faster: a one-block colour channel with no detail is filled with its value instead of being
   dequantized and transformed. The pixels are the same.
 
-## Egami.Metafiles 1.2.0 (unreleased)
+## Egami.Metafiles 1.2.0 (2026-12-18)
 
 - CGM (ISO/IEC 8632) in the binary and clear text encodings: `Metafile.Load` reads a picture, and the new `Metafile.LoadAll`
   every picture of a file (`MetafileKind.Cgm`). Lines, markers, polygons and polygon sets, rectangles, circles, ellipses and
@@ -150,7 +173,7 @@ changes that break code come only in a new major version.
   to 256 MiB for a picture of 16 million pixels at `FallbackScale`; larger pictures, and ones with mask blurs at a scale
   other than 1, are written as before.
 
-## Egami.Heic 1.7.0 (unreleased)
+## Egami.Heic 1.7.0 (2026-12-18)
 
 - HEVC decoding, for HEIC files and `HevcStreamDecoder`, is a little faster on one thread. Sample adaptive offset no longer
   copies each plane, the parser's and transform's local buffers no longer keep those methods out of the runtime's
@@ -169,7 +192,7 @@ changes that break code come only in a new major version.
 - Fixed: the same could happen without SAO where the last row of coding tree blocks is shorter than the others, as at 1080
   lines: a picture's last lines were passed to later pictures before deblocking had finished with them.
 
-## Egami.Cli 1.7.0 (unreleased)
+## Egami.Cli 1.7.0 (2026-12-18)
 
 - `font info` also describes Type 1 fonts and TeX's TFM, VF, PK, GF, encoding and map files.
 - `font convert` also makes OpenType, WOFF2 or WOFF fonts of Type 1 fonts and of TeX fonts given by their TFM file.
@@ -194,6 +217,77 @@ changes that break code come only in a new major version.
 - `egami metadata show` and `copy --from` read metadata without decoding pixels, so files whose pixels Egami.Cli cannot decode
   are read too.
 - `egami mcp` has the tool `metadata_set`.
+
+## Egami.SystemDrawing 1.0.0-preview.6 (2026-12-18)
+
+- Indexed PNG, GIF, BMP and TIFF files load with the palette indices they store. Before, the indices were rebuilt by looking
+  each pixel's color up in the palette, which gave wrong indices where a palette repeats a color and lost a TIFF palette's
+  order. `Bitmap.LockBits` over such an image now gives the file's own indices.
+
+## Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
+
+- Egami.VectorFormats: ODG and CorelDRAW first-line indents are drawn.
+
+## Egami.Fonts 1.7.0 (2026-12-18)
+
+- Egami.Fonts: paragraph indents. `ParagraphStyle.TextIndent` indents the first line, or with `Hanging` every other line, and
+  with `EachLine` the lines after hard breaks too, as CSS `text-indent`; negative sizes outdent. Every line filling, `LineFlow`,
+  alignment, justification, ellipsis and intrinsic widths use each line's own room; tab stops stay measured from the box's
+  start edge.
+- Egami.Fonts: `LoadableFont.Make` makes an OpenType font of a Type 1 font: its CFF conversion with the sfnt tables, a
+  character map from its glyph names and encoding, and its widths.
+- Egami.Fonts: TeX fonts as typefaces. `TexFont.ToTypeface` makes an OpenType font (CFF) of a TeX font's Type 1, TrueType,
+  OpenType, virtual or bitmap glyphs with the TFM file's widths, its ligatures as GSUB and its kerns as GPOS, so text layout,
+  drawing, subsetting and embedding can use it; bitmap fonts also get an EBDT strike. `TexFont.TypefaceLimits` says where it
+  differs from TeX. Characters go by the Adobe Glyph List names of their glyphs.
+- Egami.Fonts: the fonts of a TeX installation. `TexFontLibrary` finds TeX Live and MiKTeX trees and resolves a TFM name to
+  a `TexFont` with its outline, virtual or bitmap font; `TexFontMap` reads pdftex, dvips and dvipdfm maps and `TexEncoding`
+  `.enc` files (`Font.BadTexMap` and `Font.BadTexEncoding` warnings).
+- Egami.Fonts: Type 1 fonts. PFB and PFA files load as a `Typeface` (converted to CFF), and `Type1Font` reads them and the
+  charstrings a PostScript interpreter holds (`Font.BadType1` warnings).
+- Egami.Fonts: `DviCommandReader` (namespace `Egami.Fonts.TeX`) reads the commands of a DVI file without allocating.
+- Egami.Fonts: TeX virtual fonts. `VirtualFont.Load` reads VF files with the checks and repairs of Knuth's VFtoVP: the local
+  fonts, and each character's width and packet of DVI commands (`Font.BadVf` warnings).
+- Egami.Fonts: TeX bitmap fonts. `TexBitmapFont.Load` reads PK and GF files; each glyph gives its metrics and a
+  `Raster<Gray8>` mask of its ink (`Font.BadPk` and `Font.BadGf` warnings).
+- Egami.Fonts: TeX font metrics. `TexFontMetrics.Load` (namespace `Egami.Fonts.TeX`) reads TFM files with the checks and repairs of
+  Knuth's TFtoPL: header, character sizes, lists and extensible recipes, font parameters (math symbol and extension ones named),
+  and the ligature and kern program. `Shape` applies that program to a word as TeX does, with all eight ligature kinds and both
+  boundary characters.
+- Egami.Fonts: Macintosh script names and character maps. A name record on the Macintosh platform decodes in its script's Mac OS
+  encoding (Japanese, Traditional and Simplified Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European, and the
+  Roman and Cyrillic variants that the record's language picks: Icelandic, Turkish, Croatian, Romanian, Ukrainian), where it was
+  skipped unless Roman; so `FamilyName`, `FullName` and `GetNames` of a Japanese or Korean Mac font are their own names. A cmap with
+  only Macintosh subtables of those scripts maps Unicode through the script's codes, one- and two-byte (format 0 and format 2), and
+  prefers a script's own subtable to Roman. The tables are .NET's Mac code pages with Apple's mapping where the two differ.
+  `CharacterMap` still gives the subtable's own codes.
+- Egami.Fonts: `LoadableFont.Make` makes a face load on Windows and in other strict loaders. It adds what the face lacks, from what
+  it has: a Windows Unicode character map ((3,1), and (3,10) for characters beyond the Basic Multilingual Plane), Windows name
+  records for the family, style, unique, full, version and PostScript names, an OS/2 table (version 1) and a post table (version 3),
+  and sets the sfnt version of a TrueType font to 0x00010000 (Mac fonts often say `true`); an Apple bitmap-only font's `bhed`,
+  `bloc` and `bdat` become `head`, `EBLC` and `EBDT`. Every table the face has is kept, and `LoadableFontResult.Added` lists what
+  was made. A Macintosh-only font that Windows' GDI refused (`AddFontResourceEx` adds 0 fonts) loads after it (adds 1). It writes
+  one plain font from a collection, a `.dfont` file, a suitcase or a WOFF file too.
+- East Asian line breaking and spacing, after CSS Text 4: `LineBreakOptions.NoBreakBefore` and `NoBreakAfter` replace the
+  kinsoku rules for wide characters with custom lists, as word processors keep them (an empty list turns the rule off);
+  `ParagraphStyle.HangingPunctuation` lets a stop or comma hang past a line's end (`AllowEnd`, `ForceEnd`), with
+  `HangingCharacters` for a set of your own; `ParagraphStyle.SpacingTrim` (`TextSpacingTrim`) trims the blank half of
+  fullwidth punctuation where it meets more punctuation and at a line's start or end; `ParagraphStyle.Autospace`
+  (`TextAutospace`) and `AutospaceSize` put space between ideographs and Latin letters or digits; and
+  `ParagraphStyle.CharacterStep` rounds characters' widths up to a character grid; `ParagraphStyle.PunctuationShrink`
+  compresses fullwidth punctuation so a justified line fits more. Paragraphs that use none of them lay out as before.
+- Fixed: subsets of fonts with huge cmaps are fast and small. A face whose cmap is format 13 (such as AdobeBlank2, which maps
+  1.1 million code points to one glyph) keeps format 13, so its subset's cmap takes a few hundred bytes instead of 13 MB, and a
+  subset for `SubsetOptions.Characters` looks up only those characters. Format 4 uses the glyph array where that is smaller,
+  and is left out (format 12 or 13 alone) when it cannot fit in 64 KB, where it was written damaged before. The characters a
+  subset keeps are unchanged.
+- Macintosh fonts. `Typeface.FromFile`, `FromStream`, `FromMemory`, `FontLoader.Probe` and `FontLoader.LoadAll` read .dfont files
+  and the resource fork of a font suitcase (bytes you pass in, not an HFS fork): each 'sfnt' resource is a face, in the order
+  the resource map lists them, picked with `index`, and shares the fork's memory. `FontLoader.Probe` says
+  `FontFileKind.ResourceFork` (new), which `Typeface.Container` reports for such a face. `FontCollection.AddFile` and
+  `AddDirectory` index .dfont files by extension. Faces that hold only Apple's bitmaps (`bhed`, `bloc` and `bdat`, which have
+  the layout of `head`, `EBLC` and `EBDT`) load without a missing-table diagnostic and read through the embedded-bitmap path.
+  Bitmap fonts (FONT, NFNT) and QuickDraw are not read.
 
 ## Egami.Video 1.5.0 (unreleased)
 
@@ -256,71 +350,6 @@ changes that break code come only in a new major version.
   and filled a gap of days in the video timestamps with empty frames until memory ran out. The Motion JPEG size hint is
   clamped, an uncompressed track that large is refused with `NotSupportedException`, and a packet that leaves a gap of more
   than 4,194,304 frames is refused with `ArgumentException`.
-
-## Egami.VectorFormats 0.1.0-preview.2 (unreleased)
-
-- Egami.VectorFormats: ODG and CorelDRAW first-line indents are drawn.
-
-## Egami.Fonts 1.7.0 (unreleased)
-
-- Egami.Fonts: paragraph indents. `ParagraphStyle.TextIndent` indents the first line, or with `Hanging` every other line, and
-  with `EachLine` the lines after hard breaks too, as CSS `text-indent`; negative sizes outdent. Every line filling, `LineFlow`,
-  alignment, justification, ellipsis and intrinsic widths use each line's own room; tab stops stay measured from the box's
-  start edge.
-- Egami.Fonts: `LoadableFont.Make` makes an OpenType font of a Type 1 font: its CFF conversion with the sfnt tables, a
-  character map from its glyph names and encoding, and its widths.
-- Egami.Fonts: TeX fonts as typefaces. `TexFont.ToTypeface` makes an OpenType font (CFF) of a TeX font's Type 1, TrueType,
-  OpenType, virtual or bitmap glyphs with the TFM file's widths, its ligatures as GSUB and its kerns as GPOS, so text layout,
-  drawing, subsetting and embedding can use it; bitmap fonts also get an EBDT strike. `TexFont.TypefaceLimits` says where it
-  differs from TeX. Characters go by the Adobe Glyph List names of their glyphs.
-- Egami.Fonts: the fonts of a TeX installation. `TexFontLibrary` finds TeX Live and MiKTeX trees and resolves a TFM name to
-  a `TexFont` with its outline, virtual or bitmap font; `TexFontMap` reads pdftex, dvips and dvipdfm maps and `TexEncoding`
-  `.enc` files (`Font.BadTexMap` and `Font.BadTexEncoding` warnings).
-- Egami.Fonts: Type 1 fonts. PFB and PFA files load as a `Typeface` (converted to CFF), and `Type1Font` reads them and the
-  charstrings a PostScript interpreter holds (`Font.BadType1` warnings).
-- Egami.Fonts: `DviCommandReader` (namespace `Egami.Fonts.TeX`) reads the commands of a DVI file without allocating.
-- Egami.Fonts: TeX virtual fonts. `VirtualFont.Load` reads VF files with the checks and repairs of Knuth's VFtoVP: the local
-  fonts, and each character's width and packet of DVI commands (`Font.BadVf` warnings).
-- Egami.Fonts: TeX bitmap fonts. `TexBitmapFont.Load` reads PK and GF files; each glyph gives its metrics and a
-  `Raster<Gray8>` mask of its ink (`Font.BadPk` and `Font.BadGf` warnings).
-- Egami.Fonts: TeX font metrics. `TexFontMetrics.Load` (namespace `Egami.Fonts.TeX`) reads TFM files with the checks and repairs of
-  Knuth's TFtoPL: header, character sizes, lists and extensible recipes, font parameters (math symbol and extension ones named),
-  and the ligature and kern program. `Shape` applies that program to a word as TeX does, with all eight ligature kinds and both
-  boundary characters.
-- Egami.Fonts: Macintosh script names and character maps. A name record on the Macintosh platform decodes in its script's Mac OS
-  encoding (Japanese, Traditional and Simplified Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European, and the
-  Roman and Cyrillic variants that the record's language picks: Icelandic, Turkish, Croatian, Romanian, Ukrainian), where it was
-  skipped unless Roman; so `FamilyName`, `FullName` and `GetNames` of a Japanese or Korean Mac font are their own names. A cmap with
-  only Macintosh subtables of those scripts maps Unicode through the script's codes, one- and two-byte (format 0 and format 2), and
-  prefers a script's own subtable to Roman. The tables are .NET's Mac code pages with Apple's mapping where the two differ.
-  `CharacterMap` still gives the subtable's own codes.
-- Egami.Fonts: `LoadableFont.Make` makes a face load on Windows and in other strict loaders. It adds what the face lacks, from what
-  it has: a Windows Unicode character map ((3,1), and (3,10) for characters beyond the Basic Multilingual Plane), Windows name
-  records for the family, style, unique, full, version and PostScript names, an OS/2 table (version 1) and a post table (version 3),
-  and sets the sfnt version of a TrueType font to 0x00010000 (Mac fonts often say `true`); an Apple bitmap-only font's `bhed`,
-  `bloc` and `bdat` become `head`, `EBLC` and `EBDT`. Every table the face has is kept, and `LoadableFontResult.Added` lists what
-  was made. A Macintosh-only font that Windows' GDI refused (`AddFontResourceEx` adds 0 fonts) loads after it (adds 1). It writes
-  one plain font from a collection, a `.dfont` file, a suitcase or a WOFF file too.
-- East Asian line breaking and spacing, after CSS Text 4: `LineBreakOptions.NoBreakBefore` and `NoBreakAfter` replace the
-  kinsoku rules for wide characters with custom lists, as word processors keep them (an empty list turns the rule off);
-  `ParagraphStyle.HangingPunctuation` lets a stop or comma hang past a line's end (`AllowEnd`, `ForceEnd`), with
-  `HangingCharacters` for a set of your own; `ParagraphStyle.SpacingTrim` (`TextSpacingTrim`) trims the blank half of
-  fullwidth punctuation where it meets more punctuation and at a line's start or end; `ParagraphStyle.Autospace`
-  (`TextAutospace`) and `AutospaceSize` put space between ideographs and Latin letters or digits; and
-  `ParagraphStyle.CharacterStep` rounds characters' widths up to a character grid; `ParagraphStyle.PunctuationShrink`
-  compresses fullwidth punctuation so a justified line fits more. Paragraphs that use none of them lay out as before.
-- Fixed: subsets of fonts with huge cmaps are fast and small. A face whose cmap is format 13 (such as AdobeBlank2, which maps
-  1.1 million code points to one glyph) keeps format 13, so its subset's cmap takes a few hundred bytes instead of 13 MB, and a
-  subset for `SubsetOptions.Characters` looks up only those characters. Format 4 uses the glyph array where that is smaller,
-  and is left out (format 12 or 13 alone) when it cannot fit in 64 KB, where it was written damaged before. The characters a
-  subset keeps are unchanged.
-- Macintosh fonts. `Typeface.FromFile`, `FromStream`, `FromMemory`, `FontLoader.Probe` and `FontLoader.LoadAll` read .dfont files
-  and the resource fork of a font suitcase (bytes you pass in, not an HFS fork): each 'sfnt' resource is a face, in the order
-  the resource map lists them, picked with `index`, and shares the fork's memory. `FontLoader.Probe` says
-  `FontFileKind.ResourceFork` (new), which `Typeface.Container` reports for such a face. `FontCollection.AddFile` and
-  `AddDirectory` index .dfont files by extension. Faces that hold only Apple's bitmaps (`bhed`, `bloc` and `bdat`, which have
-  the layout of `head`, `EBLC` and `EBDT`) load without a missing-table diagnostic and read through the embedded-bitmap path.
-  Bitmap fonts (FONT, NFNT) and QuickDraw are not read.
 
 ## Egami.Video 1.4.0 and its packages, Egami.Video.Hardware 0.1.0-preview.1 (2026-12-10)
 
