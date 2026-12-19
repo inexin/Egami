@@ -470,6 +470,14 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
       <dd><p>How <a class="xref" href="Egami.Drawing.FontExtensions.html#Egami_Drawing_FontExtensions_ShapeOnPath_Egami_Fonts_Font_System_String_Egami_Drawing_Path_Egami_Drawing_TextOnPathOptions_">ShapeOnPath(Font, string, Path, TextOnPathOptions?)</a> lays text along a path.</p>
 </dd>
     </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a></dt>
+      <dd><p>How a stroke's width changes along each contour of a path: tapered ends, swelling brush lines, pen pressure. Set it as
+<a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths">Widths</a>. Its widths are multiples of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>, so one profile serves pens of any size.
+The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the discs centred on the
+path whose diameter is the width there. Instances are immutable.</p>
+</dd>
+    </dl>
     <h3 id="structs">
 Structs
 </h3>
@@ -517,6 +525,11 @@ A radius below 0 counts as 0, and a corner with either radius 0 is square.</p>
       <dd><p>A sprite's placement in <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_DrawAtlas_Egami_Raster_System_ReadOnlySpan_Egami_Drawing_SpriteTransform__System_ReadOnlySpan_Egami_Drawing_RectF__System_ReadOnlySpan_Egami_Pixels_RgbaF32__Egami_Operations_BlendMode_Egami_Operations_SamplingOptions_System_Nullable_Egami_Drawing_RectF__Egami_Drawing_Paint_">DrawAtlas(Raster, ReadOnlySpan&lt;SpriteTransform&gt;, ReadOnlySpan&lt;RectF&gt;, ReadOnlySpan&lt;RgbaF32&gt;, BlendMode, SamplingOptions?, RectF?, Paint?)</a>, as Skia's RSXform: a rotation with a uniform scale, then a move. A
 point (x, y) of the sprite, measured from its source rectangle's top-left corner, goes to
 (ScaleCos·x − ScaleSin·y + Tx, ScaleSin·x + ScaleCos·y + Ty).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Drawing.WidthStop.html">WidthStop</a></dt>
+      <dd><p>A width at a position along a contour, for a <a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a>.</p>
 </dd>
     </dl>
     <h3 id="interfaces">
@@ -690,6 +703,11 @@ another renderer's pixels.</p>
       <dt><a class="xref" href="Egami.Drawing.VerticalAlign.html">VerticalAlign</a></dt>
       <dd><p>Where <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_DrawText_System_String_Egami_Drawing_RectF_Egami_Fonts_Layout_ParagraphStyle_Egami_Drawing_VerticalAlign_">DrawText(string, RectF, ParagraphStyle, VerticalAlign)</a> puts a paragraph across its lines, in a
 rectangle taller (or, for vertical lines, wider) than the lines.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Drawing.WidthInterpolation.html">WidthInterpolation</a></dt>
+      <dd><p>How a <a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a> goes from one stop's width to the next.</p>
 </dd>
     </dl>
     <h3 id="delegates">

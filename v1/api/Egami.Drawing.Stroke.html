@@ -353,7 +353,7 @@ for none. Backends receive the effect's result as the path to stroke. Defaults t
 
   <h3 id="Egami_Drawing_Stroke_IsHairline" data-uid="Egami.Drawing.Stroke.IsHairline">
   IsHairline
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Stroke.cs/#L110"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Stroke.cs/#L119"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether this is a hairline: width 0.</p>
@@ -496,6 +496,42 @@ a bevel, as SVG, PDF and Skia define it. Defaults to 4, as in SVG and Skia (PDF'
 
 
 
+  <a id="Egami_Drawing_Stroke_Widths_" data-uid="Egami.Drawing.Stroke.Widths*"></a>
+
+  <h3 id="Egami_Drawing_Stroke_Widths" data-uid="Egami.Drawing.Stroke.Widths">
+  Widths
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Stroke.cs/#L116"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how the width changes along each contour, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for one width. The profile's widths are multiples
+of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>; the stroke is what a round pen leaves when it grows and shrinks along the path, a corner takes
+<a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Join">Join</a> at the width there, and each end takes <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Cap">Cap</a> at its own width. The raster backend and
+<a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_ToPath_Egami_Drawing_Path_System_Single_System_Boolean_">ToPath(Path, float, bool)</a> follow it. A hairline ignores it, and so do the dots of <a class="xref" href="Egami.Drawing.PointMode.html#Egami_Drawing_PointMode_Points">Points</a>.
+Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public WidthProfile? Widths { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <h2 class="section" id="methods">Methods
 </h2>
 
@@ -504,11 +540,11 @@ a bevel, as SVG, PDF and Skia define it. Defaults to 4, as in SVG and Skia (PDF'
 
   <h3 id="Egami_Drawing_Stroke_ToPath_Egami_Drawing_Path_System_Single_System_Boolean_" data-uid="Egami.Drawing.Stroke.ToPath(Egami.Drawing.Path,System.Single,System.Boolean)">
   ToPath(Path, float, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Stroke.cs/#L128"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Stroke.cs/#L137"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the outline this pen draws around a path, as a path to fill with the nonzero rule: the effect and dashes applied,
-then each piece offset by half the width with the joins and caps, as the raster backend fills it. Curves become straight
+then each piece offset by half the width (by the <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths">Widths</a> there, when set) with the joins and caps, as the raster backend fills it. Curves become straight
 pieces within a tenth of a unit divided by <code class="paramref">scale</code>, so filling the outline at that scale gives exactly
 the pixels stroking does. The raw outline overlaps itself where the path turns sharply or crosses itself; with
 <code class="paramref">simplify</code> the overlaps are removed by <a class="xref" href="Egami.Drawing.Path.html#Egami_Drawing_Path_Simplify_System_Single_">Simplify(float)</a>, for export or hit testing.</p>

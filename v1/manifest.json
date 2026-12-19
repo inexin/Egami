@@ -4039,6 +4039,48 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Drawing.WidthInterpolation.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Drawing.WidthInterpolation.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Drawing.WidthInterpolation",
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.WidthInterpolation.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Egami.Drawing.WidthProfile\" data-throw-if-not-resolved=\"false\"></xref> goes from one stop's width to the next.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Drawing.WidthProfile.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Drawing.WidthProfile.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Drawing.WidthProfile",
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.WidthProfile.yml\" sourcestartlinenumber=\"1\">How a stroke's width changes along each contour of a path: tapered ends, swelling brush lines, pen pressure. Set it as\n<xref href=\"Egami.Drawing.Stroke.Widths\" data-throw-if-not-resolved=\"false\"></xref>. Its widths are multiples of <xref href=\"Egami.Drawing.Stroke.Width\" data-throw-if-not-resolved=\"false\"></xref>, so one profile serves pens of any size.\nThe stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the discs centred on the\npath whose diameter is the width there. Instances are immutable.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Drawing.WidthStop.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Drawing.WidthStop.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Drawing.WidthStop",
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.WidthStop.yml\" sourcestartlinenumber=\"1\">A width at a position along a contour, for a <xref href=\"Egami.Drawing.WidthProfile\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Drawing.yml",
       "output": {
         ".html": {

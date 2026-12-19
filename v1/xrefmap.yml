@@ -25580,6 +25580,19 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.Stroke.Width
   nameWithType: Stroke.Width
+- uid: Egami.Drawing.Stroke.Widths
+  name: Widths
+  href: api/Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths
+  commentId: P:Egami.Drawing.Stroke.Widths
+  fullName: Egami.Drawing.Stroke.Widths
+  nameWithType: Stroke.Widths
+- uid: Egami.Drawing.Stroke.Widths*
+  name: Widths
+  href: api/Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths_
+  commentId: Overload:Egami.Drawing.Stroke.Widths
+  isSpec: "True"
+  fullName: Egami.Drawing.Stroke.Widths
+  nameWithType: Stroke.Widths
 - uid: Egami.Drawing.SvgPathException
   name: SvgPathException
   href: api/Egami.Drawing.SvgPathException.html
@@ -26606,6 +26619,152 @@ references:
   commentId: F:Egami.Drawing.VerticalAlign.Top
   fullName: Egami.Drawing.VerticalAlign.Top
   nameWithType: VerticalAlign.Top
+- uid: Egami.Drawing.WidthInterpolation
+  name: WidthInterpolation
+  href: api/Egami.Drawing.WidthInterpolation.html
+  commentId: T:Egami.Drawing.WidthInterpolation
+  fullName: Egami.Drawing.WidthInterpolation
+  nameWithType: WidthInterpolation
+- uid: Egami.Drawing.WidthInterpolation.Linear
+  name: Linear
+  href: api/Egami.Drawing.WidthInterpolation.html#Egami_Drawing_WidthInterpolation_Linear
+  commentId: F:Egami.Drawing.WidthInterpolation.Linear
+  fullName: Egami.Drawing.WidthInterpolation.Linear
+  nameWithType: WidthInterpolation.Linear
+- uid: Egami.Drawing.WidthInterpolation.Smooth
+  name: Smooth
+  href: api/Egami.Drawing.WidthInterpolation.html#Egami_Drawing_WidthInterpolation_Smooth
+  commentId: F:Egami.Drawing.WidthInterpolation.Smooth
+  fullName: Egami.Drawing.WidthInterpolation.Smooth
+  nameWithType: WidthInterpolation.Smooth
+- uid: Egami.Drawing.WidthProfile
+  name: WidthProfile
+  href: api/Egami.Drawing.WidthProfile.html
+  commentId: T:Egami.Drawing.WidthProfile
+  fullName: Egami.Drawing.WidthProfile
+  nameWithType: WidthProfile
+- uid: Egami.Drawing.WidthProfile.Create(System.ReadOnlySpan{Egami.Drawing.WidthStop})
+  name: Create(params ReadOnlySpan<WidthStop>)
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Create_System_ReadOnlySpan_Egami_Drawing_WidthStop__
+  commentId: M:Egami.Drawing.WidthProfile.Create(System.ReadOnlySpan{Egami.Drawing.WidthStop})
+  name.vb: Create(ReadOnlySpan(Of WidthStop))
+  fullName: Egami.Drawing.WidthProfile.Create(params System.ReadOnlySpan<Egami.Drawing.WidthStop>)
+  fullName.vb: Egami.Drawing.WidthProfile.Create(System.ReadOnlySpan(Of Egami.Drawing.WidthStop))
+  nameWithType: WidthProfile.Create(params ReadOnlySpan<WidthStop>)
+  nameWithType.vb: WidthProfile.Create(ReadOnlySpan(Of WidthStop))
+- uid: Egami.Drawing.WidthProfile.Create*
+  name: Create
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Create_
+  commentId: Overload:Egami.Drawing.WidthProfile.Create
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.Create
+  nameWithType: WidthProfile.Create
+- uid: Egami.Drawing.WidthProfile.Equals(Egami.Drawing.WidthProfile)
+  name: Equals(WidthProfile?)
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Equals_Egami_Drawing_WidthProfile_
+  commentId: M:Egami.Drawing.WidthProfile.Equals(Egami.Drawing.WidthProfile)
+  name.vb: Equals(WidthProfile)
+  fullName: Egami.Drawing.WidthProfile.Equals(Egami.Drawing.WidthProfile?)
+  fullName.vb: Egami.Drawing.WidthProfile.Equals(Egami.Drawing.WidthProfile)
+  nameWithType: WidthProfile.Equals(WidthProfile?)
+  nameWithType.vb: WidthProfile.Equals(WidthProfile)
+- uid: Egami.Drawing.WidthProfile.Equals*
+  name: Equals
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Equals_
+  commentId: Overload:Egami.Drawing.WidthProfile.Equals
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.Equals
+  nameWithType: WidthProfile.Equals
+- uid: Egami.Drawing.WidthProfile.GetHashCode
+  name: GetHashCode()
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_GetHashCode
+  commentId: M:Egami.Drawing.WidthProfile.GetHashCode
+  fullName: Egami.Drawing.WidthProfile.GetHashCode()
+  nameWithType: WidthProfile.GetHashCode()
+- uid: Egami.Drawing.WidthProfile.GetHashCode*
+  name: GetHashCode
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_GetHashCode_
+  commentId: Overload:Egami.Drawing.WidthProfile.GetHashCode
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.GetHashCode
+  nameWithType: WidthProfile.GetHashCode
+- uid: Egami.Drawing.WidthProfile.Interpolation
+  name: Interpolation
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Interpolation
+  commentId: P:Egami.Drawing.WidthProfile.Interpolation
+  fullName: Egami.Drawing.WidthProfile.Interpolation
+  nameWithType: WidthProfile.Interpolation
+- uid: Egami.Drawing.WidthProfile.Interpolation*
+  name: Interpolation
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Interpolation_
+  commentId: Overload:Egami.Drawing.WidthProfile.Interpolation
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.Interpolation
+  nameWithType: WidthProfile.Interpolation
+- uid: Egami.Drawing.WidthProfile.Stops
+  name: Stops
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Stops
+  commentId: P:Egami.Drawing.WidthProfile.Stops
+  fullName: Egami.Drawing.WidthProfile.Stops
+  nameWithType: WidthProfile.Stops
+- uid: Egami.Drawing.WidthProfile.Stops*
+  name: Stops
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Stops_
+  commentId: Overload:Egami.Drawing.WidthProfile.Stops
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.Stops
+  nameWithType: WidthProfile.Stops
+- uid: Egami.Drawing.WidthStop
+  name: WidthStop
+  href: api/Egami.Drawing.WidthStop.html
+  commentId: T:Egami.Drawing.WidthStop
+  fullName: Egami.Drawing.WidthStop
+  nameWithType: WidthStop
+- uid: Egami.Drawing.WidthStop.#ctor(System.Single,System.Single)
+  name: WidthStop(float, float)
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop__ctor_System_Single_System_Single_
+  commentId: M:Egami.Drawing.WidthStop.#ctor(System.Single,System.Single)
+  name.vb: New(Single, Single)
+  fullName: Egami.Drawing.WidthStop.WidthStop(float, float)
+  fullName.vb: Egami.Drawing.WidthStop.New(Single, Single)
+  nameWithType: WidthStop.WidthStop(float, float)
+  nameWithType.vb: WidthStop.New(Single, Single)
+- uid: Egami.Drawing.WidthStop.#ctor*
+  name: WidthStop
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop__ctor_
+  commentId: Overload:Egami.Drawing.WidthStop.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Drawing.WidthStop.WidthStop
+  fullName.vb: Egami.Drawing.WidthStop.New
+  nameWithType: WidthStop.WidthStop
+  nameWithType.vb: WidthStop.New
+- uid: Egami.Drawing.WidthStop.Position
+  name: Position
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Position
+  commentId: P:Egami.Drawing.WidthStop.Position
+  fullName: Egami.Drawing.WidthStop.Position
+  nameWithType: WidthStop.Position
+- uid: Egami.Drawing.WidthStop.Position*
+  name: Position
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Position_
+  commentId: Overload:Egami.Drawing.WidthStop.Position
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthStop.Position
+  nameWithType: WidthStop.Position
+- uid: Egami.Drawing.WidthStop.Width
+  name: Width
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Width
+  commentId: P:Egami.Drawing.WidthStop.Width
+  fullName: Egami.Drawing.WidthStop.Width
+  nameWithType: WidthStop.Width
+- uid: Egami.Drawing.WidthStop.Width*
+  name: Width
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Width_
+  commentId: Overload:Egami.Drawing.WidthStop.Width
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthStop.Width
+  nameWithType: WidthStop.Width
 - uid: Egami.EgamiContext
   name: EgamiContext
   href: api/Egami.EgamiContext.html

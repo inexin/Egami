@@ -198,6 +198,38 @@ as a hairline, fainter by its width.</li>
 <li>Overlaps within one stroke never double the color.</li>
 <li><code>DrawPoints</code> takes a <code>PointMode</code>: dots, pairs of points as lines, or one polyline.</li>
 </ul>
+<h3 id="variable-width">Variable width</h3>
+<p><code>Stroke.Widths</code> takes a <code>WidthProfile</code>: <code>WidthStop</code> widths along each contour, for tapered ends, swelling brush lines and pen pressure.
+Positions are fractions of the contour's length and widths are multiples of <code>Stroke.Width</code>, so one profile serves any pen
+size. The width goes from stop to stop on a smooth curve that never overshoots them, or in straight steps with
+<code>WidthInterpolation.Linear</code>.</p>
+<pre><code class="lang-csharp">// A profile's widths are multiples of Stroke.Width, at positions along each contour from 0 to 1.
+Stroke brush = new(12)
+{
+    Cap = LineCap.Round,
+    Widths = WidthProfile.Create(new(0, 0.2f), new(0.4f, 1), new(1, 0)),
+};
+Path wave = new PathBuilder().MoveTo(20, 140).CubicTo(80, 20, 180, 220, 280, 60).ToPath();
+canvas.StrokePath(wave, brush, Rgba8.Black);
+
+// Straight changes between the stops instead of the smooth curve; a closed contour wants equal ends.
+Stroke ring = new(10)
+{
+    Widths = WidthProfile.Create(new(0, 0.3f), new(0.5f, 1), new(1, 0.3f)) with { Interpolation = WidthInterpolation.Linear },
+};
+canvas.StrokeCircle(new Vector2(150, 100), 70, ring, new Rgba8(30, 90, 200, 255));
+
+Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
+</code></pre>
+<ul>
+<li>The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the circles centred on
+the path. A corner takes the join, and each end the cap, at the width there; a width of 0 ends in a point.</li>
+<li>On a closed contour give positions 0 and 1 the same width, or the width takes a step at the start.</li>
+<li>The raster canvas and <code>Stroke.ToPath</code> follow the profile. Other canvases (PDF, SVG, EMF, ink) and saved pictures do not yet.</li>
+<li>Where a variable stroke's outline overlaps itself (inside tight turns, and where the path crosses itself) a few edge pixels
+can come out darker than the exact shape, as with any stroke that crosses itself. <code>ToPath(path, scale, simplify: true)</code>
+removes the overlaps.</li>
+</ul>
 <h2 id="paints">Paints</h2>
 <p>A color converts to a <code>SolidPaint</code> wherever a <code>Paint</code> is expected. The paint also carries a <code>BlendMode</code>, an <code>Opacity</code> and
 <code>Antialias</code>.</p>
