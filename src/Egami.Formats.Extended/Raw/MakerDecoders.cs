@@ -12,7 +12,7 @@ namespace Egami.Formats.Extended.Raw;
 /// </summary>
 internal static class MakerDecoders
 {
-    public static void Decode(RawSensor sensor, RawTiff tiff, RawPixels pixels, ParallelOptions parallel, Action<int, string> damaged)
+    public static void Decode(RawSensor sensor, RawTiff tiff, RawPixels pixels, EgamiInput input, ParallelOptions parallel, Action<int, string> damaged)
     {
         long offset = tiff.Origin + (sensor.Offsets.Length > 0 ? sensor.Offsets[0] : 0);
         // A count of 0 means the data runs to the end of the file (Panasonic).
@@ -35,7 +35,7 @@ internal static class MakerDecoders
 
         try
         {
-            Dispatch(sensor, tiff, pixels, parallel, damaged, offset, count);
+            Dispatch(sensor, tiff, pixels, input, parallel, damaged, offset, count);
         }
         catch (Exception e) when (Malformed(e))
         {
@@ -55,7 +55,7 @@ internal static class MakerDecoders
         or OverflowException or DivideByZeroException
         || (e is AggregateException a && a.InnerExceptions.All(Malformed));
 
-    private static void Dispatch(RawSensor sensor, RawTiff tiff, RawPixels pixels, ParallelOptions parallel, Action<int, string> damaged, long offset, long count)
+    private static void Dispatch(RawSensor sensor, RawTiff tiff, RawPixels pixels, EgamiInput input, ParallelOptions parallel, Action<int, string> damaged, long offset, long count)
     {
         ReadOnlySpan<byte> data = tiff.Data.AsSpan((int)offset, (int)count);
         switch (sensor.Codec)
@@ -65,6 +65,9 @@ internal static class MakerDecoders
                 break;
             case RawCodec.Packed12Lsb:
                 Packed12Lsb(data, pixels);
+                break;
+            case RawCodec.Packed14:
+                Packed14(data, pixels);
                 break;
             case RawCodec.PentaxHuffman:
                 Pentax(data, pixels, (PentaxTable?)sensor.CodecData, sensor.Bits);
@@ -80,6 +83,14 @@ internal static class MakerDecoders
                 break;
             case RawCodec.SonyLossless:
                 SonyLossless(sensor, tiff, pixels, parallel, damaged);
+                break;
+            case RawCodec.SonyArw6:
+                if (sensor.Offsets.Length != 1)
+                {
+                    throw new NotSupportedException("Egami reads an ARW6 image stored in one strip only.");
+                }
+
+                SonyArw6.Decode(tiff.Data.AsMemory((int)offset, (int)count), ((SonyArw6Tags)sensor.CodecData!).Bits, pixels, input, parallel, damaged);
                 break;
             case RawCodec.Olympus:
                 Olympus(data, pixels, (OlympusParams)sensor.CodecData!);
@@ -208,6 +219,34 @@ internal static class MakerDecoders
         {
             out16[i] = (ushort)(data[p] | ((data[p + 1] & 0xF) << 8));
             out16[i + 1] = (ushort)((data[p + 1] >> 4) | (data[p + 2] << 4));
+        }
+    }
+
+    /// <summary>
+    /// 14-bit samples packed without gaps into little-endian 32-bit words, each read from its most significant bit
+    /// (Fujifilm's 14-bit uncompressed RAF of a Bayer body, measured).
+    /// </summary>
+    private static void Packed14(ReadOnlySpan<byte> data, RawPixels pixels)
+    {
+        Span<ushort> out16 = pixels.U16;
+        ulong buffer = 0;
+        int held = 0;
+        for (int i = 0, p = 0; i < out16.Length; i++)
+        {
+            if (held < 14)
+            {
+                if (p + 4 > data.Length)
+                {
+                    break;
+                }
+
+                buffer = (buffer << 32) | BinaryPrimitives.ReadUInt32LittleEndian(data[p..]);
+                p += 4;
+                held += 32;
+            }
+
+            held -= 14;
+            out16[i] = (ushort)((buffer >> held) & 0x3FFF);
         }
     }
 

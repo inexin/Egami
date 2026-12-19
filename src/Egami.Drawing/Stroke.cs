@@ -106,12 +106,21 @@ public sealed record class Stroke
     /// </summary>
     public PathEffect? Effect { get; init; }
 
+    /// <summary>
+    /// Gets how the width changes along each contour, or <see langword="null"/> for one width. The profile's widths are multiples
+    /// of <see cref="Width"/>; the stroke is what a round pen leaves when it grows and shrinks along the path, a corner takes
+    /// <see cref="Join"/> at the width there, and each end takes <see cref="Cap"/> at its own width. The raster backend and
+    /// <see cref="ToPath"/> follow it. A hairline ignores it, and so do the dots of <see cref="PointMode.Points"/>.
+    /// Defaults to <see langword="null"/>.
+    /// </summary>
+    public WidthProfile? Widths { get; init; }
+
     /// <summary>Gets a value indicating whether this is a hairline: width 0.</summary>
     public bool IsHairline => Width == 0;
 
     /// <summary>
     /// Returns the outline this pen draws around a path, as a path to fill with the nonzero rule: the effect and dashes applied,
-    /// then each piece offset by half the width with the joins and caps, as the raster backend fills it. Curves become straight
+    /// then each piece offset by half the width (by the <see cref="Widths"/> there, when set) with the joins and caps, as the raster backend fills it. Curves become straight
     /// pieces within a tenth of a unit divided by <paramref name="scale"/>, so filling the outline at that scale gives exactly
     /// the pixels stroking does. The raw outline overlaps itself where the path turns sharply or crosses itself; with
     /// <paramref name="simplify"/> the overlaps are removed by <see cref="Path.Simplify"/>, for export or hit testing.

@@ -11,9 +11,10 @@ namespace Egami.Drawing.Geometry;
 /// sides. Corners take the pen's join on their outer side; on the inner side the outline runs through the corner point itself, so
 /// the small loop it makes winds the same way as the stroke and nonzero coverage fills it rather than cutting a notch. An open
 /// contour runs out along one side, around the end cap, back along the other and around the start cap; a closed one becomes two
-/// loops, one per side, running opposite ways so the hole stays empty.
+/// loops, one per side, running opposite ways so the hole stays empty. A stroke with a <see cref="WidthProfile"/> is cut the same
+/// way and outlined by <c>VariableContour</c>.
 /// </summary>
-internal static class Stroker
+internal static partial class Stroker
 {
     /// <summary>Points closer than this, relative to the half-width, count as the same point.</summary>
     private const float Epsilon = 1e-5f;
@@ -22,14 +23,18 @@ internal static class Stroker
     {
         float half = stroke.Width / 2;
         PathBuilder builder = new();
-        if (half <= 0 || path.Points.Length == 0)
+
+        // A profile of nothing but 1s is the pen's own width, outlined as without it.
+        VariableBuffers? variable = stroke.Widths is { IsOne: false } ? new() : null;
+        float widest = variable is null ? half : half * stroke.Widths!.MaxWidth;
+        if (widest <= 0 || path.Points.Length == 0)
         {
             return builder.ToPathUnchecked();
         }
 
         // A tolerance far below a float's precision at the pen's size buys nothing and makes arcs and curves explode into points
         // (a canvas scaled by 1e38 asks for 1e-39): keep it at least a hundred-thousandth of the half-width.
-        tolerance = MathF.Max(tolerance, half * 1e-5f);
+        tolerance = MathF.Max(tolerance, widest * 1e-5f);
 
         // A contour counts once it has a line, curve or close: a lone move draws nothing, even with round caps.
         List<Vector2> points = [];
@@ -45,7 +50,7 @@ internal static class Stroker
                 case PathVerb.Move:
                     if (drawn)
                     {
-                        Contour(points, smooth, closed, stroke, half, tolerance, builder);
+                        Finish(points, smooth, closed, stroke, half, tolerance, variable, builder);
                     }
 
                     points.Clear();
@@ -55,18 +60,18 @@ internal static class Stroker
                     smooth.Add(false);
                     break;
                 case PathVerb.Line:
-                    Add(points, smooth, source[p++], half, false);
+                    Add(points, smooth, source[p++], widest, false);
                     break;
                 case PathVerb.Quad:
                     {
                         (Vector2 c1, Vector2 c2) = Curves.Elevate(points[^1], source[p], source[p + 1]);
-                        Curve(points, smooth, points[^1], c1, c2, source[p + 1], half, tolerance);
+                        Curve(points, smooth, points[^1], c1, c2, source[p + 1], widest, tolerance);
                         p += 2;
                         break;
                     }
 
                 case PathVerb.Cubic:
-                    Curve(points, smooth, points[^1], source[p], source[p + 1], source[p + 2], half, tolerance);
+                    Curve(points, smooth, points[^1], source[p], source[p + 1], source[p + 2], widest, tolerance);
                     p += 3;
                     break;
                 default:
@@ -77,10 +82,22 @@ internal static class Stroker
 
         if (drawn)
         {
-            Contour(points, smooth, closed, stroke, half, tolerance, builder);
+            Finish(points, smooth, closed, stroke, half, tolerance, variable, builder);
         }
 
         return builder.ToPathUnchecked();
+    }
+
+    private static void Finish(List<Vector2> points, List<bool> smooth, bool closed, Stroke stroke, float half, float tolerance, VariableBuffers? variable, PathBuilder builder)
+    {
+        if (variable is null)
+        {
+            Contour(points, smooth, closed, stroke, half, tolerance, builder);
+        }
+        else
+        {
+            VariableContour(points, smooth, closed, stroke, half, tolerance, variable, builder);
+        }
     }
 
     private static void Add(List<Vector2> points, List<bool> smooth, Vector2 point, float half, bool isSmooth)

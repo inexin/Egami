@@ -122,9 +122,19 @@ internal sealed class RawDeveloper
             DngOpcodes.Apply(list3, new RawPlane(rgb, pw, ph, 3, null) { Scale = _half ? 2 : 1, Parallel = parallel }, 3, _options.LensCorrections, input, _warnings);
         }
 
+        if (_options.LensCorrections && frame.InCameraLensSkipped is string skipped)
+        {
+            _warnings?.Add("LensCorrectionSkipped", skipped);
+        }
+
         if (_options.LensCorrections && !HasLensOpcodes(frame.Opcodes3))
         {
             LensProfile = CorrectLens(rgb, pw, ph, parallel);
+        }
+        else if (_options.LensCorrections && frame.InCameraLens is string fromCamera)
+        {
+            // The camera's own data beats a profile; lateral chromatic aberration, which it does not cover, stays on request.
+            LensProfile = AutoCa(rgb, pw, ph, parallel) is string measured ? $"{fromCamera}; {measured}" : fromCamera;
         }
 
         RawHighlights.Apply(rgb, pw, ph, camera.Multipliers, _options.Highlights, parallel);

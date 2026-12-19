@@ -276,6 +276,10 @@ and 1998), were filed between 1996 and 2000 and have passed their 20-year terms 
 ports (djvu.js and others) are never read; its tools and minidjvu run only as black boxes, in Docker, to make the corpus and
 its references.
 
+For Sixel, DEC's VT330/VT340 Programmer Reference Manual (chapter 14, sixel graphics, and chapter 2, color specification) and Level 2 Sixel Programming
+Reference (EK-PPLV2-PM.B01, chapter 5 and Table 2-2) are the references. Other Sixel implementations are never read; some run
+only as black boxes in the comparison gates.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its
@@ -385,6 +389,7 @@ LGPL code is never read.
 | Apple ALAC (macosforge/alac, commit c38887c) | Apache-2.0 | The ALAC decoder and encoder (`src/Egami.Video/Audio/Codecs/Alac`), so packets equal Apple's encoder's byte for byte; `tools/video/alacref` builds Apple's code as the reference |
 | minimp3 (lieff) | CC0 1.0 | The MPEG audio decoder (`src/Egami.Video/Audio/Codecs/Mp3`): frame decoding, tables, synthesis and frame search; its copies of the ISO compliance streams and references test it |
 | oxideav-aac (Karpelès Lab, commit ff39596) | MIT | The AAC LC decoder (`src/Egami.Video/Audio/Codecs/Aac`): syntax parsing, tables, inverse quantization, stereo tools, noise substitution, TNS and the filterbank, rewritten over float buffers; parts of the AAC LC encoder: window switching and grouping, the intensity and noise tests, codebook costs and sections, TNS analysis and the block layout |
+| craft-raw (`crates/raw` of storytold/craft-libs, commit 2c189086) | MIT OR Apache-2.0, taken under MIT | Sony ARW6 in Egami.Formats.Extended (`Raw/SonyArw6.cs`, `Raw/SonyLlvc.cs`): the strip layout, the departures from SMPTE RDD 34, the colour reconstruction and the companding curve. In-camera lens corrections (`Raw/RawInCameraLens.cs`): the makers' table layouts, fits and limits. Its ORF decoder is not read |
 
 ### Tools run as black boxes only (never read)
 

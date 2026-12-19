@@ -3,6 +3,27 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+## Unreleased
+
+- Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
+  12-bit Compressed mode is refused.
+- Egami.Formats.Extended: a develop and a DNG conversion apply the lens corrections a camera records in the raw file:
+  Panasonic's distortion, and Fujifilm's distortion and vignetting on checked bodies. `RawReaderOptions.LensCorrections` turns
+  them off. They take the place of a matching lens profile, so those files develop differently than before.
+- Egami.Formats.Extended: reads and writes Sixel (`.six`, `.sixel`), DEC's terminal graphics: `SixelFormat`,
+  `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
+  sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
+- Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
+
+## Egami.Drawing 1.8.0 (unreleased)
+
+### Variable-width strokes
+
+- `Stroke.Widths` takes a `WidthProfile`: widths at positions along each contour, as multiples of `Stroke.Width`, for tapered
+  ends, swelling brush lines and pen pressure. The stroke is what a round pen leaves when it grows and shrinks along the path;
+  corners take the join and ends the cap at the width there. The raster canvas and `Stroke.ToPath` draw it.
+- New types `WidthProfile`, `WidthStop` and `WidthInterpolation`. Strokes without a profile draw as before.
+
 ## Egami and Egami.Svg 1.8.0 (unreleased)
 
 - Egami: `Raster.ReadContentCredentials` reads the C2PA manifest store (Content Credentials) of JPEG, PNG, TIFF, DNG, GIF, WebP,

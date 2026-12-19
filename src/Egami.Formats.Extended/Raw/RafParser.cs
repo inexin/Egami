@@ -57,7 +57,11 @@ internal static class RafParser
         {
             codec = RawCodec.Unpacked16;
         }
-        else if (count >= (long)width * height * 3 / 2)
+        else if (bits == 14 && count * 8 >= (long)width * height * 14)
+        {
+            codec = RawCodec.Packed14;
+        }
+        else if (bits == 12 && count >= (long)width * height * 3 / 2)
         {
             codec = RawCodec.Packed12Lsb;
         }
@@ -153,6 +157,8 @@ internal static class RafParser
         }
 
         ifd0 ??= raw;
+        // The crop as the file records it, before the camera table widens the active area: the lens tables are centred on it.
+        Rect recorded = frame.HasOwnCrop ? frame.Active : default;
         MakerParser.Common(frame, ifd0, ifd0.Sub(RawTags.ExifIfd), all, null);
         if (frame.Model.Length == 0 && Ascii(header.Slice(28, 32)) is { Length: > 0 } model)
         {
@@ -160,6 +166,7 @@ internal static class RafParser
             frame.Model = model;
         }
 
+        RawInCameraLens.Fujifilm(frame, raw, recorded);
         return (frame, tiff);
     }
 
