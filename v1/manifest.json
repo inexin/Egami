@@ -9611,6 +9611,76 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Sixel.SixelDetails.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Sixel.SixelDetails.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Sixel.SixelDetails",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Sixel.SixelDetails.yml\" sourcestartlinenumber=\"1\">Details only Sixel has, kept in <xref href=\"Egami.Metadata.RasterMetadata.FormatDetails\" data-throw-if-not-resolved=\"false\"></xref>. They describe the first image.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Sixel.SixelFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Sixel.SixelFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Sixel.SixelFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Sixel.SixelFormat.yml\" sourcestartlinenumber=\"1\">Sixel, DEC's bitmap graphics that terminals draw: a device control string of characters, each a column of six pixels, with\nup to 256 or more color registers. Written from the DEC VT330/VT340 Programmer Reference Manual and the Level 2 Sixel\nProgramming Reference. Registered with <xref href=\"Egami.Formats.Extended.ExtendedContextExtensions.WithSixel(Egami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Sixel.SixelReaderOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Sixel.SixelReaderOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Sixel.SixelReaderOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Sixel.SixelReaderOptions.yml\" sourcestartlinenumber=\"1\">How a Sixel image is read.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Sixel.SixelWriterOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Sixel.SixelWriterOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Sixel.SixelWriterOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Sixel.SixelWriterOptions.yml\" sourcestartlinenumber=\"1\">How a Sixel image is written.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Sixel.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Sixel.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Sixel",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.SunRaster.SunRasterDetails.yml",
       "output": {
         ".html": {
@@ -24384,6 +24454,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/sgi.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/sixel.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/sixel.html"
         }
       },
       "version": ""

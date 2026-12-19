@@ -168,7 +168,7 @@ byte[] samples = indexed.Indices.ToArray();</code></pre>
 
   <h3 id="Egami_Quantization_IndexedImage_BitsPerIndex" data-uid="Egami.Quantization.IndexedImage.BitsPerIndex">
   BitsPerIndex
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L64"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the bits each index takes in the file: 1, 2, 4 or 8. It is 8 for an image <a class="xref" href="Egami.Raster.html#Egami_Raster_ToIndexed_Egami_Quantization_PaletteOptions_System_Int32_">ToIndexed(PaletteOptions?, int)</a> made. The
@@ -201,7 +201,7 @@ indices here always take one byte each.</p>
 
   <h3 id="Egami_Quantization_IndexedImage_Height" data-uid="Egami.Quantization.IndexedImage.Height">
   Height
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L52"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L55"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the height in pixels.</p>
@@ -233,7 +233,7 @@ indices here always take one byte each.</p>
 
   <h3 id="Egami_Quantization_IndexedImage_Indices" data-uid="Egami.Quantization.IndexedImage.Indices">
   Indices
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L77"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets every index, row after row, <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Width">Width</a> per row. A damaged file can hold an index past the end of the palette;
@@ -272,7 +272,7 @@ it is kept as stored.</p>
 
   <h3 id="Egami_Quantization_IndexedImage_Metadata" data-uid="Egami.Quantization.IndexedImage.Metadata">
   Metadata
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L67"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the metadata the file holds, with any warnings from a lenient read. It is empty for an image
@@ -305,7 +305,7 @@ it is kept as stored.</p>
 
   <h3 id="Egami_Quantization_IndexedImage_Palette" data-uid="Egami.Quantization.IndexedImage.Palette">
   Palette
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L55"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the palette the indices refer to. A loaded image has the file's entries, in the file's order.</p>
@@ -337,7 +337,7 @@ it is kept as stored.</p>
 
   <h3 id="Egami_Quantization_IndexedImage_Width" data-uid="Egami.Quantization.IndexedImage.Width">
   Width
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L49"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the width in pixels.</p>
@@ -454,7 +454,7 @@ image.Save("stripes.bmp", new BmpWriterOptions { PixelFormat = BmpPixelFormat.In
 
   <h3 id="Egami_Quantization_IndexedImage_Dispose" data-uid="Egami.Quantization.IndexedImage.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L285"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L288"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the pooled indices.</p>
@@ -481,7 +481,7 @@ image.Save("stripes.bmp", new BmpWriterOptions { PixelFormat = BmpPixelFormat.In
 
   <h3 id="Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Load(Stream, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L99"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L102"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the palette indices an image file stores, without turning them into colors: PNG, GIF, BMP, TGA, TIFF, ICO, CUR and
@@ -559,7 +559,7 @@ and call <a class="xref" href="Egami.Raster.html#Egami_Raster_ToIndexed_Egami_Qu
 
   <h3 id="Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Load(ReadOnlyMemory&lt;byte&gt;, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L148"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L151"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the palette indices of an image in memory. See <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
@@ -628,7 +628,7 @@ using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
 
   <h3 id="Egami_Quantization_IndexedImage_Load_System_ReadOnlyMemory_System_Byte__Egami_Formats_FormatInfo_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.ReadOnlyMemory{System.Byte},Egami.Formats.FormatInfo,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Load(ReadOnlyMemory&lt;byte&gt;, FormatInfo, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L170"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L173"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the palette indices of an image of a known format, without detecting it. See <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
@@ -703,7 +703,7 @@ using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
 
   <h3 id="Egami_Quantization_IndexedImage_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Quantization.IndexedImage.Load(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Load(string, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L133"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the palette indices of an image file. See <a class="xref" href="Egami.Quantization.IndexedImage.html#Egami_Quantization_IndexedImage_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a>.</p>
@@ -775,7 +775,7 @@ using Raster&lt;Rgba8&gt; colors = stored.ToRaster();</code></pre>
 
   <h3 id="Egami_Quantization_IndexedImage_Row_System_Int32_" data-uid="Egami.Quantization.IndexedImage.Row(System.Int32)">
   Row(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L180"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L183"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the indices of one row.</p>
@@ -982,7 +982,7 @@ image.Save("stripes.bmp", new BmpWriterOptions { PixelFormat = BmpPixelFormat.In
 
   <h3 id="Egami_Quantization_IndexedImage_ToRaster" data-uid="Egami.Quantization.IndexedImage.ToRaster">
   ToRaster()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L197"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Quantization/IndexedImage.cs/#L200"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the image as colors: the pixels <a class="xref" href="Egami.Raster.html#Egami_Raster_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_">Load(Stream, EgamiContext?, ReaderOptions?)</a> gives for the file
