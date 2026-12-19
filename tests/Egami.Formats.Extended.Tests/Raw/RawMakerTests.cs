@@ -510,6 +510,55 @@ public class RawMakerTests
         return TiffBuilder.Write(note);
     }
 
+    [Theory]
+    [InlineData(14, 64, 16)]
+    [InlineData(14, 70, 6)] // a row that does not end on a 32-bit word
+    [InlineData(12, 64, 16)]
+    public void APackedBayerRafDecodesAtItsBitDepth(int bits, int width, int height)
+    {
+        ushort[] samples = [.. Enumerable.Range(0, width * height).Select(i => (ushort)(unchecked((uint)i * 2654435761u) >> (32 - bits)))];
+        byte[] data = bits == 14 ? Pack14(samples) : Pack12(samples);
+
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(Raf(width, height, bits, false, data), Context, Mosaic);
+
+        for (int y = 0; y < height; y++)
+        {
+            for (int x = 0; x < width; x++)
+            {
+                Assert.Equal(samples[(y * width) + x], mosaic.Row(y)[x].L);
+            }
+        }
+    }
+
+    /// <summary>14-bit samples, first in the highest bits, in 32-bit words stored little-endian.</summary>
+    private static byte[] Pack14(ushort[] samples)
+    {
+        byte[] data = new byte[(samples.Length * 14 + 31) / 32 * 4];
+        for (int i = 0; i < samples.Length; i++)
+        {
+            for (int bit = 0; bit < 14; bit++)
+            {
+                int at = (i * 14) + bit;
+                data[(at / 32 * 4) + 3 - (at % 32 / 8)] |= (byte)(((samples[i] >> (13 - bit)) & 1) << (7 - (at % 8)));
+            }
+        }
+
+        return data;
+    }
+
+    private static byte[] Pack12(ushort[] samples)
+    {
+        byte[] data = new byte[samples.Length * 3 / 2];
+        for (int i = 0, p = 0; i < samples.Length; i += 2, p += 3)
+        {
+            data[p] = (byte)samples[i];
+            data[p + 1] = (byte)((samples[i] >> 8) | (samples[i + 1] << 4));
+            data[p + 2] = (byte)(samples[i + 1] >> 4);
+        }
+
+        return data;
+    }
+
     /// <summary>A RAF: header, meta directory with the X-Trans cells (stored last first) and a CFA-section TIFF.</summary>
     private static byte[] Raf(int width, int height, int bits, bool xtrans, byte[] data, byte[]? pattern = null, int countExtra = 0)
     {
