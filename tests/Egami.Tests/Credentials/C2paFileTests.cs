@@ -414,4 +414,79 @@ public class C2paFileTests
         long budget = store.Length + (64 * 1024);
         Assert.True(allocated < budget, $"{allocated:N0} bytes allocated; the budget is {budget:N0}");
     }
+
+    // An APP11 segment too short for the 64-bit box length it announces.
+    [Fact]
+    public void SkipsAShortApp11SegmentWithAnExtendedBoxLength()
+    {
+        // "JP", box instance 1, sequence 1, LBox 1, TBox "jumb", then what there is of the XLBox and the data.
+        byte[] payload = [(byte)'J', (byte)'P', 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, (byte)'j', (byte)'u', (byte)'m', (byte)'b', .. new byte[16]];
+        for (int length = 18; length <= 32; length++)
+        {
+            byte[] file = [0xFF, 0xD8, 0xFF, 0xEB, 0, (byte)length, .. payload.AsSpan(0, length - 2), 0xFF, 0xD9];
+            Assert.Null(Raster.ReadContentCredentials(file));
+            for (int cut = 2; cut < file.Length; cut++)
+            {
+                Assert.Null(Raster.ReadContentCredentials(file.AsMemory(0, cut)));
+            }
+        }
+    }
+
+    // Every format's locator reads fixed offsets: a file cut anywhere must give a store, none, or an EgamiException.
+    [Theory]
+    [InlineData("signed.jpg")]
+    [InlineData("signed.png")]
+    [InlineData("signed.gif")]
+    [InlineData("signed.webp")]
+    [InlineData("signed.tif")]
+    [InlineData("signed.avif")]
+    [InlineData("signed.jxl")]
+    [InlineData("sidecar.c2pa")]
+    public void ReadsCutFilesWithoutFailingOtherwise(string name)
+    {
+        byte[] data = File.ReadAllBytes(Path.Combine(Folder, name));
+        for (int cut = 0; cut < data.Length; cut += cut < 2048 ? 1 : 251)
+        {
+            try
+            {
+                Raster.ReadContentCredentials(data.AsMemory(0, cut));
+            }
+            catch (EgamiException)
+            {
+            }
+        }
+    }
+
+    // A store whose superbox has a 64-bit length (LBox 1), so its header takes 16 bytes.
+    private static byte[] WithExtendedLength()
+    {
+        byte[] length = new byte[8];
+        BinaryPrimitives.WriteUInt64BigEndian(length, (ulong)Data.Length + 8);
+        return [.. Be32(1), .. Data.AsSpan(4, 4), .. length, .. Data.AsSpan(8)];
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(3)]
+    public void ReadsAStoreWithAnExtendedBoxLength(int segments)
+    {
+        byte[] store = WithExtendedLength();
+        List<byte> file = [0xFF, 0xD8];
+        int room = (store.Length - 16 + segments - 1) / segments;
+        for (int i = 0; i < segments; i++)
+        {
+            // Each segment repeats the box header before its part of the box.
+            byte[] data = store[(16 + (i * room))..Math.Min(store.Length, 16 + ((i + 1) * room))];
+            byte[] payload = [(byte)'J', (byte)'P', 0, 1, .. Be32((uint)i + 1), .. store.AsSpan(0, 16), .. data];
+            file.AddRange([0xFF, 0xEB, (byte)((payload.Length + 2) >> 8), (byte)(payload.Length + 2), .. payload]);
+        }
+
+        file.AddRange([0xFF, 0xD9]);
+        foreach (byte[] input in (byte[][])[[.. file], store])
+        {
+            C2paManifestStore? read = Raster.ReadContentCredentials(input);
+            Assert.NotNull(read);
+            Assert.Equal("urn:c2pa:test", Assert.Single(read.Manifests).Label);
+        }
+    }
 }
