@@ -56,7 +56,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "svg": "tests/images/fuzz/svg-seeds/*", "svg-timeline": "tests/images/fuzz/svg-timeline-seeds/*", "trace": "tests/images/fuzz/trace-seeds/*", "geotiff": "tests/images/fuzz/geotiff-seeds/*", "cog": "tests/images/fuzz/cog-seeds/*", "httprange": "tests/images/fuzz/httprange-seeds/*", "dds": "tests/images/fuzz/dds-seeds/*", "ktx": "tests/images/fuzz/ktx-seeds/*", "ktx2": "tests/images/fuzz/ktx2-seeds/*", "jpegls": "tests/images/fuzz/jpegls-seeds/*", "dpx": "tests/images/fuzz/dpx-seeds/*", "cineon": "tests/images/fuzz/cineon-seeds/*", "dicom": "tests/images/fuzz/dicom-seeds/*", "fits": "tests/images/fuzz/fits-seeds/*", "raw": "tests/images/fuzz/raw-seeds/*", "djvu": "tests/images/fuzz/djvu-seeds/*", "sixel": "tests/images/fuzz/sixel-seeds/*",
          # One RAW format family at a time: the raw target with that family's seeds.
          "raw-dng": "tests/images/fuzz/raw-seeds/*.dng", "raw-canon": "tests/images/fuzz/raw-seeds/*.cr2 tests/images/fuzz/raw-seeds/*.cr3",
-         "raw-nikon": "tests/images/fuzz/raw-seeds/*.nef", "raw-fuji": "tests/images/fuzz/raw-seeds/*.raf", "raw-samsung": "tests/images/fuzz/raw-seeds/*.srw",
+         "raw-nikon": "tests/images/fuzz/raw-seeds/*.nef", "raw-sony": "tests/images/fuzz/raw-seeds/*.arw", "raw-fuji": "tests/images/fuzz/raw-seeds/*.raf", "raw-samsung": "tests/images/fuzz/raw-seeds/*.srw",
          # DNGs Egami wrote (DNG writing PR B): every compression, preview setting, LinearRaw and float.
          "raw-written": "tests/images/fuzz/raw-written-seeds/*",
          "raw-tiff": "tests/images/fuzz/raw-seeds/*.pef tests/images/fuzz/raw-seeds/*.arw tests/images/fuzz/raw-seeds/*.orf tests/images/fuzz/raw-seeds/*.rw2",

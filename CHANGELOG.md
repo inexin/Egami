@@ -3,13 +3,13 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
-## Egami.Formats.Extended 1.8.0 (unreleased)
+## Unreleased
 
-### Added
-
-- Sixel (`.six`, `.sixel`), DEC's terminal graphics, read and written: `SixelFormat`, `SixelReaderOptions`,
-  `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several sixel strings are frames,
-  `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
+- Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
+  12-bit Compressed mode is refused.
+- Egami.Formats.Extended: reads and writes Sixel (`.six`, `.sixel`), DEC's terminal graphics: `SixelFormat`,
+  `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
+  sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 
