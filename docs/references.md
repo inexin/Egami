@@ -272,6 +272,10 @@ and 1998), were filed between 1996 and 2000 and have passed their 20-year terms 
 ports (djvu.js and others) are never read; its tools and minidjvu run only as black boxes, in Docker, to make the corpus and
 its references.
 
+For Sixel, DEC's VT330/VT340 Programmer Reference Manual (chapter 14, sixel graphics, and chapter 2, color specification) and Level 2 Sixel Programming
+Reference (EK-PPLV2-PM.B01, chapter 5 and Table 2-2) are the references. Other Sixel implementations are never read; some run
+only as black boxes in the comparison gates.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its
