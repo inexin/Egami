@@ -371,6 +371,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         base.OnDrawRect(rect, stroke, paint);
     }
 
+    internal override bool DrawsWidthProfiles => true;
+
     /// <inheritdoc/>
     protected override void OnDrawPath(Path path, Stroke? stroke, Paint paint)
     {
@@ -389,7 +391,10 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         }
         else
         {
-            if (stroke.Dash is not null)
+            // A width profile is outlined at any size: its coverage thins by itself, and the thin pens below have one width.
+            // The stroker cuts its dashes, each with the widths of the stretch it comes from.
+            bool variable = !stroke.IsHairline && stroke.Widths is { IsOne: false };
+            if (stroke.Dash is not null && !variable)
             {
                 path = stroke.Dash.Apply(path);
             }
@@ -397,8 +402,6 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             float deviceWidth = stroke.Width * MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
             rule = FillRule.NonZero;
 
-            // A width profile is outlined at any size: its coverage thins by itself, and the thin pens below have one width.
-            bool variable = !stroke.IsHairline && stroke.Widths is { IsOne: false };
             if (!variable && _rasterizer.GdiPlus && deviceWidth <= GdiPlusThinPen)
             {
                 // GDI+'s thin pens: one pixel thick across the major axis at full strength, whatever the width and caps.

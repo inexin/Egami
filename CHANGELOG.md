@@ -15,8 +15,16 @@ changes that break code come only in a new major version.
 
 - `Stroke.Widths` takes a `WidthProfile`: widths at positions along each contour, as multiples of `Stroke.Width`, for tapered
   ends, swelling brush lines and pen pressure. The stroke is what a round pen leaves when it grows and shrinks along the path;
-  corners take the join and ends the cap at the width there. The raster canvas and `Stroke.ToPath` draw it.
-- New types `WidthProfile`, `WidthStop` and `WidthInterpolation`. Strokes without a profile draw as before.
+  corners take the join and ends the cap at the width there.
+- Profiles by fraction of the length (`Create`), by distance from either end (`AtDistances`), by the path's points
+  (`PerPoint`, for recorded pen pressure) and tapered ends (`Taper`); `WidthStop` can give each side its own width. Dashes
+  take the widths of the stretch they come from.
+- The raster canvas, `Stroke.ToPath` and recorded pictures keep the profile; PDF, SVG, EMF and ink canvases get the outline
+  as curves to fill. `.egdr` files are now version 1.2: older readers draw the outline.
+- Centre-line tracing gives a stroke whose ink changes width a profile (`TracedShape.Widths`), unless
+  `TraceOptions.StrokeWidth` sets one width.
+- New types `WidthProfile`, `WidthStop`, `WidthInterpolation` and `WidthProfileKind`. Strokes without a profile draw as
+  before.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 

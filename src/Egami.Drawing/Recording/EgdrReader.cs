@@ -66,6 +66,7 @@ internal sealed class EgdrReader
     {
         int at = 12;
         Dictionary<int, (Egdr.InkEntry Kind, byte[] Data)>? inks = null;
+        Dictionary<int, byte[]>? widths = null;
         while (true)
         {
             if (data.Length - at < 8)
@@ -106,11 +107,16 @@ internal sealed class EgdrReader
             {
                 inks = new Cursor(payload, at, this).ReadInks();
             }
+            else if (type == Egdr.WidthsChunk)
+            {
+                widths = new Cursor(payload, at, this).ReadStrokes();
+            }
             else if (type == Egdr.DrawingChunk)
             {
-                Cursor cursor = new(payload, at, this) { Inks = inks };
+                Cursor cursor = new(payload, at, this) { Inks = inks, Strokes = widths };
                 _pictures.Add(cursor.ReadPicture());
                 inks = null;
+                widths = null;
             }
 
             // Any other chunk type comes from a later minor version and is skipped.
@@ -138,6 +144,99 @@ internal sealed class EgdrReader
 
         /// <summary>Gets the entries of the INKS chunk before this DRAW chunk, by offset, or <see langword="null"/>.</summary>
         internal Dictionary<int, (Egdr.InkEntry Kind, byte[] Data)>? Inks { get; init; }
+
+        /// <summary>Gets the entries of the WDTH chunk before this DRAW chunk, by offset, or <see langword="null"/>.</summary>
+        internal Dictionary<int, byte[]>? Strokes { get; init; }
+
+        private int _strokesUsed;
+
+        /// <summary>Reads a WDTH chunk: strokes by the offset of the fill that stands for each in the DRAW chunk that follows.</summary>
+        internal Dictionary<int, byte[]> ReadStrokes()
+        {
+            int count = Count(8);
+            Dictionary<int, byte[]> entries = new(count);
+            for (int i = 0; i < count; i++)
+            {
+                int offset = (int)Math.Min(U32(), int.MaxValue);
+                if (!entries.TryAdd(offset, Take(Count(1)).ToArray()))
+                {
+                    throw Problem($"two stroke entries share offset {offset}.");
+                }
+            }
+
+            End();
+            return entries;
+        }
+
+        // The stroke a WDTH entry holds, in place of the fill that stands for it.
+        private DrawingCall ReadProfiled(DrawingCall fill)
+        {
+            if (fill is not DrawPathCall { Stroke: null } outline)
+            {
+                throw Problem("a stroke entry is not at a path's fill.");
+            }
+
+            Paint paint = outline.Paint;
+            Egdr.Op op = Enum<Egdr.Op>();
+            DrawingCall call = op switch
+            {
+                Egdr.Op.DrawRect => new DrawRectCall(ReadRect(), ReadWidthStroke(), paint),
+                Egdr.Op.DrawRoundRect => new DrawRoundRectCall(ReadRoundRect(), ReadWidthStroke(), paint),
+                Egdr.Op.DrawOval => new DrawOvalCall(ReadRect(), ReadWidthStroke(), paint),
+                Egdr.Op.DrawPath => new DrawPathCall(PathRef(), ReadWidthStroke(), paint),
+                Egdr.Op.DrawPoints => ReadWidthPoints(paint),
+                _ => throw Problem($"a stroke entry holds a {op}."),
+            };
+            End();
+            return call;
+        }
+
+        private DrawPointsCall ReadWidthPoints(Paint paint)
+        {
+            PointMode mode = Enum<PointMode>();
+            Vector2[] points = new Vector2[Count(8)];
+            for (int i = 0; i < points.Length; i++)
+            {
+                points[i] = ReadPoint();
+            }
+
+            return new DrawPointsCall(mode, points, ReadWidthStroke(), paint);
+        }
+
+        private Stroke ReadWidthStroke()
+        {
+            Stroke stroke = ReadStroke();
+            WidthProfileKind kind = Enum<WidthProfileKind>();
+            WidthInterpolation interpolation = Enum<WidthInterpolation>();
+            if (kind == WidthProfileKind.Taper)
+            {
+                return stroke with { Widths = WidthProfile.Taper(F32(), F32(), interpolation) };
+            }
+
+            WidthProfile profile;
+            if (kind == WidthProfileKind.PerPoint)
+            {
+                float[] widths = new float[Count(4)];
+                for (int i = 0; i < widths.Length; i++)
+                {
+                    widths[i] = F32();
+                }
+
+                profile = WidthProfile.PerPoint(widths);
+            }
+            else
+            {
+                WidthStop[] stops = new WidthStop[Count(12)];
+                for (int i = 0; i < stops.Length; i++)
+                {
+                    stops[i] = new WidthStop(F32(), F32(), F32());
+                }
+
+                profile = kind == WidthProfileKind.Fractions ? WidthProfile.Create(stops) : WidthProfile.AtDistances(stops);
+            }
+
+            return stroke with { Widths = profile with { Interpolation = interpolation } };
+        }
 
         /// <summary>Reads an INKS chunk: entries by offset in the DRAW chunk that follows.</summary>
         internal Dictionary<int, (Egdr.InkEntry Kind, byte[] Data)> ReadInks()
@@ -266,7 +365,14 @@ internal sealed class EgdrReader
             DrawingCall[] calls = new DrawingCall[count];
             for (int i = 0; i < count; i++)
             {
+                int opAt = _at;
                 calls[i] = ReadCall();
+                if (Strokes is not null && Strokes.TryGetValue(opAt, out byte[]? entry))
+                {
+                    _strokesUsed++;
+                    calls[i] = new Cursor(entry, offset + opAt, reader).ReadProfiled(calls[i]);
+                }
+
                 _expanded++;
             }
 
@@ -274,6 +380,11 @@ internal sealed class EgdrReader
             if (Inks is not null && _inksUsed != Inks.Count)
             {
                 throw Problem("an ink entry points at nothing in the picture.");
+            }
+
+            if (Strokes is not null && _strokesUsed != Strokes.Count)
+            {
+                throw Problem("a stroke entry points at nothing in the picture.");
             }
 
             if (_marked != 0)

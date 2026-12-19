@@ -282,7 +282,7 @@ public abstract partial class Canvas : IDisposable
     {
         Check(paint, stroke);
         CheckRect(rect, nameof(rect));
-        if (stroke.Effect is not null)
+        if (stroke.Effect is not null || Outlined(stroke))
         {
             DrawWithEffect(Path.Rect(rect), stroke, paint);
             return;
@@ -310,7 +310,7 @@ public abstract partial class Canvas : IDisposable
     public void StrokeRoundRect(RoundRect roundRect, Stroke stroke, Paint paint)
     {
         Check(paint, stroke);
-        if (stroke.Effect is not null)
+        if (stroke.Effect is not null || Outlined(stroke))
         {
             DrawWithEffect(Path.RoundRect(roundRect), stroke, paint);
             return;
@@ -340,7 +340,7 @@ public abstract partial class Canvas : IDisposable
     {
         Check(paint, stroke);
         CheckRect(oval, nameof(oval));
-        if (stroke.Effect is not null)
+        if (stroke.Effect is not null || Outlined(stroke))
         {
             DrawWithEffect(Path.Oval(oval), stroke, paint);
             return;
@@ -380,7 +380,7 @@ public abstract partial class Canvas : IDisposable
         if (radius >= 0)
         {
             RectF oval = new(center.X - radius, center.Y - radius, 2 * radius, 2 * radius);
-            if (stroke.Effect is not null)
+            if (stroke.Effect is not null || Outlined(stroke))
             {
                 DrawWithEffect(Path.Oval(oval), stroke, paint);
                 return;
@@ -420,7 +420,7 @@ public abstract partial class Canvas : IDisposable
         Finite(startDegrees, nameof(startDegrees));
         Finite(sweepDegrees, nameof(sweepDegrees));
         Path arc = Path.Arc(oval, startDegrees, sweepDegrees);
-        if (stroke.Effect is not null)
+        if (stroke.Effect is not null || Outlined(stroke))
         {
             DrawWithEffect(arc, stroke, paint);
             return;
@@ -469,7 +469,7 @@ public abstract partial class Canvas : IDisposable
     {
         ArgumentNullException.ThrowIfNull(path);
         Check(paint, stroke);
-        if (stroke.Effect is not null)
+        if (stroke.Effect is not null || Outlined(stroke))
         {
             DrawWithEffect(path, stroke, paint);
         }
@@ -492,7 +492,7 @@ public abstract partial class Canvas : IDisposable
         Check(paint, stroke);
         FinitePoint(start, nameof(start));
         FinitePoint(end, nameof(end));
-        if (stroke.Effect is not null)
+        if (stroke.Effect is not null || Outlined(stroke))
         {
             DrawWithEffect(Path.Line(start, end), stroke, paint);
             return;
@@ -524,7 +524,7 @@ public abstract partial class Canvas : IDisposable
             return;
         }
 
-        if (stroke.Effect is not null)
+        if (stroke.Effect is not null || Outlined(stroke))
         {
             // The same paths the default hook draws, each through the effect.
             switch (mode)
@@ -539,7 +539,7 @@ public abstract partial class Canvas : IDisposable
                 case PointMode.Lines:
                     for (int i = 0; i + 1 < points.Length; i += 2)
                     {
-                        DrawWithEffect(Path.Line(points[i], points[i + 1]), stroke, paint);
+                        DrawWithEffect(Path.Line(points[i], points[i + 1]), Pair(stroke, i), paint);
                     }
 
                     break;
@@ -770,7 +770,7 @@ public abstract partial class Canvas : IDisposable
             case PointMode.Lines:
                 for (int i = 0; i + 1 < points.Length; i += 2)
                 {
-                    OnDrawPath(Path.Line(points[i], points[i + 1]), stroke, paint);
+                    OnDrawPath(Path.Line(points[i], points[i + 1]), Pair(stroke, i), paint);
                 }
 
                 break;
@@ -862,14 +862,52 @@ public abstract partial class Canvas : IDisposable
         return dot.Cap == LineCap.Butt ? dot with { Cap = LineCap.Square } : dot;
     }
 
-    /// <summary>Strokes the path a stroke's effect makes, with the effect taken off the stroke: backends see the result only.</summary>
+    /// <summary>
+    /// Gets a value indicating whether this backend takes a stroke with a <see cref="WidthProfile"/> as it is. Others are handed
+    /// its outline as a fill.
+    /// </summary>
+    internal virtual bool DrawsWidthProfiles => false;
+
+    private bool Outlined(Stroke stroke) => stroke.Widths is { IsOne: false } && !stroke.IsHairline && !DrawsWidthProfiles;
+
+    /// <summary>The pen for the line between points <paramref name="i"/> and i + 1: a width per point goes with its point.</summary>
+    internal static Stroke Pair(Stroke stroke, int i)
+    {
+        if (stroke.Widths is not { Kind: WidthProfileKind.PerPoint } profile)
+        {
+            return stroke;
+        }
+
+        ReadOnlySpan<WidthStop> stops = profile.Span;
+        return stroke with { Widths = profile.Between(Math.Min(i, stops.Length - 1), Math.Min(i + 1, stops.Length - 1)) };
+    }
+
+    /// <summary>
+    /// Strokes the path a stroke's effect makes, with the effect taken off the stroke: backends see the result only. A backend
+    /// that does not take width profiles gets the outline as curves, to fill.
+    /// </summary>
     private void DrawWithEffect(Path path, Stroke stroke, Paint paint)
     {
-        Path effected = path.Apply(stroke.Effect!);
-        if (effected.Points.Length > 0)
+        Path effected = stroke.Effect is null ? path : path.Apply(stroke.Effect);
+        if (effected.Points.Length == 0)
         {
-            OnDrawPath(effected, stroke with { Effect = null }, paint);
+            return;
         }
+
+        if (Outlined(stroke))
+        {
+            Matrix3x2 m = _state.Matrix;
+            float scale = MathF.Max(new Vector2(m.M11, m.M12).Length(), new Vector2(m.M21, m.M22).Length());
+            Path outline = Geometry.OutlineFitter.Outline(effected, stroke, scale);
+            if (!outline.IsEmpty)
+            {
+                OnDrawPath(outline, null, paint);
+            }
+
+            return;
+        }
+
+        OnDrawPath(effected, stroke.Effect is null ? stroke : stroke with { Effect = null }, paint);
     }
 
     private void Check(Paint paint)

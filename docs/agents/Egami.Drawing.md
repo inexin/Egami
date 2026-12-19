@@ -133,6 +133,28 @@ canvas.StrokeCircle(new Vector2(150, 100), 70, ring, new Rgba8(30, 90, 200, 255)
 Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 ```
 
+Tapered ends, widths by distance or by point, and a side's own width:
+
+```csharp
+Path line = new PathBuilder().MoveTo(20, 40).QuadTo(150, 0, 280, 40).ToPath();
+
+// To a point over the first 40 units and the last 80, the full width between.
+canvas.StrokePath(line, new Stroke(10) { Widths = WidthProfile.Taper(40, 80) }, Rgba8.Black);
+
+// Widths at distances in local units: a negative one counts from the end, -0f is the end itself.
+WidthProfile ends = WidthProfile.AtDistances(new(0, 2), new(20, 1), new(-20, 1), new(-0f, 2));
+canvas.StrokePath(line.Transform(Matrix3x2.CreateTranslation(0, 40)), new Stroke(6) { Widths = ends }, Rgba8.Black);
+
+// One width for each point of the path, as a pen's pressure is recorded.
+Path trace = Path.Polygon([new(20, 140), new(90, 120), new(160, 150), new(280, 130)], close: false);
+Stroke pen = new(12) { Cap = LineCap.Round, Join = LineJoin.Round, Widths = WidthProfile.PerPoint(0.2f, 0.8f, 1, 0.3f) };
+canvas.StrokePath(trace, pen, Rgba8.Black);
+
+// Its own width on each side, left and right of the direction of travel: here a ring that swells to the left only.
+WidthProfile left = WidthProfile.Create(new WidthStop(0, 0, 0), new WidthStop(0.5f, 1, 0), new WidthStop(1, 0, 0));
+canvas.StrokeCircle(new Vector2(150, 100), 30, new Stroke(12) { Widths = left }, Rgba8.Black);
+```
+
 Paints, blend modes and opacity:
 
 ```csharp

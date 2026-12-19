@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Egami.Drawing.Geometry;
 
@@ -30,55 +31,60 @@ internal static partial class Stroker
         }
 
         WidthProfile profile = stroke.Widths!;
-        float scale = half * profile.MaxWidth;
+        float scale = half * profile.MaxWidth, width = stroke.Width;
         if (closed && points.Count > 2 && Vector2.DistanceSquared(points[^1], points[0]) <= (Epsilon * scale) * (Epsilon * scale))
         {
             points.RemoveAt(points.Count - 1);
             smooth.RemoveAt(smooth.Count - 1);
         }
 
-        if (points.Count == 1)
+        if (closed && points.Count > 1)
         {
-            float radius = half * profile.Piece(StartStop(profile.Stops)).A;
-            if (radius > 0)
-            {
-                Dot(points[0], stroke.Cap, radius, MathF.Max(tolerance, radius * 1e-5f), builder);
-            }
-
-            return;
-        }
-
-        if (closed)
-        {
-            // A closed contour of two points goes out and back: an open line with joins where caps would be.
+            // Round to the start again. A closed contour of two points goes out and back: an open line with joins where caps
+            // would be.
             points.Add(points[0]);
             smooth.Add(smooth[0]);
             closed = points.Count > 3;
         }
 
-        Sample(points, smooth, profile, half, tolerance, buffers.Samples);
-        List<WidthSample> kept = buffers.Kept;
-        Cover(buffers.Samples, Epsilon * scale, kept);
-        if (kept.Count < 2)
+        WidthCurve curve = buffers.Fixed ?? Lay(points, closed, profile, buffers);
+        if (buffers.LayOnly)
         {
-            WidthSample only = kept[0];
-            if (only.Radius > 0)
-            {
-                Dot(only.Point, stroke.Cap, only.Radius, MathF.Max(tolerance, only.Radius * 1e-5f), builder);
-            }
+            return;
+        }
 
+        if (points.Count == 1)
+        {
+            (float left, float right) = curve.WidthsAt(0);
+            UnevenDot(points[0], stroke.Cap, width * left, width * right, tolerance, builder);
+            return;
+        }
+
+        List<WidthSample> kept = buffers.Kept, keptLeft = kept;
+        Sample(points, smooth, curve, true, width, scale, tolerance, buffers.Samples);
+        Cover(buffers.Samples, Epsilon * scale, kept);
+        if (!curve.Even)
+        {
+            Sample(points, smooth, curve, false, width, scale, tolerance, buffers.Samples);
+            keptLeft = buffers.KeptLeft;
+            Cover(buffers.Samples, Epsilon * scale, keptLeft);
+        }
+
+        if (kept.Count < 2 || keptLeft.Count < 2)
+        {
+            UnevenDot(kept[0].Point, stroke.Cap, keptLeft[0].Radius, kept[0].Radius, tolerance, builder);
             return;
         }
 
         List<Vector2> forward = buffers.Forward, back = buffers.Back;
         List<WidthSample> reversed = buffers.Reversed;
         reversed.Clear();
-        for (int i = kept.Count - 1; i >= 0; i--)
+        for (int i = keptLeft.Count - 1; i >= 0; i--)
         {
-            reversed.Add(kept[i]);
+            reversed.Add(keptLeft[i]);
         }
 
-        if (closed && kept.Count > 2)
+        if (closed && kept.Count > 2 && keptLeft.Count > 2)
         {
             Ring(kept, stroke, tolerance, forward);
             Append(builder, forward);
@@ -90,9 +96,10 @@ internal static partial class Stroker
         }
 
         Segment first = Segment.Between(kept[0], kept[1]), last = Segment.Between(kept[^2], kept[^1]);
+        Segment firstLeft = Segment.Between(keptLeft[0], keptLeft[1]), lastLeft = Segment.Between(keptLeft[^2], keptLeft[^1]);
         Side(kept, stroke, tolerance, forward);
         Side(reversed, stroke, tolerance, back);
-        if (stroke.Cap == LineCap.Round)
+        if (stroke.Cap == LineCap.Round && curve.Even)
         {
             RoundCap(forward, kept[^1], last, tolerance);
             RoundCap(back, kept[0], first.Reversed(), tolerance);
@@ -101,10 +108,15 @@ internal static partial class Stroker
         {
             // Both ends are cut across at the end point: each side stops on that line.
             FlatEnd(forward, kept[^1], last.Direction, last.Normal, last.Slope, tolerance);
-            FlatStart(back, kept[^1], last.Direction, -last.Normal, last.Slope, tolerance);
-            FlatEnd(back, kept[0], -first.Direction, -first.Normal, -first.Slope, tolerance);
+            FlatStart(back, keptLeft[^1], lastLeft.Direction, -lastLeft.Normal, lastLeft.Slope, tolerance);
+            FlatEnd(back, keptLeft[0], -firstLeft.Direction, -firstLeft.Normal, -firstLeft.Slope, tolerance);
             FlatStart(forward, kept[0], -first.Direction, first.Normal, -first.Slope, tolerance);
-            if (stroke.Cap == LineCap.Square)
+            if (!curve.Even)
+            {
+                UnevenCap(forward, stroke.Cap, kept[^1].Point, last.Direction, last.Normal, kept[^1].Radius, keptLeft[^1].Radius, tolerance);
+                UnevenCap(back, stroke.Cap, kept[0].Point, -first.Direction, -first.Normal, keptLeft[0].Radius, kept[0].Radius, tolerance);
+            }
+            else if (stroke.Cap == LineCap.Square)
             {
                 SquareCap(forward, kept[^1], last.Direction, last.Normal);
                 SquareCap(back, kept[0], -first.Direction, -first.Normal);
@@ -120,6 +132,56 @@ internal static partial class Stroker
         builder.Close();
     }
 
+    /// <summary>Lays the profile on a contour, its points' distances measured along the flattened pieces.</summary>
+    private static WidthCurve Lay(List<Vector2> points, bool closed, WidthProfile profile, VariableBuffers buffers)
+    {
+        List<double> distances = buffers.Distances;
+        distances.Clear();
+        double total = 0;
+        distances.Add(0);
+        for (int i = 1; i < points.Count; i++)
+        {
+            total += Vector2.Distance(points[i - 1], points[i]);
+            distances.Add(total);
+        }
+
+        List<double> anchors = buffers.AnchorDistances;
+        anchors.Clear();
+        foreach (int anchor in buffers.Anchors)
+        {
+            anchors.Add(distances[Math.Min(anchor, distances.Count - 1)]);
+        }
+
+        buffers.Curve.Lay(profile, total, CollectionsMarshal.AsSpan(anchors), buffers.PointBase, closed);
+        buffers.Laid = true;
+        return buffers.Curve;
+    }
+
+    /// <summary>The end of an uneven stroke: a half disc or a square spanning both sides.</summary>
+    private static void UnevenCap(List<Vector2> side, LineCap cap, Vector2 point, Vector2 direction, Vector2 normal, float near, float far, float tolerance)
+    {
+        float radius = (near + far) / 2;
+        if (cap == LineCap.Round)
+        {
+            ArcSweep(side, point + ((near - far) / 2 * normal), normal, -MathF.PI, radius, tolerance);
+        }
+        else if (cap == LineCap.Square)
+        {
+            side.Add(point + (near * normal) + (radius * direction));
+            side.Add(point - (far * normal) + (radius * direction));
+        }
+    }
+
+    /// <summary>A contour of no length: the cap's dot, across both sides, facing along x as SVG says.</summary>
+    private static void UnevenDot(Vector2 point, LineCap cap, float left, float right, float tolerance, PathBuilder builder)
+    {
+        float radius = (left + right) / 2;
+        if (radius > 0)
+        {
+            Dot(point + new Vector2(0, (right - left) / 2), cap, radius, MathF.Max(tolerance, radius * 1e-5f), builder);
+        }
+    }
+
     private static void Append(PathBuilder builder, List<Vector2> points)
     {
         builder.MoveTo(points[0]);
@@ -129,8 +191,8 @@ internal static partial class Stroker
         }
     }
 
-    /// <summary>The contour's points with their radii, cut at the profile's stops and wherever its curve bends more than the tolerance allows.</summary>
-    private static void Sample(List<Vector2> points, List<bool> smooth, WidthProfile profile, float half, float tolerance, List<WidthSample> samples)
+    /// <summary>One side's radii at the contour's points, cut at the profile's stops and wherever its curve bends more than the tolerance allows.</summary>
+    private static void Sample(List<Vector2> points, List<bool> smooth, WidthCurve curve, bool right, float width, float scale, float tolerance, List<WidthSample> samples)
     {
         samples.Clear();
         double total = 0;
@@ -139,12 +201,11 @@ internal static partial class Stroker
             total += Vector2.Distance(points[i - 1], points[i]);
         }
 
-        IReadOnlyList<WidthStop> stops = profile.Stops;
-        int stop = StartStop(stops);
-        (float A, float B, float C, float D) piece = profile.Piece(stop);
+        int stop = curve.StartStop();
+        (float A, float B, float C, float D) piece = curve.Piece(right, stop);
         double position = 0, run = 0;
-        float epsilon = Epsilon * half * profile.MaxWidth;
-        samples.Add(new(points[0], half * Value(piece, Parameter(stops, stop, 0)), smooth[0]));
+        float epsilon = Epsilon * scale;
+        samples.Add(new(points[0], width * WidthCurve.Value(piece, curve.Parameter(stop, 0)), smooth[0]));
         for (int i = 1; i < points.Count; i++)
         {
             double length = Vector2.Distance(points[i - 1], points[i]);
@@ -153,17 +214,17 @@ internal static partial class Stroker
             double end = run / total;
 
             // Stops on this piece of the contour: cut at each. Two at one position give two samples at one point, a step.
-            while (stop + 1 < stops.Count && stops[stop + 1].Position <= end)
+            while (stop + 1 < curve.Count && curve.At(stop + 1) <= end)
             {
-                double at = stops[stop + 1].Position;
-                Cut(samples, piece, stops, stop, position, at, line, half, tolerance);
-                AddSample(samples, new(At(line, at), half * Value(piece, Parameter(stops, stop, at)), true), epsilon);
+                double at = curve.At(stop + 1);
+                Cut(samples, piece, curve, stop, position, at, line, width, tolerance);
+                AddSample(samples, new(At(line, at), width * WidthCurve.Value(piece, curve.Parameter(stop, at)), true), epsilon);
                 position = at;
-                piece = profile.Piece(++stop);
+                piece = curve.Piece(right, ++stop);
             }
 
-            Cut(samples, piece, stops, stop, position, end, line, half, tolerance);
-            AddSample(samples, new(points[i], half * Value(piece, Parameter(stops, stop, end)), smooth[i]), epsilon);
+            Cut(samples, piece, curve, stop, position, end, line, width, tolerance);
+            AddSample(samples, new(points[i], width * WidthCurve.Value(piece, curve.Parameter(stop, end)), smooth[i]), epsilon);
             position = end;
         }
     }
@@ -184,23 +245,11 @@ internal static partial class Stroker
         samples.Add(sample);
     }
 
-    /// <summary>The last stop at the contour's start, or −1 when the first one comes later.</summary>
-    private static int StartStop(IReadOnlyList<WidthStop> stops)
-    {
-        int stop = -1;
-        while (stop + 1 < stops.Count && stops[stop + 1].Position <= 0)
-        {
-            stop++;
-        }
-
-        return stop;
-    }
-
     private static Vector2 At((Vector2 A, Vector2 B, double From, double Span) line, double position)
         => Vector2.Lerp(line.A, line.B, (float)Math.Clamp((position - line.From) / line.Span, 0, 1));
 
     /// <summary>Adds the samples strictly between two positions that keep the radius within the tolerance of the width curve.</summary>
-    private static void Cut(List<WidthSample> samples, (float A, float B, float C, float D) piece, IReadOnlyList<WidthStop> stops, int stop, double from, double to, (Vector2 A, Vector2 B, double From, double Span) line, float half, float tolerance)
+    private static void Cut(List<WidthSample> samples, (float A, float B, float C, float D) piece, WidthCurve curve, int stop, double from, double to, (Vector2 A, Vector2 B, double From, double Span) line, float width, float tolerance)
     {
         if ((piece.C == 0 && piece.D == 0) || !(to > from) || !(line.Span > 0))
         {
@@ -208,28 +257,15 @@ internal static partial class Stroker
         }
 
         // A chord misses a curve by at most its second derivative times the step squared, over 8.
-        float t0 = Parameter(stops, stop, from), t1 = Parameter(stops, stop, to);
-        float bend = half * MathF.Max(MathF.Abs((2 * piece.C) + (6 * piece.D * t0)), MathF.Abs((2 * piece.C) + (6 * piece.D * t1)));
+        float t0 = curve.Parameter(stop, from), t1 = curve.Parameter(stop, to);
+        float bend = width * MathF.Max(MathF.Abs((2 * piece.C) + (6 * piece.D * t0)), MathF.Abs((2 * piece.C) + (6 * piece.D * t1)));
         int n = (int)Math.Clamp(Math.Ceiling((t1 - t0) * Math.Sqrt(bend / (8 * tolerance))), 1, MaxCuts);
         for (int k = 1; k < n; k++)
         {
             double at = from + ((to - from) * k / n);
-            samples.Add(new(At(line, at), half * Value(piece, Parameter(stops, stop, at)), true));
+            samples.Add(new(At(line, at), width * WidthCurve.Value(piece, curve.Parameter(stop, at)), true));
         }
     }
-
-    private static float Parameter(IReadOnlyList<WidthStop> stops, int stop, double position)
-    {
-        if (stop < 0 || stop >= stops.Count - 1)
-        {
-            return 0;
-        }
-
-        double h = stops[stop + 1].Position - stops[stop].Position;
-        return h > 0 ? (float)Math.Clamp((position - stops[stop].Position) / h, 0, 1) : 1;
-    }
-
-    private static float Value((float A, float B, float C, float D) p, float t) => MathF.Max(0, p.A + (t * (p.B + (t * (p.C + (t * p.D))))));
 
     /// <summary>
     /// Leaves out the samples whose discs lie inside a neighbour's, and adds the sample where the path's disc leaves or enters that
@@ -616,10 +652,51 @@ internal static partial class Stroker
 
         public List<WidthSample> Kept { get; } = [];
 
+        public List<WidthSample> KeptLeft { get; } = [];
+
         public List<WidthSample> Reversed { get; } = [];
 
         public List<Vector2> Forward { get; } = [];
 
         public List<Vector2> Back { get; } = [];
+
+        public List<double> Distances { get; } = [];
+
+        /// <summary>Gets the current contour's points that start or end a segment, as indices into its flattened points.</summary>
+        public List<int> Anchors { get; } = [];
+
+        public List<double> AnchorDistances { get; } = [];
+
+        /// <summary>Gets or sets how many such points the contours before this one have.</summary>
+        public int PointBase { get; set; }
+
+        /// <summary>Gets or sets the curve the next contour is laid on.</summary>
+        public WidthCurve Curve { get; set; } = new();
+
+        /// <summary>Gets or sets the whole contour's curve while its dashes are outlined.</summary>
+        public WidthCurve Whole { get; set; } = new();
+
+        /// <summary>Gets or sets a dash's curve, used in place of laying the profile.</summary>
+        public WidthCurve? Fixed { get; set; }
+
+        /// <summary>Gets or sets whether contours are only measured: the profile is laid, nothing is outlined.</summary>
+        public bool LayOnly { get; set; }
+
+        public bool Laid { get; set; }
+
+        /// <summary>Starts a contour, counting the points of the one <paramref name="after"/> which it comes.</summary>
+        public void Begin(bool after)
+        {
+            if (after)
+            {
+                End();
+            }
+
+            Anchors.Clear();
+            Anchors.Add(0);
+        }
+
+        /// <summary>Counts the last contour's points.</summary>
+        public void End() => PointBase += Anchors.Count;
     }
 }

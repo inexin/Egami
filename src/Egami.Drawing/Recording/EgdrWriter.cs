@@ -13,7 +13,7 @@ namespace Egami.Drawing.Recording;
 internal static class Egdr
 {
     internal const ushort Major = 1;
-    internal const ushort Minor = 1;
+    internal const ushort Minor = 2;
 
     /// <summary>The deepest nesting of pictures a file may hold, counting picture paints.</summary>
     internal const int MaxNesting = 64;
@@ -36,6 +36,12 @@ internal static class Egdr
     /// byte offset in that chunk's payload. Older readers skip it and draw the appearances.
     /// </summary>
     internal static readonly uint InksChunk = Tag("INKS");
+
+    /// <summary>
+    /// Strokes with a width profile (minor version 2). The DRAW chunk that follows holds each as a fill of its outline, which
+    /// older readers draw; an entry here, keyed by that fill's byte offset in the chunk's payload, holds the stroke as it was.
+    /// </summary>
+    internal static readonly uint WidthsChunk = Tag("WDTH");
 
     /// <summary>The kinds of entry in an INKS chunk.</summary>
     internal enum InkEntry : byte
@@ -222,6 +228,20 @@ internal sealed class EgdrWriter
             Chunk(Egdr.InksChunk, inks.Span);
         }
 
+        if (b.Strokes is { Count: > 0 } strokes)
+        {
+            Buffer widths = new();
+            widths.U32((uint)strokes.Count);
+            foreach ((int offset, byte[] data) in strokes)
+            {
+                widths.U32((uint)offset);
+                widths.U32((uint)data.Length);
+                widths.Bytes(data);
+            }
+
+            Chunk(Egdr.WidthsChunk, widths.Span);
+        }
+
         Chunk(Egdr.DrawingChunk, b.Span);
         index = _pictures.Count;
         _pictures[picture] = index;
@@ -248,8 +268,91 @@ internal sealed class EgdrWriter
         return false;
     }
 
+    /// <summary>
+    /// Writes a stroke with a width profile as a fill of its outline, which every reader draws, and notes the stroke itself for
+    /// readers that know profiles; <see langword="false"/> for any other call.
+    /// </summary>
+    private bool WriteProfiled(Buffer b, DrawingCall call)
+    {
+        (Egdr.Op op, Stroke? stroke, Paint? paint) = call switch
+        {
+            DrawRectCall c => (Egdr.Op.DrawRect, c.Stroke, c.Paint),
+            DrawRoundRectCall c => (Egdr.Op.DrawRoundRect, c.Stroke, c.Paint),
+            DrawOvalCall c => (Egdr.Op.DrawOval, c.Stroke, c.Paint),
+            DrawPathCall c => (Egdr.Op.DrawPath, c.Stroke, c.Paint),
+
+            // Dots have the pen's own width.
+            DrawPointsCall { Mode: not PointMode.Points } c => (Egdr.Op.DrawPoints, c.Stroke, c.Paint),
+            _ => (default, null, (Paint?)null),
+        };
+        if (stroke?.Widths is not { IsOne: false } || stroke.IsHairline)
+        {
+            return false;
+        }
+
+        Buffer entry = new();
+        entry.Op(op);
+        Path outline;
+        switch (call)
+        {
+            case DrawRectCall c:
+                entry.Rect(c.Rect);
+                outline = Geometry.OutlineFitter.Outline(Path.Rect(c.Rect), stroke, 1);
+                break;
+            case DrawRoundRectCall c:
+                entry.RoundRect(c.RoundRect);
+                outline = Geometry.OutlineFitter.Outline(Path.RoundRect(c.RoundRect), stroke, 1);
+                break;
+            case DrawOvalCall c:
+                entry.Rect(c.Oval);
+                outline = Geometry.OutlineFitter.Outline(Path.Oval(c.Oval), stroke, 1);
+                break;
+            case DrawPathCall c:
+                entry.U32((uint)PathIndex(c.Path));
+                outline = Geometry.OutlineFitter.Outline(c.Path, stroke, 1);
+                break;
+            default:
+                DrawPointsCall points = (DrawPointsCall)call;
+                entry.U8((byte)points.Mode);
+                entry.U32((uint)points.Points.Length);
+                foreach (Vector2 point in points.Points)
+                {
+                    entry.Point(point);
+                }
+
+                if (points.Mode == PointMode.Lines)
+                {
+                    PathBuilder lines = new();
+                    for (int i = 0; i + 1 < points.Points.Length; i += 2)
+                    {
+                        lines.AddPath(Geometry.OutlineFitter.Outline(Path.Line(points.Points[i], points.Points[i + 1]), Canvas.Pair(stroke, i), 1));
+                    }
+
+                    outline = lines.ToPathUnchecked();
+                }
+                else
+                {
+                    outline = Geometry.OutlineFitter.Outline(Path.Polygon(points.Points, close: false), stroke, 1);
+                }
+
+                break;
+        }
+
+        entry.Stroke(stroke);
+        entry.Widths(stroke.Widths);
+        b.Note(entry.Span.ToArray());
+        int path = PathIndex(outline);
+        Shape(b, Egdr.Op.DrawPath, null, paint!, s => s.U32((uint)path));
+        return true;
+    }
+
     private void WriteCall(Buffer b, DrawingCall call)
     {
+        if (WriteProfiled(b, call))
+        {
+            return;
+        }
+
         switch (call)
         {
             case SaveCall:
@@ -772,6 +875,41 @@ internal sealed class EgdrWriter
 
         /// <summary>Gets the INKS entries for this buffer's bytes, by offset; <see langword="null"/> when there are none.</summary>
         internal List<(int Offset, Egdr.InkEntry Kind, byte[] Data)>? Marks { get; private set; }
+
+        /// <summary>Gets the WDTH entries for this buffer's bytes, by offset; <see langword="null"/> when there are none.</summary>
+        internal List<(int Offset, byte[] Data)>? Strokes { get; private set; }
+
+        /// <summary>Notes a WDTH entry for what is written next.</summary>
+        internal void Note(byte[] stroke) => (Strokes ??= []).Add((_length, stroke));
+
+        /// <summary>A width profile: its kind, interpolation and widths.</summary>
+        internal void Widths(WidthProfile profile)
+        {
+            U8((byte)profile.Kind);
+            U8((byte)profile.Interpolation);
+            if (profile.Kind == WidthProfileKind.Taper)
+            {
+                F32(profile.TaperStart);
+                F32(profile.TaperEnd);
+                return;
+            }
+
+            ReadOnlySpan<WidthStop> stops = profile.Span;
+            U32((uint)stops.Length);
+            foreach (WidthStop stop in stops)
+            {
+                if (profile.Kind == WidthProfileKind.PerPoint)
+                {
+                    F32(stop.Width);
+                }
+                else
+                {
+                    F32(stop.Position);
+                    F32(stop.Left);
+                    F32(stop.Right);
+                }
+            }
+        }
 
         /// <summary>Notes an INKS entry for what is written next.</summary>
         internal void Mark(Egdr.InkEntry kind, byte[] data) => (Marks ??= []).Add((_length, kind, data));

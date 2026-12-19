@@ -147,7 +147,8 @@ public sealed record class Stroke
             path = path.Apply(Effect);
         }
 
-        if (Dash is not null)
+        // A profiled stroke is dashed as it is outlined, each dash with the widths of its stretch.
+        if (Dash is not null && (IsHairline || Widths is not { IsOne: false }))
         {
             path = Dash.Apply(path);
         }

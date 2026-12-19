@@ -62,7 +62,7 @@ public sealed class TraceResult
         {
             if (shape.Kind == TracedShapeKind.Stroke)
             {
-                canvas.StrokePath(shape.Path, new Stroke(shape.StrokeWidth) { Cap = LineCap.Round, Join = LineJoin.Round }, shape.Color);
+                canvas.StrokePath(shape.Path, new Stroke(shape.StrokeWidth) { Cap = LineCap.Round, Join = LineJoin.Round, Widths = shape.Widths }, shape.Color);
             }
             else
             {

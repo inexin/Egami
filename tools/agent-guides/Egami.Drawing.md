@@ -38,6 +38,10 @@ A stroke whose width changes along the path:
 
 {{sample Drawing.cs#variableWidth}}
 
+Tapered ends, widths by distance or by point, and a side's own width:
+
+{{sample Drawing.cs#widthKinds}}
+
 Paints, blend modes and opacity:
 
 {{sample Drawing.cs#paints}}

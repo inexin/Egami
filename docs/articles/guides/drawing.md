@@ -56,17 +56,34 @@ points, for code that reads paths back.
 
 ### Variable width
 
-`Stroke.Widths` takes a `WidthProfile`: `WidthStop` widths along each contour, for tapered ends, swelling brush lines and pen pressure.
-Positions are fractions of the contour's length and widths are multiples of `Stroke.Width`, so one profile serves any pen
-size. The width goes from stop to stop on a smooth curve that never overshoots them, or in straight steps with
-`WidthInterpolation.Linear`.
+`Stroke.Widths` takes a `WidthProfile`: widths along each contour, for tapered ends, swelling brush lines and pen pressure.
+Widths are multiples of `Stroke.Width`, so one profile serves any pen size. The width goes from stop to stop on a smooth
+curve that never overshoots them, or in straight steps with `WidthInterpolation.Linear`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#variableWidth)]
 
+A profile places its widths in one of four ways (`WidthProfile.Kind`):
+
+| Made with | A stop's position |
+| --- | --- |
+| `Create` | A fraction of the contour's length, 0 to 1 |
+| `AtDistances` | A distance in local units from the contour's start; negative (−0f too) from its end |
+| `PerPoint` | One width for each point that starts or ends a segment, in order through all contours |
+| `Taper` | From a point to the full width over a length at the start, and back to a point at the end |
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#widthKinds)]
+
 - The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the circles centred on
   the path. A corner takes the join, and each end the cap, at the width there; a width of 0 ends in a point.
+- `new WidthStop(position, left, right)` gives each side of the path its own width; left is left of the direction of travel
+  as seen on screen.
 - On a closed contour give positions 0 and 1 the same width, or the width takes a step at the start.
-- The raster canvas and `Stroke.ToPath` follow the profile. Other canvases (PDF, SVG, EMF, ink) and saved pictures do not yet.
+- A dashed stroke's dashes each take the widths of the stretch of the line they come from.
+- Hairlines, and the dots of `DrawPoints` in `PointMode.Points`, have the pen's own width. In `PointMode.Lines` a `PerPoint`
+  profile gives each line the widths of its two points.
+- The raster canvas, `Stroke.ToPath` and recorded pictures keep the profile. Other canvases (PDF, SVG, EMF, ink) get the
+  stroke's outline as curves, to fill, so the file holds a filled shape and not a stroke.
+- A saved picture keeps the profile; a reader older than version 1.2 of [the format](egdr-format.md) draws the outline.
 - Where a variable stroke's outline overlaps itself (inside tight turns, and where the path crosses itself) a few edge pixels
   can come out darker than the exact shape, as with any stroke that crosses itself. `ToPath(path, scale, simplify: true)`
   removes the overlaps.
