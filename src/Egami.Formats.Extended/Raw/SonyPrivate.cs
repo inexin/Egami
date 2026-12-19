@@ -32,9 +32,12 @@ internal static class SonyPrivate
         Decrypt(plain, key);
 
         // The decrypted block is an IFD at the same absolute place: parse it from a copy of the file with it put back.
-        byte[] copy = (byte[])tiff.Data.Clone();
+        // The block's values lie in it or before it, so the copy stops at its end (or a little further, for a block near the
+        // start): the source may hold the whole file.
+        int end = (int)Math.Min(tiff.Length, Math.Max(tiff.Origin + offset + length, 256 * 1024));
+        byte[] copy = tiff.Data.AsSpan(0, end).ToArray();
         plain.CopyTo(copy, (int)(tiff.Origin + offset));
-        RawTiff decrypted = new(new RawSource(copy, tiff.Length), tiff.BigEndian, tiff.Origin);
+        RawTiff decrypted = new(new RawSource(copy, end), tiff.BigEndian, tiff.Origin);
         if (decrypted.ReadIfd(offset) is not RawIfd ifd)
         {
             return;
