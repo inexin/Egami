@@ -179,6 +179,11 @@ internal static class MakerParser
             _ => throw new InvalidDataException("The RAW file is not a format Egami reads."),
         };
         Common(frame, ifd0, exif, all, note);
+        if (kind == RawKind.Rw2 && RecordedByPanasonic(ifd0) is Rect borders)
+        {
+            RawInCameraLens.Panasonic(frame, ifd0, borders);
+        }
+
         return frame;
     }
 
@@ -725,6 +730,14 @@ internal static class MakerParser
             _ => null,
         };
     }
+
+    /// <summary>The RW2's sensor borders (RW2 spec, section 1) in sensor coordinates, or <see langword="null"/>.</summary>
+    private static Rect? RecordedByPanasonic(RawIfd ifd0) =>
+        ifd0.Ints(0x0004, 1) is { Length: 1 } top && ifd0.Ints(0x0005, 1) is { Length: 1 } left
+            && ifd0.Ints(0x0006, 1) is { Length: 1 } bottom && ifd0.Ints(0x0007, 1) is { Length: 1 } right
+            && bottom[0] > top[0] && right[0] > left[0]
+            ? new Rect((int)left[0], (int)top[0], (int)(right[0] - left[0]), (int)(bottom[0] - top[0]))
+            : null;
 
     private static RawFrame Rw2(RawTiff tiff, RawIfd ifd0)
     {

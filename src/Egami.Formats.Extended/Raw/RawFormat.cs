@@ -410,8 +410,9 @@ public sealed record RawReaderOptions : ReaderOptions
     }
 
     /// <summary>
-    /// Gets whether the lens corrections the file carries (distortion, vignetting and lateral chromatic aberration, from DNG
-    /// opcodes) are applied. Defaults to <see langword="true"/>.
+    /// Gets whether the lens corrections the file carries are applied: distortion, vignetting and lateral chromatic aberration
+    /// from DNG opcodes, and the distortion and vignetting a Panasonic or Fujifilm camera records in its raw files. Defaults to
+    /// <see langword="true"/>.
     /// </summary>
     public bool LensCorrections { get; init; } = true;
 
@@ -436,7 +437,7 @@ public sealed record RawReaderOptions : ReaderOptions
     /// Gets the folders of lens profiles to correct with: Lensfun database files (<c>.xml</c>) and Adobe lens profiles
     /// (<c>.lcp</c>), searched with their subfolders; a system Lensfun install and the folders Adobe's software installs its lens
     /// profiles in are searched too when they are there. A file whose own data
-    /// corrects the lens (DNG's lens opcodes) uses that instead. Egami ships no profiles: Lensfun's database is under CC BY-SA
+    /// corrects the lens (DNG's lens opcodes, or a camera's in-file corrections) uses that instead. Egami ships no profiles: Lensfun's database is under CC BY-SA
     /// and Adobe's profiles are Adobe's, so you supply them. Defaults to none. Applies only with <see cref="LensCorrections"/>.
     /// </summary>
     public IReadOnlyList<string> LensProfiles { get; init; } = [];
