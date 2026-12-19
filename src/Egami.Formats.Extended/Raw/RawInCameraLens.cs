@@ -218,10 +218,19 @@ internal static class RawInCameraLens
     /// recorded it as on: the source radius is r (1 + k3 r² + k2 r⁴ + k1 r⁶) / (1 + zoom), r in half diagonals of the image
     /// area, about a centre the camera may have moved with its stabilised sensor.
     /// </summary>
-    public static void Nikon(RawFrame frame, RawIfd raw)
+    public static void Nikon(RawFrame frame, RawIfd raw, RawIfd? note)
     {
         Rect active = frame.Active;
         (double x, double y, double cw, double ch) = frame.Crop;
+
+        // The image area the camera records (maker note CropArea), which the stored values are measured on; the frame's own
+        // crop may be the whole sensor.
+        if (note?.Doubles(0x0045, 4) is [>= 0 and var left, >= 0 and var top, >= 2 and var width, >= 2 and var height]
+            && left + width <= active.Width && top + height <= active.Height)
+        {
+            (x, y, cw, ch) = (left, top, width, height);
+        }
+
         if (frame.Opcodes3 is not null || !NikonModels.Contains(frame.Model.Trim()) || cw < 2 || ch < 2
             || Math.Abs((cw / ch) - 1.5) > 0.005 || cw < active.Width * 0.95)
         {
@@ -267,18 +276,18 @@ internal static class RawInCameraLens
             && Rational(d, 64, bigEndian) is double zoom && Math.Abs(k1) < 1 && Math.Abs(k2) < 1 && Math.Abs(k3) < 1 && Math.Abs(zoom) < 0.5
             && Math.Abs(offsetX) <= cw * 0.05 && Math.Abs(offsetY) <= ch * 0.05)
         {
-            // The camera's polynomial is exact: only the radius unit changes, to the farthest corner of the active area.
-            double reach = geometry.Far / (Hypot(cw, ch) / 2), s = 1 / (1 + zoom), a2 = reach * reach;
-            bool folds = false;
-            double previous = -1;
-            for (int i = 0; i <= 256; i++)
+            // A source radius is r (1 + k3 r² + k2 r³ + k1 r⁴) / (1 + zoom), r in half diagonals of the image area: powers
+            // that reproduce the warps Adobe DNG Converter writes for these files (craft-raw's r², r⁴, r⁶ are up to 1.4 px off
+            // them at 1440 px). DNG has even powers only, so the curve is fitted, with 1 at the farthest corner of the active
+            // area.
+            double reach = geometry.Far / (Hypot(cw, ch) / 2), s = 1 / (1 + zoom);
+            double Source(double u)
             {
-                double r = reach * i / 256, r2 = r * r, value = r * (1 + (r2 * (k3 + (r2 * (k2 + (r2 * k1)))))) * s;
-                folds |= value <= previous;
-                previous = value;
+                double r = reach * u;
+                return u * s * (1 + (r * r * (k3 + (r * (k2 + (r * k1))))));
             }
 
-            warp = folds ? null : [s, k3 * a2 * s, k2 * a2 * a2 * s, k1 * a2 * a2 * a2 * s];
+            warp = Folds(Source) ? null : LeastSquares(Source, Samples, 0.0002, 1);
         }
 
         Set(frame, "Nikon", geometry, null, warp, warp is null);

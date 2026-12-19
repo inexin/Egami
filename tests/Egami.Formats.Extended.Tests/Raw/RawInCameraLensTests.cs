@@ -129,8 +129,8 @@ public class RawInCameraLensTests
         double half = Math.Sqrt((6048.0 * 6048) + (4024.0 * 4024)) / 2;
         foreach (double rho in (double[])[0.25, 0.5, 1])
         {
-            double x = rho * rho, source = rho * (1 + (x * (k[2] + (x * (k[1] + (x * k[0])))))) / (1 + Zoom);
-            Assert.Equal(source * half / far, Radial(warp, rho * half / far), 1e-5);
+            double source = rho * (1 + (rho * rho * (k[2] + (rho * (k[1] + (rho * k[0])))))) / (1 + Zoom);
+            Assert.Equal(source * half / far, Radial(warp, rho * half / far), 2e-4);
         }
     }
 
@@ -156,7 +156,18 @@ public class RawInCameraLensTests
         return Parsed(ifd, model, width, height, RawInCameraLens.Sony);
     }
 
-    private static RawFrame Nikon(string model, (int X, int Y, int Width, int Height) crop, double[] k, double zoom, int mode, (double X, double Y) offset)
+    [Fact]
+    public void NikonMeasuresOnTheImageAreaTheCameraRecords()
+    {
+        // The frame is shown whole; the camera's CropArea says which part its values are about.
+        double[] k = [0.019, -0.012, 0.042];
+        RawFrame whole = Nikon("NIKON Z 6", (0, 0, 6064, 4040), k, 0.065, 3, (0, 0), [8, 8, 6048, 4024]);
+        RawFrame cropped = Nikon("NIKON Z 6", (8, 8, 6048, 4024), k, 0.065, 3, (0, 0));
+        Assert.Equal(cropped.Opcodes3, whole.Opcodes3);
+    }
+
+    private static RawFrame Nikon(string model, (int X, int Y, int Width, int Height) crop, double[] k, double zoom, int mode, (double X, double Y) offset,
+        int[]? area = null)
     {
         static void Rational(byte[] block, int at, double value, int scale)
         {
@@ -183,10 +194,15 @@ public class RawInCameraLensTests
         info.Tags.AddRange([TiffTag.Undefined(0x0005, distortion), TiffTag.Undefined(0x0008, centre)]);
         TiffBuilder.Ifd ifd = new();
         ifd.Tags.Add(TiffTag.Undefined(0xC7D5, [.. "Nikon\0\u0001\u0003\0\0"u8, .. TiffBuilder.Write(info)]));
+        if (area is not null)
+        {
+            ifd.Tags.Add(TiffTag.Short(0x0045, area));
+        }
+
         return Parsed(ifd, model, 6064, 4040, (frame, raw) =>
         {
             frame.Crop = (crop.X, crop.Y, crop.Width, crop.Height);
-            RawInCameraLens.Nikon(frame, raw);
+            RawInCameraLens.Nikon(frame, raw, raw);
         });
     }
 

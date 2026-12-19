@@ -191,7 +191,7 @@ internal static class MakerParser
         }
         else if (kind == RawKind.Nef && all.FirstOrDefault(i => i.Has(0xC7D5)) is RawIfd nikon)
         {
-            RawInCameraLens.Nikon(frame, nikon);
+            RawInCameraLens.Nikon(frame, nikon, note?.Ifd);
         }
 
         return frame;

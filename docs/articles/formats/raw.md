@@ -152,15 +152,17 @@ largest shift of the four corners, in pixels of a 1440 pixel wide image.
 | Panasonic GX85, G9, LX100, TZ100, FZ1000, GH5S, G85, S5, GM1, GX9 | 1.2 to 32.2 | 0.0 |
 | Sony ILCE-7RM4A | 15.5 | 0.8 |
 | Sony ILCE-6700 (little detail in the corners) | 29 | 3.6 |
-| Nikon Z 6 | 22.2 | 1.4 |
-| Nikon Z 6II | 22.2 | 0.9 |
-| Nikon Z 7 | 25.2 | 1.8 |
+| Nikon Z 6 | 22.6 | 0.1 |
+| Nikon Z 6II | 22.2 | 0.0 |
+| Nikon Z 7 | 22.5 | 0.4 |
 | Nikon Z 8 | 5.5 | 0.1 |
-| Nikon Z f (little detail in the corners) | 15 | 0.3 |
+| Nikon Z f (little detail in two corners) | 15 | 0.0 |
 
 Where Adobe DNG Converter writes its own correction for these Fujifilm files, its DNG is as far from the JPEG (0.8 to
-2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off. It writes no distortion
-for the Sony and Nikon Z files, so those have only the camera's JPEG to compare with. The Sony ILCE-7M3, 7CR, 7RM6, 7M5 and
+2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off. For the Nikon Z 6, Z 6II and Z 7
+files its correction and Egami's are within 0.07 % of the half diagonal of each other. It writes no distortion for the Sony,
+Z 8 and Z f files, so those have only the camera's JPEG to compare with. Egami develops some Z 6 and Z 7 files a few pixels
+past the camera's image area; their figures are for that area. The Sony ILCE-7M3, 7CR, 7RM6, 7M5 and
 ZV-E10 samples were shot with the camera's correction off or in 16:9, so their correction was not measured.
 
 For other files,
