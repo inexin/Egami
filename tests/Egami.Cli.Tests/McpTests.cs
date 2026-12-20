@@ -54,6 +54,9 @@ public sealed class McpTests : IAsyncDisposable
 
         // ocr runs the program a call names, so it is never a tool.
         Assert.DoesNotContain(tools, t => t.Name == "ocr");
+
+        // show draws in a terminal, which an assistant has none of.
+        Assert.DoesNotContain(tools, t => t.Name == "show");
         foreach (McpClientTool tool in tools)
         {
             Assert.Equal("object", tool.ProtocolTool.InputSchema.GetProperty("type").GetString());

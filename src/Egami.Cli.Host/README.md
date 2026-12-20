@@ -9,6 +9,8 @@ package adds no public API and no assembly.
   with `{name}`, `{ext}`, `{dir}`, `{index}`, a part number and `{format}`.
 - Parallel batches that carry on past a failed file and end with a summary; outputs written through a temporary name.
 - `<tool> <name>` runs a `<tool>-<name>` program from the PATH, as git and dotnet do.
+- Drawing in a terminal: what it says it can do, half blocks, and frames played in place (Sixel comes from the tool's own
+  codecs).
 - An MCP server over standard input and output: one tool per command of a System.CommandLine tree, the folders the assistant
   opened or `--allow` names, progress and cancellation.
 
