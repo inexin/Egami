@@ -339,7 +339,7 @@ photo.Apply(ops =&gt; ops.AddNoise(NoiseKind.Gaussian, 0.3f, monochrome: true, s
 
   <h3 id="Egami_Operations_RasterOps_AlphaToGray" data-uid="Egami.Operations.RasterOps.AlphaToGray">
   AlphaToGray()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L757"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L758"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes the image a gray picture of its alpha: red, green and blue become the alpha value and alpha becomes opaque, as
@@ -434,7 +434,7 @@ subtle.Apply(swatch);</code></pre>
 
   <h3 id="Egami_Operations_RasterOps_Arithmetic_Egami_Operations_PixelMath_System_Single_Egami_Operations_ColorChannels_" data-uid="Egami.Operations.RasterOps.Arithmetic(Egami.Operations.PixelMath,System.Single,Egami.Operations.ColorChannels)">
   Arithmetic(PixelMath, float, ColorChannels)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L980"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L981"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Applies <code class="paramref">op</code> with <code class="paramref">value</code> to every value of <code class="paramref">channels</code>, on values scaled 0 to 1
@@ -820,7 +820,7 @@ using Raster smooth = photo.Derive(ops =&gt; ops.BilateralBlur(spatialSigma: 4, 
 
   <h3 id="Egami_Operations_RasterOps_BlendColor_Egami_Pixels_Rgba8_Egami_Operations_BlendMode_System_Single_Egami_Operations_ColorSpace_" data-uid="Egami.Operations.RasterOps.BlendColor(Egami.Pixels.Rgba8,Egami.Operations.BlendMode,System.Single,Egami.Operations.ColorSpace)">
   BlendColor(Rgba8, BlendMode, float, ColorSpace)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L576"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L577"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Blends one color over every pixel by <code class="paramref">mode</code>: <a class="xref" href="Egami.Operations.BlendMode.html#Egami_Operations_BlendMode_Multiply">Multiply</a> tints, <a class="xref" href="Egami.Operations.BlendMode.html#Egami_Operations_BlendMode_Screen">Screen</a>
@@ -941,14 +941,15 @@ photo.Apply(ops =&gt; ops.Bloom(threshold: 0.8f, sigma: 12, intensity: 1.5f), Ct
 
   <h3 id="Egami_Operations_RasterOps_Blur_System_Single_Egami_Operations_ColorSpace_" data-uid="Egami.Operations.RasterOps.Blur(System.Single,Egami.Operations.ColorSpace)">
   Blur(float, ColorSpace)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L371"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L372"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Blurs with a Gaussian of standard deviation <code class="paramref">sigma</code> pixels (radius ceil(3σ), weights normalized). Edges
 repeat the edge pixel. Above σ = 100, where a true Gaussian needs over 600 taps a pass, it runs as three box blurs of
-matched width, whose variance is within 3% of the Gaussian's. From σ = 8, an opaque image of 8-bit straight pixels blurred
-on its encoded values is instead scaled down, blurred by Deriche's recursive filter and scaled back up, which is faster and
-within a level of the kernel; inside <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Within_Egami_Rect_System_Action_Egami_Operations_RasterOps__">Within(Rect, Action&lt;RasterOps&gt;)</a> the kernel runs.</p>
+matched width, whose variance is within 3% of the Gaussian's. An opaque image of 8-bit straight pixels blurred on its encoded
+values takes a faster path, within a level of the kernel: below σ = 8 the kernel runs in 16-bit fixed point, and from
+σ = 8 the image is scaled down, blurred by Deriche's recursive filter and scaled back up, except inside
+<a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Within_Egami_Rect_System_Action_Egami_Operations_RasterOps__">Within(Rect, Action&lt;RasterOps&gt;)</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -1050,7 +1051,7 @@ using Raster soft = photo.Derive(ops =&gt; ops.Blur(40, ColorSpace.Linear, BlurM
 
   <h3 id="Egami_Operations_RasterOps_BoxBlur_System_Int32_" data-uid="Egami.Operations.RasterOps.BoxBlur(System.Int32)">
   BoxBlur(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L393"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L394"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces each pixel with the mean of the (2r + 1) square around it. Edges repeat the edge pixel.</p>
@@ -1254,7 +1255,7 @@ using Raster backwards = fast.Derive(ops =&gt; ops.Reverse(), Ct);</code></pre>
 
   <h3 id="Egami_Operations_RasterOps_ChromaKey_Egami_Pixels_Rgba8_System_Single_System_Single_" data-uid="Egami.Operations.RasterOps.ChromaKey(Egami.Pixels.Rgba8,System.Single,System.Single)">
   ChromaKey(Rgba8, float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L858"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L859"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes pixels whose chroma lies within <code class="paramref">similarity</code> of <code class="paramref">color</code>'s transparent, keeping their
@@ -1648,7 +1649,7 @@ raster.Apply(ops =&gt; ops.ConvertColor(ColorProfile.Srgb));</code></pre>
 
   <h3 id="Egami_Operations_RasterOps_Convolve_Egami_Operations_ConvolutionKernel_Egami_Operations_EdgeMode_System_Boolean_" data-uid="Egami.Operations.RasterOps.Convolve(Egami.Operations.ConvolutionKernel,Egami.Operations.EdgeMode,System.Boolean)">
   Convolve(ConvolutionKernel, EdgeMode, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L439"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L440"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Convolves with a kernel, applied as laid out. Color and alpha are filtered together in premultiplied form unless
@@ -1703,7 +1704,7 @@ raster.Apply(ops =&gt; ops.ConvertColor(ColorProfile.Srgb));</code></pre>
 
   <h3 id="Egami_Operations_RasterOps_CopyAlpha_Egami_Operations_Mask_" data-uid="Egami.Operations.RasterOps.CopyAlpha(Egami.Operations.Mask)">
   CopyAlpha(Mask)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L789"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L790"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sets alpha to <code class="paramref">mask</code>'s coverage and keeps the color: a gray image from elsewhere becomes the transparency.
@@ -2101,7 +2102,7 @@ scan.Apply(ops =&gt; ops.Despeckle(), Ct);</code></pre>
 
   <h3 id="Egami_Operations_RasterOps_Despill_Egami_Operations_DespillColor_System_Single_System_Single_" data-uid="Egami.Operations.RasterOps.Despill(Egami.Operations.DespillColor,System.Single,System.Single)">
   Despill(DespillColor, float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L889"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L890"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Removes the colored cast a green or blue screen leaves on edges, hair and see-through pixels: the screen's channel is held
@@ -2411,7 +2412,7 @@ background.Save("with-sticker.gif");</code></pre>
 
   <h3 id="Egami_Operations_RasterOps_DrawArithmetic_Egami_Raster_Egami_Point_System_Single_System_Single_System_Single_System_Single_System_Boolean_" data-uid="Egami.Operations.RasterOps.DrawArithmetic(Egami.Raster,Egami.Point,System.Single,System.Single,System.Single,System.Single,System.Boolean)">
   DrawArithmetic(Raster, Point, float, float, float, float, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L603"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L604"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws <code class="paramref">image</code> with the arithmetic composite (SVG's feComposite arithmetic operator, Skia's arithmetic blender):
@@ -2484,7 +2485,7 @@ photo.Apply(ops =&gt; ops.DrawArithmetic(other, new Point(0, 0), k1: 0, k2: 0.5f
 
   <h3 id="Egami_Operations_RasterOps_DrawImage_Egami_Raster_Egami_Point_Egami_Operations_BlendMode_System_Single_Egami_Operations_ColorSpace_" data-uid="Egami.Operations.RasterOps.DrawImage(Egami.Raster,Egami.Point,Egami.Operations.BlendMode,System.Single,Egami.Operations.ColorSpace)">
   DrawImage(Raster, Point, BlendMode, float, ColorSpace)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L523"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L524"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws <code class="paramref">image</code> onto this raster with its top-left corner at <code class="paramref">position</code>, combining each pixel
@@ -2554,7 +2555,7 @@ paper.Apply(ops =&gt; ops.DrawImage(photo, new Point(10, 10), BlendMode.Screen, 
 
   <h3 id="Egami_Operations_RasterOps_DrawImage_Egami_Raster_Egami_Point_System_Single_" data-uid="Egami.Operations.RasterOps.DrawImage(Egami.Raster,Egami.Point,System.Single)">
   DrawImage(Raster, Point, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L462"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L463"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws <code class="paramref">image</code> onto this raster with its top-left corner at <code class="paramref">position</code>, using source-over
@@ -2613,7 +2614,7 @@ changes. Its first frame is drawn onto every frame, and it may be any pixel type
 
   <h3 id="Egami_Operations_RasterOps_DrawImage_Egami_Raster_Egami_Rect_Egami_Point_Egami_Operations_BlendMode_System_Single_Egami_Operations_ColorSpace_" data-uid="Egami.Operations.RasterOps.DrawImage(Egami.Raster,Egami.Rect,Egami.Point,Egami.Operations.BlendMode,System.Single,Egami.Operations.ColorSpace)">
   DrawImage(Raster, Rect, Point, BlendMode, float, ColorSpace)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L549"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L550"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the part of <code class="paramref">image</code> inside <code class="paramref">sourceArea</code> onto this raster with that part's top-left
@@ -2685,7 +2686,7 @@ paper.Apply(ops =&gt; ops.DrawImage(photo, new Point(10, 10), BlendMode.Screen, 
 
   <h3 id="Egami_Operations_RasterOps_DrawImage_Egami_Raster_Egami_Rect_Egami_Point_System_Single_" data-uid="Egami.Operations.RasterOps.DrawImage(Egami.Raster,Egami.Rect,Egami.Point,System.Single)">
   DrawImage(Raster, Rect, Point, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L487"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L488"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the part of <code class="paramref">image</code> inside <code class="paramref">sourceArea</code> onto this raster with that part's top-left
@@ -3352,7 +3353,7 @@ matches the box and the other is no larger.</p>
 
   <h3 id="Egami_Operations_RasterOps_Flatten_Egami_Pixels_Rgba8_Egami_Operations_ColorSpace_" data-uid="Egami.Operations.RasterOps.Flatten(Egami.Pixels.Rgba8,Egami.Operations.ColorSpace)">
   Flatten(Rgba8, ColorSpace)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L806"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L807"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Composites the image over <code class="paramref">background</code> and makes it opaque, as ImageMagick's -alpha remove
@@ -3473,7 +3474,7 @@ using Raster luma = photo.Derive(ops =&gt; ops.LuminanceToAlpha(), Ct);         
 
   <h3 id="Egami_Operations_RasterOps_FloodFill_Egami_Point_Egami_Pixels_Rgba8_System_Single_Egami_Operations_Connectivity_" data-uid="Egami.Operations.RasterOps.FloodFill(Egami.Point,Egami.Pixels.Rgba8,System.Single,Egami.Operations.Connectivity)">
   FloodFill(Point, Rgba8, float, Connectivity)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L944"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L945"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills the region connected to <code class="paramref">seed</code> whose colors lie within <code class="paramref">tolerance</code> of the seed's own with
@@ -4300,7 +4301,7 @@ raster.Apply(o =&gt; o.Clahe(tilesX: 8, tilesY: 8, clipLimit: 2).LocalContrast(r
 
   <h3 id="Egami_Operations_RasterOps_LuminanceToAlpha" data-uid="Egami.Operations.RasterOps.LuminanceToAlpha">
   LuminanceToAlpha()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L772"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L773"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sets alpha to the luminance of the stored values, 0.212656 R + 0.715158 G + 0.072186 B (the Rec. 709 weights as ImageMagick
@@ -4342,7 +4343,7 @@ using Raster luma = photo.Derive(ops =&gt; ops.LuminanceToAlpha(), Ct);         
 
   <h3 id="Egami_Operations_RasterOps_MakeTransparent_Egami_Pixels_Rgba8_System_Single_System_Single_" data-uid="Egami.Operations.RasterOps.MakeTransparent(Egami.Pixels.Rgba8,System.Single,System.Single)">
   MakeTransparent(Rgba8, float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L828"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L829"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes pixels within <code class="paramref">tolerance</code> of <code class="paramref">color</code> transparent, keeping their color, by ImageMagick's
@@ -4801,7 +4802,7 @@ using Raster magick = photo.Derive(ops =&gt; ops.OilPaint(3, levels: 256), Ct); 
 
   <h3 id="Egami_Operations_RasterOps_OnChannels_Egami_Operations_ColorChannels_System_Action_Egami_Operations_RasterOps__" data-uid="Egami.Operations.RasterOps.OnChannels(Egami.Operations.ColorChannels,System.Action{Egami.Operations.RasterOps})">
   OnChannels(ColorChannels, Action&lt;RasterOps&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L723"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L724"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs the operations <code class="paramref">build</code> adds and keeps their result only in <code class="paramref">channels</code>, as ImageMagick's
@@ -5195,7 +5196,7 @@ photo.Save("poster.png");</code></pre>
   <div class="markdown level1 summary"><p>Returns how far a chain reads past each output pixel: the sum of its steps' reaches. Pixel-by-pixel steps (color matrices,
 arithmetic, color filters, blending a color, keying) reach nothing; blurs, convolutions, morphology, glows and drop shadows
 reach as far as their kernels and offsets (a large <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Blur_System_Single_Egami_Operations_ColorSpace_">Blur(float, ColorSpace)</a> run on a part comes out within two
-levels of the same part of the whole: its scaled-down blocks fall elsewhere). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
+levels of the same part of the whole: its scaled-down blocks fall elsewhere; a small one on an opaque part of a partly transparent image within a level). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
 histogram step, a custom <a class="xref" href="Egami.Operations.IRasterOperation.html">IRasterOperation</a>) makes the whole chain's reach unknown.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -5310,7 +5311,7 @@ photo.Apply(ops =&gt; ops.Remap(inks, DitherMode.FloydSteinberg), Ct);</code></p
 
   <h3 id="Egami_Operations_RasterOps_ReplaceColor_Egami_Pixels_Rgba8_Egami_Pixels_Rgba8_System_Single_" data-uid="Egami.Operations.RasterOps.ReplaceColor(Egami.Pixels.Rgba8,Egami.Pixels.Rgba8,System.Single)">
   ReplaceColor(Rgba8, Rgba8, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L921"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L922"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces every pixel within <code class="paramref">tolerance</code> of <code class="paramref">from</code> with <code class="paramref">to</code>, by ImageMagick's
@@ -5768,7 +5769,7 @@ using Raster colored = photo.Derive(ops =&gt; ops.Shade(azimuth: 120, elevation:
 
   <h3 id="Egami_Operations_RasterOps_Sharpen_System_Single_System_Single_" data-uid="Egami.Operations.RasterOps.Sharpen(System.Single,System.Single)">
   Sharpen(float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L413"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L414"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sharpens with an unsharp mask: <code>out = src + amount × (src − Blur(sigma))</code>.</p>
@@ -5816,7 +5817,7 @@ using Raster colored = photo.Derive(ops =&gt; ops.Shade(azimuth: 120, elevation:
 
   <h3 id="Egami_Operations_RasterOps_ShuffleChannels_Egami_Operations_ChannelSource_Egami_Operations_ChannelSource_Egami_Operations_ChannelSource_Egami_Operations_ChannelSource_" data-uid="Egami.Operations.RasterOps.ShuffleChannels(Egami.Operations.ChannelSource,Egami.Operations.ChannelSource,Egami.Operations.ChannelSource,Egami.Operations.ChannelSource)">
   ShuffleChannels(ChannelSource, ChannelSource, ChannelSource, ChannelSource)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L679"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L680"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Rearranges the working RGBA channels: each output channel takes the input channel, or the constant, its argument names.
@@ -6895,7 +6896,7 @@ raster.Apply(o =&gt; o.AutoWhiteBalance(WhiteBalanceMethod.WhitePatch), Ct);</co
 
   <h3 id="Egami_Operations_RasterOps_Within_Egami_Operations_Mask_System_Action_Egami_Operations_RasterOps__" data-uid="Egami.Operations.RasterOps.Within(Egami.Operations.Mask,System.Action{Egami.Operations.RasterOps})">
   Within(Mask, Action&lt;RasterOps&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L659"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L660"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs the operations <code class="paramref">build</code> adds, then mixes each pixel with the original by the mask's coverage: none keeps
@@ -6963,7 +6964,7 @@ photo.Apply(ops =&gt; ops
 
   <h3 id="Egami_Operations_RasterOps_Within_Egami_Rect_System_Action_Egami_Operations_RasterOps__" data-uid="Egami.Operations.RasterOps.Within(Egami.Rect,System.Action{Egami.Operations.RasterOps})">
   Within(Rect, Action&lt;RasterOps&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L636"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.cs/#L637"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs the operations <code class="paramref">build</code> adds so that only pixels inside <code class="paramref">area</code> change, as if the image were
