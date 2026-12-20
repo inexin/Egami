@@ -133,7 +133,9 @@ For the Deflate encoder, IETF RFC 1951 (DEFLATE), RFC 1950 (zlib) and RFC 1952 (
 parser. The test checker of the streams (`tests/Egami.Tests/Compression/DeflateStreamChecker.cs`) is written from the RFCs.
 
 For C2PA Content Credentials, the C2PA Technical Specification 2.5 (CC BY 4.0; 1.4 for `c2pa.training-mining`) and IETF RFC 8949
-(CBOR) are the references. [c2pa-rs](https://github.com/contentauth/c2pa-rs) (MIT or Apache 2.0) is a behaviour reference; its
+(CBOR) are the references. Signature checking follows RFC 9052, 9053, 9360, 9864 and 9964 (COSE), RFC 5280, 5480, 4055, 8410
+and 9881 (certificates), RFC 3161, 5652 and 5816 (time stamps), RFC 6960 (OCSP), RFC 8017 (RSA), RFC 8032 (Ed25519, with its
+test vectors), NIST FIPS 204 (ML-DSA) and FIPS 202 (SHAKE); NIST's ACVP vectors check ML-DSA where they are downloaded. [c2pa-rs](https://github.com/contentauth/c2pa-rs) (MIT or Apache 2.0) is a behaviour reference; its
 c2patool 0.27.23 also runs as a black box, to sign test files and as the oracle of egami-compare's gates.
 
 For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, for the content checksum) are the references,

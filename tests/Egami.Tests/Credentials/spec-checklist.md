@@ -1,19 +1,20 @@
-# C2PA 2.5: "shall" checklist, stage A (read)
+# C2PA 2.5: "shall" checklist
 
-Every sentence with "shall" in clauses 5, 8 to 11, 14.5, 14.6 and 16 and appendices A (image parts), C and G of the
-[C2PA specification 2.5](https://spec.c2pa.org/) (CC BY 4.0, Coalition for Content Provenance and Authenticity). The line
-numbers are those of `C2PA_Specification-2.5.md` in c2pa-org/specifications; each row gives the sentence's first words.
+Every sentence with "shall" in clauses 5, 8 to 13, 14.5 to 14.9, 14.10.4.2.7 and 16 and appendices A (image parts),
+C and G of the [C2PA specification 2.5](https://spec.c2pa.org/) (CC BY 4.0, Coalition for Content Provenance and
+Authenticity). The line numbers are those of `C2PA_Specification-2.5.md` in c2pa-org/specifications; each row gives the
+sentence's first words.
 
-Status: **read** = done in this stage; **writer** = a rule for claim generators; **stage B** / **stage C** = validation
-still to come; **n/a** = outside this package.
+Status: **done** = Egami does it; **writer** = a rule for claim generators; **caller** = the app's to keep; **stage C** =
+validation still to come; **n/a** = outside this package.
 
-n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
+caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 
 | Line | Clause | Sentence | Status | Where |
 |--:|---|---|---|---|
-| 569 | 5.1 | In this specification, when a construct is marked as … | read | Deprecated constructs are read: c2pa.claim, c2md, v1 actions/ingredients, templateParameters (ContentCredentialsParser, AssertionDecoder; C2paStoreTests.ReadsVersion1Claims, ReadsIngredientsAndFollowsThem) |
-| 573 | 5.1 | A validator shall be compatible with at least one … | read | Deprecated constructs are read: c2pa.claim, c2md, v1 actions/ingredients, templateParameters (ContentCredentialsParser, AssertionDecoder; C2paStoreTests.ReadsVersion1Claims, ReadsIngredientsAndFollowsThem) |
-| 573 | 5.1 | A validator that is compatible with a specific version … | read | Deprecated constructs are read: c2pa.claim, c2md, v1 actions/ingredients, templateParameters (ContentCredentialsParser, AssertionDecoder; C2paStoreTests.ReadsVersion1Claims, ReadsIngredientsAndFollowsThem) |
+| 569 | 5.1 | In this specification, when a construct is marked as … | done | Deprecated constructs are read: c2pa.claim, c2md, v1 actions/ingredients, templateParameters (ContentCredentialsParser, AssertionDecoder; C2paStoreTests.ReadsVersion1Claims, ReadsIngredientsAndFollowsThem) |
+| 573 | 5.1 | A validator shall be compatible with at least one … | done | Deprecated constructs are read: c2pa.claim, c2md, v1 actions/ingredients, templateParameters (ContentCredentialsParser, AssertionDecoder; C2paStoreTests.ReadsVersion1Claims, ReadsIngredientsAndFollowsThem) |
+| 573 | 5.1 | A validator that is compatible with a specific version … | done | Deprecated constructs are read: c2pa.claim, c2md, v1 actions/ingredients, templateParameters (ContentCredentialsParser, AssertionDecoder; C2paStoreTests.ReadsVersion1Claims, ReadsIngredientsAndFollowsThem) |
 | 825 | 8.2.1 | The C2PA namespace, `c2pa`, shall be the beginning of … | writer | Claim generator rule; this stage only reads. |
 | 827 | 8.2.1 | Entity-specific namespaces, meaning any namespace other than `c2pa` or … | writer | Claim generator rule; this stage only reads. |
 | 832 | 8.2.1 | The period-separated components of an entity-specific namespace shall follow … | writer | Claim generator rule; this stage only reads. |
@@ -27,7 +28,7 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 913 | 8.8 | When redacting an ingredient assertion that references a C2PA … | writer | Claim generator rule; this stage only reads. |
 | 920 | 8.8 | Claim generators shall not redact assertions with a label … | writer | Claim generator rule; this stage only reads. |
 | 920 | 8.8 | When creating an update manifest, the claim generator shall … | writer | Claim generator rule; this stage only reads. |
-| 942 | 8.9 | A direct `tdate`, or a map without `timeStampType`, shall … | read | Time maps give their value; tdate and map alike (AssertionDecoder.Time; C2paStoreTests.ReadsActionsWithTemplates) |
+| 942 | 8.9 | A direct `tdate`, or a map without `timeStampType`, shall … | done | Time maps give their value; tdate and map alike (AssertionDecoder.Time; C2paStoreTests.ReadsActionsWithTemplates) |
 | 960 | 9.1 | A `c2pa` URN shall consist of two mandatory and … | writer | Claim generator rule; this stage only reads. |
 | 971 | 9.1 | When present, the "Claim Generator identifier" string shall consist … | writer | Claim generator rule; this stage only reads. |
 | 973 | 9.1 | When present, the "Version and Reason" string shall consist … | writer | Claim generator rule; this stage only reads. |
@@ -37,16 +38,16 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 1032 | 9.2 | In all cases, the claim generator shall append a … | writer | Claim generator rule; this stage only reads. |
 | 1043 | 9.3 | When working with assets that do not contain a … | writer | Claim generator rule; this stage only reads. |
 | 1053 | 9.4.1 | All references to information in the manifest, whether stored … | writer | Claim generator rule; this stage only reads. |
-| 1058 | 9.4.1 | When the reference is to a compressed manifest, the … | read | No brob in URIs; compressed manifests resolve by their own label (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
-| 1058 | 9.4.1 | In addition, the URI reference to a compressed manifest … | read | No brob in URIs; compressed manifests resolve by their own label (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
-| 1060 | 9.4.1 | When resolving an internal JUMBF URI reference, if any … | read | Ambiguous labels resolve to nothing (FindManifest, FindAssertion; C2paStoreTests.RefusesAmbiguousLabels) |
-| 1097 | 9.4.2.1 | Because assertion stores shall be located in the same … | read | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
-| 1097 | 9.4.2.1 | These `self#jumbf` URIs may be relative to the entire … | read | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
-| 1097 | 9.4.2.1 | URIs shall not contain the sequence `..` (a pair … | read | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
+| 1058 | 9.4.1 | When the reference is to a compressed manifest, the … | done | No brob in URIs; compressed manifests resolve by their own label (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
+| 1058 | 9.4.1 | In addition, the URI reference to a compressed manifest … | done | No brob in URIs; compressed manifests resolve by their own label (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
+| 1060 | 9.4.1 | When resolving an internal JUMBF URI reference, if any … | done | Ambiguous labels resolve to nothing (FindManifest, FindAssertion; C2paStoreTests.RefusesAmbiguousLabels) |
+| 1097 | 9.4.2.1 | Because assertion stores shall be located in the same … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
+| 1097 | 9.4.2.1 | These `self#jumbf` URIs may be relative to the entire … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
+| 1097 | 9.4.2.1 | URIs shall not contain the sequence `..` (a pair … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
 | 1142 | 9.4.2.2 | If present, this field shall be used as the … | writer | Claim generator rule; this stage only reads. |
 | 1152 | 9.4.2.3 | When creating a URI reference to any JUMBF box … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 1176 | 10.1 | A claim is encoded as a JUMBF superbox with … | writer | Claim generator rule; this stage only reads. |
-| 1181 | 10.1 | Validators should still accept this label (and associated `claim-map`), … | read | c2pa.claim is read (ContentCredentialsParser.ReadClaim; C2paStoreTests.ReadsVersion1Claims) |
+| 1181 | 10.1 | Validators should still accept this label (and associated `claim-map`), … | done | c2pa.claim is read (ContentCredentialsParser.ReadClaim; C2paStoreTests.ReadsVersion1Claims) |
 | 1321 | 10.2.2 | The `alg` field shall contain the hash algorithm used … | writer | Claim generator rule; this stage only reads. |
 | 1321 | 10.2.2 | The value of this field, if present, shall be … | writer | Claim generator rule; this stage only reads. |
 | 1321 | 10.2.2 | If the `alg` field is not present, then each … | writer | Claim generator rule; this stage only reads. |
@@ -57,8 +58,8 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 1335 | 10.2.2 | In a standard manifest, it shall contain, at minimum, … | writer | Claim generator rule; this stage only reads. |
 | 1340 | 10.2.2 | When present, the `gathered_assertions` field shall contain one or … | writer | Claim generator rule; this stage only reads. |
 | 1345 | 10.2.2 | When present, the `redacted_assertions` field shall contain one or … | writer | Claim generator rule; this stage only reads. |
-| 1356 | 10.2.3.1 | Detailed information about the claim generator shall be present … | read | GeneratorInfo comes from claim_generator_info (C2paClaim.GeneratorInfo) |
-| 1356 | 10.2.3.1 | A Manifest Consumer shall use the value of `claim_generator_info` … | read | GeneratorInfo comes from claim_generator_info (C2paClaim.GeneratorInfo) |
+| 1356 | 10.2.3.1 | Detailed information about the claim generator shall be present … | done | GeneratorInfo comes from claim_generator_info (C2paClaim.GeneratorInfo) |
+| 1356 | 10.2.3.1 | A Manifest Consumer shall use the value of `claim_generator_info` … | done | GeneratorInfo comes from claim_generator_info (C2paClaim.GeneratorInfo) |
 | 1364 | 10.2.3.2 | When adding a `claim_generator_info` field, its value is a … | writer | Claim generator rule; this stage only reads. |
 | 1364 | 10.2.3.2 | The data in this object shall represent the non-human … | writer | Claim generator rule; this stage only reads. |
 | 1366 | 10.2.3.2 | The value of the `icon` field, if present, shall … | writer | Claim generator rule; this stage only reads. |
@@ -72,7 +73,7 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 1414 | 10.3.2.2 | If they are different, the new manifest shall be … | writer | Claim generator rule; this stage only reads. |
 | 1431 | 10.3.2.4 | For both types of manifests, standard and update, the … | writer | Claim generator rule; this stage only reads. |
 | 1443 | 10.3.2.5.1 | A manifest shall contain only one time stamp. | writer | Claim generator rule; this stage only reads. |
-| 1451 | 10.3.2.5.2 | A claim generator shall not create one, but a … | stage B | Signatures, certificates, time stamps, revocation. |
+| 1451 | 10.3.2.5.2 | A claim generator shall not create one, but a … | done | sigTst is read and checked (SignatureValidator.TimeStamp; SignatureValidationTests) |
 | 1453 | 10.3.2.5.2 | A "v2 payload" shall be used by claim generators … | writer | Claim generator rule; this stage only reads. |
 | 1461 | 10.3.2.5.3 | All time stamps shall be obtained as described in … | writer | Claim generator rule; this stage only reads. |
 | 1463 | 10.3.2.5.3 | The `MessageImprint` of the `TimeStampReq` structure (RFC 3161, section … | writer | Claim generator rule; this stage only reads. |
@@ -87,7 +88,7 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 1485 | 10.3.2.5.4 | It shall be formatted as a DER-encoded RFC 3161 … | writer | Claim generator rule; this stage only reads. |
 | 1490 | 10.3.2.5.4 | If no time stamps are included, then neither header … | writer | Claim generator rule; this stage only reads. |
 | 1512 | 10.3.2.6 | If credential revocation information is attached in this manner, … | writer | Claim generator rule; this stage only reads. |
-| 1569 | 11.3.1 | All C2PA Manifests shall contain an assertion store, a … | read | Missing store, claim or signature is reported (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
+| 1569 | 11.3.1 | All C2PA Manifests shall contain an assertion store, a … | done | Missing store, claim or signature is reported (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
 | 1574 | 11.3.2 | A standard C2PA Manifest shall contain exactly one hard … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 1581 | 11.3.3 | An Update Manifest shall not contain assertions of types … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 1583 | 11.3.3 | In cases where the existing content binding (e.g., a … | stage C | Validation of claim and assertion content, hashes and bindings. |
@@ -96,15 +97,15 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 1601 | 11.3.3 | The Update Manifest shall contain exactly one `c2pa.ingredient.v3` assertion … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 1621 | 11.5 | This serialized format shall be used also in formats … | writer | Claim generator rule; this stage only reads. |
 | 1621 | 11.5 | The following type, label, and content requirements shall apply: | writer | Claim generator rule; this stage only reads. |
-| 1636 | 11.5 | The boxes defined in Table 2, “C2PA JUMBF boxes” … | read | c2md reads as a standard manifest (ContentCredentialsParser.IsManifest) |
-| 1636 | 11.5 | Manifest Consumers shall accept `c2md` superboxes as standard C2PA … | read | c2md reads as a standard manifest (ContentCredentialsParser.IsManifest) |
-| 1641 | 11.5.1 | The C2PA Assertion Store is a JUMBF superbox that … | read | Store and assertion store found by type and label (ContentCredentialsParser.ParseStore, ReadManifest) |
-| 1641 | 11.5.1 | It shall contain one or more JUMBF superboxes (called … | read | Store and assertion store found by type and label (ContentCredentialsParser.ParseStore, ReadManifest) |
-| 1641 | 11.5.1 | These superboxes shall each have a label as defined … | read | Store and assertion store found by type and label (ContentCredentialsParser.ParseStore, ReadManifest) |
-| 1651 | 11.5.2 | The `brob` box shall have box ID of `0x62726F62` … | read | brob box, c2cm type, same label, Brotli of a whole manifest (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
-| 1653 | 11.5.2 | For either type of manifest, the value of the … | read | brob box, c2cm type, same label, Brotli of a whole manifest (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
-| 1673 | 11.5.3.1 | A C2PA Manifest Consumer shall never process an assertion, … | read | Only boxes inside the store are read; unknown superbox types skipped (ContentCredentialsParser; C2paStoreTests.SkipsBoxesItDoesNotKnow) |
-| 1673 | 11.5.3.1 | Additionally, when a C2PA Manifest Consumer encounters a JUMBF … | read | Only boxes inside the store are read; unknown superbox types skipped (ContentCredentialsParser; C2paStoreTests.SkipsBoxesItDoesNotKnow) |
+| 1636 | 11.5 | The boxes defined in Table 2, “C2PA JUMBF boxes” … | done | c2md reads as a standard manifest (ContentCredentialsParser.IsManifest) |
+| 1636 | 11.5 | Manifest Consumers shall accept `c2md` superboxes as standard C2PA … | done | c2md reads as a standard manifest (ContentCredentialsParser.IsManifest) |
+| 1641 | 11.5.1 | The C2PA Assertion Store is a JUMBF superbox that … | done | Store and assertion store found by type and label (ContentCredentialsParser.ParseStore, ReadManifest) |
+| 1641 | 11.5.1 | It shall contain one or more JUMBF superboxes (called … | done | Store and assertion store found by type and label (ContentCredentialsParser.ParseStore, ReadManifest) |
+| 1641 | 11.5.1 | These superboxes shall each have a label as defined … | done | Store and assertion store found by type and label (ContentCredentialsParser.ParseStore, ReadManifest) |
+| 1651 | 11.5.2 | The `brob` box shall have box ID of `0x62726F62` … | done | brob box, c2cm type, same label, Brotli of a whole manifest (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
+| 1653 | 11.5.2 | For either type of manifest, the value of the … | done | brob box, c2cm type, same label, Brotli of a whole manifest (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
+| 1673 | 11.5.3.1 | A C2PA Manifest Consumer shall never process an assertion, … | done | Only boxes inside the store are read; unknown superbox types skipped (ContentCredentialsParser; C2paStoreTests.SkipsBoxesItDoesNotKnow) |
+| 1673 | 11.5.3.1 | Additionally, when a C2PA Manifest Consumer encounters a JUMBF … | done | Only boxes inside the store are read; unknown superbox types skipped (ContentCredentialsParser; C2paStoreTests.SkipsBoxesItDoesNotKnow) |
 | 1681 | 11.5.3.2 | All JUMBF Description boxes (ISO 19566-5:2023, A.3) used in … | writer | Claim generator rule; this stage only reads. |
 | 1681 | 11.5.3.2 | In addition, because JUMBF URIs are used to refer … | writer | Claim generator rule; this stage only reads. |
 | 1683 | 11.5.3.2 | When including a salt in a _PRIVATE_ box as … | writer | Claim generator rule; this stage only reads. |
@@ -118,15 +119,119 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 1760 | 11.7.1 | Claim generators shall ensure that changes to pad data … | writer | Claim generator rule; this stage only reads. |
 | 1800 | 11.7.4 | If the serialized `COSE_Sign1_Tagged` structure exceeds the reserved size … | writer | Claim generator rule; this stage only reads. |
 | 1807 | 11.8 | As the C2PA Manifest Store is a JUMBF box, … | n/a | Media type of a served store; no network. |
-| 2625 | 14.5.1 | The last C2PA Manifest superbox in the C2PA Manifest … | read | ActiveManifest is the last manifest (C2paManifestStore) |
-| 2627 | 14.5.1 | If no C2PA Manifest Store can be located by … | read | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
-| 2627 | 14.5.1 | Where an embedding method admits only a single C2PA … | read | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
-| 2638 | 14.5.2.1 | The C2PA Manifest Store shall be located by the … | read | Standard locations only (ContentCredentialsLocator) |
-| 2643 | 14.5.2.1 | If there are multiple C2PA Manifest Stores embedded in … | read | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
-| 2643 | 14.5.2.1 | In the case where this asset is being added … | read | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
-| 2645 | 14.5.2.1 | If an asset has both an embedded C2PA Manifest … | read | Embedded store wins; XMP remote URI is only reported when nothing is embedded (Raster.ReadStore) |
+| 1837 | 12.1 | All cryptographic hashes used in the creation and validation … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1839 | 12.1 | A list of hash algorithms that generators should use … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
+| 1841 | 12.1 | A list of hash algorithms that validators should support … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
+| 1850 | 12.1 | An algorithm shall appear in no more than one … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
+| 1850 | 12.1 | An algorithm that is instantiated over multiple output lengths … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
+| 1850 | 12.1 | If an algorithm does not appear in either list, … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
+| 1850 | 12.1 | For this reason, implementations shall not support additional algorithms … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
+| 1854 | 12.1 | The outputs of hash functions shall be stored as … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1854 | 12.1 | Wherever a field contains the output of a hash … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1854 | 12.1 | A hash algorithm identifier field should be present in … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1854 | 12.1 | If no identifier is present in any of these … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1878 | 12.2.1 | A single manifest shall not contain more than one … | writer | Claim generator rule; this stage only reads. |
+| 1904 | 12.2.2.3 | For fragmented MP4 (fMP4) files, the assertion itself shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1911 | 12.2.2.4 | For unstructured text assets that have a C2PA Manifest … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1916 | 12.2.2.5 | For structured text assets that have a C2PA Manifest … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1921 | 12.2.2.6 | For files that are written only by appending complete … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1926 | 12.2.2.7 | In workflows where the C2PA Manifest will refer to … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1934 | 12.2.2.8 | For file formats that aggregate multiple distinct parts, such … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1959 | 12.2.3.1 | Because they serve a different purpose, a soft binding … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1969 | 12.3 | All claim signatures shall be generated using one of … | writer | Claim generator rule; this stage only reads. |
+| 1971 | 12.3 | A list of digital signature algorithms and key types … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
+| 1973 | 12.3 | A list of digital signature algorithms and key types … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
+| 1979 | 12.3 | Nothing in Section 12.1, “Hashing” shall apply to this … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
+| 2030 | 12.3.1 | Implementations shall check that keys provided for signing or … | done | A key that is not right for the algorithm verifies nothing (CoseAlgorithm.Verify, SignatureAlgorithms; SignatureValidationTests) |
+| 2036 | 12.3.1 | P-256 keys shall be used with `ES256` or `ESP256`, … | done | A key that is not right for the algorithm verifies nothing (CoseAlgorithm.Verify, SignatureAlgorithms; SignatureValidationTests) |
+| 2046 | 12.3.1 | Implementations shall refuse to generate or verify signatures with … | done | A key that is not right for the algorithm verifies nothing (CoseAlgorithm.Verify, SignatureAlgorithms; SignatureValidationTests) |
+| 2058 | 12.3.2 | Regardless of whether the payload will be present in … | done | Sig_structure built from the claim, never nil (CoseSignature.ToBeSigned) |
+| 2058 | 12.3.2 | The `payload` field of `Sig_structure` shall never be `nil`. | done | Sig_structure built from the claim, never nil (CoseSignature.ToBeSigned) |
+| 2067 | 12.3.3 | The value for the `context` element shall be `Signature1` … | done | Signature1, or CounterSignature for time stamps; empty external_aad (CoseSignature.ToBeSigned, SignatureValidator) |
+| 2067 | 12.3.3 | `Signature` shall not be used. | done | Signature1, or CounterSignature for time stamps; empty external_aad (CoseSignature.ToBeSigned, SignatureValidator) |
+| 2071 | 12.3.3 | The `external_aad` element shall be a `bstr` of length … | done | Signature1, or CounterSignature for time stamps; empty external_aad (CoseSignature.ToBeSigned, SignatureValidator) |
+| 2071 | 12.3.3 | External authenticated data shall not be used. | done | Signature1, or CounterSignature for time stamps; empty external_aad (CoseSignature.ToBeSigned, SignatureValidator) |
+| 2073 | 12.3.3 | The `alg` header specifying the signature algorithm shall be … | done | COSE_Sign1_Tagged with alg in the protected header and a nil payload (CoseSignature.TryRead; SignatureValidationTests) |
+| 2079 | 12.3.3 | All digital signatures in C2PA structures shall be a … | done | COSE_Sign1_Tagged with alg in the protected header and a nil payload (CoseSignature.TryRead; SignatureValidationTests) |
+| 2081 | 12.3.3 | The same `alg` header in the `Sig_structure` above shall … | done | COSE_Sign1_Tagged with alg in the protected header and a nil payload (CoseSignature.TryRead; SignatureValidationTests) |
+| 2083 | 12.3.3 | When the `payload` is specified as detached, its value … | done | COSE_Sign1_Tagged with alg in the protected header and a nil payload (CoseSignature.TryRead; SignatureValidationTests) |
+| 2092 | 12.3.4 | If present, it shall represent the time at which … | writer | Claim generator rule; this stage only reads. |
+| 2108 | 12.3.6 | In this case, the contents of the `payload` field … | done | Sig_structure built from the claim, never nil (CoseSignature.ToBeSigned) |
+| 2113 | 12.3.7 | To locate such a graphic, it shall look inside … | n/a | No user interface: the logotype of a certificate is not shown. Certificates gives the caller the certificate. |
+| 2135 | 13.2 | The credential shall be listed in the COSE protected … | done | Exactly one x5chain, else signingCredential.invalid (CoseSignature.Chain; SignatureValidationTests) |
+| 2135 | 13.2 | Exactly one instance of an identity credential shall appear … | done | Exactly one x5chain, else signingCredential.invalid (CoseSignature.Chain; SignatureValidationTests) |
+| 2135 | 13.2 | `COSE_Sign1_Tagged` structures with no credentials, or two or more … | done | Exactly one x5chain, else signingCredential.invalid (CoseSignature.Chain; SignatureValidationTests) |
+| 2135 | 13.2 | Repeating the same credential more than once, including separately … | done | Exactly one x5chain, else signingCredential.invalid (CoseSignature.Chain; SignatureValidationTests) |
+| 2135 | 13.2 | An exception is the case where the same X.509 … | done | Exactly one x5chain, else signingCredential.invalid (CoseSignature.Chain; SignatureValidationTests) |
+| 2218 | 13.4.1 | A validator shall maintain the following information for evaluating … | done | ContentCredentialsOptions: TrustAnchors, PurposeTrustAnchors, PrivateCredentials |
+| 2225 | 13.4.1 | An individual trust anchor configuration shall include the X.509 … | done | ContentCredentialsOptions: TrustAnchors, PurposeTrustAnchors, PrivateCredentials |
+| 2227 | 13.4.1 | If a "notBefore" date/time is present, the trust anchor … | done | Anchor notBefore and notAfter against the attested time, else now (CertificatePath.Anchor.AppliesAt; SignatureValidationTests) |
+| 2227 | 13.4.1 | If a "notAfter" date/time is present, the trust anchor … | done | Anchor notBefore and notAfter against the attested time, else now (CertificatePath.Anchor.AppliesAt; SignatureValidationTests) |
+| 2229 | 13.4.1 | For the `c2pa-kp-claimSigning` (1.3.6.1.4.1.62558.2.1) EKU, the list of trust … | caller | Egami ships no trust list; C2paTrustAnchor.ReadPem loads the C2PA lists. |
+| 2242 | 13.4.2 | A validator shall maintain a list of trust anchor … | done | TimeStampTrustAnchors, apart from the signers' anchors |
+| 2244 | 13.4.2 | An individual TSA trust anchor configuration shall include the … | done | TimeStampTrustAnchors, apart from the signers' anchors |
+| 2246 | 13.4.2 | If a "notBefore" date/time is present, the trust anchor … | done | Anchor dates against the time stamp's time (SignatureValidator.CheckTimeStamp) |
+| 2246 | 13.4.2 | If a "notAfter" date/time is present, the trust anchor … | done | Anchor dates against the time stamp's time (SignatureValidator.CheckTimeStamp) |
+| 2248 | 13.4.2 | The list shall include, but need not be limited … | caller | Egami ships no trust list; C2paTrustAnchor.ReadPem loads the C2PA lists. |
+| 2255 | 13.4.3 | If present, the private credential store shall only apply … | done | PrivateCredentials trusts an exact signer certificate only, never for time stamps; empty until the caller adds to it (SignatureValidator; SignatureValidationTests) |
+| 2255 | 13.4.3 | If present, the private credential store shall only allow … | done | PrivateCredentials trusts an exact signer certificate only, never for time stamps; empty until the caller adds to it (SignatureValidator; SignatureValidationTests) |
+| 2257 | 13.4.3 | A validator shall not be pre-configured with any entries … | done | PrivateCredentials trusts an exact signer certificate only, never for time stamps; empty until the caller adds to it (SignatureValidator; SignatureValidationTests) |
+| 2259 | 13.4.3 | A validator shall only add entries to a private … | caller | The options are the caller's: nothing is added to or removed from them. |
+| 2259 | 13.4.3 | Similarly, a validator shall only remove entries from a … | caller | The options are the caller's: nothing is added to or removed from them. |
+| 2282 | 13.5 | Therefore, when creating the `x5chain` header as part of … | writer | Claim generator rule; this stage only reads. |
+| 2290 | 13.5 | Claim generators shall use only the integer `33` as … | writer | Claim generator rule; this stage only reads. |
+| 2290 | 13.5 | Claim generators shall place this header only in the … | writer | Claim generator rule; this stage only reads. |
+| 2292 | 13.5 | Validators shall accept either the string `x5chain` or the … | done | String and integer labels, either bucket, 33 when both (CoseSignature.Chain; SignatureValidationTests) |
+| 2292 | 13.5 | If both labels are present, this shall be treated … | done | String and integer labels, either bucket, 33 when both (CoseSignature.Chain; SignatureValidationTests) |
+| 2292 | 13.5 | Validators shall accept the header from either the protected … | done | String and integer labels, either bucket, 33 when both (CoseSignature.Chain; SignatureValidationTests) |
+| 2292 | 13.5 | In compliance with Section 13.2, “Identity of Signers”, if … | done | String and integer labels, either bucket, 33 when both (CoseSignature.Chain; SignatureValidationTests) |
+| 2303 | 13.5.1.1 | All C2PA Claim signing certificates shall fulfill the following … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2308 | 13.5.1.1 | The `algorithm` field of the `signatureAlgorithm` field shall be … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2354 | 13.5.1.1 | Its fields shall have the following requirements as defined … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2356 | 13.5.1.1 | The `hashAlgorithm` field shall be present. | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2358 | 13.5.1.1 | The `algorithm` field of the `hashAlgorithm` field shall be … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2367 | 13.5.1.1 | The `maskGenAlgorithm` field shall be present. | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2369 | 13.5.1.1 | The `algorithm` field of the `parameters` field of the … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2372 | 13.5.1.1 | If the `algorithm` field of the `signatureAlgorithm` field is … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2374 | 13.5.1.1 | If the `algorithm` field of the `algorithm` field of … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2383 | 13.5.1.1 | If the `algorithm` field of the `algorithm` field of … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2385 | 13.5.1.1 | If the `algorithm` field of the `algorithm` field of … | done | Claim signers are checked for algorithm and key (CertificateProfile.CheckAlgorithms; SignatureValidationTests); an RSA-PSS certificate signature must also use a salt as long as its hash, the only kind .NET verifies |
+| 2388 | 13.5.1.1 | All certificates except those in the private credential store … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2390 | 13.5.1.1 | Version shall be `v3` as per RFC 5280, section … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2392 | 13.5.1.1 | The `issuerUniqueID` and `subjectUniqueID` optional fields of the `TBSCertificate` … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2394 | 13.5.1.1 | The Basic Constraints extension shall follow RFC 5280, section … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2394 | 13.5.1.1 | In particular, one of the following shall be true: | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2396 | 13.5.1.1 | If the certified public key is used to sign … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2398 | 13.5.1.1 | If the certified public key is used to sign … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2398 | 13.5.1.1 | Only end entity certificates shall be used to sign … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2401 | 13.5.1.1 | The Authority Key Identifier extension shall be present in … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2403 | 13.5.1.1 | As prescribed in RFC 5280, section 4.2.1.2, the Subject … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2405 | 13.5.1.1 | As prescribed in RFC 5280, section 4.2.1.3, the Key … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2405 | 13.5.1.1 | Certificates used to sign C2PA manifests shall assert the … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2405 | 13.5.1.1 | The `keyCertSign` bit shall only be asserted if the … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2407 | 13.5.1.1 | The Extended Key Usage (EKU) extension shall be present … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2409 | 13.5.1.1 | The `anyExtendedKeyUsage` EKU (2.5.29.37.0) shall not be present. | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2411 | 13.5.1.1 | A certificate that signs time stamp countersignatures shall be … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2413 | 13.5.1.1 | A certificate that signs OCSP responses for certificates shall … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2415 | 13.5.1.1 | If a certificate is valid for either `id-kp-timeStamping` or … | done | CertificateProfile.CheckEndEntity and CheckAuthority; not for the private store (SignatureValidationTests) |
+| 2417 | 13.5.1.1 | A certificate should not be valid for any other … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
+| 2426 | 13.5.1.2 | If the certificate is not present in the private … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
+| 2426 | 13.5.1.2 | Any failure of that validation algorithm shall mean the … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
+| 2428 | 13.5.1.2 | A validator shall ensure a signing certificate is authorized … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
+| 2430 | 13.5.1.2 | When validating a certificate used to sign a C2PA … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
+| 2432 | 13.5.1.2 | Except for certificates accepted through the private credential store … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
+| 2434 | 13.5.1.2 | If one is present, then the validator shall ignore … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
+| 2439 | 13.5.2 | The claim generator shall not use Certificate Revocation Lists … | writer | Claim generator rule; this stage only reads. |
+| 2446 | 13.5.2 | If the certificate has an AIA extension, revocation information … | writer | Claim generator rule; this stage only reads. |
+| 2625 | 14.5.1 | The last C2PA Manifest superbox in the C2PA Manifest … | done | ActiveManifest is the last manifest (C2paManifestStore) |
+| 2627 | 14.5.1 | If no C2PA Manifest Store can be located by … | done | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
+| 2627 | 14.5.1 | Where an embedding method admits only a single C2PA … | done | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
+| 2638 | 14.5.2.1 | The C2PA Manifest Store shall be located by the … | done | Standard locations only (ContentCredentialsLocator) |
+| 2643 | 14.5.2.1 | If there are multiple C2PA Manifest Stores embedded in … | done | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
+| 2643 | 14.5.2.1 | In the case where this asset is being added … | done | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
+| 2645 | 14.5.2.1 | If an asset has both an embedded C2PA Manifest … | done | Embedded store wins; XMP remote URI is only reported when nothing is embedded (Raster.ReadStore) |
 | 2647 | 14.5.2.1 | If the embedded C2PA Manifest Store is encrypted, or … | n/a | Encrypted stores: none of the formats read can hold one. |
-| 2652 | 14.5.2.1 | If the embedded C2PA Manifest Store is readable but … | read | manifest.inaccessible.malformed (ContentCredentialsParser.Broken; C2paStoreTests.ReportsAStoreItCannotRead) |
+| 2652 | 14.5.2.1 | If the embedded C2PA Manifest Store is readable but … | done | manifest.inaccessible.malformed (ContentCredentialsParser.Broken; C2paStoreTests.ReportsAStoreItCannotRead) |
 | 2657 | 14.5.2.2 | This requires that PDF files support multiple C2PA Manifest … | n/a | PDF, HTML, text, append-only text and WARC are not formats of this package. |
 | 2659 | 14.5.2.2 | If there are multiple C2PA Manifest Stores present in … | n/a | PDF, HTML, text, append-only text and WARC are not formats of this package. |
 | 2659 | 14.5.2.2 | However, any C2PA Manifest Stores present in early updates … | n/a | PDF, HTML, text, append-only text and WARC are not formats of this package. |
@@ -144,25 +249,81 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 2687 | 14.5.2.5 | If no such line is found, or if the … | n/a | PDF, HTML, text, append-only text and WARC are not formats of this package. |
 | 2702 | 14.5.2.6 | For assets consisting of unstructured text, the C2PA Manifest … | n/a | PDF, HTML, text, append-only text and WARC are not formats of this package. |
 | 2702 | 14.5.2.6 | If no valid `C2PATextManifestWrapper` is found, or more than … | n/a | PDF, HTML, text, append-only text and WARC are not formats of this package. |
-| 2707 | 14.5.2.7 | For assets consisting of TIFF based format, the C2PA … | read | TIFF: first or last main IFD; both is none (ContentCredentialsLocator.Tiff; C2paFileTests.FindsTheStoreInATiff) |
+| 2707 | 14.5.2.7 | For assets consisting of TIFF based format, the C2PA … | done | TIFF: first or last main IFD; both is none (ContentCredentialsLocator.Tiff; C2paFileTests.FindsTheStoreInATiff) |
 | 2712 | 14.5.2.8 | For WARC files, the C2PA Manifest Store shall be … | n/a | WARC is not a format of this package. |
 | 2712 | 14.5.2.8 | The validator shall scan the file for a record … | n/a | WARC is not a format of this package. |
 | 2712 | 14.5.2.8 | If more than one such record is present, the … | n/a | WARC is not a format of this package. |
 | 2712 | 14.5.2.8 | If exactly one C2PA manifest record is found, the … | n/a | WARC is not a format of this package. |
-| 2738 | 14.5.3.1 | If a manifest was documented to exist in a … | read | Remote store is not fetched: manifest.inaccessible (ContentCredentialsParser.Remote; C2paFileTests.ReadsSidecarsAndReportsRemoteStores) |
+| 2738 | 14.5.3.1 | If a manifest was documented to exist in a … | done | Remote store is not fetched: manifest.inaccessible (ContentCredentialsParser.Remote; C2paFileTests.ReadsSidecarsAndReportsRemoteStores) |
 | 2740 | 14.5.3.1 | If a C2PA Manifest Store is retrieved from a … | n/a | Nothing is retrieved from remote locations. |
 | 2742 | 14.5.3.1 | If a C2PA Manifest Store is retrieved from a … | n/a | Nothing is retrieved from remote locations. |
 | 2751 | 14.5.3.2 | References to specific C2PA Manifests within the C2PA Manifest … | n/a | Nothing is retrieved from remote locations. |
-| 2759 | 14.5.4 | When a compressed manifest is encountered, a validator shall … | read | Compressed manifests are opened; manifest.compressed.invalid (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
-| 2759 | 14.5.4 | If the data contained in the `brob` box of … | read | Compressed manifests are opened; manifest.compressed.invalid (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
+| 2759 | 14.5.4 | When a compressed manifest is encountered, a validator shall … | done | Compressed manifests are opened; manifest.compressed.invalid (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
+| 2759 | 14.5.4 | If the data contained in the `brob` box of … | done | Compressed manifests are opened; manifest.compressed.invalid (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
 | 2766 | 14.5.5 | If the C2PA Manifest Store was located then the … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 2766 | 14.5.5 | Accordingly, the validator shall treat this as a non-matching … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 2774 | 14.6.1 | There shall only be one such box in the … | read | claim.multiple (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
-| 2774 | 14.6.1 | If more than one is located, the C2PA Manifest … | read | claim.multiple (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
-| 2779 | 14.6.2 | If the content of the claim is not well-formed … | read | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
-| 2784 | 14.6.2 | If any are absent, then the claim shall be … | read | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
-| 2795 | 14.6.2 | If the `claim_generator_info` field does not contain a `name` … | read | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
+| 2774 | 14.6.1 | There shall only be one such box in the … | done | claim.multiple (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
+| 2774 | 14.6.1 | If more than one is located, the C2PA Manifest … | done | claim.multiple (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
+| 2779 | 14.6.2 | If the content of the claim is not well-formed … | done | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
+| 2784 | 14.6.2 | If any are absent, then the claim shall be … | done | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
+| 2795 | 14.6.2 | If the `claim_generator_info` field does not contain a `name` … | done | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
 | 2797 | 14.6.2 | If there is an `icon` field in the `generator-info-map` … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 2802 | 14.7 | The validator shall retrieve the URI reference for the … | done | claimSignature.missing (SignatureValidator; SignatureValidationTests) |
+| 2802 | 14.7 | If the `signature` field is not present, or the … | done | claimSignature.missing (SignatureValidator; SignatureValidationTests) |
+| 2804 | 14.7 | For all types of C2PA Manifests, the validation of … | done | signingCredential.invalid, algorithm.unsupported (SignatureValidator; SignatureValidationTests) |
+| 2806 | 14.7 | If the credential is not acceptable per the requirements … | done | signingCredential.invalid, algorithm.unsupported (SignatureValidator; SignatureValidationTests) |
+| 2806 | 14.7 | If the signature algorithm is not on the allowed … | done | signingCredential.invalid, algorithm.unsupported (SignatureValidator; SignatureValidationTests) |
+| 2808 | 14.7 | Before a chain of trust to a trust anchor … | done | Time stamp first, then the path, with the anchors' dates (SignatureValidator; SignatureValidationTests) |
+| 2808 | 14.7 | If a "notBefore" date/time is present in a trust … | done | Time stamp first, then the path, with the anchors' dates (SignatureValidator; SignatureValidationTests) |
+| 2808 | 14.7 | If a "notAfter" date/time is present, that configuration shall … | done | Time stamp first, then the path, with the anchors' dates (SignatureValidator; SignatureValidationTests) |
+| 2810 | 14.7 | If a chain of trust cannot be verified, the … | done | signingCredential.trusted or untrusted, claimSignature.validated or mismatch (SignatureValidator; SignatureValidationTests) |
+| 2812 | 14.7 | If the claim has not yet been rejected, validation … | done | signingCredential.trusted or untrusted, claimSignature.validated or mismatch (SignatureValidator; SignatureValidationTests) |
+| 2812 | 14.7 | If validation of the signature fails, then the claim … | done | signingCredential.trusted or untrusted, claimSignature.validated or mismatch (SignatureValidator; SignatureValidationTests) |
+| 2812 | 14.7 | Otherwise, the claim signature shall be assigned a success … | done | signingCredential.trusted or untrusted, claimSignature.validated or mismatch (SignatureValidator; SignatureValidationTests) |
+| 2825 | 14.8.1.1 | If the header contains more than one `tstToken`, the … | done | timeStamp.malformed for more than one token; sigTst as TimeStampResp with status 0 or 1, sigTst2 as token (SignatureValidator.TimeStamp, TimeStampToken; SignatureValidationTests) |
+| 2827 | 14.8.1.1 | A validator that supports `sigTst` shall perform the following … | done | timeStamp.malformed for more than one token; sigTst as TimeStampResp with status 0 or 1, sigTst2 as token (SignatureValidator.TimeStamp, TimeStampToken; SignatureValidationTests) |
+| 2829 | 14.8.1.1 | Retrieve the `val` property from the `tstToken`, which shall … | done | timeStamp.malformed for more than one token; sigTst as TimeStampResp with status 0 or 1, sigTst2 as token (SignatureValidator.TimeStamp, TimeStampToken; SignatureValidationTests) |
+| 2833 | 14.8.1.1 | If it contains any value other than `0` (`granted`) … | done | timeStamp.malformed for more than one token; sigTst as TimeStampResp with status 0 or 1, sigTst2 as token (SignatureValidator.TimeStamp, TimeStampToken; SignatureValidationTests) |
+| 2841 | 14.8.1.1 | A validator for `sigTst2` shall retrieve the `val` property … | done | timeStamp.malformed for more than one token; sigTst as TimeStampResp with status 0 or 1, sigTst2 as token (SignatureValidator.TimeStamp, TimeStampToken; SignatureValidationTests) |
+| 2846 | 14.8.1.2 | If a validator has already located a TimeStampToken in … | done | Header first, then every time stamp assertion for the manifest (SignatureValidator.TimeStamp; SignatureValidationTests) |
+| 2846 | 14.8.1.2 | When no such header exists or the TimeStampToken located … | done | Header first, then every time stamp assertion for the manifest (SignatureValidator.TimeStamp; SignatureValidationTests) |
+| 2848 | 14.8.1.2 | If a validator had previously located any time stamp … | done | Header first, then every time stamp assertion for the manifest (SignatureValidator.TimeStamp; SignatureValidationTests) |
+| 2848 | 14.8.1.2 | If it is, the validator shall use the TimeStampToken … | done | Header first, then every time stamp assertion for the manifest (SignatureValidator.TimeStamp; SignatureValidationTests) |
+| 2848 | 14.8.1.2 | If more than one TimeStampToken for that identifier is … | done | Header first, then every time stamp assertion for the manifest (SignatureValidator.TimeStamp; SignatureValidationTests) |
+| 2853 | 14.8.2 | All validators shall continue the process as follows: | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2855 | 14.8.2 | If the signature algorithm in the `timeStampToken` is not … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2857 | 14.8.2 | If the signature is not valid, then the validator … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2859 | 14.8.2 | If the `timeStampToken` does not contain a `messageImprint` field, … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2861 | 14.8.2 | If the message imprint hash algorithm is not on … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2863 | 14.8.2 | If the values do not match, the validator shall … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2865 | 14.8.2 | If the certificate cannot be located or a trust … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2867 | 14.8.2 | If it does not, the validator shall issue a … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2869 | 14.8.2 | If the time stamp validation does not stop or … | done | In the clause's order (SignatureValidator.CheckTimeStamp; SignatureValidationTests). The TSA may also sign with RSA PKCS #1 v1.5 and SHA-2 |
+| 2871 | 14.8.2 | If the validator issued both `timeStamp.trusted` and `timeStamp.validated` success … | done | claimSignature.insideValidity or outsideValidity at the attested time, else now (SignatureValidator; SignatureValidationTests) |
+| 2871 | 14.8.2 | If this validation is successful, then the validator shall … | done | claimSignature.insideValidity or outsideValidity at the attested time, else now (SignatureValidator; SignatureValidationTests) |
+| 2871 | 14.8.2 | If it is not successful, then the validator shall … | done | claimSignature.insideValidity or outsideValidity at the attested time, else now (SignatureValidator; SignatureValidationTests) |
+| 2882 | 14.8.2 | At time of validation, when a time stamp is … | done | claimSignature.insideValidity or outsideValidity at the attested time, else now (SignatureValidator; SignatureValidationTests) |
+| 2887 | 14.8.2 | If it is, the validator shall return a success … | done | claimSignature.insideValidity or outsideValidity at the attested time, else now (SignatureValidator; SignatureValidationTests) |
+| 2887 | 14.8.2 | If it is not, the C2PA Manifest shall be … | done | claimSignature.insideValidity or outsideValidity at the attested time, else now (SignatureValidator; SignatureValidationTests) |
+| 2892 | 14.8.3 | If the validator does the validation of this value, … | done | iat: timeOfSigning.insideValidity or outsideValidity (SignatureValidator; SignatureValidationTests) |
+| 2901 | 14.9 | If the validator determines that a CA certificate was … | done | Revoked authority: signingCredential.untrusted (SignatureValidator.CheckRevocation; SignatureValidationTests) |
+| 2903 | 14.9 | For the signer’s certificate, the validator shall use the … | done | No OCSP URL: nothing to check. Stapled rVals and certificate status assertions are all tried (SignatureValidator; SignatureValidationTests) |
+| 2905 | 14.9 | If a certificate does not support revocation status, or … | done | No OCSP URL: nothing to check. Stapled rVals and certificate status assertions are all tried (SignatureValidator; SignatureValidationTests) |
+| 2907 | 14.9 | If the claim generator "stapled" OCSP responses in the … | done | No OCSP URL: nothing to check. Stapled rVals and certificate status assertions are all tried (SignatureValidator; SignatureValidationTests) |
+| 2909 | 14.9 | If subsequent claim generators added certificate status assertions in … | done | No OCSP URL: nothing to check. Stapled rVals and certificate status assertions are all tried (SignatureValidator; SignatureValidationTests) |
+| 2909 | 14.9 | If more than one OCSP response for the certificate … | done | No OCSP URL: nothing to check. Stapled rVals and certificate status assertions are all tried (SignatureValidator; SignatureValidationTests) |
+| 2917 | 14.9.1 | A validator shall decode OCSP responses per the requirements … | done | RFC 6960 3.2 requirements 1 to 4 and 4.2.2.2 (OcspResponse.About; SignatureValidationTests) |
+| 2940 | 14.9.1 | If the above conditions are met for any OCSP … | done | Stored good with a trusted time stamp: notRevoked; revoked: ocsp.revoked, also without a time stamp (SignatureValidator.Stored; SignatureValidationTests) |
+| 2942 | 14.9.1 | Otherwise, if an OCSP response in the C2PA Manifest … | done | Stored good with a trusted time stamp: notRevoked; revoked: ocsp.revoked, also without a time stamp (SignatureValidator.Stored; SignatureValidationTests) |
+| 2952 | 14.9.2 | If the validator chooses not to perform an online … | done | Online only with Http set and a trusted chain, else ocsp.skipped; no answer: ocsp.inaccessible (SignatureValidator, OcspClient; SignatureValidationTests) |
+| 2954 | 14.9.2 | If the validator attempts to query the OCSP responder … | done | Online only with Http set and a trusted chain, else ocsp.skipped; no answer: ocsp.inaccessible (SignatureValidator, OcspClient; SignatureValidationTests) |
+| 2956 | 14.9.2 | If a response is received and accepted per the … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
+| 2970 | 14.9.2 | If the `certStatus` field of the response is `revoked` … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
+| 2977 | 14.9.2 | If the above conditions are met, the certificate shall … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
+| 2981 | 14.9.2 | If the `certStatus` field of the response is `unknown`, … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
+| 2983 | 14.9.2 | Else, the certificate shall be considered revoked and the … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
+| 3352 | 14.10.4.2.7 | If the assertion’s label is `c2pa.time-stamp`, the validator shall … | done | assertion.timestamp.malformed (SignatureValidator.CheckTimeStampAssertions; SignatureValidationTests) |
+| 3352 | 14.10.4.2.7 | If this is not the case, the claim shall … | done | assertion.timestamp.malformed (SignatureValidator.CheckTimeStampAssertions; SignatureValidationTests) |
 | 4573 | 16.1 | All assertions shall have a label as described in … | writer | Claim generator rule; this stage only reads. |
 | 4575 | 16.1 | The Codestream content type shall not be used for … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 4577 | 16.1 | Unless otherwise mentioned, all assertions documented in this standard … | stage C | Validation of claim and assertion content, hashes and bindings. |
@@ -319,7 +480,7 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 6574 | 16.3.7.5.1 | Discovery of the C2PA Manifest shall be performed using … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
 | 6576 | 16.3.7.5.1 | If a C2PA Manifest is found in a manifest … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
 | 6578 | 16.3.7.5.1 | A soft binding assertion shall be considered a match … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
-| 6593 | 16.4.1.1 | There are two versions of the actions assertion - … | read | v2 actions read (AssertionDecoder.Actions) |
+| 6593 | 16.4.1.1 | There are two versions of the actions assertion - … | done | v2 actions read (AssertionDecoder.Actions) |
 | 6597 | 16.4.1.1 | For each action present in either the `actions` or … | writer | Claim generator rule; this stage only reads. |
 | 6615 | 16.4.1.1 | If the signer does not have the information to … | writer | Claim generator rule; this stage only reads. |
 | 6669 | 16.4.1.2 | There shall be at least one actions assertion present … | writer | Claim generator rule; this stage only reads. |
@@ -334,12 +495,12 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 6717 | 16.4.1.4.2 | If present, the `reason` field shall contain one of … | writer | Claim generator rule; this stage only reads. |
 | 6731 | 16.4.1.4.2 | When using a `c2pa.redacted` action, the `reason` field shall … | writer | Claim generator rule; this stage only reads. |
 | 6736 | 16.4.1.4.3 | If included, the value of the `when` field shall … | writer | Claim generator rule; this stage only reads. |
-| 6738 | 16.4.1.4.3 | It shall be interpreted as equivalent to `whenStart` and … | read | when also fills WhenStart and WhenEnd (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
+| 6738 | 16.4.1.4.3 | It shall be interpreted as equivalent to `whenStart` and … | done | when also fills WhenStart and WhenEnd (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6742 | 16.4.1.4.3 | `whenStart` shall use `generator-lower-bound-time-type`, and `whenEnd` shall use `generator-upper-bound-time-type`, … | writer | Claim generator rule; this stage only reads. |
 | 6744 | 16.4.1.4.3 | When both fields are present, the time represented by … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 6746 | 16.4.1.4.3 | `when` shall not appear with `whenStart` or `whenEnd` in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6754 | 16.4.1.4.4 | When multiple softwareAgents are used, as described in Section … | read | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
-| 6754 | 16.4.1.4.4 | A given action shall only have one `softwareAgent` or … | read | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
+| 6754 | 16.4.1.4.4 | When multiple softwareAgents are used, as described in Section … | done | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
+| 6754 | 16.4.1.4.4 | A given action shall only have one `softwareAgent` or … | done | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6765 | 16.4.1.4.5 | An action may include a `digitalSourceType` key, whose value … | writer | Claim generator rule; this stage only reads. |
 | 6800 | 16.4.1.4.8 | Custom fields shall conform to the same syntax as … | writer | Claim generator rule; this stage only reads. |
 | 6807 | 16.4.1.4.8 | When using a `c2pa.opened` or `c2pa.placed` action, the `ingredient` … | writer | Claim generator rule; this stage only reads. |
@@ -349,8 +510,8 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 6861 | 16.4.1.4.9 | Each entry in `relatedAssertions` shall reference an assertion in … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 6863 | 16.4.1.4.9 | Entries in `relatedAssertions` shall not reference an actions nor … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 6873 | 16.4.1.5 | When using a `c2pa.watermarked.bound` action, a soft binding assertion … | writer | Claim generator rule; this stage only reads. |
-| 6957 | 16.4.1.6.1 | A C2PA Manifest Consumer shall take the values from … | read | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
-| 6965 | 16.4.1.6.1 | A C2PA Manifest Consumer that encounters a `templateParameters` field … | read | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
+| 6957 | 16.4.1.6.1 | A C2PA Manifest Consumer shall take the values from … | done | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
+| 6965 | 16.4.1.6.1 | A C2PA Manifest Consumer that encounters a `templateParameters` field … | done | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
 | 7028 | 16.4.1.6.3 | Since a Manifest Consumer will know about all the … | writer | Claim generator rule; this stage only reads. |
 | 7030 | 16.4.1.6.3 | The value of the `icon` field, if present, shall … | writer | Claim generator rule; this stage only reads. |
 | 7030 | 16.4.1.6.3 | This hashed URI shall be to either a embedded … | writer | Claim generator rule; this stage only reads. |
@@ -359,13 +520,13 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 7059 | 16.4.1.10 | If it does so, then the ingredient assertion shall … | writer | Claim generator rule; this stage only reads. |
 | 7143 | 16.4.1.12.1 | As stated in Section 16.5.12, “Existing manifests”, an ingredient … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 7169 | 16.4.1.13 | They shall no longer be written into `c2pa.actions` or … | writer | Claim generator rule; this stage only reads. |
-| 7331 | 16.4.1.14 | Consumers shall treat the key-value | read | templateParameters merged as parameters (AssertionDecoder.Overlay) |
+| 7331 | 16.4.1.14 | Consumers shall treat the key-value | done | templateParameters merged as parameters (AssertionDecoder.Overlay) |
 | 7518 | 16.4.2.1 | An external reference assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
 | 7523 | 16.4.2.1 | When used to reference an assertion, the `label` field … | writer | Claim generator rule; this stage only reads. |
 | 7523 | 16.4.2.1 | An external reference assertion shall not reference an assertion … | writer | Claim generator rule; this stage only reads. |
 | 7556 | 16.4.2.1 | The `location` field shall be present and its value … | writer | Claim generator rule; this stage only reads. |
-| 7561 | 16.4.2.1 | For privacy and reliability reasons, data referenced through an … | read | External references are never retrieved. |
-| 7561 | 16.4.2.1 | For unhashed references, retrieved data shall be treated as … | read | External references are never retrieved. |
+| 7561 | 16.4.2.1 | For privacy and reliability reasons, data referenced through an … | done | External references are never retrieved. |
+| 7561 | 16.4.2.1 | For unhashed references, retrieved data shall be treated as … | done | External references are never retrieved. |
 | 7584 | 16.4.2.2 | Entity-specific evidence types shall conform to the same syntax … | writer | Claim generator rule; this stage only reads. |
 | 7748 | 16.4.3.1 | A relative URI in the `relativeResources` array shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 7748 | 16.4.3.1 | If a validator cannot determine the location of the … | stage C | Validation of claim and assertion content, hashes and bindings. |
@@ -463,9 +624,9 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 9504 | 16.6.7.1 | Because that is required to be present, the optional … | writer | Claim generator rule; this stage only reads. |
 | 9504 | 16.6.7.1 | Similarly, the optional `dc:format` field in the hashed external … | writer | Claim generator rule; this stage only reads. |
 | 9551 | 16.6.8.1 | In this version, there now exists a category of … | writer | Claim generator rule; this stage only reads. |
-| 9559 | 16.6.8.2 | A metadata assertion shall have either a label which … | read | .metadata labels and JSON content read (AssertionDecoder.Decode; C2paStoreTests.ReadsMetadata) |
-| 9564 | 16.6.8.2 | Each metadata assertion shall contain a single JSON content … | read | .metadata labels and JSON content read (AssertionDecoder.Decode; C2paStoreTests.ReadsMetadata) |
-| 9564 | 16.6.8.2 | The `@context` property within the JSON-LD object shall be … | read | .metadata labels and JSON content read (AssertionDecoder.Decode; C2paStoreTests.ReadsMetadata) |
+| 9559 | 16.6.8.2 | A metadata assertion shall have either a label which … | done | .metadata labels and JSON content read (AssertionDecoder.Decode; C2paStoreTests.ReadsMetadata) |
+| 9564 | 16.6.8.2 | Each metadata assertion shall contain a single JSON content … | done | .metadata labels and JSON content read (AssertionDecoder.Decode; C2paStoreTests.ReadsMetadata) |
+| 9564 | 16.6.8.2 | The `@context` property within the JSON-LD object shall be … | done | .metadata labels and JSON content read (AssertionDecoder.Decode; C2paStoreTests.ReadsMetadata) |
 | 9569 | 16.6.8.3 | Claim generators shall include in this assertion only the … | writer | Claim generator rule; this stage only reads. |
 | 9679 | 16.7.1.3 | A certificate status assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
 | 9681 | 16.7.1.3 | The certificate status assertion consists of a CBOR map … | writer | Claim generator rule; this stage only reads. |
@@ -507,30 +668,30 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 10227 | 16.9.1.10.2 | Array indexing notation (`[n]`, `n>=0`) shall be used where … | writer | Claim generator rule; this stage only reads. |
 | 10310 | 16.9.2.2 | This field has been deprecated and shall no longer … | writer | Claim generator rule; this stage only reads. |
 | 10315 | 16.9.2.2.1 | In addition, it shall contain one of the following … | writer | Claim generator rule; this stage only reads. |
-| 10336 | 16.9.2.2.3 | Absolute times, sometimes referred to as "wall clock time", … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10341 | 16.9.2.2.3 | If no `type` field is provided, the range shall … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10341 | 16.9.2.2.3 | If no `start` field is provided, the range shall … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10341 | 16.9.2.2.3 | If no `end` field is provided, the range shall … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10345 | 16.9.2.2.3 | For `npt` time ranges (expressed via a `npt-time-map`): If … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10347 | 16.9.2.2.3 | For `wallClock` time ranges (expressed via a `wall-clock-time-map`): The … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10347 | 16.9.2.2.3 | At least one `start` or `end` field shall be … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10354 | 16.9.2.2.4 | If no `start` is provided, the range shall start … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10354 | 16.9.2.2.4 | If no `end` is provided, the range shall end … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10354 | 16.9.2.2.4 | If neither is provided, the range shall represent the … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10363 | 16.9.2.2.5 | If no `start` is provided, the range shall start … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10363 | 16.9.2.2.5 | If no `end` is provided, the range shall end … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
-| 10363 | 16.9.2.2.5 | If neither is provided, the range shall represent the … | read | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10336 | 16.9.2.2.3 | Absolute times, sometimes referred to as "wall clock time", … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10341 | 16.9.2.2.3 | If no `type` field is provided, the range shall … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10341 | 16.9.2.2.3 | If no `start` field is provided, the range shall … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10341 | 16.9.2.2.3 | If no `end` field is provided, the range shall … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10345 | 16.9.2.2.3 | For `npt` time ranges (expressed via a `npt-time-map`): If … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10347 | 16.9.2.2.3 | For `wallClock` time ranges (expressed via a `wall-clock-time-map`): The … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10347 | 16.9.2.2.3 | At least one `start` or `end` field shall be … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10354 | 16.9.2.2.4 | If no `start` is provided, the range shall start … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10354 | 16.9.2.2.4 | If no `end` is provided, the range shall end … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10354 | 16.9.2.2.4 | If neither is provided, the range shall represent the … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10363 | 16.9.2.2.5 | If no `start` is provided, the range shall start … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10363 | 16.9.2.2.5 | If no `end` is provided, the range shall end … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
+| 10363 | 16.9.2.2.5 | If neither is provided, the range shall represent the … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
 | 10374 | 16.9.2.2.6 | In such a case, the `identifier` shall be the … | writer | Claim generator rule; this stage only reads. |
 | 10810 | A.2 | When embedding a C2PA Manifest into a multi-part asset … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 10810 | A.2 | The active manifest of the primary part shall contain … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 10818 | A.3.1 | The C2PA Manifest Store shall be embedded as the … | read | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
-| 10820 | A.3.1 | Since a single marker segment in JPEG 1 cannot … | read | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
-| 10820 | A.3.1 | When writing multiple segments, they shall be written in … | read | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
-| 10822 | A.3.1 | The same method described above shall also be applied … | read | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
-| 10824 | A.3.1 | For CIPA Multi-Picture Format (MPF) assets, the C2PA Manifest … | read | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
-| 10829 | A.3.2 | The C2PA Manifest Store shall be embedded using an … | read | caBX before IDAT (ContentCredentialsLocator.Png; C2paFileTests.FindsTheStoreInAPng) |
-| 10829 | A.3.2 | The `'caBX'` chunk shall precede the `'IDAT'` chunks. | read | caBX before IDAT (ContentCredentialsLocator.Png; C2paFileTests.FindsTheStoreInAPng) |
-| 10836 | A.3.3 | The C2PA Manifest Store shall be embedded as the … | read | c2pa:manifest in metadata (SvgDocument.ReadContentCredentials; ContentCredentialsTests) |
+| 10818 | A.3.1 | The C2PA Manifest Store shall be embedded as the … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
+| 10820 | A.3.1 | Since a single marker segment in JPEG 1 cannot … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
+| 10820 | A.3.1 | When writing multiple segments, they shall be written in … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
+| 10822 | A.3.1 | The same method described above shall also be applied … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
+| 10824 | A.3.1 | For CIPA Multi-Picture Format (MPF) assets, the C2PA Manifest … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
+| 10829 | A.3.2 | The C2PA Manifest Store shall be embedded using an … | done | caBX before IDAT (ContentCredentialsLocator.Png; C2paFileTests.FindsTheStoreInAPng) |
+| 10829 | A.3.2 | The `'caBX'` chunk shall precede the `'IDAT'` chunks. | done | caBX before IDAT (ContentCredentialsLocator.Png; C2paFileTests.FindsTheStoreInAPng) |
+| 10836 | A.3.3 | The C2PA Manifest Store shall be embedded as the … | done | c2pa:manifest in metadata (SvgDocument.ReadContentCredentials; ContentCredentialsTests) |
 | 10856 | A.3.4 | When TTML is carried as a timed-text track inside … | n/a | Format not read by this package. |
 | 10860 | A.3.4 | The C2PA Manifest Store shall be embedded as the … | n/a | Format not read by this package. |
 | 10860 | A.3.4 | A `xmlns:c2pa = "http://c2pa.org/manifest"` namespace declaration shall be added … | n/a | Format not read by this package. |
@@ -553,17 +714,17 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 10975 | A.3.6.5 | When a new C2PA Manifest Store of a different … | n/a | Format not read by this package. |
 | 10977 | A.3.6.5 | Because the designated track is identified structurally (the sole … | n/a | Format not read by this package. |
 | 10994 | A.3.7 | The C2PA Manifest Store shall be embedded in its … | n/a | Format not read by this package. |
-| 11001 | A.3.8 | The C2PA Manifest Store shall be embedded into a … | read | Tag 0xCD41 (ContentCredentialsLocator.Tiff; C2paFileTests.FindsTheStoreInATiff) |
-| 11006 | A.3.8 | Although TIFF supports the concept of multiple pages or … | read | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
-| 11006 | A.3.8 | As such, the C2PA IFD Entry shall always be … | read | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
-| 11006 | A.3.8 | If only one single main IFD is present, the … | read | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
-| 11006 | A.3.8 | Otherwise, the C2PA IFD Entry shall be the only … | read | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
-| 11019 | A.3.9 | The C2PA Manifest Store shall be embedded into a … | read | WebP: last chunk of the RIFF (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
-| 11019 | A.3.9 | For compatibility reasons, this C2PA chunk shall appear as … | read | WebP: last chunk of the RIFF (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
-| 11024 | A.3.10 | The C2PA Manifest Store shall be broken into chunks … | read | C2PA_GIF sub-blocks before the first image (ContentCredentialsLocator.Gif; C2paFileTests.FindsTheStoreInAGif) |
-| 11040 | A.3.10 | This block shall be embedded after the header and … | read | C2PA_GIF sub-blocks before the first image (ContentCredentialsLocator.Gif; C2paFileTests.FindsTheStoreInAGif) |
-| 11045 | A.3.11 | A JPEG XL file that uses the box structure … | read | One top-level jumb; brob and codestream do not count (ContentCredentialsLocator.Jxl; C2paFileTests.FindsTheStoreInAJpegXl) |
-| 11045 | A.3.11 | The manifest store shall exist in its own top … | read | One top-level jumb; brob and codestream do not count (ContentCredentialsLocator.Jxl; C2paFileTests.FindsTheStoreInAJpegXl) |
+| 11001 | A.3.8 | The C2PA Manifest Store shall be embedded into a … | done | Tag 0xCD41 (ContentCredentialsLocator.Tiff; C2paFileTests.FindsTheStoreInATiff) |
+| 11006 | A.3.8 | Although TIFF supports the concept of multiple pages or … | done | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
+| 11006 | A.3.8 | As such, the C2PA IFD Entry shall always be … | done | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
+| 11006 | A.3.8 | If only one single main IFD is present, the … | done | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
+| 11006 | A.3.8 | Otherwise, the C2PA IFD Entry shall be the only … | done | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
+| 11019 | A.3.9 | The C2PA Manifest Store shall be embedded into a … | done | WebP: last chunk of the RIFF (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
+| 11019 | A.3.9 | For compatibility reasons, this C2PA chunk shall appear as … | done | WebP: last chunk of the RIFF (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
+| 11024 | A.3.10 | The C2PA Manifest Store shall be broken into chunks … | done | C2PA_GIF sub-blocks before the first image (ContentCredentialsLocator.Gif; C2paFileTests.FindsTheStoreInAGif) |
+| 11040 | A.3.10 | This block shall be embedded after the header and … | done | C2PA_GIF sub-blocks before the first image (ContentCredentialsLocator.Gif; C2paFileTests.FindsTheStoreInAGif) |
+| 11045 | A.3.11 | A JPEG XL file that uses the box structure … | done | One top-level jumb; brob and codestream do not count (ContentCredentialsLocator.Jxl; C2paFileTests.FindsTheStoreInAJpegXl) |
+| 11045 | A.3.11 | The manifest store shall exist in its own top … | done | One top-level jumb; brob and codestream do not count (ContentCredentialsLocator.Jxl; C2paFileTests.FindsTheStoreInAJpegXl) |
 | 11099 | A.3.13.1 | The C2PA Manifest Store shall be embedded as the … | n/a | Format not read by this package. |
 | 11124 | A.3.13.3 | The `c2pa.hash.data` assertion shall reference the entire file with … | n/a | Format not read by this package. |
 | 11147 | A.3.13.4 | Only one `C2PA` block shall be present per file. | n/a | Format not read by this package. |
@@ -601,7 +762,7 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 11367 | A.3.17.5.1 | The file shall not be modified again for the … | n/a | Format not read by this package. |
 | 11388 | A.3.17.5.2 | The `sentinelLength` field shall not be present. | n/a | Format not read by this package. |
 | 11392 | A.3.17.5.2 | The file shall not be modified again for the … | n/a | Format not read by this package. |
-| 11506 | A.5.1 | All BMFF-based C2PA assets, whether they are timed (e.g., … | read | Top-level uuid box (ContentCredentialsLocator.Bmff; C2paFileTests.FindsTheStoreInABmffFile, AddsTheManifestsOfAnUpdateStore) |
+| 11506 | A.5.1 | All BMFF-based C2PA assets, whether they are timed (e.g., … | done | Top-level uuid box (ContentCredentialsLocator.Bmff; C2paFileTests.FindsTheStoreInABmffFile, AddsTheManifestsOfAnUpdateStore) |
 | 11575 | A.5.1.2 | The `first_merkle_aux_offset` shall be set to the absolute file … | writer | Claim generator rule; this stage only reads. |
 | 11575 | A.5.1.2 | If the file contains no such boxes it shall … | writer | Claim generator rule; this stage only reads. |
 | 11582 | A.5.2 | A `ContentProvenanceBox` with box\_purpose set to `manifest` or `original` … | writer | Claim generator rule; this stage only reads. |
@@ -642,6 +803,6 @@ n/a: 104, read: 86, stage B: 1, stage C: 174, writer: 269 (total 634).
 | 11801 | A.5.7 | Externally referenced content declared inside BMFF boxes, such as … | stage C | Validation of claim and assertion content, hashes and bindings. |
 | 12727 | Appendix | The `c2pa.metadata` assertion shall only contain the subset of … | writer | Claim generator rule; this stage only reads. |
 | 12732 | Appendix | In either case, they shall be serialized according to … | writer | Claim generator rule; this stage only reads. |
-| 14605 | G.5.1 | Consumers shall treat the key-value | read | Key-value pairs kept as stored (C2paAssertion.Value) |
+| 14605 | G.5.1 | Consumers shall treat the key-value | done | Key-value pairs kept as stored (C2paAssertion.Value) |
 | 15843 | G.7.1 | Claim generators shall not include this field. | writer | Claim generator rule; this stage only reads. |
 | 16031 | G.8.2 | "manifestId" => tstr, ; shall be as described in … | writer | Claim generator rule; this stage only reads. |

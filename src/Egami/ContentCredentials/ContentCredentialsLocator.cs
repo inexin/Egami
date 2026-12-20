@@ -42,7 +42,7 @@ internal sealed class ContentCredentialsLocator
     internal static Found? Find(Stream stream, SafetyLimits limits)
     {
         ContentCredentialsLocator locator = new(stream, limits);
-        Span<byte> head = stackalloc byte[32];
+        Span<byte> head = stackalloc byte[40];
         head = head[..locator.ReadSome(0, head)];
         return head switch
         {
@@ -98,13 +98,15 @@ internal sealed class ContentCredentialsLocator
 
     private Found? Sidecar(ReadOnlySpan<byte> head)
     {
-        if (head.Length < 32 || U32(head[4..]) != Jumbf.Superbox || !IsStoreDescription(head[8..]))
+        // A box length of 1 means that a 64-bit length follows the type.
+        int header = head.Length >= 4 && U32(head) == 1 ? 16 : 8;
+        if (head.Length < header + 24 || U32(head[4..]) != Jumbf.Superbox || !IsStoreDescription(head[header..]))
         {
             return null;
         }
 
-        long size = U32(head);
-        return ReadStore(0, size >= 8 && size <= _length ? size : _length) is byte[] bytes
+        long size = header == 8 ? U32(head) : (long)Math.Min(BinaryPrimitives.ReadUInt64BigEndian(head[8..]), long.MaxValue);
+        return ReadStore(0, size >= header && size <= _length ? size : _length) is byte[] bytes
             ? new Found(bytes, Sidecar: true)
             : Broken("The manifest store is cut off.");
     }
