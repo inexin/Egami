@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class LayeredDocument | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class LayeredDocument | Egami ">
+      
+      <meta name="description" content="A layered file&#39;s layers with their pixels, from .">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Formats_Extended_Layers_LayeredDocument.md&amp;value=---%0Auid%3A%20Egami.Formats.Extended.Layers.LayeredDocument%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Formats.Extended.Layers.LayeredDocument">
+
+
+
+  <h1 id="Egami_Formats_Extended_Layers_LayeredDocument" data-uid="Egami.Formats.Extended.Layers.LayeredDocument" class="text-break">
+Class LayeredDocument  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L27"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Formats.html">Formats</a>.<a class="xref" href="Egami.Formats.Extended.html">Extended</a>.<a class="xref" href="Egami.Formats.Extended.Layers.html">Layers</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Formats.Extended.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A layered file's layers with their pixels, from <a class="xref" href="Egami.Formats.Extended.Layers.LayeredImage.html#Egami_Formats_Extended_Layers_LayeredImage_ReadLayers_System_String_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadLayers(string, ReaderOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class LayeredDocument : IDisposable</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">LayeredDocument</span></div>
+    </dd>
+  </dl>
+
+  <dl class="typelist implements">
+    <dt>Implements</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.idisposable">IDisposable</a></div>
+    </dd>
+  </dl>
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Formats_Extended_Layers_LayeredDocument_examples">Examples</h2>
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
+foreach (LayeredLayer layer in document.Layers)
+{
+    Console.WriteLine($"{layer.Info.Name}: {layer.Info.BlendModeName}, opacity {layer.Info.Opacity}, at {layer.X}, {layer.Y}");
+}
+
+// Hide the top layer and flatten the rest.
+LayeredLayer top = document.Layers[^1];
+top.Info = top.Info with { IsVisible = false };
+using Raster flat = document.Flatten();
+flat.Save("without-top.png");</code></pre>
+
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Context_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Context*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Context" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Context">
+  Context
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the context the layers were read with.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public EgamiContext Context { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Format_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Format*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Format" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Format">
+  Format
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L48"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the file's format.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public FormatInfo Format { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.FormatInfo.html">FormatInfo</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Height_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Height*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Height" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Height">
+  Height
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L45"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the canvas height in pixels.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Height { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Layers_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Layers*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Layers" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Layers">
+  Layers
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L57"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the layers and groups, bottom to top; a group comes after its contents, which name it in
+<a class="xref" href="Egami.Formats.Extended.Layers.LayeredLayer.html#Egami_Formats_Extended_Layers_LayeredLayer_ParentIndex">ParentIndex</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;LayeredLayer&gt; Layers { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Formats.Extended.Layers.LayeredLayer.html">LayeredLayer</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Merged_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Merged*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Merged" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Merged">
+  Merged
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L68"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the picture the file's app stored of the whole document (OpenRaster's <code>mergedimage.png</code>, a PSD's composite), or
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the file has none or it cannot be read. It is decoded on first use; the document owns it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Raster? Merged { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster.html">Raster</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The picture breaks a safety limit.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The document has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Metadata_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Metadata*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Metadata" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Metadata">
+  Metadata
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the document's metadata: resolution, color profile, and the warnings reading it raised.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public RasterMetadata Metadata { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.RasterMetadata.html">RasterMetadata</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Width_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Width*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Width" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Width">
+  Width
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the canvas width in pixels.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Width { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Dispose_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Dispose*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Dispose" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Dispose">
+  Dispose()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Disposes every layer's pixels and mask, and <a class="xref" href="Egami.Formats.Extended.Layers.LayeredDocument.html#Egami_Formats_Extended_Layers_LayeredDocument_Merged">Merged</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Dispose()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_Layers_LayeredDocument_Flatten_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Flatten*"></a>
+
+  <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Flatten_Egami_Formats_Extended_Layers_LayeredFlattenOptions_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Flatten(Egami.Formats.Extended.Layers.LayeredFlattenOptions)">
+  Flatten(LayeredFlattenOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L97"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Composites the layers, with each layer's <a class="xref" href="Egami.Formats.Extended.Layers.LayeredLayer.html#Egami_Formats_Extended_Layers_LayeredLayer_Info">Info</a> as it is now. A PSD flattens as
+<a class="xref" href="Egami.Formats.Psd.PsdDocument.html#Egami_Formats_Psd_PsdDocument_Flatten_Egami_Formats_Psd_PsdFlattenOptions_">Flatten(PsdFlattenOptions?)</a> does. Other formats composite on their stored values by the W3C compositing model, onto
+a transparent canvas, and give <a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a>, or <a class="xref" href="Egami.Pixels.Rgba16.html">Rgba16</a> when a layer has 16 bits a
+channel.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Raster Flatten(LayeredFlattenOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.Extended.Layers.LayeredFlattenOptions.html">LayeredFlattenOptions</a></dt>
+    <dd><p>The options, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster.html">Raster</a></dt>
+    <dd><p>The flattened image at the canvas's size, with the document's metadata and the flattening's warnings. The caller must dispose it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_Layers_LayeredDocument_Flatten_Egami_Formats_Extended_Layers_LayeredFlattenOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
+foreach (LayeredLayer layer in document.Layers)
+{
+    Console.WriteLine($"{layer.Info.Name}: {layer.Info.BlendModeName}, opacity {layer.Info.Opacity}, at {layer.X}, {layer.Y}");
+}
+
+// Hide the top layer and flatten the rest.
+LayeredLayer top = document.Layers[^1];
+top.Info = top.Info with { IsVisible = false };
+using Raster flat = document.Flatten();
+flat.Save("without-top.png");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The document is of a PSD color mode Egami does not flatten.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The canvases the flattening needs break <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTotalBytes">MaxTotalBytes</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.objectdisposedexception">ObjectDisposedException</a></dt>
+    <dd><p>The document has been disposed.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L27" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

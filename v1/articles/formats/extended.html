@@ -88,7 +88,7 @@
 <h1 id="extended-formats">Extended formats</h1>
 
 <p>Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster,
-XBM, XPM, WBMP, Farbfeld, Sixel, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF) and DjVu documents and writes DNG, and has DICOM as a
+XBM, XPM, WBMP, Farbfeld, Sixel, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF), DjVu documents and OpenRaster images and writes DNG, and has DICOM as a
 preview. They are plugins on core Egami's public format API, the one <a href="custom.html">your own format</a> uses,
 so they load, probe, stream and save as the core formats do, inside the same safety limits. The package depends on core
 Egami only and ships with every Egami release.</p>
@@ -211,6 +211,12 @@ Console.WriteLine($&quot;{info.Format.Name} {info.Width}×{info.Height} {info.La
 <td><a href="djvu.html">DjVu</a></td>
 <td><code>DjVuFormat</code></td>
 <td>DjVu v3 single-page, bundled and indirect documents: masks coded by JB2 (refinement, shared dictionaries) or MMR, IW44, palette, JPEG and JPEG 2000 colour layers, thumbnails, every page or one layer through <code>DjVuReaderOptions</code>; hidden text through <code>DjVuFormat.ReadText</code> and annotation metadata</td>
+<td>—</td>
+</tr>
+<tr>
+<td><a href="openraster.html">OpenRaster</a></td>
+<td><code>OpenRasterFormat</code></td>
+<td><code>.ora</code>: the stored picture, else the flattened layers; the layers through <code>LayeredImage</code></td>
 <td>—</td>
 </tr>
 <tr>

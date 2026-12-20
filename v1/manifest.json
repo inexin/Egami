@@ -9807,6 +9807,146 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredDocument.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredDocument.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredDocument",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredDocument.yml\" sourcestartlinenumber=\"1\">A layered file's layers with their pixels, from <xref href=\"Egami.Formats.Extended.Layers.LayeredImage.ReadLayers(System.String%2cEgami.Formats.ReaderOptions%2cEgami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredFlattenOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredFlattenOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredFlattenOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredFlattenOptions.yml\" sourcestartlinenumber=\"1\">Options for <xref href=\"Egami.Formats.Extended.Layers.LayeredDocument.Flatten(Egami.Formats.Extended.Layers.LayeredFlattenOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredImage.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredImage.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredImage",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredImage.yml\" sourcestartlinenumber=\"1\">Reads the layers of layered image files: OpenRaster (.ora), PSD and PSB.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredLayer.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredLayer.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredLayer",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredLayer.yml\" sourcestartlinenumber=\"1\">One layer or group of a <xref href=\"Egami.Formats.Extended.Layers.LayeredDocument\" data-throw-if-not-resolved=\"false\"></xref>. The document owns its pixels and mask.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredLayerInfo.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredLayerInfo.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredLayerInfo",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredLayerInfo.yml\" sourcestartlinenumber=\"1\">A layer's settings: what flattening uses besides its pixels and mask.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredLayerKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredLayerKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredLayerKind",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredLayerKind.yml\" sourcestartlinenumber=\"1\">What a layer of a <xref href=\"Egami.Formats.Extended.Layers.LayeredDocument\" data-throw-if-not-resolved=\"false\"></xref> is.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredMask.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredMask.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredMask",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredMask.yml\" sourcestartlinenumber=\"1\">A layer's mask: its value hides (0) to shows (the maximum) each pixel of the layer.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.OpenRaster.OpenRasterFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.OpenRaster.OpenRasterFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.OpenRaster.OpenRasterFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.OpenRaster.OpenRasterFormat.yml\" sourcestartlinenumber=\"1\">OpenRaster (.ora), the layered format MyPaint, Krita and GIMP write, read only. Load returns the picture the app stored\n(<code>mergedimage.png</code>), or the flattened layers when there is none; <xref href=\"Egami.Formats.Extended.Layers.LayeredImage\" data-throw-if-not-resolved=\"false\"></xref> reads the layers.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.OpenRaster.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.OpenRaster.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.OpenRaster",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.Pcx.PcxDetails.yml",
       "output": {
         ".html": {
@@ -24850,6 +24990,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/openexr.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/openraster.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/openraster.html"
         }
       },
       "version": ""

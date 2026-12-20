@@ -92,7 +92,7 @@ map), TIFF, Radiance .hdr, OpenEXR, JPEG XL, AVIF, and Windows icons and cursors
 2000, JPEG XR, Windows animated cursors (ANI), Photoshop's PSD and PSB, layers included, and EPS files by their previews or Photoshop's own image. HEIC phone photos load and save through the
 separate, opt-in Egami.Heic package; core Egami detects and probes them. SVG and metafiles (WMF, EMF, CGM) load through the separate
 <a href="../guides/svg.html">Egami.Svg</a> and <a href="../guides/metafiles.html">Egami.Metafiles</a> packages, and PCX, SGI, Sun raster, XBM, XPM, WBMP
-Farbfeld, Sixel, JPEG-LS, DDS and KTX textures, DPX and Cineon film frames, FITS, DjVu, camera RAW (DNG and the camera makers' formats, with DNG written) and, as a preview, DICOM images and datasets through
+Farbfeld, Sixel, JPEG-LS, DDS and KTX textures, DPX and Cineon film frames, FITS, DjVu, OpenRaster, camera RAW (DNG and the camera makers' formats, with DNG written) and, as a preview, DICOM images and datasets through
 <a href="extended.html">Egami.Formats.Extended</a>. The Package column says which package holds each format. Every reader checks sizes against the
 safety limits before it allocates, and every reader has been fuzzed.</p>
 <p>Each format has its own page with its options and what it keeps from the file; the table below links them. VP8 and AV1 video frames decode
@@ -331,6 +331,13 @@ through <a href="vp8.html"><code>Vp8StreamDecoder</code></a> and <a href="av1.ht
 <td>DEC terminal graphics, 7 or 8-bit, several strings as frames</td>
 <td>Up to 256 colors, run-length coded</td>
 <td><code>Rgba8</code></td>
+<td>Egami.Formats.Extended</td>
+</tr>
+<tr>
+<td><a href="openraster.html">OpenRaster</a></td>
+<td>The stored picture or the flattened layers</td>
+<td>No</td>
+<td>As the stored PNG, else <code>Rgba8</code> or <code>Rgba16</code></td>
 <td>Egami.Formats.Extended</td>
 </tr>
 <tr>

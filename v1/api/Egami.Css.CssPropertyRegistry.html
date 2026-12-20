@@ -261,7 +261,7 @@ if (style.TryGetValue("opacity", out IReadOnlyList&lt;CssComponentValue&gt;? opa
 
   <h3 id="Egami_Css_CssPropertyRegistry_CreateDefault" data-uid="Egami.Css.CssPropertyRegistry.CreateDefault">
   CreateDefault()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssPropertyRegistry.cs/#L111"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssPropertyRegistry.cs/#L112"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a registry with the CSS properties SVG and HTML documents share, each with its value grammar, so an invalid
@@ -271,13 +271,14 @@ shorthands, <code>line-height</code>, <code>letter-spacing</code>, <code>word-sp
 <code>writing-mode</code>, <code>text-orientation</code>, <code>visibility</code>, <code>display</code> and <code>opacity</code>. Boxes: the
 <code>margin-</code>, <code>padding-<em></em></code> and <code>border-</code> longhands with the <code>margin</code>, <code>padding</code>, <code>border</code>,
 <code>border-width</code>, <code>border-style</code>, <code>border-color</code>, <code>border-top</code> (and the other sides) and
-<code>border-radius</code> shorthands; <code>width</code>, <code>height</code>, their <code>min-</code> and <code>max-</code> forms and
-<code>box-sizing</code>. Backgrounds: the <code>background-<em></em></code> longhands, one comma-separated item per layer, and the
+<code>border-radius</code> shorthands; the <code>corner-<em>-shape</em></code> longhands with the <code>corner</code>, <code>corner-shape</code>, side
+and corner shorthands of CSS Borders 4; <code>width</code>, <code>height</code>, their <code>min-</code> and <code>max-</code> forms and
+<code>box-sizing</code>. Backgrounds: the <code>background-</code> longhands, one comma-separated item per layer, and the
 <code>background</code> shorthand. Lists: <code>list-style-type</code>, <code>list-style-position</code>, <code>list-style-image</code> and
 <code>list-style</code>. Tables: <code>border-collapse</code>, <code>border-spacing</code>, <code>caption-side</code>, <code>empty-cells</code>,
 <code>table-layout</code> and <code>vertical-align</code>. Flow: <code>float</code>, <code>clear</code>, <code>overflow-x</code>, <code>overflow-y</code>
 and <code>overflow</code>. Fragmentation: <code>break-before</code>, <code>break-after</code>, <code>break-inside</code>, <code>orphans</code>,
-<code>widows</code>, <code>box-decoration-break</code>, <code>page</code> and the legacy <code>page-break-</code> shorthands. Pages (for
+<code>widows</code>, <code>box-decoration-break</code>, <code>page</code> and the legacy <code>page-break-*</code> shorthands. Pages (for
 <a class="xref" href="Egami.Css.CssCascade.html#Egami_Css_CssCascade_CascadePage_Egami_Css_CssPage_">CascadePage(CssPage)</a>): <code>size</code>, <code>page-orientation</code>, <code>marks</code> and <code>bleed</code>. Generated
 content: <code>content</code>, <code>counter-reset</code>, <code>counter-increment</code> and <code>counter-set</code>. The <code>all</code>
 shorthand is always understood.</p>

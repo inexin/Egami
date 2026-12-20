@@ -364,7 +364,7 @@ cycle detection. A property whose substitution fails is invalid at computed-valu
 
   <h3 id="Egami_Css_CssComputedStyle_GetFontSize_Egami_Css_CssLengthContext_" data-uid="Egami.Css.CssComputedStyle.GetFontSize(Egami.Css.CssLengthContext)">
   GetFontSize(CssLengthContext)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssComputedStyle.Getters.cs/#L236"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssComputedStyle.Getters.cs/#L253"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the computed <code>font-size</code> in CSS pixels: the absolute-size keywords from <code>medium</code> (16px) with the CSS
@@ -408,7 +408,7 @@ computes. On the root element <code>rem</code> is the initial size, 16px.</p>
 
   <h3 id="Egami_Css_CssComputedStyle_GetFontWeight" data-uid="Egami.Css.CssComputedStyle.GetFontWeight">
   GetFontWeight()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssComputedStyle.Getters.cs/#L211"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssComputedStyle.Getters.cs/#L228"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the computed <code>font-weight</code>, from 1 to 1000: <code>normal</code> is 400 and <code>bold</code> 700, and <code>bolder</code> and
@@ -601,11 +601,67 @@ property itself <code>currentcolor</code> takes the parent's color, as CSS Color
 
 
 
+  <a id="Egami_Css_CssComputedStyle_TryGetCornerShape_" data-uid="Egami.Css.CssComputedStyle.TryGetCornerShape*"></a>
+
+  <h3 id="Egami_Css_CssComputedStyle_TryGetCornerShape_System_String_System_Double__" data-uid="Egami.Css.CssComputedStyle.TryGetCornerShape(System.String,System.Double@)">
+  TryGetCornerShape(string, out double)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssComputedStyle.Getters.cs/#L208"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a property's value as a corner shape, such as <code>corner-top-left-shape</code>: the superellipse parameter K of CSS
+Borders 4. The keywords are <code>round</code> 1, <code>squircle</code> 2, <code>square</code> positive infinity, <code>bevel</code> 0,
+<code>scoop</code> -1 and <code>notch</code> negative infinity; <code>superellipse()</code> gives its argument, computing a <code>calc()</code>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool TryGetCornerShape(string name, out double k)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>name</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The property name.</p>
+</dd>
+    <dt><code>k</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
+    <dd><p>The superellipse parameter.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>True when the value is one corner shape.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Css_CssComputedStyle_TryGetCornerShape_System_String_System_Double___examples">Examples</h4>
+  <pre><code class="lang-csharp">// CSS Borders 4: "corner" sets shape and radius together; "corner-shape" only the shapes.
+CssCascade cascade = new([(CssStyleSheet.Parse("""
+    #card { corner: squircle 24px; corner-bottom-shape: scoop bevel }
+    """), CssOrigin.Author)]);
+CssComputedStyle card = cascade.Compute(cascade.Cascade(element), null);
+
+// The superellipse parameter K: 1 is round, 2 squircle, 0 bevel, -1 scoop.
+card.TryGetCornerShape("corner-top-left-shape", out double topLeft);           // 2
+card.TryGetCornerShape("corner-bottom-left-shape", out double bottomLeft);     // -1
+card.TryResolveLength("border-top-left-radius", new CssLengthContext(), out double radius);   // 24</code></pre>
+
+
+
+
+
+
   <a id="Egami_Css_CssComputedStyle_TryGetFontFamilies_" data-uid="Egami.Css.CssComputedStyle.TryGetFontFamilies*"></a>
 
   <h3 id="Egami_Css_CssComputedStyle_TryGetFontFamilies_Egami_Css_CssFontFamilyList__" data-uid="Egami.Css.CssComputedStyle.TryGetFontFamilies(Egami.Css.CssFontFamilyList@)">
   TryGetFontFamilies(out CssFontFamilyList?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssComputedStyle.Getters.cs/#L200"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Css/CssComputedStyle.Getters.cs/#L217"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the <code>font-family</code> list.</p>

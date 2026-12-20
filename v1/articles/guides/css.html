@@ -357,6 +357,7 @@ style.TryGetColor(&quot;text-decoration-color&quot;, out CssColor decoration);  
 invalid value is dropped and an earlier valid one wins:</p>
 <ul>
 <li>Boxes: <code>margin</code>, <code>padding</code>, <code>border</code> and their sides, <code>border-width</code>, <code>border-style</code>, <code>border-color</code>, <code>border-radius</code>,
+the <a href="#corner-shapes">corner shapes</a>,
 <code>width</code>, <code>height</code> with their <code>min-</code> and <code>max-</code> forms, and <code>box-sizing</code>.</li>
 <li>Backgrounds: the <code>background-*</code> longhands, which hold one comma-separated item per layer, and the <code>background</code> shorthand.</li>
 <li>Lists: <code>list-style</code> and its longhands. Tables: <code>border-collapse</code>, <code>border-spacing</code>, <code>caption-side</code>, <code>empty-cells</code>,
@@ -394,6 +395,53 @@ string? color = style.GetValueText(&quot;background-color&quot;);        // &quo
 string? breakBefore = style.GetValueText(&quot;break-before&quot;);      // &quot;page&quot;: the legacy alias mapped
 string? width = style.GetValueText(&quot;width&quot;);                   // &quot;50%&quot;: &quot;wide&quot; is not a width
 string? listType = style.GetValueText(&quot;list-style-type&quot;);      // &quot;square&quot;: inherited
+</code></pre><h2 id="corner-shapes">Corner shapes</h2>
+<p>The default registry has the <code>corner-shape</code> properties of CSS Borders 4: the <code>corner-top-left-shape</code> longhands of the four
+corners, initially <code>round</code> and not inherited, and these shorthands:</p>
+<table>
+<thead>
+<tr>
+<th>Shorthand</th>
+<th>Sets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>corner-shape</code></td>
+<td>the four shapes, one to four values from the top-left, clockwise</td>
+</tr>
+<tr>
+<td><code>corner-top-shape</code>, <code>-right-</code>, <code>-bottom-</code>, <code>-left-</code></td>
+<td>the two shapes of a side, left before right and top before bottom</td>
+</tr>
+<tr>
+<td><code>corner-top-left</code> and the other corners</td>
+<td>a corner's shape and <code>border-*-radius</code>, in either order</td>
+</tr>
+<tr>
+<td><code>corner-top</code>, <code>-right</code>, <code>-bottom</code>, <code>-left</code></td>
+<td>a side's shapes and radii</td>
+</tr>
+<tr>
+<td><code>corner</code></td>
+<td>all shapes and radii</td>
+</tr>
+</tbody>
+</table>
+<p>A shape or radius left out of a <code>corner</code> shorthand is reset to <code>round</code> or <code>0</code>. <code>TryGetCornerShape</code> gives a shape's
+superellipse parameter: <code>round</code> 1, <code>squircle</code> 2, <code>square</code> positive infinity, <code>bevel</code> 0, <code>scoop</code> -1, <code>notch</code> negative
+infinity, or the argument of <code>superellipse()</code>. Values keep the text the style sheet wrote. The flow-relative forms, such as
+<code>corner-start-start-shape</code>, are not registered.</p>
+<pre><code class="lang-csharp">// CSS Borders 4: &quot;corner&quot; sets shape and radius together; &quot;corner-shape&quot; only the shapes.
+CssCascade cascade = new([(CssStyleSheet.Parse(&quot;&quot;&quot;
+    #card { corner: squircle 24px; corner-bottom-shape: scoop bevel }
+    &quot;&quot;&quot;), CssOrigin.Author)]);
+CssComputedStyle card = cascade.Compute(cascade.Cascade(element), null);
+
+// The superellipse parameter K: 1 is round, 2 squircle, 0 bevel, -1 scoop.
+card.TryGetCornerShape(&quot;corner-top-left-shape&quot;, out double topLeft);           // 2
+card.TryGetCornerShape(&quot;corner-bottom-left-shape&quot;, out double bottomLeft);     // -1
+card.TryResolveLength(&quot;border-top-left-radius&quot;, new CssLengthContext(), out double radius);   // 24
 </code></pre><h2 id="pages">Pages</h2>
 <p><code>@page</code> rules style the pages of paged media (CSS Paged Media 3). A <code>CssPageRule</code> has <code>CssPageSelector</code>s, each a page type
 name and <code>CssPagePseudoClasses</code> (<code>:first</code>, <code>:left</code>, <code>:right</code>, <code>:blank</code>) with its specificity, the declarations for the page
