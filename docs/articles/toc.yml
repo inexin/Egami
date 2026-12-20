@@ -86,6 +86,8 @@
       href: formats/jpegls.md
     - name: KTX and KTX 2
       href: formats/ktx.md
+    - name: Krita
+      href: formats/krita.md
     - name: Netpbm
       href: formats/pnm.md
     - name: OpenEXR

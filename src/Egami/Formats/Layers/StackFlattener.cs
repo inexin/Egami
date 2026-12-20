@@ -14,7 +14,9 @@ namespace Egami.Formats.Layers;
 /// <param name="IsPassThrough">For a group: its contents draw straight onto the backdrop instead of being flattened first.</param>
 /// <param name="ModeName">The app's name of the mode, for the warning when Egami has none like it.</param>
 /// <param name="Compositing">How the app composites it, when that is more than <paramref name="BlendMode"/> on stored values.</param>
-internal readonly record struct StackLayer(string Name, float Opacity, BlendMode? BlendMode, bool IsVisible, bool IsClipped = false, bool IsPassThrough = false, string ModeName = "", LayerCompositing? Compositing = null);
+/// <param name="Formula">The app's own separable mode, blended when <paramref name="BlendMode"/> is <see langword="null"/>.</param>
+/// <param name="ClipsToBackdrop">A clipped layer that is clipped to all that is under it in its group (Krita's inherit alpha), not to the layer below.</param>
+internal readonly record struct StackLayer(string Name, float Opacity, BlendMode? BlendMode, bool IsVisible, bool IsClipped = false, bool IsPassThrough = false, string ModeName = "", LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null, bool ClipsToBackdrop = false);
 
 /// <summary>A layer's mask: coverage from <paramref name="Pixels"/> placed at <paramref name="Bounds"/>, and <paramref name="Outside"/> (0 to 1) elsewhere.</summary>
 internal sealed record StackMask(Raster Pixels, Rect Bounds, float Outside);
@@ -54,7 +56,7 @@ internal sealed class StackFlattener : LayerFlattener
     public void Add(in StackLayer layer, Raster? pixels, int x, int y, StackMask? mask = null)
     {
         GroupFrame frame = (GroupFrame)_frames[^1];
-        bool clipped = layer.IsClipped && frame.Pending is not null;
+        bool clipped = layer.IsClipped && !layer.ClipsToBackdrop && frame.Pending is not null;
         LayerPending? basis = clipped ? (LayerPending)frame.Pending! : null;
         if (!clipped)
         {
@@ -88,7 +90,7 @@ internal sealed class StackFlattener : LayerFlattener
     public void BeginGroup(in StackLayer group, StackMask? mask = null)
     {
         GroupFrame parent = (GroupFrame)_frames[^1];
-        bool clipped = group.IsClipped && parent.Pending is not null;
+        bool clipped = group.IsClipped && !group.ClipsToBackdrop && parent.Pending is not null;
         if (!clipped)
         {
             Flush(parent);
@@ -156,7 +158,7 @@ internal sealed class StackFlattener : LayerFlattener
         }
 
         float[] clip = CutGroup(frame, 1);
-        if (group.IsClipped && parent.Pending is { Hidden: false } basis)
+        if (group.IsClipped && !group.ClipsToBackdrop && parent.Pending is { Hidden: false } basis)
         {
             BlendDown(frame.Canvas, Unbounded(group) ? Canvas : basis.Area, Blend(group), basis.Buffer!, basis.Clip);
             Release(frame.Canvas);
@@ -177,7 +179,22 @@ internal sealed class StackFlattener : LayerFlattener
         }
 
         group.Drawn = true;
-        BlendDown(pending.Buffer!, Unbounded(layer) ? Canvas : pending.Area, Blend(layer), frame.Canvas);
+        Rect area = Unbounded(layer) ? Canvas : pending.Area;
+        if (!layer.ClipsToBackdrop)
+        {
+            BlendDown(pending.Buffer!, area, Blend(layer), frame.Canvas);
+            return;
+        }
+
+        // What is under the layer is its clipping base, so it draws only where something is, and as much as it is there.
+        float[] coverage = Allocate((long)_width * _height);
+        for (int i = 0; i < _width * _height; i++)
+        {
+            coverage[i] = frame.Canvas[(4 * i) + 3];
+        }
+
+        BlendDown(pending.Buffer!, area, Blend(layer), frame.Canvas, coverage);
+        Release(coverage);
     }
 
     private protected override void GroupMaskRow(Frame group, int y, Span<float> shape)
@@ -200,7 +217,7 @@ internal sealed class StackFlattener : LayerFlattener
         : base.Message(id, names);
 
     private static LayerBlend Blend(in StackLayer layer) =>
-        new(layer.BlendMode is null ? $"{layer.Name} ({layer.ModeName})" : layer.Name, layer.BlendMode, layer.Opacity, IsPassThrough: layer.IsPassThrough, Compositing: layer.Compositing);
+        new(layer.BlendMode is null ? $"{layer.Name} ({layer.ModeName})" : layer.Name, layer.BlendMode, layer.Opacity, IsPassThrough: layer.IsPassThrough, Compositing: layer.Compositing, Formula: layer.BlendMode is null ? layer.Formula : null);
 
     /// <summary>Renders the layer's part of the canvas into <paramref name="buffer"/>, premultiplied, and its coverage into <paramref name="clip"/>.</summary>
     private Rect Render(Raster pixels, int left, int top, StackMask? mask, float[] buffer, float[]? clip)

@@ -1,7 +1,7 @@
 # Extended formats
 
 Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster,
-XBM, XPM, WBMP, Farbfeld, Sixel, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF), DjVu documents, OpenRaster and GIMP XCF images and writes DNG, and has DICOM as a
+XBM, XPM, WBMP, Farbfeld, Sixel, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF), DjVu documents, OpenRaster and GIMP XCF images and Krita files and writes DNG, and has DICOM as a
 preview. They are plugins on core Egami's public format API, the one [your own format](custom.md) uses,
 so they load, probe, stream and save as the core formats do, inside the same safety limits. The package depends on core
 Egami only and ships with every Egami release.
@@ -38,6 +38,7 @@ Each format also has its own method and its own `FormatInfo`, for an app that wa
 | [DjVu](djvu.md) | `DjVuFormat` | DjVu v3 single-page, bundled and indirect documents: masks coded by JB2 (refinement, shared dictionaries) or MMR, IW44, palette, JPEG and JPEG 2000 colour layers, thumbnails, every page or one layer through `DjVuReaderOptions`; hidden text through `DjVuFormat.ReadText` and annotation metadata | — |
 | [OpenRaster](openraster.md) | `OpenRasterFormat` | `.ora`: the stored picture, else the flattened layers; the layers through `LayeredImage` | — |
 | [XCF](xcf.md) | `XcfFormat` | GIMP's `.xcf`, `.xcf.gz` and `.xcf.xz`, versions 0 to 26: the flattened layers; the layers through `LayeredImage` | — |
+| [Krita](krita.md) | `KritaFormat` | `.kra`, `.krz`: the stored picture, else the flattened layers; the layers through `LayeredImage` | — |
 | [Camera RAW](raw.md) | `RawFormat` | DNG, developed on load or as its previews or mosaic, through `RawReaderOptions`; detected ahead of TIFF | — |
 | [DICOM](dicom.md) (preview) | `DicomFormat` | The dataset of PS3.10 files and bare datasets in every native transfer syntax and deflated, sequences, character sets, and compressed pixel data as fragments, through `DicomFile`; and every frame's pixels through the display pipeline (native, RLE, JPEG, JPEG-LS, JPEG 2000, HTJ2K, JPEG XL), when registered with `WithDicom()`, which `WithExtendedFormats()` leaves out | — |
 

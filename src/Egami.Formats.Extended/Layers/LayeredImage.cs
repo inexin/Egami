@@ -1,10 +1,11 @@
+using Egami.Formats.Extended.Krita;
 using Egami.Formats.Extended.OpenRaster;
 using Egami.Formats.Extended.Xcf;
 using Egami.Formats.Psd;
 
 namespace Egami.Formats.Extended.Layers;
 
-/// <summary>Reads the layers of layered image files: OpenRaster (.ora), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</summary>
+/// <summary>Reads the layers of layered image files: OpenRaster (.ora), Krita (.kra, .krz), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="layered-read"/>
 /// </example>
@@ -60,9 +61,14 @@ public static class LayeredImage
             return OraReader.ReadLayers(data, length, read, used);
         }
 
+        if (KritaFormat.Matches(header))
+        {
+            return KritaReader.ReadLayers(data, length, read, used);
+        }
+
         return XcfFormat.Matches(header)
             ? XcfReader.ReadLayers(input, XcfSource.Open(data, length, used), read)
-            : throw new UnsupportedFormatException("The data is not a PSD, PSB, OpenRaster or XCF file.");
+            : throw new UnsupportedFormatException("The data is not a PSD, PSB, OpenRaster, Krita or XCF file.");
     }
 
     private static LayeredDocument ReadPsd(byte[] data, int length, ReaderOptions options, EgamiContext context)

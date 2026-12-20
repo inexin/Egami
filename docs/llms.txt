@@ -62,6 +62,7 @@ settings, safety limits and registered formats a call uses.
 - [JPEG XL](https://inexin.github.io/Egami/v1/articles/formats/jxl.html): Egami reads and writes JPEG XL (ISO/IEC 18181), written from the specification with no native code.
 - [JPEG-LS](https://inexin.github.io/Egami/v1/articles/formats/jpegls.html): JPEG-LS (ITU-T T.87, ISO/IEC 14495-1) codes 2 to 16-bit samples losslessly, or near-losslessly with every sample within a set error, by predicting each sample from its neighbours and coding the error …
 - [KTX and KTX 2](https://inexin.github.io/Egami/v1/articles/formats/ktx.html): KTX (Khronos Texture) is the texture container of OpenGL, Vulkan and glTF.
+- [Krita](https://inexin.github.io/Egami/v1/articles/formats/krita.html): `KritaFormat` in Egami.Formats.Extended reads Krita's `.kra` and `.krz` files and does not write them.
 - [Netpbm](https://inexin.github.io/Egami/v1/articles/formats/pnm.html): Egami reads and writes the Netpbm formats.
 - [OpenEXR](https://inexin.github.io/Egami/v1/articles/formats/openexr.html): `ExrFormat` reads scanline and tiled files, single and multi-part (`ExrPartKind`), with every compression of OpenEXR 3 (`ExrCompression`.
 - [OpenRaster](https://inexin.github.io/Egami/v1/articles/formats/openraster.html): `OpenRasterFormat` in Egami.Formats.Extended reads OpenRaster (`.ora`), the layered format MyPaint, Krita and GIMP write.

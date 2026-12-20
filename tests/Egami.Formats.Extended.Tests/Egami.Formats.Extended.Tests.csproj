@@ -23,6 +23,7 @@
     <None Include="../images/ktx/*" LinkBase="images/ktx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/fuzz/xcf-seeds/*" LinkBase="images/xcf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/fuzz/dicom-seeds/*" LinkBase="images/dicom" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/fuzz/krita-seeds/*" LinkBase="images/krita" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/ktx/*" LinkBase="reference/ktx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/djvu/**/*" LinkBase="images/djvu" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/djvu/*" LinkBase="reference/djvu" CopyToOutputDirectory="PreserveNewest" />

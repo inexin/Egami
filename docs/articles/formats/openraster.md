@@ -15,7 +15,7 @@ the file's `xres` and `yres`. Probe reads the file and its headers and decodes n
 ## Layers
 
 `LayeredImage.ReadLayers` reads every layer with its pixels, at the layer's own size and place. It reads OpenRaster, PSD, PSB
-and [XCF](xcf.md) files and needs no registration. `Layers` runs bottom to top, a group after its contents, which name it in `ParentIndex`.
+[XCF](xcf.md) and [Krita](krita.md) files and needs no registration. `Layers` runs bottom to top, a group after its contents, which name it in `ParentIndex`.
 Each layer's `Info`, a `LayeredLayerInfo`, has its name, opacity, blend mode (Egami's and the app's own name), visibility,
 clipping, pass-through and `LayeredLayerKind`: layer, group, filter, fill, vector or text. A PSD layer can have a
 `LayeredMask`. Set a changed copy of `Info` and `Flatten` draws the document that way. `LayeredFlattenOptions` turns a PSD's

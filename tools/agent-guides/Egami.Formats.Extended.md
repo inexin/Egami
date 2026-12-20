@@ -12,10 +12,10 @@ format infos and options), with `Egami` and `Egami.Formats`.
 ## Entry points
 
 - `WithExtendedFormats()`: every format in a context; `WithPcx()`, `WithSgi()`, `WithSunRaster()`, `WithXbm()`, `WithXpm()`,
-  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()`, `WithOpenRaster()`, `WithXcf()` and `WithRaw()` one at a time.
-- Layered files (`Egami.Formats.Extended.Layers`): `LayeredImage.ReadLayers` reads OpenRaster, XCF, PSD and PSB as a
+  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()`, `WithOpenRaster()`, `WithXcf()`, `WithKrita()` and `WithRaw()` one at a time.
+- Layered files (`Egami.Formats.Extended.Layers`): `LayeredImage.ReadLayers` reads OpenRaster, XCF, Krita (`.kra`, `.krz`), PSD and PSB as a
   `LayeredDocument` (`Layers` bottom to top, `ParentIndex`, `Info` to change with `with`, `Flatten`, `Merged`).
-  `Raster.Load` of an `.ora` gives the stored picture, else the flattened layers.
+  `Raster.Load` of an `.ora` or `.kra` gives the stored picture, else the flattened layers.
 - XCF (`XcfFormat`, `.xcf`, `.xcf.gz`, `.xcf.xz`, read only): Load flattens the layers with GIMP's modes and keeps the depth
   (`Rgba8`, `GrayAlpha8`, `Rgba16`, `GrayAlpha16` or `RgbaF32`); GIMP 3 filters are listed in `LayeredLayer.Filters`, not
   applied, and the Warnings say so.

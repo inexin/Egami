@@ -1,23 +1,25 @@
+using System.Buffers;
 using System.IO.Compression;
 
-namespace Egami.Formats.Extended.OpenRaster;
+namespace Egami.Formats.Extended.Shared;
 
 /// <summary>
-/// An OpenRaster file's ZIP entries, read by name into memory and never written to disk, each size checked against the
+/// A layered file's ZIP entries (OpenRaster, Krita), read by name into memory and never written to disk, each size checked against the
 /// context's limits before its bytes are allocated.
 /// </summary>
-internal sealed class OraPackage : IDisposable
+internal sealed class ZipPackage : IDisposable
 {
     private const int MaxEntries = 20_000;
     private readonly ZipArchive _archive;
     private readonly EgamiContext _context;
+    private readonly string _format;
 
-    private OraPackage(ZipArchive archive, EgamiContext context)
+    private ZipPackage(ZipArchive archive, EgamiContext context, string format)
     {
-        (_archive, _context) = (archive, context);
+        (_archive, _context, _format) = (archive, context, format);
     }
 
-    public static OraPackage Open(byte[] data, int length, EgamiContext context)
+    public static ZipPackage Open(byte[] data, int length, EgamiContext context, string format)
     {
         ZipArchive? archive = null;
         try
@@ -25,13 +27,13 @@ internal sealed class OraPackage : IDisposable
             archive = new ZipArchive(new MemoryStream(data, 0, length, writable: false), ZipArchiveMode.Read);
             if (archive.Entries.Count > MaxEntries)
             {
-                throw new CorruptDataException("OpenRaster", -1, $"the file has more than {MaxEntries} ZIP entries.");
+                throw new CorruptDataException(format, -1, $"the file has more than {MaxEntries} ZIP entries.");
             }
         }
         catch (InvalidDataException e)
         {
             archive?.Dispose();
-            throw new CorruptDataException("OpenRaster", -1, $"the file is not a readable ZIP archive. {e.Message}");
+            throw new CorruptDataException(format, -1, $"the file is not a readable ZIP archive. {e.Message}");
         }
         catch
         {
@@ -39,8 +41,11 @@ internal sealed class OraPackage : IDisposable
             throw;
         }
 
-        return new OraPackage(archive, context);
+        return new ZipPackage(archive, context, format);
     }
+
+    /// <summary>Gets the names of the entries.</summary>
+    public IEnumerable<string> Names => _archive.Entries.Select(e => e.FullName);
 
     /// <summary>Returns whether the file has the entry.</summary>
     public bool Has(string name) => _archive.GetEntry(name) is not null;
@@ -50,47 +55,73 @@ internal sealed class OraPackage : IDisposable
     {
         try
         {
-            return _archive.GetEntry(name)?.Open() is Stream stream ? new EntryStream(stream, name) : null;
+            return _archive.GetEntry(name)?.Open() is Stream stream ? new EntryStream(stream, name, _format) : null;
         }
         catch (InvalidDataException e)
         {
-            throw Damaged(name, e);
+            throw Damaged(_format, name, e);
         }
     }
 
     /// <summary>Returns an entry's bytes, at most <paramref name="max"/> of them, or <see langword="null"/> when there is none.</summary>
-    public byte[]? Read(string name, long max)
+    public byte[]? Read(string name, long max) =>
+        _archive.GetEntry(name) is ZipArchiveEntry entry ? Read(entry, max, pooled: false) : null;
+
+    /// <summary>
+    /// <see cref="Read(string, long)"/> into an array from <see cref="ArrayPool{T}.Shared"/>, which the caller returns; the
+    /// entry's bytes are the first <paramref name="length"/> of it.
+    /// </summary>
+    public byte[]? Rent(string name, long max, out int length)
     {
+        length = 0;
         if (_archive.GetEntry(name) is not ZipArchiveEntry entry)
         {
             return null;
         }
 
+        byte[] data = Read(entry, max, pooled: true);
+        length = (int)entry.Length;
+        return data;
+    }
+
+    private byte[] Read(ZipArchiveEntry entry, long max, bool pooled)
+    {
+        string name = entry.FullName;
         long allowed = Math.Min(Math.Min(max, _context.Limits.MaxTotalBytes), Array.MaxLength);
         if (entry.Length > allowed)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), allowed, entry.Length);
         }
 
+        int length = (int)entry.Length;
+        byte[] data = pooled ? ArrayPool<byte>.Shared.Rent(length) : new byte[length];
+        bool read = false;
         try
         {
             using Stream stream = entry.Open();
-            byte[] data = new byte[(int)entry.Length];
-            stream.ReadExactly(data);
-            return stream.ReadByte() < 0 ? data : throw new CorruptDataException("OpenRaster", -1, $"{name} is longer than its ZIP entry says.");
+            stream.ReadExactly(data, 0, length);
+            read = stream.ReadByte() < 0;
+            return read ? data : throw new CorruptDataException(_format, -1, $"{name} is longer than its ZIP entry says.");
         }
         catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
         {
-            throw Damaged(name, e);
+            throw Damaged(_format, name, e);
+        }
+        finally
+        {
+            if (!read && pooled)
+            {
+                ArrayPool<byte>.Shared.Return(data);
+            }
         }
     }
 
     public void Dispose() => _archive.Dispose();
 
-    private static CorruptDataException Damaged(string name, Exception e) => new("OpenRaster", -1, $"{name} cannot be decompressed. {e.Message}");
+    private static CorruptDataException Damaged(string format, string name, Exception e) => new(format, -1, $"{name} cannot be decompressed. {e.Message}");
 
     /// <summary>An entry's stream, whose damage surfaces only as it is read: reported as <see cref="CorruptDataException"/>.</summary>
-    private sealed class EntryStream(Stream inner, string name) : Stream
+    private sealed class EntryStream(Stream inner, string name, string format) : Stream
     {
         public override bool CanRead => true;
 
@@ -112,7 +143,7 @@ internal sealed class OraPackage : IDisposable
             }
             catch (InvalidDataException e)
             {
-                throw Damaged(name, e);
+                throw Damaged(format, name, e);
             }
         }
 

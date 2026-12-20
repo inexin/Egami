@@ -1,4 +1,5 @@
 using Egami.Formats.Extended.Layers;
+using Egami.Formats.Extended.Shared;
 using Egami.Formats.Layers;
 using Egami.Formats.Png;
 using Egami.Metadata;
@@ -18,7 +19,7 @@ internal sealed class OraReader : IFormatReader
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         byte[] data = InputData.ReadToEnd(input, Array.MaxLength, out int length);
-        using OraPackage package = OraPackage.Open(data, length, input.Context);
+        using ZipPackage package = ZipPackage.Open(data, length, input.Context, "OpenRaster");
         using (Stream? merged = package.Open(Merged))
         {
             if (merged is not null)
@@ -68,7 +69,7 @@ internal sealed class OraReader : IFormatReader
     public Raster Read(EgamiInput input, ReaderOptions options)
     {
         byte[] data = InputData.ReadToEnd(input, Array.MaxLength, out int length);
-        using OraPackage package = OraPackage.Open(data, length, input.Context);
+        using ZipPackage package = ZipPackage.Open(data, length, input.Context, "OpenRaster");
         WarningList warnings = new();
         using (Stream? merged = package.Open(Merged))
         {
@@ -127,7 +128,7 @@ internal sealed class OraReader : IFormatReader
     /// Gives the stored picture the document's format name, and its resolution when the PNG has none. A stack.xml that cannot
     /// be read leaves a lenient load with the picture as it is.
     /// </summary>
-    private static Raster Named(Raster raster, OraPackage package, EgamiContext context, ReaderOptions options)
+    private static Raster Named(Raster raster, ZipPackage package, EgamiContext context, ReaderOptions options)
     {
         raster.Metadata.FormatName = OpenRasterFormat.Info.Name;
         if (raster.Metadata.Resolution is null)
@@ -148,7 +149,7 @@ internal sealed class OraReader : IFormatReader
     /// <summary>Reads the file's layers with their pixels, for <see cref="LayeredImage"/>.</summary>
     public static LayeredDocument ReadLayers(byte[] data, int length, ReaderOptions options, EgamiContext context)
     {
-        using OraPackage package = OraPackage.Open(data, length, context);
+        using ZipPackage package = ZipPackage.Open(data, length, context, "OpenRaster");
         OraStack stack = Stack(package, context);
         WarningList warnings = new();
         Warn(stack, warnings);
@@ -237,7 +238,7 @@ internal sealed class OraReader : IFormatReader
         }
     }
 
-    private static OraStack Stack(OraPackage package, EgamiContext context) =>
+    private static OraStack Stack(ZipPackage package, EgamiContext context) =>
         OraStack.Parse(package.Read("stack.xml", MaxStackBytes) ?? throw new CorruptDataException("OpenRaster", -1, $"the file has no stack.xml."), context);
 
     private static void Warn(OraStack stack, WarningList warnings)
@@ -262,7 +263,7 @@ internal sealed class OraReader : IFormatReader
         options.Recovery == RecoveryMode.Lenient && e is CorruptDataException or UnsupportedFormatException or InvalidDataException;
 
     /// <summary>Returns 16 when a shown layer's PNG has 16 bits a channel, else 8.</summary>
-    private static int Depth(OraPackage package, List<OraElement> elements)
+    private static int Depth(ZipPackage package, List<OraElement> elements)
     {
         // The PNG signature and IHDR, up to its bit depth.
         Span<byte> header = stackalloc byte[25];
@@ -301,7 +302,7 @@ internal sealed class OraReader : IFormatReader
     }
 
     /// <summary>Returns what a layer's PNG takes decoded, from its header; 0 when it cannot be read, which decoding reports.</summary>
-    private static long DecodedBytes(OraPackage package, OraElement element, EgamiContext context, ReaderOptions options)
+    private static long DecodedBytes(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options)
     {
         try
         {
@@ -315,7 +316,7 @@ internal sealed class OraReader : IFormatReader
     }
 
     /// <summary>Decodes a layer's PNG; returns <see langword="null"/>, with a warning, for a layer without pixels Egami reads.</summary>
-    private static Raster? Pixels(OraPackage package, OraElement element, EgamiContext context, ReaderOptions options, WarningList warnings)
+    private static Raster? Pixels(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options, WarningList warnings)
     {
         if (element.Kind != LayeredLayerKind.Layer)
         {

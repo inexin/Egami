@@ -1,7 +1,7 @@
 namespace Egami.Formats.Extended.Layers;
 
 /// <summary>
-/// A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters. Egami reads and keeps
+/// A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps
 /// them; flattening does not apply them and warns.
 /// </summary>
 /// <param name="Operation">The app's name of the filter, such as <c>gegl:gaussian-blur</c>.</param>
