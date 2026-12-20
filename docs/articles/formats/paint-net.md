@@ -12,8 +12,8 @@ XML header alone.
 
 ## Layers
 
-`LayeredImage.ReadLayers` reads every layer with its pixels, name, opacity, visibility and blend mode; see
-[OpenRaster](openraster.md#layers) for the `LayeredDocument` they share. Every layer has the canvas's size; `.pdn` has no
+`LayeredImage.ReadLayers` reads every layer with its pixels, name, opacity, visibility and blend mode; see the
+[layered files guide](../guides/layered-files.md) for the `LayeredDocument` they share. Every layer has the canvas's size; `.pdn` has no
 groups or masks. `BlendModeName` is Paint.NET's name (`Additive`, `ColorBurn`, `Xor`), and `BlendMode` is Egami's mode of the
 same formula, or `null` for `Reflect`, `Glow`, `Negation` and `Xor`, which flattening draws anyway. Changing such a layer's
 `BlendMode` or `BlendModeName` draws it with Egami's mode instead. A mode Egami does not know draws as Normal, with a warning.

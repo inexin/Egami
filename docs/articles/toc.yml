@@ -212,6 +212,8 @@
   items:
     - name: Developing camera RAW
       href: guides/camera-raw.md
+    - name: Layered files
+      href: guides/layered-files.md
     - name: Textures
       href: guides/textures.md
 - name: Egami.SystemDrawing

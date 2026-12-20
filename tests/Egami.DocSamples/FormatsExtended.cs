@@ -84,6 +84,74 @@ public class FormatsExtended
     }
 
     [Fact]
+    public void LayeredRecipes()
+    {
+        using SampleFiles files = new();
+        WriteOpenRaster("drawing.ora");
+        EgamiContext context = EgamiContext.Default.WithExtendedFormats();
+
+        #region layers-count
+        // The number of layers and groups, from the headers: no pixel is decoded.
+        RasterInfo info = Raster.Probe("drawing.ora", context);
+        Console.WriteLine($"{info.Format.Name}: {info.LayerCount} layers");
+        #endregion
+
+        #region layers-hide
+        using (LayeredDocument document = LayeredImage.ReadLayers("drawing.ora"))
+        {
+            foreach (LayeredLayer layer in document.Layers.Where(l => l.Info.Name == "corner"))
+            {
+                layer.Info = layer.Info with { IsVisible = false };
+            }
+
+            using Raster flat = document.Flatten();
+            flat.Save("hidden.png");
+        }
+        #endregion
+
+        #region layers-opacity
+        using (LayeredDocument document = LayeredImage.ReadLayers("drawing.ora"))
+        {
+            LayeredLayer top = document.Layers[^1];
+            top.Info = top.Info with { Opacity = 0.25f, BlendMode = BlendMode.Screen };
+            using Raster flat = document.Flatten();
+            flat.Save("screened.png");
+        }
+        #endregion
+
+        #region layers-each
+        using (LayeredDocument document = LayeredImage.ReadLayers("drawing.ora"))
+        {
+            // Each layer at its own size, and the picture the app stored, when the file has one.
+            foreach (LayeredLayer layer in document.Layers)
+            {
+                layer.Pixels?.Save($"layer-{layer.Index}.png");
+            }
+
+            document.Merged?.Save("as-saved.png");
+        }
+        #endregion
+
+        #region layers-filters
+        // GIMP 3 keeps filters on layers: the GEGL operation and its settings, in the order GIMP applies them.
+        using (LayeredDocument document = LayeredImage.ReadLayers("drawing.xcf"))
+        {
+            foreach (LayeredLayer layer in document.Layers)
+            {
+                foreach (LayeredFilter filter in layer.Filters)
+                {
+                    string settings = string.Join(", ", filter.Settings.Select(s => $"{s.Key}={s.Value}"));
+                    Console.WriteLine($"{layer.Info.Name}: {filter.Operation} ({settings})");
+                }
+            }
+        }
+        #endregion
+
+        Assert.Equal(2, info.LayerCount);
+        Assert.True(File.Exists("screened.png"));
+    }
+
+    [Fact]
     public void Xcf()
     {
         using SampleFiles files = new();

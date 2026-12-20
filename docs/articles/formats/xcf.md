@@ -23,8 +23,8 @@ the image's header and decodes no pixels; a compressed file is decompressed whol
 
 ## Layers
 
-`LayeredImage.ReadLayers` reads every layer and group with its pixels, mask, place and settings; see
-[OpenRaster](openraster.md#layers) for the `LayeredDocument` they share. A layer's pixels are of the image's own kind (`Rgb8`,
+`LayeredImage.ReadLayers` reads every layer and group with its pixels, mask, place and settings; see the
+[layered files guide](../guides/layered-files.md) for the `LayeredDocument` they share. A layer's pixels are of the image's own kind (`Rgb8`,
 `Gray16`, `RgbF32` and so on; indexed layers as `Rgb8` or `Rgba8`). `BlendModeName` is GIMP's name, such as `grain-merge`,
 and `BlendMode` is Egami's mode of the same formula, or `null`. `Filters` holds GIMP 3's non-destructive filters in the order
 GIMP applies them: the GEGL operation and its settings.
@@ -37,7 +37,9 @@ layer, intersection), opacity, masks, groups and pass-through. The lowest layer 
 Normal. Changing a layer's `BlendMode` or `BlendModeName` draws it with Egami's mode on the stored values instead.
 
 The files are written from the published formulas, so a flattening can differ from GIMP's by rounding, and by more where the
-documents do not fix a formula. Color conversions assume sRGB primaries and the sRGB curve: a different ICC profile is kept and
+documents do not fix a formula. Against GIMP 3.2's exports of test files, modes and spaces match within 1 in 255, except
+Dissolve (another random pattern), LCh hue over gray layer pixels, and a few pixels far out of gamut in Multiply blended in
+CIELAB. Color conversions assume sRGB primaries and the sRGB curve: a different ICC profile is kept and
 not applied.
 
 ## Filters

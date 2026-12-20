@@ -21,6 +21,10 @@ changes that break code come only in a new major version.
   `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
   sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
 - Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
+- Egami: `RasterInfo.LayerCount`, the number of layers and groups a probe of an XCF, OpenRaster, Krita or Paint.NET file
+  finds.
+- Egami.Cli: `egami layers` takes XCF, OpenRaster, Krita and Paint.NET files as well as PSD and PSB; `layers.json` gains
+  `format`, and `egami info` shows the number of layers.
 
 ## Egami.Formats.Extended 1.8.0 (unreleased)
 
