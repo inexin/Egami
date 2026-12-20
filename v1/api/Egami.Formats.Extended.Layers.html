@@ -102,7 +102,9 @@ Classes
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.Layers.LayeredFilter.html">LayeredFilter</a></dt>
       <dd><p>A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps
-them; flattening does not apply them and warns.</p>
+them, and flattening applies these: Gaussian blur, levels, curves,
+hue-saturation, brightness-contrast, invert, desaturate and drop shadow (Krita has no brightness-contrast or drop shadow
+filter). It warns about any other, and leaves it out.</p>
 </dd>
     </dl>
     <dl class="jumplist">

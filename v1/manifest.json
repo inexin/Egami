@@ -9929,7 +9929,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Layers.LayeredFilter",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredFilter.yml\" sourcestartlinenumber=\"1\">A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps\nthem; flattening does not apply them and warns.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredFilter.yml\" sourcestartlinenumber=\"1\">A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps\nthem, and flattening applies these: Gaussian blur, levels, curves,\nhue-saturation, brightness-contrast, invert, desaturate and drop shadow (Krita has no brightness-contrast or drop shadow\nfilter). It warns about any other, and leaves it out.</p>\n"
     },
     {
       "type": "ManagedReference",

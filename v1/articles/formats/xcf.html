@@ -142,8 +142,8 @@ foreach (LayeredLayer layer in document.Layers)
 <p><code>LayeredImage.ReadLayers</code> reads every layer and group with its pixels, mask, place and settings; see
 <a href="openraster.html#layers">OpenRaster</a> for the <code>LayeredDocument</code> they share. A layer's pixels are of the image's own kind (<code>Rgb8</code>,
 <code>Gray16</code>, <code>RgbF32</code> and so on; indexed layers as <code>Rgb8</code> or <code>Rgba8</code>). <code>BlendModeName</code> is GIMP's name, such as <code>grain-merge</code>,
-and <code>BlendMode</code> is Egami's mode of the same formula, or <code>null</code>. <code>Filters</code> holds GIMP 3's non-destructive filters: the GEGL
-operation and its settings.</p>
+and <code>BlendMode</code> is Egami's mode of the same formula, or <code>null</code>. <code>Filters</code> holds GIMP 3's non-destructive filters in the order
+GIMP applies them: the GEGL operation and its settings.</p>
 <h2 id="flattening">Flattening</h2>
 <p>Layers composite as GIMP's documents describe: every layer mode (the legacy ones of GIMP 2.8 too), each layer's blend space,
 composite space (linear light, the stored encoding, perceptual or CIELAB) and composite mode (union, clip to backdrop, clip to
@@ -152,10 +152,66 @@ Normal. Changing a layer's <code>BlendMode</code> or <code>BlendModeName</code> 
 <p>The files are written from the published formulas, so a flattening can differ from GIMP's by rounding, and by more where the
 documents do not fix a formula. Color conversions assume sRGB primaries and the sRGB curve: a different ICC profile is kept and
 not applied.</p>
+<h2 id="filters">Filters</h2>
+<p>A flattening applies these filters of layers and groups, with their opacity and the selection they were added with, in the
+space GIMP works in for each:</p>
+<table>
+<thead>
+<tr>
+<th>Filter</th>
+<th>Operation</th>
+<th>Works on</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gaussian blur</td>
+<td><code>gegl:gaussian-blur</code></td>
+<td>linear light</td>
+</tr>
+<tr>
+<td>Drop shadow</td>
+<td><code>gegl:dropshadow</code> (grown as a circle)</td>
+<td>linear light</td>
+</tr>
+<tr>
+<td>Levels</td>
+<td><code>gimp:levels</code></td>
+<td>linear light or sRGB values, as its setting says</td>
+</tr>
+<tr>
+<td>Curves</td>
+<td><code>gimp:curves</code></td>
+<td>linear light or sRGB values, as its setting says</td>
+</tr>
+<tr>
+<td>Hue-saturation</td>
+<td><code>gimp:hue-saturation</code></td>
+<td>sRGB values</td>
+</tr>
+<tr>
+<td>Brightness-contrast</td>
+<td><code>gimp:brightness-contrast</code></td>
+<td>linear light</td>
+</tr>
+<tr>
+<td>Invert</td>
+<td><code>gegl:invert-linear</code>, <code>gegl:invert-gamma</code></td>
+<td>the space the name says</td>
+</tr>
+<tr>
+<td>Desaturate</td>
+<td><code>gimp:desaturate</code></td>
+<td>as its mode says</td>
+</tr>
+</tbody>
+</table>
+<p>Color filters match GIMP 3.2's export within 1 in 255. A blur or a drop shadow differs more at edges, by 45 dB PSNR or
+better in the test files. Any other filter, and a filter given a blend mode, is left out and named in a warning.</p>
 <h2 id="what-is-left-out">What is left out</h2>
 <p>Loads are lenient unless <code>RecoveryMode.Strict</code> is set, and say what they left out in the Warnings:</p>
 <ul>
-<li>Filters are read and kept, not applied.</li>
+<li>Filters other than those <a href="#filters">above</a> are not applied.</li>
 <li>Vector and link layers are not drawn.</li>
 <li>A floating selection is not drawn: anchor it in GIMP to keep it.</li>
 <li>Channels other than layer masks, paths, guides and selections are not read.</li>

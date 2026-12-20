@@ -113,7 +113,56 @@ foreach (LayeredLayer layer in document.Layers)
 API): paint layers and groups with their names, opacity, visibility, place, blend mode, pass-through, inherit alpha
 (<code>IsClipped</code>) and transparency masks. An animated layer gives its first frame. The image's ICC profile is kept in
 <code>Metadata</code> and not applied.</p>
-<p>Filter layers and filter masks are kept in <code>LayeredLayer.Filters</code>, each a <code>LayeredFilter</code> with its settings, and not applied: a warning names each.</p>
+<p>Filter layers and filter masks are kept in <code>LayeredLayer.Filters</code>, each a <code>LayeredFilter</code> with its settings.</p>
+<h2 id="filters">Filters</h2>
+<p>A flattening of the layers applies these filter masks and filter layers, on the stored values of the layer's color space,
+with their selections:</p>
+<table>
+<thead>
+<tr>
+<th>Filter</th>
+<th><code>filtername</code></th>
+<th>Settings applied</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Gaussian blur</td>
+<td><code>gaussian blur</code></td>
+<td>both radii</td>
+</tr>
+<tr>
+<td>Levels</td>
+<td><code>levels</code></td>
+<td>lightness, or each channel</td>
+</tr>
+<tr>
+<td>Curves</td>
+<td><code>perchannel</code></td>
+<td>red, green, blue, alpha and all colors</td>
+</tr>
+<tr>
+<td>Hue-saturation</td>
+<td><code>hsvadjustment</code></td>
+<td>HSV and HSL, and colorize</td>
+</tr>
+<tr>
+<td>Invert</td>
+<td><code>invert</code></td>
+<td></td>
+</tr>
+<tr>
+<td>Desaturate</td>
+<td><code>desaturate</code></td>
+<td>all six types</td>
+</tr>
+</tbody>
+</table>
+<p>Krita 5.3 has no brightness-contrast filter, and its drop shadow is a layer style, which is not applied. Levels, curves and
+hue-saturation of gray images are not applied. A filter layer must use the <code>copy</code> or <code>normal</code> mode.</p>
+<p>The results match Krita 5.3's export within 2 in 255, except levels on lightness in 8-bit images, where Krita's conversion
+differs: by up to 32 in 255 on saturated colors with moderate settings, and far more where a setting is extreme. Any other
+filter is left out and named in a warning. A load that has the stored picture does not flatten, and needs none of this.</p>
 <h2 id="blend-modes">Blend modes</h2>
 <p>A <code>compositeop</code> whose formula Egami's <code>BlendMode</code> has draws with it: <code>normal</code>, <code>multiply</code>, <code>screen</code>, <code>overlay</code>, <code>darken</code>,
 <code>lighten</code>, <code>dodge</code>, <code>burn</code>, <code>hard_light</code>, <code>soft_light_svg</code>, <code>diff</code>, <code>equivalence</code>, <code>exclusion</code>, <code>add</code>, <code>linear_dodge</code>,
@@ -126,7 +175,7 @@ are drawn too, for Krita files only. Any other draws as Normal; the warning name
 <p>Loads are lenient unless <code>RecoveryMode.Strict</code> is set, and say what they left out in the Warnings:</p>
 <ul>
 <li>Fill, vector, clone and file layers and transform masks are not drawn.</li>
-<li>Filter layers and filter masks are not applied.</li>
+<li>Filters other than those <a href="#filters">above</a> are not applied.</li>
 <li>Layers in CMYK, Lab, XYZ or YCbCr have no pixels.</li>
 <li>A layer or mask whose data is missing or damaged is not drawn.</li>
 </ul>

@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class LayeredFilter | Egami ">
       
-      <meta name="description" content="A filter an app keeps on a layer to apply when it draws it, such as GIMP 3&#39;s non-destructive filters or Krita&#39;s filter layers and masks. Egami reads and keeps them; flattening does not apply them and warns.">
+      <meta name="description" content="A filter an app keeps on a layer to apply when it draws it, such as GIMP 3&#39;s non-destructive filters or Krita&#39;s filter layers and masks. Egami reads and keeps them, and flattening applies these: Gaussian blur, levels, curves, hue-saturation, brightness-contrast, invert, desaturate and drop shadow (Krita has no brightness-contrast or drop shadow filter). It warns about any other, and leaves it out.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Layers_LayeredFilter" data-uid="Egami.Formats.Extended.Layers.LayeredFilter" class="text-break">
-Class LayeredFilter  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L12"><i class="bi bi-code-slash"></i></a>
+Class LayeredFilter  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -98,7 +98,9 @@ Class LayeredFilter  <a class="header-action link-secondary" title="View source"
   </div>
 
   <div class="markdown summary"><p>A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps
-them; flattening does not apply them and warns.</p>
+them, and flattening applies these: Gaussian blur, levels, curves,
+hue-saturation, brightness-contrast, invert, desaturate and drop shadow (Krita has no brightness-contrast or drop shadow
+filter). It warns about any other, and leaves it out.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -180,11 +182,13 @@ foreach (LayeredLayer layer in document.Layers)
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredFilter__ctor_System_String_System_String_" data-uid="Egami.Formats.Extended.Layers.LayeredFilter.#ctor(System.String,System.String)">
   LayeredFilter(string, string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps
-them; flattening does not apply them and warns.</p>
+them, and flattening applies these: Gaussian blur, levels, curves,
+hue-saturation, brightness-contrast, invert, desaturate and drop shadow (Krita has no brightness-contrast or drop shadow
+filter). It warns about any other, and leaves it out.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -240,7 +244,7 @@ foreach (LayeredLayer layer in document.Layers)
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredFilter_IsVisible" data-uid="Egami.Formats.Extended.Layers.LayeredFilter.IsVisible">
   IsVisible
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L18"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L22"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the filter is turned on.</p>
@@ -272,7 +276,7 @@ foreach (LayeredLayer layer in document.Layers)
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredFilter_Name" data-uid="Egami.Formats.Extended.Layers.LayeredFilter.Name">
   Name
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The name the filter is shown under.</p>
@@ -304,7 +308,7 @@ foreach (LayeredLayer layer in document.Layers)
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredFilter_Opacity" data-uid="Egami.Formats.Extended.Layers.LayeredFilter.Opacity">
   Opacity
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L21"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L25"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how much of the filtered picture shows, 0 to 1.</p>
@@ -336,7 +340,7 @@ foreach (LayeredLayer layer in document.Layers)
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredFilter_Operation" data-uid="Egami.Formats.Extended.Layers.LayeredFilter.Operation">
   Operation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L12"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L16"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The app's name of the filter, such as <code>gegl:gaussian-blur</code>.</p>
@@ -368,7 +372,7 @@ foreach (LayeredLayer layer in document.Layers)
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredFilter_OperationVersion" data-uid="Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion">
   OperationVersion
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L15"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L19"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the version of the operation the settings are for, or an empty string.</p>
@@ -400,7 +404,7 @@ foreach (LayeredLayer layer in document.Layers)
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredFilter_Settings" data-uid="Egami.Formats.Extended.Layers.LayeredFilter.Settings">
   Settings
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L27"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L31"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the filter's settings by the app's names. A value is an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.uint32">uint</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>,
@@ -433,7 +437,7 @@ foreach (LayeredLayer layer in document.Layers)
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L12" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredFilter.cs/#L16" class="edit-link">Edit this page</a>
         </div>
 
 
