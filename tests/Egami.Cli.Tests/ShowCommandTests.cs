@@ -137,13 +137,14 @@ public sealed class ShowCommandTests : IDisposable
     [InlineData("\x1b]11;rgb:0000/0000/ffff\x1b\\", 128, 0, 127)]
     public void BlendsSoftPixelsOntoTheBackground(string? background, int red, int green, int blue)
     {
-        using (Raster<Rgba8> picture = Raster.Create<Rgba8>(3, 2))
+        using (Raster<Rgba8> picture = Raster.Create<Rgba8>(4, 2))
         {
             for (int y = 0; y < 2; y++)
             {
                 picture.Row(y)[0] = new Rgba8(255, 0, 0, 128);
                 picture.Row(y)[1] = new Rgba8(255, 0, 0, 0);
                 picture.Row(y)[2] = Green;
+                picture.Row(y)[3] = new Rgba8(255, 0, 0, 1); // Too faint to differ from the background: not drawn.
             }
 
             picture.Save(_tool.PathOf("soft.png"));
@@ -159,6 +160,7 @@ public sealed class ShowCommandTests : IDisposable
         Assert.InRange(drawn.Row(0)[0].G, green, green + 2);
         Assert.InRange(drawn.Row(0)[0].B, Math.Max(0, blue - 2), blue + 2);
         Assert.Equal(0, drawn.Row(0)[1].A);
+        Assert.Equal(0, drawn.Row(0)[3].A);
         Assert.Contains(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"38;2;{red};{green};{blue}m▀"), blocks, StringComparison.Ordinal);
         Assert.Contains("\u001b[49m ", blocks, StringComparison.Ordinal);
     }

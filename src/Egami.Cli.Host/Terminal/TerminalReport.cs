@@ -49,8 +49,9 @@ internal sealed record TerminalReport(bool Sixel, int? CellWidth, int? CellHeigh
     }
 
     /// <summary>
-    /// Puts red, green, blue and alpha pixels over a background color of <c>0xRRGGBB</c>: a pixel with any alpha comes out
-    /// opaque, and a fully transparent one is left as it is, for the terminal's own background to show.
+    /// Puts red, green, blue and alpha pixels over a background color of <c>0xRRGGBB</c>: a see-through pixel comes out
+    /// opaque. A fully transparent one, and one so faint that it comes out as the background, is left transparent, for the
+    /// terminal's own background to show: Sixel rounds colors to percents, so a drawn one would show as a faint box.
     /// </summary>
     public static void Blend(Span<byte> rgba, int background)
     {
@@ -62,13 +63,16 @@ internal sealed record TerminalReport(bool Sixel, int? CellWidth, int? CellHeigh
                 continue;
             }
 
+            bool visible = false;
             for (int i = 0; i < 3; i++)
             {
                 int under = (background >> (16 - (i * 8))) & 255;
-                rgba[at + i] = (byte)(((rgba[at + i] * alpha) + (under * (255 - alpha)) + 127) / 255);
+                int over = ((rgba[at + i] * alpha) + (under * (255 - alpha)) + 127) / 255;
+                visible |= Math.Abs(over - under) > 2;
+                rgba[at + i] = (byte)over;
             }
 
-            rgba[at + 3] = 255;
+            rgba[at + 3] = visible ? (byte)255 : (byte)0;
         }
     }
 
