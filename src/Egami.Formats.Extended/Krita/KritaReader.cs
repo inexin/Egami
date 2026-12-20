@@ -291,7 +291,7 @@ internal sealed class KritaReader : IFormatReader
         private static LayeredLayerKind KindOf(KritaNode element) => element.Type switch
         {
             "grouplayer" => LayeredLayerKind.Group,
-            "adjustmentlayer" or "filterlayer" => LayeredLayerKind.Filter,
+            "adjustmentlayer" => LayeredLayerKind.Filter,
             "generatorlayer" => LayeredLayerKind.Fill,
             "shapelayer" => LayeredLayerKind.Vector,
             _ => LayeredLayerKind.Layer,
@@ -330,7 +330,7 @@ internal sealed class KritaReader : IFormatReader
         private List<LayeredFilter> Filters(KritaNode element)
         {
             List<LayeredFilter> filters = [];
-            if (element.Type is "adjustmentlayer" or "filterlayer")
+            if (element.Type == "adjustmentlayer")
             {
                 filters.Add(Filter(element));
             }

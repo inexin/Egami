@@ -202,8 +202,7 @@ internal sealed class KritaDocument
 
     private static KritaNode Node(XmlReader reader)
     {
-        // Krita 2 named the node type "layertype".
-        string type = reader.GetAttribute("nodetype") ?? reader.GetAttribute("layertype") ?? "paintlayer";
+        string type = reader.GetAttribute("nodetype") ?? "paintlayer";
         string flags = reader.GetAttribute("channelflags") ?? "";
         return new KritaNode
         {
