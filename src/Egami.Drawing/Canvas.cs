@@ -217,7 +217,16 @@ public abstract partial class Canvas : IDisposable
         CheckLive();
         CheckOp(op);
         Narrow(roundRect.Bounds, op);
-        OnClipRoundRect(roundRect, op, antialias);
+
+        // Backends override OnClipRoundRect and OnDrawRoundRect for round corners; shaped ones are paths to them.
+        if (roundRect.HasShapedCorners)
+        {
+            OnClipPath(Path.RoundRect(roundRect), op, antialias);
+        }
+        else
+        {
+            OnClipRoundRect(roundRect, op, antialias);
+        }
     }
 
     /// <summary>Clips later drawing to the area a path covers by its fill rule, or to outside it.</summary>
@@ -297,7 +306,16 @@ public abstract partial class Canvas : IDisposable
     public void FillRoundRect(RoundRect roundRect, Paint paint)
     {
         Check(paint);
-        if (!roundRect.IsEmpty)
+        if (roundRect.IsEmpty)
+        {
+            return;
+        }
+
+        if (roundRect.HasShapedCorners)
+        {
+            OnDrawPath(Path.RoundRect(roundRect), null, paint);
+        }
+        else
         {
             OnDrawRoundRect(roundRect, null, paint);
         }
@@ -316,7 +334,14 @@ public abstract partial class Canvas : IDisposable
             return;
         }
 
-        OnDrawRoundRect(roundRect, stroke, paint);
+        if (roundRect.HasShapedCorners)
+        {
+            OnDrawPath(Path.RoundRect(roundRect), stroke, paint);
+        }
+        else
+        {
+            OnDrawRoundRect(roundRect, stroke, paint);
+        }
     }
 
     /// <summary>Fills the ellipse that fills a rectangle.</summary>
@@ -691,7 +716,7 @@ public abstract partial class Canvas : IDisposable
     /// <param name="antialias">Whether the edges are antialiased.</param>
     protected virtual void OnClipRect(RectF rect, ClipOp op, bool antialias) => OnClipPath(Path.Rect(rect), op, antialias);
 
-    /// <summary>Clips by a round rectangle. By default it goes to <see cref="OnClipPath"/>.</summary>
+    /// <summary>Clips by a round rectangle with round corners; a shaped one goes to <see cref="OnClipPath"/>, as this does by default.</summary>
     /// <param name="roundRect">The round rectangle in local coordinates.</param>
     /// <param name="op">Whether to keep the inside or the outside.</param>
     /// <param name="antialias">Whether the edges are antialiased.</param>
@@ -728,7 +753,7 @@ public abstract partial class Canvas : IDisposable
     /// <param name="paint">The paint.</param>
     protected virtual void OnDrawRect(RectF rect, Stroke? stroke, Paint paint) => OnDrawPath(Path.Rect(rect), stroke, paint);
 
-    /// <summary>Fills or strokes a round rectangle. By default it goes to <see cref="OnDrawPath"/>.</summary>
+    /// <summary>Fills or strokes a round rectangle with round corners; a shaped one goes to <see cref="OnDrawPath"/>, as this does by default.</summary>
     /// <param name="roundRect">The round rectangle.</param>
     /// <param name="stroke">The pen, or <see langword="null"/> to fill.</param>
     /// <param name="paint">The paint.</param>

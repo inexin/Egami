@@ -18,6 +18,43 @@ public sealed partial class Path
     /// <returns>The path.</returns>
     public static Path RoundRect(RoundRect roundRect) => new PathBuilder().AddRoundRect(roundRect).ToPath();
 
+    /// <summary>
+    /// Creates CSS's "border contour path" of a round rectangle, inset by <paramref name="inset"/> on every side: the inner edge of a
+    /// border, or, when negative, the outline of a shadow's spread or an <c>overflow-clip-margin</c>. See
+    /// <see cref="RoundRectContour(RoundRect, float, float, float, float)"/>.
+    /// </summary>
+    /// <param name="roundRect">The round rectangle: the border's outer edge.</param>
+    /// <param name="inset">The distance inwards from every side; negative goes outwards.</param>
+    /// <returns>The path; empty when the insets leave no area.</returns>
+    /// <exception cref="ArgumentException"><paramref name="inset"/> is not finite.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Drawing.cs" region="cornerShapes"/>
+    /// </example>
+    public static Path RoundRectContour(RoundRect roundRect, float inset) => RoundRectContour(roundRect, inset, inset, inset, inset);
+
+    /// <summary>
+    /// Creates CSS's "border contour path" of a round rectangle at its own inset on each side (CSS Borders 4). Unlike
+    /// <see cref="Drawing.RoundRect.Inflate"/> it follows CSS: inner radii shrink by the border widths, a shaped corner's inner edge
+    /// keeps its distance from the outer curve, outsets sharpen small radii less than large ones, and inward corners are mitred at
+    /// the sides.
+    /// </summary>
+    /// <param name="roundRect">The round rectangle: the border's outer edge.</param>
+    /// <param name="top">The distance inwards from the top; negative goes outwards.</param>
+    /// <param name="right">The distance inwards from the right.</param>
+    /// <param name="bottom">The distance inwards from the bottom.</param>
+    /// <param name="left">The distance inwards from the left.</param>
+    /// <returns>The path; empty when the insets leave no area.</returns>
+    /// <exception cref="ArgumentException">An inset is not finite.</exception>
+    public static Path RoundRectContour(RoundRect roundRect, float top, float right, float bottom, float left)
+    {
+        if (!float.IsFinite(top) || !float.IsFinite(right) || !float.IsFinite(bottom) || !float.IsFinite(left))
+        {
+            throw new ArgumentException("The insets must be finite.");
+        }
+
+        return Geometry.CornerContour.Inset(roundRect, top, right, bottom, left);
+    }
+
     /// <summary>Creates the ellipse that fills a rectangle, clockwise.</summary>
     /// <param name="bounds">The rectangle.</param>
     /// <returns>The path.</returns>

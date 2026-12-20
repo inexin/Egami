@@ -33,6 +33,16 @@ changes that break code come only in a new major version.
 
 ## Egami.Drawing 1.8.0 (unreleased)
 
+### Corner shapes
+
+- `RoundRect` takes `CornerShapes`, CSS's `corner-shape`: each corner round, squircle, square, bevel, scoop, notch or
+  `CornerShape.Superellipse(k)`. `CornerShape.Lerp` interpolates as CSS does, and concave corners scale the radii so opposite
+  corners do not cross.
+- `Path.RoundRectContour` gives CSS's border contour path at any insets or outsets: inner border edges, shadow spread and
+  overflow clip edges.
+- Raster, PDF, SVG, EMF, ink and recorded output draw shaped corners as paths; `.egdr` files are unchanged in format. Round
+  corners draw as before.
+
 ### Variable-width strokes
 
 - `Stroke.Widths` takes a `WidthProfile`: widths at positions along each contour, as multiples of `Stroke.Width`, for tapered
