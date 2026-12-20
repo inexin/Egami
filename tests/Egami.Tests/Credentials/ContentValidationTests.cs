@@ -382,6 +382,40 @@ public sealed class ContentValidationTests
         Assert.Equal("Egami", json.RootElement.GetProperty("jsonGenerator").GetProperty("name").GetString());
     }
 
+    [Fact]
+    [Trait("Category", "Allocation")]
+    public void VerifyingAllocatesNothingThatGrowsWithTheFile()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+        static long Allocated(int image)
+        {
+            byte[] data = Chunk("IDAT", new byte[image]);
+            byte[] hash = SHA256.HashData((byte[])[.. Header, .. data]);
+            byte[] file = [.. PngWith(length => [Manifest(Label, [Created(), DataHash(Header.Length, length, hash)])])];
+
+            // The fixed image chunks of the sample give way to one of the size asked for.
+            using MemoryStream stream = new([.. file.AsSpan(0, file.Length - Image.Length), .. data]);
+            ContentCredentialsOptions options = Options();
+            long fewest = long.MaxValue;
+            for (int i = 0; i < 10; i++)
+            {
+                stream.Position = 0;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                C2paVerification result = Raster.VerifyContentCredentials(stream, options)!;
+                long used = GC.GetAllocatedBytesForCurrentThread() - before;
+                Assert.True(result.IsAssetValid);
+                fewest = Math.Min(fewest, used);
+            }
+
+            return fewest;
+        }
+
+        long small = Allocated(100);
+        long large = Allocated(16 * 1024 * 1024);
+        TestContext.Current.TestOutputHelper?.WriteLine($"100 B of image: {small:N0} bytes; 16 MiB: {large:N0} bytes");
+        Assert.True(large < small + 1_000, $"{large:N0} bytes for the large file, {small:N0} for the small one.");
+    }
+
     private static Dictionary<string, object> With(Dictionary<string, object> map, string key, object value)
     {
         map[key] = value;
