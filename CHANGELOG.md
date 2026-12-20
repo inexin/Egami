@@ -96,6 +96,9 @@ changes that break code come only in a new major version.
 - Egami.Cli: `egami credentials show` and `egami credentials verify` (`--trust`, `--trust-other`, `--tsa-trust`, `--online`,
   `--json` for crJSON), also MCP tools.
 - Egami.Cli: `egami metadata strip`, `set` and `copy` take `--remove-credentials`, which takes a file's Content Credentials out.
+- Egami: the fast blur (`BlurMethod.Fast`) is faster at large sigma on 8-bit pixel types, and with it the glow
+  effects and Egami.Drawing's mask blurs: from sigma 8 up (24 in linear light) it blurs a scaled-down copy. Results are within
+  one 8-bit level of 1.7.0's.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 
