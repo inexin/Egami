@@ -11,6 +11,8 @@ internal sealed record TiffTag(int Tag, int Type, double[] Values, byte[]? Raw =
 {
     public static TiffTag Short(int tag, params int[] v) => new(tag, 3, [.. v.Select(x => (double)x)]);
 
+    public static TiffTag SShort(int tag, params int[] v) => new(tag, 8, [.. v.Select(x => (double)x)]);
+
     public static TiffTag Long(int tag, params long[] v) => new(tag, 4, [.. v.Select(x => (double)x)]);
 
     public static TiffTag Rational(int tag, params double[] v) => new(tag, 5, v);
@@ -221,8 +223,8 @@ internal sealed class TiffBuilder
                 double v = tag.Values[i];
                 switch (tag.Type)
                 {
-                    case 3:
-                        Put16(s, (ushort)v);
+                    case 3 or 8:
+                        Put16(s, unchecked((ushort)(int)v));
                         break;
                     case 4:
                         Put32(s, (uint)v);

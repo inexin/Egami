@@ -185,6 +185,14 @@ internal static class MakerParser
         {
             RawInCameraLens.Panasonic(frame, ifd0, borders);
         }
+        else if (kind == RawKind.Arw && all.FirstOrDefault(i => i.Has(0x7037)) is RawIfd sony)
+        {
+            RawInCameraLens.Sony(frame, sony);
+        }
+        else if (kind == RawKind.Nef && all.FirstOrDefault(i => i.Has(0xC7D5)) is RawIfd nikon)
+        {
+            RawInCameraLens.Nikon(frame, nikon, note?.Ifd);
+        }
 
         return frame;
     }
