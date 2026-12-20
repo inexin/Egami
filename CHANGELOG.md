@@ -30,6 +30,9 @@ changes that break code come only in a new major version.
   picture the app stored (`mergedimage.png`), else the flattened layers.
 - `LayeredImage.ReadLayers` reads the layers of OpenRaster, PSD and PSB files as a `LayeredDocument`: each layer's pixels,
   place, mask, group and settings, `Flatten` with changed settings, and the stored picture as `Merged`.
+- Reads GIMP's XCF (`.xcf`, `.xcf.gz`, `.xcf.xz`), versions 0 to 26: `XcfFormat` and `WithXcf()`, part of
+  `WithExtendedFormats()`. Load flattens the layers with GIMP's layer modes, blend and composite spaces, masks and groups, at
+  the image's depth. `ReadLayers` reads XCF too; GIMP 3's filters are listed in `LayeredLayer.Filters` and not applied.
 
 ## Egami.Drawing 1.8.0 (unreleased)
 

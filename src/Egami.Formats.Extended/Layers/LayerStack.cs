@@ -19,13 +19,13 @@ internal static class LayerStack
 {
     public static bool Is16Bit(Raster pixels) => pixels.Layout.ChannelType == PixelChannelType.Unorm16;
 
-    public static Raster Flatten(int width, int height, int depth, List<LayerNode> nodes, EgamiContext context, WarningList warnings)
+    public static Raster Flatten(int width, int height, int depth, List<LayerNode> nodes, EgamiContext context, WarningList warnings, bool gray = false, bool linear = false)
     {
-        StackFlattener flattener = new(width, height, context, warnings);
+        StackFlattener flattener = new(width, height, context, warnings, linear, depth == 32);
         try
         {
             Add(flattener, nodes);
-            return flattener.Finish(depth);
+            return flattener.Finish(depth, gray);
         }
         finally
         {

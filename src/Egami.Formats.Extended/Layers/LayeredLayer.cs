@@ -1,3 +1,4 @@
+using Egami.Formats.Layers;
 using Egami.Operations;
 
 namespace Egami.Formats.Extended.Layers;
@@ -30,7 +31,11 @@ public enum LayeredLayerKind
 /// <summary>A layer's settings: what flattening uses besides its pixels and mask.</summary>
 /// <param name="Name">The layer's name.</param>
 /// <param name="Opacity">The opacity, 0 (transparent) to 1.</param>
-/// <param name="BlendMode">The blend mode in Egami's terms, or <see langword="null"/> when Egami has none like it; it then draws as Normal.</param>
+/// <param name="BlendMode">
+/// The blend mode in Egami's terms, or <see langword="null"/> when Egami has none like it; it then draws as Normal, except in
+/// a format whose own modes Egami draws (XCF) while <paramref name="BlendMode"/> and <paramref name="BlendModeName"/> are
+/// left as read.
+/// </param>
 /// <param name="BlendModeName">The blend mode as the file's app names it, such as <c>svg:multiply</c> or <c>mul </c>.</param>
 /// <param name="IsVisible">Whether the layer is shown.</param>
 /// <param name="Kind">What the layer is.</param>
@@ -116,6 +121,12 @@ public sealed class LayeredLayer
     /// <summary>Gets the layer's mask, or <see langword="null"/>.</summary>
     public LayeredMask? Mask { get; }
 
+    /// <summary>Gets the filters the file's app applies to the layer, first to last; flattening does not apply them.</summary>
+    public IReadOnlyList<LayeredFilter> Filters { get; internal init; } = [];
+
     /// <summary>Gets the settings as the file has them.</summary>
     internal LayeredLayerInfo Original { get; }
+
+    /// <summary>Gets how the file's app composites the layer, when that is more than its blend mode.</summary>
+    internal LayerCompositing? Compositing { get; init; }
 }

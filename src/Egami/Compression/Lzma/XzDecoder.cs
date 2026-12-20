@@ -48,6 +48,87 @@ internal static class XzDecoder
         }
     }
 
+    /// <summary>
+    /// Decodes the first bytes of the first xz block into <paramref name="output"/>, for recognizing what an xz file holds:
+    /// <paramref name="input"/> may be cut short. What cannot be decoded is left as it was.
+    /// </summary>
+    public static void Peek(ReadOnlySpan<byte> input, Span<byte> output)
+    {
+        if (input.Length <= HeaderSize || !input[..6].SequenceEqual(HeaderMagic) || input[HeaderSize] == 0)
+        {
+            return;
+        }
+
+        int data = HeaderSize + ((input[HeaderSize] + 1) * 4);
+        if (data < input.Length)
+        {
+            new Lzma2Decoder().Peek(input[data..], output);
+        }
+    }
+
+    /// <summary>Returns the bytes <see cref="Decode"/> writes for <paramref name="input"/>, as the streams' indexes say.</summary>
+    /// <exception cref="CorruptDataException">An index or footer breaks the format.</exception>
+    public static long DecodedLength(ReadOnlySpan<byte> input)
+    {
+        long total = 0;
+        int end = input.Length;
+        while (end > 0)
+        {
+            // Streams may be padded with groups of four zero bytes.
+            while (end >= 4 && BinaryPrimitives.ReadUInt32LittleEndian(input[(end - 4)..]) == 0)
+            {
+                end -= 4;
+            }
+
+            if (end < 2 * HeaderSize || input[end - 2] != (byte)'Y' || input[end - 1] != (byte)'Z')
+            {
+                throw Corrupt("The stream footer is missing.");
+            }
+
+            long indexSize = ((long)BinaryPrimitives.ReadUInt32LittleEndian(input[(end - 8)..]) + 1) * 4;
+            if (indexSize > end - (2 * HeaderSize))
+            {
+                throw Corrupt("The stream footer gives an index larger than the stream.");
+            }
+
+            int at = end - HeaderSize - (int)indexSize;
+            if (input[at] != 0)
+            {
+                throw Corrupt("The index does not start where the footer says.");
+            }
+
+            at++;
+            ulong count = ReadNumber(input, ref at);
+            long blocks = 0;
+            for (ulong i = 0; i < count; i++)
+            {
+                long unpadded = (long)ReadNumber(input, ref at);
+                long uncompressed = (long)ReadNumber(input, ref at);
+                if (unpadded <= 0 || unpadded > end || uncompressed < 0 || uncompressed > long.MaxValue - total)
+                {
+                    throw Corrupt("The index has a size out of range.");
+                }
+
+                blocks += (unpadded + 3) & ~3L;
+                total += uncompressed;
+                if (blocks > end)
+                {
+                    throw Corrupt("The index lists more than the stream holds.");
+                }
+            }
+
+            long start = end - HeaderSize - indexSize - blocks - HeaderSize;
+            if (start < 0)
+            {
+                throw Corrupt("The index lists more than the stream holds.");
+            }
+
+            end = (int)start;
+        }
+
+        return total;
+    }
+
     /// <summary>Gets the exception for corrupt data.</summary>
     internal static CorruptDataException Corrupt(string problem) => new("xz", -1, problem);
 

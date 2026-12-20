@@ -205,6 +205,12 @@ internal abstract class LayerFlattener
         Clear(buffer, area);
     }
 
+    /// <summary>Gets whether the canvases hold linear light, which <see cref="LayerCompositing"/> needs to know.</summary>
+    private protected virtual bool IsLinear => false;
+
+    /// <summary>Gets whether values reach past 0 and 1, so <see cref="LayerCompositing"/> does not stop them there.</summary>
+    private protected virtual bool IsFloating => false;
+
     /// <summary>
     /// Blends premultiplied <paramref name="source"/> within <paramref name="area"/> onto <paramref name="target"/> with the
     /// layer's mode and opacity. With a <paramref name="clip"/> (a clipping base's coverage) the target is taken relative to it,
@@ -218,7 +224,7 @@ internal abstract class LayerFlattener
             return;
         }
 
-        BlendMode mode = ModeOf(layer);
+        BlendMode mode = layer.Compositing is null ? ModeOf(layer) : BlendMode.SourceOver;
         float[] row = ArrayPool<float>.Shared.Rent(_stride * area.Width);
         try
         {
@@ -238,7 +244,14 @@ internal abstract class LayerFlattener
                     BlendIf(ranges, s, d);
                 }
 
-                BlendRow(mode, s, d, layer.Opacity, layer.FillOpacity, area.X, y);
+                if (layer.Compositing is LayerCompositing compositing)
+                {
+                    LayerComposite.BlendRow(compositing, s, d, layer.Opacity, IsLinear, !IsFloating, area.X, y);
+                }
+                else
+                {
+                    BlendRow(mode, s, d, layer.Opacity, layer.FillOpacity, area.X, y);
+                }
 
                 if (clip is not null)
                 {
@@ -444,5 +457,6 @@ internal abstract class LayerFlattener
     /// <param name="FillOpacity">Its fill opacity; 1 for formats without one.</param>
     /// <param name="IsPassThrough">Whether the mode is a group's pass through, which is Normal without a warning.</param>
     /// <param name="Ranges">Its blending ranges, or <see langword="null"/> when they hide nothing.</param>
-    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null);
+    /// <param name="Compositing">How it composites instead of <paramref name="Mode"/>, or <see langword="null"/>.</param>
+    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null, LayerCompositing? Compositing = null);
 }
