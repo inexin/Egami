@@ -121,7 +121,7 @@ internal abstract class LayerFlattener
     /// Ends a pass-through group: the backdrop before and after its contents, mixed by the group's
     /// <paramref name="opacity"/> and its mask (<see cref="GroupMaskRow"/>).
     /// </summary>
-    private protected void MixPassThrough(Frame group, Frame parent, float opacity)
+    private protected void MixPassThrough(Frame group, Frame parent, float opacity, BlendSpace? space = null)
     {
         float[] before = parent.Canvas;
         float[] after = group.Canvas;
@@ -130,6 +130,17 @@ internal abstract class LayerFlattener
             Span<float> shape = _row.AsSpan(0, _width);
             GroupMaskRow(group, y, shape);
             int row = _stride * y * _width;
+            if (space is BlendSpace mixed)
+            {
+                for (int x = 0; x < _width; x++)
+                {
+                    shape[x] *= opacity;
+                }
+
+                LayerComposite.MixRow(mixed, after.AsSpan(row, _stride * _width), before.AsSpan(row, _stride * _width), shape, IsLinear);
+                continue;
+            }
+
             for (int x = 0; x < _width; x++)
             {
                 float t = shape[x] * opacity;

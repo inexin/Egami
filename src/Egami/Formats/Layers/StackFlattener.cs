@@ -170,7 +170,7 @@ internal sealed class StackFlattener : LayerFlattener
         StackLayer group = frame.Layer;
         if (frame.PassThrough)
         {
-            MixPassThrough(frame, parent, group.Opacity);
+            MixPassThrough(frame, parent, group.Opacity, _stride == 4 ? group.Compositing?.CompositeIn : null);
             parent.Drawn |= frame.Drawn;
             return;
         }

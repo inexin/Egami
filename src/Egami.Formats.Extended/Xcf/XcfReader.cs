@@ -412,7 +412,8 @@ internal sealed class XcfReader : IFormatReader
 
         if (passThrough)
         {
-            return Plain(BlendMode.SourceOver, "pass-through");
+            // GIMP mixes a pass-through group's opacity and mask in its composite space, linear light by default.
+            return Plain(BlendMode.SourceOver, "pass-through", new LayerCompositing(LayerMode.Normal, CompositeMode.Union, BlendSpace.Stored, Space(layer.CompositeSpace, BlendSpace.Linear)));
         }
 
         if (layer.Mode >= Modes.Length)
@@ -451,12 +452,13 @@ internal sealed class XcfReader : IFormatReader
             return Plain(plain ? BlendMode.SourceOver : egami, name);
         }
 
-        return Plain(egami, name, new LayerCompositing(mode, composite, blend, compositeIn, legacy));
+        return Plain(egami, name, new LayerCompositing(mode, composite, blend, compositeIn, legacy) { Unclamped = !legacy });
 
         static BlendSpace Space(int value, BlendSpace fallback) => value switch
         {
             1 => BlendSpace.Linear,
-            2 => BlendSpace.Stored,
+            // 2 is the image's "non-linear" encoding, which GIMP also uses on a linear image; sRGB's here.
+            2 => BlendSpace.Perceptual,
             3 => BlendSpace.Lab,
             4 => BlendSpace.Perceptual,
             _ => fallback,
