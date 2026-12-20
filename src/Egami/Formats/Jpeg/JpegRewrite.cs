@@ -208,14 +208,15 @@ internal sealed class JpegRewrite : MetadataRewrite
             WriteComments(output, target.Text, warnings);
         }
 
-        if (!KeepOtherData)
-        {
-            DropOtherSegments(output, Has(MetadataBlocks.Iptc) ? target.IptcBytes : _iptc);
-        }
-
+        // Before the other segments, so the store is counted as credentials taken out and not as other data.
         if (RemoveContentCredentials)
         {
             RemoveStore(output);
+        }
+
+        if (!KeepOtherData)
+        {
+            DropOtherSegments(output, Has(MetadataBlocks.Iptc) ? target.IptcBytes : _iptc);
         }
 
         long before = 2 + _segments.Sum(s => (long)s.Length);
