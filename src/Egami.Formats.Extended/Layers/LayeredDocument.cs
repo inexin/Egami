@@ -89,6 +89,9 @@ public sealed class LayeredDocument : IDisposable
     /// <summary>Gets whether the layers store linear light.</summary>
     internal bool IsLinear { get; init; }
 
+    /// <summary>Gets whether a clipped layer is clipped to all under it in its group (Krita's inherit alpha).</summary>
+    internal bool ClipsToBackdrop { get; init; }
+
     /// <summary>
     /// Composites the layers, with each layer's <see cref="LayeredLayer.Info"/> as it is now. A PSD flattens as
     /// <see cref="PsdDocument.Flatten"/> does. Other formats composite on their stored values by the W3C compositing model, onto
@@ -182,7 +185,8 @@ public sealed class LayeredDocument : IDisposable
 
             StackMask? mask = layer.Mask is { IsDisabled: false } m ? new StackMask(m.Pixels, m.Bounds, m.DefaultValue / 255f) : null;
             StackLayer settings = new(info.Name, Math.Clamp(float.IsNaN(info.Opacity) ? 1 : info.Opacity, 0, 1), info.BlendMode, info.IsVisible, info.IsClipped, info.IsPassThrough, info.BlendModeName,
-                info.BlendMode == layer.Original.BlendMode && info.BlendModeName == layer.Original.BlendModeName ? layer.Compositing : null);
+                info.BlendMode == layer.Original.BlendMode && info.BlendModeName == layer.Original.BlendModeName ? layer.Compositing : null,
+                info.BlendModeName == layer.Original.BlendModeName ? layer.Formula : null, info.IsClipped && ClipsToBackdrop);
             LayerNode node = new(settings, inside, layer.Pixels is null ? null : () => layer.Pixels, false, layer.X, layer.Y, mask);
             if (layer.ParentIndex < 0)
             {

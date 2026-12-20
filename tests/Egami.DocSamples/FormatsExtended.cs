@@ -113,6 +113,51 @@ public class FormatsExtended
     }
 
     [Fact]
+    public void Krita()
+    {
+        using SampleFiles files = new();
+        WriteKrita("drawing.kra");
+
+        #region krita
+        // A Krita file loads as the picture Krita stored, else as its flattened layers.
+        EgamiContext context = EgamiContext.Default.WithKrita();
+        using Raster image = Raster.Load("drawing.kra", context);
+        image.Save("drawing.png");
+
+        // Its layers, with the filters Krita keeps on them.
+        using LayeredDocument document = LayeredImage.ReadLayers("drawing.kra");
+        foreach (LayeredLayer layer in document.Layers)
+        {
+            Console.WriteLine($"{layer.Info.Name}: {layer.Info.BlendModeName}, {layer.Filters.Count} filters");
+        }
+        #endregion
+
+        Assert.Single(document.Layers);
+    }
+
+    /// <summary>Writes a small Krita file with one layer and no stored picture: a red 64×64 tile.</summary>
+    private static void WriteKrita(string path)
+    {
+        using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        void Add(string name, byte[] data, CompressionLevel level = CompressionLevel.Fastest)
+        {
+            using Stream entry = zip.CreateEntry(name, level).Open();
+            entry.Write(data);
+        }
+
+        Add("mimetype", "application/x-krita"u8.ToArray(), CompressionLevel.NoCompression);
+        Add("maindoc.xml", """
+            <DOC><IMAGE name="drawing" width="64" height="64" colorspacename="RGBA"><layers>
+              <layer name="paint" nodetype="paintlayer" filename="layer2" compositeop="normal" opacity="255"/>
+            </layers></IMAGE></DOC>
+            """u8.ToArray());
+
+        // One uncompressed tile of blue, green, red and alpha bytes, after its 0 flag.
+        byte[] tile = [.. "VERSION 2\nTILEWIDTH 64\nTILEHEIGHT 64\nPIXELSIZE 4\nDATA 1\n0,0,LZF,16385\n"u8, 0, .. Enumerable.Range(0, 4096).SelectMany(_ => new byte[] { 0, 0, 255, 255 })];
+        Add("drawing/layers/layer2", tile);
+    }
+
+    [Fact]
     public void PaintNet()
     {
         using SampleFiles files = new();

@@ -5,6 +5,7 @@ using Egami.Formats.Extended.DjVu;
 using Egami.Formats.Extended.Dpx;
 using Egami.Formats.Extended.Fits;
 using Egami.Formats.Extended.JpegLs;
+using Egami.Formats.Extended.Krita;
 using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.Layers;
 using Egami.Formats.Extended.OpenRaster;
@@ -18,7 +19,7 @@ using Egami.Quantization;
 namespace Egami.Fuzz;
 
 /// <summary>
-/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf and paintnet): each loads its format every way, Probe,
+/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf, krita and paintnet): each loads its format every way, Probe,
 /// Load leniently and strictly, as Rgba8 from a stream that cannot seek and row by row through RasterDecoder, which must agree
 /// with Load; a file that loads is saved back in its format and must load again at its size. Only EgamiExceptions may escape.
 /// </summary>
@@ -39,9 +40,9 @@ internal static class ExtendedFuzzTarget
             {
                 RasterInfo info = Raster.Probe(data, format, context, options);
                 using Raster raster = Raster.Load(data, format, context, options);
-                // A damaged stored picture of an OpenRaster file leaves Load with the flattened layers, which its header cannot tell.
+                // A damaged stored picture of an OpenRaster or Krita file leaves Load with the flattened layers, which its header cannot tell.
                 if ((raster.Layout != info.Layout || raster.Width != info.Width || raster.Height != info.Height)
-                    && !raster.Metadata.Warnings.Any(w => w.Id == "OpenRaster.MergedImageSkipped"))
+                    && !raster.Metadata.Warnings.Any(w => w.Id is "OpenRaster.MergedImageSkipped" or "Krita.MergedImageSkipped"))
                 {
                     throw new InvalidOperationException($"{name}: Probe says {info.Width}×{info.Height} {info.Layout.ChannelOrder}, Load gives {raster.Width}×{raster.Height} {raster.Layout.ChannelOrder}.");
                 }
@@ -109,7 +110,7 @@ internal static class ExtendedFuzzTarget
                     }
                 }
 
-                if (format == OpenRasterFormat.Info)
+                if (format == OpenRasterFormat.Info || format == KritaFormat.Info)
                 {
                     using LayeredDocument document = LayeredImage.ReadLayers(new MemoryStream(data), options, context);
                     using Raster flat = document.Flatten();

@@ -33,7 +33,7 @@ public enum LayeredLayerKind
 /// <param name="Opacity">The opacity, 0 (transparent) to 1.</param>
 /// <param name="BlendMode">
 /// The blend mode in Egami's terms, or <see langword="null"/> when Egami has none like it; it then draws as Normal, except in
-/// a format whose own modes Egami draws (XCF, Paint.NET) while <paramref name="BlendMode"/> and <paramref name="BlendModeName"/> are
+/// a format whose own modes Egami draws (XCF, Krita, Paint.NET) while <paramref name="BlendMode"/> and <paramref name="BlendModeName"/> are
 /// left as read.
 /// </param>
 /// <param name="BlendModeName">The blend mode as the file's app names it, such as <c>svg:multiply</c> or <c>mul </c>.</param>
@@ -44,7 +44,10 @@ public enum LayeredLayerKind
 /// </example>
 public sealed record LayeredLayerInfo(string Name, float Opacity, BlendMode? BlendMode, string BlendModeName, bool IsVisible, LayeredLayerKind Kind)
 {
-    /// <summary>Gets whether the layer is clipped to the layer below it: it draws only where that one does.</summary>
+    /// <summary>
+    /// Gets whether the layer is clipped to the layer below it: it draws only where that one does. For Krita's inherit alpha it
+    /// is clipped to all the layers under it in its group.
+    /// </summary>
     public bool IsClipped { get; init; }
 
     /// <summary>Gets whether a group passes through: its layers draw straight onto what is under the group.</summary>
@@ -123,6 +126,9 @@ public sealed class LayeredLayer
 
     /// <summary>Gets the filters the file's app applies to the layer, first to last; flattening does not apply them.</summary>
     public IReadOnlyList<LayeredFilter> Filters { get; internal init; } = [];
+
+    /// <summary>Gets the app's own separable blend mode, when Egami draws one for the layer.</summary>
+    internal Func<float, float, float>? Formula { get; init; }
 
     /// <summary>Gets the settings as the file has them.</summary>
     internal LayeredLayerInfo Original { get; }

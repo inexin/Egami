@@ -33,6 +33,9 @@ changes that break code come only in a new major version.
 - Reads GIMP's XCF (`.xcf`, `.xcf.gz`, `.xcf.xz`), versions 0 to 26: `XcfFormat` and `WithXcf()`, part of
   `WithExtendedFormats()`. Load flattens the layers with GIMP's layer modes, blend and composite spaces, masks and groups, at
   the image's depth. `ReadLayers` reads XCF too; GIMP 3's filters are listed in `LayeredLayer.Filters` and not applied.
+- Reads Krita's `.kra` and `.krz`: `KritaFormat` and `WithKrita()`, part of `WithExtendedFormats()`. Load gives the stored
+  picture, else the flattened layers. `LayeredImage.ReadLayers` reads layers, groups, transparency masks, inherit alpha and
+  blend modes; filter layers and masks are kept in `LayeredLayer.Filters` and not applied.
 - Reads Paint.NET's `.pdn` (version 3 and later): `PdnFormat` and `WithPaintNet()`, part of `WithExtendedFormats()`. Load
   flattens the layers with Paint.NET's 14 blend modes; `LayeredImage.ReadLayers` reads them.
 

@@ -1,4 +1,5 @@
 #nullable enable
+Egami.Formats.Extended.Krita.KritaFormat
 Egami.Formats.Extended.Layers.LayeredDocument
 Egami.Formats.Extended.Layers.LayeredDocument.Context.get -> Egami.EgamiContext!
 Egami.Formats.Extended.Layers.LayeredDocument.Dispose() -> void
@@ -126,10 +127,12 @@ override Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(object? obj) -> 
 override Egami.Formats.Extended.Sixel.SixelReaderOptions.GetHashCode() -> int
 override Egami.Formats.Extended.Sixel.SixelReaderOptions.ToString() -> string!
 override sealed Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
+static Egami.Formats.Extended.ExtendedContextExtensions.WithKrita(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithOpenRaster(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithSixel(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithXcf(this Egami.EgamiContext! context) -> Egami.EgamiContext!
+static Egami.Formats.Extended.Krita.KritaFormat.Info.get -> Egami.Formats.FormatInfo!
 static Egami.Formats.Extended.Layers.LayeredFilter.operator !=(Egami.Formats.Extended.Layers.LayeredFilter? left, Egami.Formats.Extended.Layers.LayeredFilter? right) -> bool
 static Egami.Formats.Extended.Layers.LayeredFilter.operator ==(Egami.Formats.Extended.Layers.LayeredFilter? left, Egami.Formats.Extended.Layers.LayeredFilter? right) -> bool
 static Egami.Formats.Extended.Layers.LayeredFlattenOptions.Default.get -> Egami.Formats.Extended.Layers.LayeredFlattenOptions!

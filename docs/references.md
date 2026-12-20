@@ -257,6 +257,12 @@ For XCF (layered files, stage B), GIMP's XCF file format specification and compo
 mode pages of the GIMP manual (docs.gimp.org), W3C Compositing and Blending Level 1 and RFC 1950 to 1952 are the references.
 GIMP, GEGL and every GPL or LGPL reader of XCF are never read.
 
+For Krita's `.kra` and `.krz` (layered files, stage C), the Krita manual's `*.kra` and blending mode pages
+(https://docs.krita.org), KDE's "Tile Data Format" wiki page, the LZF format description in the ning/compress wiki, and public
+forum and mailing list posts that describe the tile layout and quote `maindoc.xml` are the references. Details that are
+in none of them were confirmed against files made by Krita 5.3.5 as a black box: its own files and exports, and hand-made
+files it opened and exported. Those files are not committed, and Krita code is never read.
+
 For Paint.NET's `.pdn` (layered files, stage D), Microsoft's [MS-NRBF] ".NET Remoting: Binary Format Data Structure"
 (Microsoft Open Specifications) is the reference for the serialized data. pypdn (MIT, https://github.com/addisonElliott/pypdn)
 is the reference for the layout of the file and of the layers' pixels, and its test files and pictures are in
