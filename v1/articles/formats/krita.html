@@ -90,8 +90,7 @@
 <p><code>KritaFormat</code> in Egami.Formats.Extended reads Krita's <code>.kra</code> and <code>.krz</code> files and does not write them. Register it with
 <code>WithKrita()</code>, or with every stable format through <code>WithExtendedFormats()</code>.</p>
 <p>Krita publishes no full specification of its files. The reader follows the Krita manual, KDE's &quot;Tile Data Format&quot; page, the
-LZF block format and public descriptions of the layer tree. It has not yet been checked against files Krita wrote, so treat
-it as early: please report a file it reads wrongly.</p>
+LZF block format and public descriptions of the layer tree, and is checked against files Krita 5.3 wrote.</p>
 <h2 id="loading">Loading</h2>
 <p>Load gives <code>mergedimage.png</code>, the picture Krita stored, so an image looks as it did when it was saved. A <code>.krz</code>, or a file
 whose picture is damaged, loads as its flattened layers, at the image's depth and color model with alpha: <code>Rgba8</code>,
@@ -111,7 +110,7 @@ foreach (LayeredLayer layer in document.Layers)
 </code></pre><h2 id="layers">Layers</h2>
 <p><code>LayeredImage.ReadLayers</code> reads the layer tree into a <code>LayeredDocument</code> (see <a href="openraster.html#layers">OpenRaster</a> for the
 API): paint layers and groups with their names, opacity, visibility, place, blend mode, pass-through, inherit alpha
-(<code>IsClipped</code>) and transparency masks. An animated layer gives its first frame. The image's ICC profile is kept in
+(<code>IsClipped</code>) and transparency masks (see the <a href="../guides/layered-files.html">layered files guide</a>). An animated layer gives its first frame. The image's ICC profile is kept in
 <code>Metadata</code> and not applied.</p>
 <p>Filter layers and filter masks are kept in <code>LayeredLayer.Filters</code>, each a <code>LayeredFilter</code> with its settings.</p>
 <h2 id="filters">Filters</h2>
@@ -170,7 +169,13 @@ filter is left out and named in a warning. A load that has the stored picture do
 <code>lighter color</code>, <code>dissolve</code>, <code>hue</code>, <code>saturation</code>, <code>color</code>, <code>luminize</code>, <code>erase</code>, <code>behind</code>, <code>destination-in</code>,
 <code>destination-atop</code> and <code>copy</code>. <code>soft_light</code> (Photoshop's), <code>hard_mix_photoshop</code>, <code>allanon</code>, <code>geometric_mean</code>, <code>grain_extract</code> and <code>grain_merge</code>
 are drawn too, for Krita files only. Any other draws as Normal; the warning names it. <code>BlendModeName</code> keeps Krita's name.</p>
-<p>Blending is on the stored values. Krita's &quot;Color&quot; family weighs the channels slightly differently from Egami's.</p>
+<p>Blending is on the stored values. The color modes (<code>hue</code>, <code>saturation</code>, <code>color</code>, <code>luminize</code>, <code>darker color</code>,
+<code>lighter color</code>) weigh channels by Rec. 601's luma, as Krita does. In float documents <code>add</code>, <code>subtract</code> and <code>linear light</code>
+are not cut off at 0 and 1 before compositing. A pass-through group's layers draw as if there were no group: each takes its
+opacity and inherit alpha, and its masks and filter masks do nothing.</p>
+<p>Against the pictures Krita 5.3 stored, 16-bit and float documents match within a step of 8 bits, and 8-bit ones too where
+pixels are opaque, give or take 2. Where they are partly transparent, Krita's integer rounding can put a color a few steps
+off (more at an alpha near 0). Dissolve's random pattern is Egami's own.</p>
 <h2 id="what-is-left-out">What is left out</h2>
 <p>Loads are lenient unless <code>RecoveryMode.Strict</code> is set, and say what they left out in the Warnings:</p>
 <ul>

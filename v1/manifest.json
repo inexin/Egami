@@ -25658,6 +25658,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "articles/guides/layered-files.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/layered-files.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "articles/guides/lighting-and-relief.md",
       "output": {
         ".html": {

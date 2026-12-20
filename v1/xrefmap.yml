@@ -75776,6 +75776,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.RasterInfo.ImageCount
   nameWithType: RasterInfo.ImageCount
+- uid: Egami.Formats.RasterInfo.LayerCount
+  name: LayerCount
+  href: api/Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_LayerCount
+  commentId: P:Egami.Formats.RasterInfo.LayerCount
+  fullName: Egami.Formats.RasterInfo.LayerCount
+  nameWithType: RasterInfo.LayerCount
+- uid: Egami.Formats.RasterInfo.LayerCount*
+  name: LayerCount
+  href: api/Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_LayerCount_
+  commentId: Overload:Egami.Formats.RasterInfo.LayerCount
+  isSpec: "True"
+  fullName: Egami.Formats.RasterInfo.LayerCount
+  nameWithType: RasterInfo.LayerCount
 - uid: Egami.Formats.RasterInfo.Layout
   name: Layout
   href: api/Egami.Formats.RasterInfo.html#Egami_Formats_RasterInfo_Layout

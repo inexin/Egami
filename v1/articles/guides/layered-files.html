@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Layered files | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Layered files | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/layered-files.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="layered-files">Layered files</h1>
+
+<p><code>LayeredImage</code> in Egami.Formats.Extended reads the layers of <a href="../formats/xcf.html">GIMP</a>, <a href="../formats/openraster.html">OpenRaster</a>,
+<a href="../formats/krita.html">Krita</a>, <a href="../formats/paint-net.html">Paint.NET</a> and <a href="../formats/psd.html">Photoshop</a> files through one API.
+A <code>LayeredDocument</code> has the layers bottom to top, a group after its contents, which name it in <code>ParentIndex</code>. Each
+<code>LayeredLayer</code> has its <code>Pixels</code> at its own size, its place, its mask, the filters kept on it and its <code>Info</code>: name, opacity,
+blend mode, visibility, clipping, pass-through and kind. The package reads these files and does not write them.</p>
+<p>When you need only the picture, load the file as any image; see each format's page for whether that is the picture the app
+stored or the flattened layers. Register the formats first, with <code>WithExtendedFormats()</code> or one format's own method.</p>
+<h2 id="flattening">Flattening</h2>
+<p><code>Flatten</code> draws the layers as the file's app does, with each layer's <code>Info</code> as it is now. Set a changed copy (with <code>with</code>) to
+draw the document differently. A layer keeps the app's way of compositing while its <code>BlendMode</code> and <code>BlendModeName</code> are left
+as read; a changed <code>BlendMode</code> draws with Egami's mode. What Egami cannot draw is named in the result's warnings. The format
+pages say how close a flattening comes to each app's own.</p>
+<h2 id="recipes">Recipes</h2>
+<h3 id="count-the-layers">Count the layers</h3>
+<pre><code class="lang-csharp">// The number of layers and groups, from the headers: no pixel is decoded.
+RasterInfo info = Raster.Probe(&quot;drawing.ora&quot;, context);
+Console.WriteLine($&quot;{info.Format.Name}: {info.LayerCount} layers&quot;);
+</code></pre>
+<p><code>LayerCount</code> is <code>null</code> for PSD, whose probe does not read the layer records.</p>
+<h3 id="hide-a-layer">Hide a layer</h3>
+<pre><code class="lang-csharp">using (LayeredDocument document = LayeredImage.ReadLayers(&quot;drawing.ora&quot;))
+{
+    foreach (LayeredLayer layer in document.Layers.Where(l =&gt; l.Info.Name == &quot;corner&quot;))
+    {
+        layer.Info = layer.Info with { IsVisible = false };
+    }
+
+    using Raster flat = document.Flatten();
+    flat.Save(&quot;hidden.png&quot;);
+}
+</code></pre><h3 id="change-opacity-or-blend-mode">Change opacity or blend mode</h3>
+<pre><code class="lang-csharp">using (LayeredDocument document = LayeredImage.ReadLayers(&quot;drawing.ora&quot;))
+{
+    LayeredLayer top = document.Layers[^1];
+    top.Info = top.Info with { Opacity = 0.25f, BlendMode = BlendMode.Screen };
+    using Raster flat = document.Flatten();
+    flat.Save(&quot;screened.png&quot;);
+}
+</code></pre><h3 id="save-every-layer">Save every layer</h3>
+<pre><code class="lang-csharp">using (LayeredDocument document = LayeredImage.ReadLayers(&quot;drawing.ora&quot;))
+{
+    // Each layer at its own size, and the picture the app stored, when the file has one.
+    foreach (LayeredLayer layer in document.Layers)
+    {
+        layer.Pixels?.Save($&quot;layer-{layer.Index}.png&quot;);
+    }
+
+    document.Merged?.Save(&quot;as-saved.png&quot;);
+}
+</code></pre>
+<p>From the command line, <code>egami layers drawing.xcf out</code> writes the same: a PNG a layer, the masks, and <code>layers.json</code> with each
+layer's name, place, blend mode as the app names it, opacity, visibility, group and filters.</p>
+<h3 id="read-gimps-filters">Read GIMP's filters</h3>
+<pre><code class="lang-csharp">// GIMP 3 keeps filters on layers: the GEGL operation and its settings, in the order GIMP applies them.
+using (LayeredDocument document = LayeredImage.ReadLayers(&quot;drawing.xcf&quot;))
+{
+    foreach (LayeredLayer layer in document.Layers)
+    {
+        foreach (LayeredFilter filter in layer.Filters)
+        {
+            string settings = string.Join(&quot;, &quot;, filter.Settings.Select(s =&gt; $&quot;{s.Key}={s.Value}&quot;));
+            Console.WriteLine($&quot;{layer.Info.Name}: {filter.Operation} ({settings})&quot;);
+        }
+    }
+}
+</code></pre>
+<p>A flattening applies the common ones; see <a href="../formats/xcf.html#filters">XCF's filters</a> and
+<a href="../formats/krita.html#filters">Krita's</a>.</p>
+<h2 id="untrusted-files">Untrusted files</h2>
+<p>Layer counts, sizes and the canvases of a flattening are checked against the context's
+<a href="security.html">limits</a> before memory is allocated. The whole file is held in memory while it is read.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/layered-files.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -102,8 +102,8 @@ foreach (LayeredLayer layer in document.Layers)
     Console.WriteLine($&quot;{layer.Info.Name}: {layer.Info.BlendModeName}, {layer.Info.Opacity:P0}&quot;);
 }
 </code></pre><h2 id="layers">Layers</h2>
-<p><code>LayeredImage.ReadLayers</code> reads every layer with its pixels, name, opacity, visibility and blend mode; see
-<a href="openraster.html#layers">OpenRaster</a> for the <code>LayeredDocument</code> they share. Every layer has the canvas's size; <code>.pdn</code> has no
+<p><code>LayeredImage.ReadLayers</code> reads every layer with its pixels, name, opacity, visibility and blend mode; see the
+<a href="../guides/layered-files.html">layered files guide</a> for the <code>LayeredDocument</code> they share. Every layer has the canvas's size; <code>.pdn</code> has no
 groups or masks. <code>BlendModeName</code> is Paint.NET's name (<code>Additive</code>, <code>ColorBurn</code>, <code>Xor</code>), and <code>BlendMode</code> is Egami's mode of the
 same formula, or <code>null</code> for <code>Reflect</code>, <code>Glow</code>, <code>Negation</code> and <code>Xor</code>, which flattening draws anyway. Changing such a layer's
 <code>BlendMode</code> or <code>BlendModeName</code> draws it with Egami's mode instead. A mode Egami does not know draws as Normal, with a warning.</p>

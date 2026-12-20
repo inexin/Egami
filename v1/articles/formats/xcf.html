@@ -139,8 +139,8 @@ foreach (LayeredLayer layer in document.Layers)
     }
 }
 </code></pre><h2 id="layers">Layers</h2>
-<p><code>LayeredImage.ReadLayers</code> reads every layer and group with its pixels, mask, place and settings; see
-<a href="openraster.html#layers">OpenRaster</a> for the <code>LayeredDocument</code> they share. A layer's pixels are of the image's own kind (<code>Rgb8</code>,
+<p><code>LayeredImage.ReadLayers</code> reads every layer and group with its pixels, mask, place and settings; see the
+<a href="../guides/layered-files.html">layered files guide</a> for the <code>LayeredDocument</code> they share. A layer's pixels are of the image's own kind (<code>Rgb8</code>,
 <code>Gray16</code>, <code>RgbF32</code> and so on; indexed layers as <code>Rgb8</code> or <code>Rgba8</code>). <code>BlendModeName</code> is GIMP's name, such as <code>grain-merge</code>,
 and <code>BlendMode</code> is Egami's mode of the same formula, or <code>null</code>. <code>Filters</code> holds GIMP 3's non-destructive filters in the order
 GIMP applies them: the GEGL operation and its settings.</p>
@@ -150,7 +150,9 @@ composite space (linear light, the stored encoding, perceptual or CIELAB) and co
 layer, intersection), opacity, masks, groups and pass-through. The lowest layer of an image or of an isolated group draws as
 Normal. Changing a layer's <code>BlendMode</code> or <code>BlendModeName</code> draws it with Egami's mode on the stored values instead.</p>
 <p>The files are written from the published formulas, so a flattening can differ from GIMP's by rounding, and by more where the
-documents do not fix a formula. Color conversions assume sRGB primaries and the sRGB curve: a different ICC profile is kept and
+documents do not fix a formula. Against GIMP 3.2's exports of test files, modes and spaces match within 1 in 255, except
+Dissolve (another random pattern), LCh hue over gray layer pixels, and a few pixels far out of gamut in Multiply blended in
+CIELAB. Color conversions assume sRGB primaries and the sRGB curve: a different ICC profile is kept and
 not applied.</p>
 <h2 id="filters">Filters</h2>
 <p>A flattening applies these filters of layers and groups, with their opacity and the selection they were added with, in the
