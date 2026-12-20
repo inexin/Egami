@@ -144,6 +144,32 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));
 </code></pre>
 <p>Each shape has a <code>Fill</code> and a <code>Stroke</code> call. <code>RoundRect</code> takes <code>CornerRadii</code>, one x and y radius per corner; its <code>Kind</code>
 (<code>RoundRectKind</code>) says when it is really a rectangle or an ellipse. <code>FillRing</code> fills between two round rectangles.</p>
+<h3 id="corner-shapes">Corner shapes</h3>
+<p>A <code>RoundRect</code> also takes <code>CornerShapes</code>, the shape of each corner inside its radii, as CSS's <code>corner-shape</code> defines it:</p>
+<pre><code class="lang-csharp">// CSS corner-shape: a squircle, and a different shape at each corner (clockwise from the top-left).
+RoundRect squircle = new(new RectF(10, 10, 80, 80), new CornerRadii(32), new CornerShapes(CornerShape.Squircle));
+canvas.FillRoundRect(squircle, Rgba8.Black);
+
+CornerShapes mixed = new(CornerShape.Scoop, CornerShape.Bevel, CornerShape.Notch, CornerShape.Superellipse(0.5f));
+canvas.FillRoundRect(new RoundRect(new RectF(110, 10, 80, 80), new CornerRadii(24), mixed), Rgba8.Red);
+
+// A border of even width: between the outline and CSS's contour 8 units inside it.
+RoundRect frame = new(new RectF(210, 10, 80, 80), new CornerRadii(28), new CornerShapes(CornerShape.Scoop));
+Path border = new PathBuilder().AddPath(Path.RoundRect(frame)).AddPath(Path.RoundRectContour(frame, 8)).ToPath(FillRule.EvenOdd);
+canvas.FillPath(border, Rgba8.Black);
+</code></pre>
+<ul>
+<li><code>CornerShape.Round</code> (the default), <code>Squircle</code>, <code>Square</code>, <code>Bevel</code>, <code>Scoop</code>, <code>Notch</code>, or <code>Superellipse(k)</code> for any K of
+x^(2^K) + y^(2^K) = 1. Negative K curves inwards. <code>CornerShape.Lerp</code> interpolates as CSS animations do.</li>
+<li>Curves are cubics within 0.1% of the radius. <code>RoundRect.Contains</code> tests the equation itself.</li>
+<li>Between −1 and 0 the curve is the one CSS draws, not the mirrored superellipse: it passes through the same point on the
+diagonal and straightens into the bevel.</li>
+<li>When a corner curves inwards, diagonally opposite corners could cross, so the radii are also scaled down by CSS's opposite
+corner scale factor.</li>
+<li><code>Path.RoundRectContour</code> is CSS's border contour path: the inner edge of a border at a positive inset, the outline of a
+shadow spread at a negative one. <code>Inflate</code> keeps the shapes but only grows the rectangle and radii.</li>
+<li>Canvases that write their own round rectangles (SVG, EMF, ink, recordings) get shaped corners as paths.</li>
+</ul>
 <h2 id="paths">Paths</h2>
 <p>A <code>Path</code> holds contours of lines, quadratic and cubic curves, built with a <code>PathBuilder</code>, and never changes once built.
 Arcs, ovals and round corners become cubic curves as they are added. <code>PathVerb</code> names each command and <code>Points</code> holds their
@@ -1008,6 +1034,19 @@ using (RasterCanvas&lt;Rgba8&gt; canvas = badge.CreateCanvas())
 }
 </code></pre>
 <p>Drawing at twice the size through <code>Scale(2)</code> keeps every shape's coordinates as designed.</p>
+<h3 id="draw-a-ticket-with-scooped-corners">Draw a ticket with scooped corners</h3>
+<pre><code class="lang-csharp">RoundRect ticket = new(new RectF(20, 20, 200, 80), new CornerRadii(16), new CornerShapes(CornerShape.Scoop));
+
+// A shadow spread 3 units beyond the shape, offset down, as CSS's box-shadow spread draws it.
+canvas.Save();
+canvas.Translate(0, 4);
+canvas.FillPath(Path.RoundRectContour(ticket, -3), new Rgba8(0, 0, 0, 60));
+canvas.Restore();
+
+canvas.FillRoundRect(ticket, new Rgba8(255, 220, 120, 255));
+canvas.StrokePath(Path.RoundRectContour(ticket, 6), new Stroke(1.5f), Rgba8.Black);
+</code></pre>
+<p>See <a href="#corner-shapes">Corner shapes</a>.</p>
 <h3 id="draw-chart-axes">Draw chart axes</h3>
 <pre><code class="lang-csharp">// Axes, ticks and a data line for a chart: hairlines stay one pixel wide whatever the scale.
 double[] values = [3, 7, 4, 9, 6, 11, 8];

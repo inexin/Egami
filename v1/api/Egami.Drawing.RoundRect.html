@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Struct RoundRect | Egami ">
       
-      <meta name="description" content="A rectangle with an x and y radius per corner. Radii that would overlap are scaled down together, as CSS and Skia do: every radius is multiplied by the smallest ratio of a side&#39;s length to the sum of the two radii along it, when that ratio is below 1. A radius below 0 counts as 0, and a corner with either radius 0 is square.">
+      <meta name="description" content="A rectangle with an x and y radius per corner. Radii that would overlap are scaled down together, as CSS and Skia do: every radius is multiplied by the smallest ratio of a side&#39;s length to the sum of the two radii along it, when that ratio is below 1. A radius below 0 counts as 0, and a corner with either radius 0 is square. Each corner also has a  (CSS&#39;s corner-shape), round unless given; when a rounded corner curves inwards, diagonally opposite corners could cross, and CSS&#39;s &amp;quot;opposite corner scale factor&amp;quot; scales the radii down further.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Drawing_RoundRect" data-uid="Egami.Drawing.RoundRect" class="text-break">
-Struct RoundRect  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L90"><i class="bi bi-code-slash"></i></a>
+Struct RoundRect  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L94"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -99,7 +99,9 @@ Struct RoundRect  <a class="header-action link-secondary" title="View source" hr
 
   <div class="markdown summary"><p>A rectangle with an x and y radius per corner. Radii that would overlap are scaled down together, as CSS and Skia do: every
 radius is multiplied by the smallest ratio of a side's length to the sum of the two radii along it, when that ratio is below 1.
-A radius below 0 counts as 0, and a corner with either radius 0 is square.</p>
+A radius below 0 counts as 0, and a corner with either radius 0 is square. Each corner also has a <a class="xref" href="Egami.Drawing.CornerShape.html">CornerShape</a>
+(CSS's <code>corner-shape</code>), round unless given; when a rounded corner curves inwards, diagonally opposite corners could cross,
+and CSS's &quot;opposite corner scale factor&quot; scales the radii down further.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -171,7 +173,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect__ctor_Egami_Drawing_RectF_Egami_Drawing_CornerRadii_" data-uid="Egami.Drawing.RoundRect.#ctor(Egami.Drawing.RectF,Egami.Drawing.CornerRadii)">
   RoundRect(RectF, CornerRadii)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L100"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.RoundRect.html">RoundRect</a> struct.</p>
@@ -211,9 +213,54 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <a id="Egami_Drawing_RoundRect__ctor_" data-uid="Egami.Drawing.RoundRect.#ctor*"></a>
 
+  <h3 id="Egami_Drawing_RoundRect__ctor_Egami_Drawing_RectF_Egami_Drawing_CornerRadii_Egami_Drawing_CornerShapes_" data-uid="Egami.Drawing.RoundRect.#ctor(Egami.Drawing.RectF,Egami.Drawing.CornerRadii,Egami.Drawing.CornerShapes)">
+  RoundRect(RectF, CornerRadii, CornerShapes)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L110"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.RoundRect.html">RoundRect</a> struct with shaped corners.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public RoundRect(RectF bounds, CornerRadii radii, CornerShapes shapes)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>bounds</code> <a class="xref" href="Egami.Drawing.RectF.html">RectF</a></dt>
+    <dd><p>The rectangle.</p>
+</dd>
+    <dt><code>radii</code> <a class="xref" href="Egami.Drawing.CornerRadii.html">CornerRadii</a></dt>
+    <dd><p>The corner radii, scaled down when they overlap.</p>
+</dd>
+    <dt><code>shapes</code> <a class="xref" href="Egami.Drawing.CornerShapes.html">CornerShapes</a></dt>
+    <dd><p>Each corner's shape inside its radii.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>A coordinate or radius is not a finite number.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Drawing_RoundRect__ctor_" data-uid="Egami.Drawing.RoundRect.#ctor*"></a>
+
   <h3 id="Egami_Drawing_RoundRect__ctor_Egami_Drawing_RectF_System_Single_" data-uid="Egami.Drawing.RoundRect.#ctor(Egami.Drawing.RectF,System.Single)">
   RoundRect(RectF, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L153"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L177"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.RoundRect.html">RoundRect</a> struct with one circular radius for every corner.</p>
@@ -249,7 +296,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect__ctor_Egami_Drawing_RectF_System_Single_System_Single_" data-uid="Egami.Drawing.RoundRect.#ctor(Egami.Drawing.RectF,System.Single,System.Single)">
   RoundRect(RectF, float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L162"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.RoundRect.html">RoundRect</a> struct with one elliptical radius for every corner.</p>
@@ -292,7 +339,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_Bounds" data-uid="Egami.Drawing.RoundRect.Bounds">
   Bounds
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L168"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L192"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rectangle.</p>
@@ -320,11 +367,43 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
 
 
+  <a id="Egami_Drawing_RoundRect_HasShapedCorners_" data-uid="Egami.Drawing.RoundRect.HasShapedCorners*"></a>
+
+  <h3 id="Egami_Drawing_RoundRect_HasShapedCorners" data-uid="Egami.Drawing.RoundRect.HasShapedCorners">
+  HasShapedCorners
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L201"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a value indicating whether a corner with a radius has a shape other than round.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool HasShapedCorners { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Drawing_RoundRect_IsEmpty_" data-uid="Egami.Drawing.RoundRect.IsEmpty*"></a>
 
   <h3 id="Egami_Drawing_RoundRect_IsEmpty" data-uid="Egami.Drawing.RoundRect.IsEmpty">
   IsEmpty
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L177"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L226"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the shape covers no area.</p>
@@ -356,10 +435,10 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_Kind" data-uid="Egami.Drawing.RoundRect.Kind">
   Kind
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L174"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L223"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets what the shape reduces to.</p>
+  <div class="markdown level1 summary"><p>Gets what the radii reduce to; <a class="xref" href="Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect_Shapes">Shapes</a> is not considered.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -388,7 +467,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_Radii" data-uid="Egami.Drawing.RoundRect.Radii">
   Radii
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L171"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L195"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the corner radii, after scaling.</p>
@@ -416,6 +495,38 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
 
 
+  <a id="Egami_Drawing_RoundRect_Shapes_" data-uid="Egami.Drawing.RoundRect.Shapes*"></a>
+
+  <h3 id="Egami_Drawing_RoundRect_Shapes" data-uid="Egami.Drawing.RoundRect.Shapes">
+  Shapes
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L198"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets each corner's shape.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public CornerShapes Shapes { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Drawing.CornerShapes.html">CornerShapes</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <h2 class="section" id="methods">Methods
 </h2>
 
@@ -424,10 +535,10 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_Contains_System_Numerics_Vector2_" data-uid="Egami.Drawing.RoundRect.Contains(System.Numerics.Vector2)">
   Contains(Vector2)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L187"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L236"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Returns whether a point lies inside the shape: inside the rectangle and not outside a corner's ellipse.</p>
+  <div class="markdown level1 summary"><p>Returns whether a point lies inside the shape: inside the rectangle and not outside a corner's curve.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -463,10 +574,10 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_Inflate_System_Single_" data-uid="Egami.Drawing.RoundRect.Inflate(System.Single)">
   Inflate(float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L210"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L264"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Returns the shape grown by <code class="paramref">delta</code> on every side, with each radius grown by the same amount (shrunk when negative), as Skia's outset does.</p>
+  <div class="markdown level1 summary"><p>Returns the shape grown by <code class="paramref">delta</code> on every side, with each radius grown by the same amount (shrunk when negative), as Skia's outset does; the corner shapes stay. For CSS's shadow spread and inner border edge use <a class="xref" href="Egami.Drawing.Path.html#Egami_Drawing_Path_RoundRectContour_Egami_Drawing_RoundRect_System_Single_">RoundRectContour(RoundRect, float)</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -502,7 +613,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_Offset_System_Numerics_Vector2_" data-uid="Egami.Drawing.RoundRect.Offset(System.Numerics.Vector2)">
   Offset(Vector2)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L205"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L259"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the shape moved by an offset.</p>
@@ -541,7 +652,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_Oval_Egami_Drawing_RectF_" data-uid="Egami.Drawing.RoundRect.Oval(Egami.Drawing.RectF)">
   Oval(RectF)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L182"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L231"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates the ellipse that fills a rectangle.</p>
@@ -580,7 +691,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_RoundRect_ToString" data-uid="Egami.Drawing.RoundRect.ToString">
   ToString()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L217"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L271"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the fully qualified type name of this instance.</p>
@@ -613,7 +724,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L90" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/RoundRect.cs/#L94" class="edit-link">Edit this page</a>
         </div>
 
 

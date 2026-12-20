@@ -1757,6 +1757,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paIngredientDelta.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paIngredientDelta.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paIngredientDelta",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paIngredientDelta.yml\" sourcestartlinenumber=\"1\">What checking found about one ingredient that the ingredient assertion does not already record (C2PA 14.2).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.ContentCredentials.C2paManifest.yml",
       "output": {
         ".html": {
@@ -1992,6 +2006,34 @@
       "IsMRef": true,
       "Title": "Egami.ContentCredentials.C2paTrustAnchor",
       "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paTrustAnchor.yml\" sourcestartlinenumber=\"1\">A trust anchor for Content Credentials: a root or intermediate certificate, and when it is trusted (C2PA 13.4).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paValidationState.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paValidationState.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paValidationState",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paValidationState.yml\" sourcestartlinenumber=\"1\">How far the active manifest can be relied on (C2PA 13.3), each state including the ones before it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paVerification.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paVerification.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paVerification",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paVerification.yml\" sourcestartlinenumber=\"1\">The result of validating a file's Content Credentials (C2PA specification, clause 14): the active manifest, its\ningredients, and whether the file is still the one the manifest describes.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -3353,6 +3395,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Drawing.CornerShape.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Drawing.CornerShape.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Drawing.CornerShape",
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.CornerShape.yml\" sourcestartlinenumber=\"1\">The shape of a <xref href=\"Egami.Drawing.RoundRect\" data-throw-if-not-resolved=\"false\"></xref> corner, as CSS Borders 4 <code>corner-shape</code> defines it: a quarter of the superellipse\nx^(2^K) + y^(2^K) = 1 inside the corner's radii. <xref href=\"Egami.Drawing.CornerShape.Round\" data-throw-if-not-resolved=\"false\"></xref> (K = 1, also the default value) is the ellipse;\na larger K is squarer and <xref href=\"Egami.Drawing.CornerShape.Square\" data-throw-if-not-resolved=\"false\"></xref> (K = ∞) the sharp corner; <xref href=\"Egami.Drawing.CornerShape.Bevel\" data-throw-if-not-resolved=\"false\"></xref> (K = 0) is a straight line; a\nnegative K curves inwards, with <xref href=\"Egami.Drawing.CornerShape.Scoop\" data-throw-if-not-resolved=\"false\"></xref> (K = −1) the inverted ellipse and <xref href=\"Egami.Drawing.CornerShape.Notch\" data-throw-if-not-resolved=\"false\"></xref> (K = −∞) the inverted\nsharp corner. Between −1 and 0 the curve is the one CSS draws: it passes through the superellipse's 45-degree point and turns\ninto the bevel as K reaches 0.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Drawing.CornerShapes.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Drawing.CornerShapes.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Drawing.CornerShapes",
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.CornerShapes.yml\" sourcestartlinenumber=\"1\">The <xref href=\"Egami.Drawing.CornerShape\" data-throw-if-not-resolved=\"false\"></xref> of each corner of a <xref href=\"Egami.Drawing.RoundRect\" data-throw-if-not-resolved=\"false\"></xref>, clockwise from the top-left.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Drawing.CustomPaint.yml",
       "output": {
         ".html": {
@@ -4161,7 +4231,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Drawing.RoundRect",
-      "Summary": "<p sourcefile=\"api/Egami.Drawing.RoundRect.yml\" sourcestartlinenumber=\"1\">A rectangle with an x and y radius per corner. Radii that would overlap are scaled down together, as CSS and Skia do: every\nradius is multiplied by the smallest ratio of a side's length to the sum of the two radii along it, when that ratio is below 1.\nA radius below 0 counts as 0, and a corner with either radius 0 is square.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Drawing.RoundRect.yml\" sourcestartlinenumber=\"1\">A rectangle with an x and y radius per corner. Radii that would overlap are scaled down together, as CSS and Skia do: every\nradius is multiplied by the smallest ratio of a side's length to the sum of the two radii along it, when that ratio is below 1.\nA radius below 0 counts as 0, and a corner with either radius 0 is square. Each corner also has a <xref href=\"Egami.Drawing.CornerShape\" data-throw-if-not-resolved=\"false\"></xref>\n(CSS's <code>corner-shape</code>), round unless given; when a rounded corner curves inwards, diagonally opposite corners could cross,\nand CSS's &quot;opposite corner scale factor&quot; scales the radii down further.</p>\n"
     },
     {
       "type": "ManagedReference",

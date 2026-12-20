@@ -10493,6 +10493,38 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paIngredientAssertion.Title
   nameWithType: C2paIngredientAssertion.Title
+- uid: Egami.ContentCredentials.C2paIngredientDelta
+  name: C2paIngredientDelta
+  href: api/Egami.ContentCredentials.C2paIngredientDelta.html
+  commentId: T:Egami.ContentCredentials.C2paIngredientDelta
+  fullName: Egami.ContentCredentials.C2paIngredientDelta
+  nameWithType: C2paIngredientDelta
+- uid: Egami.ContentCredentials.C2paIngredientDelta.AssertionUri
+  name: AssertionUri
+  href: api/Egami.ContentCredentials.C2paIngredientDelta.html#Egami_ContentCredentials_C2paIngredientDelta_AssertionUri
+  commentId: P:Egami.ContentCredentials.C2paIngredientDelta.AssertionUri
+  fullName: Egami.ContentCredentials.C2paIngredientDelta.AssertionUri
+  nameWithType: C2paIngredientDelta.AssertionUri
+- uid: Egami.ContentCredentials.C2paIngredientDelta.AssertionUri*
+  name: AssertionUri
+  href: api/Egami.ContentCredentials.C2paIngredientDelta.html#Egami_ContentCredentials_C2paIngredientDelta_AssertionUri_
+  commentId: Overload:Egami.ContentCredentials.C2paIngredientDelta.AssertionUri
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paIngredientDelta.AssertionUri
+  nameWithType: C2paIngredientDelta.AssertionUri
+- uid: Egami.ContentCredentials.C2paIngredientDelta.Status
+  name: Status
+  href: api/Egami.ContentCredentials.C2paIngredientDelta.html#Egami_ContentCredentials_C2paIngredientDelta_Status
+  commentId: P:Egami.ContentCredentials.C2paIngredientDelta.Status
+  fullName: Egami.ContentCredentials.C2paIngredientDelta.Status
+  nameWithType: C2paIngredientDelta.Status
+- uid: Egami.ContentCredentials.C2paIngredientDelta.Status*
+  name: Status
+  href: api/Egami.ContentCredentials.C2paIngredientDelta.html#Egami_ContentCredentials_C2paIngredientDelta_Status_
+  commentId: Overload:Egami.ContentCredentials.C2paIngredientDelta.Status
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paIngredientDelta.Status
+  nameWithType: C2paIngredientDelta.Status
 - uid: Egami.ContentCredentials.C2paManifest
   name: C2paManifest
   href: api/Egami.ContentCredentials.C2paManifest.html
@@ -11358,6 +11390,19 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paStatus.Kind
   nameWithType: C2paStatus.Kind
+- uid: Egami.ContentCredentials.C2paStatus.ResourceUrl
+  name: ResourceUrl
+  href: api/Egami.ContentCredentials.C2paStatus.html#Egami_ContentCredentials_C2paStatus_ResourceUrl
+  commentId: P:Egami.ContentCredentials.C2paStatus.ResourceUrl
+  fullName: Egami.ContentCredentials.C2paStatus.ResourceUrl
+  nameWithType: C2paStatus.ResourceUrl
+- uid: Egami.ContentCredentials.C2paStatus.ResourceUrl*
+  name: ResourceUrl
+  href: api/Egami.ContentCredentials.C2paStatus.html#Egami_ContentCredentials_C2paStatus_ResourceUrl_
+  commentId: Overload:Egami.ContentCredentials.C2paStatus.ResourceUrl
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paStatus.ResourceUrl
+  nameWithType: C2paStatus.ResourceUrl
 - uid: Egami.ContentCredentials.C2paStatus.Uri
   name: Uri
   href: api/Egami.ContentCredentials.C2paStatus.html#Egami_ContentCredentials_C2paStatus_Uri
@@ -11601,6 +11646,159 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paTrustAnchor.ReadPem
   nameWithType: C2paTrustAnchor.ReadPem
+- uid: Egami.ContentCredentials.C2paValidationState
+  name: C2paValidationState
+  href: api/Egami.ContentCredentials.C2paValidationState.html
+  commentId: T:Egami.ContentCredentials.C2paValidationState
+  fullName: Egami.ContentCredentials.C2paValidationState
+  nameWithType: C2paValidationState
+- uid: Egami.ContentCredentials.C2paValidationState.Invalid
+  name: Invalid
+  href: api/Egami.ContentCredentials.C2paValidationState.html#Egami_ContentCredentials_C2paValidationState_Invalid
+  commentId: F:Egami.ContentCredentials.C2paValidationState.Invalid
+  fullName: Egami.ContentCredentials.C2paValidationState.Invalid
+  nameWithType: C2paValidationState.Invalid
+- uid: Egami.ContentCredentials.C2paValidationState.Trusted
+  name: Trusted
+  href: api/Egami.ContentCredentials.C2paValidationState.html#Egami_ContentCredentials_C2paValidationState_Trusted
+  commentId: F:Egami.ContentCredentials.C2paValidationState.Trusted
+  fullName: Egami.ContentCredentials.C2paValidationState.Trusted
+  nameWithType: C2paValidationState.Trusted
+- uid: Egami.ContentCredentials.C2paValidationState.Valid
+  name: Valid
+  href: api/Egami.ContentCredentials.C2paValidationState.html#Egami_ContentCredentials_C2paValidationState_Valid
+  commentId: F:Egami.ContentCredentials.C2paValidationState.Valid
+  fullName: Egami.ContentCredentials.C2paValidationState.Valid
+  nameWithType: C2paValidationState.Valid
+- uid: Egami.ContentCredentials.C2paValidationState.WellFormed
+  name: WellFormed
+  href: api/Egami.ContentCredentials.C2paValidationState.html#Egami_ContentCredentials_C2paValidationState_WellFormed
+  commentId: F:Egami.ContentCredentials.C2paValidationState.WellFormed
+  fullName: Egami.ContentCredentials.C2paValidationState.WellFormed
+  nameWithType: C2paValidationState.WellFormed
+- uid: Egami.ContentCredentials.C2paVerification
+  name: C2paVerification
+  href: api/Egami.ContentCredentials.C2paVerification.html
+  commentId: T:Egami.ContentCredentials.C2paVerification
+  fullName: Egami.ContentCredentials.C2paVerification
+  nameWithType: C2paVerification
+- uid: Egami.ContentCredentials.C2paVerification.IngredientDeltas
+  name: IngredientDeltas
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_IngredientDeltas
+  commentId: P:Egami.ContentCredentials.C2paVerification.IngredientDeltas
+  fullName: Egami.ContentCredentials.C2paVerification.IngredientDeltas
+  nameWithType: C2paVerification.IngredientDeltas
+- uid: Egami.ContentCredentials.C2paVerification.IngredientDeltas*
+  name: IngredientDeltas
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_IngredientDeltas_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.IngredientDeltas
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.IngredientDeltas
+  nameWithType: C2paVerification.IngredientDeltas
+- uid: Egami.ContentCredentials.C2paVerification.IsAssetValid
+  name: IsAssetValid
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_IsAssetValid
+  commentId: P:Egami.ContentCredentials.C2paVerification.IsAssetValid
+  fullName: Egami.ContentCredentials.C2paVerification.IsAssetValid
+  nameWithType: C2paVerification.IsAssetValid
+- uid: Egami.ContentCredentials.C2paVerification.IsAssetValid*
+  name: IsAssetValid
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_IsAssetValid_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.IsAssetValid
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.IsAssetValid
+  nameWithType: C2paVerification.IsAssetValid
+- uid: Egami.ContentCredentials.C2paVerification.IsContentValid
+  name: IsContentValid
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_IsContentValid
+  commentId: P:Egami.ContentCredentials.C2paVerification.IsContentValid
+  fullName: Egami.ContentCredentials.C2paVerification.IsContentValid
+  nameWithType: C2paVerification.IsContentValid
+- uid: Egami.ContentCredentials.C2paVerification.IsContentValid*
+  name: IsContentValid
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_IsContentValid_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.IsContentValid
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.IsContentValid
+  nameWithType: C2paVerification.IsContentValid
+- uid: Egami.ContentCredentials.C2paVerification.Signatures
+  name: Signatures
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Signatures
+  commentId: P:Egami.ContentCredentials.C2paVerification.Signatures
+  fullName: Egami.ContentCredentials.C2paVerification.Signatures
+  nameWithType: C2paVerification.Signatures
+- uid: Egami.ContentCredentials.C2paVerification.Signatures*
+  name: Signatures
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Signatures_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.Signatures
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.Signatures
+  nameWithType: C2paVerification.Signatures
+- uid: Egami.ContentCredentials.C2paVerification.State
+  name: State
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_State
+  commentId: P:Egami.ContentCredentials.C2paVerification.State
+  fullName: Egami.ContentCredentials.C2paVerification.State
+  nameWithType: C2paVerification.State
+- uid: Egami.ContentCredentials.C2paVerification.State*
+  name: State
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_State_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.State
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.State
+  nameWithType: C2paVerification.State
+- uid: Egami.ContentCredentials.C2paVerification.Status
+  name: Status
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Status
+  commentId: P:Egami.ContentCredentials.C2paVerification.Status
+  fullName: Egami.ContentCredentials.C2paVerification.Status
+  nameWithType: C2paVerification.Status
+- uid: Egami.ContentCredentials.C2paVerification.Status*
+  name: Status
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Status_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.Status
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.Status
+  nameWithType: C2paVerification.Status
+- uid: Egami.ContentCredentials.C2paVerification.Store
+  name: Store
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Store
+  commentId: P:Egami.ContentCredentials.C2paVerification.Store
+  fullName: Egami.ContentCredentials.C2paVerification.Store
+  nameWithType: C2paVerification.Store
+- uid: Egami.ContentCredentials.C2paVerification.Store*
+  name: Store
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Store_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.Store
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.Store
+  nameWithType: C2paVerification.Store
+- uid: Egami.ContentCredentials.C2paVerification.Time
+  name: Time
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Time
+  commentId: P:Egami.ContentCredentials.C2paVerification.Time
+  fullName: Egami.ContentCredentials.C2paVerification.Time
+  nameWithType: C2paVerification.Time
+- uid: Egami.ContentCredentials.C2paVerification.Time*
+  name: Time
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_Time_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.Time
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.Time
+  nameWithType: C2paVerification.Time
+- uid: Egami.ContentCredentials.C2paVerification.ToJson
+  name: ToJson()
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_ToJson
+  commentId: M:Egami.ContentCredentials.C2paVerification.ToJson
+  fullName: Egami.ContentCredentials.C2paVerification.ToJson()
+  nameWithType: C2paVerification.ToJson()
+- uid: Egami.ContentCredentials.C2paVerification.ToJson*
+  name: ToJson
+  href: api/Egami.ContentCredentials.C2paVerification.html#Egami_ContentCredentials_C2paVerification_ToJson_
+  commentId: Overload:Egami.ContentCredentials.C2paVerification.ToJson
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paVerification.ToJson
+  nameWithType: C2paVerification.ToJson
 - uid: Egami.ContentCredentials.ContentCredentialsOptions
   name: ContentCredentialsOptions
   href: api/Egami.ContentCredentials.ContentCredentialsOptions.html
@@ -21308,6 +21506,333 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.CornerRadii.Zero
   nameWithType: CornerRadii.Zero
+- uid: Egami.Drawing.CornerShape
+  name: CornerShape
+  href: api/Egami.Drawing.CornerShape.html
+  commentId: T:Egami.Drawing.CornerShape
+  fullName: Egami.Drawing.CornerShape
+  nameWithType: CornerShape
+- uid: Egami.Drawing.CornerShape.Bevel
+  name: Bevel
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Bevel
+  commentId: P:Egami.Drawing.CornerShape.Bevel
+  fullName: Egami.Drawing.CornerShape.Bevel
+  nameWithType: CornerShape.Bevel
+- uid: Egami.Drawing.CornerShape.Bevel*
+  name: Bevel
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Bevel_
+  commentId: Overload:Egami.Drawing.CornerShape.Bevel
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Bevel
+  nameWithType: CornerShape.Bevel
+- uid: Egami.Drawing.CornerShape.Equals(Egami.Drawing.CornerShape)
+  name: Equals(CornerShape)
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Equals_Egami_Drawing_CornerShape_
+  commentId: M:Egami.Drawing.CornerShape.Equals(Egami.Drawing.CornerShape)
+  fullName: Egami.Drawing.CornerShape.Equals(Egami.Drawing.CornerShape)
+  nameWithType: CornerShape.Equals(CornerShape)
+- uid: Egami.Drawing.CornerShape.Equals(System.Object)
+  name: Equals(object?)
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Equals_System_Object_
+  commentId: M:Egami.Drawing.CornerShape.Equals(System.Object)
+  name.vb: Equals(Object)
+  fullName: Egami.Drawing.CornerShape.Equals(object?)
+  fullName.vb: Egami.Drawing.CornerShape.Equals(Object)
+  nameWithType: CornerShape.Equals(object?)
+  nameWithType.vb: CornerShape.Equals(Object)
+- uid: Egami.Drawing.CornerShape.Equals*
+  name: Equals
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Equals_
+  commentId: Overload:Egami.Drawing.CornerShape.Equals
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Equals
+  nameWithType: CornerShape.Equals
+- uid: Egami.Drawing.CornerShape.GetHashCode
+  name: GetHashCode()
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_GetHashCode
+  commentId: M:Egami.Drawing.CornerShape.GetHashCode
+  fullName: Egami.Drawing.CornerShape.GetHashCode()
+  nameWithType: CornerShape.GetHashCode()
+- uid: Egami.Drawing.CornerShape.GetHashCode*
+  name: GetHashCode
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_GetHashCode_
+  commentId: Overload:Egami.Drawing.CornerShape.GetHashCode
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.GetHashCode
+  nameWithType: CornerShape.GetHashCode
+- uid: Egami.Drawing.CornerShape.IsConcave
+  name: IsConcave
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_IsConcave
+  commentId: P:Egami.Drawing.CornerShape.IsConcave
+  fullName: Egami.Drawing.CornerShape.IsConcave
+  nameWithType: CornerShape.IsConcave
+- uid: Egami.Drawing.CornerShape.IsConcave*
+  name: IsConcave
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_IsConcave_
+  commentId: Overload:Egami.Drawing.CornerShape.IsConcave
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.IsConcave
+  nameWithType: CornerShape.IsConcave
+- uid: Egami.Drawing.CornerShape.K
+  name: K
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_K
+  commentId: P:Egami.Drawing.CornerShape.K
+  fullName: Egami.Drawing.CornerShape.K
+  nameWithType: CornerShape.K
+- uid: Egami.Drawing.CornerShape.K*
+  name: K
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_K_
+  commentId: Overload:Egami.Drawing.CornerShape.K
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.K
+  nameWithType: CornerShape.K
+- uid: Egami.Drawing.CornerShape.Lerp(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape,System.Single)
+  name: Lerp(CornerShape, CornerShape, float)
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Lerp_Egami_Drawing_CornerShape_Egami_Drawing_CornerShape_System_Single_
+  commentId: M:Egami.Drawing.CornerShape.Lerp(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape,System.Single)
+  name.vb: Lerp(CornerShape, CornerShape, Single)
+  fullName: Egami.Drawing.CornerShape.Lerp(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape, float)
+  fullName.vb: Egami.Drawing.CornerShape.Lerp(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape, Single)
+  nameWithType: CornerShape.Lerp(CornerShape, CornerShape, float)
+  nameWithType.vb: CornerShape.Lerp(CornerShape, CornerShape, Single)
+- uid: Egami.Drawing.CornerShape.Lerp*
+  name: Lerp
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Lerp_
+  commentId: Overload:Egami.Drawing.CornerShape.Lerp
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Lerp
+  nameWithType: CornerShape.Lerp
+- uid: Egami.Drawing.CornerShape.Notch
+  name: Notch
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Notch
+  commentId: P:Egami.Drawing.CornerShape.Notch
+  fullName: Egami.Drawing.CornerShape.Notch
+  nameWithType: CornerShape.Notch
+- uid: Egami.Drawing.CornerShape.Notch*
+  name: Notch
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Notch_
+  commentId: Overload:Egami.Drawing.CornerShape.Notch
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Notch
+  nameWithType: CornerShape.Notch
+- uid: Egami.Drawing.CornerShape.Round
+  name: Round
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Round
+  commentId: P:Egami.Drawing.CornerShape.Round
+  fullName: Egami.Drawing.CornerShape.Round
+  nameWithType: CornerShape.Round
+- uid: Egami.Drawing.CornerShape.Round*
+  name: Round
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Round_
+  commentId: Overload:Egami.Drawing.CornerShape.Round
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Round
+  nameWithType: CornerShape.Round
+- uid: Egami.Drawing.CornerShape.Scoop
+  name: Scoop
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Scoop
+  commentId: P:Egami.Drawing.CornerShape.Scoop
+  fullName: Egami.Drawing.CornerShape.Scoop
+  nameWithType: CornerShape.Scoop
+- uid: Egami.Drawing.CornerShape.Scoop*
+  name: Scoop
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Scoop_
+  commentId: Overload:Egami.Drawing.CornerShape.Scoop
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Scoop
+  nameWithType: CornerShape.Scoop
+- uid: Egami.Drawing.CornerShape.Square
+  name: Square
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Square
+  commentId: P:Egami.Drawing.CornerShape.Square
+  fullName: Egami.Drawing.CornerShape.Square
+  nameWithType: CornerShape.Square
+- uid: Egami.Drawing.CornerShape.Square*
+  name: Square
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Square_
+  commentId: Overload:Egami.Drawing.CornerShape.Square
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Square
+  nameWithType: CornerShape.Square
+- uid: Egami.Drawing.CornerShape.Squircle
+  name: Squircle
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Squircle
+  commentId: P:Egami.Drawing.CornerShape.Squircle
+  fullName: Egami.Drawing.CornerShape.Squircle
+  nameWithType: CornerShape.Squircle
+- uid: Egami.Drawing.CornerShape.Squircle*
+  name: Squircle
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Squircle_
+  commentId: Overload:Egami.Drawing.CornerShape.Squircle
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Squircle
+  nameWithType: CornerShape.Squircle
+- uid: Egami.Drawing.CornerShape.Superellipse(System.Single)
+  name: Superellipse(float)
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Superellipse_System_Single_
+  commentId: M:Egami.Drawing.CornerShape.Superellipse(System.Single)
+  name.vb: Superellipse(Single)
+  fullName: Egami.Drawing.CornerShape.Superellipse(float)
+  fullName.vb: Egami.Drawing.CornerShape.Superellipse(Single)
+  nameWithType: CornerShape.Superellipse(float)
+  nameWithType.vb: CornerShape.Superellipse(Single)
+- uid: Egami.Drawing.CornerShape.Superellipse*
+  name: Superellipse
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_Superellipse_
+  commentId: Overload:Egami.Drawing.CornerShape.Superellipse
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.Superellipse
+  nameWithType: CornerShape.Superellipse
+- uid: Egami.Drawing.CornerShape.ToString
+  name: ToString()
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_ToString
+  commentId: M:Egami.Drawing.CornerShape.ToString
+  fullName: Egami.Drawing.CornerShape.ToString()
+  nameWithType: CornerShape.ToString()
+- uid: Egami.Drawing.CornerShape.ToString*
+  name: ToString
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_ToString_
+  commentId: Overload:Egami.Drawing.CornerShape.ToString
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShape.ToString
+  nameWithType: CornerShape.ToString
+- uid: Egami.Drawing.CornerShape.op_Equality(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape)
+  name: operator ==(CornerShape, CornerShape)
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_op_Equality_Egami_Drawing_CornerShape_Egami_Drawing_CornerShape_
+  commentId: M:Egami.Drawing.CornerShape.op_Equality(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape)
+  name.vb: =(CornerShape, CornerShape)
+  fullName: Egami.Drawing.CornerShape.operator ==(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape)
+  fullName.vb: Egami.Drawing.CornerShape.=(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape)
+  nameWithType: CornerShape.operator ==(CornerShape, CornerShape)
+  nameWithType.vb: CornerShape.=(CornerShape, CornerShape)
+- uid: Egami.Drawing.CornerShape.op_Equality*
+  name: operator ==
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_op_Equality_
+  commentId: Overload:Egami.Drawing.CornerShape.op_Equality
+  isSpec: "True"
+  name.vb: =
+  fullName: Egami.Drawing.CornerShape.operator ==
+  fullName.vb: Egami.Drawing.CornerShape.=
+  nameWithType: CornerShape.operator ==
+  nameWithType.vb: CornerShape.=
+- uid: Egami.Drawing.CornerShape.op_Inequality(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape)
+  name: operator !=(CornerShape, CornerShape)
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_op_Inequality_Egami_Drawing_CornerShape_Egami_Drawing_CornerShape_
+  commentId: M:Egami.Drawing.CornerShape.op_Inequality(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape)
+  name.vb: <>(CornerShape, CornerShape)
+  fullName: Egami.Drawing.CornerShape.operator !=(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape)
+  fullName.vb: Egami.Drawing.CornerShape.<>(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape)
+  nameWithType: CornerShape.operator !=(CornerShape, CornerShape)
+  nameWithType.vb: CornerShape.<>(CornerShape, CornerShape)
+- uid: Egami.Drawing.CornerShape.op_Inequality*
+  name: operator !=
+  href: api/Egami.Drawing.CornerShape.html#Egami_Drawing_CornerShape_op_Inequality_
+  commentId: Overload:Egami.Drawing.CornerShape.op_Inequality
+  isSpec: "True"
+  name.vb: <>
+  fullName: Egami.Drawing.CornerShape.operator !=
+  fullName.vb: Egami.Drawing.CornerShape.<>
+  nameWithType: CornerShape.operator !=
+  nameWithType.vb: CornerShape.<>
+- uid: Egami.Drawing.CornerShapes
+  name: CornerShapes
+  href: api/Egami.Drawing.CornerShapes.html
+  commentId: T:Egami.Drawing.CornerShapes
+  fullName: Egami.Drawing.CornerShapes
+  nameWithType: CornerShapes
+- uid: Egami.Drawing.CornerShapes.#ctor(Egami.Drawing.CornerShape)
+  name: CornerShapes(CornerShape)
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes__ctor_Egami_Drawing_CornerShape_
+  commentId: M:Egami.Drawing.CornerShapes.#ctor(Egami.Drawing.CornerShape)
+  name.vb: New(CornerShape)
+  fullName: Egami.Drawing.CornerShapes.CornerShapes(Egami.Drawing.CornerShape)
+  fullName.vb: Egami.Drawing.CornerShapes.New(Egami.Drawing.CornerShape)
+  nameWithType: CornerShapes.CornerShapes(CornerShape)
+  nameWithType.vb: CornerShapes.New(CornerShape)
+- uid: Egami.Drawing.CornerShapes.#ctor(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape,Egami.Drawing.CornerShape,Egami.Drawing.CornerShape)
+  name: CornerShapes(CornerShape, CornerShape, CornerShape, CornerShape)
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes__ctor_Egami_Drawing_CornerShape_Egami_Drawing_CornerShape_Egami_Drawing_CornerShape_Egami_Drawing_CornerShape_
+  commentId: M:Egami.Drawing.CornerShapes.#ctor(Egami.Drawing.CornerShape,Egami.Drawing.CornerShape,Egami.Drawing.CornerShape,Egami.Drawing.CornerShape)
+  name.vb: New(CornerShape, CornerShape, CornerShape, CornerShape)
+  fullName: Egami.Drawing.CornerShapes.CornerShapes(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape, Egami.Drawing.CornerShape, Egami.Drawing.CornerShape)
+  fullName.vb: Egami.Drawing.CornerShapes.New(Egami.Drawing.CornerShape, Egami.Drawing.CornerShape, Egami.Drawing.CornerShape, Egami.Drawing.CornerShape)
+  nameWithType: CornerShapes.CornerShapes(CornerShape, CornerShape, CornerShape, CornerShape)
+  nameWithType.vb: CornerShapes.New(CornerShape, CornerShape, CornerShape, CornerShape)
+- uid: Egami.Drawing.CornerShapes.#ctor*
+  name: CornerShapes
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes__ctor_
+  commentId: Overload:Egami.Drawing.CornerShapes.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Drawing.CornerShapes.CornerShapes
+  fullName.vb: Egami.Drawing.CornerShapes.New
+  nameWithType: CornerShapes.CornerShapes
+  nameWithType.vb: CornerShapes.New
+- uid: Egami.Drawing.CornerShapes.BottomLeft
+  name: BottomLeft
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_BottomLeft
+  commentId: P:Egami.Drawing.CornerShapes.BottomLeft
+  fullName: Egami.Drawing.CornerShapes.BottomLeft
+  nameWithType: CornerShapes.BottomLeft
+- uid: Egami.Drawing.CornerShapes.BottomLeft*
+  name: BottomLeft
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_BottomLeft_
+  commentId: Overload:Egami.Drawing.CornerShapes.BottomLeft
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShapes.BottomLeft
+  nameWithType: CornerShapes.BottomLeft
+- uid: Egami.Drawing.CornerShapes.BottomRight
+  name: BottomRight
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_BottomRight
+  commentId: P:Egami.Drawing.CornerShapes.BottomRight
+  fullName: Egami.Drawing.CornerShapes.BottomRight
+  nameWithType: CornerShapes.BottomRight
+- uid: Egami.Drawing.CornerShapes.BottomRight*
+  name: BottomRight
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_BottomRight_
+  commentId: Overload:Egami.Drawing.CornerShapes.BottomRight
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShapes.BottomRight
+  nameWithType: CornerShapes.BottomRight
+- uid: Egami.Drawing.CornerShapes.Round
+  name: Round
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_Round
+  commentId: P:Egami.Drawing.CornerShapes.Round
+  fullName: Egami.Drawing.CornerShapes.Round
+  nameWithType: CornerShapes.Round
+- uid: Egami.Drawing.CornerShapes.Round*
+  name: Round
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_Round_
+  commentId: Overload:Egami.Drawing.CornerShapes.Round
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShapes.Round
+  nameWithType: CornerShapes.Round
+- uid: Egami.Drawing.CornerShapes.TopLeft
+  name: TopLeft
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_TopLeft
+  commentId: P:Egami.Drawing.CornerShapes.TopLeft
+  fullName: Egami.Drawing.CornerShapes.TopLeft
+  nameWithType: CornerShapes.TopLeft
+- uid: Egami.Drawing.CornerShapes.TopLeft*
+  name: TopLeft
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_TopLeft_
+  commentId: Overload:Egami.Drawing.CornerShapes.TopLeft
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShapes.TopLeft
+  nameWithType: CornerShapes.TopLeft
+- uid: Egami.Drawing.CornerShapes.TopRight
+  name: TopRight
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_TopRight
+  commentId: P:Egami.Drawing.CornerShapes.TopRight
+  fullName: Egami.Drawing.CornerShapes.TopRight
+  nameWithType: CornerShapes.TopRight
+- uid: Egami.Drawing.CornerShapes.TopRight*
+  name: TopRight
+  href: api/Egami.Drawing.CornerShapes.html#Egami_Drawing_CornerShapes_TopRight_
+  commentId: Overload:Egami.Drawing.CornerShapes.TopRight
+  isSpec: "True"
+  fullName: Egami.Drawing.CornerShapes.TopRight
+  nameWithType: CornerShapes.TopRight
 - uid: Egami.Drawing.CustomPaint
   name: CustomPaint
   href: api/Egami.Drawing.CustomPaint.html
@@ -24881,6 +25406,31 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.Path.RoundRect
   nameWithType: Path.RoundRect
+- uid: Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect,System.Single)
+  name: RoundRectContour(RoundRect, float)
+  href: api/Egami.Drawing.Path.html#Egami_Drawing_Path_RoundRectContour_Egami_Drawing_RoundRect_System_Single_
+  commentId: M:Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect,System.Single)
+  name.vb: RoundRectContour(RoundRect, Single)
+  fullName: Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect, float)
+  fullName.vb: Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect, Single)
+  nameWithType: Path.RoundRectContour(RoundRect, float)
+  nameWithType.vb: Path.RoundRectContour(RoundRect, Single)
+- uid: Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect,System.Single,System.Single,System.Single,System.Single)
+  name: RoundRectContour(RoundRect, float, float, float, float)
+  href: api/Egami.Drawing.Path.html#Egami_Drawing_Path_RoundRectContour_Egami_Drawing_RoundRect_System_Single_System_Single_System_Single_System_Single_
+  commentId: M:Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect,System.Single,System.Single,System.Single,System.Single)
+  name.vb: RoundRectContour(RoundRect, Single, Single, Single, Single)
+  fullName: Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect, float, float, float, float)
+  fullName.vb: Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect, Single, Single, Single, Single)
+  nameWithType: Path.RoundRectContour(RoundRect, float, float, float, float)
+  nameWithType.vb: Path.RoundRectContour(RoundRect, Single, Single, Single, Single)
+- uid: Egami.Drawing.Path.RoundRectContour*
+  name: RoundRectContour
+  href: api/Egami.Drawing.Path.html#Egami_Drawing_Path_RoundRectContour_
+  commentId: Overload:Egami.Drawing.Path.RoundRectContour
+  isSpec: "True"
+  fullName: Egami.Drawing.Path.RoundRectContour
+  nameWithType: Path.RoundRectContour
 - uid: Egami.Drawing.Path.Simplify(System.Single)
   name: Simplify(float)
   href: api/Egami.Drawing.Path.html#Egami_Drawing_Path_Simplify_System_Single_
@@ -27194,6 +27744,15 @@ references:
   fullName.vb: Egami.Drawing.RoundRect.New(Egami.Drawing.RectF, Egami.Drawing.CornerRadii)
   nameWithType: RoundRect.RoundRect(RectF, CornerRadii)
   nameWithType.vb: RoundRect.New(RectF, CornerRadii)
+- uid: Egami.Drawing.RoundRect.#ctor(Egami.Drawing.RectF,Egami.Drawing.CornerRadii,Egami.Drawing.CornerShapes)
+  name: RoundRect(RectF, CornerRadii, CornerShapes)
+  href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect__ctor_Egami_Drawing_RectF_Egami_Drawing_CornerRadii_Egami_Drawing_CornerShapes_
+  commentId: M:Egami.Drawing.RoundRect.#ctor(Egami.Drawing.RectF,Egami.Drawing.CornerRadii,Egami.Drawing.CornerShapes)
+  name.vb: New(RectF, CornerRadii, CornerShapes)
+  fullName: Egami.Drawing.RoundRect.RoundRect(Egami.Drawing.RectF, Egami.Drawing.CornerRadii, Egami.Drawing.CornerShapes)
+  fullName.vb: Egami.Drawing.RoundRect.New(Egami.Drawing.RectF, Egami.Drawing.CornerRadii, Egami.Drawing.CornerShapes)
+  nameWithType: RoundRect.RoundRect(RectF, CornerRadii, CornerShapes)
+  nameWithType.vb: RoundRect.New(RectF, CornerRadii, CornerShapes)
 - uid: Egami.Drawing.RoundRect.#ctor(Egami.Drawing.RectF,System.Single)
   name: RoundRect(RectF, float)
   href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect__ctor_Egami_Drawing_RectF_System_Single_
@@ -27248,6 +27807,19 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.RoundRect.Contains
   nameWithType: RoundRect.Contains
+- uid: Egami.Drawing.RoundRect.HasShapedCorners
+  name: HasShapedCorners
+  href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect_HasShapedCorners
+  commentId: P:Egami.Drawing.RoundRect.HasShapedCorners
+  fullName: Egami.Drawing.RoundRect.HasShapedCorners
+  nameWithType: RoundRect.HasShapedCorners
+- uid: Egami.Drawing.RoundRect.HasShapedCorners*
+  name: HasShapedCorners
+  href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect_HasShapedCorners_
+  commentId: Overload:Egami.Drawing.RoundRect.HasShapedCorners
+  isSpec: "True"
+  fullName: Egami.Drawing.RoundRect.HasShapedCorners
+  nameWithType: RoundRect.HasShapedCorners
 - uid: Egami.Drawing.RoundRect.Inflate(System.Single)
   name: Inflate(float)
   href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect_Inflate_System_Single_
@@ -27329,6 +27901,19 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.RoundRect.Radii
   nameWithType: RoundRect.Radii
+- uid: Egami.Drawing.RoundRect.Shapes
+  name: Shapes
+  href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect_Shapes
+  commentId: P:Egami.Drawing.RoundRect.Shapes
+  fullName: Egami.Drawing.RoundRect.Shapes
+  nameWithType: RoundRect.Shapes
+- uid: Egami.Drawing.RoundRect.Shapes*
+  name: Shapes
+  href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect_Shapes_
+  commentId: Overload:Egami.Drawing.RoundRect.Shapes
+  isSpec: "True"
+  fullName: Egami.Drawing.RoundRect.Shapes
+  nameWithType: RoundRect.Shapes
 - uid: Egami.Drawing.RoundRect.ToString
   name: ToString()
   href: api/Egami.Drawing.RoundRect.html#Egami_Drawing_RoundRect_ToString
@@ -103380,6 +103965,65 @@ references:
   isSpec: "True"
   fullName: Egami.Raster.TrimBounds
   nameWithType: Raster.TrimBounds
+- uid: Egami.Raster.VerifyContentCredentials(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name: VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentials_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.VerifyContentCredentials(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name.vb: VerifyContentCredentials(Stream, ContentCredentialsOptions, EgamiContext)
+  fullName: Egami.Raster.VerifyContentCredentials(System.IO.Stream, Egami.ContentCredentials.ContentCredentialsOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.VerifyContentCredentials(System.IO.Stream, Egami.ContentCredentials.ContentCredentialsOptions, Egami.EgamiContext)
+  nameWithType: Raster.VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)
+  nameWithType.vb: Raster.VerifyContentCredentials(Stream, ContentCredentialsOptions, EgamiContext)
+- uid: Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory{System.Byte},Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name: VerifyContentCredentials(ReadOnlyMemory<byte>, ContentCredentialsOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentials_System_ReadOnlyMemory_System_Byte__Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory{System.Byte},Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name.vb: VerifyContentCredentials(ReadOnlyMemory(Of Byte), ContentCredentialsOptions, EgamiContext)
+  fullName: Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory<byte>, Egami.ContentCredentials.ContentCredentialsOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory(Of Byte), Egami.ContentCredentials.ContentCredentialsOptions, Egami.EgamiContext)
+  nameWithType: Raster.VerifyContentCredentials(ReadOnlyMemory<byte>, ContentCredentialsOptions?, EgamiContext?)
+  nameWithType.vb: Raster.VerifyContentCredentials(ReadOnlyMemory(Of Byte), ContentCredentialsOptions, EgamiContext)
+- uid: Egami.Raster.VerifyContentCredentials(System.String,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name: VerifyContentCredentials(string, ContentCredentialsOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentials_System_String_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.VerifyContentCredentials(System.String,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name.vb: VerifyContentCredentials(String, ContentCredentialsOptions, EgamiContext)
+  fullName: Egami.Raster.VerifyContentCredentials(string, Egami.ContentCredentials.ContentCredentialsOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.VerifyContentCredentials(String, Egami.ContentCredentials.ContentCredentialsOptions, Egami.EgamiContext)
+  nameWithType: Raster.VerifyContentCredentials(string, ContentCredentialsOptions?, EgamiContext?)
+  nameWithType.vb: Raster.VerifyContentCredentials(String, ContentCredentialsOptions, EgamiContext)
+- uid: Egami.Raster.VerifyContentCredentials*
+  name: VerifyContentCredentials
+  href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentials_
+  commentId: Overload:Egami.Raster.VerifyContentCredentials
+  isSpec: "True"
+  fullName: Egami.Raster.VerifyContentCredentials
+  nameWithType: Raster.VerifyContentCredentials
+- uid: Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name: VerifyContentCredentialsAsync(Stream, ContentCredentialsOptions?, EgamiContext?, CancellationToken)
+  href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentialsAsync_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name.vb: VerifyContentCredentialsAsync(Stream, ContentCredentialsOptions, EgamiContext, CancellationToken)
+  fullName: Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream, Egami.ContentCredentials.ContentCredentialsOptions?, Egami.EgamiContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream, Egami.ContentCredentials.ContentCredentialsOptions, Egami.EgamiContext, System.Threading.CancellationToken)
+  nameWithType: Raster.VerifyContentCredentialsAsync(Stream, ContentCredentialsOptions?, EgamiContext?, CancellationToken)
+  nameWithType.vb: Raster.VerifyContentCredentialsAsync(Stream, ContentCredentialsOptions, EgamiContext, CancellationToken)
+- uid: Egami.Raster.VerifyContentCredentialsAsync(System.String,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name: VerifyContentCredentialsAsync(string, ContentCredentialsOptions?, EgamiContext?, CancellationToken)
+  href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentialsAsync_System_String_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Raster.VerifyContentCredentialsAsync(System.String,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name.vb: VerifyContentCredentialsAsync(String, ContentCredentialsOptions, EgamiContext, CancellationToken)
+  fullName: Egami.Raster.VerifyContentCredentialsAsync(string, Egami.ContentCredentials.ContentCredentialsOptions?, Egami.EgamiContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Raster.VerifyContentCredentialsAsync(String, Egami.ContentCredentials.ContentCredentialsOptions, Egami.EgamiContext, System.Threading.CancellationToken)
+  nameWithType: Raster.VerifyContentCredentialsAsync(string, ContentCredentialsOptions?, EgamiContext?, CancellationToken)
+  nameWithType.vb: Raster.VerifyContentCredentialsAsync(String, ContentCredentialsOptions, EgamiContext, CancellationToken)
+- uid: Egami.Raster.VerifyContentCredentialsAsync*
+  name: VerifyContentCredentialsAsync
+  href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentialsAsync_
+  commentId: Overload:Egami.Raster.VerifyContentCredentialsAsync
+  isSpec: "True"
+  fullName: Egami.Raster.VerifyContentCredentialsAsync
+  nameWithType: Raster.VerifyContentCredentialsAsync
 - uid: Egami.Raster.Width
   name: Width
   href: api/Egami.Raster.html#Egami_Raster_Width

@@ -560,7 +560,7 @@ canvas.EndMarkedContent();</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_Clear_Egami_Pixels_Rgba8_" data-uid="Egami.Drawing.Canvas.Clear(Egami.Pixels.Rgba8)">
   Clear(Rgba8)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L576"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L601"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces every pixel inside the clip with a color.</p>
@@ -593,7 +593,7 @@ canvas.EndMarkedContent();</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_Clear_Egami_Pixels_RgbaF32_" data-uid="Egami.Drawing.Canvas.Clear(Egami.Pixels.RgbaF32)">
   Clear(RgbaF32)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L567"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L592"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces every pixel inside the clip with a color: <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_DrawPaint_Egami_Drawing_Paint_">DrawPaint(Paint)</a> with <a class="xref" href="Egami.Operations.BlendMode.html#Egami_Operations_BlendMode_Source">Source</a>.</p>
@@ -626,7 +626,7 @@ canvas.EndMarkedContent();</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_ClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_" data-uid="Egami.Drawing.Canvas.ClipPath(Egami.Drawing.Path,Egami.Drawing.ClipOp,System.Boolean)">
   ClipPath(Path, ClipOp, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L230"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L239"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clips later drawing to the area a path covers by its fill rule, or to outside it.</p>
@@ -806,7 +806,7 @@ canvas.FillCircle(new Vector2(100, 190), 40, Rgba8.Black);</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_Dispose" data-uid="Egami.Drawing.Canvas.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L648"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L673"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Restores every saved state and releases the backend's resources. Drawing afterwards throws.</p>
@@ -833,7 +833,7 @@ canvas.FillCircle(new Vector2(100, 190), 40, Rgba8.Black);</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_Dispose_System_Boolean_" data-uid="Egami.Drawing.Canvas.Dispose(System.Boolean)">
   Dispose(bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L668"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L693"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Releases the backend's resources; called once by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Dispose">Dispose()</a> after every state is restored.</p>
@@ -1265,7 +1265,7 @@ canvas.DrawImage(jpeg, new RectF(20, 20, 128, 96));</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_DrawImage_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_RectF_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.DrawImage(Egami.Raster,Egami.Drawing.RectF,Egami.Drawing.RectF,Egami.Operations.SamplingOptions,Egami.Drawing.Paint)">
   DrawImage(Raster, RectF, RectF, SamplingOptions?, Paint?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L620"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L645"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws part of an image scaled to fill a local rectangle, under the current transform and clip. Samples near the source
@@ -1335,7 +1335,7 @@ using (RasterCanvas&lt;Rgba8&gt; canvas = page.CreateCanvas())
 
   <h3 id="Egami_Drawing_Canvas_DrawImage_Egami_Raster_Egami_Drawing_RectF_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.DrawImage(Egami.Raster,Egami.Drawing.RectF,Egami.Operations.SamplingOptions,Egami.Drawing.Paint)">
   DrawImage(Raster, RectF, SamplingOptions?, Paint?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L601"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L626"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws a whole image scaled to fill a local rectangle.</p>
@@ -1395,7 +1395,7 @@ using (RasterCanvas&lt;Rgba8&gt; canvas = page.CreateCanvas())
 
   <h3 id="Egami_Drawing_Canvas_DrawImage_Egami_Raster_System_Numerics_Vector2_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.DrawImage(Egami.Raster,System.Numerics.Vector2,Egami.Operations.SamplingOptions,Egami.Drawing.Paint)">
   DrawImage(Raster, Vector2, SamplingOptions?, Paint?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L586"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L611"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws a whole image with its top-left corner at a local point, at its own size in local units.</p>
@@ -1660,7 +1660,7 @@ ways, as Skia's drawImageNine. When the destination is smaller than the corners,
 
   <h3 id="Egami_Drawing_Canvas_DrawLine_System_Numerics_Vector2_System_Numerics_Vector2_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.DrawLine(System.Numerics.Vector2,System.Numerics.Vector2,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   DrawLine(Vector2, Vector2, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L490"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L515"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Strokes a straight line.</p>
@@ -1780,7 +1780,7 @@ color space, premultiplied; values interpolate and then look up <code class="par
 
   <h3 id="Egami_Drawing_Canvas_DrawPaint_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.DrawPaint(Egami.Drawing.Paint)">
   DrawPaint(Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L559"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L584"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills the whole clip with a paint.</p>
@@ -1959,7 +1959,7 @@ using Raster&lt;Rgba8&gt; icon = logo.ToRaster&lt;Rgba8&gt;(scale: 2);</code></p
 
   <h3 id="Egami_Drawing_Canvas_DrawPoints_Egami_Drawing_PointMode_System_ReadOnlySpan_System_Numerics_Vector2__Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.DrawPoints(Egami.Drawing.PointMode,System.ReadOnlySpan{System.Numerics.Vector2},Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   DrawPoints(PointMode, ReadOnlySpan&lt;Vector2&gt;, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L509"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L534"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws points as dots, pairs as lines, or all of them as one polyline, with a pen.</p>
@@ -2558,7 +2558,7 @@ GlyphRun dial = GlyphRun.CreateTransformed(font, [face.GetGlyph('N'), face.GetGl
 
   <h3 id="Egami_Drawing_Canvas_FillArc_Egami_Drawing_RectF_System_Single_System_Single_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.FillArc(Egami.Drawing.RectF,System.Single,System.Single,Egami.Drawing.Paint)">
   FillArc(RectF, float, float, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L398"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L423"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills a pie slice of an ellipse: 0 degrees is the right end of its horizontal axis, and positive angles turn clockwise.</p>
@@ -2671,7 +2671,7 @@ using (RasterCanvas&lt;Rgba8&gt; canvas = plaque.CreateCanvas())
 
   <h3 id="Egami_Drawing_Canvas_FillCircle_System_Numerics_Vector2_System_Single_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.FillCircle(System.Numerics.Vector2,System.Single,Egami.Drawing.Paint)">
   FillCircle(Vector2, float, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L359"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L384"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills a circle.</p>
@@ -2729,7 +2729,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_FillOval_Egami_Drawing_RectF_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.FillOval(Egami.Drawing.RectF,Egami.Drawing.Paint)">
   FillOval(RectF, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L325"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L350"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills the ellipse that fills a rectangle.</p>
@@ -2765,7 +2765,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_FillPath_Egami_Drawing_Path_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.FillPath(Egami.Drawing.Path,Egami.Drawing.Paint)">
   FillPath(Path, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L451"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L476"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills a path by its fill rule.</p>
@@ -2826,7 +2826,7 @@ RectF box = heart.TightBounds;                       // curves measured at their
 
   <h3 id="Egami_Drawing_Canvas_FillRect_Egami_Drawing_RectF_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.FillRect(Egami.Drawing.RectF,Egami.Drawing.Paint)">
   FillRect(RectF, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L267"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L276"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills a rectangle.</p>
@@ -2881,7 +2881,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_FillRing_Egami_Drawing_RoundRect_Egami_Drawing_RoundRect_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.FillRing(Egami.Drawing.RoundRect,Egami.Drawing.RoundRect,Egami.Drawing.Paint)">
   FillRing(RoundRect, RoundRect, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L436"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L461"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills the ring between two round rectangles, as <a class="xref" href="Egami.Drawing.Path.html#Egami_Drawing_Path_Ring_Egami_Drawing_RoundRect_Egami_Drawing_RoundRect_">Ring(RoundRect, RoundRect)</a> describes.</p>
@@ -2920,7 +2920,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_FillRoundRect_Egami_Drawing_RoundRect_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.FillRoundRect(Egami.Drawing.RoundRect,Egami.Drawing.Paint)">
   FillRoundRect(RoundRect, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L297"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L306"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills a round rectangle.</p>
@@ -2989,7 +2989,7 @@ canvas.FillPath(star, new Rgba8(220, 160, 0, 255));</code></pre>
 
   <h3 id="Egami_Drawing_Canvas_OnClear_Egami_Pixels_RgbaF32_" data-uid="Egami.Drawing.Canvas.OnClear(Egami.Pixels.RgbaF32)">
   OnClear(RgbaF32)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L711"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L736"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces everything inside the clip with a color. A PDF page can write it as a filled rectangle over a white or transparent
@@ -3023,7 +3023,7 @@ page; by default it is <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Dra
 
   <h3 id="Egami_Drawing_Canvas_OnClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_" data-uid="Egami.Drawing.Canvas.OnClipPath(Egami.Drawing.Path,Egami.Drawing.ClipOp,System.Boolean)">
   OnClipPath(Path, ClipOp, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L704"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L729"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clips by a path's fill.</p>
@@ -3062,7 +3062,7 @@ page; by default it is <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Dra
 
   <h3 id="Egami_Drawing_Canvas_OnClipRect_Egami_Drawing_RectF_Egami_Drawing_ClipOp_System_Boolean_" data-uid="Egami.Drawing.Canvas.OnClipRect(Egami.Drawing.RectF,Egami.Drawing.ClipOp,System.Boolean)">
   OnClipRect(RectF, ClipOp, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L692"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L717"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clips by a rectangle. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_">OnClipPath(Path, ClipOp, bool)</a>.</p>
@@ -3101,10 +3101,10 @@ page; by default it is <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Dra
 
   <h3 id="Egami_Drawing_Canvas_OnClipRoundRect_Egami_Drawing_RoundRect_Egami_Drawing_ClipOp_System_Boolean_" data-uid="Egami.Drawing.Canvas.OnClipRoundRect(Egami.Drawing.RoundRect,Egami.Drawing.ClipOp,System.Boolean)">
   OnClipRoundRect(RoundRect, ClipOp, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L698"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L723"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Clips by a round rectangle. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_">OnClipPath(Path, ClipOp, bool)</a>.</p>
+  <div class="markdown level1 summary"><p>Clips by a round rectangle with round corners; a shaped one goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_">OnClipPath(Path, ClipOp, bool)</a>, as this does by default.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -3347,7 +3347,7 @@ backend with text of its own, such as a PDF page writing text operators, overrid
 
   <h3 id="Egami_Drawing_Canvas_OnDrawImage_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_RectF_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.OnDrawImage(Egami.Raster,Egami.Drawing.RectF,Egami.Drawing.RectF,Egami.Operations.SamplingOptions,Egami.Drawing.Paint)">
   OnDrawImage(Raster, RectF, RectF, SamplingOptions, Paint?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L792"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L817"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws part of an image into a local rectangle.</p>
@@ -3608,7 +3608,7 @@ device unit, over the mesh's bounds, and placed with <a class="xref" href="Egami
 
   <h3 id="Egami_Drawing_Canvas_OnDrawOval_Egami_Drawing_RectF_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.OnDrawOval(Egami.Drawing.RectF,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawOval(RectF, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L741"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L766"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills or strokes an ellipse. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>.</p>
@@ -3647,7 +3647,7 @@ device unit, over the mesh's bounds, and placed with <a class="xref" href="Egami
 
   <h3 id="Egami_Drawing_Canvas_OnDrawPaint_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.OnDrawPaint(Egami.Drawing.Paint)">
   OnDrawPaint(Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L715"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L740"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills the clip. By default it fills the device clip bounds mapped back to local coordinates.</p>
@@ -3723,7 +3723,7 @@ triangles under the current transform and drawn with <a class="xref" href="Egami
 
   <h3 id="Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.OnDrawPath(Egami.Drawing.Path,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawPath(Path, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L750"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L775"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills a path by its fill rule, or strokes it.</p>
@@ -3858,7 +3858,7 @@ draws its cached image) and restores.</p>
 
   <h3 id="Egami_Drawing_Canvas_OnDrawPoints_Egami_Drawing_PointMode_System_ReadOnlySpan_System_Numerics_Vector2__Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.OnDrawPoints(Egami.Drawing.PointMode,System.ReadOnlySpan{System.Numerics.Vector2},Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawPoints(PointMode, ReadOnlySpan&lt;Vector2&gt;, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L757"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L782"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws points, lines or a polyline. By default each dot or line goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>, the polyline as one path.</p>
@@ -3900,7 +3900,7 @@ draws its cached image) and restores.</p>
 
   <h3 id="Egami_Drawing_Canvas_OnDrawRect_Egami_Drawing_RectF_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.OnDrawRect(Egami.Drawing.RectF,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawRect(RectF, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L729"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L754"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills or strokes a rectangle. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>.</p>
@@ -3939,10 +3939,10 @@ draws its cached image) and restores.</p>
 
   <h3 id="Egami_Drawing_Canvas_OnDrawRoundRect_Egami_Drawing_RoundRect_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.OnDrawRoundRect(Egami.Drawing.RoundRect,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawRoundRect(RoundRect, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L735"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L760"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Fills or strokes a round rectangle. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>.</p>
+  <div class="markdown level1 summary"><p>Fills or strokes a round rectangle with round corners; a shaped one goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>, as this does by default.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -4005,7 +4005,7 @@ draws its cached image) and restores.</p>
 
   <h3 id="Egami_Drawing_Canvas_OnRestore" data-uid="Egami.Drawing.Canvas.OnRestore">
   OnRestore()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L678"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L703"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Restore">Restore()</a> after the state is popped; <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Matrix">Matrix</a> and <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_DeviceClipBounds">DeviceClipBounds</a> are already the restored ones.</p>
@@ -4061,7 +4061,7 @@ layer through that clip. By default it calls <a class="xref" href="Egami.Drawing
 
   <h3 id="Egami_Drawing_Canvas_OnSave" data-uid="Egami.Drawing.Canvas.OnSave">
   OnSave()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L673"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L698"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Save">Save()</a> after the state is pushed.</p>
@@ -4139,7 +4139,7 @@ calls <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnSav
 
   <h3 id="Egami_Drawing_Canvas_OnSetMatrix_System_Numerics_Matrix3x2_" data-uid="Egami.Drawing.Canvas.OnSetMatrix(System.Numerics.Matrix3x2)">
   OnSetMatrix(Matrix3x2)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L684"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L709"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called whenever the transform changes, with the new transform (also <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Matrix">Matrix</a>).</p>
@@ -4172,7 +4172,7 @@ calls <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnSav
 
   <h3 id="Egami_Drawing_Canvas_QuickReject_Egami_Drawing_Path_" data-uid="Egami.Drawing.Canvas.QuickReject(Egami.Drawing.Path)">
   QuickReject(Path)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L255"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L264"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns whether a path certainly lies outside the clip.</p>
@@ -4211,7 +4211,7 @@ calls <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnSav
 
   <h3 id="Egami_Drawing_Canvas_QuickReject_Egami_Drawing_RectF_" data-uid="Egami.Drawing.Canvas.QuickReject(Egami.Drawing.RectF)">
   QuickReject(RectF)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L242"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L251"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns whether a local rectangle certainly lies outside the clip, so drawing it can be skipped.</p>
@@ -4250,7 +4250,7 @@ calls <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnSav
 
   <h3 id="Egami_Drawing_Canvas_RasterizeFallback_System_Action_Egami_Drawing_Canvas__System_Single_" data-uid="Egami.Drawing.Canvas.RasterizeFallback(System.Action{Egami.Drawing.Canvas},System.Single)">
   RasterizeFallback(Action&lt;Canvas&gt;, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L806"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L831"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws one call into a temporary raster instead, for a backend that cannot express it (a blend mode or paint its format lacks):
@@ -4788,7 +4788,7 @@ transparency groups. Like <a class="xref" href="Egami.Drawing.Canvas.html#Egami_
 
   <h3 id="Egami_Drawing_Canvas_StrokeArc_Egami_Drawing_RectF_System_Single_System_Single_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.StrokeArc(Egami.Drawing.RectF,System.Single,System.Single,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   StrokeArc(RectF, float, float, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L416"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L441"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Strokes the open arc of an ellipse.</p>
@@ -4833,7 +4833,7 @@ transparency groups. Like <a class="xref" href="Egami.Drawing.Canvas.html#Egami_
 
   <h3 id="Egami_Drawing_Canvas_StrokeCircle_System_Numerics_Vector2_System_Single_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.StrokeCircle(System.Numerics.Vector2,System.Single,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   StrokeCircle(Vector2, float, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L375"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L400"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Outlines a circle.</p>
@@ -4875,7 +4875,7 @@ transparency groups. Like <a class="xref" href="Egami.Drawing.Canvas.html#Egami_
 
   <h3 id="Egami_Drawing_Canvas_StrokeOval_Egami_Drawing_RectF_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.StrokeOval(Egami.Drawing.RectF,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   StrokeOval(RectF, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L339"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L364"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Outlines the ellipse that fills a rectangle.</p>
@@ -4914,7 +4914,7 @@ transparency groups. Like <a class="xref" href="Egami.Drawing.Canvas.html#Egami_
 
   <h3 id="Egami_Drawing_Canvas_StrokePath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.StrokePath(Egami.Drawing.Path,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   StrokePath(Path, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L468"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L493"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Outlines a path with a pen.</p>
@@ -4964,7 +4964,7 @@ canvas.StrokeCircle(new Vector2(150, 160), 30, Stroke.Hairline, Rgba8.Red);</cod
 
   <h3 id="Egami_Drawing_Canvas_StrokeRect_Egami_Drawing_RectF_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.StrokeRect(Egami.Drawing.RectF,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   StrokeRect(RectF, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L281"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L290"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Outlines a rectangle.</p>
@@ -5003,7 +5003,7 @@ canvas.StrokeCircle(new Vector2(150, 160), 30, Stroke.Hairline, Rgba8.Red);</cod
 
   <h3 id="Egami_Drawing_Canvas_StrokeRoundRect_Egami_Drawing_RoundRect_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.Canvas.StrokeRoundRect(Egami.Drawing.RoundRect,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   StrokeRoundRect(RoundRect, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L310"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Canvas.cs/#L328"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Outlines a round rectangle.</p>
