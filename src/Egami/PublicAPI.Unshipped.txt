@@ -321,3 +321,10 @@ static Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory<byte> data, E
 static Egami.Raster.VerifyContentCredentials(string! path, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paVerification?
 static Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream! stream, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!
 static Egami.Raster.VerifyContentCredentialsAsync(string! path, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!
+static Egami.ContentCredentials.C2paTrustAnchor.ReadJson(string! json) -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paTrustAnchor!>!
+Egami.Metadata.MetadataEditResult.RemovedContentCredentials.get -> bool
+Egami.Metadata.ContentCredentialsEdit
+Egami.Metadata.ContentCredentialsEdit.Keep = 0 -> Egami.Metadata.ContentCredentialsEdit
+Egami.Metadata.ContentCredentialsEdit.Remove = 1 -> Egami.Metadata.ContentCredentialsEdit
+Egami.Metadata.MetadataEditOptions.ContentCredentials.get -> Egami.Metadata.ContentCredentialsEdit
+Egami.Metadata.MetadataEditOptions.ContentCredentials.init -> void

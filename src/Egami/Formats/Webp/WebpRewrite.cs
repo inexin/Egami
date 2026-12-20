@@ -125,7 +125,11 @@ internal sealed class WebpRewrite : RangeRewrite
         bool exifPlaced = false, xmpPlaced = false;
         foreach (Chunk chunk in _chunks)
         {
-            if (chunk.Type == WebpContainer.Vp8X)
+            if (chunk.Type == ContentCredentials && RemoveContentCredentials)
+            {
+                RemovedContentCredentials = true;
+            }
+            else if (chunk.Type == WebpContainer.Vp8X)
             {
                 byte old = (byte)Math.Max(0, ByteAt(chunk.Offset + 8));
                 byte updated = (byte)((old & ~(IccFlag | ExifFlag | XmpFlag)) | flags);
@@ -188,7 +192,7 @@ internal sealed class WebpRewrite : RangeRewrite
         BinaryPrimitives.WriteUInt32LittleEndian(riff.AsSpan(4), (uint)size);
         BinaryPrimitives.WriteUInt32LittleEndian(riff.AsSpan(8), WebpContainer.Webp);
 
-        List<Part> output = changed == MetadataBlocks.None ? [Part.Source(0, 12)] : [Part.New(riff)];
+        List<Part> output = changed == MetadataBlocks.None && !RemovedContentCredentials ? [Part.Source(0, 12)] : [Part.New(riff)];
         output.AddRange(body);
         if (_end < SourceLength)
         {

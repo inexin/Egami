@@ -102,12 +102,20 @@ internal sealed class TiffRewrite : RangeRewrite
 
         EditPhotoshop(edit, target, changed, warnings);
         edit.Prune();
+        List<(long Offset, byte[] Bytes)> removed = [];
+        if (RemoveContentCredentials)
+        {
+            RemoveStore(edit, removed);
+        }
 
-        List<Part> parts = edit.IsEmpty ? [Part.Source(0, SourceLength)] : Plan(edit, warnings);
+        List<Part> parts = !edit.IsEmpty ? Plan(edit, removed, warnings)
+            : removed.Count > 0 ? Patched(removed, SourceLength)
+            : [Part.Source(0, SourceLength)];
         if (changed != MetadataBlocks.None)
         {
             bool others = _image.Chain.Count > 1 || page.Find(TiffTags.SubIfds) is not null;
-            WarnOfStaleData(target, changed, page.Find(C2paTag) is not null, others, warnings);
+            bool credentials = _image.Chain.Any(ifd => ReadTable(ifd.Offset).Find(C2paTag) is not null);
+            WarnOfStaleData(target, changed, credentials, others, warnings);
         }
 
         return (SourceLength, WriteParts(destination, parts));
@@ -326,7 +334,7 @@ internal sealed class TiffRewrite : RangeRewrite
         page.Set(tag, held is 1 or 7 ? held : type, bytes);
     }
 
-    private List<Part> Plan(IfdEdit edit, WarningList warnings)
+    private List<Part> Plan(IfdEdit edit, List<(long Offset, byte[] Bytes)> removed, WarningList warnings)
     {
         Ranges dead = DeadRanges(edit);
 
@@ -373,15 +381,27 @@ internal sealed class TiffRewrite : RangeRewrite
 
         List<(long Offset, byte[] Bytes)> patches = [];
         long link = _file.Big ? 8 : 4;
+        Table? previous = null;
         if (_index > 0)
         {
-            Table previous = ReadTable(_image.Chain[_index - 1].Offset);
+            previous = ReadTable(_image.Chain[_index - 1].Offset);
             link = previous.Offset + CountSize + ((long)previous.Entries.Count * EntrySize);
         }
 
         byte[] pointer = new byte[_file.OffsetSize];
         Put(pointer, (ulong)ifd);
-        patches.Add((link, pointer));
+        // A table that lost its store entry has its link one entry earlier.
+        int shrunk = previous is null ? -1 : removed.FindIndex(r => r.Offset == previous.Offset);
+        if (shrunk >= 0)
+        {
+            pointer.CopyTo(removed[shrunk].Bytes.AsSpan((int)(link - previous!.Offset) - EntrySize));
+        }
+        else
+        {
+            patches.Add((link, pointer));
+        }
+
+        patches.AddRange(removed);
         if (table is not null)
         {
             patches.Add((ifd, table));
@@ -397,6 +417,19 @@ internal sealed class TiffRewrite : RangeRewrite
             warnings.Add("Metadata.CloudOptimizedLayoutLost", "The file was a Cloud Optimized GeoTIFF; its changed IFD is now at the end, so readers see it as a plain TIFF.");
         }
 
+        List<Part> parts = Patched(patches, end);
+        if (at > end)
+        {
+            parts.Add(Part.New(new byte[at - end]));
+        }
+
+        parts.Add(Part.New(appended.GetBuffer().AsMemory(0, (int)appended.Length)));
+        return parts;
+    }
+
+    // The source up to end, with the patches written over it.
+    private static List<Part> Patched(List<(long Offset, byte[] Bytes)> patches, long end)
+    {
         List<Part> parts = [];
         long from = 0;
         foreach ((long offset, byte[] bytes) in patches.OrderBy(p => p.Offset))
@@ -415,13 +448,75 @@ internal sealed class TiffRewrite : RangeRewrite
             parts.Add(Part.Source(from, end - from));
         }
 
-        if (at > end)
+        return parts;
+    }
+
+    // The store is the value of tag 0xCD41 in the first or last IFD (C2PA, A.3.8). The edited page's IFD is written anew without
+    // it. Another IFD is closed up where it is, or unlinked when the store was all it held. Either way its bytes are zeroed.
+    private void RemoveStore(IfdEdit edit, List<(long Offset, byte[] Bytes)> patches)
+    {
+        if (edit.Old!.Find(C2paTag) is not null)
         {
-            parts.Add(Part.New(new byte[at - end]));
+            edit.Changes[C2paTag] = null;
+            RemovedContentCredentials = true;
         }
 
-        parts.Add(Part.New(appended.GetBuffer().AsMemory(0, (int)appended.Length)));
-        return parts;
+        for (int i = 0; i < _image.Chain.Count; i++)
+        {
+            if (i == _index || ReadTable(_image.Chain[i].Offset) is not Table table || table.Find(C2paTag) is not Entry store)
+            {
+                continue;
+            }
+
+            RemovedContentCredentials = true;
+            if (store.OutOfLine)
+            {
+                patches.Add((store.ValueAt, new byte[store.ByteCount]));
+            }
+
+            byte[] bytes = new byte[table.Length];
+            patches.Add((table.Offset, bytes));
+            if (table.Entries.Count == 1 && i > 0)
+            {
+                // An IFD with no entry is not allowed, so the one before it now points past it.
+                if (i - 1 == _index && !edit.IsEmpty)
+                {
+                    edit.Next = table.Next;
+                    continue;
+                }
+
+                Table previous = ReadTable(_image.Chain[i - 1].Offset);
+                byte[] next = new byte[_file.OffsetSize];
+                Put(next, table.Next);
+                patches.Add((previous.Offset + CountSize + ((long)previous.Entries.Count * EntrySize), next));
+                continue;
+            }
+
+            if (CountSize == 8)
+            {
+                Put(bytes.AsSpan(0, 8), (ulong)(table.Entries.Count - 1));
+            }
+            else if (_file.BigEndian)
+            {
+                BinaryPrimitives.WriteUInt16BigEndian(bytes, (ushort)(table.Entries.Count - 1));
+            }
+            else
+            {
+                BinaryPrimitives.WriteUInt16LittleEndian(bytes, (ushort)(table.Entries.Count - 1));
+            }
+
+            int at = CountSize;
+            foreach (Entry entry in table.Entries)
+            {
+                if (entry.Tag != C2paTag)
+                {
+                    entry.Record.CopyTo(bytes, at);
+                    at += EntrySize;
+                }
+            }
+
+            Put(bytes.AsSpan(at, _file.OffsetSize), table.Next);
+        }
     }
 
     // What the edit stops using and nothing else points at.
@@ -833,7 +928,7 @@ internal sealed class TiffRewrite : RangeRewrite
         }
 
         number.Clear();
-        Put(number[..offsetSize], edit.Old is Table old ? old.Next : 0);
+        Put(number[..offsetSize], edit.Next ?? (edit.Old is Table old ? old.Next : 0));
         stream.Write(number[..offsetSize]);
         return start;
     }
@@ -1005,6 +1100,9 @@ internal sealed class TiffRewrite : RangeRewrite
     private sealed class IfdEdit(Table? old)
     {
         public Table? Old { get; } = old;
+
+        /// <summary>Gets or sets where the IFD's link is to point, when not where it did.</summary>
+        public ulong? Next { get; set; }
 
         /// <summary>Gets the tags to set, or to remove where the value is null.</summary>
         public Dictionary<int, Value?> Changes { get; } = [];

@@ -97,6 +97,51 @@ The specification is strict where some older files and tools are not, so another
 `Invalid`: actions of a version 1 claim that name no ingredient, ingredient hashes as early drafts made them, a data hash
 that leaves out metadata beside the store, or an update manifest with a thumbnail.
 
+## Showing the result to people
+
+The specification asks more of a program that shows credentials than of one that checks them (14.3 and appendix B):
+
+- **Show data from a file that does not pass with its warnings.** When the state is not at least `Valid`, or
+  `IsContentValid` is false, say that the credentials are not valid and that what they say must not be attributed to their
+  signer. The same holds for an ingredient manifest that does not pass, which must not be attributed to the file's signer
+  either. Better still, show nothing of it.
+- **`Valid` is not `Trusted`.** Anyone can make a certificate with any name in it. Show a signer's name as who signed only
+  when the state is `Trusted`.
+- **What `ReadContentCredentials` returns is unchecked.** Treat it as the file's own claim.
+- **Say what was not checked.** An identity assertion (CAWG's `cawg.identity`) is not validated, so do not show the person
+  or organization it names as confirmed.
+- **Clean the text.** Titles, names and reasons come from whoever made the file. Before showing them, remove control
+  characters and the characters that reorder or hide text (U+202A to U+202E, U+E0001 to U+E007F); in HTML, a terminal or a
+  prompt to a language model, escape them as for any hostile input. The specification also recommends a check for look-alike
+  letters (Unicode Technical Standard #39), which Egami does not do.
+- **Fetch nothing by yourself.** Manifests carry links that their author chose.
+
+## Editing and Content Credentials
+
+An edit changes the file's bytes, so its credentials no longer verify. `Raster.EditMetadata` keeps the store unless told
+otherwise, and its `Metadata.ContentCredentialsInvalid` warning says whether the file verified before the edit (without a
+trust list, so it speaks of the signature and the content, not of who signed). `ContentCredentialsEdit.Remove` takes the
+store out:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentials.cs#edit)]
+
+Saving a decoded image writes a new file without the store. Egami does not sign, so it cannot add an update manifest that
+says what changed.
+
+## The command line
+
+`egami credentials show <file>` prints what a file claims, and says that nothing was checked. `egami credentials verify
+<file>` validates it; `--json` writes crJSON.
+
+```sh
+egami credentials verify photo.jpg --trust C2PA-TRUST-LIST.json --tsa-trust C2PA-TSA-TRUST-LIST.json
+```
+
+Its exit code is 0 for a trusted manifest whose content matches, 4 when the content matches and the signer is not trusted,
+5 when the file has no credentials and 1 otherwise. `--trust` is for claim signing certificates, `--trust-other` for
+signers with the older e-mail protection or document signing purposes. Nothing is fetched unless `--online` asks for
+revocation checks. `egami mcp` offers both commands as tools (`credentials_show`, `credentials_verify`), without `--online`.
+
 ## Checking signatures
 
 `C2paManifestStore.VerifySignatures` (or `VerifySignaturesAsync`) checks each manifest's claim signature and returns one
@@ -126,12 +171,19 @@ Egami ships no trust list and never reads the operating system's certificate sto
 - `PrivateCredentials`: signing certificates the user chose to trust as they are;
 - `Time`: the time to validate at, instead of now.
 
+The C2PA trust lists come as PEM and as JSON (ETSI TS 119 602). `C2paTrustAnchor.ReadPem` reads the first and
+`C2paTrustAnchor.ReadJson` the second, which also says when each authority was trusted, so one that was withdrawn still
+counts for what it signed before, given a trusted time stamp:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentials.cs#trust-json)]
+
+A JSON list's dates are applied as they stand: an authority counts from the date the list gives it, so a signature from
+before it was listed is untrusted. The PEM form has no dates and no such limit. The list's own signature is not checked, so
+take the file from where you trust it.
+
 ### The network
 
 Nothing is fetched by default. Set `ContentCredentialsOptions.Http` to let Egami ask an OCSP responder whether a trusted
 certificate is revoked; the query tells the certificate's authority which credential you are checking. The responder's
 address comes from the certificate, so give a client whose handler limits where it may connect if your trust anchors are
 not ones you control.
-
-Editing or saving an image does not keep its Content Credentials valid; see
-[Editing metadata without re-encoding](metadata-editing.md).
