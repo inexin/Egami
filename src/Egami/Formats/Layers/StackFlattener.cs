@@ -13,9 +13,10 @@ namespace Egami.Formats.Layers;
 /// <param name="IsClipped">Whether it is clipped to the layer below it.</param>
 /// <param name="IsPassThrough">For a group: its contents draw straight onto the backdrop instead of being flattened first.</param>
 /// <param name="ModeName">The app's name of the mode, for the warning when Egami has none like it.</param>
+/// <param name="Compositing">How the app composites it, when that is more than <paramref name="BlendMode"/> on stored values.</param>
 /// <param name="Formula">The app's own separable mode, blended when <paramref name="BlendMode"/> is <see langword="null"/>.</param>
 /// <param name="ClipsToBackdrop">A clipped layer that is clipped to all that is under it in its group (Krita's inherit alpha), not to the layer below.</param>
-internal readonly record struct StackLayer(string Name, float Opacity, BlendMode? BlendMode, bool IsVisible, bool IsClipped = false, bool IsPassThrough = false, string ModeName = "", Func<float, float, float>? Formula = null, bool ClipsToBackdrop = false);
+internal readonly record struct StackLayer(string Name, float Opacity, BlendMode? BlendMode, bool IsVisible, bool IsClipped = false, bool IsPassThrough = false, string ModeName = "", LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null, bool ClipsToBackdrop = false);
 
 /// <summary>A layer's mask: coverage from <paramref name="Pixels"/> placed at <paramref name="Bounds"/>, and <paramref name="Outside"/> (0 to 1) elsewhere.</summary>
 internal sealed record StackMask(Raster Pixels, Rect Bounds, float Outside);
@@ -23,7 +24,8 @@ internal sealed record StackMask(Raster Pixels, Rect Bounds, float Outside);
 /// <summary>
 /// Flattens a layer stack that is not a PSD's records, bottom to top: <see cref="Add"/> for each layer, and
 /// <see cref="BeginGroup"/> and <see cref="EndGroup"/> around a group's contents. Blending is the W3C compositing model on
-/// stored values, with core Egami's blend modes. Layers can be disposed as soon as they are added.
+/// stored values, with core Egami's blend modes, unless a layer brings its <see cref="LayerCompositing"/>. Layers can be
+/// disposed as soon as they are added.
 /// </summary>
 internal sealed class StackFlattener : LayerFlattener
 {
@@ -35,9 +37,12 @@ internal sealed class StackFlattener : LayerFlattener
     /// <param name="height">The canvas height.</param>
     /// <param name="context">The context whose limits the canvases count against.</param>
     /// <param name="warnings">Where to put what was skipped.</param>
-    public StackFlattener(int width, int height, EgamiContext context, WarningList warnings)
+    /// <param name="linear">Whether the layers' stored values are linear light, which <see cref="LayerCompositing"/> needs to know.</param>
+    /// <param name="floating">Whether the values reach past 0 and 1, so <see cref="LayerCompositing"/> does not stop them there.</param>
+    public StackFlattener(int width, int height, EgamiContext context, WarningList warnings, bool linear = false, bool floating = false)
         : base(width, height, 3, context, warnings)
     {
+        (IsLinear, IsFloating) = (linear, floating);
         _frames.Add(new GroupFrame(NewCanvas(), false, default, null));
     }
 
@@ -74,7 +79,7 @@ internal sealed class StackFlattener : LayerFlattener
         Rect area = Render(pixels, x, y, mask, buffer, clip);
         if (clipped)
         {
-            BlendClipped(buffer, Unbounded(layer.BlendMode) ? Canvas : area, Blend(layer), basis!);
+            BlendClipped(buffer, Unbounded(layer) ? Canvas : area, Blend(layer), basis!);
             return;
         }
 
@@ -93,7 +98,7 @@ internal sealed class StackFlattener : LayerFlattener
 
         bool hidden = parent.Hidden || !group.IsVisible || (clipped && parent.Pending!.Hidden);
         bool passThrough = group.IsPassThrough && !clipped;
-        _frames.Add(new GroupFrame(GroupCanvas(parent, hidden, passThrough), hidden, group, mask, passThrough));
+        _frames.Add(new GroupFrame(GroupCanvas(parent, hidden, passThrough), hidden, group, mask, passThrough) { Drawn = passThrough && parent.Drawn });
     }
 
     /// <summary>Closes the group <see cref="BeginGroup"/> opened last.</summary>
@@ -129,6 +134,10 @@ internal sealed class StackFlattener : LayerFlattener
         }
     }
 
+    private protected override bool IsLinear { get; }
+
+    private protected override bool IsFloating { get; }
+
     private protected override void CloseOpenGroup(Frame open)
     {
         GroupFrame frame = (GroupFrame)open;
@@ -144,13 +153,14 @@ internal sealed class StackFlattener : LayerFlattener
         if (frame.PassThrough)
         {
             MixPassThrough(frame, parent, group.Opacity);
+            parent.Drawn |= frame.Drawn;
             return;
         }
 
         float[] clip = CutGroup(frame, 1);
         if (group.IsClipped && !group.ClipsToBackdrop && parent.Pending is { Hidden: false } basis)
         {
-            BlendDown(frame.Canvas, basis.Area, Blend(group), basis.Buffer!, basis.Clip);
+            BlendDown(frame.Canvas, Unbounded(group) ? Canvas : basis.Area, Blend(group), basis.Buffer!, basis.Clip);
             Release(frame.Canvas);
             Release(clip);
             return;
@@ -162,7 +172,14 @@ internal sealed class StackFlattener : LayerFlattener
     private protected override void Draw(Frame frame, Pending pending)
     {
         StackLayer layer = ((LayerPending)pending).Layer;
-        Rect area = Unbounded(layer.BlendMode) ? Canvas : pending.Area;
+        GroupFrame group = (GroupFrame)frame;
+        if (!group.Drawn && layer.Compositing is LayerCompositing compositing)
+        {
+            layer = layer with { Compositing = compositing.Lowest() };
+        }
+
+        group.Drawn = true;
+        Rect area = Unbounded(layer) ? Canvas : pending.Area;
         if (!layer.ClipsToBackdrop)
         {
             BlendDown(pending.Buffer!, area, Blend(layer), frame.Canvas);
@@ -192,15 +209,15 @@ internal sealed class StackFlattener : LayerFlattener
     private Rect Canvas => new(0, 0, _width, _height);
 
     /// <summary>Returns whether a mode changes the backdrop where the source is transparent, so it works on the whole canvas.</summary>
-    private static bool Unbounded(BlendMode? mode) => mode is BlendMode.Clear or BlendMode.Source or BlendMode.SourceIn
-        or BlendMode.DestinationIn or BlendMode.SourceOut or BlendMode.DestinationAtop or BlendMode.Modulate;
+    private static bool Unbounded(in StackLayer layer) => layer.Compositing?.Unbounded ?? layer.BlendMode is BlendMode.Clear or BlendMode.Source
+        or BlendMode.SourceIn or BlendMode.DestinationIn or BlendMode.SourceOut or BlendMode.DestinationAtop or BlendMode.Modulate;
 
     protected override string Message(string id, List<string> names) => id == "Layers.BlendModeUnknown"
         ? $"Layers with a blend mode Egami does not have were blended Normal: {Listed(names)}."
         : base.Message(id, names);
 
     private static LayerBlend Blend(in StackLayer layer) =>
-        new(layer.BlendMode is null ? $"{layer.Name} ({layer.ModeName})" : layer.Name, layer.BlendMode, layer.Opacity, IsPassThrough: layer.IsPassThrough, Formula: layer.BlendMode is null ? layer.Formula : null);
+        new(layer.BlendMode is null ? $"{layer.Name} ({layer.ModeName})" : layer.Name, layer.BlendMode, layer.Opacity, IsPassThrough: layer.IsPassThrough, Compositing: layer.Compositing, Formula: layer.BlendMode is null ? layer.Formula : null);
 
     /// <summary>Renders the layer's part of the canvas into <paramref name="buffer"/>, premultiplied, and its coverage into <paramref name="clip"/>.</summary>
     private Rect Render(Raster pixels, int left, int top, StackMask? mask, float[] buffer, float[]? clip)
@@ -279,6 +296,9 @@ internal sealed class StackFlattener : LayerFlattener
         public StackLayer Layer { get; } = layer;
 
         public StackMask? Mask { get; } = mask;
+
+        /// <summary>Gets or sets whether a layer has drawn on the canvas, so the next one has something under it.</summary>
+        public bool Drawn { get; set; }
     }
 
     private sealed class LayerPending(float[]? buffer, float[]? clip, Rect area, StackLayer layer, bool hidden)

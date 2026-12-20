@@ -2042,6 +2042,105 @@
       }
     },
     {
+      "name": "credentials_show",
+      "title": "egami credentials show",
+      "description": "Show what a file's Content Credentials claim. Nothing is checked, and anyone can write a claim: run credentials verify before relying on one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "The image or .c2pa file, or - for standard input."
+          },
+          "animate": {
+            "type": "number",
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+          },
+          "at": {
+            "type": "string",
+            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "page": {
+            "type": "string",
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default)."
+          },
+          "dpi": {
+            "type": "string",
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "credentials_verify",
+      "title": "egami credentials verify",
+      "description": "Check a file's Content Credentials: signatures, trust, and that the file is the one they describe. Exit code 0: trusted and the content matches; 4: the content matches but the signer is not trusted; 5: the file has none; 1: they are not valid.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "The image or .c2pa file, or - for standard input."
+          },
+          "trust": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Trust anchors for claim signing certificates, such as the C2PA trust list: a PEM file, or the list in JSON. May be repeated. Without any, no signer is trusted."
+          },
+          "trust_other": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Trust anchors, in the same forms, for signers whose certificate is for e-mail protection or document signing instead, as older ones are. May be repeated."
+          },
+          "tsa_trust": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Time stamping authority trust anchors, in the same forms. May be repeated."
+          },
+          "animate": {
+            "type": "number",
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+          },
+          "at": {
+            "type": "string",
+            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "page": {
+            "type": "string",
+            "description": "The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default)."
+          },
+          "dpi": {
+            "type": "string",
+            "description": "The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300)."
+          }
+        },
+        "required": [
+          "input"
+        ],
+        "additionalProperties": false
+      },
+      "annotations": {
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      }
+    },
+    {
       "name": "text",
       "title": "egami text",
       "description": "Draw a caption or watermark on images, with any font and script, wrapped to fit (2.8.2 layout).",

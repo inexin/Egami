@@ -221,7 +221,7 @@ internal sealed class KritaReader : IFormatReader
                 }
 
                 (var mode, var formula) = KritaModes.Of(element.CompositeOp);
-                StackLayer settings = new(element.Name, element.Opacity, mode, element.IsVisible, element.InheritsAlpha, element.IsPassThrough, element.CompositeOp, formula, element.InheritsAlpha);
+                StackLayer settings = new(element.Name, element.Opacity, mode, element.IsVisible, element.InheritsAlpha, element.IsPassThrough, element.CompositeOp, Formula: formula, ClipsToBackdrop: element.InheritsAlpha);
                 if (kind == LayeredLayerKind.Group)
                 {
                     StackMask? mask = element.IsVisible && Mask(element) is (Raster pixels, false) ? new StackMask(pixels, new Rect(0, 0, document.Width, document.Height), 1) : null;

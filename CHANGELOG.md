@@ -30,6 +30,9 @@ changes that break code come only in a new major version.
   picture the app stored (`mergedimage.png`), else the flattened layers.
 - `LayeredImage.ReadLayers` reads the layers of OpenRaster, PSD and PSB files as a `LayeredDocument`: each layer's pixels,
   place, mask, group and settings, `Flatten` with changed settings, and the stored picture as `Merged`.
+- Reads GIMP's XCF (`.xcf`, `.xcf.gz`, `.xcf.xz`), versions 0 to 26: `XcfFormat` and `WithXcf()`, part of
+  `WithExtendedFormats()`. Load flattens the layers with GIMP's layer modes, blend and composite spaces, masks and groups, at
+  the image's depth. `ReadLayers` reads XCF too; GIMP 3's filters are listed in `LayeredLayer.Filters` and not applied.
 - Reads Krita's `.kra` and `.krz`: `KritaFormat` and `WithKrita()`, part of `WithExtendedFormats()`. Load gives the stored
   picture, else the flattened layers. `LayeredImage.ReadLayers` reads layers, groups, transparency masks, inherit alpha and
   blend modes; filter layers and masks are kept in `LayeredLayer.Filters` and not applied.
@@ -83,6 +86,13 @@ changes that break code come only in a new major version.
   ingredient manifests and redactions, and the data, box, BMFF (with Merkle trees), multi-asset and collection hashes. The
   result has the specification's validation state and status codes, and `ToJson` writes it as crJSON.
 - Egami.Svg: `SvgDocument.ReadContentCredentials` reads the store an SVG document carries.
+- Egami: `C2paTrustAnchor.ReadJson` reads a trust list in JSON (ETSI TS 119 602), such as the C2PA trust list, with the
+  periods each authority was trusted in.
+- Egami: `MetadataEditOptions.ContentCredentials` can take a file's Content Credentials out (`ContentCredentialsEdit.Remove`),
+  and `MetadataEditResult.RemovedContentCredentials` says so. The warning for kept credentials now says whether they verified
+  before the edit.
+- Egami.Cli: `egami credentials show` and `egami credentials verify` (`--trust`, `--trust-other`, `--tsa-trust`, `--online`,
+  `--json` for crJSON), also MCP tools.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 

@@ -17,6 +17,9 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
 - `run`: a chain of steps (`resize 800x + sharpen 0.5 + save out.webp`), or a JSON workflow file with `--workflow`.
 - `compare`, `stats`: differences and channel statistics; `compare` exits 1 when the images differ.
 - `frames split`, `frames join`, `layers`, `metadata show|set|strip|copy`, `color`, `text`, `overlay`, `montage`, `trace`, `ocr`.
+- `credentials show|verify`: Content Credentials (C2PA). `show` prints unchecked claims: never report them as fact. `verify`
+  exits 0 only for a trusted signer and matching content (`--trust list.pem|list.json`, `--trust-other` for older signing
+  certificates, `--tsa-trust`), 4 for matching content and an untrusted signer, 5 for none, 1 otherwise; `--json` is crJSON.
 - `show`: pictures drawn in a person's terminal (Sixel or half blocks, `--play` for animations); look at a result yourself
   with `info`, `stats` and `compare` instead.
 - `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2; Type 1 and TeX fonts for convert and info, `--tex` for names
@@ -88,6 +91,7 @@ Metadata, writer settings and a check:
 
 ```sh
 egami metadata show photo.jpg
+egami credentials show photo.jpg --json
 egami metadata strip photo.jpg -o clean.jpg
 egami metadata set "photos/*.jpg" --in-place --copyright "Ada Lovelace" --keywords "sea,sky" --remove-gps
 egami convert logo.png -o logo-small.png --set png.compression-level=9

@@ -47,7 +47,8 @@ public sealed class McpTests : IAsyncDisposable
         string[] expected =
         [
             "info", "convert", "resize", "thumbnail", "crop", "rotate", "flip", "auto_orient", "run", "compare", "stats", "frames_split",
-            "frames_join", "layers", "metadata_show", "metadata_set", "metadata_strip", "metadata_copy", "color", "text", "overlay", "montage", "trace",
+            "frames_join", "layers", "metadata_show", "metadata_set", "metadata_strip", "metadata_copy", "color", "credentials_show", "credentials_verify",
+            "text", "overlay", "montage", "trace",
             "font_convert", "font_subset", "font_info", "dicom_anonymize", "formats",
         ];
         Assert.Equal(expected, tools.Select(t => t.Name));
@@ -449,6 +450,11 @@ public sealed class McpTests : IAsyncDisposable
         _tool.Copy("psd/layers.psd", "layers.psd");
         _tool.Copy("../fonts/NotoSans-Regular.ttf", "font.ttf");
         _tool.Copy("fuzz/dicom-seeds/explicit.dcm", "scan.dcm");
+
+        // A file whose verdict is exit code 0: a signer the list beside it trusts.
+        _tool.Copy("c2pa/signed.png", "signed.png");
+        byte[] root = Raster.ReadContentCredentials(_tool.PathOf("signed.png"))!.VerifySignatures()[0].Certificates[^1].ToArray();
+        File.WriteAllText(_tool.PathOf("trust.pem"), System.Security.Cryptography.PemEncoding.WriteString("CERTIFICATE", root));
         McpClient client = await Connect();
         Dictionary<string, Dictionary<string, object?>> calls = new()
         {
@@ -471,6 +477,8 @@ public sealed class McpTests : IAsyncDisposable
             ["metadata_strip"] = new() { ["inputs"] = new[] { jpeg }, ["output"] = "t/strip.jpg" },
             ["metadata_copy"] = new() { ["inputs"] = new[] { png }, ["from"] = jpeg, ["output"] = "t/copy.png" },
             ["color"] = new() { ["inputs"] = new[] { jpeg }, ["to"] = "display-p3", ["output"] = "t/color.png" },
+            ["credentials_show"] = new() { ["input"] = "signed.png" },
+            ["credentials_verify"] = new() { ["input"] = "signed.png", ["trust_other"] = new[] { "trust.pem" } },
             ["text"] = new() { ["inputs"] = new[] { jpeg }, ["text"] = "egami", ["output"] = "t/text.png" },
             ["overlay"] = new() { ["inputs"] = new[] { jpeg }, ["image"] = png, ["output"] = "t/overlay.png" },
             ["montage"] = new() { ["inputs"] = new[] { jpeg, png }, ["output"] = "t/montage.png" },

@@ -119,6 +119,7 @@ internal static class Cli
         root.Subcommands.Add(LayersCommand.Create(session));
         root.Subcommands.Add(MetadataCommands.Create(session));
         root.Subcommands.Add(MetadataCommands.Color(session));
+        root.Subcommands.Add(CredentialsCommands.Create(session));
         root.Subcommands.Add(DrawingCommands.Text(session));
         root.Subcommands.Add(DrawingCommands.Overlay(session));
         root.Subcommands.Add(DrawingCommands.Montage(session));

@@ -1,5 +1,6 @@
 using System.Buffers;
 
+using Egami.ContentCredentials;
 using Egami.Metadata;
 
 namespace Egami.Formats;
@@ -36,6 +37,15 @@ internal abstract class MetadataRewrite
     /// <summary>Gets whether <see cref="Write"/> left such data out. A format that always keeps it never sets this.</summary>
     internal bool DroppedOtherData { get; private protected set; }
 
+    /// <summary>Gets or sets whether <see cref="Write"/> takes the Content Credentials out.</summary>
+    internal bool RemoveContentCredentials { get; set; }
+
+    /// <summary>Gets whether <see cref="Write"/> took a manifest store out.</summary>
+    internal bool RemovedContentCredentials { get; private protected set; }
+
+    /// <summary>Gets whether <see cref="Write"/> kept Content Credentials in a file it changed.</summary>
+    internal bool KeptStaleContentCredentials { get; private protected set; }
+
     /// <summary>Gets the blocks the format has a place for.</summary>
     internal virtual MetadataBlocks Supported => MetadataBlocks.All;
 
@@ -68,10 +78,7 @@ internal abstract class MetadataRewrite
     /// <summary>Warns of what an edit leaves behind that no longer matches the file, or may still say what it removed.</summary>
     protected void WarnOfStaleData(RasterMetadata target, MetadataBlocks changed, bool contentCredentials, bool otherImages, WarningList warnings)
     {
-        if (contentCredentials && !DroppedOtherData)
-        {
-            warnings.Add("Metadata.ContentCredentialsInvalid", "The file's Content Credentials (C2PA) are kept but no longer verify, because the file changed.");
-        }
+        KeptStaleContentCredentials = contentCredentials && !DroppedOtherData && !RemoveContentCredentials;
 
         if (_damagedExif && (changed & MetadataBlocks.Exif) != 0)
         {
@@ -156,6 +163,7 @@ internal static class MetadataEditor
         }
 
         ReaderOptions read = new() { Recovery = options.Recovery };
+        long? start = source.CanSeek ? source.Position : null;
         return FormatPipeline.Run(source, context, read, (format, input) =>
         {
             if (format.Reader is not IMetadataEditor editor)
@@ -166,6 +174,7 @@ internal static class MetadataEditor
             using EgamiInput? held = editor.NeedsSeek && input.Length is null ? Held(input, format) : null;
             MetadataRewrite rewrite = editor.OpenForEdit(held ?? input, read);
             rewrite.KeepOtherData = options.KeepOtherData;
+            rewrite.RemoveContentCredentials = options.ContentCredentials == ContentCredentialsEdit.Remove;
             RasterMetadata metadata = rewrite.Metadata;
             metadata.MergeExtendedXmp();
             MetadataSnapshot before = MetadataSnapshot.Of(metadata);
@@ -181,6 +190,13 @@ internal static class MetadataEditor
             WarnOfUnsupported(changed & ~rewrite.Supported, rewrite, format.Name, warnings);
             changed &= rewrite.Supported;
             (long lengthBefore, long lengthAfter) = rewrite.Write(destination, target, changed, warnings);
+            if (rewrite.KeptStaleContentCredentials)
+            {
+                warnings.Add("Metadata.ContentCredentialsInvalid",
+                    "The file's Content Credentials (C2PA) are kept but no longer verify, because the file changed. "
+                    + StateBefore(source, start, context));
+            }
+
             if (context.Diagnostics is Action<EgamiDiagnostic> handler)
             {
                 warnings.Bind(handler);
@@ -190,8 +206,37 @@ internal static class MetadataEditor
             // What the edit found, then what reading the file and the edited blocks reported.
             List<EgamiDiagnostic> all = [.. metadata.Warnings];
             all.AddRange(warnings);
-            return new MetadataEditResult(changed, rewrite.DroppedOtherData, lengthBefore, lengthAfter, all);
+            return new MetadataEditResult(
+                changed, rewrite.DroppedOtherData, rewrite.RemovedContentCredentials, lengthBefore, lengthAfter, all);
         }, CancellationToken.None);
+    }
+
+    // Whether the credentials the edit invalidates were good for anything. No trust list is used and nothing is fetched.
+    private static string StateBefore(Stream source, long? start, EgamiContext context)
+    {
+        const string Unknown = "Whether they verified before the edit was not checked.";
+        if (start is not long at)
+        {
+            return Unknown;
+        }
+
+        long end = source.Position;
+        try
+        {
+            source.Position = at;
+            C2paVerification? before = Raster.VerifyContentCredentials(source, context: context);
+            return before is null ? Unknown
+                : before.IsAssetValid ? "Before the edit they were valid (signer trust not checked)."
+                : "Before the edit they did not verify either.";
+        }
+        catch (Exception e) when (e is EgamiException or IOException)
+        {
+            return Unknown;
+        }
+        finally
+        {
+            source.Position = end;
+        }
     }
 
     // A source that cannot seek, read into memory for a format that is rewritten by ranges.
@@ -270,7 +315,7 @@ internal static class MetadataEditor
                 destination.Flush(flushToDisk: true);
             }
 
-            if (result.ChangedBlocks != MetadataBlocks.None || result.DroppedOtherData)
+            if (result.ChangedBlocks != MetadataBlocks.None || result.DroppedOtherData || result.RemovedContentCredentials)
             {
                 if (!OperatingSystem.IsWindows())
                 {

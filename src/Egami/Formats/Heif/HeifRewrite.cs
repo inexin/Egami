@@ -72,9 +72,23 @@ internal sealed class HeifRewrite : MetadataRewrite
     internal override (long Before, long After) Write(Stream destination, RasterMetadata target, MetadataBlocks changed, WarningList warnings)
     {
         ReadOnlySpan<byte> file = _heif.Bytes.Span;
-        if (changed == MetadataBlocks.None)
+        List<HeifItem> stores = RemoveContentCredentials ? [.. _heif.Items.Where(IsContentCredentialsItem)] : [];
+        if (changed == MetadataBlocks.None && stores.Count == 0)
         {
-            destination.Write(file);
+            // Only the store's boxes go, if any: each becomes a free box of its size, so nothing else moves.
+            int copied = 0;
+            foreach (IsoBox box in _heif.Boxes)
+            {
+                if (RemoveContentCredentials && IsContentCredentialsBox(box))
+                {
+                    destination.Write(file[copied..box.StartIndex]);
+                    WriteFree(destination, box.EndIndex - box.StartIndex);
+                    copied = box.EndIndex;
+                    RemovedContentCredentials = true;
+                }
+            }
+
+            destination.Write(file[copied..]);
             return (file.Length, file.Length);
         }
 
@@ -100,6 +114,13 @@ internal sealed class HeifRewrite : MetadataRewrite
         {
             byte[]? item = target.Xmp.IsEmpty ? null : target.Xmp.ToArray();
             Replace(edit, ItemsOf(IsoTypes.Mime, XmpType), item, IsoTypes.Mime, XmpType);
+        }
+
+        foreach (HeifItem store in stores)
+        {
+            edit.Dead.Add(store.Id);
+            edit.Removed.Add(store.Id);
+            RemovedContentCredentials = true;
         }
 
         byte[]? properties = Properties(meta, edit, target, changed);
@@ -177,6 +198,14 @@ internal sealed class HeifRewrite : MetadataRewrite
             }
 
             int end = box.EndIndex;
+            if (RemoveContentCredentials && IsContentCredentialsBox(box))
+            {
+                WriteFree(destination, end - box.StartIndex);
+                written += end - box.StartIndex;
+                RemovedContentCredentials = true;
+                continue;
+            }
+
             byte[]? patched = box.Type == Moov && metaDelta != 0 ? MoveChunkOffsets(box, offsets) : null;
             if (patched is not null)
             {
@@ -214,7 +243,11 @@ internal sealed class HeifRewrite : MetadataRewrite
         destination.Write(file[boxesEnd..]);
         written += file.Length - boxesEnd;
 
-        WarnOfStaleData(target, changed, HasContentCredentials(), HasOtherImages(), warnings);
+        if (changed != MetadataBlocks.None)
+        {
+            WarnOfStaleData(target, changed, HasContentCredentials(), HasOtherImages(), warnings);
+        }
+
         return (file.Length, written);
     }
 
@@ -1199,8 +1232,11 @@ internal sealed class HeifRewrite : MetadataRewrite
     }
 
     private bool HasContentCredentials() =>
-        _heif.Boxes.Any(b => b.Type == Uuid && b.UserType == ContentCredentials)
-        || _heif.Items.Any(i => i.ContentType == "application/c2pa" || i.Name == "c2pa");
+        _heif.Boxes.Any(IsContentCredentialsBox) || _heif.Items.Any(IsContentCredentialsItem);
+
+    private static bool IsContentCredentialsBox(IsoBox box) => box.Type == Uuid && box.UserType == ContentCredentials;
+
+    private static bool IsContentCredentialsItem(HeifItem item) => item.ContentType == "application/c2pa" || item.Name == "c2pa";
 
     private bool HasOtherImages() => _image is null
         || _image.ToneMap is not null || _image.AppleGainMap is not null
