@@ -702,6 +702,7 @@ Options:
   --rating <-1-5>                      -1 (rejected), 0 (unrated) or 1 to 5 stars; an empty value removes it.
   --orientation <value>                How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels.
   --remove-gps                         Remove the position from EXIF and XMP.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -741,6 +742,7 @@ Options:
   --in-place                           Allow outputs to replace their inputs.
   --fail-fast                          Stop at the first file that fails.
   --keep <blocks>                      Blocks to keep, comma-separated: icc, exif, xmp, iptc, text, resolution.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
@@ -782,6 +784,7 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --from <image> (REQUIRED)            The image to copy metadata from.
   --only <blocks>                      Blocks to copy, comma-separated: icc, exif, xmp, iptc, text, resolution; all by default.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
