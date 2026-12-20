@@ -28,6 +28,23 @@ precision. Calls draw when they are made; `Save` and `Restore` bracket changes t
 Each shape has a `Fill` and a `Stroke` call. `RoundRect` takes `CornerRadii`, one x and y radius per corner; its `Kind`
 (`RoundRectKind`) says when it is really a rectangle or an ellipse. `FillRing` fills between two round rectangles.
 
+### Corner shapes
+
+A `RoundRect` also takes `CornerShapes`, the shape of each corner inside its radii, as CSS's `corner-shape` defines it:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#cornerShapes)]
+
+- `CornerShape.Round` (the default), `Squircle`, `Square`, `Bevel`, `Scoop`, `Notch`, or `Superellipse(k)` for any K of
+  x^(2^K) + y^(2^K) = 1. Negative K curves inwards. `CornerShape.Lerp` interpolates as CSS animations do.
+- Curves are cubics within 0.1% of the radius. `RoundRect.Contains` tests the equation itself.
+- Between −1 and 0 the curve is the one CSS draws, not the mirrored superellipse: it passes through the same point on the
+  diagonal and straightens into the bevel.
+- When a corner curves inwards, diagonally opposite corners could cross, so the radii are also scaled down by CSS's opposite
+  corner scale factor.
+- `Path.RoundRectContour` is CSS's border contour path: the inner edge of a border at a positive inset, the outline of a
+  shadow spread at a negative one. `Inflate` keeps the shapes but only grows the rectangle and radii.
+- Canvases that write their own round rectangles (SVG, EMF, ink, recordings) get shaped corners as paths.
+
 ## Paths
 
 A `Path` holds contours of lines, quadratic and cubic curves, built with a `PathBuilder`, and never changes once built.
@@ -415,6 +432,12 @@ Short answers to common tasks in this area. Each one compiles and runs in Egami'
 [!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#badge)]
 
 Drawing at twice the size through `Scale(2)` keeps every shape's coordinates as designed.
+
+### Draw a ticket with scooped corners
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Drawing.cs#ticket)]
+
+See [Corner shapes](#corner-shapes).
 
 ### Draw chart axes
 

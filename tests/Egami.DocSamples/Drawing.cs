@@ -71,6 +71,53 @@ public class Drawing
     }
 
     [Fact]
+    public void CornerShapeSamples()
+    {
+        using Raster<Rgba8> raster = Raster.Create(300, 100, Rgba8.White);
+        using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
+
+        #region cornerShapes
+        // CSS corner-shape: a squircle, and a different shape at each corner (clockwise from the top-left).
+        RoundRect squircle = new(new RectF(10, 10, 80, 80), new CornerRadii(32), new CornerShapes(CornerShape.Squircle));
+        canvas.FillRoundRect(squircle, Rgba8.Black);
+
+        CornerShapes mixed = new(CornerShape.Scoop, CornerShape.Bevel, CornerShape.Notch, CornerShape.Superellipse(0.5f));
+        canvas.FillRoundRect(new RoundRect(new RectF(110, 10, 80, 80), new CornerRadii(24), mixed), Rgba8.Red);
+
+        // A border of even width: between the outline and CSS's contour 8 units inside it.
+        RoundRect frame = new(new RectF(210, 10, 80, 80), new CornerRadii(28), new CornerShapes(CornerShape.Scoop));
+        Path border = new PathBuilder().AddPath(Path.RoundRect(frame)).AddPath(Path.RoundRectContour(frame, 8)).ToPath(FillRule.EvenOdd);
+        canvas.FillPath(border, Rgba8.Black);
+        #endregion
+
+        Assert.Equal(Rgba8.Black, raster.GetPixel(50, 50));
+        Assert.Equal(Rgba8.White, raster.GetPixel(250, 50));
+        Assert.Equal(Rgba8.Black, raster.GetPixel(250, 14));
+    }
+
+    [Fact]
+    public void Ticket()
+    {
+        using Raster<Rgba8> raster = Raster.Create(240, 120, Rgba8.White);
+        using RasterCanvas<Rgba8> canvas = raster.CreateCanvas();
+
+        #region ticket
+        RoundRect ticket = new(new RectF(20, 20, 200, 80), new CornerRadii(16), new CornerShapes(CornerShape.Scoop));
+
+        // A shadow spread 3 units beyond the shape, offset down, as CSS's box-shadow spread draws it.
+        canvas.Save();
+        canvas.Translate(0, 4);
+        canvas.FillPath(Path.RoundRectContour(ticket, -3), new Rgba8(0, 0, 0, 60));
+        canvas.Restore();
+
+        canvas.FillRoundRect(ticket, new Rgba8(255, 220, 120, 255));
+        canvas.StrokePath(Path.RoundRectContour(ticket, 6), new Stroke(1.5f), Rgba8.Black);
+        #endregion
+
+        Assert.Equal(new Rgba8(255, 220, 120, 255), raster.GetPixel(120, 60));
+    }
+
+    [Fact]
     public void Paths()
     {
         using Raster<Rgba8> raster = Raster.Create(300, 200, Rgba8.White);

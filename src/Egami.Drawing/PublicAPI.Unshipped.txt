@@ -1,4 +1,26 @@
 #nullable enable
+Egami.Drawing.CornerShape
+Egami.Drawing.CornerShape.CornerShape() -> void
+Egami.Drawing.CornerShape.Equals(Egami.Drawing.CornerShape other) -> bool
+Egami.Drawing.CornerShape.IsConcave.get -> bool
+Egami.Drawing.CornerShape.K.get -> float
+Egami.Drawing.CornerShapes
+Egami.Drawing.CornerShapes.BottomLeft.get -> Egami.Drawing.CornerShape
+Egami.Drawing.CornerShapes.BottomLeft.init -> void
+Egami.Drawing.CornerShapes.BottomRight.get -> Egami.Drawing.CornerShape
+Egami.Drawing.CornerShapes.BottomRight.init -> void
+Egami.Drawing.CornerShapes.CornerShapes() -> void
+Egami.Drawing.CornerShapes.CornerShapes(Egami.Drawing.CornerShape all) -> void
+Egami.Drawing.CornerShapes.CornerShapes(Egami.Drawing.CornerShape TopLeft, Egami.Drawing.CornerShape TopRight, Egami.Drawing.CornerShape BottomRight, Egami.Drawing.CornerShape BottomLeft) -> void
+Egami.Drawing.CornerShapes.Deconstruct(out Egami.Drawing.CornerShape TopLeft, out Egami.Drawing.CornerShape TopRight, out Egami.Drawing.CornerShape BottomRight, out Egami.Drawing.CornerShape BottomLeft) -> void
+Egami.Drawing.CornerShapes.Equals(Egami.Drawing.CornerShapes other) -> bool
+Egami.Drawing.CornerShapes.TopLeft.get -> Egami.Drawing.CornerShape
+Egami.Drawing.CornerShapes.TopLeft.init -> void
+Egami.Drawing.CornerShapes.TopRight.get -> Egami.Drawing.CornerShape
+Egami.Drawing.CornerShapes.TopRight.init -> void
+Egami.Drawing.RoundRect.HasShapedCorners.get -> bool
+Egami.Drawing.RoundRect.RoundRect(Egami.Drawing.RectF bounds, Egami.Drawing.CornerRadii radii, Egami.Drawing.CornerShapes shapes) -> void
+Egami.Drawing.RoundRect.Shapes.get -> Egami.Drawing.CornerShapes
 Egami.Drawing.Stroke.Widths.get -> Egami.Drawing.WidthProfile?
 Egami.Drawing.Stroke.Widths.init -> void
 Egami.Drawing.Tracing.TracedShape.Widths.get -> Egami.Drawing.WidthProfile?
@@ -27,17 +49,38 @@ Egami.Drawing.WidthStop.Width.get -> float
 Egami.Drawing.WidthStop.WidthStop() -> void
 Egami.Drawing.WidthStop.WidthStop(float position, float left, float right) -> void
 Egami.Drawing.WidthStop.WidthStop(float position, float width) -> void
+override Egami.Drawing.CornerShape.Equals(object? obj) -> bool
+override Egami.Drawing.CornerShape.GetHashCode() -> int
+override Egami.Drawing.CornerShape.ToString() -> string!
+override Egami.Drawing.CornerShapes.GetHashCode() -> int
 override Egami.Drawing.WidthProfile.Equals(object? obj) -> bool
 override Egami.Drawing.WidthProfile.GetHashCode() -> int
 override Egami.Drawing.WidthProfile.ToString() -> string!
 override Egami.Drawing.WidthStop.GetHashCode() -> int
+static Egami.Drawing.CornerShape.Bevel.get -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShape.Lerp(Egami.Drawing.CornerShape from, Egami.Drawing.CornerShape to, float amount) -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShape.Notch.get -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShape.operator !=(Egami.Drawing.CornerShape left, Egami.Drawing.CornerShape right) -> bool
+static Egami.Drawing.CornerShape.operator ==(Egami.Drawing.CornerShape left, Egami.Drawing.CornerShape right) -> bool
+static Egami.Drawing.CornerShape.Round.get -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShape.Scoop.get -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShape.Square.get -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShape.Squircle.get -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShape.Superellipse(float k) -> Egami.Drawing.CornerShape
+static Egami.Drawing.CornerShapes.operator !=(Egami.Drawing.CornerShapes left, Egami.Drawing.CornerShapes right) -> bool
+static Egami.Drawing.CornerShapes.operator ==(Egami.Drawing.CornerShapes left, Egami.Drawing.CornerShapes right) -> bool
+static Egami.Drawing.CornerShapes.Round.get -> Egami.Drawing.CornerShapes
+static Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect roundRect, float inset) -> Egami.Drawing.Path!
+static Egami.Drawing.Path.RoundRectContour(Egami.Drawing.RoundRect roundRect, float top, float right, float bottom, float left) -> Egami.Drawing.Path!
 static Egami.Drawing.WidthProfile.AtDistances(params System.ReadOnlySpan<Egami.Drawing.WidthStop> stops) -> Egami.Drawing.WidthProfile!
 static Egami.Drawing.WidthProfile.Create(params System.ReadOnlySpan<Egami.Drawing.WidthStop> stops) -> Egami.Drawing.WidthProfile!
-static Egami.Drawing.WidthProfile.PerPoint(params System.ReadOnlySpan<float> widths) -> Egami.Drawing.WidthProfile!
-static Egami.Drawing.WidthProfile.Taper(float start, float end, Egami.Drawing.WidthInterpolation easing = Egami.Drawing.WidthInterpolation.Smooth) -> Egami.Drawing.WidthProfile!
 static Egami.Drawing.WidthProfile.operator !=(Egami.Drawing.WidthProfile? left, Egami.Drawing.WidthProfile? right) -> bool
 static Egami.Drawing.WidthProfile.operator ==(Egami.Drawing.WidthProfile? left, Egami.Drawing.WidthProfile? right) -> bool
+static Egami.Drawing.WidthProfile.PerPoint(params System.ReadOnlySpan<float> widths) -> Egami.Drawing.WidthProfile!
+static Egami.Drawing.WidthProfile.Taper(float start, float end, Egami.Drawing.WidthInterpolation easing = Egami.Drawing.WidthInterpolation.Smooth) -> Egami.Drawing.WidthProfile!
 static Egami.Drawing.WidthStop.operator !=(Egami.Drawing.WidthStop left, Egami.Drawing.WidthStop right) -> bool
 static Egami.Drawing.WidthStop.operator ==(Egami.Drawing.WidthStop left, Egami.Drawing.WidthStop right) -> bool
+~override Egami.Drawing.CornerShapes.Equals(object obj) -> bool
+~override Egami.Drawing.CornerShapes.ToString() -> string
 ~override Egami.Drawing.WidthStop.Equals(object obj) -> bool
 ~override Egami.Drawing.WidthStop.ToString() -> string

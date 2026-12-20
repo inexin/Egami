@@ -1,5 +1,7 @@
 using System.Numerics;
 
+using Egami.Drawing.Geometry;
+
 namespace Egami.Drawing;
 
 /// <summary>What a <see cref="RoundRect"/> reduces to, so backends and the rasterizer can take a shortcut.</summary>
@@ -82,7 +84,9 @@ public readonly record struct CornerRadii(Vector2 TopLeft, Vector2 TopRight, Vec
 /// <summary>
 /// A rectangle with an x and y radius per corner. Radii that would overlap are scaled down together, as CSS and Skia do: every
 /// radius is multiplied by the smallest ratio of a side's length to the sum of the two radii along it, when that ratio is below 1.
-/// A radius below 0 counts as 0, and a corner with either radius 0 is square.
+/// A radius below 0 counts as 0, and a corner with either radius 0 is square. Each corner also has a <see cref="CornerShape"/>
+/// (CSS's <c>corner-shape</c>), round unless given; when a rounded corner curves inwards, diagonally opposite corners could cross,
+/// and CSS's "opposite corner scale factor" scales the radii down further.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Drawing.cs" region="shapes"/>
@@ -94,6 +98,16 @@ public readonly record struct RoundRect
     /// <param name="radii">The corner radii, scaled down when they overlap.</param>
     /// <exception cref="ArgumentException">A coordinate or radius is not a finite number.</exception>
     public RoundRect(RectF bounds, CornerRadii radii)
+        : this(bounds, radii, default(CornerShapes))
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="RoundRect"/> struct with shaped corners.</summary>
+    /// <param name="bounds">The rectangle.</param>
+    /// <param name="radii">The corner radii, scaled down when they overlap.</param>
+    /// <param name="shapes">Each corner's shape inside its radii.</param>
+    /// <exception cref="ArgumentException">A coordinate or radius is not a finite number.</exception>
+    public RoundRect(RectF bounds, CornerRadii radii, CornerShapes shapes)
     {
         if (!bounds.IsFinite)
         {
@@ -106,6 +120,7 @@ public readonly record struct RoundRect
         }
 
         Bounds = bounds;
+        Shapes = shapes;
         Span<Vector2> r = [radii.TopLeft, radii.TopRight, radii.BottomRight, radii.BottomLeft];
         for (int i = 0; i < 4; i++)
         {
@@ -132,6 +147,15 @@ public readonly record struct RoundRect
         f = Ratio(f, w, r[3].X + (double)r[2].X);
         f = Ratio(f, h, r[0].Y + (double)r[3].Y);
         f = Ratio(f, h, r[1].Y + (double)r[2].Y);
+        for (int i = 0; i < 4; i++)
+        {
+            if (r[i] != Vector2.Zero && shapes.Corner(i).IsConcave)
+            {
+                f = Math.Min(f, CornerContour.OppositeFactor(bounds, r, shapes));
+                break;
+            }
+        }
+
         if (f < 1)
         {
             for (int i = 0; i < 4; i++)
@@ -170,7 +194,32 @@ public readonly record struct RoundRect
     /// <summary>Gets the corner radii, after scaling.</summary>
     public CornerRadii Radii { get; }
 
-    /// <summary>Gets what the shape reduces to.</summary>
+    /// <summary>Gets each corner's shape.</summary>
+    public CornerShapes Shapes { get; }
+
+    /// <summary>Gets a value indicating whether a corner with a radius has a shape other than round.</summary>
+    public bool HasShapedCorners
+    {
+        get
+        {
+            if (Shapes == default)
+            {
+                return false;
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                if (Radii[i] != Vector2.Zero && Shapes.Corner(i) != CornerShape.Round)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>Gets what the radii reduce to; <see cref="Shapes"/> is not considered.</summary>
     public RoundRectKind Kind { get; }
 
     /// <summary>Gets a value indicating whether the shape covers no area.</summary>
@@ -181,7 +230,7 @@ public readonly record struct RoundRect
     /// <returns>The oval as a round rectangle.</returns>
     public static RoundRect Oval(RectF bounds) => new(bounds, new CornerRadii(MathF.Abs(bounds.Width) / 2, MathF.Abs(bounds.Height) / 2));
 
-    /// <summary>Returns whether a point lies inside the shape: inside the rectangle and not outside a corner's ellipse.</summary>
+    /// <summary>Returns whether a point lies inside the shape: inside the rectangle and not outside a corner's curve.</summary>
     /// <param name="point">The point.</param>
     /// <returns><see langword="true"/> if the point is inside.</returns>
     public bool Contains(Vector2 point)
@@ -193,6 +242,11 @@ public readonly record struct RoundRect
         }
 
         CornerRadii r = Radii;
+        if (Shapes != default)
+        {
+            return InShapedCorners(point);
+        }
+
         return InCorner(point, new Vector2(b.Left + r.TopLeft.X, b.Top + r.TopLeft.Y), r.TopLeft, point.X < b.Left + r.TopLeft.X && point.Y < b.Top + r.TopLeft.Y)
             && InCorner(point, new Vector2(b.Right - r.TopRight.X, b.Top + r.TopRight.Y), r.TopRight, point.X > b.Right - r.TopRight.X && point.Y < b.Top + r.TopRight.Y)
             && InCorner(point, new Vector2(b.Right - r.BottomRight.X, b.Bottom - r.BottomRight.Y), r.BottomRight, point.X > b.Right - r.BottomRight.X && point.Y > b.Bottom - r.BottomRight.Y)
@@ -202,19 +256,21 @@ public readonly record struct RoundRect
     /// <summary>Returns the shape moved by an offset.</summary>
     /// <param name="offset">The distance to move.</param>
     /// <returns>The moved shape.</returns>
-    public RoundRect Offset(Vector2 offset) => new(Bounds.Offset(offset), Radii);
+    public RoundRect Offset(Vector2 offset) => new(Bounds.Offset(offset), Radii, Shapes);
 
-    /// <summary>Returns the shape grown by <paramref name="delta"/> on every side, with each radius grown by the same amount (shrunk when negative), as Skia's outset does.</summary>
+    /// <summary>Returns the shape grown by <paramref name="delta"/> on every side, with each radius grown by the same amount (shrunk when negative), as Skia's outset does; the corner shapes stay. For CSS's shadow spread and inner border edge use <see cref="Path.RoundRectContour(RoundRect, float)"/>.</summary>
     /// <param name="delta">The growth per side.</param>
     /// <returns>The grown shape.</returns>
     public RoundRect Inflate(float delta)
     {
         CornerRadii r = Radii;
-        return new RoundRect(Bounds.Inflate(delta, delta), new CornerRadii(Grow(r.TopLeft, delta), Grow(r.TopRight, delta), Grow(r.BottomRight, delta), Grow(r.BottomLeft, delta)));
+        return new RoundRect(Bounds.Inflate(delta, delta), new CornerRadii(Grow(r.TopLeft, delta), Grow(r.TopRight, delta), Grow(r.BottomRight, delta), Grow(r.BottomLeft, delta)), Shapes);
     }
 
     /// <inheritdoc/>
-    public override string ToString() => $"RoundRect {{ Bounds = {Bounds}, Radii = {Radii}, Kind = {Kind} }}";
+    public override string ToString() => Shapes == default
+        ? $"RoundRect {{ Bounds = {Bounds}, Radii = {Radii}, Kind = {Kind} }}"
+        : $"RoundRect {{ Bounds = {Bounds}, Radii = {Radii}, Shapes = {Shapes}, Kind = {Kind} }}";
 
     private static Vector2 Grow(Vector2 radius, float delta) => radius == Vector2.Zero ? radius : Vector2.Max(radius + new Vector2(delta), Vector2.Zero);
 
@@ -235,6 +291,29 @@ public readonly record struct RoundRect
 
         float dx = (point.X - center.X) / radius.X, dy = (point.Y - center.Y) / radius.Y;
         return (dx * dx) + (dy * dy) <= 1;
+    }
+
+    private bool InShapedCorners(Vector2 point)
+    {
+        RectF b = Bounds;
+        for (int i = 0; i < 4; i++)
+        {
+            Vector2 radius = Radii[i];
+            if (radius == Vector2.Zero)
+            {
+                continue;
+            }
+
+            // Distances inwards from the outer corner, as fractions of the radii.
+            double x = (i is 0 or 3 ? point.X - (double)b.Left : b.Right - (double)point.X) / radius.X;
+            double y = (i < 2 ? point.Y - (double)b.Top : b.Bottom - (double)point.Y) / radius.Y;
+            if (x < 1 && y < 1 && !CornerCurves.Inside(x, y, Shapes.Corner(i).K))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static RoundRectKind KindOf(RectF bounds, ReadOnlySpan<Vector2> r)
