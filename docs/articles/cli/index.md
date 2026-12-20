@@ -6,7 +6,7 @@ WMF, EMF and [Egami.Formats.Extended](../formats/extended.md)'s PCX, SGI, Sun ra
 KTX, DPX, Cineon, FITS and camera RAW included. It has three layers:
 
 - **Single commands** for everyday jobs: `info`, `convert`, `resize`, `thumbnail`, `crop`, `rotate`, `flip`, `auto-orient`,
-  `compare`, `stats`, `frames`, `metadata`, `color`, `text`, `overlay`, `montage`, `trace`, `font`, `dicom` and `formats`.
+  `compare`, `stats`, `show`, `frames`, `metadata`, `color`, `text`, `overlay`, `montage`, `trace`, `font`, `dicom` and `formats`.
 - **`run`**, which chains any number of steps over each image. Every Egami operation is a step, and the same steps can be
   saved as a JSON workflow file.
 - **Batches**: every command takes many files, globs and folders, and works on several at once.
@@ -300,6 +300,31 @@ run ([DjVu](../formats/djvu.md#hidden-text-and-metadata)):
 ```sh
 egami ocr book.djvu -o book.hocr
 ```
+
+## Pictures in the terminal
+
+`show` draws pictures in the terminal, fitted into the window, each under its name. It reads whatever egami reads, turned
+upright and in sRGB.
+
+```sh
+egami show photo.jpg
+egami show "scans/*.tif" --width 40 --height 12
+egami show animation.gif --play
+egami show logo.png --protocol sixel > logo.six
+```
+
+A terminal that says it draws [Sixel](../formats/sixel.md) (Windows Terminal from 1.22, WezTerm, foot, mlterm, xterm set up
+for it) gets the picture's own pixels in 256 dithered colors. Every other terminal gets Unicode half blocks in 24-bit color,
+two pixels to a character cell, and a plain Windows console, which prints escape sequences as text, gets half blocks in its
+16 colors. `--protocol sixel` or `--protocol blocks` chooses without asking; `egami` waits at most 200 milliseconds for the
+terminal's answer.
+
+A picture is shrunk to fit the window, never enlarged; `--width` and `--height`, in character cells, give the box to fill
+instead. Transparent pixels keep the terminal's background. `--frame 3` shows one frame of an animation, and `--play` plays it
+in place, as many times as the file says or until a key is pressed (Ctrl+C included); without either, the first frame shows.
+
+Written to a file or a pipe, `show` asks nothing and draws half blocks, and Sixel only with `--protocol sixel`; a single Sixel
+picture is then a Sixel file, with no name above it. `egami mcp` does not offer `show`, which needs a terminal.
 
 ## Tracing to SVG
 

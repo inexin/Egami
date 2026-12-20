@@ -53,6 +53,7 @@ Commands:
   stats <inputs>                    Measure images: per-channel minimum, maximum, mean, deviation, skewness, kurtosis and entropy, as ImageMagick's identify -verbose.
   ocr <inputs>                      Read the text of images with an OCR program (Tesseract or any that writes hOCR or ALTO), or a DjVu file's hidden text, as plain text, hOCR or ALTO.
   frames                            Split an animation (GIF, APNG, WebP) into still images, or join stills into one.
+  show <inputs>                     Draw pictures in the terminal, fitted to the window, each under its name.
   layers <input> <folder>           Write each layer of a PSD or PSB file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode, opacity, visibility and group.
   metadata                          Show, set, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
   color <inputs>                    Convert images to another color profile (ICC, 2.1.2), tone mapping HDR to SDR where needed (2.9.1).
@@ -573,6 +574,31 @@ Options:
   --set <fmt.key=value>                Writer settings as fmt.key=value.
   --quality <0-100>                    Lossy quality for WebP.
   --lossless                           Lossless WebP.
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+```
+
+## show
+
+```text
+Description:
+  Draw pictures in the terminal, fitted to the window, each under its name.
+
+Usage:
+  egami show <inputs>... [options]
+
+Arguments:
+  <inputs>  Files or globs, or - for standard input.
+
+Options:
+  --width <cells>                      Fit the picture into this many character columns instead of the window's.
+  --height <cells>                     Fit the picture into this many lines instead of the window's.
+  --protocol <auto|sixel|blocks>       How to draw: auto (Sixel where the terminal says it can, else half blocks), sixel or blocks. [default: auto]
+  --frame <number>                     Show this frame of an animation, from 0.
+  --play                               Play an animation in place, until a key or its last loop.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.

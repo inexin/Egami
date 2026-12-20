@@ -35,3 +35,8 @@ each to Sixel's steps of one percent, and writes `DCS 0;1;0 q`, the raster attri
 A pixel below the palette's alpha threshold is not drawn. An `IndexedImage` saves its indices and palette as they are.
 `SixelWriterOptions.EightBitControls` writes the single bytes 0x90 and 0x9C around the string. Streamed encodes gather all
 rows before writing, since the registers come first.
+
+## In a terminal
+
+[`egami show`](../cli/index.md#pictures-in-the-terminal) draws any picture Egami reads in the terminal, as Sixel where the
+terminal can.

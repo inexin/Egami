@@ -17,6 +17,8 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
 - `run`: a chain of steps (`resize 800x + sharpen 0.5 + save out.webp`), or a JSON workflow file with `--workflow`.
 - `compare`, `stats`: differences and channel statistics; `compare` exits 1 when the images differ.
 - `frames split`, `frames join`, `layers`, `metadata show|set|strip|copy`, `color`, `text`, `overlay`, `montage`, `trace`, `ocr`.
+- `show`: pictures drawn in a person's terminal (Sixel or half blocks, `--play` for animations); look at a result yourself
+  with `info`, `stats` and `compare` instead.
 - `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2; Type 1 and TeX fonts for convert and info, `--tex` for names
   in an installed TeX) to WOFF2, WOFF or back to TTF/OTF/TTC; subsets for the web;
   names, tables and Unicode coverage.
@@ -121,7 +123,7 @@ egami dicom anonymize more/ -r -o "anon-more/{dir}/{name}.dcm" --key study.key -
 
 `egami mcp` serves every command as a tool to an AI assistant over the Model Context Protocol, on standard input and output.
 Tools are the command names in snake case (`metadata_strip`), their arguments the options in snake case (`bit_depth`). `ocr`
-is not a tool. Calls use only the folders the assistant opened and those given with `--allow`; `-` is refused. Every result
+and `show` are not tools. Calls use only the folders the assistant opened and those given with `--allow`; `-` is refused. Every result
 is an object with `exitCode`, `written`, `output` and `messages`; tools that write take `preview` for a picture of the first
 file written.
 
