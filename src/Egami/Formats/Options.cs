@@ -218,6 +218,13 @@ public sealed record RasterInfo
     /// </summary>
     public int? BitsPerIndex { get; init; }
 
+    /// <summary>
+    /// Gets the number of layers and groups of a layered file (XCF, OpenRaster, Krita and Paint.NET from Egami.Formats.Extended), or
+    /// <see langword="null"/> when the format's reader does not say, as for PSD. A load gives them as one picture;
+    /// Egami.Formats.Extended's <c>LayeredImage</c> gives the layers.
+    /// </summary>
+    public int? LayerCount { get; init; }
+
     /// <summary>Gets whether the header shows any metadata, such as EXIF, ICC, XMP or text.</summary>
     public bool HasMetadata { get; init; }
 

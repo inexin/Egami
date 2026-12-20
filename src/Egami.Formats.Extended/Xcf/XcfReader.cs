@@ -95,6 +95,7 @@ internal sealed class XcfReader : IFormatReader
             Height = document.Height,
             Layout = layout,
             FrameCount = 1,
+            LayerCount = document.LayerCount,
             EstimatedBytes = (long)document.Width * document.Height * layout.BytesPerPixel,
             Access = RasterAccess.Buffered,
             WorkingBytes = StackFlattener.WorkingBytes(document.Width, document.Height, document.LayerCount > 1 ? 1 : 0),

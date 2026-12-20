@@ -72,17 +72,17 @@ internal sealed class PdnDocument
     public List<PdnLayer> Layers { get; }
 
     /// <summary>Returns the canvas size the XML header gives.</summary>
-    public static (int Width, int Height) ReadSize(ReadOnlyMemory<byte> data, EgamiContext context)
+    public static (int Width, int Height, int? Layers) ReadSize(ReadOnlyMemory<byte> data, EgamiContext context)
     {
-        (int width, int height, _) = Header(data);
+        (int width, int height, int? layers, _) = Header(data);
         context.Limits.CheckFrameSize(width, height);
-        return (width, height);
+        return (width, height, layers);
     }
 
     /// <summary>Reads the document and finds each layer's pixel data, without decompressing it.</summary>
     public static PdnDocument Read(ReadOnlyMemory<byte> data, EgamiContext context, bool lenient)
     {
-        (int width, int height, int at) = Header(data);
+        (int width, int height, _, int at) = Header(data);
         context.Limits.CheckFrameSize(width, height);
         ReadOnlySpan<byte> bytes = data.Span;
         if (bytes.Length - at < 2)
@@ -210,7 +210,7 @@ internal sealed class PdnDocument
     }
 
     /// <summary>Reads the XML header and returns the canvas size and where the header ends.</summary>
-    private static (int Width, int Height, int End) Header(ReadOnlyMemory<byte> data)
+    private static (int Width, int Height, int? Layers, int End) Header(ReadOnlyMemory<byte> data)
     {
         ReadOnlySpan<byte> bytes = data.Span;
         if (bytes.Length < HeaderStart || !PdnFormat.Matches(bytes))
@@ -235,7 +235,8 @@ internal sealed class PdnDocument
                 throw Corrupt(HeaderStart, "the header does not give the image's size.");
             }
 
-            return (width, height, HeaderStart + length);
+            int? layers = int.TryParse(reader.GetAttribute("layers"), NumberStyles.None, CultureInfo.InvariantCulture, out int count) ? count : null;
+            return (width, height, layers, HeaderStart + length);
         }
         catch (XmlException e)
         {

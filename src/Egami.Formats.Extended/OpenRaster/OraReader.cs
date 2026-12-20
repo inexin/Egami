@@ -27,7 +27,7 @@ internal sealed class OraReader : IFormatReader
                 try
                 {
                     RasterInfo png = Raster.Probe(merged, input.Context, PngOptions(options));
-                    return png with { Format = OpenRasterFormat.Info, Access = RasterAccess.Buffered };
+                    return png with { Format = OpenRasterFormat.Info, Access = RasterAccess.Buffered, LayerCount = LayerCount(package, input.Context) };
                 }
                 catch (Exception e) when (Skippable(e, options))
                 {
@@ -45,6 +45,7 @@ internal sealed class OraReader : IFormatReader
             Height = stack.Height,
             Layout = layout,
             FrameCount = 1,
+            LayerCount = Count(stack.Layers),
             EstimatedBytes = (long)stack.Width * stack.Height * layout.BytesPerPixel,
             Access = RasterAccess.Buffered,
             WorkingBytes = StackFlattener.WorkingBytes(stack.Width, stack.Height, stack.Depth),
@@ -239,6 +240,21 @@ internal sealed class OraReader : IFormatReader
             }
 
             return added;
+        }
+    }
+
+    private static int Count(List<OraElement> elements) => elements.Sum(e => 1 + Count(e.Children));
+
+    // A stack.xml that cannot be read says nothing about the picture beside it.
+    private static int? LayerCount(ZipPackage package, EgamiContext context)
+    {
+        try
+        {
+            return Count(Stack(package, context).Layers);
+        }
+        catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException or InvalidDataException)
+        {
+            return null;
         }
     }
 

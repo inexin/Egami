@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Text.Json;
 
 using Egami.Analysis;
@@ -173,6 +174,41 @@ public sealed class MoreCommandTests : IDisposable
         _tool.Copy("psd/layered-cmyk8.psd", "cmyk.psd");
         Expect(0, _tool.Run("layers", "cmyk.psd", "cmyk"));
         Assert.Equal(4, Directory.GetFiles(_tool.PathOf("cmyk"), "*.png").Length);  // three layers and one mask
+    }
+
+    [Fact]
+    public void LayersAndInfoReadTheOtherLayeredFormats()
+    {
+        using (Raster<Rgba8> red = Raster.Create<Rgba8>(4, 3))
+        using (ZipArchive zip = ZipFile.Open(_tool.PathOf("doc.ora"), ZipArchiveMode.Create))
+        {
+            red.Row(0).Fill(new Rgba8(255, 0, 0, 255));
+            Entry(zip, "mimetype", "image/openraster"u8.ToArray(), CompressionLevel.NoCompression);
+            Entry(zip, "stack.xml", """<image w="8" h="6"><stack><stack name="group" isolation="auto" opacity="0.5"><layer name="red" src="a.png" x="2" composite-op="krita:allanon"/></stack></stack></image>"""u8.ToArray(), CompressionLevel.Optimal);
+            using MemoryStream png = new();
+            red.Save(png, PngFormat.Info);
+            Entry(zip, "a.png", png.ToArray(), CompressionLevel.Optimal);
+        }
+
+        Expect(0, _tool.Run("layers", "doc.ora", "out"));
+        using JsonDocument list = JsonDocument.Parse(File.ReadAllBytes(_tool.PathOf("out/layers.json")));
+        Assert.Equal("OpenRaster", list.RootElement.GetProperty("format").GetString());
+        JsonElement layer = list.RootElement.GetProperty("layers").EnumerateArray().Single(l => l.GetProperty("name").GetString() == "red");
+        Assert.Equal(("layer", 2, "krita:allanon"), (layer.GetProperty("kind").GetString(), layer.GetProperty("x").GetInt32(), layer.GetProperty("blendMode").GetString()));
+        using (Raster image = Raster.Load(_tool.PathOf(Path.Combine("out", layer.GetProperty("image").GetString()!))))
+        {
+            Assert.Equal((4, 3), (image.Width, image.Height));
+        }
+
+        ToolRun info = _tool.Run("info", "doc.ora");
+        Expect(0, info);
+        Assert.Contains("OpenRaster 8x6, 2 layers,", info.Text, StringComparison.Ordinal);
+
+        static void Entry(ZipArchive zip, string name, byte[] data, CompressionLevel level)
+        {
+            using Stream stream = zip.CreateEntry(name, level).Open();
+            stream.Write(data);
+        }
     }
 
     [Fact]
