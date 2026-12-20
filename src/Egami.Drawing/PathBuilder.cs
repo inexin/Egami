@@ -353,13 +353,21 @@ public sealed class PathBuilder
 
     /// <summary>
     /// Adds a round rectangle as a closed contour: a line along each side and a quarter-ellipse cubic at each rounded corner,
-    /// starting where the top-left corner's curve ends. Square corners add no curve.
+    /// starting where the top-left corner's curve ends. Square corners add no curve. Corners with another <see cref="CornerShape"/>
+    /// add that shape's curve, within 0.1% of the radius, or lines.
     /// </summary>
     /// <param name="roundRect">The round rectangle.</param>
     /// <param name="direction">Which way the outline runs.</param>
     /// <returns>This builder.</returns>
     public PathBuilder AddRoundRect(RoundRect roundRect, PathDirection direction = PathDirection.Clockwise)
     {
+        // Before the shortcuts: an oval with shaped corners is not an oval.
+        if (roundRect.HasShapedCorners)
+        {
+            CornerContour.Add(this, roundRect, direction);
+            return this;
+        }
+
         if (roundRect.Kind == RoundRectKind.Rect || roundRect.Kind == RoundRectKind.Empty)
         {
             return AddRect(roundRect.Bounds, direction);
