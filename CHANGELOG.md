@@ -105,6 +105,8 @@ changes that break code come only in a new major version.
 - Egami: `Blur(sigma)` is faster from sigma 8 up on opaque 8-bit images blurred on their encoded values: it runs a
   recursive Gaussian filter (Deriche, 1993) on a scaled-down copy, at a cost that does not grow with sigma. Results are within
   one 8-bit level of 1.7.0's.
+- Egami: `Blur(sigma)` is also faster below sigma 8 on opaque 8-bit images blurred on their encoded values: the kernel runs in
+  16-bit fixed point, adding the two taps at each distance before one multiply. Results are within one 8-bit level of 1.7.0's.
 
 ## Egami train 1.7.0, Egami.Metafiles 1.2.0, Egami.SystemDrawing 1.0.0-preview.6, Egami.VectorFormats 0.1.0-preview.2 (2026-12-18)
 

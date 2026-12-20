@@ -91,7 +91,7 @@ settings, safety limits and registered formats a call uses.
 - [Compositing](https://inexin.github.io/Egami/v1/articles/guides/compositing.html): `DrawImage` draws one raster onto another with source-over blending.
 - [Edges and morphology](https://inexin.github.io/Egami/v1/articles/guides/edges-and-morphology.html): Edge operators measure how fast the image changes at each pixel; Canny's detector turns that into thin edge lines; and morphology grows, shrinks and cleans up shapes by taking the maximum or minimum …
 - [Effects and shadows](https://inexin.github.io/Egami/v1/articles/guides/effects.html): The editor's effects menu.
-- [Filters](https://inexin.github.io/Egami/v1/articles/guides/filters.html): `Blur(sigma)` computes the exact Gaussian.
+- [Filters](https://inexin.github.io/Egami/v1/articles/guides/filters.html): `Blur(sigma)` computes the exact Gaussian, at a cost that grows with sigma.
 - [Keying and arithmetic](https://inexin.github.io/Egami/v1/articles/guides/keying-and-arithmetic.html): Operations that ImageMagick users expect.
 - [Lighting and relief](https://inexin.github.io/Egami/v1/articles/guides/lighting-and-relief.html): Three steps treat an image as a height field and light it.
 - [Pixels for machine learning](https://inexin.github.io/Egami/v1/articles/guides/machine-learning.html): A model takes a flat array of floats and a shape; a raster holds pixels.

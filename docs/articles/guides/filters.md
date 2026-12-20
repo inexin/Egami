@@ -22,9 +22,10 @@
 
 ## Large blurs
 
-`Blur(sigma)` computes the exact Gaussian. Its cost grows with sigma, except on an opaque 8-bit image blurred on its encoded
-values from sigma 8 up: that is scaled down by 2, 4 or 8, blurred there by Deriche's recursive filter (1993) and scaled back
-up, whose cost does not grow with sigma, within a level of the kernel.
+`Blur(sigma)` computes the exact Gaussian, at a cost that grows with sigma. An opaque 8-bit image blurred on its encoded
+values takes faster paths, within a level of the kernel: below sigma 8 the kernel runs in 16-bit fixed point, and from sigma 8
+the image is scaled down by 2, 4 or 8, blurred there by Deriche's recursive filter (1993) and scaled back up, whose cost does
+not grow with sigma.
 `BlurMethod.Fast` runs three box passes per axis whose widths and fractional end weights give exactly the Gaussian's variance
 (Gwosdek et al., 2011): its cost does not grow with sigma, and it stays within 50 dB PSNR of the exact blur from sigma 3 up. On
 8-bit straight pixel types it runs the passes on a copy scaled down by 2, 4 or 8 from sigma 8, 16 and 32 (24, 48 and 72 in

@@ -12,7 +12,7 @@ public sealed partial class RasterOps
     /// Returns how far a chain reads past each output pixel: the sum of its steps' reaches. Pixel-by-pixel steps (color matrices,
     /// arithmetic, color filters, blending a color, keying) reach nothing; blurs, convolutions, morphology, glows and drop shadows
     /// reach as far as their kernels and offsets (a large <see cref="Blur(float, ColorSpace)"/> run on a part comes out within two
-    /// levels of the same part of the whole: its scaled-down blocks fall elsewhere). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
+    /// levels of the same part of the whole: its scaled-down blocks fall elsewhere; a small one on an opaque part of a partly transparent image within a level). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
     /// histogram step, a custom <see cref="IRasterOperation"/>) makes the whole chain's reach unknown.
     /// </summary>
     /// <param name="build">Records the chain, as for <see cref="Raster.Apply"/>; it is recorded, not run.</param>
