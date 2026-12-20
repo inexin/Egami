@@ -64,6 +64,7 @@ settings, safety limits and registered formats a call uses.
 - [KTX and KTX 2](https://inexin.github.io/Egami/v1/articles/formats/ktx.html): KTX (Khronos Texture) is the texture container of OpenGL, Vulkan and glTF.
 - [Netpbm](https://inexin.github.io/Egami/v1/articles/formats/pnm.html): Egami reads and writes the Netpbm formats.
 - [OpenEXR](https://inexin.github.io/Egami/v1/articles/formats/openexr.html): `ExrFormat` reads scanline and tiled files, single and multi-part (`ExrPartKind`), with every compression of OpenEXR 3 (`ExrCompression`.
+- [OpenRaster](https://inexin.github.io/Egami/v1/articles/formats/openraster.html): `OpenRasterFormat` in Egami.Formats.Extended reads OpenRaster (`.ora`), the layered format MyPaint, Krita and GIMP write.
 - [PCX](https://inexin.github.io/Egami/v1/articles/formats/pcx.html): PCX is ZSoft's PC Paintbrush format.
 - [PNG and APNG](https://inexin.github.io/Egami/v1/articles/formats/png.html): Egami reads and writes PNG and its animated form, APNG.
 - [PSD and PSB](https://inexin.github.io/Egami/v1/articles/formats/psd.html): Egami reads Adobe Photoshop documents (.psd) and large documents (.psb), written from Adobe's Photoshop File Format Specification.

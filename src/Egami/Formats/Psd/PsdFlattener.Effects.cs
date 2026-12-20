@@ -15,8 +15,13 @@ internal sealed partial class PsdFlattener
     internal const double EffectSigma = 0.4;
 
     /// <summary>A rendered layer with effects waiting to blend down: its effects and the plane of the masks that hide them.</summary>
-    private sealed record EffectPending(float[]? Buffer, float[]? Clip, Rect Area, PsdLayer Info, PsdLayerRecord Record, PsdEffects Effects, float[]? Hide)
-        : Pending(Buffer, Clip, Area, Info, Record, false);
+    private sealed class EffectPending(float[]? buffer, float[]? clip, Rect area, PsdLayer info, PsdLayerRecord record, PsdEffects effects, float[]? hide)
+        : PsdPending(buffer, clip, area, info, record, hidden: false)
+    {
+        public PsdEffects Effects { get; } = effects;
+
+        public float[]? Hide { get; } = hide;
+    }
 
     /// <summary>Returns the layer's effects when they are to be drawn; warns when they are on but cannot be read.</summary>
     private PsdEffects? EffectsOf(PsdLayer info, PsdLayerRecord record)
@@ -64,7 +69,7 @@ internal sealed partial class PsdFlattener
     /// the interior effects and the parts of strokes inside the shape; when the interior effects blend as a group they go onto
     /// the content first and the fill opacity takes both. Last the whole is mixed with the backdrop by the layer's opacity and
     /// the masks that hide effects. With a <paramref name="clip"/> the target is taken relative to its clipping base, as
-    /// <see cref="BlendDown"/> does.
+    /// <c>BlendDown</c> does.
     /// </summary>
     private void DrawEffects(EffectPending p, float[] target, float[]? clip)
     {
@@ -148,7 +153,7 @@ internal sealed partial class PsdFlattener
                 backdrop = Copy(target, area);
             }
 
-            BlendDown(p.Buffer!, effects.InteriorAsGroup ? area : p.Area, info with { Opacity = 1 }, p.Record.BlendRanges, target);
+            BlendDown(p.Buffer!, effects.InteriorAsGroup ? area : p.Area, Blend(info with { Opacity = 1 }, p.Record.BlendRanges), target);
             if (backdrop is not null)
             {
                 interior.AddRange(strokes);
@@ -419,7 +424,6 @@ internal sealed partial class PsdFlattener
             Skip("Psd.BlendModeUnknown", c.Pending.Info.Name);
         }
 
-        bool special = mode is BlendMode.HardMix or BlendMode.VividLight;
         int w = area.Width;
         float[] colors = ArrayPool<float>.Shared.Rent(_stride * w);
         float[] source = ArrayPool<float>.Shared.Rent(_stride * w);
@@ -477,7 +481,7 @@ internal sealed partial class PsdFlattener
                 }
 
                 Span<float> d = target.AsSpan(_stride * (((area.Y + y) * _width) + area.X), _stride * w);
-                BlendRow(mode, special, s, d, opacity, 1, area.X, area.Y + y);
+                BlendRow(mode, s, d, opacity, 1, area.X, area.Y + y);
             }
         }
         finally

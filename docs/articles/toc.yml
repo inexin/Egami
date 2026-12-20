@@ -90,6 +90,8 @@
       href: formats/pnm.md
     - name: OpenEXR
       href: formats/openexr.md
+    - name: OpenRaster
+      href: formats/openraster.md
     - name: PCX
       href: formats/pcx.md
     - name: PNG and APNG

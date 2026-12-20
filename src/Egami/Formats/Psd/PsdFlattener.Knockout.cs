@@ -10,7 +10,7 @@ internal sealed partial class PsdFlattener
     private float[]? _background;
 
     /// <summary>Blends a frame's waiting layer that knocks out onto the frame's canvas.</summary>
-    private void Knock(Frame frame, Pending pending)
+    private void Knock(PsdFrame frame, PsdPending pending)
     {
         Rect area = pending.Area;
         if (area.Width <= 0 || area.Height <= 0 || pending.Clip is not float[] shape)
@@ -55,7 +55,7 @@ internal sealed partial class PsdFlattener
             }
         }
 
-        BlendDown(content, area, pending.Info with { Opacity = 1 }, pending.Record.BlendRanges, drawn);
+        BlendDown(content, area, Blend(pending.Info with { Opacity = 1 }, pending.Record.BlendRanges), drawn);
         float opacity = pending.Info.Opacity;
         float[] canvas = frame.Canvas;
         for (int y = area.Y; y < area.Bottom; y++)
@@ -75,7 +75,7 @@ internal sealed partial class PsdFlattener
     }
 
     /// <summary>Keeps the canvas as it is once the Background layer is flattened in, for deep knockouts.</summary>
-    private void KeepBackground(Frame frame, Pending pending)
+    private void KeepBackground(PsdFrame frame, PsdPending pending)
     {
         if (_knocks && frame.Info is null && _frames.Count == 1 && _background is null && IsBackground(pending.Record))
         {

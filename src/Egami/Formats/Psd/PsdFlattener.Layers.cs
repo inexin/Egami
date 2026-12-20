@@ -320,84 +320,30 @@ internal sealed partial class PsdFlattener
         }
 
         int depth = _file.Depth;
-        float full = depth == 8 ? 255 : depth == 16 ? 65535 : 1;
+        if (_channels != 4)
+        {
+            return Output(canvas, depth, IsGray(_file));
+        }
+
+        // Opaque: the inks as Load gives CMYK; with transparency, RGBA by the plain formula, as Load does too.
+        float full = depth == 8 ? 255 : 65535;
         bool opaque = true;
         for (int i = _channels, n = _stride * _width * _height; i < n; i += _stride)
         {
-            if (MathF.Round(Math.Clamp(canvas[i], 0, 1) * (depth == 32 ? 65535 : full)) < (depth == 32 ? 65535 : full))
+            if (MathF.Round(Math.Clamp(canvas[i], 0, 1) * full) < full)
             {
                 opaque = false;
                 break;
             }
         }
 
-        bool gray = IsGray(_file);
-        if (_channels == 4)
+        return (depth, opaque) switch
         {
-            // Opaque: the inks as Load gives CMYK; with transparency, RGBA by the plain formula, as Load does too.
-            return (depth, opaque) switch
-            {
-                (8, true) => WriteInk<Cmyk8>(canvas),
-                (8, false) => WriteInkAsRgba<Rgba8>(canvas),
-                (_, true) => WriteInk<Cmyk16>(canvas),
-                _ => WriteInkAsRgba<Rgba16>(canvas),
-            };
-        }
-
-        return (depth, gray, opaque) switch
-        {
-            (8, true, true) => Write<Gray8>(canvas, 1, false, 255),
-            (8, true, false) => Write<GrayAlpha8>(canvas, 1, true, 255),
-            (8, false, true) => Write<Rgb8>(canvas, 3, false, 255),
-            (8, false, false) => Write<Rgba8>(canvas, 3, true, 255),
-            (16, true, true) => Write<Gray16>(canvas, 1, false, 65535),
-            (16, true, false) => Write<GrayAlpha16>(canvas, 1, true, 65535),
-            (16, false, true) => Write<Rgb16>(canvas, 3, false, 65535),
-            (16, false, false) => Write<Rgba16>(canvas, 3, true, 65535),
-            (_, true, true) => Write<GrayF32>(canvas, 1, false, 1),
-            (_, false, true) => Write<RgbF32>(canvas, 3, false, 1),
-            _ => Write<RgbaF32>(canvas, 3, true, 1),
+            (8, true) => WriteInk<Cmyk8>(canvas),
+            (8, false) => WriteInkAsRgba<Rgba8>(canvas),
+            (_, true) => WriteInk<Cmyk16>(canvas),
+            _ => WriteInkAsRgba<Rgba16>(canvas),
         };
-    }
-
-    /// <summary>Writes the canvas, straight, into a raster of <paramref name="colors"/> channels (and alpha), as bytes, 16-bit words or floats.</summary>
-    private Raster<TPixel> Write<TPixel>(float[] canvas, int colors, bool alpha, float full)
-        where TPixel : unmanaged, IPixelType<TPixel>
-    {
-        Raster<TPixel> raster = Raster.Create<TPixel>(_width, _height, _context);
-        int step = colors + (alpha ? 1 : 0);
-        for (int y = 0; y < _height; y++)
-        {
-            Span<byte> bytes = MemoryMarshal.AsBytes(raster.Row(y));
-            for (int x = 0; x < _width; x++)
-            {
-                int at = 4 * ((y * _width) + x);
-                float a = Math.Clamp(canvas[at + 3], 0, 1);
-                for (int c = 0; c <= colors; c++)
-                {
-                    if (c == colors && !alpha)
-                    {
-                        break;
-                    }
-
-                    float v = c == colors ? a : a > 0 ? canvas[at + c] / a : 0;
-                    if (full == 1)
-                    {
-                        MemoryMarshal.Cast<byte, float>(bytes)[(x * step) + c] = c == colors ? a : v;
-                    }
-                    else if (full == 255)
-                    {
-                        bytes[(x * step) + c] = (byte)MathF.Round(Math.Clamp(v, 0, 1) * 255, MidpointRounding.AwayFromZero);
-                    }
-                    else
-                    {
-                        MemoryMarshal.Cast<byte, ushort>(bytes)[(x * step) + c] = (ushort)MathF.Round(Math.Clamp(v, 0, 1) * 65535, MidpointRounding.AwayFromZero);
-                    }
-                }
-            }
-        }
-
-        return raster;
     }
 
     /// <summary>Writes an ink canvas as CMYK pixels, the inks straight (premultiplied by an alpha of 1).</summary>
