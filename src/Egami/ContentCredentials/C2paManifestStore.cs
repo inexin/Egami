@@ -25,6 +25,12 @@ public enum C2paStoreLocation
 /// </example>
 public sealed record C2paStatus(string Code, string? Uri, string Explanation)
 {
+    /// <summary>
+    /// Gets, for a status about a resource outside the store, its URL as the assertion gives it; <see cref="Uri"/> is then
+    /// <see langword="null"/>. Nothing is fetched.
+    /// </summary>
+    public string? ResourceUrl { get; init; }
+
     /// <summary>Gets whether the code is one of the specification's success, informational or failure codes (appendix D).</summary>
     public C2paStatusKind Kind => Code switch
     {

@@ -70,6 +70,9 @@ public sealed class C2paSignatureVerification
     /// <summary>Gets the subject name of the time stamping authority of <see cref="TimeStamp"/>, or <see langword="null"/>.</summary>
     public string? TimeStampAuthority { get; internal init; }
 
+    /// <summary>The time stamp authority's certificate, in DER.</summary>
+    internal ReadOnlyMemory<byte> TimeStampCertificate { get; init; }
+
     /// <summary>Gets the time the signer says it signed at (<c>iat</c>). Nothing vouches for it.</summary>
     public DateTimeOffset? ClaimedSigningTime { get; internal init; }
 
