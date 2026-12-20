@@ -1,4 +1,5 @@
 using Egami.ContentCredentials;
+using Egami.Metadata;
 
 namespace Egami.DocSamples;
 
@@ -85,6 +86,56 @@ public class ContentCredentials
         #endregion
 
         Assert.True(result!.IsAssetValid);
+    }
+
+    [Fact]
+    public void TrustListJson()
+    {
+        using SampleFiles files = new();
+        byte[] root = Raster.ReadContentCredentials("signed.jpg")!.VerifySignatures()[0].Certificates[^1].ToArray();
+
+        // Stands for the file an app downloaded, such as C2PA-TRUST-LIST.json.
+        File.WriteAllText("trust-list.json", "{\"LoTE\":{\"TrustedEntitiesList\":[{\"TrustedEntityServices\":[{\"ServiceInformation\":{"
+            + "\"ServiceStatus\":\"http://c2pa.org/conformance/trust-list/trusted\",\"ServiceDigitalIdentity\":{\"X509Certificates\":"
+            + $"[{{\"val\":\"{Convert.ToBase64String(root)}\"}}]}}}}}}]}}]}}}}");
+
+        #region trust-json
+        // The JSON form of a list says from when, and until when, each authority was trusted; the PEM form does not.
+        ContentCredentialsOptions options = new();
+        foreach (C2paTrustAnchor anchor in C2paTrustAnchor.ReadJson(File.ReadAllText("trust-list.json")))
+        {
+            // The sample's signer is an older kind of certificate, for e-mail protection. Claim signing certificates,
+            // which the C2PA trust list is for, go in options.TrustAnchors.
+            options.PurposeTrustAnchors.TryAdd("1.3.6.1.5.5.7.3.4", []);
+            options.PurposeTrustAnchors["1.3.6.1.5.5.7.3.4"].Add(anchor);
+        }
+        #endregion
+
+        Assert.Equal(C2paValidationState.Trusted, Raster.VerifyContentCredentials("signed.jpg", options)!.State);
+    }
+
+    [Fact]
+    public void Edit()
+    {
+        using SampleFiles files = new();
+        File.Copy("signed.jpg", "photo.jpg");
+        File.Copy("signed.jpg", "public.jpg");
+
+        #region edit
+        // Kept by default: the store stays, stops verifying, and a warning says whether it verified before.
+        MetadataEditResult kept = Raster.EditMetadata("photo.jpg", m => m.XmpData = new XmpData { Rights = "Ada Lovelace" });
+        foreach (EgamiDiagnostic warning in kept.Warnings)
+        {
+            Console.WriteLine($"{warning.Id}: {warning.Message}");
+        }
+
+        // Taken out on purpose.
+        MetadataEditOptions remove = new() { ContentCredentials = ContentCredentialsEdit.Remove };
+        Raster.EditMetadata("public.jpg", _ => { }, remove);
+        #endregion
+
+        Assert.Contains(kept.Warnings, w => w.Id == "Metadata.ContentCredentialsInvalid");
+        Assert.Null(Raster.ReadContentCredentials("public.jpg"));
     }
 
     [Fact]

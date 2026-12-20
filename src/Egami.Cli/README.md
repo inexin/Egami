@@ -14,6 +14,7 @@ egami run "photos/**/*.jpg" --workflow web.json -o web/{dir}/{name}.webp --jobs 
 
 - Single commands for everyday jobs: info, convert, resize, thumbnail, crop, rotate, flip, auto-orient, compare, stats, frames,
   layers, metadata, color, text, overlay, montage, trace and formats.
+- `egami credentials show|verify` reads and checks Content Credentials (C2PA) against trust lists you give.
 - `egami show` draws pictures in the terminal: Sixel where the terminal can, else half blocks; `--play` for animations.
 - `egami font` converts fonts to WOFF2, WOFF or back to TTF/OTF, subsets them to the characters a page uses and describes them.
 - `run` chains any of Egami's operations over each image, and JSON workflow files keep a recipe.

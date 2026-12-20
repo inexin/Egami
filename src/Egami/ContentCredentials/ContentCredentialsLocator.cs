@@ -67,7 +67,8 @@ internal sealed class ContentCredentialsLocator
 
     private static uint U32(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadUInt32BigEndian(bytes);
 
-    private static bool IsStoreDescription(ReadOnlySpan<byte> jumd) =>
+    /// <summary>Whether bytes start with the description box of a C2PA manifest store.</summary>
+    internal static bool IsStoreDescription(ReadOnlySpan<byte> jumd) =>
         jumd.Length >= 24 && U32(jumd[4..]) == Jumbf.Description && new Guid(jumd.Slice(8, 16), bigEndian: true) == Jumbf.Store;
 
     private static Found Broken(string problem) => new([], Problem: problem);

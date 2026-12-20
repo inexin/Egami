@@ -3,6 +3,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
 
+using Egami.ContentCredentials;
 using Egami.Metadata;
 
 namespace Egami.Formats.Jpeg;
@@ -212,6 +213,11 @@ internal sealed class JpegRewrite : MetadataRewrite
             DropOtherSegments(output, Has(MetadataBlocks.Iptc) ? target.IptcBytes : _iptc);
         }
 
+        if (RemoveContentCredentials)
+        {
+            RemoveStore(output);
+        }
+
         long before = 2 + _segments.Sum(s => (long)s.Length);
         long after = 2 + output.Sum(s => (long)s.Length);
         MoveMultiPicture(output, after - before, warnings);
@@ -267,6 +273,32 @@ internal sealed class JpegRewrite : MetadataRewrite
         }
 
         return (before + read, after + written);
+    }
+
+    // The APP11 segments of each box instance whose first segment describes a C2PA manifest store (C2PA, A.1).
+    private void RemoveStore(List<Segment> output)
+    {
+        static int Instance(Segment segment) =>
+            segment.Marker == 0xEB && segment.Data.Length >= 16 && segment.Data.StartsWith("JP"u8)
+                ? BinaryPrimitives.ReadUInt16BigEndian(segment.Data[2..])
+                : -1;
+
+        HashSet<int> stores = [];
+        foreach (Segment segment in output)
+        {
+            int instance = Instance(segment);
+            if (instance >= 0 && BinaryPrimitives.ReadUInt32BigEndian(segment.Data[4..]) == 1)
+            {
+                // A box length of 1 puts 8 more bytes of length between the type and what the box holds.
+                int content = BinaryPrimitives.ReadUInt32BigEndian(segment.Data[8..]) == 1 ? 24 : 16;
+                if (segment.Data.Length > content && ContentCredentialsLocator.IsStoreDescription(segment.Data[content..]))
+                {
+                    stores.Add(instance);
+                }
+            }
+        }
+
+        RemovedContentCredentials = output.RemoveAll(s => stores.Contains(Instance(s))) > 0;
     }
 
     private static bool IsOtherSegment(byte marker, ReadOnlySpan<byte> payload) => marker switch

@@ -143,6 +143,18 @@ internal sealed class GifRewrite : RangeRewrite
             Replace(Kind.Icc, target.IccProfile.IsEmpty ? [] : Application(IccId, SubBlocks(target.IccProfile.Span)));
         }
 
+        if (RemoveContentCredentials)
+        {
+            for (int i = 0; i < _blocks.Count; i++)
+            {
+                if (_blocks[i].Kind == Kind.ContentCredentials)
+                {
+                    replaced[i] = [];
+                    RemovedContentCredentials = true;
+                }
+            }
+        }
+
         List<Part> output = [];
         bool extensions = added.Count > 0 || replaced.Values.Any(b => b.Length > 0);
         Span<byte> version = stackalloc byte[6];
