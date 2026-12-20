@@ -70,6 +70,44 @@ public class OpenRasterTests
     }
 
     [Fact]
+    public void AStackThatSaysAutoGivesEachLayerItsOpacity()
+    {
+        byte[] file = OraFile.Create(
+            4,
+            4,
+            """
+            <stack isolation="auto" opacity="0.5"><layer src="red.png"/><layer src="green.png"/></stack>
+            <layer src="blue.png"/>
+            """,
+            [("red.png", OraFile.Png(4, 4, new Rgba8(255, 0, 0, 255))), ("green.png", OraFile.Png(4, 4, new Rgba8(0, 255, 0, 255))), ("blue.png", OraFile.Png(4, 4, new Rgba8(0, 0, 255, 255)))]);
+
+        using Raster flat = Raster.Load(new MemoryStream(file), Context);
+        using LayeredDocument document = LayeredImage.ReadLayers(new MemoryStream(file));
+        using Raster again = document.Flatten();
+
+        Assert.Equal(new Rgba8(128, 64, 64, 255), ((Raster<Rgba8>)flat).Pixel(1, 1));
+        Assert.Equal(new Rgba8(128, 64, 64, 255), ((Raster<Rgba8>)again).Pixel(1, 1));
+    }
+
+    [Theory]
+    [InlineData("krita:behind", 0, 0, 255)]
+    [InlineData("krita:allanon", 128, 0, 128)]
+    [InlineData("krita:darker color", 0, 0, 255)]
+    public void KritasOwnModesAreRead(string op, byte r, byte g, byte b)
+    {
+        byte[] file = OraFile.Create(
+            4,
+            4,
+            $"""<layer src="red.png" composite-op="{op}"/><layer src="blue.png"/>""",
+            [("red.png", OraFile.Png(4, 4, new Rgba8(255, 0, 0, 255))), ("blue.png", OraFile.Png(4, 4, new Rgba8(0, 0, 255, 255)))]);
+
+        using Raster flat = Raster.Load(new MemoryStream(file), Context);
+
+        Assert.Equal(new Rgba8(r, g, b, 255), ((Raster<Rgba8>)flat).Pixel(1, 1));
+        Assert.Empty(flat.Metadata.Warnings);
+    }
+
+    [Fact]
     public void HiddenLayersOffsetsAndGroupOpacityApply()
     {
         byte[] red = OraFile.Png(4, 4, new Rgba8(255, 0, 0, 255)), blue = OraFile.Png(4, 4, new Rgba8(0, 0, 255, 255));
@@ -225,7 +263,7 @@ public class OpenRasterTests
             4,
             4,
             """
-            <layer name="odd" src="a.png" composite-op="krita:dissolve"/>
+            <layer name="odd" src="a.png" composite-op="krita:parallel"/>
             <layer name="gone" src="nowhere.png"/>
             <layer name="broken" src="broken.png"/>
             <layer name="drawing" src="a.svg"/>
@@ -241,7 +279,7 @@ public class OpenRasterTests
 
         Assert.Equal(new Rgba8(9, 9, 9, 255), ((Raster<Rgba8>)flat).Pixel(0, 0));
         string warnings = string.Join('\n', flat.Metadata.Warnings.Select(w => w.Message));
-        foreach (string expected in new[] { "krita:dissolve", "\"gone\"", "\"broken\"", "\"drawing\"", "\"words\"", "\"blur\"", "thing" })
+        foreach (string expected in new[] { "krita:parallel", "\"gone\"", "\"broken\"", "\"drawing\"", "\"words\"", "\"blur\"", "thing" })
         {
             Assert.Contains(expected, warnings);
         }

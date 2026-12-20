@@ -263,6 +263,10 @@ internal abstract class LayerFlattener
                 {
                     Separable(formula, s, d, layer.Opacity);
                 }
+                else if (layer.VideoLuma)
+                {
+                    BlendKernels.BlendFloat(mode, s, d, default, layer.Opacity, area.X, y, 0.299f, 0.587f, 0.114f);
+                }
                 else
                 {
                     BlendRow(mode, s, d, layer.Opacity, layer.FillOpacity, area.X, y);
@@ -499,5 +503,9 @@ internal abstract class LayerFlattener
     /// <param name="Ranges">Its blending ranges, or <see langword="null"/> when they hide nothing.</param>
     /// <param name="Compositing">How it composites instead of <paramref name="Mode"/>, or <see langword="null"/>.</param>
     /// <param name="Formula">A format's own separable mode, used in place of <paramref name="Mode"/>; RGB canvases only.</param>
-    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null, LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null);
+    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null, LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null)
+    {
+        /// <summary>Gets whether the modes that weigh colors use Rec. 601's weights; RGB canvases only.</summary>
+        public bool VideoLuma { get; init; }
+    }
 }

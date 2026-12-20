@@ -46,7 +46,9 @@ internal static class LayerStack
         }
     }
 
-    private static void Add(StackFlattener flattener, List<LayerNode> nodes, Rect canvas, EgamiContext context)
+    // share: the opacity of the pass-through groups around, which each layer takes.
+    // clipAll: a pass-through group around inherits alpha, so each layer in it does.
+    private static void Add(StackFlattener flattener, List<LayerNode> nodes, Rect canvas, EgamiContext context, float share = 1, bool clipAll = false)
     {
         for (int i = 0; i < nodes.Count; i++)
         {
@@ -55,7 +57,7 @@ internal static class LayerStack
             {
                 if (node.Layer.IsVisible && node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] backdrop, out _))
                 {
-                    Filter(backdrop, canvas, canvas, node.Filters, node.Mask, context);
+                    Filter(backdrop, canvas, canvas, share == 1 ? node.Filters : [.. node.Filters.Select(f => f with { Opacity = f.Opacity * share })], node.Mask, context);
                 }
 
                 continue;
@@ -65,11 +67,18 @@ internal static class LayerStack
             {
                 // A pass-through group that something is clipped to is isolated: the clip needs its contents as one layer.
                 // So is one with filters, which change that one layer.
-                bool isolate = node.Filters is { Count: > 0 } || (i + 1 < nodes.Count && nodes[i + 1].Layer.IsClipped);
-                StackLayer group = isolate ? node.Layer with { IsPassThrough = false } : node.Layer;
-                flattener.BeginGroup(group, node.Mask);
-                Add(flattener, children, canvas, context);
-                if (node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] inside, out Rect drawn) && drawn.Width > 0)
+                // Krita draws a pass-through group's layers as if there were no group: without its masks and filters, each
+                // layer taking its opacity and inherit alpha. Its inherit alpha clips to all under it, so needs no isolation.
+                bool shares = node.Layer is { IsPassThrough: true, SharesOpacity: true };
+                bool isolate = !shares && (node.Filters is { Count: > 0 } || (i + 1 < nodes.Count && nodes[i + 1].Layer is { IsClipped: true, ClipsToBackdrop: false }));
+                StackLayer group = Shared(node.Layer, clipAll) with
+                {
+                    IsPassThrough = node.Layer.IsPassThrough && !isolate,
+                    Opacity = shares ? 1 : node.Layer.Opacity * share,
+                };
+                flattener.BeginGroup(group, shares ? null : node.Mask);
+                Add(flattener, children, canvas, context, shares ? share * node.Layer.Opacity : 1, shares && (clipAll || node.Layer.IsClipped));
+                if (!shares && node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] inside, out Rect drawn) && drawn.Width > 0)
                 {
                     Filter(inside, canvas, drawn, node.Filters, null, context);
                 }
@@ -90,7 +99,7 @@ internal static class LayerStack
                     mask = node.MaskFirst ? null : mask;
                 }
 
-                flattener.Add(node.Layer, filtered ?? pixels, x, y, mask);
+                flattener.Add(Shared(node.Layer, clipAll) with { Opacity = node.Layer.Opacity * share }, filtered ?? pixels, x, y, mask);
             }
             finally
             {
@@ -102,6 +111,8 @@ internal static class LayerStack
             }
         }
     }
+
+    private static StackLayer Shared(in StackLayer layer, bool clipAll) => clipAll ? layer with { IsClipped = true, ClipsToBackdrop = true } : layer;
 
     /// <summary>
     /// Returns a layer's pixels with its filters applied, and where they are on the canvas; <see langword="null"/> for a layer

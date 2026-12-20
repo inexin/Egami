@@ -14,9 +14,16 @@ namespace Egami.Formats.Layers;
 /// <param name="IsPassThrough">For a group: its contents draw straight onto the backdrop instead of being flattened first.</param>
 /// <param name="ModeName">The app's name of the mode, for the warning when Egami has none like it.</param>
 /// <param name="Compositing">How the app composites it, when that is more than <paramref name="BlendMode"/> on stored values.</param>
-/// <param name="Formula">The app's own separable mode, blended when <paramref name="BlendMode"/> is <see langword="null"/>.</param>
+/// <param name="Formula">The app's own separable mode, blended in place of <paramref name="BlendMode"/>.</param>
 /// <param name="ClipsToBackdrop">A clipped layer that is clipped to all that is under it in its group (Krita's inherit alpha), not to the layer below.</param>
-internal readonly record struct StackLayer(string Name, float Opacity, BlendMode? BlendMode, bool IsVisible, bool IsClipped = false, bool IsPassThrough = false, string ModeName = "", LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null, bool ClipsToBackdrop = false);
+internal readonly record struct StackLayer(string Name, float Opacity, BlendMode? BlendMode, bool IsVisible, bool IsClipped = false, bool IsPassThrough = false, string ModeName = "", LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null, bool ClipsToBackdrop = false)
+{
+    /// <summary>For a pass-through group: its opacity goes to each layer in it and its mask is not applied, as OpenRaster says and Krita draws.</summary>
+    public bool SharesOpacity { get; init; }
+
+    /// <summary>Gets whether Hue, Saturation, Color, Luminosity, Darker and Lighter Color weigh colors as video does (Rec. 601), as Krita does.</summary>
+    public bool VideoLuma { get; init; }
+}
 
 /// <summary>A layer's mask: coverage from <paramref name="Pixels"/> placed at <paramref name="Bounds"/>, and <paramref name="Outside"/> (0 to 1) elsewhere.</summary>
 internal sealed record StackMask(Raster Pixels, Rect Bounds, float Outside);
@@ -251,7 +258,7 @@ internal sealed class StackFlattener : LayerFlattener
         : base.Message(id, names);
 
     private static LayerBlend Blend(in StackLayer layer) =>
-        new(layer.BlendMode is null ? $"{layer.Name} ({layer.ModeName})" : layer.Name, layer.BlendMode, layer.Opacity, IsPassThrough: layer.IsPassThrough, Compositing: layer.Compositing, Formula: layer.BlendMode is null ? layer.Formula : null);
+        new(layer.BlendMode is null ? $"{layer.Name} ({layer.ModeName})" : layer.Name, layer.BlendMode, layer.Opacity, IsPassThrough: layer.IsPassThrough, Compositing: layer.Compositing, Formula: layer.Formula) { VideoLuma = layer.VideoLuma };
 
     /// <summary>Renders the layer's part of the canvas into <paramref name="buffer"/>, premultiplied, and its coverage into <paramref name="clip"/>.</summary>
     private Rect Render(Raster pixels, int left, int top, StackMask? mask, float[] buffer, float[]? clip)

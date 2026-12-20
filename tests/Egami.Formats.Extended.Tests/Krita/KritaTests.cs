@@ -152,6 +152,81 @@ public class KritaTests
     }
 
     [Fact]
+    public void APassThroughGroupGivesEachLayerItsOpacityAndNoMask()
+    {
+        // As Krita draws it: green at half over blue, then red at half over that. A mask that hides all does nothing.
+        byte[] file = KraFile.Create(
+            8,
+            8,
+            KraFile.Layer("group", "grouplayer", "opacity=\"128\" passthrough=\"1\"", $"<layers>{KraFile.Layer("red")}{KraFile.Layer("green")}</layers>{KraFile.Masks(KraFile.Mask("m", "transparencymask"))}")
+                + KraFile.Layer("blue"),
+            [
+                .. Fill("red", Red),
+                .. Fill("green", Green),
+                .. Fill("blue", Blue),
+                (KraFile.Path("m.pixelselection"), KraFile.Tiles(1, [])),
+                (KraFile.Path("m.pixelselection.defaultpixel"), [0]),
+            ]);
+
+        using Raster<Rgba8> flat = Load(file);
+        Assert.Equal(new Rgba8(128, 64, 63, 255), Pixel(flat, 3, 3));
+
+        using LayeredDocument document = Layers(file);
+        using Raster<Rgba8> again = (Raster<Rgba8>)document.Flatten();
+        Assert.Equal(new Rgba8(128, 64, 63, 255), Pixel(again, 3, 3));
+    }
+
+    [Fact]
+    public void APassThroughGroupThatInheritsAlphaClipsItsLayers()
+    {
+        byte[] file = KraFile.Create(
+            8,
+            8,
+            KraFile.Group(KraFile.Layer("red"), "passthrough=\"1\" channelflags=\"1110\"") + KraFile.Layer("blue"),
+            [.. Fill("red", Red), .. Fill("blue", Blue, 4, 4)]);
+
+        using Raster<Rgba8> flat = Load(file);
+
+        Assert.Equal(new Rgba8(255, 0, 0, 255), Pixel(flat, 0, 0));
+        Assert.Equal(0, Pixel(flat, 6, 6).A);
+    }
+
+    [Fact]
+    public void DarkerColorWeighsColorsAsVideoDoes()
+    {
+        // Darker by Rec. 601's weights (0.299, 0.587, 0.114), lighter by the W3C's (0.3, 0.59, 0.11).
+        byte[] file = KraFile.Create(
+            8,
+            8,
+            KraFile.Layer("top", attributes: "compositeop=\"darker color\"") + KraFile.Layer("bottom"),
+            [.. Fill("top", KraFile.Bytes(39, 12, 243, 255)), .. Fill("bottom", KraFile.Bytes(232, 54, 88, 255))]);
+
+        using Raster<Rgba8> flat = Load(file);
+        Assert.Equal(new Rgba8(243, 12, 39, 255), Pixel(flat, 3, 3));
+
+        using LayeredDocument document = Layers(file);
+        using Raster<Rgba8> again = (Raster<Rgba8>)document.Flatten();
+        Assert.Equal(new Rgba8(243, 12, 39, 255), Pixel(again, 3, 3));
+    }
+
+    [Fact]
+    public void SubtractInAFloatDocumentGoesBelowZeroBeforeItIsComposited()
+    {
+        byte[] file = KraFile.Create(
+            8,
+            8,
+            KraFile.Layer("top", attributes: "compositeop=\"subtract\" opacity=\"128\"") + KraFile.Layer("bottom"),
+            [.. Fill("top", KraFile.Floats(0.6f, 0.6f, 0.6f, 1)), .. Fill("bottom", KraFile.Floats(0.4f, 0.4f, 0.4f, 1))],
+            "RGBAF32");
+
+        using Raster flat = Raster.Load(new MemoryStream(file), Context, Strict);
+        using Raster<RgbaF32> values = flat.As<RgbaF32>();
+
+        // 0.4 - (128 / 255) * 0.6; a subtraction cut off at 0 would give 0.199.
+        Assert.Equal(0.0988f, values.Row(3)[3].R, 0.001f);
+    }
+
+    [Fact]
     public void InheritAlphaClipsToAllThatIsUnderInTheGroup()
     {
         // Two separate squares, then a layer that inherits alpha: it draws over both, not only the upper one.

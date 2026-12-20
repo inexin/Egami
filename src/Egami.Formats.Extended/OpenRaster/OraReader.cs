@@ -103,7 +103,11 @@ internal sealed class OraReader : IFormatReader
             for (int i = elements.Count - 1; i >= 0; i--)
             {
                 OraElement element = elements[i];
-                StackLayer settings = new(element.Name, element.Opacity, OraStack.ModeOf(element.CompositeOp), element.IsVisible, IsPassThrough: element.IsPassThrough, ModeName: element.CompositeOp);
+                StackLayer settings = new(element.Name, element.Opacity, OraStack.ModeOf(element.CompositeOp), element.IsVisible, IsPassThrough: element.IsPassThrough, ModeName: element.CompositeOp, Formula: OraStack.FormulaOf(element.CompositeOp))
+                {
+                    SharesOpacity = true,
+                    VideoLuma = OraStack.UsesVideoLuma(element.CompositeOp),
+                };
                 result.Add(element.Kind == LayeredLayerKind.Group
                     ? new LayerNode(settings, Nodes(element.Children), null, false, 0, 0)
                     : new LayerNode(settings, null, () => Decode(element), true, element.X, element.Y));
@@ -193,7 +197,7 @@ internal sealed class OraReader : IFormatReader
                 return null;
             }
         };
-        return new LayeredDocument(stack.Width, stack.Height, OpenRasterFormat.Info, metadata, [.. layers], context, readMerged);
+        return new LayeredDocument(stack.Width, stack.Height, OpenRasterFormat.Info, metadata, [.. layers], context, readMerged) { SharesGroupOpacity = true };
 
         // Bottom to top, a group after its contents.
         List<int> Add(List<OraElement> elements)
@@ -223,7 +227,7 @@ internal sealed class OraReader : IFormatReader
                 {
                     IsPassThrough = element.IsPassThrough,
                 };
-                LayeredLayer layer = new(info, layers.Count, pixels, element.X, element.Y, null);
+                LayeredLayer layer = new(info, layers.Count, pixels, element.X, element.Y, null) { Formula = OraStack.FormulaOf(element.CompositeOp) };
                 layers.Add(layer);
 
                 foreach (int child in inside)

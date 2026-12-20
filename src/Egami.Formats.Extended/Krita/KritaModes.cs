@@ -19,6 +19,26 @@ internal static class KritaModes
     // As Photoshop's, but two values that add up to exactly white stay black, as files Krita wrote show.
     private static readonly Func<float, float, float> HardMix = static (d, s) => d + s > 1.00001f ? 1 : 0;
 
+    // In float documents these keep what reaches past 0 and 1 until it is composited, as files Krita wrote show.
+    private static readonly Func<float, float, float> FloatAdd = static (d, s) => d + s;
+    private static readonly Func<float, float, float> FloatSubtract = static (d, s) => d - s;
+    private static readonly Func<float, float, float> FloatLinearLight = static (d, s) => d + (2 * s) - 1;
+
+    /// <summary>
+    /// Returns a layer's mode and formula in a document of 8 or 16 bits, or of floats with <paramref name="floating"/>, where
+    /// a few modes have both: the formula is what draws, the mode what they are called.
+    /// </summary>
+    public static (BlendMode? Mode, Func<float, float, float>? Formula) Of(string name, bool floating) => (floating, name) switch
+    {
+        (true, "add" or "linear_dodge") => (BlendMode.Add, FloatAdd),
+        (true, "subtract") => (BlendMode.Subtract, FloatSubtract),
+        (true, "linear light" or "linear_light") => (BlendMode.LinearLight, FloatLinearLight),
+        _ => Of(name),
+    };
+
+    /// <summary>Returns whether a mode weighs colors by Rec. 601's luma, not the W3C's weights, as files Krita wrote show.</summary>
+    public static bool UsesVideoLuma(string name) => name is "hue" or "saturation" or "color" or "luminize" or "darker color" or "lighter color";
+
     public static (BlendMode? Mode, Func<float, float, float>? Formula) Of(string name) => name switch
     {
         "normal" => (BlendMode.SourceOver, null),

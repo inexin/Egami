@@ -1,4 +1,6 @@
 using Egami.Formats.Extended.Layers.Filters;
+using Egami.Formats.Extended.Krita;
+using Egami.Formats.Extended.OpenRaster;
 using Egami.Formats.Layers;
 using Egami.Formats.Psd;
 using Egami.Metadata;
@@ -92,6 +94,9 @@ public sealed class LayeredDocument : IDisposable
 
     /// <summary>Gets whether a clipped layer is clipped to all under it in its group (Krita's inherit alpha).</summary>
     internal bool ClipsToBackdrop { get; init; }
+
+    /// <summary>Gets whether a pass-through group's opacity goes to each layer in it, as OpenRaster says and Krita draws.</summary>
+    internal bool SharesGroupOpacity { get; init; }
 
     /// <summary>Gets how to apply one of the file's filters, giving <see langword="null"/> for one Egami does not apply.</summary>
     internal Func<LayeredFilter, LayerFilter?>? Apply { get; init; }
@@ -195,7 +200,12 @@ public sealed class LayeredDocument : IDisposable
             StackMask? mask = layer.Mask is { IsDisabled: false } m ? new StackMask(m.Pixels, m.Bounds, m.DefaultValue / 255f) : null;
             StackLayer settings = new(info.Name, Math.Clamp(float.IsNaN(info.Opacity) ? 1 : info.Opacity, 0, 1), info.BlendMode, info.IsVisible, info.IsClipped, info.IsPassThrough, info.BlendModeName,
                 info.BlendMode == layer.Original.BlendMode && info.BlendModeName == layer.Original.BlendModeName ? layer.Compositing : null,
-                info.BlendModeName == layer.Original.BlendModeName ? layer.Formula : null, info.IsClipped && ClipsToBackdrop);
+                info.BlendMode == layer.Original.BlendMode && info.BlendModeName == layer.Original.BlendModeName ? layer.Formula : null, info.IsClipped && ClipsToBackdrop)
+            {
+                // A group given a mask by hand in a document that has none for groups keeps it.
+                SharesOpacity = ClipsToBackdrop || (SharesGroupOpacity && mask is null),
+                VideoLuma = ClipsToBackdrop ? KritaModes.UsesVideoLuma(info.BlendModeName) : OraStack.UsesVideoLuma(info.BlendModeName),
+            };
             // A filter layer changes what is under it; its opacity is how much of the change shows.
             bool adjusts = info.Kind == LayeredLayerKind.Filter;
             List<LayerFilter> filters = [];
