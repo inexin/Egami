@@ -11630,6 +11630,22 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paTrustAnchor.NotBefore
   nameWithType: C2paTrustAnchor.NotBefore
+- uid: Egami.ContentCredentials.C2paTrustAnchor.ReadJson(System.String)
+  name: ReadJson(string)
+  href: api/Egami.ContentCredentials.C2paTrustAnchor.html#Egami_ContentCredentials_C2paTrustAnchor_ReadJson_System_String_
+  commentId: M:Egami.ContentCredentials.C2paTrustAnchor.ReadJson(System.String)
+  name.vb: ReadJson(String)
+  fullName: Egami.ContentCredentials.C2paTrustAnchor.ReadJson(string)
+  fullName.vb: Egami.ContentCredentials.C2paTrustAnchor.ReadJson(String)
+  nameWithType: C2paTrustAnchor.ReadJson(string)
+  nameWithType.vb: C2paTrustAnchor.ReadJson(String)
+- uid: Egami.ContentCredentials.C2paTrustAnchor.ReadJson*
+  name: ReadJson
+  href: api/Egami.ContentCredentials.C2paTrustAnchor.html#Egami_ContentCredentials_C2paTrustAnchor_ReadJson_
+  commentId: Overload:Egami.ContentCredentials.C2paTrustAnchor.ReadJson
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paTrustAnchor.ReadJson
+  nameWithType: C2paTrustAnchor.ReadJson
 - uid: Egami.ContentCredentials.C2paTrustAnchor.ReadPem(System.String)
   name: ReadPem(string)
   href: api/Egami.ContentCredentials.C2paTrustAnchor.html#Egami_ContentCredentials_C2paTrustAnchor_ReadPem_System_String_
@@ -80832,6 +80848,24 @@ references:
   commentId: F:Egami.Metadata.ColorSpaceHint.Unknown
   fullName: Egami.Metadata.ColorSpaceHint.Unknown
   nameWithType: ColorSpaceHint.Unknown
+- uid: Egami.Metadata.ContentCredentialsEdit
+  name: ContentCredentialsEdit
+  href: api/Egami.Metadata.ContentCredentialsEdit.html
+  commentId: T:Egami.Metadata.ContentCredentialsEdit
+  fullName: Egami.Metadata.ContentCredentialsEdit
+  nameWithType: ContentCredentialsEdit
+- uid: Egami.Metadata.ContentCredentialsEdit.Keep
+  name: Keep
+  href: api/Egami.Metadata.ContentCredentialsEdit.html#Egami_Metadata_ContentCredentialsEdit_Keep
+  commentId: F:Egami.Metadata.ContentCredentialsEdit.Keep
+  fullName: Egami.Metadata.ContentCredentialsEdit.Keep
+  nameWithType: ContentCredentialsEdit.Keep
+- uid: Egami.Metadata.ContentCredentialsEdit.Remove
+  name: Remove
+  href: api/Egami.Metadata.ContentCredentialsEdit.html#Egami_Metadata_ContentCredentialsEdit_Remove
+  commentId: F:Egami.Metadata.ContentCredentialsEdit.Remove
+  fullName: Egami.Metadata.ContentCredentialsEdit.Remove
+  nameWithType: ContentCredentialsEdit.Remove
 - uid: Egami.Metadata.ExifData
   name: ExifData
   href: api/Egami.Metadata.ExifData.html
@@ -84336,6 +84370,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.MetadataEditOptions.Blocks
   nameWithType: MetadataEditOptions.Blocks
+- uid: Egami.Metadata.MetadataEditOptions.ContentCredentials
+  name: ContentCredentials
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_ContentCredentials
+  commentId: P:Egami.Metadata.MetadataEditOptions.ContentCredentials
+  fullName: Egami.Metadata.MetadataEditOptions.ContentCredentials
+  nameWithType: MetadataEditOptions.ContentCredentials
+- uid: Egami.Metadata.MetadataEditOptions.ContentCredentials*
+  name: ContentCredentials
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_ContentCredentials_
+  commentId: Overload:Egami.Metadata.MetadataEditOptions.ContentCredentials
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditOptions.ContentCredentials
+  nameWithType: MetadataEditOptions.ContentCredentials
 - uid: Egami.Metadata.MetadataEditOptions.KeepExifThumbnail
   name: KeepExifThumbnail
   href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_KeepExifThumbnail
@@ -84433,6 +84480,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.MetadataEditResult.DroppedOtherData
   nameWithType: MetadataEditResult.DroppedOtherData
+- uid: Egami.Metadata.MetadataEditResult.RemovedContentCredentials
+  name: RemovedContentCredentials
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_RemovedContentCredentials
+  commentId: P:Egami.Metadata.MetadataEditResult.RemovedContentCredentials
+  fullName: Egami.Metadata.MetadataEditResult.RemovedContentCredentials
+  nameWithType: MetadataEditResult.RemovedContentCredentials
+- uid: Egami.Metadata.MetadataEditResult.RemovedContentCredentials*
+  name: RemovedContentCredentials
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_RemovedContentCredentials_
+  commentId: Overload:Egami.Metadata.MetadataEditResult.RemovedContentCredentials
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditResult.RemovedContentCredentials
+  nameWithType: MetadataEditResult.RemovedContentCredentials
 - uid: Egami.Metadata.MetadataEditResult.Warnings
   name: Warnings
   href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_Warnings

@@ -13601,6 +13601,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.ContentCredentialsEdit.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.ContentCredentialsEdit.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.ContentCredentialsEdit",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.ContentCredentialsEdit.yml\" sourcestartlinenumber=\"1\">What a lossless metadata edit does with the file's Content Credentials (C2PA).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Metadata.ExifData.yml",
       "output": {
         ".html": {

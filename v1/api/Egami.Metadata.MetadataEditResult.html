@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Metadata_MetadataEditResult" data-uid="Egami.Metadata.MetadataEditResult" class="text-break">
-Class MetadataEditResult  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L66"><i class="bi bi-code-slash"></i></a>
+Class MetadataEditResult  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L91"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -161,7 +161,7 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 
   <h3 id="Egami_Metadata_MetadataEditResult_BytesAfter" data-uid="Egami.Metadata.MetadataEditResult.BytesAfter">
   BytesAfter
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L121"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the written file's size in bytes.</p>
@@ -193,7 +193,7 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 
   <h3 id="Egami_Metadata_MetadataEditResult_BytesBefore" data-uid="Egami.Metadata.MetadataEditResult.BytesBefore">
   BytesBefore
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L87"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L118"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the source file's size in bytes.</p>
@@ -225,11 +225,11 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 
   <h3 id="Egami_Metadata_MetadataEditResult_ChangedBlocks" data-uid="Egami.Metadata.MetadataEditResult.ChangedBlocks">
   ChangedBlocks
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L81"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L109"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the blocks that were rewritten or removed. <a class="xref" href="Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_None">None</a>, with <a class="xref" href="Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_DroppedOtherData">DroppedOtherData</a>
-<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>, means nothing changed.</p>
+<a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> and <a class="xref" href="Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_RemovedContentCredentials">RemovedContentCredentials</a> too, means nothing changed.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -258,7 +258,7 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 
   <h3 id="Egami_Metadata_MetadataEditResult_DroppedOtherData" data-uid="Egami.Metadata.MetadataEditResult.DroppedOtherData">
   DroppedOtherData
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L112"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether data was left out because <a class="xref" href="Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_KeepOtherData">KeepOtherData</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
@@ -286,11 +286,43 @@ foreach (EgamiDiagnostic warning in result.Warnings)
 
 
 
+  <a id="Egami_Metadata_MetadataEditResult_RemovedContentCredentials_" data-uid="Egami.Metadata.MetadataEditResult.RemovedContentCredentials*"></a>
+
+  <h3 id="Egami_Metadata_MetadataEditResult_RemovedContentCredentials" data-uid="Egami.Metadata.MetadataEditResult.RemovedContentCredentials">
+  RemovedContentCredentials
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L115"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether <a class="xref" href="Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_ContentCredentials">ContentCredentials</a> took a manifest store out of the file.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool RemovedContentCredentials { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Metadata_MetadataEditResult_Warnings_" data-uid="Egami.Metadata.MetadataEditResult.Warnings*"></a>
 
   <h3 id="Egami_Metadata_MetadataEditResult_Warnings" data-uid="Egami.Metadata.MetadataEditResult.Warnings">
   Warnings
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L127"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets what the caller should know: damage found in the source, values the format could not hold, and data that no longer
@@ -323,7 +355,7 @@ matches the file, such as Content Credentials.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L66" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L91" class="edit-link">Edit this page</a>
         </div>
 
 

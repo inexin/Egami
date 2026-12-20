@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Metadata_MetadataEditOptions" data-uid="Egami.Metadata.MetadataEditOptions" class="text-break">
-Class MetadataEditOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L41"><i class="bi bi-code-slash"></i></a>
+Class MetadataEditOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -168,7 +168,7 @@ MetadataEditResult result = Raster.EditMetadata("duck.jpg", m =&gt; m.RemoveGps(
 
   <h3 id="Egami_Metadata_MetadataEditOptions_Blocks" data-uid="Egami.Metadata.MetadataEditOptions.Blocks">
   Blocks
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L44"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L63"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the blocks that may change; the others keep their bytes whatever the edit does. Defaults to <a class="xref" href="Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_All">All</a>.</p>
@@ -196,11 +196,44 @@ MetadataEditResult result = Raster.EditMetadata("duck.jpg", m =&gt; m.RemoveGps(
 
 
 
+  <a id="Egami_Metadata_MetadataEditOptions_ContentCredentials_" data-uid="Egami.Metadata.MetadataEditOptions.ContentCredentials*"></a>
+
+  <h3 id="Egami_Metadata_MetadataEditOptions_ContentCredentials" data-uid="Egami.Metadata.MetadataEditOptions.ContentCredentials">
+  ContentCredentials
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L81"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether the file's Content Credentials (C2PA) are kept, though they no longer verify once the file changes, or
+taken out. Defaults to <a class="xref" href="Egami.Metadata.ContentCredentialsEdit.html#Egami_Metadata_ContentCredentialsEdit_Keep">Keep</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public ContentCredentialsEdit ContentCredentials { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.ContentCredentialsEdit.html">ContentCredentialsEdit</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Metadata_MetadataEditOptions_KeepExifThumbnail_" data-uid="Egami.Metadata.MetadataEditOptions.KeepExifThumbnail*"></a>
 
   <h3 id="Egami_Metadata_MetadataEditOptions_KeepExifThumbnail" data-uid="Egami.Metadata.MetadataEditOptions.KeepExifThumbnail">
   KeepExifThumbnail
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L66"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the EXIF thumbnail is kept. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>.</p>
@@ -232,7 +265,7 @@ MetadataEditResult result = Raster.EditMetadata("duck.jpg", m =&gt; m.RemoveGps(
 
   <h3 id="Egami_Metadata_MetadataEditOptions_KeepOtherData" data-uid="Egami.Metadata.MetadataEditOptions.KeepOtherData">
   KeepOtherData
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a JPEG keeps what is neither its main image nor metadata: the images and video after the first image's end (HDR
@@ -268,7 +301,7 @@ Adobe's color marker, such as a camera's own. When <a href="https://learn.micros
 
   <h3 id="Egami_Metadata_MetadataEditOptions_Recovery" data-uid="Egami.Metadata.MetadataEditOptions.Recovery">
   Recovery
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L84"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how a damaged file is handled. Defaults to <a class="xref" href="Egami.Formats.RecoveryMode.html#Egami_Formats_RecoveryMode_Lenient">Lenient</a>.</p>
@@ -300,7 +333,7 @@ Adobe's color marker, such as a camera's own. When <a href="https://learn.micros
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L41" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L60" class="edit-link">Edit this page</a>
         </div>
 
 
