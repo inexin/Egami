@@ -9957,7 +9957,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Layers.LayeredImage",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredImage.yml\" sourcestartlinenumber=\"1\">Reads the layers of layered image files: OpenRaster (.ora), Krita (.kra, .krz), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredImage.yml\" sourcestartlinenumber=\"1\">Reads the layers of layered image files: OpenRaster (.ora), Krita (.kra, .krz), GIMP's XCF (also .xcf.gz and .xcf.xz), Paint.NET (.pdn), PSD and PSB.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -10055,6 +10055,34 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.OpenRaster",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.PaintNet.PdnFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.PaintNet.PdnFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.PaintNet.PdnFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.PaintNet.PdnFormat.yml\" sourcestartlinenumber=\"1\">Paint.NET's own files (.pdn), as version 3 and later write them.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.PaintNet.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.PaintNet.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.PaintNet",
       "Summary": null
     },
     {
@@ -25164,6 +25192,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/openraster.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/paint-net.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/paint-net.html"
         }
       },
       "version": ""

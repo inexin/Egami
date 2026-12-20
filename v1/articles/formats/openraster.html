@@ -100,7 +100,7 @@ using Raster image = Raster.Load(&quot;drawing.ora&quot;, context);
 image.Save(&quot;drawing.png&quot;);
 </code></pre><h2 id="layers">Layers</h2>
 <p><code>LayeredImage.ReadLayers</code> reads every layer with its pixels, at the layer's own size and place. It reads OpenRaster, PSD, PSB
-<a href="xcf.html">XCF</a> and <a href="krita.html">Krita</a> files and needs no registration. <code>Layers</code> runs bottom to top, a group after its contents, which name it in <code>ParentIndex</code>.
+<a href="xcf.html">XCF</a>, <a href="krita.html">Krita</a> and <a href="paint-net.html">Paint.NET</a> files and needs no registration. <code>Layers</code> runs bottom to top, a group after its contents, which name it in <code>ParentIndex</code>.
 Each layer's <code>Info</code>, a <code>LayeredLayerInfo</code>, has its name, opacity, blend mode (Egami's and the app's own name), visibility,
 clipping, pass-through and <code>LayeredLayerKind</code>: layer, group, filter, fill, vector or text. A PSD layer can have a
 <code>LayeredMask</code>. Set a changed copy of <code>Info</code> and <code>Flatten</code> draws the document that way. <code>LayeredFlattenOptions</code> turns a PSD's

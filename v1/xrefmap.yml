@@ -62572,6 +62572,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithOpenRaster
   nameWithType: ExtendedContextExtensions.WithOpenRaster
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet(Egami.EgamiContext)
+  name: WithPaintNet(EgamiContext)
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithPaintNet_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet(Egami.EgamiContext)
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet(Egami.EgamiContext)
+  nameWithType: ExtendedContextExtensions.WithPaintNet(EgamiContext)
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet*
+  name: WithPaintNet
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithPaintNet_
+  commentId: Overload:Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet
+  nameWithType: ExtendedContextExtensions.WithPaintNet
 - uid: Egami.Formats.Extended.ExtendedContextExtensions.WithPcx(Egami.EgamiContext)
   name: WithPcx(EgamiContext)
   href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithPcx_Egami_EgamiContext_
@@ -65491,6 +65504,31 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.OpenRaster.OpenRasterFormat.Info
   nameWithType: OpenRasterFormat.Info
+- uid: Egami.Formats.Extended.PaintNet
+  name: Egami.Formats.Extended.PaintNet
+  href: api/Egami.Formats.Extended.PaintNet.html
+  commentId: N:Egami.Formats.Extended.PaintNet
+  fullName: Egami.Formats.Extended.PaintNet
+  nameWithType: Egami.Formats.Extended.PaintNet
+- uid: Egami.Formats.Extended.PaintNet.PdnFormat
+  name: PdnFormat
+  href: api/Egami.Formats.Extended.PaintNet.PdnFormat.html
+  commentId: T:Egami.Formats.Extended.PaintNet.PdnFormat
+  fullName: Egami.Formats.Extended.PaintNet.PdnFormat
+  nameWithType: PdnFormat
+- uid: Egami.Formats.Extended.PaintNet.PdnFormat.Info
+  name: Info
+  href: api/Egami.Formats.Extended.PaintNet.PdnFormat.html#Egami_Formats_Extended_PaintNet_PdnFormat_Info
+  commentId: P:Egami.Formats.Extended.PaintNet.PdnFormat.Info
+  fullName: Egami.Formats.Extended.PaintNet.PdnFormat.Info
+  nameWithType: PdnFormat.Info
+- uid: Egami.Formats.Extended.PaintNet.PdnFormat.Info*
+  name: Info
+  href: api/Egami.Formats.Extended.PaintNet.PdnFormat.html#Egami_Formats_Extended_PaintNet_PdnFormat_Info_
+  commentId: Overload:Egami.Formats.Extended.PaintNet.PdnFormat.Info
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.PaintNet.PdnFormat.Info
+  nameWithType: PdnFormat.Info
 - uid: Egami.Formats.Extended.Pcx
   name: Egami.Formats.Extended.Pcx
   href: api/Egami.Formats.Extended.Pcx.html
