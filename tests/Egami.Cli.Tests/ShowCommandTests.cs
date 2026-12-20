@@ -26,7 +26,7 @@ public sealed class ShowCommandTests : IDisposable
         ToolRun run = _tool.Run("show", "halves.png");
 
         Assert.Equal(0, run.Code);
-        Assert.Equal("\x1b[16t\x1b[14t\x1b[18t\x1b[c", terminal.Sent.ToString());
+        Assert.Equal("\x1b[16t\x1b[14t\x1b[18t\x1b]11;?\x1b\\\x1b[c", terminal.Sent.ToString());
         Assert.StartsWith("halves.png\n\x1bP", Latin(run.Bytes), StringComparison.Ordinal);
         Assert.EndsWith("\x1b\\\n", Latin(run.Bytes), StringComparison.Ordinal);
         using Raster<Rgba8> drawn = Decode(run.Bytes);
@@ -112,9 +112,81 @@ public sealed class ShowCommandTests : IDisposable
         TerminalReport report = TerminalReport.Parse("[4;480;720t[8;24;80t[?64;4c", null, out bool complete);
 
         Assert.True(complete);
-        Assert.Equal(new TerminalReport(true, 9, 20, 80, 24), report);
+        Assert.Equal(new TerminalReport(true, 9, 20, 80, 24, null), report);
         Assert.Equal(TerminalReport.Silent, TerminalReport.Parse("typed[", null, out complete));
         Assert.False(complete);
+    }
+
+    [Theory]
+    [InlineData("]11;rgb:0c0c/0c0c/0c0c\u001b\\", 0x0C0C0C)]
+    [InlineData("]11;rgb:ff/80/00\a", 0xFF8000)]
+    [InlineData("]11;rgb:f/0/0\a", 0xFF0000)]
+    [InlineData("]11;rgb:ff/80\a", null)]
+    [InlineData("]11;?", null)]
+    public void ReadsTheBackgroundColor(string reply, int? color)
+    {
+        TerminalReport report = TerminalReport.Parse(reply + "[?62;4c", null, out bool complete);
+
+        Assert.True(complete);
+        Assert.True(report.Sixel);
+        Assert.Equal(color, report.Background);
+    }
+
+    [Theory]
+    [InlineData(null, 128, 0, 0)] // No answer: over black.
+    [InlineData("\x1b]11;rgb:0000/0000/ffff\x1b\\", 128, 0, 127)]
+    public void BlendsSoftPixelsOntoTheBackground(string? background, int red, int green, int blue)
+    {
+        using (Raster<Rgba8> picture = Raster.Create<Rgba8>(3, 2))
+        {
+            for (int y = 0; y < 2; y++)
+            {
+                picture.Row(y)[0] = new Rgba8(255, 0, 0, 128);
+                picture.Row(y)[1] = new Rgba8(255, 0, 0, 0);
+                picture.Row(y)[2] = Green;
+            }
+
+            picture.Save(_tool.PathOf("soft.png"));
+        }
+
+        Use(background + "\x1b[?62;4c");
+
+        using Raster<Rgba8> drawn = Decode(_tool.Run("show", "soft.png").Bytes);
+        string blocks = Encoding.UTF8.GetString(_tool.Run("show", "soft.png", "--protocol", "blocks").Bytes);
+
+        // Sixel's colors are whole percents.
+        Assert.InRange(drawn.Row(0)[0].R, red - 2, red + 2);
+        Assert.InRange(drawn.Row(0)[0].G, green, green + 2);
+        Assert.InRange(drawn.Row(0)[0].B, Math.Max(0, blue - 2), blue + 2);
+        Assert.Equal(0, drawn.Row(0)[1].A);
+        Assert.Contains(string.Create(System.Globalization.CultureInfo.InvariantCulture, $"38;2;{red};{green};{blue}m▀"), blocks, StringComparison.Ordinal);
+        Assert.Contains("\u001b[49m ", blocks, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(20, 20)] // Fewer pixels than 40: a half block a pixel.
+    [InlineData(160, 40)] // As on a Sixel screen it would be 16 columns: 40 at least.
+    [InlineData(600, 60)] // As on a Sixel screen.
+    public void SizesSmallPicturesInHalfBlocks(int pixels, int columns)
+    {
+        Halves("p.png", pixels, 20);
+        Use(null);
+
+        string[] lines = Lines(_tool.Run("show", "p.png").Bytes);
+
+        Assert.All(lines, line => Assert.Equal(columns, line.Count(c => c == '▀')));
+    }
+
+    [Fact]
+    public void KeepsTheShapeOnTheFontsOwnCell()
+    {
+        Halves("square.png", 90, 90);
+        Use(FakeTerminal.SixelReply());
+
+        using Raster<Rgba8> drawn = Decode(_tool.Run("show", "square.png", "--font-cell", "9x19").Bytes);
+
+        // 90 screen pixels each way are 100 by 95 on the terminal's 10 x 20 cells.
+        Assert.Equal((100, 95), (drawn.Width, drawn.Height));
     }
 
     [Fact]
@@ -268,6 +340,8 @@ public sealed class ShowCommandTests : IDisposable
     [InlineData("--width", "0")]
     [InlineData("--frame", "-1")]
     [InlineData("--play", "--frame=1")]
+    [InlineData("--font-cell", "9")]
+    [InlineData("--font-cell", "1x19")]
     public void RefusesBadOptions(string option, string value)
     {
         Halves("halves.png", 4, 2);

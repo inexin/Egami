@@ -7,7 +7,8 @@ changes that break code come only in a new major version.
 
 - Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
   else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
-  `--frame` and `--play` for animations. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
+  `--frame`, `--play` for animations and `--font-cell` for the shape in terminals that stretch Sixel. Soft transparency is
+  blended onto the terminal's background color. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
 - Egami.Formats.Extended: loading a camera raw uses less memory (a mosaic load of a 60 megapixel file peaks at about
   1 to 1.8 times the mosaic instead of 3.3 to 4.4 times).
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
