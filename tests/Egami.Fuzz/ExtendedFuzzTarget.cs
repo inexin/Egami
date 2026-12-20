@@ -10,13 +10,14 @@ using Egami.Formats.Extended.Layers;
 using Egami.Formats.Extended.OpenRaster;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sixel;
+using Egami.Formats.Extended.Xcf;
 using Egami.Pixels;
 using Egami.Quantization;
 
 namespace Egami.Fuzz;
 
 /// <summary>
-/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel and openraster): each loads its format every way, Probe,
+/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster and xcf): each loads its format every way, Probe,
 /// Load leniently and strictly, as Rgba8 from a stream that cannot seek and row by row through RasterDecoder, which must agree
 /// with Load; a file that loads is saved back in its format and must load again at its size. Only EgamiExceptions may escape.
 /// </summary>
@@ -112,6 +113,16 @@ internal static class ExtendedFuzzTarget
                     using LayeredDocument document = LayeredImage.ReadLayers(new MemoryStream(data), options, context);
                     using Raster flat = document.Flatten();
                     _ = document.Merged;
+                }
+
+                if (format == XcfFormat.Info)
+                {
+                    using LayeredDocument document = LayeredImage.ReadLayers(new MemoryStream(data), options, context);
+                    using Raster flat = document.Flatten();
+                    if (flat.Width != raster.Width || flat.Height != raster.Height || flat.Layout != raster.Layout)
+                    {
+                        throw new InvalidOperationException($"{name}: the layers flatten to another size or layout than Load gives.");
+                    }
                 }
 
                 if (format == DjVuFormat.Info)

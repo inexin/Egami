@@ -161,6 +161,44 @@ internal sealed class Lzma2Decoder
         }
     }
 
+    /// <summary>
+    /// Decodes the first bytes of the first chunk into <paramref name="output"/>, for recognizing what compressed data holds:
+    /// <paramref name="input"/> may be cut short. What cannot be decoded is left as it was.
+    /// </summary>
+    public void Peek(ReadOnlySpan<byte> input, Span<byte> output)
+    {
+        if (input.Length < 3)
+        {
+            return;
+        }
+
+        int control = input[0];
+        if (control == 1)
+        {
+            int size = Math.Min(((input[1] << 8) | input[2]) + 1, input.Length - 3);
+            input.Slice(3, Math.Min(size, output.Length)).CopyTo(output);
+            return;
+        }
+
+        // A first LZMA chunk resets everything: control byte, sizes, then the properties.
+        if (control < 0xE0 || input.Length < 6 || input[5] >= 9 * 5 * 5 || (input[5] % 9) + (input[5] / 9 % 5) > 4)
+        {
+            return;
+        }
+
+        int unpacked = ((control & 0x1F) << 16) + (input[1] << 8) + input[2] + 1;
+        SetProperties(input[5]);
+        ResetState();
+        try
+        {
+            DecodeChunk(input[6..], output, 0, Math.Min(unpacked, output.Length), 0);
+        }
+        catch (CorruptDataException)
+        {
+            // Stopping inside a chunk fails its closing checks; the bytes before are decoded.
+        }
+    }
+
     private void SetProperties(int properties)
     {
         if (properties >= 9 * 5 * 5)

@@ -80,11 +80,21 @@ public sealed class LayeredDocument : IDisposable
         }
     }
 
+    /// <summary>Gets the bits a channel the flattening gives (8, 16 or 32), or 0 for what the layers have.</summary>
+    internal int OutputDepth { get; init; }
+
+    /// <summary>Gets whether the flattening gives gray and alpha.</summary>
+    internal bool IsGray { get; init; }
+
+    /// <summary>Gets whether the layers store linear light.</summary>
+    internal bool IsLinear { get; init; }
+
     /// <summary>
     /// Composites the layers, with each layer's <see cref="LayeredLayer.Info"/> as it is now. A PSD flattens as
     /// <see cref="PsdDocument.Flatten"/> does. Other formats composite on their stored values by the W3C compositing model, onto
     /// a transparent canvas, and give <see cref="Pixels.Rgba8"/>, or <see cref="Pixels.Rgba16"/> when a layer has 16 bits a
-    /// channel.
+    /// channel. XCF flattens with GIMP's layer modes, spaces and composite modes, and gives the image's own depth and color
+    /// model with alpha.
     /// </summary>
     /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
     /// <returns>The flattened image at the canvas's size, with the document's metadata and the flattening's warnings. The caller must dispose it.</returns>
@@ -104,7 +114,7 @@ public sealed class LayeredDocument : IDisposable
         }
 
         WarningList warnings = new();
-        Raster flat = LayerStack.Flatten(Width, Height, Depth(), Nodes(), Context, warnings);
+        Raster flat = LayerStack.Flatten(Width, Height, OutputDepth > 0 ? OutputDepth : Depth(), Nodes(), Context, warnings, IsGray, IsLinear);
         flat.Metadata.ReplaceWith(Metadata);
         flat.Metadata.WarningList.AddRange(warnings);
         return flat;
@@ -171,7 +181,8 @@ public sealed class LayeredDocument : IDisposable
             }
 
             StackMask? mask = layer.Mask is { IsDisabled: false } m ? new StackMask(m.Pixels, m.Bounds, m.DefaultValue / 255f) : null;
-            StackLayer settings = new(info.Name, Math.Clamp(float.IsNaN(info.Opacity) ? 1 : info.Opacity, 0, 1), info.BlendMode, info.IsVisible, info.IsClipped, info.IsPassThrough, info.BlendModeName);
+            StackLayer settings = new(info.Name, Math.Clamp(float.IsNaN(info.Opacity) ? 1 : info.Opacity, 0, 1), info.BlendMode, info.IsVisible, info.IsClipped, info.IsPassThrough, info.BlendModeName,
+                info.BlendMode == layer.Original.BlendMode && info.BlendModeName == layer.Original.BlendModeName ? layer.Compositing : null);
             LayerNode node = new(settings, inside, layer.Pixels is null ? null : () => layer.Pixels, false, layer.X, layer.Y, mask);
             if (layer.ParentIndex < 0)
             {

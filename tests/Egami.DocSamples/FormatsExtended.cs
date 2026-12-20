@@ -65,7 +65,7 @@ public class FormatsExtended
         #endregion
 
         #region layered-read
-        // The layers of an OpenRaster, PSD or PSB file, bottom to top.
+        // The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
         using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
         foreach (LayeredLayer layer in document.Layers)
         {
@@ -81,6 +81,35 @@ public class FormatsExtended
 
         Assert.Equal((image.Width, image.Height), (flat.Width, flat.Height));
         Assert.Equal(2, document.Layers.Count);
+    }
+
+    [Fact]
+    public void Xcf()
+    {
+        using SampleFiles files = new();
+
+        #region xcf
+        // A GIMP file loads as its flattened layers; the warnings say what was not drawn.
+        EgamiContext context = EgamiContext.Default.WithXcf();
+        using Raster image = Raster.Load("drawing.xcf", context);
+        foreach (EgamiDiagnostic warning in image.Metadata.Warnings)
+        {
+            Console.WriteLine(warning.Message);
+        }
+
+        // Its layers, with the filters GIMP 3 keeps on them.
+        using LayeredDocument document = LayeredImage.ReadLayers("drawing.xcf");
+        foreach (LayeredLayer layer in document.Layers)
+        {
+            foreach (LayeredFilter filter in layer.Filters)
+            {
+                Console.WriteLine($"{layer.Info.Name}: {filter.Operation}");
+            }
+        }
+        #endregion
+
+        Assert.Equal((8, 8), (image.Width, image.Height));
+        Assert.Contains(document.Layers, l => l.Filters.Count > 0);
     }
 
     /// <summary>Writes a two-layer OpenRaster file: duck.png with itself over its corner in multiply.</summary>

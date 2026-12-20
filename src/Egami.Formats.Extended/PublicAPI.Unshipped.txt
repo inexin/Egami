@@ -9,6 +9,23 @@ Egami.Formats.Extended.Layers.LayeredDocument.Layers.get -> System.Collections.G
 Egami.Formats.Extended.Layers.LayeredDocument.Merged.get -> Egami.Raster?
 Egami.Formats.Extended.Layers.LayeredDocument.Metadata.get -> Egami.Metadata.RasterMetadata!
 Egami.Formats.Extended.Layers.LayeredDocument.Width.get -> int
+Egami.Formats.Extended.Layers.LayeredFilter
+Egami.Formats.Extended.Layers.LayeredFilter.<Clone>$() -> Egami.Formats.Extended.Layers.LayeredFilter!
+Egami.Formats.Extended.Layers.LayeredFilter.Deconstruct(out string! Operation, out string! Name) -> void
+Egami.Formats.Extended.Layers.LayeredFilter.Equals(Egami.Formats.Extended.Layers.LayeredFilter? other) -> bool
+Egami.Formats.Extended.Layers.LayeredFilter.IsVisible.get -> bool
+Egami.Formats.Extended.Layers.LayeredFilter.IsVisible.init -> void
+Egami.Formats.Extended.Layers.LayeredFilter.LayeredFilter(string! Operation, string! Name) -> void
+Egami.Formats.Extended.Layers.LayeredFilter.Name.get -> string!
+Egami.Formats.Extended.Layers.LayeredFilter.Name.init -> void
+Egami.Formats.Extended.Layers.LayeredFilter.Opacity.get -> float
+Egami.Formats.Extended.Layers.LayeredFilter.Opacity.init -> void
+Egami.Formats.Extended.Layers.LayeredFilter.Operation.get -> string!
+Egami.Formats.Extended.Layers.LayeredFilter.Operation.init -> void
+Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion.get -> string!
+Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion.init -> void
+Egami.Formats.Extended.Layers.LayeredFilter.Settings.get -> System.Collections.Generic.IReadOnlyDictionary<string!, object!>!
+Egami.Formats.Extended.Layers.LayeredFilter.Settings.init -> void
 Egami.Formats.Extended.Layers.LayeredFlattenOptions
 Egami.Formats.Extended.Layers.LayeredFlattenOptions.<Clone>$() -> Egami.Formats.Extended.Layers.LayeredFlattenOptions!
 Egami.Formats.Extended.Layers.LayeredFlattenOptions.ApplyAdjustments.get -> bool
@@ -19,6 +36,7 @@ Egami.Formats.Extended.Layers.LayeredFlattenOptions.Equals(Egami.Formats.Extende
 Egami.Formats.Extended.Layers.LayeredFlattenOptions.LayeredFlattenOptions() -> void
 Egami.Formats.Extended.Layers.LayeredImage
 Egami.Formats.Extended.Layers.LayeredLayer
+Egami.Formats.Extended.Layers.LayeredLayer.Filters.get -> System.Collections.Generic.IReadOnlyList<Egami.Formats.Extended.Layers.LayeredFilter!>!
 Egami.Formats.Extended.Layers.LayeredLayer.Index.get -> int
 Egami.Formats.Extended.Layers.LayeredLayer.Info.get -> Egami.Formats.Extended.Layers.LayeredLayerInfo!
 Egami.Formats.Extended.Layers.LayeredLayer.Info.set -> void
@@ -91,6 +109,10 @@ Egami.Formats.Extended.Sixel.SixelWriterOptions.EightBitControls.init -> void
 Egami.Formats.Extended.Sixel.SixelWriterOptions.Palette.get -> Egami.Quantization.PaletteOptions!
 Egami.Formats.Extended.Sixel.SixelWriterOptions.Palette.init -> void
 Egami.Formats.Extended.Sixel.SixelWriterOptions.SixelWriterOptions() -> void
+Egami.Formats.Extended.Xcf.XcfFormat
+override Egami.Formats.Extended.Layers.LayeredFilter.Equals(object? obj) -> bool
+override Egami.Formats.Extended.Layers.LayeredFilter.GetHashCode() -> int
+override Egami.Formats.Extended.Layers.LayeredFilter.ToString() -> string!
 override Egami.Formats.Extended.Layers.LayeredFlattenOptions.Equals(object? obj) -> bool
 override Egami.Formats.Extended.Layers.LayeredFlattenOptions.GetHashCode() -> int
 override Egami.Formats.Extended.Layers.LayeredFlattenOptions.ToString() -> string!
@@ -105,6 +127,9 @@ override Egami.Formats.Extended.Sixel.SixelReaderOptions.ToString() -> string!
 override sealed Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
 static Egami.Formats.Extended.ExtendedContextExtensions.WithOpenRaster(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithSixel(this Egami.EgamiContext! context) -> Egami.EgamiContext!
+static Egami.Formats.Extended.ExtendedContextExtensions.WithXcf(this Egami.EgamiContext! context) -> Egami.EgamiContext!
+static Egami.Formats.Extended.Layers.LayeredFilter.operator !=(Egami.Formats.Extended.Layers.LayeredFilter? left, Egami.Formats.Extended.Layers.LayeredFilter? right) -> bool
+static Egami.Formats.Extended.Layers.LayeredFilter.operator ==(Egami.Formats.Extended.Layers.LayeredFilter? left, Egami.Formats.Extended.Layers.LayeredFilter? right) -> bool
 static Egami.Formats.Extended.Layers.LayeredFlattenOptions.Default.get -> Egami.Formats.Extended.Layers.LayeredFlattenOptions!
 static Egami.Formats.Extended.Layers.LayeredFlattenOptions.operator !=(Egami.Formats.Extended.Layers.LayeredFlattenOptions? left, Egami.Formats.Extended.Layers.LayeredFlattenOptions? right) -> bool
 static Egami.Formats.Extended.Layers.LayeredFlattenOptions.operator ==(Egami.Formats.Extended.Layers.LayeredFlattenOptions? left, Egami.Formats.Extended.Layers.LayeredFlattenOptions? right) -> bool
@@ -118,3 +143,4 @@ static Egami.Formats.Extended.Sixel.SixelReaderOptions.Default.get -> Egami.Form
 static Egami.Formats.Extended.Sixel.SixelReaderOptions.operator !=(Egami.Formats.Extended.Sixel.SixelReaderOptions? left, Egami.Formats.Extended.Sixel.SixelReaderOptions? right) -> bool
 static Egami.Formats.Extended.Sixel.SixelReaderOptions.operator ==(Egami.Formats.Extended.Sixel.SixelReaderOptions? left, Egami.Formats.Extended.Sixel.SixelReaderOptions? right) -> bool
 static Egami.Formats.Extended.Sixel.SixelWriterOptions.Default.get -> Egami.Formats.Extended.Sixel.SixelWriterOptions!
+static Egami.Formats.Extended.Xcf.XcfFormat.Info.get -> Egami.Formats.FormatInfo!

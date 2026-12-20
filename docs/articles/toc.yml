@@ -118,6 +118,8 @@
       href: formats/wbmp.md
     - name: WebP
       href: formats/webp.md
+    - name: XCF
+      href: formats/xcf.md
     - name: XBM
       href: formats/xbm.md
     - name: XPM
