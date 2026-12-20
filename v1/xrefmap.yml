@@ -62634,6 +62634,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithXbm
   nameWithType: ExtendedContextExtensions.WithXbm
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithXcf(Egami.EgamiContext)
+  name: WithXcf(EgamiContext)
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithXcf_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Extended.ExtendedContextExtensions.WithXcf(Egami.EgamiContext)
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithXcf(Egami.EgamiContext)
+  nameWithType: ExtendedContextExtensions.WithXcf(EgamiContext)
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithXcf*
+  name: WithXcf
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithXcf_
+  commentId: Overload:Egami.Formats.Extended.ExtendedContextExtensions.WithXcf
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithXcf
+  nameWithType: ExtendedContextExtensions.WithXcf
 - uid: Egami.Formats.Extended.ExtendedContextExtensions.WithXpm(Egami.EgamiContext)
   name: WithXpm(EgamiContext)
   href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithXpm_Egami_EgamiContext_
@@ -64881,6 +64894,109 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.Layers.LayeredDocument.Width
   nameWithType: LayeredDocument.Width
+- uid: Egami.Formats.Extended.Layers.LayeredFilter
+  name: LayeredFilter
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html
+  commentId: T:Egami.Formats.Extended.Layers.LayeredFilter
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter
+  nameWithType: LayeredFilter
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.#ctor(System.String,System.String)
+  name: LayeredFilter(string, string)
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter__ctor_System_String_System_String_
+  commentId: M:Egami.Formats.Extended.Layers.LayeredFilter.#ctor(System.String,System.String)
+  name.vb: New(String, String)
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.LayeredFilter(string, string)
+  fullName.vb: Egami.Formats.Extended.Layers.LayeredFilter.New(String, String)
+  nameWithType: LayeredFilter.LayeredFilter(string, string)
+  nameWithType.vb: LayeredFilter.New(String, String)
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.#ctor*
+  name: LayeredFilter
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter__ctor_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredFilter.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.LayeredFilter
+  fullName.vb: Egami.Formats.Extended.Layers.LayeredFilter.New
+  nameWithType: LayeredFilter.LayeredFilter
+  nameWithType.vb: LayeredFilter.New
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.IsVisible
+  name: IsVisible
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_IsVisible
+  commentId: P:Egami.Formats.Extended.Layers.LayeredFilter.IsVisible
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.IsVisible
+  nameWithType: LayeredFilter.IsVisible
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.IsVisible*
+  name: IsVisible
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_IsVisible_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredFilter.IsVisible
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.IsVisible
+  nameWithType: LayeredFilter.IsVisible
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Name
+  name: Name
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Name
+  commentId: P:Egami.Formats.Extended.Layers.LayeredFilter.Name
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Name
+  nameWithType: LayeredFilter.Name
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Name*
+  name: Name
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Name_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredFilter.Name
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Name
+  nameWithType: LayeredFilter.Name
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Opacity
+  name: Opacity
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Opacity
+  commentId: P:Egami.Formats.Extended.Layers.LayeredFilter.Opacity
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Opacity
+  nameWithType: LayeredFilter.Opacity
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Opacity*
+  name: Opacity
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Opacity_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredFilter.Opacity
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Opacity
+  nameWithType: LayeredFilter.Opacity
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Operation
+  name: Operation
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Operation
+  commentId: P:Egami.Formats.Extended.Layers.LayeredFilter.Operation
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Operation
+  nameWithType: LayeredFilter.Operation
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Operation*
+  name: Operation
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Operation_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredFilter.Operation
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Operation
+  nameWithType: LayeredFilter.Operation
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion
+  name: OperationVersion
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_OperationVersion
+  commentId: P:Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion
+  nameWithType: LayeredFilter.OperationVersion
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion*
+  name: OperationVersion
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_OperationVersion_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.OperationVersion
+  nameWithType: LayeredFilter.OperationVersion
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Settings
+  name: Settings
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Settings
+  commentId: P:Egami.Formats.Extended.Layers.LayeredFilter.Settings
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Settings
+  nameWithType: LayeredFilter.Settings
+- uid: Egami.Formats.Extended.Layers.LayeredFilter.Settings*
+  name: Settings
+  href: api/Egami.Formats.Extended.Layers.LayeredFilter.html#Egami_Formats_Extended_Layers_LayeredFilter_Settings_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredFilter.Settings
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Layers.LayeredFilter.Settings
+  nameWithType: LayeredFilter.Settings
 - uid: Egami.Formats.Extended.Layers.LayeredFlattenOptions
   name: LayeredFlattenOptions
   href: api/Egami.Formats.Extended.Layers.LayeredFlattenOptions.html
@@ -64963,6 +65079,19 @@ references:
   commentId: T:Egami.Formats.Extended.Layers.LayeredLayer
   fullName: Egami.Formats.Extended.Layers.LayeredLayer
   nameWithType: LayeredLayer
+- uid: Egami.Formats.Extended.Layers.LayeredLayer.Filters
+  name: Filters
+  href: api/Egami.Formats.Extended.Layers.LayeredLayer.html#Egami_Formats_Extended_Layers_LayeredLayer_Filters
+  commentId: P:Egami.Formats.Extended.Layers.LayeredLayer.Filters
+  fullName: Egami.Formats.Extended.Layers.LayeredLayer.Filters
+  nameWithType: LayeredLayer.Filters
+- uid: Egami.Formats.Extended.Layers.LayeredLayer.Filters*
+  name: Filters
+  href: api/Egami.Formats.Extended.Layers.LayeredLayer.html#Egami_Formats_Extended_Layers_LayeredLayer_Filters_
+  commentId: Overload:Egami.Formats.Extended.Layers.LayeredLayer.Filters
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Layers.LayeredLayer.Filters
+  nameWithType: LayeredLayer.Filters
 - uid: Egami.Formats.Extended.Layers.LayeredLayer.Index
   name: Index
   href: api/Egami.Formats.Extended.Layers.LayeredLayer.html#Egami_Formats_Extended_Layers_LayeredLayer_Index
@@ -67365,6 +67494,31 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.Xbm.XbmFormat.Info
   nameWithType: XbmFormat.Info
+- uid: Egami.Formats.Extended.Xcf
+  name: Egami.Formats.Extended.Xcf
+  href: api/Egami.Formats.Extended.Xcf.html
+  commentId: N:Egami.Formats.Extended.Xcf
+  fullName: Egami.Formats.Extended.Xcf
+  nameWithType: Egami.Formats.Extended.Xcf
+- uid: Egami.Formats.Extended.Xcf.XcfFormat
+  name: XcfFormat
+  href: api/Egami.Formats.Extended.Xcf.XcfFormat.html
+  commentId: T:Egami.Formats.Extended.Xcf.XcfFormat
+  fullName: Egami.Formats.Extended.Xcf.XcfFormat
+  nameWithType: XcfFormat
+- uid: Egami.Formats.Extended.Xcf.XcfFormat.Info
+  name: Info
+  href: api/Egami.Formats.Extended.Xcf.XcfFormat.html#Egami_Formats_Extended_Xcf_XcfFormat_Info
+  commentId: P:Egami.Formats.Extended.Xcf.XcfFormat.Info
+  fullName: Egami.Formats.Extended.Xcf.XcfFormat.Info
+  nameWithType: XcfFormat.Info
+- uid: Egami.Formats.Extended.Xcf.XcfFormat.Info*
+  name: Info
+  href: api/Egami.Formats.Extended.Xcf.XcfFormat.html#Egami_Formats_Extended_Xcf_XcfFormat_Info_
+  commentId: Overload:Egami.Formats.Extended.Xcf.XcfFormat.Info
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Xcf.XcfFormat.Info
+  nameWithType: XcfFormat.Info
 - uid: Egami.Formats.Extended.Xpm
   name: Egami.Formats.Extended.Xpm
   href: api/Egami.Formats.Extended.Xpm.html

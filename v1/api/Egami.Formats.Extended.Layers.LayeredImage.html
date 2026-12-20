@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class LayeredImage | Egami ">
       
-      <meta name="description" content="Reads the layers of layered image files: OpenRaster (.ora), PSD and PSB.">
+      <meta name="description" content="Reads the layers of layered image files: OpenRaster (.ora), GIMP&#39;s XCF (also .xcf.gz and .xcf.xz), PSD and PSB.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Layers_LayeredImage" data-uid="Egami.Formats.Extended.Layers.LayeredImage" class="text-break">
-Class LayeredImage  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L10"><i class="bi bi-code-slash"></i></a>
+Class LayeredImage  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L11"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,7 +97,7 @@ Class LayeredImage  <a class="header-action link-secondary" title="View source" 
   <dl><dt>Assembly</dt><dd>Egami.Formats.Extended.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>Reads the layers of layered image files: OpenRaster (.ora), PSD and PSB.</p>
+  <div class="markdown summary"><p>Reads the layers of layered image files: OpenRaster (.ora), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -147,7 +147,7 @@ Class LayeredImage  <a class="header-action link-secondary" title="View source" 
 
 
   <h2 id="Egami_Formats_Extended_Layers_LayeredImage_examples">Examples</h2>
-  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
 using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
 foreach (LayeredLayer layer in document.Layers)
 {
@@ -171,7 +171,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredImage_ReadLayers_System_IO_Stream_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Extended.Layers.LayeredImage.ReadLayers(System.IO.Stream,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
   ReadLayers(Stream, ReaderOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L44"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every layer with its pixels from a stream; see <a class="xref" href="Egami.Formats.Extended.Layers.LayeredImage.html#Egami_Formats_Extended_Layers_LayeredImage_ReadLayers_System_String_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadLayers(string, ReaderOptions?, EgamiContext?)</a>.</p>
@@ -208,7 +208,7 @@ flat.Save("without-top.png");</code></pre>
 
 
   <h4 class="section" id="Egami_Formats_Extended_Layers_LayeredImage_ReadLayers_System_IO_Stream_Egami_Formats_ReaderOptions_Egami_EgamiContext__examples">Examples</h4>
-  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
 using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
 foreach (LayeredLayer layer in document.Layers)
 {
@@ -242,7 +242,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredImage_ReadLayers_System_String_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Extended.Layers.LayeredImage.ReadLayers(System.String,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
   ReadLayers(string, ReaderOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L27"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every layer with its pixels, for editors and for flattening. The format is told by the file's content; it need not
@@ -280,7 +280,7 @@ be registered with the context.</p>
 
 
   <h4 class="section" id="Egami_Formats_Extended_Layers_LayeredImage_ReadLayers_System_String_Egami_Formats_ReaderOptions_Egami_EgamiContext__examples">Examples</h4>
-  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
 using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
 foreach (LayeredLayer layer in document.Layers)
 {
@@ -314,7 +314,7 @@ flat.Save("without-top.png");</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L10" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredImage.cs/#L11" class="edit-link">Edit this page</a>
         </div>
 
 

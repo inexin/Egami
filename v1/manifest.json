@@ -9891,6 +9891,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredFilter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Layers.LayeredFilter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Layers.LayeredFilter",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredFilter.yml\" sourcestartlinenumber=\"1\">A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters. Egami reads and keeps\nthem; flattening does not apply them and warns.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.Layers.LayeredFlattenOptions.yml",
       "output": {
         ".html": {
@@ -9915,7 +9929,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Layers.LayeredImage",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredImage.yml\" sourcestartlinenumber=\"1\">Reads the layers of layered image files: OpenRaster (.ora), PSD and PSB.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredImage.yml\" sourcestartlinenumber=\"1\">Reads the layers of layered image files: OpenRaster (.ora), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -10517,6 +10531,34 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Xbm",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Xcf.XcfFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Xcf.XcfFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Xcf.XcfFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Xcf.XcfFormat.yml\" sourcestartlinenumber=\"1\">GIMP's XCF files (.xcf), also compressed with gzip or xz (.xcf.gz, .xcf.xz).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Xcf.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Xcf.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Xcf",
       "Summary": null
     },
     {
@@ -25230,6 +25272,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/xbm.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/xcf.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/xcf.html"
         }
       },
       "version": ""

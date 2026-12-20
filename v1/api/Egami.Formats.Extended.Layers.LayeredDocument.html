@@ -150,7 +150,7 @@ Class LayeredDocument  <a class="header-action link-secondary" title="View sourc
 
 
   <h2 id="Egami_Formats_Extended_Layers_LayeredDocument_examples">Examples</h2>
-  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
 using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
 foreach (LayeredLayer layer in document.Layers)
 {
@@ -413,7 +413,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Dispose" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L124"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Disposes every layer's pixels and mask, and <a class="xref" href="Egami.Formats.Extended.Layers.LayeredDocument.html#Egami_Formats_Extended_Layers_LayeredDocument_Merged">Merged</a>.</p>
@@ -440,13 +440,14 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredDocument_Flatten_Egami_Formats_Extended_Layers_LayeredFlattenOptions_" data-uid="Egami.Formats.Extended.Layers.LayeredDocument.Flatten(Egami.Formats.Extended.Layers.LayeredFlattenOptions)">
   Flatten(LayeredFlattenOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L97"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredDocument.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Composites the layers, with each layer's <a class="xref" href="Egami.Formats.Extended.Layers.LayeredLayer.html#Egami_Formats_Extended_Layers_LayeredLayer_Info">Info</a> as it is now. A PSD flattens as
 <a class="xref" href="Egami.Formats.Psd.PsdDocument.html#Egami_Formats_Psd_PsdDocument_Flatten_Egami_Formats_Psd_PsdFlattenOptions_">Flatten(PsdFlattenOptions?)</a> does. Other formats composite on their stored values by the W3C compositing model, onto
 a transparent canvas, and give <a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a>, or <a class="xref" href="Egami.Pixels.Rgba16.html">Rgba16</a> when a layer has 16 bits a
-channel.</p>
+channel. XCF flattens with GIMP's layer modes, spaces and composite modes, and gives the image's own depth and color
+model with alpha.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -474,7 +475,7 @@ channel.</p>
 
 
   <h4 class="section" id="Egami_Formats_Extended_Layers_LayeredDocument_Flatten_Egami_Formats_Extended_Layers_LayeredFlattenOptions__examples">Examples</h4>
-  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
 using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
 foreach (LayeredLayer layer in document.Layers)
 {

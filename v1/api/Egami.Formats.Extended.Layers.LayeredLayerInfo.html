@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Layers_LayeredLayerInfo" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo" class="text-break">
-Class LayeredLayerInfo  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+Class LayeredLayerInfo  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -150,7 +150,7 @@ Class LayeredLayerInfo  <a class="header-action link-secondary" title="View sour
 
 
   <h2 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_examples">Examples</h2>
-  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
 using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
 foreach (LayeredLayer layer in document.Layers)
 {
@@ -174,7 +174,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo__ctor_System_String_System_Single_System_Nullable_Egami_Operations_BlendMode__System_String_System_Boolean_Egami_Formats_Extended_Layers_LayeredLayerKind_" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.#ctor(System.String,System.Single,System.Nullable{Egami.Operations.BlendMode},System.String,System.Boolean,Egami.Formats.Extended.Layers.LayeredLayerKind)">
   LayeredLayerInfo(string, float, BlendMode?, string, bool, LayeredLayerKind)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A layer's settings: what flattening uses besides its pixels and mask.</p>
@@ -194,7 +194,9 @@ flat.Save("without-top.png");</code></pre>
     <dd><p>The opacity, 0 (transparent) to 1.</p>
 </dd>
     <dt><code>BlendMode</code> <a class="xref" href="Egami.Operations.BlendMode.html">BlendMode</a>?</dt>
-    <dd><p>The blend mode in Egami's terms, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when Egami has none like it; it then draws as Normal.</p>
+    <dd><p>The blend mode in Egami's terms, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when Egami has none like it; it then draws as Normal, except in
+a format whose own modes Egami draws (XCF) while <code class="paramref">BlendMode</code> and <code class="paramref">BlendModeName</code> are
+left as read.</p>
 </dd>
     <dt><code>BlendModeName</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
     <dd><p>The blend mode as the file's app names it, such as <code>svg:multiply</code> or <code>mul </code>.</p>
@@ -214,7 +216,7 @@ flat.Save("without-top.png");</code></pre>
 
 
   <h4 class="section" id="Egami_Formats_Extended_Layers_LayeredLayerInfo__ctor_System_String_System_Single_System_Nullable_Egami_Operations_BlendMode__System_String_System_Boolean_Egami_Formats_Extended_Layers_LayeredLayerKind__examples">Examples</h4>
-  <pre><code class="lang-csharp">// The layers of an OpenRaster, PSD or PSB file, bottom to top.
+  <pre><code class="lang-csharp">// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
 using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
 foreach (LayeredLayer layer in document.Layers)
 {
@@ -240,10 +242,12 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_BlendMode" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.BlendMode">
   BlendMode
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>The blend mode in Egami's terms, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when Egami has none like it; it then draws as Normal.</p>
+  <div class="markdown level1 summary"><p>The blend mode in Egami's terms, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when Egami has none like it; it then draws as Normal, except in
+a format whose own modes Egami draws (XCF) while <code class="paramref">BlendMode</code> and <code class="paramref">BlendModeName</code> are
+left as read.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -272,7 +276,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_BlendModeName" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.BlendModeName">
   BlendModeName
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The blend mode as the file's app names it, such as <code>svg:multiply</code> or <code>mul </code>.</p>
@@ -304,7 +308,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_IsClipped" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.IsClipped">
   IsClipped
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L43"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L48"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the layer is clipped to the layer below it: it draws only where that one does.</p>
@@ -336,7 +340,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_IsPassThrough" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.IsPassThrough">
   IsPassThrough
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L46"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L51"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a group passes through: its layers draw straight onto what is under the group.</p>
@@ -368,7 +372,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_IsVisible" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.IsVisible">
   IsVisible
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Whether the layer is shown.</p>
@@ -400,7 +404,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_Kind" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.Kind">
   Kind
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>What the layer is.</p>
@@ -432,7 +436,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_Name" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.Name">
   Name
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The layer's name.</p>
@@ -464,7 +468,7 @@ flat.Save("without-top.png");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Layers_LayeredLayerInfo_Opacity" data-uid="Egami.Formats.Extended.Layers.LayeredLayerInfo.Opacity">
   Opacity
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>The opacity, 0 (transparent) to 1.</p>
@@ -496,7 +500,7 @@ flat.Save("without-top.png");</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L40" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Layers/LayeredLayer.cs/#L45" class="edit-link">Edit this page</a>
         </div>
 
 
