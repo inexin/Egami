@@ -144,6 +144,39 @@ public sealed class CredentialsCommandTests : IDisposable
         Assert.Contains("no Content Credentials", none.Text, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("c2pa/signed.png", "strip")]
+    [InlineData("c2pa/signed.jpg", "strip")]
+    [InlineData("c2pa/signed.jpg", "strip", "--keep", "icc,exif,xmp,iptc,text,resolution")]
+    [InlineData("c2pa/signed.png", "set")]
+    [InlineData("c2pa/signed.jpg", "set", "--artist", "Ada")]
+    [InlineData("c2pa/signed.png", "copy", "--from", "donor.jpg")]
+    public void MetadataEditsCanRemoveTheStore(string image, params string[] command)
+    {
+        string name = _tool.Copy(image);
+        _tool.Copy("c2pa/signed.jpg", "donor.jpg");
+        ToolRun run = _tool.Run(["metadata", .. command, name, "--remove-credentials", "--in-place"]);
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Contains("Content Credentials; ", run.Text, StringComparison.Ordinal);
+        Assert.DoesNotContain("ContentCredentialsInvalid", run.Error, StringComparison.Ordinal);
+        Assert.Equal(CredentialsCommands.NoCredentials, _tool.Run("credentials", "verify", name).Code);
+
+        // A second time there are none left to remove.
+        ToolRun again = _tool.Run(["metadata", .. command, name, "--remove-credentials", "--in-place"]);
+        Assert.Equal(0, again.Code);
+        Assert.DoesNotContain("Content Credentials", again.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void MetadataEditsKeepTheStoreUnlessAsked()
+    {
+        string name = _tool.Copy(Signed);
+        ToolRun run = _tool.Run("metadata", "set", name, "--artist", "Ada", "--in-place");
+        Assert.Equal(0, run.Code);
+        Assert.Contains("Metadata.ContentCredentialsInvalid", run.Error, StringComparison.Ordinal);
+        Assert.Equal(1, _tool.Run("credentials", "verify", name).Code);
+    }
+
     [Fact]
     public void TextFromAFileCannotSteerTheTerminal()
     {

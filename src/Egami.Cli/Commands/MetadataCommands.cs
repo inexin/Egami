@@ -146,6 +146,7 @@ internal static class MetadataCommands
         ImageOptions options = new();
         Option<string?> keep = new("--keep") { Description = $"Blocks to keep, comma-separated: {string.Join(", ", Blocks)}.", HelpName = "blocks" };
         Option<bool> reencode = new("--reencode") { Description = "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation." };
+        Option<bool> removeCredentials = MetadataEdits.RemoveCredentials();
         Command command = new(
             "strip",
             "Remove metadata. JPEG, PNG, WebP, GIF, TIFF, DNG, PSD, AVIF, HEIC and JPEG XL files are edited without re-encoding; other formats, "
@@ -153,12 +154,13 @@ internal static class MetadataCommands
             + "edited JPEG also loses its images after the first (gain maps, depth maps, motion video) and segments that are not metadata.");
         options.AddTo(command, read: false);
         command.Options.Add(keep);
+        command.Options.Add(removeCredentials);
         command.Options.Add(reencode);
         command.SetAction(result =>
         {
             HashSet<string> kept = ParseBlocks(result.GetValue(keep), "--keep");
             // A strip that keeps nothing also drops what is not metadata: images after the first and a camera's own segments.
-            MetadataEditOptions? edit = kept.Count == 0 ? new() { KeepOtherData = false } : null;
+            MetadataEditOptions edit = new() { KeepOtherData = kept.Count != 0, ContentCredentials = MetadataEdits.Credentials(result.GetValue(removeCredentials)) };
             return Edit(session, result, options, reencode, "metadata-strip", () => metadata => Strip(metadata, kept), edit);
         });
         return command;
@@ -170,6 +172,7 @@ internal static class MetadataCommands
         Option<string> from = new("--from") { Description = "The image to copy metadata from.", HelpName = "image", Required = true };
         Option<string?> only = new("--only") { Description = $"Blocks to copy, comma-separated: {string.Join(", ", Blocks)}; all by default.", HelpName = "blocks" };
         Option<bool> reencode = new("--reencode") { Description = "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation." };
+        Option<bool> removeCredentials = MetadataEdits.RemoveCredentials();
         Command command = new(
             "copy",
             "Copy metadata from one image to others. A file whose format can be edited keeps its pixels as they are; other formats, "
@@ -177,6 +180,7 @@ internal static class MetadataCommands
         options.AddTo(command, read: false);
         command.Options.Add(from);
         command.Options.Add(only);
+        command.Options.Add(removeCredentials);
         command.Options.Add(reencode);
         command.SetAction(result =>
         {
@@ -191,7 +195,7 @@ internal static class MetadataCommands
                 InputFile source = Globber.Expand(session, [result.GetValue(from)!], recursive: false)[0];
                 RasterMetadata donor = MetadataReport.Load(session, new InputSource(source));
                 return metadata => CopyInto(donor, metadata, blocks);
-            });
+            }, new() { ContentCredentials = MetadataEdits.Credentials(result.GetValue(removeCredentials)) });
         });
         return command;
     }
