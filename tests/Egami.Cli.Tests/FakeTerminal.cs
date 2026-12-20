@@ -17,10 +17,10 @@ internal sealed class FakeTerminal : ITerminal
     /// <summary>Gets or sets what the terminal types back when queried; <see langword="null"/> for a terminal that says nothing.</summary>
     public string? Reply { get; set; }
 
-    /// <summary>Gets or sets the number of looks at the keyboard after which a key is pressed; 0 for never.</summary>
+    /// <summary>Gets or sets the number of looks at the keyboard during playback after which a key is pressed; 0 for never.</summary>
     public int KeyAfter { get; set; }
 
-    /// <summary>Gets or sets the number of looks at the keyboard after which Ctrl+C is pressed; 0 for never.</summary>
+    /// <summary>Gets or sets the number of looks at the keyboard during playback after which Ctrl+C is pressed; 0 for never.</summary>
     public int InterruptAfter { get; set; }
 
     public StringBuilder Sent { get; } = new();
@@ -49,7 +49,8 @@ internal sealed class FakeTerminal : ITerminal
             return true;
         }
 
-        if (!CanRead)
+        // Keys are counted from the start of playback: how often the query before it looks depends on the system's timer.
+        if (!CanRead || Interrupted is null)
         {
             return false;
         }
@@ -57,7 +58,7 @@ internal sealed class FakeTerminal : ITerminal
         _reads++;
         if (InterruptAfter > 0 && _reads == InterruptAfter)
         {
-            Interrupted?.Invoke();
+            Interrupted.Invoke();
         }
 
         key = 'q';
