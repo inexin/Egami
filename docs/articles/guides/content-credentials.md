@@ -125,6 +125,13 @@ store out:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentials.cs#edit)]
 
+On the command line, `egami metadata strip`, `set` and `copy` take `--remove-credentials`, and keep the store without it.
+One exception: `strip` without `--keep` drops a JPEG's application segments that are not metadata, the store among them.
+
+```sh
+egami metadata strip photo.jpg --keep icc,resolution --remove-credentials -o clean.jpg
+```
+
 Saving a decoded image writes a new file without the store. Egami does not sign, so it cannot add an update manifest that
 says what changed.
 

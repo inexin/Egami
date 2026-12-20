@@ -1616,6 +1616,10 @@
             "type": "boolean",
             "description": "Remove the position from EXIF and XMP."
           },
+          "remove_credentials": {
+            "type": "boolean",
+            "description": "Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify."
+          },
           "animate": {
             "type": "number",
             "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
@@ -1733,6 +1737,10 @@
           "keep": {
             "type": "string",
             "description": "Blocks to keep, comma-separated: icc, exif, xmp, iptc, text, resolution."
+          },
+          "remove_credentials": {
+            "type": "boolean",
+            "description": "Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify."
           },
           "reencode": {
             "type": "boolean",
@@ -1859,6 +1867,10 @@
           "only": {
             "type": "string",
             "description": "Blocks to copy, comma-separated: icc, exif, xmp, iptc, text, resolution; all by default."
+          },
+          "remove_credentials": {
+            "type": "boolean",
+            "description": "Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify."
           },
           "reencode": {
             "type": "boolean",

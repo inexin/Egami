@@ -14,6 +14,15 @@ namespace Egami.Cli.Commands;
 /// </summary>
 internal static class MetadataEdits
 {
+    /// <summary>The <c>--remove-credentials</c> option of the commands that edit metadata.</summary>
+    public static Option<bool> RemoveCredentials() => new("--remove-credentials")
+    {
+        Description = "Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.",
+    };
+
+    /// <summary>What a metadata edit does with Content Credentials.</summary>
+    public static ContentCredentialsEdit Credentials(bool remove) => remove ? ContentCredentialsEdit.Remove : ContentCredentialsEdit.Keep;
+
     /// <summary>
     /// Whether <c>Raster.EditMetadata</c> rewrites the format; a test holds this to the readers that can. Of camera RAW files
     /// only DNG is edited, and the others are refused as they are read.
@@ -48,7 +57,7 @@ internal static class MetadataEdits
         {
             session.Paths?.Check(Path.GetFullPath(path, session.WorkingDirectory));
             MetadataEditResult changed = Raster.EditMetadata(source, edit, options, context);
-            if (changed.ChangedBlocks != MetadataBlocks.None || changed.DroppedOtherData)
+            if (changed.ChangedBlocks != MetadataBlocks.None || changed.DroppedOtherData || changed.RemovedContentCredentials)
             {
                 session.Written.Enqueue(path);
             }
@@ -90,7 +99,7 @@ internal static class MetadataEdits
             }
 
             string sizes = string.Create(CultureInfo.InvariantCulture, $"{result.BytesBefore} -> {result.BytesAfter} bytes");
-            if (result.ChangedBlocks == MetadataBlocks.None && !result.DroppedOtherData)
+            if (result.ChangedBlocks == MetadataBlocks.None && !result.DroppedOtherData && !result.RemovedContentCredentials)
             {
                 text.WriteLine(done.InPlace
                     ? $"{done.Display}: nothing to change; the file is left as it is"
@@ -98,8 +107,13 @@ internal static class MetadataEdits
             }
             else
             {
-                string what = result.ChangedBlocks == MetadataBlocks.None ? "removed other data"
-                    : $"changed {Names(result.ChangedBlocks)}{(result.DroppedOtherData ? " and removed other data" : string.Empty)}";
+                string removed = string.Join(" and ", new[]
+                {
+                    result.DroppedOtherData ? "other data" : null,
+                    result.RemovedContentCredentials ? "Content Credentials" : null,
+                }.OfType<string>());
+                string what = result.ChangedBlocks == MetadataBlocks.None ? $"removed {removed}"
+                    : $"changed {Names(result.ChangedBlocks)}{(removed.Length > 0 ? $" and removed {removed}" : string.Empty)}";
                 text.WriteLine($"{done.Display}: edited without re-encoding; {what}; {sizes}; wrote {to}");
             }
 
@@ -127,6 +141,7 @@ internal static class MetadataEdits
         Option<string?> rating = new("--rating") { Description = "-1 (rejected), 0 (unrated) or 1 to 5 stars; an empty value removes it.", HelpName = "-1-5" };
         Option<string?> orientation = new("--orientation") { Description = "How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels.", HelpName = "value" };
         Option<bool> removeGps = new("--remove-gps") { Description = "Remove the position from EXIF and XMP." };
+        Option<bool> removeCredentials = RemoveCredentials();
         Command command = new("set", "Set metadata values in image files without re-encoding them, in EXIF, XMP and IPTC alike.");
         options.AddTo(command, write: false, read: false);
         command.Options.Add(options.Output);
@@ -139,6 +154,7 @@ internal static class MetadataEdits
         command.Options.Add(rating);
         command.Options.Add(orientation);
         command.Options.Add(removeGps);
+        command.Options.Add(removeCredentials);
         command.SetAction(result =>
         {
             List<Action<RasterMetadata>> edits = [];
@@ -187,10 +203,13 @@ internal static class MetadataEdits
                 edits.Add(m => m.SetOrientation(value));
             }
 
-            if (edits.Count == 0)
+            bool remove = result.GetValue(removeCredentials);
+            if (edits.Count == 0 && !remove)
             {
-                throw new UsageException("Nothing to set: give --copyright, --artist, --description, --date-taken, --keywords, --rating, --orientation or --remove-gps.");
+                throw new UsageException("Nothing to set: give --copyright, --artist, --description, --date-taken, --keywords, --rating, --orientation, --remove-gps or --remove-credentials.");
             }
+
+            MetadataEditOptions editing = new() { ContentCredentials = Credentials(remove) };
 
             BatchOptions batch = options.Batch(session, result);
             List<InputFile> inputs = options.ExpandInputs(session, result);
@@ -214,7 +233,7 @@ internal static class MetadataEdits
                         throw new UsageException($"{input.File.Display}: set does not convert; give an output named for {format.Name}.");
                     }
 
-                    MetadataEditResult edited = Write(session, input, path, m => edits.ForEach(e => e(m)));
+                    MetadataEditResult edited = Write(session, input, path, m => edits.ForEach(e => e(m)), editing);
                     done[input.File.Index] = new Done(input.File.Display, path, format.Name, input.File.Path is { } own && Batch.SamePath(path, own), edited);
                     return [path];
                 }));
