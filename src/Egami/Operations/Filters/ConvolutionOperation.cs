@@ -17,7 +17,7 @@ namespace Egami.Operations.Filters;
 /// into a ring of rows, then sums the ring vertically; a box filter does both with running sums; any other kernel keeps the padded
 /// rows in the ring and sums every tap.
 /// </summary>
-internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, ILinearLight, Scopes.INeighbourhoodStep
+internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, ILinearLight, Scopes.INeighbourhoodStep, Scopes.IAreaTranslatable
 {
     private readonly float[]? _row;
     private readonly float[]? _column;
@@ -32,12 +32,17 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
     private readonly bool _linear;
     private readonly Colors.LinearCurve? _curve;
 
+    // The σ of a Gaussian that may run recursively on an opaque image, or 0.
+    private readonly float _recursive;
+
     /// <summary>The rows between restarts of a box's vertical running sums; bands start only there.</summary>
     internal const int BoxRestart = 64;
 
     private ConvolutionOperation(
-        float[]? row, float[]? column, float[]? full, int rx, int ry, bool box, EdgeMode edge, bool preserveAlpha, float offset, float sharpen, bool linear, Colors.LinearCurve? curve = null)
+        float[]? row, float[]? column, float[]? full, int rx, int ry, bool box, EdgeMode edge, bool preserveAlpha, float offset, float sharpen, bool linear, Colors.LinearCurve? curve = null,
+        float recursive = 0)
     {
+        _recursive = recursive;
         _curve = curve;
         _row = row;
         _column = column;
@@ -64,17 +69,32 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
     public (int X, int Y)? Reach => _edge == EdgeMode.Wrap || _box ? null : (_rx, _ry);
 
     /// <summary>Gets how far the kernel reads past a pixel, for <see cref="RasterOps.Reach"/>; a wrapping edge reads the far side.</summary>
-    internal (int X, int Y)? ReadReach => _edge == EdgeMode.Wrap ? null : (_rx, _ry);
+    internal (int X, int Y)? ReadReach => _edge == EdgeMode.Wrap ? null
+        : _recursive > 0 ? (Math.Max(_rx, ByteBlur.RecursiveReach(_recursive)), Math.Max(_ry, ByteBlur.RecursiveReach(_recursive)))
+        : (_rx, _ry);
 
     public IRasterOperation WithCurve(Colors.LinearCurve curve) =>
-        new ConvolutionOperation(_row, _column, _full, _rx, _ry, _box, _edge, _preserveAlpha, _offset, _sharpen, _linear, curve);
+        new ConvolutionOperation(_row, _column, _full, _rx, _ry, _box, _edge, _preserveAlpha, _offset, _sharpen, _linear, curve, _recursive);
 
-    /// <summary>A Gaussian blur: radius ceil(3σ), weights normalized to sum to 1.</summary>
-    internal static ConvolutionOperation Gaussian(float sigma, bool linear, float sharpen = 0)
+    /// <summary>
+    /// Inside a scope the step runs on a band cut to the kernel's reach, which only the kernel reads exactly: the recursive filter,
+    /// run at a reduced size, would see the cut as an edge and lay its blocks elsewhere.
+    /// </summary>
+    public IRasterOperation? InArea(Rect area) => _recursive == 0
+        ? this
+        : new ConvolutionOperation(_row, _column, _full, _rx, _ry, _box, _edge, _preserveAlpha, _offset, _sharpen, _linear, _curve);
+
+    /// <summary>
+    /// A Gaussian blur: radius ceil(3σ), weights normalized to sum to 1. From <see cref="ByteBlur.RecursiveFrom"/> up, an opaque
+    /// image blurred on its encoded values runs a recursive filter instead, within a level of the kernel, unless
+    /// <paramref name="kernelOnly"/>.
+    /// </summary>
+    internal static ConvolutionOperation Gaussian(float sigma, bool linear, float sharpen = 0, bool kernelOnly = false)
     {
         float[] weights = GaussianWeights(sigma);
         int r = weights.Length / 2;
-        return new ConvolutionOperation(weights, weights, null, r, r, box: false, EdgeMode.Clamp, preserveAlpha: false, offset: 0, sharpen, linear);
+        float recursive = !kernelOnly && !linear && sharpen == 0 && sigma >= ByteBlur.RecursiveFrom ? sigma : 0;
+        return new ConvolutionOperation(weights, weights, null, r, r, box: false, EdgeMode.Clamp, preserveAlpha: false, offset: 0, sharpen, linear, recursive: recursive);
     }
 
     /// <summary>The mean over a (2r + 1) square, as running sums: for small radii, where whole rows read faster than strips.</summary>
@@ -153,6 +173,13 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
     public void Run<TPixel>(OperationInput<TPixel> input)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        if (_recursive > 0 && ByteBlur.TryRunRecursive(
+                input.Source, input.Destination, _recursive, (IPixelMemorySource?)input.Memory ?? input.Context.Memory,
+                input.Context.MaxParallelism, input.CancellationToken))
+        {
+            return;
+        }
+
         int height = input.Source.Height;
         long rowBytes = (long)input.Source.Width * System.Runtime.CompilerServices.Unsafe.SizeOf<TPixel>();
 

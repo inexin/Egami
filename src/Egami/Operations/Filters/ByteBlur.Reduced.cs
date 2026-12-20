@@ -45,14 +45,17 @@ internal static partial class ByteBlur
     }
 
     /// <summary>Returns the passes to run on an axis scaled down by <paramref name="factor"/> for a Gaussian of <paramref name="sigma"/> overall.</summary>
-    internal static BoxCascade ReducedCascade(double sigma, int factor)
+    internal static BoxCascade ReducedCascade(double sigma, int factor) => BoxCascade.For(ReducedSigma(sigma, factor));
+
+    /// <summary>Returns the σ to blur the small image with, along an axis scaled down by <paramref name="factor"/>.</summary>
+    private static double ReducedSigma(double sigma, int factor)
     {
         if (factor == 1)
         {
-            return BoxCascade.For(sigma);
+            return sigma;
         }
 
-        // The triangle's variance and the linear interpolation's are part of the whole; the boxes make up the rest.
+        // The triangle's variance and the linear interpolation's are part of the whole; the blur of the small image makes up the rest.
         int[] taps = Taps(factor);
         double total = 0, spread = 0;
         for (int i = 0; i < taps.Length; i++)
@@ -63,7 +66,7 @@ internal static partial class ByteBlur
         }
 
         double removed = (spread / total) + (((factor * factor) - 1) / 12.0);
-        return BoxCascade.For(Math.Sqrt((sigma * sigma) - removed) / factor);
+        return Math.Sqrt((sigma * sigma) - removed) / factor;
     }
 
     /// <summary>Returns how far past a pixel an axis scaled down by <paramref name="factor"/> reads, with <paramref name="cascade"/> on the small image.</summary>
@@ -127,17 +130,18 @@ internal static partial class ByteBlur
 
     /// <summary>
     /// Blurs <paramref name="source"/> into <paramref name="destination"/> at a reduced size, as <see cref="Run{TPixel}"/> does at
-    /// full size; a factor of 1 leaves that axis at full size.
+    /// full size; a factor of 1 leaves that axis at full size. With <paramref name="recursive"/> the small image is blurred by the
+    /// recursive Gaussian instead of the boxes, and the source is taken to be opaque.
     /// </summary>
     internal static void RunReduced<TPixel>(
         PixelPlane<TPixel> source, PixelPlane<TPixel> destination, double sigmaX, double sigmaY, int factorX, int factorY,
-        Colors.LinearCurve? curve, IPixelMemorySource memory, int maxParallelism, CancellationToken cancellationToken)
+        Colors.LinearCurve? curve, IPixelMemorySource memory, int maxParallelism, CancellationToken cancellationToken, bool recursive = false)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int width = source.Width, height = source.Height, channels = Unsafe.SizeOf<TPixel>(), alpha = StoredRows<TPixel>.AlphaByte;
         Axis across = new(width, factorX), down = new(height, factorY);
         bool opaque = true;
-        for (int v = 0; v < height && alpha >= 0 && opaque; v++)
+        for (int v = 0; v < height && alpha >= 0 && opaque && !recursive; v++)
         {
             opaque = Opaque(MemoryMarshal.AsBytes(source.Row(v)), channels, alpha);
         }
@@ -170,12 +174,28 @@ internal static partial class ByteBlur
                 }
             }, cancellationToken);
 
-            BoxCascade x = ReducedCascade(sigmaX, factorX), y = ReducedCascade(sigmaY, factorY);
-            foreach (PixelPlane<GrayF32>? plane in planes)
+            if (recursive)
             {
-                if (plane is not null)
+                // The kernel's radius in small pixels.
+                Recursion x = new(ReducedSigma(sigmaX, factorX), (int)Math.Round(Radius(sigmaX) / (double)factorX));
+                Recursion y = new(ReducedSigma(sigmaY, factorY), (int)Math.Round(Radius(sigmaY) / (double)factorY));
+                foreach (PixelPlane<GrayF32>? plane in planes)
                 {
-                    Run(plane, x, y, maxParallelism, cancellationToken);
+                    if (plane is not null)
+                    {
+                        RecursePlane(plane, x, y, maxParallelism, cancellationToken);
+                    }
+                }
+            }
+            else
+            {
+                BoxCascade x = ReducedCascade(sigmaX, factorX), y = ReducedCascade(sigmaY, factorY);
+                foreach (PixelPlane<GrayF32>? plane in planes)
+                {
+                    if (plane is not null)
+                    {
+                        Run(plane, x, y, maxParallelism, cancellationToken);
+                    }
                 }
             }
 

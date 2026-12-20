@@ -6,7 +6,11 @@ namespace Egami.Operations;
 /// </example>
 public enum BlurMethod
 {
-    /// <summary>The exact Gaussian kernel, radius ceil(3σ): what <see cref="RasterOps.Blur(float, ColorSpace)"/> does. Its cost grows with σ.</summary>
+    /// <summary>
+    /// The exact Gaussian kernel, radius ceil(3σ): what <see cref="RasterOps.Blur(float, ColorSpace)"/> does. Its cost grows with σ,
+    /// except on opaque 8-bit images blurred on their encoded values from σ = 8 up: those are blurred at a reduced size by a
+    /// recursive filter, whose cost does not, within a level of the kernel.
+    /// </summary>
     Exact,
 
     /// <summary>

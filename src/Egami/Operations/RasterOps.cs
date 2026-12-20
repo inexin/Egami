@@ -360,7 +360,9 @@ public sealed partial class RasterOps
     /// <summary>
     /// Blurs with a Gaussian of standard deviation <paramref name="sigma"/> pixels (radius ceil(3σ), weights normalized). Edges
     /// repeat the edge pixel. Above σ = 100, where a true Gaussian needs over 600 taps a pass, it runs as three box blurs of
-    /// matched width, whose variance is within 3% of the Gaussian's.
+    /// matched width, whose variance is within 3% of the Gaussian's. From σ = 8, an opaque image of 8-bit straight pixels blurred
+    /// on its encoded values is instead scaled down, blurred by Deriche's recursive filter and scaled back up, which is faster and
+    /// within a level of the kernel; inside <see cref="Within(Rect, Action{RasterOps})"/> the kernel runs.
     /// </summary>
     /// <param name="sigma">The standard deviation in pixels; 0 changes nothing.</param>
     /// <param name="colorSpace">Where pixels are blended. Defaults to <see cref="ColorSpace.Encoded"/>.</param>
