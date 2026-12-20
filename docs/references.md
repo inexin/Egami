@@ -257,6 +257,11 @@ For XCF (layered files, stage B), GIMP's XCF file format specification and compo
 mode pages of the GIMP manual (docs.gimp.org), W3C Compositing and Blending Level 1 and RFC 1950 to 1952 are the references.
 GIMP, GEGL and every GPL or LGPL reader of XCF are never read.
 
+For Paint.NET's `.pdn` (layered files, stage D), Microsoft's [MS-NRBF] ".NET Remoting: Binary Format Data Structure"
+(Microsoft Open Specifications) is the reference for the serialized data, and Jens Gruschel's "Blend Modes" article
+(http://www.pegtop.net/delphi/articles/blendmodes/; its formulas, not its downloads) for Reflect, Glow, Negation and Xor.
+Paint.NET code is never read.
+
 For DPX and Cineon, SMPTE ST 268 (DPX 1.0, 2.0 and 3.0) and Kodak's Cineon "4.5 DRAFT - Image File Format Proposal for Digital
 Pictures" are the references, with Kodak's published printing-density to linear conversion (reference white 685, black 95,
 0.002 density a code, film gamma 0.6). ImageMagick and FFmpeg run only as black-box tools, to make test files and to compare
