@@ -93,7 +93,7 @@ WMF, EMF and <a href="../formats/extended.html">Egami.Formats.Extended</a>'s PCX
 KTX, DPX, Cineon, FITS and camera RAW included. It has three layers:</p>
 <ul>
 <li><strong>Single commands</strong> for everyday jobs: <code>info</code>, <code>convert</code>, <code>resize</code>, <code>thumbnail</code>, <code>crop</code>, <code>rotate</code>, <code>flip</code>, <code>auto-orient</code>,
-<code>compare</code>, <code>stats</code>, <code>frames</code>, <code>metadata</code>, <code>color</code>, <code>text</code>, <code>overlay</code>, <code>montage</code>, <code>trace</code>, <code>font</code>, <code>dicom</code> and <code>formats</code>.</li>
+<code>compare</code>, <code>stats</code>, <code>show</code>, <code>frames</code>, <code>metadata</code>, <code>color</code>, <code>text</code>, <code>overlay</code>, <code>montage</code>, <code>trace</code>, <code>font</code>, <code>dicom</code> and <code>formats</code>.</li>
 <li><strong><code>run</code></strong>, which chains any number of steps over each image. Every Egami operation is a step, and the same steps can be
 saved as a JSON workflow file.</li>
 <li><strong>Batches</strong>: every command takes many files, globs and folders, and works on several at once.</li>
@@ -383,6 +383,24 @@ egami ocr &quot;scans/*.png&quot; --engine-command &quot;tesseract {image} {outp
 run (<a href="../formats/djvu.html#hidden-text-and-metadata">DjVu</a>):</p>
 <pre><code class="lang-sh">egami ocr book.djvu -o book.hocr
 </code></pre>
+<h2 id="pictures-in-the-terminal">Pictures in the terminal</h2>
+<p><code>show</code> draws pictures in the terminal, fitted into the window, each under its name. It reads whatever egami reads, turned
+upright and in sRGB.</p>
+<pre><code class="lang-sh">egami show photo.jpg
+egami show &quot;scans/*.tif&quot; --width 40 --height 12
+egami show animation.gif --play
+egami show logo.png --protocol sixel &gt; logo.six
+</code></pre>
+<p>A terminal that says it draws <a href="../formats/sixel.html">Sixel</a> (Windows Terminal from 1.22, WezTerm, foot, mlterm, xterm set up
+for it) gets the picture's own pixels in 256 dithered colors. Every other terminal gets Unicode half blocks in 24-bit color,
+two pixels to a character cell, and a plain Windows console, which prints escape sequences as text, gets half blocks in its
+16 colors. <code>--protocol sixel</code> or <code>--protocol blocks</code> chooses without asking; <code>egami</code> waits at most 200 milliseconds for the
+terminal's answer.</p>
+<p>A picture is shrunk to fit the window, never enlarged; <code>--width</code> and <code>--height</code>, in character cells, give the box to fill
+instead. Transparent pixels keep the terminal's background. <code>--frame 3</code> shows one frame of an animation, and <code>--play</code> plays it
+in place, as many times as the file says or until a key is pressed (Ctrl+C included); without either, the first frame shows.</p>
+<p>Written to a file or a pipe, <code>show</code> asks nothing and draws half blocks, and Sixel only with <code>--protocol sixel</code>; a single Sixel
+picture is then a Sixel file, with no name above it. <code>egami mcp</code> does not offer <code>show</code>, which needs a terminal.</p>
 <h2 id="tracing-to-svg">Tracing to SVG</h2>
 <p><code>trace</code> traces images into vector shapes (<a href="../guides/tracing.html">Bitmap tracing</a>) and writes them as SVG: to standard output
 by default, or to <code>-o</code>'s file, folder or template. <code>--preset</code> starts from one of the <code>TraceOptions</code> presets (<code>default</code>,

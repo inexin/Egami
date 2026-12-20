@@ -148,6 +148,9 @@ each to Sixel's steps of one percent, and writes <code>DCS 0;1;0 q</code>, the r
 A pixel below the palette's alpha threshold is not drawn. An <code>IndexedImage</code> saves its indices and palette as they are.
 <code>SixelWriterOptions.EightBitControls</code> writes the single bytes 0x90 and 0x9C around the string. Streamed encodes gather all
 rows before writing, since the registers come first.</p>
+<h2 id="in-a-terminal">In a terminal</h2>
+<p><a href="../cli/index.html#pictures-in-the-terminal"><code>egami show</code></a> draws any picture Egami reads in the terminal, as Sixel where the
+terminal can.</p>
 
 </article>
 
