@@ -88,7 +88,7 @@
 <h1 id="the-egdr-format">The .egdr format</h1>
 
 <p>An Egami drawing file holds a recorded <code>Picture</code>: the calls a <code>PictureRecorder</code> kept, and the images, paths and nested drawings
-they use. <code>Picture.Save</code> writes it and <code>Picture.Load</code> reads it; this page is the format's specification, version 1.1, for
+they use. <code>Picture.Save</code> writes it and <code>Picture.Load</code> reads it; this page is the format's specification, version 1.2, for
 anyone writing a reader or writer of their own. See <a href="drawing.html#recorded-drawings">Drawing</a> for the API.</p>
 <h2 id="layout">Layout</h2>
 <p>All numbers are little-endian. <code>u8</code>, <code>u16</code> and <code>u32</code> are unsigned integers of 1, 2 and 4 bytes, <code>i32</code> a signed 4-byte integer,
@@ -116,12 +116,12 @@ anyone writing a reader or writer of their own. See <a href="drawing.html#record
 <tr>
 <td>10 to 11</td>
 <td>Minor version</td>
-<td><code>u16</code>, 1. A reader accepts any minor version of its major version.</td>
+<td><code>u16</code>, 2. A reader accepts any minor version of its major version.</td>
 </tr>
 </tbody>
 </table>
 <p>Each chunk is a 4-byte ASCII type, a <code>u32</code> payload length, and the payload. A reader skips the payload of a chunk type it does
-not know, which is how later minor versions add to the format. The chunk types of version 1.1:</p>
+not know, which is how later minor versions add to the format. The chunk types of version 1.2:</p>
 <table>
 <thead>
 <tr>
@@ -154,6 +154,11 @@ not know, which is how later minor versions add to the format. The chunk types o
 <tr>
 <td><code>INKS</code></td>
 <td>Ink entries, below (since 1.1)</td>
+<td>Nothing: it annotates the <code>DRAW</code> chunk right after it</td>
+</tr>
+<tr>
+<td><code>WDTH</code></td>
+<td>Strokes with a width profile, below (since 1.2)</td>
 <td>Nothing: it annotates the <code>DRAW</code> chunk right after it</td>
 </tr>
 <tr>
@@ -508,6 +513,47 @@ be the start of what its kind names:</p>
 an ink count <code>u32</code>, and per ink: its name as a string, ColorantKind <code>u8</code> (0 process, 1 spot, 2 technical), an appearance <code>u8</code>
 (0 none, 1 CMYK, 2 sRGB, 3 Lab D50) with four <code>f32</code> when there is one (RGB and Lab leave the fourth 0), and its tint <code>f32</code>. A
 mesh's or patch's vertices have inks all or none.</p>
+<h2 id="width-profiles">Width profiles</h2>
+<p>A stroke with a width profile (<code>Stroke.Widths</code>) is in its <code>DRAW</code> chunk as a <code>DrawPath</code> call without a stroke that fills the
+stroke's outline, so a reader of 1.0 or 1.1, which skips <code>WDTH</code>, draws the same shape. The <code>WDTH</code> chunk just before that
+<code>DRAW</code> chunk holds the call as it was recorded. Its payload is an entry count <code>u32</code>, then each entry: the byte offset <code>u32</code>
+in the next <code>DRAW</code> chunk's payload of the fill it replaces, a data length <code>u32</code> and the data. Each offset appears once. The
+data is:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Opcode of the recorded call</td>
+<td><code>u8</code>: 9, 10, 11, 12 or 13</td>
+</tr>
+<tr>
+<td>What is stroked</td>
+<td>9 and 11: rectangle; 10: round rectangle; 12: path number <code>u32</code>; 13: PointMode, count <code>u32</code>, points</td>
+</tr>
+<tr>
+<td>Stroke</td>
+<td>A stroke, above</td>
+</tr>
+<tr>
+<td>Kind</td>
+<td>WidthProfileKind</td>
+</tr>
+<tr>
+<td>Interpolation</td>
+<td>WidthInterpolation</td>
+</tr>
+<tr>
+<td>Widths</td>
+<td>Fractions and distances: count <code>u32</code>, then per stop position, left and right as <code>f32</code>; per point: count <code>u32</code>, widths <code>f32</code>; taper: start and end lengths <code>f32</code></td>
+</tr>
+</tbody>
+</table>
+<p>The call takes the paint of the fill. A distance counted from the end is negative, and the end itself is −0.</p>
 <h2 id="reading-untrusted-files">Reading untrusted files</h2>
 <p>Egami's reader checks every count against the bytes left before it allocates, puts every value through the constructors that
 check it, reads images with the PNG reader under the context's <code>SafetyLimits</code>, counts what it decodes toward

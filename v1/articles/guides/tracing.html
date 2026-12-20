@@ -358,8 +358,9 @@ TraceResult pen = sketch.Trace(new TraceOptions { Mode = TraceMode.Centerline, S
 <li>Ink is split from paper at <code>Threshold</code>, as in black and white, and <code>Noise</code> drops specks first.</li>
 <li>Lines that cross run straight through each other, as two strokes; where a line ends on another, as in a T, it ends on the
 other's centre line. A closed loop, such as the letter O, is one closed stroke.</li>
-<li>Each stroke has one width: the ink it covers over its length, allowing for its round ends. <code>StrokeWidth</code> sets one width for
-all of them instead, for a single pen.</li>
+<li>Each stroke's width is the ink it covers over its length, allowing for its round ends. Where the ink across a stroke
+grows or narrows, as with a brush, <code>TracedShape.Widths</code> follows it with a <a href="drawing.html#variable-width">width profile</a>.
+<code>StrokeWidth</code> sets one width for all strokes instead, for a single pen.</li>
 <li>A dot too small to have a direction becomes a filled disc of its area.</li>
 <li>On strokes drawn from known paths, the traced centre lines lie within about 0.05 to 0.1 pixels of the drawn ones on
 average and the widths within 5 %. Filled areas wider than a pen stroke come back as very wide strokes: trace those in

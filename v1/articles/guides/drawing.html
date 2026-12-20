@@ -199,10 +199,9 @@ as a hairline, fainter by its width.</li>
 <li><code>DrawPoints</code> takes a <code>PointMode</code>: dots, pairs of points as lines, or one polyline.</li>
 </ul>
 <h3 id="variable-width">Variable width</h3>
-<p><code>Stroke.Widths</code> takes a <code>WidthProfile</code>: <code>WidthStop</code> widths along each contour, for tapered ends, swelling brush lines and pen pressure.
-Positions are fractions of the contour's length and widths are multiples of <code>Stroke.Width</code>, so one profile serves any pen
-size. The width goes from stop to stop on a smooth curve that never overshoots them, or in straight steps with
-<code>WidthInterpolation.Linear</code>.</p>
+<p><code>Stroke.Widths</code> takes a <code>WidthProfile</code>: widths along each contour, for tapered ends, swelling brush lines and pen pressure.
+Widths are multiples of <code>Stroke.Width</code>, so one profile serves any pen size. The width goes from stop to stop on a smooth
+curve that never overshoots them, or in straight steps with <code>WidthInterpolation.Linear</code>.</p>
 <pre><code class="lang-csharp">// A profile's widths are multiples of Stroke.Width, at positions along each contour from 0 to 1.
 Stroke brush = new(12)
 {
@@ -221,11 +220,63 @@ canvas.StrokeCircle(new Vector2(150, 100), 70, ring, new Rgba8(30, 90, 200, 255)
 
 Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 </code></pre>
+<p>A profile places its widths in one of four ways (<code>WidthProfile.Kind</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Made with</th>
+<th>A stop's position</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Create</code></td>
+<td>A fraction of the contour's length, 0 to 1</td>
+</tr>
+<tr>
+<td><code>AtDistances</code></td>
+<td>A distance in local units from the contour's start; negative (−0f too) from its end</td>
+</tr>
+<tr>
+<td><code>PerPoint</code></td>
+<td>One width for each point that starts or ends a segment, in order through all contours</td>
+</tr>
+<tr>
+<td><code>Taper</code></td>
+<td>From a point to the full width over a length at the start, and back to a point at the end</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">Path line = new PathBuilder().MoveTo(20, 40).QuadTo(150, 0, 280, 40).ToPath();
+
+// To a point over the first 40 units and the last 80, the full width between.
+canvas.StrokePath(line, new Stroke(10) { Widths = WidthProfile.Taper(40, 80) }, Rgba8.Black);
+
+// Widths at distances in local units: a negative one counts from the end, -0f is the end itself.
+WidthProfile ends = WidthProfile.AtDistances(new(0, 2), new(20, 1), new(-20, 1), new(-0f, 2));
+canvas.StrokePath(line.Transform(Matrix3x2.CreateTranslation(0, 40)), new Stroke(6) { Widths = ends }, Rgba8.Black);
+
+// One width for each point of the path, as a pen's pressure is recorded.
+Path trace = Path.Polygon([new(20, 140), new(90, 120), new(160, 150), new(280, 130)], close: false);
+Stroke pen = new(12) { Cap = LineCap.Round, Join = LineJoin.Round, Widths = WidthProfile.PerPoint(0.2f, 0.8f, 1, 0.3f) };
+canvas.StrokePath(trace, pen, Rgba8.Black);
+
+// Its own width on each side, left and right of the direction of travel: here a ring that swells to the left only.
+WidthProfile left = WidthProfile.Create(new WidthStop(0, 0, 0), new WidthStop(0.5f, 1, 0), new WidthStop(1, 0, 0));
+canvas.StrokeCircle(new Vector2(150, 100), 30, new Stroke(12) { Widths = left }, Rgba8.Black);
+</code></pre>
 <ul>
 <li>The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the circles centred on
 the path. A corner takes the join, and each end the cap, at the width there; a width of 0 ends in a point.</li>
+<li><code>new WidthStop(position, left, right)</code> gives each side of the path its own width; left is left of the direction of travel
+as seen on screen.</li>
 <li>On a closed contour give positions 0 and 1 the same width, or the width takes a step at the start.</li>
-<li>The raster canvas and <code>Stroke.ToPath</code> follow the profile. Other canvases (PDF, SVG, EMF, ink) and saved pictures do not yet.</li>
+<li>A dashed stroke's dashes each take the widths of the stretch of the line they come from.</li>
+<li>Hairlines, and the dots of <code>DrawPoints</code> in <code>PointMode.Points</code>, have the pen's own width. In <code>PointMode.Lines</code> a <code>PerPoint</code>
+profile gives each line the widths of its two points.</li>
+<li>The raster canvas, <code>Stroke.ToPath</code> and recorded pictures keep the profile. Other canvases (PDF, SVG, EMF, ink) get the
+stroke's outline as curves, to fill, so the file holds a filled shape and not a stroke.</li>
+<li>A saved picture keeps the profile; a reader older than version 1.2 of <a href="egdr-format.html">the format</a> draws the outline.</li>
 <li>Where a variable stroke's outline overlaps itself (inside tight turns, and where the path crosses itself) a few edge pixels
 can come out darker than the exact shape, as with any stroke that crosses itself. <code>ToPath(path, scale, simplify: true)</code>
 removes the overlaps.</li>

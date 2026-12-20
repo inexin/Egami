@@ -472,10 +472,9 @@ at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGra
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a></dt>
-      <dd><p>How a stroke's width changes along each contour of a path: tapered ends, swelling brush lines, pen pressure. Set it as
-<a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths">Widths</a>. Its widths are multiples of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>, so one profile serves pens of any size.
-The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the discs centred on the
-path whose diameter is the width there. Instances are immutable.</p>
+      <dd><p>How a stroke's width changes along the path: widths at places along each contour, as multiples of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.
+Set it as <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths">Widths</a> for tapered ends, swelling brush lines and lines drawn with a pressure-sensitive pen.
+Profiles are immutable and compare by value.</p>
 </dd>
     </dl>
     <h3 id="structs">
@@ -708,6 +707,11 @@ rectangle taller (or, for vertical lines, wider) than the lines.</p>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Drawing.WidthInterpolation.html">WidthInterpolation</a></dt>
       <dd><p>How a <a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a> goes from one stop's width to the next.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Drawing.WidthProfileKind.html">WidthProfileKind</a></dt>
+      <dd><p>How a <a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a> places its widths along a contour.</p>
 </dd>
     </dl>
     <h3 id="delegates">

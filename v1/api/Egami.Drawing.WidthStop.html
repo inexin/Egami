@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Drawing_WidthStop" data-uid="Egami.Drawing.WidthStop" class="text-break">
-Struct WidthStop  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L23"><i class="bi bi-code-slash"></i></a>
+Struct WidthStop  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -143,23 +143,23 @@ Struct WidthStop  <a class="header-action link-secondary" title="View source" hr
 
 
   <h2 id="Egami_Drawing_WidthStop_examples">Examples</h2>
-  <pre><code class="lang-csharp">// A profile's widths are multiples of Stroke.Width, at positions along each contour from 0 to 1.
-Stroke brush = new(12)
-{
-    Cap = LineCap.Round,
-    Widths = WidthProfile.Create(new(0, 0.2f), new(0.4f, 1), new(1, 0)),
-};
-Path wave = new PathBuilder().MoveTo(20, 140).CubicTo(80, 20, 180, 220, 280, 60).ToPath();
-canvas.StrokePath(wave, brush, Rgba8.Black);
+  <pre><code class="lang-csharp">Path line = new PathBuilder().MoveTo(20, 40).QuadTo(150, 0, 280, 40).ToPath();
 
-// Straight changes between the stops instead of the smooth curve; a closed contour wants equal ends.
-Stroke ring = new(10)
-{
-    Widths = WidthProfile.Create(new(0, 0.3f), new(0.5f, 1), new(1, 0.3f)) with { Interpolation = WidthInterpolation.Linear },
-};
-canvas.StrokeCircle(new Vector2(150, 100), 70, ring, new Rgba8(30, 90, 200, 255));
+// To a point over the first 40 units and the last 80, the full width between.
+canvas.StrokePath(line, new Stroke(10) { Widths = WidthProfile.Taper(40, 80) }, Rgba8.Black);
 
-Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.</code></pre>
+// Widths at distances in local units: a negative one counts from the end, -0f is the end itself.
+WidthProfile ends = WidthProfile.AtDistances(new(0, 2), new(20, 1), new(-20, 1), new(-0f, 2));
+canvas.StrokePath(line.Transform(Matrix3x2.CreateTranslation(0, 40)), new Stroke(6) { Widths = ends }, Rgba8.Black);
+
+// One width for each point of the path, as a pen's pressure is recorded.
+Path trace = Path.Polygon([new(20, 140), new(90, 120), new(160, 150), new(280, 130)], close: false);
+Stroke pen = new(12) { Cap = LineCap.Round, Join = LineJoin.Round, Widths = WidthProfile.PerPoint(0.2f, 0.8f, 1, 0.3f) };
+canvas.StrokePath(trace, pen, Rgba8.Black);
+
+// Its own width on each side, left and right of the direction of travel: here a ring that swells to the left only.
+WidthProfile left = WidthProfile.Create(new WidthStop(0, 0, 0), new WidthStop(0.5f, 1, 0), new WidthStop(1, 0, 0));
+canvas.StrokeCircle(new Vector2(150, 100), 30, new Stroke(12) { Widths = left }, Rgba8.Black);</code></pre>
 
 
 
@@ -172,10 +172,10 @@ Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 
   <h3 id="Egami_Drawing_WidthStop__ctor_System_Single_System_Single_" data-uid="Egami.Drawing.WidthStop.#ctor(System.Single,System.Single)">
   WidthStop(float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L29"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L48"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.WidthStop.html">WidthStop</a> struct.</p>
+  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.WidthStop.html">WidthStop</a> struct, the width half on each side of the path.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -186,7 +186,7 @@ Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>position</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
-    <dd><p>Where the width holds, as a fraction of the contour's length: 0 its start, 1 its end.</p>
+    <dd><p>Where the width holds: what it means is the profile's <a class="xref" href="Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Kind">Kind</a>.</p>
 </dd>
     <dt><code>width</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
     <dd><p>The width there, as a multiple of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.</p>
@@ -210,18 +210,95 @@ Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 
 
 
+  <a id="Egami_Drawing_WidthStop__ctor_" data-uid="Egami.Drawing.WidthStop.#ctor*"></a>
+
+  <h3 id="Egami_Drawing_WidthStop__ctor_System_Single_System_Single_System_Single_" data-uid="Egami.Drawing.WidthStop.#ctor(System.Single,System.Single,System.Single)">
+  WidthStop(float, float, float)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Drawing.WidthStop.html">WidthStop</a> struct with its own width on each side of the path.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public WidthStop(float position, float left, float right)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>position</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>Where the widths hold: what it means is the profile's <a class="xref" href="Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Kind">Kind</a>.</p>
+</dd>
+    <dt><code>left</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The width left of the direction of travel, as seen on a y-down surface, as a multiple of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.</p>
+</dd>
+    <dt><code>right</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The width right of the direction of travel, as a multiple of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A value is not finite, or a width is negative.</p>
+</dd>
+  </dl>
+
+
+
   <h2 class="section" id="properties">Properties
 </h2>
+
+
+  <a id="Egami_Drawing_WidthStop_Left_" data-uid="Egami.Drawing.WidthStop.Left*"></a>
+
+  <h3 id="Egami_Drawing_WidthStop_Left" data-uid="Egami.Drawing.WidthStop.Left">
+  Left
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L73"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the width left of the direction of travel.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float Left { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
 
 
   <a id="Egami_Drawing_WidthStop_Position_" data-uid="Egami.Drawing.WidthStop.Position*"></a>
 
   <h3 id="Egami_Drawing_WidthStop_Position" data-uid="Egami.Drawing.WidthStop.Position">
   Position
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets where the width holds, as a fraction of the contour's length.</p>
+  <div class="markdown level1 summary"><p>Gets where the widths hold.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -246,14 +323,46 @@ Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 
 
 
+  <a id="Egami_Drawing_WidthStop_Right_" data-uid="Egami.Drawing.WidthStop.Right*"></a>
+
+  <h3 id="Egami_Drawing_WidthStop_Right" data-uid="Egami.Drawing.WidthStop.Right">
+  Right
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L76"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the width right of the direction of travel.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public float Right { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Drawing_WidthStop_Width_" data-uid="Egami.Drawing.WidthStop.Width*"></a>
 
   <h3 id="Egami_Drawing_WidthStop_Width" data-uid="Egami.Drawing.WidthStop.Width">
   Width
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L39"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the width, as a multiple of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.</p>
+  <div class="markdown level1 summary"><p>Gets the whole width, <a class="xref" href="Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Left">Left</a> plus <a class="xref" href="Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Right">Right</a>, as a multiple of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -282,7 +391,7 @@ Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L23" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L42" class="edit-link">Edit this page</a>
         </div>
 
 

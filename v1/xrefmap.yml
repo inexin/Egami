@@ -28468,6 +28468,19 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.Tracing.TracedShape.ToString
   nameWithType: TracedShape.ToString
+- uid: Egami.Drawing.Tracing.TracedShape.Widths
+  name: Widths
+  href: api/Egami.Drawing.Tracing.TracedShape.html#Egami_Drawing_Tracing_TracedShape_Widths
+  commentId: P:Egami.Drawing.Tracing.TracedShape.Widths
+  fullName: Egami.Drawing.Tracing.TracedShape.Widths
+  nameWithType: TracedShape.Widths
+- uid: Egami.Drawing.Tracing.TracedShape.Widths*
+  name: Widths
+  href: api/Egami.Drawing.Tracing.TracedShape.html#Egami_Drawing_Tracing_TracedShape_Widths_
+  commentId: Overload:Egami.Drawing.Tracing.TracedShape.Widths
+  isSpec: "True"
+  fullName: Egami.Drawing.Tracing.TracedShape.Widths
+  nameWithType: TracedShape.Widths
 - uid: Egami.Drawing.Tracing.TracedShapeKind
   name: TracedShapeKind
   href: api/Egami.Drawing.Tracing.TracedShapeKind.html
@@ -28534,6 +28547,22 @@ references:
   commentId: T:Egami.Drawing.WidthProfile
   fullName: Egami.Drawing.WidthProfile
   nameWithType: WidthProfile
+- uid: Egami.Drawing.WidthProfile.AtDistances(System.ReadOnlySpan{Egami.Drawing.WidthStop})
+  name: AtDistances(params ReadOnlySpan<WidthStop>)
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_AtDistances_System_ReadOnlySpan_Egami_Drawing_WidthStop__
+  commentId: M:Egami.Drawing.WidthProfile.AtDistances(System.ReadOnlySpan{Egami.Drawing.WidthStop})
+  name.vb: AtDistances(ReadOnlySpan(Of WidthStop))
+  fullName: Egami.Drawing.WidthProfile.AtDistances(params System.ReadOnlySpan<Egami.Drawing.WidthStop>)
+  fullName.vb: Egami.Drawing.WidthProfile.AtDistances(System.ReadOnlySpan(Of Egami.Drawing.WidthStop))
+  nameWithType: WidthProfile.AtDistances(params ReadOnlySpan<WidthStop>)
+  nameWithType.vb: WidthProfile.AtDistances(ReadOnlySpan(Of WidthStop))
+- uid: Egami.Drawing.WidthProfile.AtDistances*
+  name: AtDistances
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_AtDistances_
+  commentId: Overload:Egami.Drawing.WidthProfile.AtDistances
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.AtDistances
+  nameWithType: WidthProfile.AtDistances
 - uid: Egami.Drawing.WidthProfile.Create(System.ReadOnlySpan{Egami.Drawing.WidthStop})
   name: Create(params ReadOnlySpan<WidthStop>)
   href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Create_System_ReadOnlySpan_Egami_Drawing_WidthStop__
@@ -28592,6 +28621,35 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.WidthProfile.Interpolation
   nameWithType: WidthProfile.Interpolation
+- uid: Egami.Drawing.WidthProfile.Kind
+  name: Kind
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Kind
+  commentId: P:Egami.Drawing.WidthProfile.Kind
+  fullName: Egami.Drawing.WidthProfile.Kind
+  nameWithType: WidthProfile.Kind
+- uid: Egami.Drawing.WidthProfile.Kind*
+  name: Kind
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Kind_
+  commentId: Overload:Egami.Drawing.WidthProfile.Kind
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.Kind
+  nameWithType: WidthProfile.Kind
+- uid: Egami.Drawing.WidthProfile.PerPoint(System.ReadOnlySpan{System.Single})
+  name: PerPoint(params ReadOnlySpan<float>)
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_PerPoint_System_ReadOnlySpan_System_Single__
+  commentId: M:Egami.Drawing.WidthProfile.PerPoint(System.ReadOnlySpan{System.Single})
+  name.vb: PerPoint(ReadOnlySpan(Of Single))
+  fullName: Egami.Drawing.WidthProfile.PerPoint(params System.ReadOnlySpan<float>)
+  fullName.vb: Egami.Drawing.WidthProfile.PerPoint(System.ReadOnlySpan(Of Single))
+  nameWithType: WidthProfile.PerPoint(params ReadOnlySpan<float>)
+  nameWithType.vb: WidthProfile.PerPoint(ReadOnlySpan(Of Single))
+- uid: Egami.Drawing.WidthProfile.PerPoint*
+  name: PerPoint
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_PerPoint_
+  commentId: Overload:Egami.Drawing.WidthProfile.PerPoint
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.PerPoint
+  nameWithType: WidthProfile.PerPoint
 - uid: Egami.Drawing.WidthProfile.Stops
   name: Stops
   href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Stops
@@ -28605,6 +28663,52 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.WidthProfile.Stops
   nameWithType: WidthProfile.Stops
+- uid: Egami.Drawing.WidthProfile.Taper(System.Single,System.Single,Egami.Drawing.WidthInterpolation)
+  name: Taper(float, float, WidthInterpolation)
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Taper_System_Single_System_Single_Egami_Drawing_WidthInterpolation_
+  commentId: M:Egami.Drawing.WidthProfile.Taper(System.Single,System.Single,Egami.Drawing.WidthInterpolation)
+  name.vb: Taper(Single, Single, WidthInterpolation)
+  fullName: Egami.Drawing.WidthProfile.Taper(float, float, Egami.Drawing.WidthInterpolation)
+  fullName.vb: Egami.Drawing.WidthProfile.Taper(Single, Single, Egami.Drawing.WidthInterpolation)
+  nameWithType: WidthProfile.Taper(float, float, WidthInterpolation)
+  nameWithType.vb: WidthProfile.Taper(Single, Single, WidthInterpolation)
+- uid: Egami.Drawing.WidthProfile.Taper*
+  name: Taper
+  href: api/Egami.Drawing.WidthProfile.html#Egami_Drawing_WidthProfile_Taper_
+  commentId: Overload:Egami.Drawing.WidthProfile.Taper
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthProfile.Taper
+  nameWithType: WidthProfile.Taper
+- uid: Egami.Drawing.WidthProfileKind
+  name: WidthProfileKind
+  href: api/Egami.Drawing.WidthProfileKind.html
+  commentId: T:Egami.Drawing.WidthProfileKind
+  fullName: Egami.Drawing.WidthProfileKind
+  nameWithType: WidthProfileKind
+- uid: Egami.Drawing.WidthProfileKind.Distances
+  name: Distances
+  href: api/Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_Distances
+  commentId: F:Egami.Drawing.WidthProfileKind.Distances
+  fullName: Egami.Drawing.WidthProfileKind.Distances
+  nameWithType: WidthProfileKind.Distances
+- uid: Egami.Drawing.WidthProfileKind.Fractions
+  name: Fractions
+  href: api/Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_Fractions
+  commentId: F:Egami.Drawing.WidthProfileKind.Fractions
+  fullName: Egami.Drawing.WidthProfileKind.Fractions
+  nameWithType: WidthProfileKind.Fractions
+- uid: Egami.Drawing.WidthProfileKind.PerPoint
+  name: PerPoint
+  href: api/Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_PerPoint
+  commentId: F:Egami.Drawing.WidthProfileKind.PerPoint
+  fullName: Egami.Drawing.WidthProfileKind.PerPoint
+  nameWithType: WidthProfileKind.PerPoint
+- uid: Egami.Drawing.WidthProfileKind.Taper
+  name: Taper
+  href: api/Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_Taper
+  commentId: F:Egami.Drawing.WidthProfileKind.Taper
+  fullName: Egami.Drawing.WidthProfileKind.Taper
+  nameWithType: WidthProfileKind.Taper
 - uid: Egami.Drawing.WidthStop
   name: WidthStop
   href: api/Egami.Drawing.WidthStop.html
@@ -28620,6 +28724,15 @@ references:
   fullName.vb: Egami.Drawing.WidthStop.New(Single, Single)
   nameWithType: WidthStop.WidthStop(float, float)
   nameWithType.vb: WidthStop.New(Single, Single)
+- uid: Egami.Drawing.WidthStop.#ctor(System.Single,System.Single,System.Single)
+  name: WidthStop(float, float, float)
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop__ctor_System_Single_System_Single_System_Single_
+  commentId: M:Egami.Drawing.WidthStop.#ctor(System.Single,System.Single,System.Single)
+  name.vb: New(Single, Single, Single)
+  fullName: Egami.Drawing.WidthStop.WidthStop(float, float, float)
+  fullName.vb: Egami.Drawing.WidthStop.New(Single, Single, Single)
+  nameWithType: WidthStop.WidthStop(float, float, float)
+  nameWithType.vb: WidthStop.New(Single, Single, Single)
 - uid: Egami.Drawing.WidthStop.#ctor*
   name: WidthStop
   href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop__ctor_
@@ -28630,6 +28743,19 @@ references:
   fullName.vb: Egami.Drawing.WidthStop.New
   nameWithType: WidthStop.WidthStop
   nameWithType.vb: WidthStop.New
+- uid: Egami.Drawing.WidthStop.Left
+  name: Left
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Left
+  commentId: P:Egami.Drawing.WidthStop.Left
+  fullName: Egami.Drawing.WidthStop.Left
+  nameWithType: WidthStop.Left
+- uid: Egami.Drawing.WidthStop.Left*
+  name: Left
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Left_
+  commentId: Overload:Egami.Drawing.WidthStop.Left
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthStop.Left
+  nameWithType: WidthStop.Left
 - uid: Egami.Drawing.WidthStop.Position
   name: Position
   href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Position
@@ -28643,6 +28769,19 @@ references:
   isSpec: "True"
   fullName: Egami.Drawing.WidthStop.Position
   nameWithType: WidthStop.Position
+- uid: Egami.Drawing.WidthStop.Right
+  name: Right
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Right
+  commentId: P:Egami.Drawing.WidthStop.Right
+  fullName: Egami.Drawing.WidthStop.Right
+  nameWithType: WidthStop.Right
+- uid: Egami.Drawing.WidthStop.Right*
+  name: Right
+  href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Right_
+  commentId: Overload:Egami.Drawing.WidthStop.Right
+  isSpec: "True"
+  fullName: Egami.Drawing.WidthStop.Right
+  nameWithType: WidthStop.Right
 - uid: Egami.Drawing.WidthStop.Width
   name: Width
   href: api/Egami.Drawing.WidthStop.html#Egami_Drawing_WidthStop_Width

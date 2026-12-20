@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class WidthProfile | Egami ">
       
-      <meta name="description" content="How a stroke&#39;s width changes along each contour of a path: tapered ends, swelling brush lines, pen pressure. Set it as . Its widths are multiples of , so one profile serves pens of any size. The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the discs centred on the path whose diameter is the width there. Instances are immutable.">
+      <meta name="description" content="How a stroke&#39;s width changes along the path: widths at places along each contour, as multiples of . Set it as  for tapered ends, swelling brush lines and lines drawn with a pressure-sensitive pen. Profiles are immutable and compare by value.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Drawing_WidthProfile" data-uid="Egami.Drawing.WidthProfile" class="text-break">
-Class WidthProfile  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L51"><i class="bi bi-code-slash"></i></a>
+Class WidthProfile  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L87"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,10 +97,9 @@ Class WidthProfile  <a class="header-action link-secondary" title="View source" 
   <dl><dt>Assembly</dt><dd>Egami.Drawing.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>How a stroke's width changes along each contour of a path: tapered ends, swelling brush lines, pen pressure. Set it as
-<a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths">Widths</a>. Its widths are multiples of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>, so one profile serves pens of any size.
-The stroke is what a round pen leaves when it grows and shrinks along the path: everything covered by the discs centred on the
-path whose diameter is the width there. Instances are immutable.</p>
+  <div class="markdown summary"><p>How a stroke's width changes along the path: widths at places along each contour, as multiples of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.
+Set it as <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Widths">Widths</a> for tapered ends, swelling brush lines and lines drawn with a pressure-sensitive pen.
+Profiles are immutable and compare by value.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -179,7 +178,7 @@ Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 
   <h3 id="Egami_Drawing_WidthProfile_Interpolation" data-uid="Egami.Drawing.WidthProfile.Interpolation">
   Interpolation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L120"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how the width goes from stop to stop. Defaults to <a class="xref" href="Egami.Drawing.WidthInterpolation.html#Egami_Drawing_WidthInterpolation_Smooth">Smooth</a>.</p>
@@ -213,15 +212,50 @@ Path outline = brush.ToPath(wave);   // The filled shape, to export or hit test.
 
 
 
+  <a id="Egami_Drawing_WidthProfile_Kind_" data-uid="Egami.Drawing.WidthProfile.Kind*"></a>
+
+  <h3 id="Egami_Drawing_WidthProfile_Kind" data-uid="Egami.Drawing.WidthProfile.Kind">
+  Kind
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L107"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how the stops' positions are read.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public WidthProfileKind Kind { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Drawing.WidthProfileKind.html">WidthProfileKind</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Drawing_WidthProfile_Stops_" data-uid="Egami.Drawing.WidthProfile.Stops*"></a>
 
   <h3 id="Egami_Drawing_WidthProfile_Stops" data-uid="Egami.Drawing.WidthProfile.Stops">
   Stops
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L71"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L116"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the stops, in order along the contour. Before the first stop the width is the first's, after the last it is the
-last's; two stops at one position make a step.</p>
+last's; two stops at one position make a step. A position is a fraction of the contour's length
+(<a class="xref" href="Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_Fractions">Fractions</a>), a distance in local units, negative from the contour's end
+(<a class="xref" href="Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_Distances">Distances</a> and <a class="xref" href="Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_Taper">Taper</a>), or a point's number
+(<a class="xref" href="Egami.Drawing.WidthProfileKind.html#Egami_Drawing_WidthProfileKind_PerPoint">PerPoint</a>).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -250,11 +284,77 @@ last's; two stops at one position make a step.</p>
 </h2>
 
 
+  <a id="Egami_Drawing_WidthProfile_AtDistances_" data-uid="Egami.Drawing.WidthProfile.AtDistances*"></a>
+
+  <h3 id="Egami_Drawing_WidthProfile_AtDistances_System_ReadOnlySpan_Egami_Drawing_WidthStop__" data-uid="Egami.Drawing.WidthProfile.AtDistances(System.ReadOnlySpan{Egami.Drawing.WidthStop})">
+  AtDistances(params ReadOnlySpan&lt;WidthStop&gt;)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L176"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a profile with widths at distances in local units along each contour: a positive position counts from its start,
+a negative one from its end (−0f is the end itself). Where a short contour would put a stop before the one before it, the
+width takes a step there.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static WidthProfile AtDistances(params ReadOnlySpan&lt;WidthStop&gt; stops)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stops</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="Egami.Drawing.WidthStop.html">WidthStop</a>&gt;</dt>
+    <dd><p>The stops: first those counted from the start, then those counted from the end, each group not decreasing.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a></dt>
+    <dd><p>The profile.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Drawing_WidthProfile_AtDistances_System_ReadOnlySpan_Egami_Drawing_WidthStop___examples">Examples</h4>
+  <pre><code class="lang-csharp">Path line = new PathBuilder().MoveTo(20, 40).QuadTo(150, 0, 280, 40).ToPath();
+
+// To a point over the first 40 units and the last 80, the full width between.
+canvas.StrokePath(line, new Stroke(10) { Widths = WidthProfile.Taper(40, 80) }, Rgba8.Black);
+
+// Widths at distances in local units: a negative one counts from the end, -0f is the end itself.
+WidthProfile ends = WidthProfile.AtDistances(new(0, 2), new(20, 1), new(-20, 1), new(-0f, 2));
+canvas.StrokePath(line.Transform(Matrix3x2.CreateTranslation(0, 40)), new Stroke(6) { Widths = ends }, Rgba8.Black);
+
+// One width for each point of the path, as a pen's pressure is recorded.
+Path trace = Path.Polygon([new(20, 140), new(90, 120), new(160, 150), new(280, 130)], close: false);
+Stroke pen = new(12) { Cap = LineCap.Round, Join = LineJoin.Round, Widths = WidthProfile.PerPoint(0.2f, 0.8f, 1, 0.3f) };
+canvas.StrokePath(trace, pen, Rgba8.Black);
+
+// Its own width on each side, left and right of the direction of travel: here a ring that swells to the left only.
+WidthProfile left = WidthProfile.Create(new WidthStop(0, 0, 0), new WidthStop(0.5f, 1, 0), new WidthStop(1, 0, 0));
+canvas.StrokeCircle(new Vector2(150, 100), 30, new Stroke(12) { Widths = left }, Rgba8.Black);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>There are no stops, or they are out of order.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Drawing_WidthProfile_Create_" data-uid="Egami.Drawing.WidthProfile.Create*"></a>
 
   <h3 id="Egami_Drawing_WidthProfile_Create_System_ReadOnlySpan_Egami_Drawing_WidthStop__" data-uid="Egami.Drawing.WidthProfile.Create(System.ReadOnlySpan{Egami.Drawing.WidthStop})">
   Create(params ReadOnlySpan&lt;WidthStop&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L94"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L148"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a profile with widths at positions along each contour, given as fractions of its length. On a closed contour give
@@ -300,7 +400,7 @@ positions 0 and 1 the same width; otherwise the width takes a step at the contou
 
   <h3 id="Egami_Drawing_WidthProfile_Equals_Egami_Drawing_WidthProfile_" data-uid="Egami.Drawing.WidthProfile.Equals(Egami.Drawing.WidthProfile)">
   Equals(WidthProfile?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L116"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L272"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Indicates whether the current object is equal to another object of the same type.</p>
@@ -339,7 +439,7 @@ positions 0 and 1 the same width; otherwise the width takes a step at the contou
 
   <h3 id="Egami_Drawing_WidthProfile_GetHashCode" data-uid="Egami.Drawing.WidthProfile.GetHashCode">
   GetHashCode()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L119"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L293"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Serves as the default hash function.</p>
@@ -368,11 +468,154 @@ positions 0 and 1 the same width; otherwise the width takes a step at the contou
 
 
 
+  <a id="Egami_Drawing_WidthProfile_PerPoint_" data-uid="Egami.Drawing.WidthProfile.PerPoint*"></a>
+
+  <h3 id="Egami_Drawing_WidthProfile_PerPoint_System_ReadOnlySpan_System_Single__" data-uid="Egami.Drawing.WidthProfile.PerPoint(System.ReadOnlySpan{System.Single})">
+  PerPoint(params ReadOnlySpan&lt;float&gt;)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L205"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a profile with one width for each point of the path that starts or ends a segment (each move's point and each
+line's and curve's end point, in order through all contours), as a pen's pressure is recorded. Between two points the
+width goes by the distance along the segment. A path with more points than widths keeps the last width; widths left over
+are not used.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static WidthProfile PerPoint(params ReadOnlySpan&lt;float&gt; widths)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>widths</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a>&gt;</dt>
+    <dd><p>The widths, as multiples of <a class="xref" href="Egami.Drawing.Stroke.html#Egami_Drawing_Stroke_Width">Width</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a></dt>
+    <dd><p>The profile.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Drawing_WidthProfile_PerPoint_System_ReadOnlySpan_System_Single___examples">Examples</h4>
+  <pre><code class="lang-csharp">Path line = new PathBuilder().MoveTo(20, 40).QuadTo(150, 0, 280, 40).ToPath();
+
+// To a point over the first 40 units and the last 80, the full width between.
+canvas.StrokePath(line, new Stroke(10) { Widths = WidthProfile.Taper(40, 80) }, Rgba8.Black);
+
+// Widths at distances in local units: a negative one counts from the end, -0f is the end itself.
+WidthProfile ends = WidthProfile.AtDistances(new(0, 2), new(20, 1), new(-20, 1), new(-0f, 2));
+canvas.StrokePath(line.Transform(Matrix3x2.CreateTranslation(0, 40)), new Stroke(6) { Widths = ends }, Rgba8.Black);
+
+// One width for each point of the path, as a pen's pressure is recorded.
+Path trace = Path.Polygon([new(20, 140), new(90, 120), new(160, 150), new(280, 130)], close: false);
+Stroke pen = new(12) { Cap = LineCap.Round, Join = LineJoin.Round, Widths = WidthProfile.PerPoint(0.2f, 0.8f, 1, 0.3f) };
+canvas.StrokePath(trace, pen, Rgba8.Black);
+
+// Its own width on each side, left and right of the direction of travel: here a ring that swells to the left only.
+WidthProfile left = WidthProfile.Create(new WidthStop(0, 0, 0), new WidthStop(0.5f, 1, 0), new WidthStop(1, 0, 0));
+canvas.StrokeCircle(new Vector2(150, 100), 30, new Stroke(12) { Widths = left }, Rgba8.Black);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>There are no widths.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A width is negative or not finite.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Drawing_WidthProfile_Taper_" data-uid="Egami.Drawing.WidthProfile.Taper*"></a>
+
+  <h3 id="Egami_Drawing_WidthProfile_Taper_System_Single_System_Single_Egami_Drawing_WidthInterpolation_" data-uid="Egami.Drawing.WidthProfile.Taper(System.Single,System.Single,Egami.Drawing.WidthInterpolation)">
+  Taper(float, float, WidthInterpolation)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L231"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns a profile that grows from a point to the full width over <code class="paramref">start</code> units from each contour's start
+and shrinks to a point over its last <code class="paramref">end</code> units. A contour shorter than both together shares its length
+between them in proportion.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static WidthProfile Taper(float start, float end, WidthInterpolation easing = WidthInterpolation.Smooth)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>start</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The length of the taper at the start, in local units; 0 for none.</p>
+</dd>
+    <dt><code>end</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.single">float</a></dt>
+    <dd><p>The length of the taper at the end, in local units; 0 for none.</p>
+</dd>
+    <dt><code>easing</code> <a class="xref" href="Egami.Drawing.WidthInterpolation.html">WidthInterpolation</a></dt>
+    <dd><p>How the width goes over each taper: <a class="xref" href="Egami.Drawing.WidthInterpolation.html#Egami_Drawing_WidthInterpolation_Smooth">Smooth</a> levels off into the
+full width, <a class="xref" href="Egami.Drawing.WidthInterpolation.html#Egami_Drawing_WidthInterpolation_Linear">Linear</a> is a straight wedge.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Drawing.WidthProfile.html">WidthProfile</a></dt>
+    <dd><p>The profile.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Drawing_WidthProfile_Taper_System_Single_System_Single_Egami_Drawing_WidthInterpolation__examples">Examples</h4>
+  <pre><code class="lang-csharp">Path line = new PathBuilder().MoveTo(20, 40).QuadTo(150, 0, 280, 40).ToPath();
+
+// To a point over the first 40 units and the last 80, the full width between.
+canvas.StrokePath(line, new Stroke(10) { Widths = WidthProfile.Taper(40, 80) }, Rgba8.Black);
+
+// Widths at distances in local units: a negative one counts from the end, -0f is the end itself.
+WidthProfile ends = WidthProfile.AtDistances(new(0, 2), new(20, 1), new(-20, 1), new(-0f, 2));
+canvas.StrokePath(line.Transform(Matrix3x2.CreateTranslation(0, 40)), new Stroke(6) { Widths = ends }, Rgba8.Black);
+
+// One width for each point of the path, as a pen's pressure is recorded.
+Path trace = Path.Polygon([new(20, 140), new(90, 120), new(160, 150), new(280, 130)], close: false);
+Stroke pen = new(12) { Cap = LineCap.Round, Join = LineJoin.Round, Widths = WidthProfile.PerPoint(0.2f, 0.8f, 1, 0.3f) };
+canvas.StrokePath(trace, pen, Rgba8.Black);
+
+// Its own width on each side, left and right of the direction of travel: here a ring that swells to the left only.
+WidthProfile left = WidthProfile.Create(new WidthStop(0, 0, 0), new WidthStop(0.5f, 1, 0), new WidthStop(1, 0, 0));
+canvas.StrokeCircle(new Vector2(150, 100), 30, new Stroke(12) { Widths = left }, Rgba8.Black);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A length is negative or not finite, or <code class="paramref">easing</code> is not defined.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L51" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/WidthProfile.cs/#L87" class="edit-link">Edit this page</a>
         </div>
 
 
