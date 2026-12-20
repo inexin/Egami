@@ -1795,7 +1795,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.ContentCredentials.C2paManifestStore",
-      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paManifestStore.yml\" sourcestartlinenumber=\"1\">A C2PA manifest store (Content Credentials, C2PA specification 2.5): the manifests a file carries about how it was made and\nchanged. Reading does not check signatures, hashes or trust: the store says what the file claims, not that it is true.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paManifestStore.yml\" sourcestartlinenumber=\"1\">A C2PA manifest store (Content Credentials, C2PA specification 2.5): the manifests a file carries about how it was made and\nchanged. Reading does not check signatures, hashes or trust: the store says what the file claims, not that it is true.\n<xref href=\"Egami.ContentCredentials.C2paManifestStore.VerifySignatures(Egami.ContentCredentials.ContentCredentialsOptions)\" data-throw-if-not-resolved=\"false\"></xref> checks who signed it.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -1855,6 +1855,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paSignatureVerification.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paSignatureVerification.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paSignatureVerification",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSignatureVerification.yml\" sourcestartlinenumber=\"1\">The result of checking one manifest's claim signature, signing credential, time stamp and revocation. It says nothing of\nthe manifest's assertions or of the file's content: those hashes are not checked.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.ContentCredentials.C2paSoftBindingAssertion.yml",
       "output": {
         ".html": {
@@ -1894,6 +1908,20 @@
       "IsMRef": true,
       "Title": "Egami.ContentCredentials.C2paStatus",
       "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paStatus.yml\" sourcestartlinenumber=\"1\">A validation status of the C2PA specification, such as <code>claim.missing</code>, about one part of a manifest store.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paStatusKind.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paStatusKind.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paStatusKind",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paStatusKind.yml\" sourcestartlinenumber=\"1\">Which of the specification's three lists a status code belongs to (C2PA 14.2 and appendix D).</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -1950,6 +1978,34 @@
       "IsMRef": true,
       "Title": "Egami.ContentCredentials.C2paTrainingMiningEntry",
       "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paTrainingMiningEntry.yml\" sourcestartlinenumber=\"1\">One entry of a training and data mining assertion.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paTrustAnchor.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paTrustAnchor.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paTrustAnchor",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paTrustAnchor.yml\" sourcestartlinenumber=\"1\">A trust anchor for Content Credentials: a root or intermediate certificate, and when it is trusted (C2PA 13.4).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.ContentCredentialsOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.ContentCredentialsOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.ContentCredentialsOptions",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.ContentCredentialsOptions.yml\" sourcestartlinenumber=\"1\">What claim signatures are checked against. Nothing is trusted and the network is not used until an application says so:\nno trust list comes with Egami, and the operating system's certificate stores are never read.</p>\n"
     },
     {
       "type": "ManagedReference",
