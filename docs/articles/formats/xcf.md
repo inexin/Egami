@@ -26,8 +26,8 @@ the image's header and decodes no pixels; a compressed file is decompressed whol
 `LayeredImage.ReadLayers` reads every layer and group with its pixels, mask, place and settings; see
 [OpenRaster](openraster.md#layers) for the `LayeredDocument` they share. A layer's pixels are of the image's own kind (`Rgb8`,
 `Gray16`, `RgbF32` and so on; indexed layers as `Rgb8` or `Rgba8`). `BlendModeName` is GIMP's name, such as `grain-merge`,
-and `BlendMode` is Egami's mode of the same formula, or `null`. `Filters` holds GIMP 3's non-destructive filters: the GEGL
-operation and its settings.
+and `BlendMode` is Egami's mode of the same formula, or `null`. `Filters` holds GIMP 3's non-destructive filters in the order
+GIMP applies them: the GEGL operation and its settings.
 
 ## Flattening
 
@@ -40,11 +40,30 @@ The files are written from the published formulas, so a flattening can differ fr
 documents do not fix a formula. Color conversions assume sRGB primaries and the sRGB curve: a different ICC profile is kept and
 not applied.
 
+## Filters
+
+A flattening applies these filters of layers and groups, with their opacity and the selection they were added with, in the
+space GIMP works in for each:
+
+| Filter | Operation | Works on |
+| --- | --- | --- |
+| Gaussian blur | `gegl:gaussian-blur` | linear light |
+| Drop shadow | `gegl:dropshadow` (grown as a circle) | linear light |
+| Levels | `gimp:levels` | linear light or sRGB values, as its setting says |
+| Curves | `gimp:curves` | linear light or sRGB values, as its setting says |
+| Hue-saturation | `gimp:hue-saturation` | sRGB values |
+| Brightness-contrast | `gimp:brightness-contrast` | linear light |
+| Invert | `gegl:invert-linear`, `gegl:invert-gamma` | the space the name says |
+| Desaturate | `gimp:desaturate` | as its mode says |
+
+Color filters match GIMP 3.2's export within 1 in 255. A blur or a drop shadow differs more at edges, by 45 dB PSNR or
+better in the test files. Any other filter, and a filter given a blend mode, is left out and named in a warning.
+
 ## What is left out
 
 Loads are lenient unless `RecoveryMode.Strict` is set, and say what they left out in the Warnings:
 
-- Filters are read and kept, not applied.
+- Filters other than those [above](#filters) are not applied.
 - Vector and link layers are not drawn.
 - A floating selection is not drawn: anchor it in GIMP to keep it.
 - Channels other than layer masks, paths, guides and selections are not read.

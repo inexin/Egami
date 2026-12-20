@@ -263,6 +263,11 @@ forum and mailing list posts that describe the tile layout and quote `maindoc.xm
 in none of them were confirmed against files made by Krita 5.3.5 as a black box: its own files and exports, and hand-made
 files it opened and exported. Those files are not committed, and Krita code is never read.
 
+For the filters of XCF and Krita files (layered files, stage E), no document gives the apps' formulas. They were worked out
+from what GIMP 3.2.8 and Krita 5.3.5 did as black boxes: their saved files, and their exports of test ramps and pictures made
+with their own scripting. Neither app's installed files or source were read, nor GEGL's, and those files are not committed.
+The Gaussian blur, HSL and HSV conversions and the CIE L*a*b* conversion are the published formulas.
+
 For Paint.NET's `.pdn` (layered files, stage D), Microsoft's [MS-NRBF] ".NET Remoting: Binary Format Data Structure"
 (Microsoft Open Specifications) is the reference for the serialized data. pypdn (MIT, https://github.com/addisonElliott/pypdn)
 is the reference for the layout of the file and of the layers' pixels, and its test files and pictures are in

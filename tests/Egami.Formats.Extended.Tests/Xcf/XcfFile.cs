@@ -49,7 +49,16 @@ internal sealed class XcfEntry
 }
 
 /// <summary>A non-destructive filter to write.</summary>
-internal sealed record XcfEffect(string Name, string Operation, bool Visible = true, params (string Key, uint Type, byte[] Value)[] Arguments);
+internal sealed record XcfEffect(string Name, string Operation, bool Visible = true, params (string Key, uint Type, byte[] Value)[] Arguments)
+{
+    public float Opacity { get; init; } = 0.5f;
+
+    /// <summary>The mode the filter blends by; GIMP's "replace" is 62.</summary>
+    public uint? Mode { get; init; }
+
+    /// <summary>The filter's selection over the image, a value a pixel as the file stores it.</summary>
+    public (int Width, int Height, byte[] Values)? Selection { get; init; }
+}
 
 /// <summary>
 /// Writes XCF files for tests, straight from the XCF specification (header, property lists, layers, channels, hierarchies,
@@ -289,14 +298,25 @@ internal sealed class XcfFile(int width, int height)
         }
 
         Property(file, 8, Be(effect.Visible ? 1u : 0u));
-        Property(file, 33, Be(0.5f));
+        Property(file, 33, Be(effect.Opacity));
+        if (effect.Mode is uint mode)
+        {
+            Property(file, 7, Be(mode));
+        }
+
         foreach ((string key, uint type, byte[] value) in effect.Arguments)
         {
             Property(file, 45, [.. Text(key), .. Be(type), .. value]);
         }
 
         Property(file, 0, []);
+        long selection = file.Position;
         Pointer(file, 0);
+        if (effect.Selection is (int width, int height, byte[] values))
+        {
+            Patch(file, selection, Mask(file, new XcfEntry { Width = width, Height = height, Mask = values }));
+        }
+
         return start;
     }
 

@@ -308,6 +308,7 @@ internal sealed class XcfDocument
     private void Tree(List<long> offsets, bool lenient)
     {
         Dictionary<string, XcfLayer> groups = [];
+        int top = 0; // The layers read so far that are in no group.
         foreach (long offset in offsets)
         {
             XcfLayer layer;
@@ -347,13 +348,13 @@ internal sealed class XcfDocument
             }
 
             siblings.Add(layer);
+            int place = layer.Path is null or { Length: <= 1 } ? top++ : 0;
             if (layer.IsGroup)
             {
-                Depth = Math.Max(Depth, layer.Path?.Length ?? 1);
-                if (layer.Path is not null)
-                {
-                    groups[string.Join('/', layer.Path)] = layer;
-                }
+                // GIMP gives a group that is in no group no path: its path is its place among those.
+                int[] own = layer.Path ?? [place];
+                Depth = Math.Max(Depth, own.Length);
+                groups[string.Join('/', own)] = layer;
             }
         }
     }
@@ -463,7 +464,8 @@ internal sealed class XcfDocument
         {
             foreach (long effect in Pointers(ref at, _context.Limits.CheckFrameCount))
             {
-                layer.Filters.Add(Filter(effect));
+                // The file has the filter applied last first.
+                layer.Filters.Insert(0, Filter(effect));
             }
         }
 
@@ -477,7 +479,7 @@ internal sealed class XcfDocument
         string operation = String(ref at);
         string version = Version >= 22 ? String(ref at) : "";
         float opacity = 1;
-        bool visible = true;
+        bool visible = true, blended = false;
         Dictionary<string, object> settings = new(StringComparer.Ordinal);
         while (true)
         {
@@ -490,6 +492,10 @@ internal sealed class XcfDocument
 
             switch (property)
             {
+                case 7:
+                    // 62 is GIMP's "replace", what a filter does unless it is given another mode.
+                    blended = BinaryPrimitives.ReadUInt32BigEndian(_source.Bytes(at, 4)) != 62;
+                    break;
                 case 8:
                     visible = Flag(at);
                     break;
@@ -520,7 +526,9 @@ internal sealed class XcfDocument
             at += length;
         }
 
-        return new LayeredFilter(operation, name) { OperationVersion = version, IsVisible = visible, Opacity = opacity, Settings = settings };
+        // After its properties a filter has its selection, a channel.
+        long region = Pointer(ref at);
+        return new LayeredFilter(operation, name) { OperationVersion = version, IsVisible = visible, Opacity = opacity, Settings = settings, IsBlended = blended, RegionAt = region };
     }
 
     private List<(string Name, int Start, int Size)> Parasites(long at, int length)

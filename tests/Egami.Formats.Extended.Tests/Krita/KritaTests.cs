@@ -246,8 +246,70 @@ public class KritaTests
         Assert.Contains(flat.Metadata.Warnings, w => w.Id == "Layers.BlendModeUnknown" && w.Message.Contains("bumpmap", StringComparison.Ordinal));
     }
 
+    public static TheoryData<string, string, int, int, int> FilterResults() => new()
+    {
+        { "invert", "", 55, 155, 205 },
+        { "desaturate", "type=3", 117, 117, 117 },
+        { "desaturate", "type=5", 200, 200, 200 },
+        { "levels", "mode=channels|channel_0=0;0.5;1;0;1|channel_2=0;1;1;1;0", 255, 100, 205 },
+        { "perchannel", "curve0=0,1;1,0;|curve1=0,0;1,1;", 55, 155, 205 },
+        { "hsvadjustment", "type=0|h=180", 50, 150, 200 },
+        { "hsvadjustment", "type=1|s=-100", 125, 125, 125 },
+    };
+
+    [Theory]
+    [MemberData(nameof(FilterResults))]
+    public void AFilterMaskChangesItsLayer(string filter, string settings, int red, int green, int blue)
+    {
+        byte[] file = Filtered(filter, settings, asLayer: false);
+
+        using Raster<Rgba8> flat = Load(file);
+        using LayeredDocument document = Layers(file);
+        using Raster again = document.Flatten();
+
+        Assert.Equal(new Rgba8((byte)red, (byte)green, (byte)blue, 255), Pixel(flat, 0, 0));
+        Assert.Equal(Pixel(flat, 0, 0), Pixel(Assert.IsType<Raster<Rgba8>>(again), 0, 0));
+        Assert.DoesNotContain(flat.Metadata.Warnings, w => w.Id == "Krita.FiltersNotApplied");
+    }
+
     [Fact]
-    public void FiltersAreKeptWithTheirSettingsAndNotApplied()
+    public void AFilterLayerChangesWhatIsUnderItWhereItsSelectionIs()
+    {
+        byte[] selection = KraFile.Tiles(1, [(0, 0, [.. Enumerable.Range(0, 64 * 64).Select(i => i % 64 < 4 ? (byte)255 : (byte)0)])]);
+        byte[] file = Filtered("invert", "", asLayer: true, (KraFile.Path("adjust.pixelselection"), selection), (KraFile.Path("adjust.pixelselection.defaultpixel"), [0]));
+
+        using Raster<Rgba8> flat = Load(file);
+        using LayeredDocument document = Layers(file);
+        using Raster again = document.Flatten();
+
+        Assert.Equal((new Rgba8(55, 155, 205, 255), new Rgba8(200, 100, 50, 255)), (Pixel(flat, 0, 0), Pixel(flat, 5, 0)));
+        Assert.Equal((Pixel(flat, 0, 0), Pixel(flat, 5, 0)), (Pixel(Assert.IsType<Raster<Rgba8>>(again), 0, 0), Pixel((Raster<Rgba8>)again, 5, 0)));
+    }
+
+    [Fact]
+    public void ABlurAndLightnessLevelsAreApplied()
+    {
+        using Raster<Rgba8> blurred = Load(Filtered("gaussian blur", "horizRadius=3|vertRadius=3", asLayer: false));
+        using Raster<Rgba8> darker = Load(Filtered("levels", "mode=lightness|lightness=0;1;1;0;0", asLayer: false));
+
+        // A blur of one color is that color. Lightness brought to nothing keeps the color's a* and b*, which leaves a dark red.
+        Assert.Equal(new Rgba8(200, 100, 50, 255), Pixel(blurred, 4, 4));
+        Assert.Equal(new Rgba8(58, 0, 0, 255), Pixel(darker, 0, 0));
+    }
+
+    private static byte[] Filtered(string filter, string settings, bool asLayer, params (string, byte[])[] more)
+    {
+        string parameters = string.Concat(settings.Split('|', StringSplitOptions.RemoveEmptyEntries).Select(s => s.Split('=', 2)).Select(s => $"""<param name="{s[0]}">{s[1]}</param>"""));
+        byte[] config = Encoding.UTF8.GetBytes($"""<!DOCTYPE params><params version="1">{parameters}</params>""");
+        string attributes = $"filtername=\"{filter}\"";
+        string layers = asLayer
+            ? KraFile.Layer("adjust", "adjustmentlayer", attributes + " compositeop=\"copy\"") + KraFile.Layer("paint")
+            : KraFile.Layer("paint", content: KraFile.Masks(KraFile.Mask("adjust", "filtermask", attributes)));
+        return KraFile.Create(8, 8, layers, [.. Fill("paint", KraFile.Bytes(50, 100, 200, 255)), (KraFile.Path("adjust.filterconfig"), config), .. more]);
+    }
+
+    [Fact]
+    public void FiltersEgamiDoesNotApplyAreKeptWithTheirSettingsAndNamed()
     {
         byte[] config = Encoding.UTF8.GetBytes("""<!DOCTYPE params><params version="1"><param name="brightness"><![CDATA[12]]></param><param name="mode">soft</param></params>""");
         byte[] file = KraFile.Create(

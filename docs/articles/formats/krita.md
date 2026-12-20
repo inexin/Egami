@@ -23,7 +23,28 @@ API): paint layers and groups with their names, opacity, visibility, place, blen
 (`IsClipped`) and transparency masks. An animated layer gives its first frame. The image's ICC profile is kept in
 `Metadata` and not applied.
 
-Filter layers and filter masks are kept in `LayeredLayer.Filters`, each a `LayeredFilter` with its settings, and not applied: a warning names each.
+Filter layers and filter masks are kept in `LayeredLayer.Filters`, each a `LayeredFilter` with its settings.
+
+## Filters
+
+A flattening of the layers applies these filter masks and filter layers, on the stored values of the layer's color space,
+with their selections:
+
+| Filter | `filtername` | Settings applied |
+| --- | --- | --- |
+| Gaussian blur | `gaussian blur` | both radii |
+| Levels | `levels` | lightness, or each channel |
+| Curves | `perchannel` | red, green, blue, alpha and all colors |
+| Hue-saturation | `hsvadjustment` | HSV and HSL, and colorize |
+| Invert | `invert` | |
+| Desaturate | `desaturate` | all six types |
+
+Krita 5.3 has no brightness-contrast filter, and its drop shadow is a layer style, which is not applied. Levels, curves and
+hue-saturation of gray images are not applied. A filter layer must use the `copy` or `normal` mode.
+
+The results match Krita 5.3's export within 2 in 255, except levels on lightness in 8-bit images, where Krita's conversion
+differs: by up to 32 in 255 on saturated colors with moderate settings, and far more where a setting is extreme. Any other
+filter is left out and named in a warning. A load that has the stored picture does not flatten, and needs none of this.
 
 ## Blend modes
 
@@ -41,7 +62,7 @@ Blending is on the stored values. Krita's "Color" family weighs the channels sli
 Loads are lenient unless `RecoveryMode.Strict` is set, and say what they left out in the Warnings:
 
 - Fill, vector, clone and file layers and transform masks are not drawn.
-- Filter layers and filter masks are not applied.
+- Filters other than those [above](#filters) are not applied.
 - Layers in CMYK, Lab, XYZ or YCbCr have no pixels.
 - A layer or mask whose data is missing or damaged is not drawn.
 

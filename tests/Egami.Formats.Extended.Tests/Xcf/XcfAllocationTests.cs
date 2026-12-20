@@ -34,6 +34,35 @@ public class XcfAllocationTests
         }
     }
 
+    [Fact]
+    public void AFlatteningWithFiltersAllocatesInProportionToTheFilteredPixels()
+    {
+        AllocationMeter.SkipUnlessOnDemand();
+        EgamiContext context = EgamiContext.Default.WithExtendedFormats();
+        byte[] small = Filtered(10), large = Filtered(1000);
+        long few = AllocationMeter.Fewest(() => Raster.Load(new MemoryStream(small), context).Dispose());
+        long many = AllocationMeter.Fewest(() => Raster.Load(new MemoryStream(large), context).Dispose());
+        double each = (many - few) / (300 * 990.0);
+
+        TestContext.Current.TestOutputHelper!.WriteLine($"{few:N0} bytes for 10 rows, {many:N0} for 1,000: {each:N1} a pixel.");
+
+        // Two filtered layers, each 16 bytes a pixel to work in and 16 for the result.
+        Assert.True(each < 80, $"A pixel of a filtered flattening allocated {each:N1} bytes.");
+    }
+
+    private static byte[] Filtered(int height)
+    {
+        XcfFile file = new(300, height) { Version = 22 };
+        foreach (string operation in (string[])["gegl:gaussian-blur", "gegl:invert-gamma"])
+        {
+            XcfEntry layer = new() { Name = operation, Width = 300, Height = height, Pixels = [.. Enumerable.Repeat((byte)200, 300 * height * 4)] };
+            layer.Effects.Add(new XcfEffect(operation, operation));
+            file.Layers.Add(layer);
+        }
+
+        return file.Build();
+    }
+
     private static byte[] Layered(int height)
     {
         XcfFile file = new(300, height);

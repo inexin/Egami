@@ -1,8 +1,12 @@
+using Egami.Formats.Extended.Layers.Filters;
+
 namespace Egami.Formats.Extended.Layers;
 
 /// <summary>
 /// A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps
-/// them; flattening does not apply them and warns.
+/// them, and flattening applies these: Gaussian blur, levels, curves,
+/// hue-saturation, brightness-contrast, invert, desaturate and drop shadow (Krita has no brightness-contrast or drop shadow
+/// filter). It warns about any other, and leaves it out.
 /// </summary>
 /// <param name="Operation">The app's name of the filter, such as <c>gegl:gaussian-blur</c>.</param>
 /// <param name="Name">The name the filter is shown under.</param>
@@ -25,4 +29,13 @@ public sealed record LayeredFilter(string Operation, string Name)
     /// <see cref="float"/> or <see cref="string"/>, or the file's bytes (a <c>byte[]</c>) for a color or another object.
     /// </summary>
     public IReadOnlyDictionary<string, object> Settings { get; init; } = new Dictionary<string, object>();
+
+    /// <summary>Gets where the filter applies (the app's selection when it was added), or <see langword="null"/> for everywhere.</summary>
+    internal FilterRegion? Region { get; init; }
+
+    /// <summary>Gets whether the filter blends its result over the pixels by a mode, which Egami does not apply.</summary>
+    internal bool IsBlended { get; init; }
+
+    /// <summary>Gets where an XCF file has the filter's selection, or 0.</summary>
+    internal long RegionAt { get; init; }
 }
