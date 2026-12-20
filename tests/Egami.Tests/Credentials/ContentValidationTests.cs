@@ -416,6 +416,32 @@ public sealed class ContentValidationTests
         Assert.True(large < small + 1_000, $"{large:N0} bytes for the large file, {small:N0} for the small one.");
     }
 
+    [Theory]
+    [InlineData(new byte[] { 0x7B, 0x22, 0xD4, 0x22, 0x3A, 0x31, 0x7D })]
+    [InlineData(new byte[] { 0x7B, 0x22, 0x61, 0x22, 0x3A, 0x22, 0x5C, 0x75, 0x64, 0x38, 0x30, 0x30, 0x22, 0x7D })]
+    public void JsonThatIsNoTextIsInvalid(byte[] json)
+    {
+        byte[] box = C2paBuilder.Super("json", "c2pa.metadata", C2paBuilder.Box("json", json));
+        C2paVerification result = Verify(Png([("c2pa.metadata", box)]));
+        Assert.Contains(result.Store.ActiveManifest!.Status, s => s.Code == "assertion.json.invalid");
+        Assert.NotEmpty(result.ToJson());
+    }
+
+    [Fact]
+    public void ACertificateNameThatCannotBeReadIsLeftEmpty()
+    {
+        byte[] file = Png();
+        for (int at = 0, found; (found = file.AsSpan(at).IndexOf("Egami Tests"u8)) >= 0; at += found + 1)
+        {
+            file[at + found] = 0xD4;
+        }
+
+        C2paVerification result = Verify(file);
+        using JsonDocument json = JsonDocument.Parse(result.ToJson());
+        Assert.NotEmpty(Failures(result));
+        Assert.Equal(JsonValueKind.Object, json.RootElement.ValueKind);
+    }
+
     private static Dictionary<string, object> With(Dictionary<string, object> map, string key, object value)
     {
         map[key] = value;

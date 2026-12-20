@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Globalization;
+using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -219,21 +220,28 @@ internal static class CrJson
     {
         writer.WriteStartObject(name);
         HashSet<string> written = new(StringComparer.Ordinal);
-        foreach (X500RelativeDistinguishedName part in new X500DistinguishedName(data.ToArray()).EnumerateRelativeDistinguishedNames(false))
+        // .NET reads names only here, and refuses some that a certificate can hold; such a name is left empty.
+        try
         {
-            if (part.HasMultipleElements)
+            foreach (X500RelativeDistinguishedName part in new X500DistinguishedName(data.ToArray()).EnumerateRelativeDistinguishedNames(false))
             {
-                continue;
-            }
-
-            string? oid = part.GetSingleElementType().Value;
-            foreach ((string Oid, string Name) attribute in Attributes)
-            {
-                if (attribute.Oid == oid && written.Add(attribute.Name) && part.GetSingleElementValue() is string value)
+                if (part.HasMultipleElements)
                 {
-                    writer.WriteString(attribute.Name, value);
+                    continue;
+                }
+
+                string? oid = part.GetSingleElementType().Value;
+                foreach ((string Oid, string Name) attribute in Attributes)
+                {
+                    if (attribute.Oid == oid && written.Add(attribute.Name) && part.GetSingleElementValue() is string value)
+                    {
+                        writer.WriteString(attribute.Name, value);
+                    }
                 }
             }
+        }
+        catch (CryptographicException)
+        {
         }
 
         writer.WriteEndObject();

@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Runtime.InteropServices;
 using System.Text.Json;
+using System.Text.Unicode;
 
 namespace Egami.ContentCredentials;
 
@@ -470,17 +471,37 @@ internal sealed class ContentCredentialsParser
         {
             Utf8JsonReader reader = new(text, new JsonReaderOptions { MaxDepth = Cbor.MaxDepth });
             value = JsonElement.ParseValue(ref reader);
-            if (!reader.Read())
+            if (!reader.Read() && IsText(text))
             {
                 return true;
             }
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
         }
 
         value = default;
         return false;
+    }
+
+    // The reader takes bytes that are no UTF-8 and escapes of half a surrogate pair; reading such a string as text throws.
+    private static bool IsText(ReadOnlySpan<byte> json)
+    {
+        if (!Utf8.IsValid(json))
+        {
+            return false;
+        }
+
+        Utf8JsonReader reader = new(json, new JsonReaderOptions { MaxDepth = Cbor.MaxDepth });
+        while (reader.Read())
+        {
+            if (reader.ValueIsEscaped)
+            {
+                reader.GetString();
+            }
+        }
+
+        return true;
     }
 
     // The embedded file description box: toggles, the media type, and the file name when bit 0 is set.
