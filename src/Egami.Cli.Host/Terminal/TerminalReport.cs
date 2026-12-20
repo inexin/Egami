@@ -9,14 +9,15 @@ namespace Egami.Cli.Hosting;
 /// <param name="CellHeight">A character cell's height in pixels.</param>
 /// <param name="Columns">The window's width in cells.</param>
 /// <param name="Rows">The window's height in cells.</param>
-internal sealed record TerminalReport(bool Sixel, int? CellWidth, int? CellHeight, int? Columns, int? Rows)
+/// <param name="Background">The window's background color as <c>0xRRGGBB</c>.</param>
+internal sealed record TerminalReport(bool Sixel, int? CellWidth, int? CellHeight, int? Columns, int? Rows, int? Background)
 {
     /// <summary>A terminal that says nothing.</summary>
-    public static TerminalReport Silent { get; } = new(false, null, null, null, null);
+    public static TerminalReport Silent { get; } = new(false, null, null, null, null, null);
 
-    // The cell's size (16 t), the window's size in pixels (14 t) and in cells (18 t), and last the primary device attributes,
-    // which every terminal answers: its reply ends the wait.
-    private const string Questions = "\x1b[16t\x1b[14t\x1b[18t\x1b[c";
+    // The cell's size (16 t), the window's size in pixels (14 t) and in cells (18 t), the background color (OSC 11), and last
+    // the primary device attributes, which every terminal answers: its reply ends the wait.
+    private const string Questions = "\x1b[16t\x1b[14t\x1b[18t\x1b]11;?\x1b\\\x1b[c";
 
     /// <summary>Asks the terminal and waits for its replies, at most <paramref name="timeout"/>.</summary>
     public static TerminalReport Query(ITerminal terminal, TimeSpan timeout)
@@ -48,7 +49,35 @@ internal sealed record TerminalReport(bool Sixel, int? CellWidth, int? CellHeigh
     }
 
     /// <summary>
-    /// Reads the replies <c>CSI ... t</c> and <c>CSI ? ... c</c>. The escape before each is not looked for: .NET's key reader on
+    /// Puts red, green, blue and alpha pixels over a background color of <c>0xRRGGBB</c>: a see-through pixel comes out
+    /// opaque. A fully transparent one, and one so faint that it comes out as the background, is left transparent, for the
+    /// terminal's own background to show: Sixel rounds colors to percents, so a drawn one would show as a faint box.
+    /// </summary>
+    public static void Blend(Span<byte> rgba, int background)
+    {
+        for (int at = 0; at + 3 < rgba.Length; at += 4)
+        {
+            int alpha = rgba[at + 3];
+            if (alpha is 0 or 255)
+            {
+                continue;
+            }
+
+            bool visible = false;
+            for (int i = 0; i < 3; i++)
+            {
+                int under = (background >> (16 - (i * 8))) & 255;
+                int over = ((rgba[at + i] * alpha) + (under * (255 - alpha)) + 127) / 255;
+                visible |= Math.Abs(over - under) > 2;
+                rgba[at + i] = (byte)over;
+            }
+
+            rgba[at + 3] = visible ? (byte)255 : (byte)0;
+        }
+    }
+
+    /// <summary>
+    /// Reads the replies <c>CSI ... t</c>, <c>OSC 11 ; rgb:...</c> and <c>CSI ? ... c</c>. The escape before each is not looked for: .NET's key reader on
     /// Unix may take it as a modifier.
     /// </summary>
     internal static TerminalReport Parse(string replies, (int Columns, int Rows)? size, out bool complete)
@@ -105,6 +134,39 @@ internal sealed record TerminalReport(bool Sixel, int? CellWidth, int? CellHeigh
 
         // A size no font has is a terminal's mistake.
         bool sane = cell is { Width: >= 2 and <= 200, Height: >= 2 and <= 400 };
-        return new TerminalReport(sixel, sane ? cell!.Value.Width : null, sane ? cell!.Value.Height : null, columns, rows);
+        return new TerminalReport(sixel, sane ? cell!.Value.Width : null, sane ? cell!.Value.Height : null, columns, rows, Color(replies));
+    }
+
+    // "]11;rgb:RRRR/GGGG/BBBB", each part of one to four hexadecimal digits.
+    private static int? Color(string replies)
+    {
+        const string Lead = "]11;rgb:";
+        int start = replies.IndexOf(Lead, StringComparison.Ordinal);
+        if (start < 0)
+        {
+            return null;
+        }
+
+        start += Lead.Length;
+        int end = start;
+        while (end < replies.Length && (char.IsAsciiHexDigit(replies[end]) || replies[end] == '/'))
+        {
+            end++;
+        }
+
+        string[] parts = replies[start..end].Split('/');
+        if (parts.Length != 3 || parts.Any(p => p.Length is < 1 or > 4))
+        {
+            return null;
+        }
+
+        int color = 0;
+        foreach (string part in parts)
+        {
+            int most = (1 << (part.Length * 4)) - 1;
+            color = (color << 8) | (((Convert.ToInt32(part, 16) * 255) + (most / 2)) / most);
+        }
+
+        return color;
     }
 }

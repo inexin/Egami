@@ -88,7 +88,7 @@ internal sealed partial class PsdFlattener
     /// The adjusted color is the source of a blend with the layer's mode over the color under it, taken as opaque, through the
     /// layer's masks, opacity and fill opacity; alpha does not change.
     /// </remarks>
-    private void Adjust(PsdLayer info, PsdLayerRecord record, PsdMask? mask, Pending? basis, Frame frame)
+    private void Adjust(PsdLayer info, PsdLayerRecord record, PsdMask? mask, PsdPending? basis, PsdFrame frame)
     {
         if (!_options.ApplyAdjustments)
         {

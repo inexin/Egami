@@ -4,7 +4,7 @@ namespace Egami.Css;
 /// The box, background, list, table, float, overflow, fragmentation, page and generated-content properties
 /// <see cref="CssPropertyRegistry.CreateDefault"/> registers, with each value's grammar and the shorthands' expansions.
 /// </summary>
-internal static class CssBoxProperties
+internal static partial class CssBoxProperties
 {
     private static readonly string[] s_sides = ["top", "right", "bottom", "left"];
     private static readonly string[] s_corners = ["top-left", "top-right", "bottom-right", "bottom-left"];
@@ -21,6 +21,7 @@ internal static class CssBoxProperties
     public static void AddTo(CssPropertyRegistry registry)
     {
         AddBox(registry);
+        AddCorners(registry);
         AddBackgrounds(registry);
         AddLists(registry);
         AddTables(registry);

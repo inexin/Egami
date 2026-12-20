@@ -288,6 +288,29 @@ public class Css
     }
 
     [Fact]
+    public void Corners()
+    {
+        Element element = new Element("div").Set("id", "card");
+
+        #region corners
+        // CSS Borders 4: "corner" sets shape and radius together; "corner-shape" only the shapes.
+        CssCascade cascade = new([(CssStyleSheet.Parse("""
+            #card { corner: squircle 24px; corner-bottom-shape: scoop bevel }
+            """), CssOrigin.Author)]);
+        CssComputedStyle card = cascade.Compute(cascade.Cascade(element), null);
+
+        // The superellipse parameter K: 1 is round, 2 squircle, 0 bevel, -1 scoop.
+        card.TryGetCornerShape("corner-top-left-shape", out double topLeft);           // 2
+        card.TryGetCornerShape("corner-bottom-left-shape", out double bottomLeft);     // -1
+        card.TryResolveLength("border-top-left-radius", new CssLengthContext(), out double radius);   // 24
+        #endregion
+
+        Assert.Equal(2, topLeft);
+        Assert.Equal(-1, bottomLeft);
+        Assert.Equal(24, radius);
+    }
+
+    [Fact]
     public void Media()
     {
         #region media

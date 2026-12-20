@@ -7,7 +7,8 @@ changes that break code come only in a new major version.
 
 - Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
   else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
-  `--frame` and `--play` for animations. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
+  `--frame`, `--play` for animations and `--font-cell` for the shape in terminals that stretch Sixel. Soft transparency is
+  blended onto the terminal's background color. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
 - Egami.Formats.Extended: loading a camera raw uses less memory (a mosaic load of a 60 megapixel file peaks at about
   1 to 1.8 times the mosaic instead of 3.3 to 4.4 times).
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
@@ -20,6 +21,15 @@ changes that break code come only in a new major version.
   `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
   sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
 - Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
+
+## Egami.Formats.Extended 1.8.0 (unreleased)
+
+### Layered files
+
+- Reads OpenRaster (`.ora`): `OpenRasterFormat` and `WithOpenRaster()`, part of `WithExtendedFormats()`. Load gives the
+  picture the app stored (`mergedimage.png`), else the flattened layers.
+- `LayeredImage.ReadLayers` reads the layers of OpenRaster, PSD and PSB files as a `LayeredDocument`: each layer's pixels,
+  place, mask, group and settings, `Flatten` with changed settings, and the stored picture as `Merged`.
 
 ## Egami.Drawing 1.8.0 (unreleased)
 
@@ -37,6 +47,15 @@ changes that break code come only in a new major version.
   `TraceOptions.StrokeWidth` sets one width.
 - New types `WidthProfile`, `WidthStop`, `WidthInterpolation` and `WidthProfileKind`. Strokes without a profile draw as
   before.
+
+## Egami.Css 1.8.0 (unreleased)
+
+### Corner shapes
+
+- The default registry has CSS Borders 4 `corner-shape`: the four `corner-*-shape` longhands, the shorthands
+  `corner-shape`, `corner-top-shape` and the other sides, and `corner`, `corner-top` and `corner-top-left` (and the other
+  sides and corners), which set shapes and `border-radius` together.
+- `CssComputedStyle.TryGetCornerShape` gives a shape's superellipse parameter. The flow-relative forms are not supported.
 
 ## Egami and Egami.Svg 1.8.0 (unreleased)
 

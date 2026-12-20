@@ -194,6 +194,23 @@ public sealed partial class CssComputedStyle
         return Single(name) is { } value && CssUrl.TryParse(value, out url);
     }
 
+    /// <summary>
+    /// Gets a property's value as a corner shape, such as <c>corner-top-left-shape</c>: the superellipse parameter K of CSS
+    /// Borders 4. The keywords are <c>round</c> 1, <c>squircle</c> 2, <c>square</c> positive infinity, <c>bevel</c> 0,
+    /// <c>scoop</c> -1 and <c>notch</c> negative infinity; <c>superellipse()</c> gives its argument, computing a <c>calc()</c>.
+    /// </summary>
+    /// <param name="name">The property name.</param>
+    /// <param name="k">The superellipse parameter.</param>
+    /// <returns>True when the value is one corner shape.</returns>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/Css.cs" region="corners"/>
+    /// </example>
+    public bool TryGetCornerShape(string name, out double k)
+    {
+        k = 0;
+        return Single(name) is { } value && CssBoxProperties.TryCornerShape(value, out k);
+    }
+
     /// <summary>Gets the <c>font-family</c> list.</summary>
     /// <param name="families">The families, in order of preference.</param>
     /// <returns>True when the computed <c>font-family</c> is a valid list.</returns>
