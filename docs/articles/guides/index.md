@@ -45,6 +45,7 @@ format, with its options:
 - [JPEG XR](../formats/jpegxr.md)
 - [Netpbm](../formats/pnm.md)
 - [OpenEXR](../formats/openexr.md)
+- [OpenRaster](../formats/openraster.md) (in the Egami.Formats.Extended package)
 - [PNG and APNG](../formats/png.md)
 - [PSD and PSB](../formats/psd.md)
 - [QOI](../formats/qoi.md)

@@ -1,3 +1,6 @@
+using System.IO.Compression;
+using System.Text;
+
 using Egami.Formats;
 using Egami.Formats.Extended;
 using Egami.Formats.Extended.Dds;
@@ -6,6 +9,7 @@ using Egami.Formats.Extended.Dpx;
 using Egami.Formats.Extended.Fits;
 using Egami.Formats.Extended.JpegLs;
 using Egami.Formats.Extended.Ktx;
+using Egami.Formats.Extended.Layers;
 using Egami.Formats.Extended.Pcx;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sgi;
@@ -45,6 +49,59 @@ public class FormatsExtended
 
         Assert.Equal("PCX", format);
         Assert.Equal((image.Width, image.Height), (back.Width, back.Height));
+    }
+
+    [Fact]
+    public void OpenRaster()
+    {
+        using SampleFiles files = new();
+        WriteOpenRaster("drawing.ora");
+
+        #region openraster-load
+        // An OpenRaster file loads as the picture its app stored, else as its flattened layers.
+        EgamiContext context = EgamiContext.Default.WithOpenRaster();
+        using Raster image = Raster.Load("drawing.ora", context);
+        image.Save("drawing.png");
+        #endregion
+
+        #region layered-read
+        // The layers of an OpenRaster, PSD or PSB file, bottom to top.
+        using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
+        foreach (LayeredLayer layer in document.Layers)
+        {
+            Console.WriteLine($"{layer.Info.Name}: {layer.Info.BlendModeName}, opacity {layer.Info.Opacity}, at {layer.X}, {layer.Y}");
+        }
+
+        // Hide the top layer and flatten the rest.
+        LayeredLayer top = document.Layers[^1];
+        top.Info = top.Info with { IsVisible = false };
+        using Raster flat = document.Flatten();
+        flat.Save("without-top.png");
+        #endregion
+
+        Assert.Equal((image.Width, image.Height), (flat.Width, flat.Height));
+        Assert.Equal(2, document.Layers.Count);
+    }
+
+    /// <summary>Writes a two-layer OpenRaster file: duck.png with itself over its corner in multiply.</summary>
+    private static void WriteOpenRaster(string path)
+    {
+        using Raster duck = Raster.Load("duck.png");
+        using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        void Add(string name, byte[] data, CompressionLevel level = CompressionLevel.Fastest)
+        {
+            using Stream entry = zip.CreateEntry(name, level).Open();
+            entry.Write(data);
+        }
+
+        Add("mimetype", "image/openraster"u8.ToArray(), CompressionLevel.NoCompression);
+        Add("stack.xml", Encoding.UTF8.GetBytes($"""
+            <image version="0.0.6" w="{duck.Width}" h="{duck.Height}"><stack>
+              <layer name="corner" src="duck.png" x="{duck.Width / 2}" y="{duck.Height / 2}" opacity="0.5" composite-op="svg:multiply"/>
+              <layer name="duck" src="duck.png"/>
+            </stack></image>
+            """));
+        Add("duck.png", File.ReadAllBytes("duck.png"));
     }
 
     [Fact]

@@ -249,6 +249,10 @@ For PSD layers (2.3.10), Adobe's Photoshop File Format Specification, the W3C Co
 published blend-mode formulas are the references, with psd-tools and ag-psd as the listed libraries. GIMP and Krita (GPL) are
 never read; ImageMagick runs only as a black-box tool.
 
+For OpenRaster (layered files, stage A), the OpenRaster file layout and layer stack specifications 0.0.6
+(https://www.openraster.org) and W3C Compositing and Blending Level 1 are the references. MyPaint, GIMP and Krita code is
+never read.
+
 For DPX and Cineon, SMPTE ST 268 (DPX 1.0, 2.0 and 3.0) and Kodak's Cineon "4.5 DRAFT - Image File Format Proposal for Digital
 Pictures" are the references, with Kodak's published printing-density to linear conversion (reference white 685, black 95,
 0.002 density a code, film gamma 0.6). ImageMagick and FFmpeg run only as black-box tools, to make test files and to compare

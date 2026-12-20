@@ -12,7 +12,10 @@ format infos and options), with `Egami` and `Egami.Formats`.
 ## Entry points
 
 - `WithExtendedFormats()`: every format in a context; `WithPcx()`, `WithSgi()`, `WithSunRaster()`, `WithXbm()`, `WithXpm()`,
-  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()` and `WithRaw()` one at a time.
+  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()`, `WithOpenRaster()` and `WithRaw()` one at a time.
+- Layered files (`Egami.Formats.Extended.Layers`): `LayeredImage.ReadLayers` reads OpenRaster, PSD and PSB as a
+  `LayeredDocument` (`Layers` bottom to top, `ParentIndex`, `Info` to change with `with`, `Flatten`, `Merged`).
+  `Raster.Load` of an `.ora` gives the stored picture, else the flattened layers.
 - Sixel (`SixelFormat`, `.six`): pixels are the sixel grid; `SixelDetails.PixelAspectRatio` says their shape and
   `SixelReaderOptions.ApplyAspectRatio` stretches. `SixelWriterOptions.Palette` picks colors and dithering.
 - DDS: Load gives mip 0 of the first surface; `DdsReaderOptions` (`Surface`, `MipLevel`, `IncludeMipLevels`,
@@ -116,6 +119,10 @@ DjVu hidden text and metadata:
 JPEG-LS, near-lossless:
 
 {{sample FormatsExtended.cs#jpegls-options}}
+
+Layers of an OpenRaster or PSD file:
+
+{{sample FormatsExtended.cs#layered-read}}
 
 ## Common mistakes
 

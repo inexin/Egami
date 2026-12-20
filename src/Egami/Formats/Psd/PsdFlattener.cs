@@ -1,6 +1,6 @@
 using System.Buffers;
-using System.Runtime.InteropServices;
 
+using Egami.Formats.Layers;
 using Egami.Metadata;
 using Egami.Operations;
 using Egami.Operations.Compose;
@@ -18,26 +18,15 @@ namespace Egami.Formats.Psd;
 /// their encoded values, 32-bit ones linear light, as Photoshop does. Gray documents blend as RGB with equal channels. The
 /// layers are given with <see cref="Add"/> in file order, so a load can flatten as it decodes them.
 /// </summary>
-internal sealed partial class PsdFlattener
+internal sealed partial class PsdFlattener : LayerFlattener
 {
-    private readonly int _width;
-    private readonly int _height;
     private readonly PsdFile _file;
     private readonly PsdFlattenOptions _options;
-    private readonly EgamiContext _context;
-    private readonly WarningList _warnings;
     private readonly Func<int, PsdLayer> _infoOf;
     private readonly Dictionary<int, int> _groupOf = [];
-    private readonly List<Frame> _frames = [];
-    private readonly Dictionary<string, List<string>> _skipped = new(StringComparer.Ordinal);
-    private readonly float[] _row;
-    private readonly int _channels;
-    private readonly int _stride;
-    private readonly Dictionary<float[], long> _rented = new(ReferenceEqualityComparer.Instance);
     private readonly bool _knocks;
     private readonly bool _lab;
-    private float[]? _scratch;
-    private long _bytes;
+    private PsdMask? _groupMask;
 
     /// <summary>Starts a flattening.</summary>
     /// <param name="file">The file, its records read.</param>
@@ -46,17 +35,11 @@ internal sealed partial class PsdFlattener
     /// <param name="warnings">Where to put what was skipped.</param>
     /// <param name="infoOf">The record of each layer as it is to be flattened (the caller's changed copy, or the file's).</param>
     public PsdFlattener(PsdFile file, PsdFlattenOptions options, EgamiContext context, WarningList warnings, Func<int, PsdLayer> infoOf)
+        : base(file.Width, file.Height, file.Mode == PsdColorMode.Cmyk ? 4 : 3, context, warnings)
     {
         _file = file;
-        _width = file.Width;
-        _height = file.Height;
         _options = options;
-        _context = context;
-        _warnings = warnings;
         _infoOf = infoOf;
-        _channels = file.Mode == PsdColorMode.Cmyk ? 4 : 3;
-        _stride = _channels + 1;
-        _row = new float[_stride * _width];
         _knocks = file.Records.Exists(r => r.Knockout is 1 or 2);
         _lab = file.Mode == PsdColorMode.Lab;
 
@@ -75,7 +58,7 @@ internal sealed partial class PsdFlattener
             }
         }
 
-        _frames.Add(new Frame(Allocate((long)_stride * _width * _height), -1, null, false, false));
+        _frames.Add(new PsdFrame(NewCanvas(), -1, null, false, false));
     }
 
     /// <summary>
@@ -111,7 +94,7 @@ internal sealed partial class PsdFlattener
     public void Add(int index, Raster? pixels, PsdMask? mask, InkRaster? ink = null)
     {
         PsdLayerRecord record = _file.Records[index];
-        Frame frame = _frames[^1];
+        PsdFrame frame = (PsdFrame)_frames[^1];
         ReleaseFeather();
         switch (record.Info.Kind)
         {
@@ -129,7 +112,7 @@ internal sealed partial class PsdFlattener
 
         PsdLayer info = _infoOf(index);
         bool clipped = info.IsClipped && frame.Pending is not null;
-        Pending? basis = clipped ? frame.Pending : null;
+        PsdPending? basis = clipped ? (PsdPending)frame.Pending! : null;
         if (!clipped)
         {
             Flush(frame);
@@ -155,7 +138,7 @@ internal sealed partial class PsdFlattener
         {
             if (!clipped)
             {
-                frame.Pending = new Pending(null, null, default, info, record, Hidden: true);
+                frame.Pending = new PsdPending(null, null, default, info, record, hidden: true);
             }
 
             return;
@@ -169,7 +152,7 @@ internal sealed partial class PsdFlattener
         if (clipped)
         {
             // The clipped layer blends onto the base's content within the base's coverage, which stays the clipping group's.
-            Pending b = basis!;
+            PsdPending b = basis!;
             if (effects is not null)
             {
                 DrawEffects(new EffectPending(buffer, clip, area, info, record, effects, hide), b.Buffer!, b.Clip);
@@ -183,8 +166,7 @@ internal sealed partial class PsdFlattener
             }
             else
             {
-                BlendDown(buffer, Intersect(area, b.Area), info, record.BlendRanges, b.Buffer!, b.Clip);
-                Clear(buffer, area);
+                BlendClipped(buffer, area, Blend(info, record.BlendRanges), b);
             }
 
             if (!record.BlendClippedAsGroup || !b.Record.BlendClippedAsGroup)
@@ -195,7 +177,7 @@ internal sealed partial class PsdFlattener
             return;
         }
 
-        frame.Pending = effects is null ? new Pending(buffer, clip, area, info, record, Hidden: false) : new EffectPending(buffer, clip, area, info, record, effects, hide);
+        frame.Pending = effects is null ? new PsdPending(buffer, clip, area, info, record, hidden: false) : new EffectPending(buffer, clip, area, info, record, effects, hide);
     }
 
     /// <summary>Flattens what is left and returns the canvas in the document's type, with alpha only when some pixel is not opaque.</summary>
@@ -225,41 +207,21 @@ internal sealed partial class PsdFlattener
     }
 
     /// <summary>Returns every buffer the flattening still holds to the pool; the flattener cannot be used after.</summary>
-    public void ReleaseAll()
+    public override void ReleaseAll()
     {
-        foreach (float[] buffer in _rented.Keys.ToArray())
-        {
-            Release(buffer);
-        }
-
-        _scratch = null;
-        _frames.Clear();
+        base.ReleaseAll();
         ReleaseVector();
         _featherFor = null;
         _featherPlane = null;
         _background = null;
+        _groupMask = null;
     }
 
-    private float[] Complete()
+    private protected override void CloseOpenGroup(Frame frame) => Close((PsdFrame)frame, null);
+
+    protected override string Message(string id, List<string> names)
     {
-        while (_frames.Count > 1)
-        {
-            // A group whose end record never came: close it as it stands.
-            Close(_frames[^1], null);
-        }
-
-        Flush(_frames[0]);
-        foreach ((string id, List<string> names) in _skipped)
-        {
-            _warnings.Add(id, Message(id, names));
-        }
-
-        return _frames[0].Canvas;
-    }
-
-    private static string Message(string id, List<string> names)
-    {
-        string list = string.Join(", ", names.Take(10).Select(n => $"\"{n}\"")) + (names.Count > 10 ? $" and {names.Count - 10} more" : "");
+        string list = Listed(names);
         return id switch
         {
             "Psd.EffectsSkipped" => $"Layer effects Egami cannot draw (noise gradients, missing patterns, effects on knockout layers, damaged settings) were left out, on {list}.",
@@ -267,24 +229,11 @@ internal sealed partial class PsdFlattener
             "Psd.FillSkipped" => $"Fill layers Egami cannot draw (noise gradients, patterns the document does not hold) were left out: {list}.",
             "Psd.BlendModeUnknown" => $"Layers with a blend mode Egami does not know were blended Normal: {list}.",
             "Psd.ClippingBlendSkipped" => $"Clipped layers that blend with the layers under the base were blended with the base alone: {list}.",
-            _ => $"{id}: {list}.",
+            _ => base.Message(id, names),
         };
     }
 
-    private void Skip(string id, string name)
-    {
-        if (!_skipped.TryGetValue(id, out List<string>? names))
-        {
-            _skipped[id] = names = [];
-        }
-
-        if (!names.Contains(name))
-        {
-            names.Add(name);
-        }
-    }
-
-    private void Open(int index, Frame parent)
+    private void Open(int index, PsdFrame parent)
     {
         int group = _groupOf.TryGetValue(index, out int g) ? g : -1;
         PsdLayer? info = group >= 0 ? _infoOf(group) : null;
@@ -298,22 +247,7 @@ internal sealed partial class PsdFlattener
         // A pass-through group with effects is isolated, as Photoshop draws it: the effects need its contents as one layer.
         bool passThrough = info is not null && info.BlendMode is null && info.BlendModeKey == "pass" && !clipped && !IsClipBase(group)
             && !(_options.ApplyEffects && PsdEffects.Of(_file.Records[group], _file) is not null);
-        float[] canvas;
-        if (hidden)
-        {
-            canvas = parent.Canvas;
-        }
-        else if (passThrough)
-        {
-            canvas = Allocate((long)_stride * _width * _height);
-            parent.Canvas.AsSpan(0, _stride * _width * _height).CopyTo(canvas);
-        }
-        else
-        {
-            canvas = Allocate((long)_stride * _width * _height);
-        }
-
-        _frames.Add(new Frame(canvas, group, info, hidden, passThrough));
+        _frames.Add(new PsdFrame(GroupCanvas(parent, hidden, passThrough), group, info, hidden, passThrough));
     }
 
     /// <summary>Returns whether something above the group record at <paramref name="group"/> is clipped to it, which isolates a pass-through group.</summary>
@@ -340,11 +274,11 @@ internal sealed partial class PsdFlattener
         return above >= 0 && _file.Records[above].Info.Kind != PsdLayerKind.GroupEnd && _infoOf(above).IsClipped;
     }
 
-    private void Close(Frame frame, PsdMask? mask)
+    private void Close(PsdFrame frame, PsdMask? mask)
     {
         Flush(frame);
         _frames.RemoveAt(_frames.Count - 1);
-        Frame parent = _frames[^1];
+        PsdFrame parent = (PsdFrame)_frames[^1];
         if (frame.Hidden)
         {
             return;
@@ -353,7 +287,7 @@ internal sealed partial class PsdFlattener
         if (frame.Info is null)
         {
             // A group start with no group record: its contents go down as they are.
-            BlendDown(frame.Canvas, new Rect(0, 0, _width, _height), PlainNormal, [], parent.Canvas);
+            BlendDown(frame.Canvas, new Rect(0, 0, _width, _height), Blend(PlainNormal, []), parent.Canvas);
             Release(frame.Canvas);
             return;
         }
@@ -361,56 +295,18 @@ internal sealed partial class PsdFlattener
         PsdLayerRecord record = _file.Records[frame.GroupIndex];
         PsdLayer info = frame.Info;
         Rect all = new(0, 0, _width, _height);
+        _groupMask = mask;
         if (frame.PassThrough)
         {
-            // The backdrop before and after the contents, mixed by the group's opacity, fill and mask.
-            float[] before = parent.Canvas;
-            float[] after = frame.Canvas;
-            float opacity = info.Opacity * info.FillOpacity;
-            for (int y = 0; y < _height; y++)
-            {
-                Span<float> shape = _row.AsSpan(0, _width);
-                MaskRow(record, mask, y, 0, shape);
-                int row = _stride * y * _width;
-                for (int x = 0; x < _width; x++)
-                {
-                    float t = shape[x] * opacity;
-                    int at = row + (_stride * x);
-                    for (int c = 0; c < _stride; c++)
-                    {
-                        before[at + c] += (after[at + c] - before[at + c]) * t;
-                    }
-                }
-            }
-
-            Release(after);
+            MixPassThrough(frame, parent, info.Opacity * info.FillOpacity);
             return;
         }
 
         // An isolated group is a layer whose pixels are its contents flattened.
         PsdEffects? effects = EffectsOf(info, record);
-        float fill = effects is { InteriorAsGroup: true } ? 1 : info.FillOpacity;
         float[] buffer = frame.Canvas;
-        float[] clip = Allocate((long)_width * _height);
-        for (int y = 0; y < _height; y++)
-        {
-            Span<float> shape = _row.AsSpan(0, _width);
-            MaskRow(record, mask, y, 0, shape);
-            int row = y * _width;
-            for (int x = 0; x < _width; x++)
-            {
-                int at = _stride * (row + x);
-                float s = shape[x];
-                clip[row + x] = buffer[at + _channels] * s;
-                float content = s * fill;
-                for (int c = 0; c < _stride; c++)
-                {
-                    buffer[at + c] *= content;
-                }
-            }
-        }
-
-        if (info.IsClipped && parent.Pending is { Hidden: false } basis)
+        float[] clip = CutGroup(frame, effects is { InteriorAsGroup: true } ? 1 : info.FillOpacity);
+        if (info.IsClipped && parent.Pending is PsdPending { Hidden: false } basis)
         {
             if (effects is not null)
             {
@@ -418,7 +314,7 @@ internal sealed partial class PsdFlattener
             }
             else
             {
-                BlendDown(buffer, Intersect(all, basis.Area), info, record.BlendRanges, basis.Buffer!, basis.Clip);
+                BlendDown(buffer, Intersect(all, basis.Area), Blend(info, record.BlendRanges), basis.Buffer!, basis.Clip);
             }
 
             Release(buffer);
@@ -426,107 +322,57 @@ internal sealed partial class PsdFlattener
             return;
         }
 
-        parent.Pending = effects is null ? new Pending(buffer, clip, all, info, record, Hidden: false) : new EffectPending(buffer, clip, all, info, record, effects, null);
+        parent.Pending = effects is null ? new PsdPending(buffer, clip, all, info, record, hidden: false) : new EffectPending(buffer, clip, all, info, record, effects, null);
     }
 
-    /// <summary>Blends a frame's waiting layer (and what is clipped to it) onto the frame's canvas.</summary>
-    private void Flush(Frame frame)
+    private protected override void GroupMaskRow(Frame group, int y, Span<float> shape)
     {
-        if (frame.Pending is { Hidden: false, Buffer: not null } pending)
+        PsdFrame frame = (PsdFrame)group;
+        MaskRow(_file.Records[frame.GroupIndex], _groupMask, y, 0, shape);
+    }
+
+    private protected override void Draw(Frame frame, Pending waiting)
+    {
+        PsdPending pending = (PsdPending)waiting;
+        if (pending.Record.Knockout is 1 or 2)
         {
-            if (pending.Record.Knockout is 1 or 2)
+            if (pending is EffectPending)
             {
-                if (pending is EffectPending)
-                {
-                    Skip("Psd.EffectsSkipped", pending.Info.Name);
-                }
-
-                Knock(frame, pending);
-            }
-            else if (pending is EffectPending effects)
-            {
-                DrawEffects(effects, frame.Canvas, null);
-            }
-            else
-            {
-                BlendDown(pending.Buffer, pending.Area, pending.Info, pending.Record.BlendRanges, frame.Canvas);
+                Skip("Psd.EffectsSkipped", pending.Info.Name);
             }
 
-            if (pending is EffectPending { Hide: float[] hide })
-            {
-                Release(hide);
-            }
-
-            KeepBackground(frame, pending);
-            Release(pending.Buffer);
-            if (pending.Clip is not null)
-            {
-                Release(pending.Clip);
-            }
+            Knock((PsdFrame)frame, pending);
+        }
+        else if (pending is EffectPending effects)
+        {
+            DrawEffects(effects, frame.Canvas, null);
+        }
+        else
+        {
+            BlendDown(pending.Buffer!, pending.Area, Blend(pending.Info, pending.Record.BlendRanges), frame.Canvas);
         }
 
-        frame.Pending = null;
+        if (pending is EffectPending { Hide: float[] hide })
+        {
+            Release(hide);
+        }
+
+        KeepBackground((PsdFrame)frame, pending);
     }
+
+    /// <summary>Returns how a layer blends down.</summary>
+    private static LayerBlend Blend(PsdLayer info, uint[] blendRanges) =>
+        new(info.Name, info.BlendMode, info.Opacity, info.FillOpacity, info.BlendModeKey == "pass", HasRanges(blendRanges) ? blendRanges : null);
+
+    private protected override void BlendIf(uint[] ranges, Span<float> s, ReadOnlySpan<float> d) => BlendIf(ranges, s, d, _file.ColorChannels);
 
     /// <summary>
-    /// Blends premultiplied <paramref name="source"/> within <paramref name="area"/> onto <paramref name="target"/> with the layer's
-    /// mode, opacity and blending ranges. With a <paramref name="clip"/> (a clipping base's coverage) the target is taken relative
-    /// to it, so the source blends onto the base's content as if the base were opaque, and the base's coverage stays the result's:
-    /// a clipped layer draws only where its base is, and as much as the base is there.
+    /// Blends a row with Photoshop's special-mode math for the modes whose fill opacity goes into the formula, ink math for
+    /// CMYK, Lab's own for its non-separable modes, Photoshop's Soft Light, and core Egami's kernels for the rest.
     /// </summary>
-    private void BlendDown(float[] source, Rect area, PsdLayer info, uint[] blendRanges, float[] target, float[]? clip = null)
+    private protected override void BlendRow(BlendMode mode, Span<float> s, Span<float> d, float opacity, float fill, int x, int y)
     {
-        if (area.Width <= 0 || area.Height <= 0)
-        {
-            return;
-        }
-
-        BlendMode mode = ModeOf(info);
-        bool ranges = HasRanges(blendRanges);
-        float opacity = info.Opacity;
-        float fill = info.FillOpacity;
-        bool special = IsSpecial(mode) && (fill < 1 || mode is BlendMode.HardMix or BlendMode.VividLight);
-        float[] row = ArrayPool<float>.Shared.Rent(_stride * area.Width);
-        try
-        {
-            for (int y = area.Y; y < area.Bottom; y++)
-            {
-                int at = _stride * ((y * _width) + area.X);
-                Span<float> s = row.AsSpan(0, _stride * area.Width);
-                source.AsSpan(at, _stride * area.Width).CopyTo(s);
-                Span<float> d = target.AsSpan(at, _stride * area.Width);
-                if (clip is not null)
-                {
-                    Relative(d, clip.AsSpan((y * _width) + area.X, area.Width), divide: true);
-                }
-
-                if (ranges)
-                {
-                    BlendIf(blendRanges, s, d, _file.ColorChannels);
-                }
-
-                BlendRow(mode, special, s, d, opacity, fill, area.X, y);
-
-                if (clip is not null)
-                {
-                    Relative(d, clip.AsSpan((y * _width) + area.X, area.Width), divide: false);
-                }
-            }
-        }
-        finally
-        {
-            ArrayPool<float>.Shared.Return(row);
-        }
-    }
-
-    /// <summary>
-    /// Blends a row of premultiplied <paramref name="s"/> onto <paramref name="d"/> with <paramref name="mode"/> and
-    /// <paramref name="opacity"/>: Photoshop's special-mode math when <paramref name="special"/>, ink math for CMYK, Lab's own
-    /// for its non-separable modes, Photoshop's Soft Light, and core Egami's kernels for the rest.
-    /// </summary>
-    private void BlendRow(BlendMode mode, bool special, Span<float> s, Span<float> d, float opacity, float fill, int x, int y)
-    {
-        if (special)
+        if (IsSpecial(mode) && (fill < 1 || mode is BlendMode.HardMix or BlendMode.VividLight))
         {
             Special(mode, s, d, opacity, fill);
         }
@@ -544,22 +390,7 @@ internal sealed partial class PsdFlattener
         }
         else
         {
-            BlendKernels.BlendFloat(mode, s, d, default, opacity, x, y);
-        }
-    }
-
-    /// <summary>Divides premultiplied pixels by the coverage of their clipping base (0 where it is 0), or multiplies them back.</summary>
-    private void Relative(Span<float> pixels, ReadOnlySpan<float> coverage, bool divide)
-    {
-        for (int i = 0; i < coverage.Length; i++)
-        {
-            float c = coverage[i];
-            float f = divide ? (c > 0 ? 1 / c : 0) : c;
-            Span<float> p = pixels.Slice(_stride * i, _stride);
-            for (int k = 0; k < p.Length; k++)
-            {
-                p[k] = divide ? Math.Min(p[k] * f, 1) : p[k] * f;
-            }
+            base.BlendRow(mode, s, d, opacity, fill, x, y);
         }
     }
 
@@ -607,16 +438,18 @@ internal sealed partial class PsdFlattener
     private static readonly InkBlend.InkLayout InkLayout = new(4, 4, [0, 1, 2], 3);
 
     /// <summary>Returns the mode a layer blends with: its <see cref="PsdLayer.BlendMode"/>, or Normal with a warning when Egami has none for its key.</summary>
-    private BlendMode ModeOf(PsdLayer info)
+    private BlendMode ModeOf(PsdLayer info) => ModeOf(Blend(info, []));
+
+    private protected override BlendMode ModeOf(in LayerBlend layer)
     {
-        if (info.BlendMode is BlendMode mode)
+        if (layer.Mode is BlendMode mode)
         {
             return mode;
         }
 
-        if (info.BlendModeKey != "pass")
+        if (!layer.IsPassThrough)
         {
-            Skip("Psd.BlendModeUnknown", info.Name);
+            Skip("Psd.BlendModeUnknown", layer.Name);
         }
 
         return BlendMode.SourceOver;
@@ -740,66 +573,19 @@ internal sealed partial class PsdFlattener
 
     private static readonly PsdLayer PlainNormal = new("", default, 1, "norm", BlendMode.SourceOver, true, false, PsdLayerKind.Layer, 0);
 
-    private float[] Scratch()
+    /// <summary>One open group, with the group record ending it.</summary>
+    private sealed class PsdFrame(float[] canvas, int groupIndex, PsdLayer? info, bool hidden, bool passThrough) : Frame(canvas, hidden, passThrough)
     {
-        return _scratch ??= Allocate((long)_stride * _width * _height);
-    }
-
-    /// <summary>Rents a zeroed buffer of at least <paramref name="floats"/> values from the pool, counting it against <see cref="SafetyLimits.MaxTotalBytes"/>.</summary>
-    private float[] Allocate(long floats)
-    {
-        long bytes = floats * 4;
-        if (floats > Array.MaxLength || _bytes + bytes > _context.Limits.MaxTotalBytes)
-        {
-            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _context.Limits.MaxTotalBytes, _bytes + bytes);
-        }
-
-        float[] buffer = ArrayPool<float>.Shared.Rent((int)floats);
-        Array.Clear(buffer, 0, (int)floats);
-        _rented[buffer] = bytes;
-        _bytes += bytes;
-        return buffer;
-    }
-
-    private void Release(float[] buffer)
-    {
-        if (_rented.Remove(buffer, out long bytes))
-        {
-            _bytes -= bytes;
-            ArrayPool<float>.Shared.Return(buffer);
-        }
-    }
-
-    private void Clear(float[] buffer, Rect area)
-    {
-        for (int y = area.Y; y < area.Bottom; y++)
-        {
-            buffer.AsSpan(_stride * ((y * _width) + area.X), _stride * area.Width).Clear();
-        }
-    }
-
-    private static Rect Intersect(Rect a, Rect b)
-    {
-        int x0 = Math.Max(a.X, b.X), y0 = Math.Max(a.Y, b.Y), x1 = Math.Min(a.Right, b.Right), y1 = Math.Min(a.Bottom, b.Bottom);
-        return x1 > x0 && y1 > y0 ? new Rect(x0, y0, x1 - x0, y1 - y0) : default;
-    }
-
-    /// <summary>One open group: its canvas, the group record ending it, and the layer waiting to blend down (the clipping base).</summary>
-    private sealed class Frame(float[] canvas, int groupIndex, PsdLayer? info, bool hidden, bool passThrough)
-    {
-        public float[] Canvas { get; } = canvas;
-
         public int GroupIndex { get; } = groupIndex;
 
         public PsdLayer? Info { get; } = info;
-
-        public bool Hidden { get; } = hidden;
-
-        public bool PassThrough { get; } = passThrough;
-
-        public Pending? Pending { get; set; }
     }
 
-    /// <summary>A layer rendered and waiting to blend down: its premultiplied content, its coverage (the clip of what is clipped to it) and its area.</summary>
-    private record Pending(float[]? Buffer, float[]? Clip, Rect Area, PsdLayer Info, PsdLayerRecord Record, bool Hidden);
+    /// <summary>A PSD layer waiting to blend down, with its record.</summary>
+    private class PsdPending(float[]? buffer, float[]? clip, Rect area, PsdLayer info, PsdLayerRecord record, bool hidden) : Pending(buffer, clip, area, hidden)
+    {
+        public PsdLayer Info { get; } = info;
+
+        public PsdLayerRecord Record { get; } = record;
+    }
 }

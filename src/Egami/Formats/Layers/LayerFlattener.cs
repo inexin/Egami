@@ -1,0 +1,448 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
+
+using Egami.Operations;
+using Egami.Operations.Compose;
+using Egami.Pixels;
+
+namespace Egami.Formats.Layers;
+
+/// <summary>
+/// What every format's layer flattening shares: canvases of premultiplied float pixels the document's size, group frames
+/// (isolated and pass-through), clipping groups, opacity, the W3C compositing model and the memory the canvases take. A format
+/// derives from it and adds how its layers are rendered and what it blends otherwise.
+/// </summary>
+internal abstract class LayerFlattener
+{
+    private protected readonly int _width;
+    private protected readonly int _height;
+    private protected readonly EgamiContext _context;
+    private protected readonly WarningList _warnings;
+    private protected readonly List<Frame> _frames = [];
+    private protected readonly int _channels;
+    private protected readonly int _stride;
+    private protected readonly float[] _row;
+    private protected float[]? _scratch;
+    private protected long _bytes;
+    private readonly Dictionary<string, List<string>> _skipped = new(StringComparer.Ordinal);
+    private readonly Dictionary<float[], long> _rented = new(ReferenceEqualityComparer.Instance);
+
+    /// <summary>Starts a flattening; the derived class adds the frame everything flattens into, a canvas of <see cref="NewCanvas"/>.</summary>
+    /// <param name="width">The canvas width.</param>
+    /// <param name="height">The canvas height.</param>
+    /// <param name="channels">The color channels of a pixel, before its alpha: 3, or 4 for inks.</param>
+    /// <param name="context">The context whose limits the canvases count against.</param>
+    /// <param name="warnings">Where to put what was skipped.</param>
+    protected LayerFlattener(int width, int height, int channels, EgamiContext context, WarningList warnings)
+    {
+        (_width, _height, _channels, _stride) = (width, height, channels, channels + 1);
+        (_context, _warnings) = (context, warnings);
+        _row = new float[_stride * width];
+    }
+
+    /// <summary>Returns a clear canvas.</summary>
+    private protected float[] NewCanvas() => Allocate((long)_stride * _width * _height);
+
+    /// <summary>Returns every buffer the flattening still holds to the pool; the flattener cannot be used after.</summary>
+    public virtual void ReleaseAll()
+    {
+        foreach (float[] buffer in _rented.Keys.ToArray())
+        {
+            Release(buffer);
+        }
+
+        _scratch = null;
+        _frames.Clear();
+    }
+
+    /// <summary>Closes the groups still open, blends what waits and returns the canvas.</summary>
+    private protected float[] Complete()
+    {
+        while (_frames.Count > 1)
+        {
+            // A group whose end never came: close it as it stands.
+            CloseOpenGroup(_frames[^1]);
+        }
+
+        Flush(_frames[0]);
+        foreach ((string id, List<string> names) in _skipped)
+        {
+            _warnings.Add(id, Message(id, names));
+        }
+
+        return _frames[0].Canvas;
+    }
+
+    /// <summary>Closes the top frame, whose group never ended.</summary>
+    private protected abstract void CloseOpenGroup(Frame frame);
+
+    /// <summary>Returns the warning for the layers noted under <paramref name="id"/> with <see cref="Skip"/>.</summary>
+    protected virtual string Message(string id, List<string> names) => $"{id}: {Listed(names)}.";
+
+    /// <summary>Returns layer names for a warning: the first ten, quoted, and how many more.</summary>
+    protected static string Listed(List<string> names) =>
+        string.Join(", ", names.Take(10).Select(n => $"\"{n}\"")) + (names.Count > 10 ? $" and {names.Count - 10} more" : "");
+
+    /// <summary>Notes a layer for the warning <paramref name="id"/>, added once the flattening ends.</summary>
+    protected void Skip(string id, string name)
+    {
+        if (!_skipped.TryGetValue(id, out List<string>? names))
+        {
+            _skipped[id] = names = [];
+        }
+
+        if (!names.Contains(name))
+        {
+            names.Add(name);
+        }
+    }
+
+    /// <summary>
+    /// Returns the canvas a new group draws on: the parent's own when the group is hidden (nothing draws on it), a copy of it
+    /// for a pass-through group, else a clear one.
+    /// </summary>
+    private protected float[] GroupCanvas(Frame parent, bool hidden, bool passThrough)
+    {
+        if (hidden)
+        {
+            return parent.Canvas;
+        }
+
+        float[] canvas = Allocate((long)_stride * _width * _height);
+        if (passThrough)
+        {
+            parent.Canvas.AsSpan(0, _stride * _width * _height).CopyTo(canvas);
+        }
+
+        return canvas;
+    }
+
+    /// <summary>
+    /// Ends a pass-through group: the backdrop before and after its contents, mixed by the group's
+    /// <paramref name="opacity"/> and its mask (<see cref="GroupMaskRow"/>).
+    /// </summary>
+    private protected void MixPassThrough(Frame group, Frame parent, float opacity)
+    {
+        float[] before = parent.Canvas;
+        float[] after = group.Canvas;
+        for (int y = 0; y < _height; y++)
+        {
+            Span<float> shape = _row.AsSpan(0, _width);
+            GroupMaskRow(group, y, shape);
+            int row = _stride * y * _width;
+            for (int x = 0; x < _width; x++)
+            {
+                float t = shape[x] * opacity;
+                int at = row + (_stride * x);
+                for (int c = 0; c < _stride; c++)
+                {
+                    before[at + c] += (after[at + c] - before[at + c]) * t;
+                }
+            }
+        }
+
+        Release(after);
+    }
+
+    /// <summary>
+    /// Makes an isolated group's canvas a layer's pixels: cut by its mask (<see cref="GroupMaskRow"/>) and thinned by
+    /// <paramref name="fill"/>. Returns its coverage, the clip of what is clipped to it.
+    /// </summary>
+    private protected float[] CutGroup(Frame group, float fill)
+    {
+        float[] buffer = group.Canvas;
+        float[] clip = Allocate((long)_width * _height);
+        for (int y = 0; y < _height; y++)
+        {
+            Span<float> shape = _row.AsSpan(0, _width);
+            GroupMaskRow(group, y, shape);
+            int row = y * _width;
+            for (int x = 0; x < _width; x++)
+            {
+                int at = _stride * (row + x);
+                float s = shape[x];
+                clip[row + x] = buffer[at + _channels] * s;
+                float content = s * fill;
+                for (int c = 0; c < _stride; c++)
+                {
+                    buffer[at + c] *= content;
+                }
+            }
+        }
+
+        return clip;
+    }
+
+    /// <summary>Writes a row of a group's mask coverage over the whole canvas width; all 1 when it has no mask.</summary>
+    private protected virtual void GroupMaskRow(Frame group, int y, Span<float> shape) => shape.Fill(1);
+
+    /// <summary>Blends a frame's waiting layer (and what is clipped to it) onto the frame's canvas.</summary>
+    private protected void Flush(Frame frame)
+    {
+        if (frame.Pending is { Hidden: false, Buffer: not null } pending)
+        {
+            Draw(frame, pending);
+            Release(pending.Buffer);
+            if (pending.Clip is not null)
+            {
+                Release(pending.Clip);
+            }
+        }
+
+        frame.Pending = null;
+    }
+
+    /// <summary>Blends a waiting layer onto its frame's canvas.</summary>
+    private protected abstract void Draw(Frame frame, Pending pending);
+
+    /// <summary>
+    /// Blends a clipped layer onto its base's content within the base's coverage, which stays the clipping group's, and clears
+    /// it from the scratch buffer it was rendered into.
+    /// </summary>
+    private protected void BlendClipped(float[] buffer, Rect area, in LayerBlend layer, Pending basis)
+    {
+        BlendDown(buffer, Intersect(area, basis.Area), layer, basis.Buffer!, basis.Clip);
+        Clear(buffer, area);
+    }
+
+    /// <summary>
+    /// Blends premultiplied <paramref name="source"/> within <paramref name="area"/> onto <paramref name="target"/> with the
+    /// layer's mode and opacity. With a <paramref name="clip"/> (a clipping base's coverage) the target is taken relative to it,
+    /// so the source blends onto the base's content as if the base were opaque, and the base's coverage stays the result's:
+    /// a clipped layer draws only where its base is, and as much as the base is there.
+    /// </summary>
+    private protected void BlendDown(float[] source, Rect area, in LayerBlend layer, float[] target, float[]? clip = null)
+    {
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
+        BlendMode mode = ModeOf(layer);
+        float[] row = ArrayPool<float>.Shared.Rent(_stride * area.Width);
+        try
+        {
+            for (int y = area.Y; y < area.Bottom; y++)
+            {
+                int at = _stride * ((y * _width) + area.X);
+                Span<float> s = row.AsSpan(0, _stride * area.Width);
+                source.AsSpan(at, _stride * area.Width).CopyTo(s);
+                Span<float> d = target.AsSpan(at, _stride * area.Width);
+                if (clip is not null)
+                {
+                    Relative(d, clip.AsSpan((y * _width) + area.X, area.Width), divide: true);
+                }
+
+                if (layer.Ranges is uint[] ranges)
+                {
+                    BlendIf(ranges, s, d);
+                }
+
+                BlendRow(mode, s, d, layer.Opacity, layer.FillOpacity, area.X, y);
+
+                if (clip is not null)
+                {
+                    Relative(d, clip.AsSpan((y * _width) + area.X, area.Width), divide: false);
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<float>.Shared.Return(row);
+        }
+    }
+
+    /// <summary>Returns the mode a layer blends with: Normal, with a warning, when Egami has none like the layer's.</summary>
+    private protected virtual BlendMode ModeOf(in LayerBlend layer)
+    {
+        if (layer.Mode is BlendMode mode)
+        {
+            return mode;
+        }
+
+        if (!layer.IsPassThrough)
+        {
+            Skip("Layers.BlendModeUnknown", layer.Name);
+        }
+
+        return BlendMode.SourceOver;
+    }
+
+    /// <summary>Thins a row of premultiplied source pixels by a format's blending ranges against the backdrop.</summary>
+    private protected virtual void BlendIf(uint[] ranges, Span<float> s, ReadOnlySpan<float> d)
+    {
+    }
+
+    /// <summary>
+    /// Blends a row of premultiplied <paramref name="s"/> onto <paramref name="d"/> with <paramref name="mode"/> and
+    /// <paramref name="opacity"/>: core Egami's kernels, unless a format blends the mode otherwise.
+    /// </summary>
+    private protected virtual void BlendRow(BlendMode mode, Span<float> s, Span<float> d, float opacity, float fill, int x, int y) =>
+        BlendKernels.BlendFloat(mode, s, d, default, opacity, x, y);
+
+    /// <summary>Divides premultiplied pixels by the coverage of their clipping base (0 where it is 0), or multiplies them back.</summary>
+    private protected void Relative(Span<float> pixels, ReadOnlySpan<float> coverage, bool divide)
+    {
+        for (int i = 0; i < coverage.Length; i++)
+        {
+            float c = coverage[i];
+            float f = divide ? (c > 0 ? 1 / c : 0) : c;
+            Span<float> p = pixels.Slice(_stride * i, _stride);
+            for (int k = 0; k < p.Length; k++)
+            {
+                p[k] = divide ? Math.Min(p[k] * f, 1) : p[k] * f;
+            }
+        }
+    }
+
+    /// <summary>Returns the buffer clipped layers are rendered into, the canvas's size.</summary>
+    private protected float[] Scratch() => _scratch ??= Allocate((long)_stride * _width * _height);
+
+    /// <summary>Rents a zeroed buffer of at least <paramref name="floats"/> values from the pool, counting it against <see cref="SafetyLimits.MaxTotalBytes"/>.</summary>
+    private protected float[] Allocate(long floats)
+    {
+        long bytes = floats * 4;
+        if (floats > Array.MaxLength || _bytes + bytes > _context.Limits.MaxTotalBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _context.Limits.MaxTotalBytes, _bytes + bytes);
+        }
+
+        float[] buffer = ArrayPool<float>.Shared.Rent((int)floats);
+        Array.Clear(buffer, 0, (int)floats);
+        _rented[buffer] = bytes;
+        _bytes += bytes;
+        return buffer;
+    }
+
+    /// <summary>Returns a buffer from <see cref="Allocate"/> to the pool.</summary>
+    private protected void Release(float[] buffer)
+    {
+        if (_rented.Remove(buffer, out long bytes))
+        {
+            _bytes -= bytes;
+            ArrayPool<float>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>Clears <paramref name="area"/> of a canvas-sized buffer.</summary>
+    private protected void Clear(float[] buffer, Rect area)
+    {
+        for (int y = area.Y; y < area.Bottom; y++)
+        {
+            buffer.AsSpan(_stride * ((y * _width) + area.X), _stride * area.Width).Clear();
+        }
+    }
+
+    /// <summary>Returns where two areas overlap, or the empty area.</summary>
+    private protected static Rect Intersect(Rect a, Rect b)
+    {
+        int x0 = Math.Max(a.X, b.X), y0 = Math.Max(a.Y, b.Y), x1 = Math.Min(a.Right, b.Right), y1 = Math.Min(a.Bottom, b.Bottom);
+        return x1 > x0 && y1 > y0 ? new Rect(x0, y0, x1 - x0, y1 - y0) : default;
+    }
+
+    /// <summary>
+    /// Returns an RGB canvas (a gray one with equal channels) as a raster of <paramref name="depth"/> bits a channel (8, 16,
+    /// or 32 for floats), with alpha only when some pixel is not opaque.
+    /// </summary>
+    private protected Raster Output(float[] canvas, int depth, bool gray)
+    {
+        float full = depth == 8 ? 255 : depth == 16 ? 65535 : 1;
+        bool opaque = true;
+        for (int i = _channels, n = _stride * _width * _height; i < n; i += _stride)
+        {
+            if (MathF.Round(Math.Clamp(canvas[i], 0, 1) * (depth == 32 ? 65535 : full)) < (depth == 32 ? 65535 : full))
+            {
+                opaque = false;
+                break;
+            }
+        }
+
+        return (depth, gray, opaque) switch
+        {
+            (8, true, true) => Write<Gray8>(canvas, 1, false, 255),
+            (8, true, false) => Write<GrayAlpha8>(canvas, 1, true, 255),
+            (8, false, true) => Write<Rgb8>(canvas, 3, false, 255),
+            (8, false, false) => Write<Rgba8>(canvas, 3, true, 255),
+            (16, true, true) => Write<Gray16>(canvas, 1, false, 65535),
+            (16, true, false) => Write<GrayAlpha16>(canvas, 1, true, 65535),
+            (16, false, true) => Write<Rgb16>(canvas, 3, false, 65535),
+            (16, false, false) => Write<Rgba16>(canvas, 3, true, 65535),
+            (_, true, true) => Write<GrayF32>(canvas, 1, false, 1),
+            (_, false, true) => Write<RgbF32>(canvas, 3, false, 1),
+            _ => Write<RgbaF32>(canvas, 3, true, 1),
+        };
+    }
+
+    /// <summary>Writes the canvas, straight, into a raster of <paramref name="colors"/> channels (and alpha), as bytes, 16-bit words or floats.</summary>
+    private protected Raster<TPixel> Write<TPixel>(float[] canvas, int colors, bool alpha, float full)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> raster = Raster.Create<TPixel>(_width, _height, _context);
+        int step = colors + (alpha ? 1 : 0);
+        for (int y = 0; y < _height; y++)
+        {
+            Span<byte> bytes = MemoryMarshal.AsBytes(raster.Row(y));
+            for (int x = 0; x < _width; x++)
+            {
+                int at = 4 * ((y * _width) + x);
+                float a = Math.Clamp(canvas[at + 3], 0, 1);
+                for (int c = 0; c <= colors; c++)
+                {
+                    if (c == colors && !alpha)
+                    {
+                        break;
+                    }
+
+                    float v = c == colors ? a : a > 0 ? canvas[at + c] / a : 0;
+                    if (full == 1)
+                    {
+                        MemoryMarshal.Cast<byte, float>(bytes)[(x * step) + c] = c == colors ? a : v;
+                    }
+                    else if (full == 255)
+                    {
+                        bytes[(x * step) + c] = (byte)MathF.Round(Math.Clamp(v, 0, 1) * 255, MidpointRounding.AwayFromZero);
+                    }
+                    else
+                    {
+                        MemoryMarshal.Cast<byte, ushort>(bytes)[(x * step) + c] = (ushort)MathF.Round(Math.Clamp(v, 0, 1) * 65535, MidpointRounding.AwayFromZero);
+                    }
+                }
+            }
+        }
+
+        return raster;
+    }
+
+    /// <summary>One open group: its canvas, whether it is hidden or passes through, and the layer waiting to blend down (the clipping base).</summary>
+    private protected class Frame(float[] canvas, bool hidden, bool passThrough)
+    {
+        public float[] Canvas { get; } = canvas;
+
+        public bool Hidden { get; } = hidden;
+
+        public bool PassThrough { get; } = passThrough;
+
+        public Pending? Pending { get; set; }
+    }
+
+    /// <summary>A layer rendered and waiting to blend down: its premultiplied content, its coverage (the clip of what is clipped to it) and its area.</summary>
+    private protected class Pending(float[]? buffer, float[]? clip, Rect area, bool hidden)
+    {
+        public float[]? Buffer { get; } = buffer;
+
+        public float[]? Clip { get; } = clip;
+
+        public Rect Area { get; } = area;
+
+        public bool Hidden { get; } = hidden;
+    }
+
+    /// <summary>How a layer blends down.</summary>
+    /// <param name="Name">The layer's name, for warnings.</param>
+    /// <param name="Mode">Its mode, or <see langword="null"/> when Egami has none like it.</param>
+    /// <param name="Opacity">Its opacity.</param>
+    /// <param name="FillOpacity">Its fill opacity; 1 for formats without one.</param>
+    /// <param name="IsPassThrough">Whether the mode is a group's pass through, which is Normal without a warning.</param>
+    /// <param name="Ranges">Its blending ranges, or <see langword="null"/> when they hide nothing.</param>
+    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null);
+}

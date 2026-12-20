@@ -21,6 +21,15 @@ changes that break code come only in a new major version.
   sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
 - Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
 
+## Egami.Formats.Extended 1.8.0 (unreleased)
+
+### Layered files
+
+- Reads OpenRaster (`.ora`): `OpenRasterFormat` and `WithOpenRaster()`, part of `WithExtendedFormats()`. Load gives the
+  picture the app stored (`mergedimage.png`), else the flattened layers.
+- `LayeredImage.ReadLayers` reads the layers of OpenRaster, PSD and PSB files as a `LayeredDocument`: each layer's pixels,
+  place, mask, group and settings, `Flatten` with changed settings, and the stored picture as `Merged`.
+
 ## Egami.Drawing 1.8.0 (unreleased)
 
 ### Variable-width strokes
