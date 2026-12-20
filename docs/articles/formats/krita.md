@@ -4,8 +4,7 @@
 `WithKrita()`, or with every stable format through `WithExtendedFormats()`.
 
 Krita publishes no full specification of its files. The reader follows the Krita manual, KDE's "Tile Data Format" page, the
-LZF block format and public descriptions of the layer tree. It has not yet been checked against files Krita wrote, so treat
-it as early: please report a file it reads wrongly.
+LZF block format and public descriptions of the layer tree, and is checked against files Krita 5.3 wrote.
 
 ## Loading
 
@@ -20,7 +19,7 @@ from the stored picture. Probe reads headers and decodes no pixels.
 
 `LayeredImage.ReadLayers` reads the layer tree into a `LayeredDocument` (see [OpenRaster](openraster.md#layers) for the
 API): paint layers and groups with their names, opacity, visibility, place, blend mode, pass-through, inherit alpha
-(`IsClipped`) and transparency masks. An animated layer gives its first frame. The image's ICC profile is kept in
+(`IsClipped`) and transparency masks (see the [layered files guide](../guides/layered-files.md)). An animated layer gives its first frame. The image's ICC profile is kept in
 `Metadata` and not applied.
 
 Filter layers and filter masks are kept in `LayeredLayer.Filters`, each a `LayeredFilter` with its settings.
@@ -55,7 +54,14 @@ A `compositeop` whose formula Egami's `BlendMode` has draws with it: `normal`, `
 `destination-atop` and `copy`. `soft_light` (Photoshop's), `hard_mix_photoshop`, `allanon`, `geometric_mean`, `grain_extract` and `grain_merge`
 are drawn too, for Krita files only. Any other draws as Normal; the warning names it. `BlendModeName` keeps Krita's name.
 
-Blending is on the stored values. Krita's "Color" family weighs the channels slightly differently from Egami's.
+Blending is on the stored values. The color modes (`hue`, `saturation`, `color`, `luminize`, `darker color`,
+`lighter color`) weigh channels by Rec. 601's luma, as Krita does. In float documents `add`, `subtract` and `linear light`
+are not cut off at 0 and 1 before compositing. A pass-through group's layers draw as if there were no group: each takes its
+opacity and inherit alpha, and its masks and filter masks do nothing.
+
+Against the pictures Krita 5.3 stored, 16-bit and float documents match within a step of 8 bits, and 8-bit ones too where
+pixels are opaque, give or take 2. Where they are partly transparent, Krita's integer rounding can put a color a few steps
+off (more at an alpha near 0). Dissolve's random pattern is Egami's own.
 
 ## What is left out
 

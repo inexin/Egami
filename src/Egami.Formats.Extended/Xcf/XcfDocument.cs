@@ -227,7 +227,8 @@ internal sealed class XcfDocument
                 4 => new(4, true, true),
                 _ => null,
             },
-            _ => (c, Version >= 7) switch
+            // GIMP 3 also writes …75, its perceptual encoding, which is sRGB's: the same here as the gamma encoding.
+            _ => (Version >= 7 && c % 100 == 75 ? c - 25 : c, Version >= 7) switch
             {
                 (100 or 150, _) => new(1, false, c == 100),
                 (200 or 250, _) => new(2, false, c == 200),

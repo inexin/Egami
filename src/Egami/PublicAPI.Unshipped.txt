@@ -328,3 +328,5 @@ Egami.Metadata.ContentCredentialsEdit.Keep = 0 -> Egami.Metadata.ContentCredenti
 Egami.Metadata.ContentCredentialsEdit.Remove = 1 -> Egami.Metadata.ContentCredentialsEdit
 Egami.Metadata.MetadataEditOptions.ContentCredentials.get -> Egami.Metadata.ContentCredentialsEdit
 Egami.Metadata.MetadataEditOptions.ContentCredentials.init -> void
+Egami.Formats.RasterInfo.LayerCount.get -> int?
+Egami.Formats.RasterInfo.LayerCount.init -> void

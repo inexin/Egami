@@ -13,7 +13,7 @@ internal sealed class PdnReader : IFormatReader
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         byte[] data = InputData.ReadToEnd(input, Array.MaxLength, out int length);
-        (int width, int height) = PdnDocument.ReadSize(data.AsMemory(0, length), input.Context);
+        (int width, int height, int? layers) = PdnDocument.ReadSize(data.AsMemory(0, length), input.Context);
         return new RasterInfo
         {
             Format = PdnFormat.Info,
@@ -21,6 +21,7 @@ internal sealed class PdnReader : IFormatReader
             Height = height,
             Layout = Rgba8.Layout,
             FrameCount = 1,
+            LayerCount = layers,
             EstimatedBytes = 4L * width * height,
             Access = RasterAccess.Buffered,
             WorkingBytes = StackFlattener.WorkingBytes(width, height, 0),

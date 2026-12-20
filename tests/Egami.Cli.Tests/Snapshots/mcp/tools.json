@@ -1460,13 +1460,13 @@
     {
       "name": "layers",
       "title": "egami layers",
-      "description": "Write each layer of a PSD or PSB file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode, opacity, visibility and group.",
+      "description": "Write each layer of a PSD, PSB, XCF, OpenRaster, Krita or Paint.NET file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode as the file's app names it, opacity, visibility and group.",
       "inputSchema": {
         "type": "object",
         "properties": {
           "input": {
             "type": "string",
-            "description": "The PSD or PSB file, or - for standard input."
+            "description": "The PSD, PSB, XCF, OpenRaster, Krita or Paint.NET file, or - for standard input."
           },
           "folder": {
             "type": "string",

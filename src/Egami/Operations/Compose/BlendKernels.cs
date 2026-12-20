@@ -105,7 +105,8 @@ internal static class BlendKernels
     /// Blends premultiplied float RGBA <paramref name="source"/> pixels onto <paramref name="destination"/> in place, every mode in
     /// single precision. A four-float source is a solid color; coverage works as in <see cref="Blend8"/>.
     /// </summary>
-    internal static void BlendFloat(BlendMode mode, ReadOnlySpan<float> source, Span<float> destination, ReadOnlySpan<byte> coverage, float opacity, int x = 0, int y = 0)
+    internal static void BlendFloat(BlendMode mode, ReadOnlySpan<float> source, Span<float> destination, ReadOnlySpan<byte> coverage, float opacity, int x = 0, int y = 0,
+        float lumR = 0.3f, float lumG = 0.59f, float lumB = 0.11f)
     {
         if (mode == BlendMode.Destination)
         {
@@ -124,7 +125,7 @@ internal static class BlendKernels
             int si = solid ? 0 : p * 4, di = p * 4;
             F1 sr = new(source[si] * opacity), sg = new(source[si + 1] * opacity), sb = new(source[si + 2] * opacity), sa = new(source[si + 3] * opacity);
             F1 dr = new(destination[di]), dg = new(destination[di + 1]), db = new(destination[di + 2]), da = new(destination[di + 3]);
-            Normalized<F1, U1>(mode, 0.3f, 0.59f, 0.11f, ref sr, ref sg, ref sb, ref sa, dr, dg, db, da);
+            Normalized<F1, U1>(mode, lumR, lumG, lumB, ref sr, ref sg, ref sb, ref sa, dr, dg, db, da);
             if (!coverage.IsEmpty && coverage[p] != 255)
             {
                 float t = coverage[p] / 255f;

@@ -27,7 +27,7 @@ internal sealed class OraReader : IFormatReader
                 try
                 {
                     RasterInfo png = Raster.Probe(merged, input.Context, PngOptions(options));
-                    return png with { Format = OpenRasterFormat.Info, Access = RasterAccess.Buffered };
+                    return png with { Format = OpenRasterFormat.Info, Access = RasterAccess.Buffered, LayerCount = LayerCount(package, input.Context) };
                 }
                 catch (Exception e) when (Skippable(e, options))
                 {
@@ -45,6 +45,7 @@ internal sealed class OraReader : IFormatReader
             Height = stack.Height,
             Layout = layout,
             FrameCount = 1,
+            LayerCount = Count(stack.Layers),
             EstimatedBytes = (long)stack.Width * stack.Height * layout.BytesPerPixel,
             Access = RasterAccess.Buffered,
             WorkingBytes = StackFlattener.WorkingBytes(stack.Width, stack.Height, stack.Depth),
@@ -103,7 +104,11 @@ internal sealed class OraReader : IFormatReader
             for (int i = elements.Count - 1; i >= 0; i--)
             {
                 OraElement element = elements[i];
-                StackLayer settings = new(element.Name, element.Opacity, OraStack.ModeOf(element.CompositeOp), element.IsVisible, IsPassThrough: element.IsPassThrough, ModeName: element.CompositeOp);
+                StackLayer settings = new(element.Name, element.Opacity, OraStack.ModeOf(element.CompositeOp), element.IsVisible, IsPassThrough: element.IsPassThrough, ModeName: element.CompositeOp, Formula: OraStack.FormulaOf(element.CompositeOp))
+                {
+                    SharesOpacity = true,
+                    VideoLuma = OraStack.UsesVideoLuma(element.CompositeOp),
+                };
                 result.Add(element.Kind == LayeredLayerKind.Group
                     ? new LayerNode(settings, Nodes(element.Children), null, false, 0, 0)
                     : new LayerNode(settings, null, () => Decode(element), true, element.X, element.Y));
@@ -193,7 +198,7 @@ internal sealed class OraReader : IFormatReader
                 return null;
             }
         };
-        return new LayeredDocument(stack.Width, stack.Height, OpenRasterFormat.Info, metadata, [.. layers], context, readMerged);
+        return new LayeredDocument(stack.Width, stack.Height, OpenRasterFormat.Info, metadata, [.. layers], context, readMerged) { SharesGroupOpacity = true };
 
         // Bottom to top, a group after its contents.
         List<int> Add(List<OraElement> elements)
@@ -223,7 +228,7 @@ internal sealed class OraReader : IFormatReader
                 {
                     IsPassThrough = element.IsPassThrough,
                 };
-                LayeredLayer layer = new(info, layers.Count, pixels, element.X, element.Y, null);
+                LayeredLayer layer = new(info, layers.Count, pixels, element.X, element.Y, null) { Formula = OraStack.FormulaOf(element.CompositeOp) };
                 layers.Add(layer);
 
                 foreach (int child in inside)
@@ -235,6 +240,21 @@ internal sealed class OraReader : IFormatReader
             }
 
             return added;
+        }
+    }
+
+    private static int Count(List<OraElement> elements) => elements.Sum(e => 1 + Count(e.Children));
+
+    // A stack.xml that cannot be read says nothing about the picture beside it.
+    private static int? LayerCount(ZipPackage package, EgamiContext context)
+    {
+        try
+        {
+            return Count(Stack(package, context).Layers);
+        }
+        catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException or InvalidDataException)
+        {
+            return null;
         }
     }
 

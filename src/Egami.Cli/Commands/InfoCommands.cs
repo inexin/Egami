@@ -177,9 +177,10 @@ internal static class InfoCommands
         string frames = info.FrameCount is > 1 ? $", {info.FrameCount} frames" : string.Empty;
         string images = info.ImageCount is > 1 ? $", {info.ImageCount} images" : string.Empty;
         string orientation = info.Orientation is ImageOrientation.Normal or ImageOrientation.Unknown ? string.Empty : $", {MetadataReport.Orientation(info.Orientation)}";
+        string layers = info.LayerCount is int layerCount ? $", {layerCount} layer{(layerCount == 1 ? string.Empty : "s")}" : string.Empty;
         string meta = info.HasMetadata ? ", metadata" : string.Empty;
         string indices = info.BitsPerIndex is int bits ? $", {bits}-bit palette indices{(colors is int count ? $", {count} colors" : string.Empty)}" : string.Empty;
-        output.WriteLine($"{file.Display}: {info.Format.Name} {info.Width}x{info.Height}{frames}{images}, {MetadataReport.Pixels(info.Layout)}{indices}{orientation}{meta}");
+        output.WriteLine($"{file.Display}: {info.Format.Name} {info.Width}x{info.Height}{frames}{images}{layers}, {MetadataReport.Pixels(info.Layout)}{indices}{orientation}{meta}");
         if (info.GeoReference is { } geo)
         {
             GeoReport.WriteText(output, geo, info.Width, info.Height, everything: false);
@@ -229,6 +230,10 @@ internal static class InfoCommands
         json.WriteNumber("height", info.Height);
         json.Number("frames", info.FrameCount);
         json.Number("images", info.ImageCount);
+        if (info.LayerCount is int layers)
+        {
+            json.WriteNumber("layers", layers);
+        }
         json.Number("loopCount", info.LoopCount);
         json.WriteString("orientation", MetadataReport.Orientation(info.Orientation));
         json.WriteStartObject("pixels");

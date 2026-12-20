@@ -15,7 +15,8 @@ the file's `xres` and `yres`. Probe reads the file and its headers and decodes n
 ## Layers
 
 `LayeredImage.ReadLayers` reads every layer with its pixels, at the layer's own size and place. It reads OpenRaster, PSD, PSB
-[XCF](xcf.md), [Krita](krita.md) and [Paint.NET](paint-net.md) files and needs no registration. `Layers` runs bottom to top, a group after its contents, which name it in `ParentIndex`.
+[XCF](xcf.md), [Krita](krita.md) and [Paint.NET](paint-net.md) files and needs no registration (the
+[layered files guide](../guides/layered-files.md) has recipes). `Layers` runs bottom to top, a group after its contents, which name it in `ParentIndex`.
 Each layer's `Info`, a `LayeredLayerInfo`, has its name, opacity, blend mode (Egami's and the app's own name), visibility,
 clipping, pass-through and `LayeredLayerKind`: layer, group, filter, fill, vector or text. A PSD layer can have a
 `LayeredMask`. Set a changed copy of `Info` and `Flatten` draws the document that way. `LayeredFlattenOptions` turns a PSD's
@@ -31,8 +32,13 @@ use `PsdImage.ReadLayers` for its inks.
 OpenRaster layers composite by the W3C Compositing and Blending specification on their stored values, onto a transparent
 canvas. All of the specification's `composite-op` values apply: the blend modes, `svg:plus`, and the `svg:dst-in`,
 `svg:dst-out`, `svg:src-atop` and `svg:dst-atop` operators. `svg:exclusion` and `svg:plus-lighter` are read too. A stack is
-isolated unless it says `isolation="auto"`. An `auto` stack passes through: its layers blend with what is under it, and its
-opacity fades the change they make.
+isolated unless it says `isolation="auto"`. An `auto` stack passes through: its layers blend with what is under it, each
+with the stack's opacity, and the stack's `composite-op` is ignored. Krita's own modes (`krita:behind`, `krita:allanon` and
+so on) draw as in [Krita files](krita.md#blend-modes).
+
+The stored picture can differ from the layers flattened, since each app composites its own way. GIMP composites in linear
+light and clips most modes to the backdrop. Krita writes its Add as `svg:plus`, and weighs colors by other weights than the
+specification's in `svg:color`, `svg:hue`, `svg:saturation` and `svg:luminosity`. Load and `Merged` give the app's picture.
 
 ## What is left out
 

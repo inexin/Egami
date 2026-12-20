@@ -121,7 +121,7 @@ internal abstract class LayerFlattener
     /// Ends a pass-through group: the backdrop before and after its contents, mixed by the group's
     /// <paramref name="opacity"/> and its mask (<see cref="GroupMaskRow"/>).
     /// </summary>
-    private protected void MixPassThrough(Frame group, Frame parent, float opacity)
+    private protected void MixPassThrough(Frame group, Frame parent, float opacity, BlendSpace? space = null)
     {
         float[] before = parent.Canvas;
         float[] after = group.Canvas;
@@ -130,6 +130,17 @@ internal abstract class LayerFlattener
             Span<float> shape = _row.AsSpan(0, _width);
             GroupMaskRow(group, y, shape);
             int row = _stride * y * _width;
+            if (space is BlendSpace mixed)
+            {
+                for (int x = 0; x < _width; x++)
+                {
+                    shape[x] *= opacity;
+                }
+
+                LayerComposite.MixRow(mixed, after.AsSpan(row, _stride * _width), before.AsSpan(row, _stride * _width), shape, IsLinear);
+                continue;
+            }
+
             for (int x = 0; x < _width; x++)
             {
                 float t = shape[x] * opacity;
@@ -251,6 +262,10 @@ internal abstract class LayerFlattener
                 else if (layer.Formula is Func<float, float, float> formula)
                 {
                     Separable(formula, s, d, layer.Opacity);
+                }
+                else if (layer.VideoLuma)
+                {
+                    BlendKernels.BlendFloat(mode, s, d, default, layer.Opacity, area.X, y, 0.299f, 0.587f, 0.114f);
                 }
                 else
                 {
@@ -488,5 +503,9 @@ internal abstract class LayerFlattener
     /// <param name="Ranges">Its blending ranges, or <see langword="null"/> when they hide nothing.</param>
     /// <param name="Compositing">How it composites instead of <paramref name="Mode"/>, or <see langword="null"/>.</param>
     /// <param name="Formula">A format's own separable mode, used in place of <paramref name="Mode"/>; RGB canvases only.</param>
-    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null, LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null);
+    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null, LayerCompositing? Compositing = null, Func<float, float, float>? Formula = null)
+    {
+        /// <summary>Gets whether the modes that weigh colors use Rec. 601's weights; RGB canvases only.</summary>
+        public bool VideoLuma { get; init; }
+    }
 }

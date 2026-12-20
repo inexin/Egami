@@ -1,11 +1,11 @@
 Description:
-  Write each layer of a PSD or PSB file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode, opacity, visibility and group.
+  Write each layer of a PSD, PSB, XCF, OpenRaster, Krita or Paint.NET file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode as the file's app names it, opacity, visibility and group.
 
 Usage:
   egami layers <input> <folder> [options]
 
 Arguments:
-  <input>   The PSD or PSB file, or - for standard input.
+  <input>   The PSD, PSB, XCF, OpenRaster, Krita or Paint.NET file, or - for standard input.
   <folder>  The folder to write the layers and layers.json into; made when missing.
 
 Options:

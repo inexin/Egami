@@ -45,6 +45,7 @@ public class XcfTests
             data.Add(19, 600, 1, 3, compression);
             data.Add(19, 600, 1, 2, compression);
             data.Add(26, 750, 0, 1, compression);
+            data.Add(26, 175, 0, 1, compression); // GIMP 3's perceptual encoding.
         }
 
         return data;
@@ -211,7 +212,11 @@ public class XcfTests
             for (int c = 0; c < 3; c++)
             {
                 double cb = bottom[(4 * i) + c] / 255.0, cs = top[(4 * i) + c] / 255.0;
-                double f = Math.Clamp(Formula(mode, cb, cs), 0, 1);
+
+                // GIMP's current additive modes, dodges and burns keep what they reach past 0 and 1 until it is composited.
+                bool unclamped = mode is 33 or 34 or 41 or 42 or 43 or 46 or 47 or 50 or 53;
+                double f = Formula(mode, cb, cs, unclamped);
+                f = unclamped ? f : Math.Clamp(f, 0, 1);
                 double expected;
                 if (legacy)
                 {
@@ -221,7 +226,7 @@ public class XcfTests
                 }
                 else
                 {
-                    expected = Encode(Decode(cb) + (s * (Decode(f) - Decode(cb))));
+                    expected = Encode(Math.Clamp(Decode(cb) + (s * (Decode(f) - Decode(cb))), 0, 1));
                 }
 
                 Assert.True(Math.Abs(got[c] - (expected * 255)) <= 1.01, $"Mode {mode}, pixel {i}, channel {c}: {got[c]} for {expected * 255:F2}.");
@@ -279,6 +284,56 @@ public class XcfTests
         Assert.Equal(white, Two(55, black, white)); // Luma lighten.
         Rgba8 luminance = Two(56, new Rgba8(100, 100, 100, 255), white);
         Assert.Equal(white, luminance, Close);
+    }
+
+    /// <summary>Pixels GIMP 3.2 gave: the mode, the spaces its file says, the two layers and the export.</summary>
+    [Theory]
+    [InlineData(34, -1, new byte[] { 33, 118, 214, 255 }, new byte[] { 201, 97, 254, 179 }, new byte[] { 0, 88, 0, 255 })] // Subtract goes below 0.
+    [InlineData(51, -4, new byte[] { 201, 125, 54, 125 }, new byte[] { 32, 223, 201, 255 }, new byte[] { 0, 255, 255, 125 })] // Hard mix at exactly 1.
+    [InlineData(54, -1, new byte[] { 94, 140, 53, 255 }, new byte[] { 214, 2, 253, 255 }, new byte[] { 214, 2, 253, 255 })] // Luma darken, D50 weights.
+    [InlineData(57, -1, new byte[] { 40, 49, 215, 255 }, new byte[] { 16, 37, 217, 179 }, new byte[] { 67, 68, 211, 80 })] // Color erase.
+    public void ModesGiveWhatGimpGives(int mode, int blend, byte[] bottom, byte[] top, byte[] expected)
+    {
+        XcfFile file = new(1, 1);
+        file.Layers.Add(new XcfEntry { Name = "top", Width = 1, Height = 1, Pixels = top, Mode = mode, BlendSpace = blend, CompositeSpace = -1 });
+        file.Layers.Add(new XcfEntry { Name = "bottom", Width = 1, Height = 1, Pixels = bottom });
+
+        using Raster flat = Raster.Load(new MemoryStream(file.Build()), Context);
+
+        Rgba8 p = Assert.IsType<Raster<Rgba8>>(flat).Row(0)[0];
+        Assert.Equal(new Rgba8(expected[0], expected[1], expected[2], expected[3]), p, Close);
+    }
+
+    [Fact]
+    public void APassThroughGroupsOpacityMixesInLinearLight()
+    {
+        XcfFile file = new(1, 1);
+        XcfEntry group = Solid(default, 61);
+        (group.Group, group.Path, group.Opacity) = (true, [0], 0.5f);
+        XcfEntry child = Solid(new Rgba8(0, 0, 0, 255), 28);
+        child.Path = [0, 0];
+        file.Layers.AddRange([group, child, Solid(new Rgba8(255, 255, 255, 255), 0)]);
+        file.Layers[2].Path = [1];
+
+        using Raster flat = Raster.Load(new MemoryStream(file.Build()), Context);
+
+        // Half of white's light is 188, not 128.
+        Assert.Equal(new Rgba8(188, 188, 188, 255), Assert.IsType<Raster<Rgba8>>(flat).Row(0)[0], Close);
+    }
+
+    [Theory]
+    [InlineData(1, 0.5)] // Linear light.
+    [InlineData(2, 0.2140)] // "Non-linear": sRGB's encoding, also on a linear image.
+    public void CompositeSpacesOfALinearImage(int space, double expected)
+    {
+        static byte[] Gray(float v) => [.. new[] { v, v, v, 1f }.SelectMany(f => BitConverter.GetBytes(f).Reverse())];
+        XcfFile file = new(1, 1) { Version = 12, Precision = 600 };
+        file.Layers.Add(new XcfEntry { Name = "top", Width = 1, Height = 1, Pixels = Gray(1), Opacity = 0.5f, CompositeSpace = space });
+        file.Layers.Add(new XcfEntry { Name = "bottom", Width = 1, Height = 1, Pixels = Gray(0) });
+
+        using Raster flat = Raster.Load(new MemoryStream(file.Build()), Context);
+
+        Assert.Equal(expected, Assert.IsType<Raster<RgbaF32>>(flat).Row(0)[0].R, 3e-3);
     }
 
     [Theory]
@@ -729,11 +784,11 @@ public class XcfTests
         return unit;
     }
 
-    private static double Formula(int mode, double cb, double cs)
+    private static double Formula(int mode, double cb, double cs, bool unclamped)
     {
         double screen = 1 - ((1 - cb) * (1 - cs));
         static double Over(double cb, double cs) => cb < 0.5 ? 2 * cb * cs : 1 - (2 * (1 - cb) * (1 - cs));
-        static double Divide(double a, double b) => b > 0 ? Math.Min(a / b, 1) : a > 0 ? 1 : 0;
+        double Divide(double a, double b) => b > 1e-6 ? (unclamped ? a / b : Math.Min(a / b, 1)) : a > 1e-6 ? (unclamped ? 1e6 : 1) : 0;
         return mode switch
         {
             3 or 30 => cb * cs,

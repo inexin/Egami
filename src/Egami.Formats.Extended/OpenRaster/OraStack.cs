@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Xml;
 
+using Egami.Formats.Extended.Krita;
 using Egami.Formats.Extended.Layers;
 using Egami.Operations;
 
@@ -232,8 +233,19 @@ internal sealed class OraStack
         "svg:dst-out" => BlendMode.DestinationOut,
         "svg:src-atop" => BlendMode.SourceAtop,
         "svg:dst-atop" => BlendMode.DestinationAtop,
-        _ => null,
+        _ => Krita(compositeOp).Mode,
     };
+
+    /// <summary>Returns the formula of one of Krita's own modes that Egami has no <see cref="BlendMode"/> for, else <see langword="null"/>.</summary>
+    public static Func<float, float, float>? FormulaOf(string compositeOp) => Krita(compositeOp).Formula;
+
+    /// <summary>Returns whether a mode is one of Krita's that weighs colors as video does.</summary>
+    public static bool UsesVideoLuma(string compositeOp) =>
+        compositeOp.StartsWith("krita:", StringComparison.Ordinal) && KritaModes.UsesVideoLuma(compositeOp["krita:".Length..]);
+
+    // Krita writes the modes SVG has no name for as "krita:" and its own name.
+    private static (BlendMode? Mode, Func<float, float, float>? Formula) Krita(string compositeOp) =>
+        compositeOp.StartsWith("krita:", StringComparison.Ordinal) ? KritaModes.Of(compositeOp["krita:".Length..]) : default;
 
     private static int Size(XmlReader reader, string name) =>
         int.TryParse(reader.GetAttribute(name), NumberStyles.Integer, CultureInfo.InvariantCulture, out int value) && value > 0

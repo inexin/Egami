@@ -32,7 +32,7 @@ internal sealed class KritaReader : IFormatReader
                 try
                 {
                     RasterInfo png = Raster.Probe(merged, input.Context, PngOptions(options));
-                    return png with { Format = KritaFormat.Info, Access = RasterAccess.Buffered };
+                    return png with { Format = KritaFormat.Info, Access = RasterAccess.Buffered, LayerCount = LayerCount(package, input.Context) };
                 }
                 catch (Exception e) when (Skippable(e, options))
                 {
@@ -50,6 +50,7 @@ internal sealed class KritaReader : IFormatReader
             Height = document.Height,
             Layout = layout,
             FrameCount = 1,
+            LayerCount = Count(document.Layers),
             EstimatedBytes = (long)document.Width * document.Height * layout.BytesPerPixel,
             Access = RasterAccess.Buffered,
             WorkingBytes = StackFlattener.WorkingBytes(document.Width, document.Height, document.Depth),
@@ -177,6 +178,21 @@ internal sealed class KritaReader : IFormatReader
         };
     }
 
+    private static int Count(List<KritaNode> nodes) => nodes.Sum(n => 1 + Count(n.Children));
+
+    // A maindoc.xml that cannot be read says nothing about the picture beside it.
+    private static int? LayerCount(ZipPackage package, EgamiContext context)
+    {
+        try
+        {
+            return Count(Document(package, context).Layers);
+        }
+        catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException or InvalidDataException)
+        {
+            return null;
+        }
+    }
+
     private static KritaDocument Document(ZipPackage package, EgamiContext context) =>
         KritaDocument.Parse(package.Read("maindoc.xml", MaxXmlBytes) ?? throw KritaDocument.Corrupt("the file has no maindoc.xml."), context);
 
@@ -243,8 +259,12 @@ internal sealed class KritaReader : IFormatReader
                     continue;
                 }
 
-                (var mode, var formula) = KritaModes.Of(element.CompositeOp);
-                StackLayer settings = new(element.Name, element.Opacity, mode, element.IsVisible, element.InheritsAlpha, element.IsPassThrough, element.CompositeOp, Formula: formula, ClipsToBackdrop: element.InheritsAlpha);
+                (var mode, var formula) = KritaModes.Of(element.CompositeOp, document.ColorSpace.OutputDepth == 32);
+                StackLayer settings = new(element.Name, element.Opacity, mode, element.IsVisible, element.InheritsAlpha, element.IsPassThrough, element.CompositeOp, Formula: formula, ClipsToBackdrop: element.InheritsAlpha)
+                {
+                    SharesOpacity = true,
+                    VideoLuma = KritaModes.UsesVideoLuma(element.CompositeOp),
+                };
                 List<LayerFilter> filters = [];
                 foreach (LayeredFilter filter in kind == LayeredLayerKind.Filter ? own.Take(1) : own)
                 {
@@ -287,7 +307,7 @@ internal sealed class KritaReader : IFormatReader
                 List<LayeredFilter> own = Filters(element);
                 Note(element, kind, own);
                 List<int> inside = kind == LayeredLayerKind.Group ? Layers(element.Children, layers) : [];
-                (var mode, var formula) = KritaModes.Of(element.CompositeOp);
+                (var mode, var formula) = KritaModes.Of(element.CompositeOp, document.ColorSpace.OutputDepth == 32);
                 LayeredLayerInfo info = new(element.Name, element.Opacity, mode, element.CompositeOp, element.IsVisible, kind)
                 {
                     IsClipped = element.InheritsAlpha,

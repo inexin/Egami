@@ -92,6 +92,12 @@ internal enum BlendSpace
 /// <param name="Legacy">Whether the mode is one of GIMP 2.8's, whose clip to backdrop weighs the two coverages.</param>
 internal sealed record LayerCompositing(LayerMode Mode, CompositeMode Composite, BlendSpace Blend, BlendSpace CompositeIn, bool Legacy = false)
 {
+    /// <summary>
+    /// Gets whether modes that can leave 0 to 1 (addition, subtract, the dodges and burns, the grain modes) keep what they
+    /// reach until it has been composited, as GIMP's current modes do.
+    /// </summary>
+    public bool Unclamped { get; init; }
+
     /// <summary>Gets whether the result differs from the backdrop where the layer is transparent.</summary>
     public bool Unbounded => Composite is CompositeMode.ClipToLayer or CompositeMode.Intersection;
 
@@ -112,6 +118,32 @@ internal static class LayerComposite
 
     private static float[]? s_toLinear;
     private static float[]? s_toEncoded;
+
+    /// <summary>
+    /// Moves a row of premultiplied <paramref name="before"/> pixels toward <paramref name="after"/> by
+    /// <paramref name="weights"/>, mixing in <paramref name="space"/>.
+    /// </summary>
+    public static void MixRow(BlendSpace space, ReadOnlySpan<float> after, Span<float> before, ReadOnlySpan<float> weights, bool linear)
+    {
+        BlendSpace stored = linear ? BlendSpace.Linear : BlendSpace.Perceptual;
+        space = space == BlendSpace.Stored ? stored : space;
+        for (int i = 0; i < weights.Length; i++)
+        {
+            float t = weights[i];
+            int at = 4 * i;
+            if (t <= 0)
+            {
+                continue;
+            }
+
+            float a = before[at + 3], b = after[at + 3];
+            float alpha = a + ((b - a) * t);
+            Color from = a > 0 ? Convert(new Color(before[at] / a, before[at + 1] / a, before[at + 2] / a), stored, space) * a : default;
+            Color to = b > 0 ? Convert(new Color(after[at] / b, after[at + 1] / b, after[at + 2] / b), stored, space) * b : default;
+            Color mixed = alpha > 0 ? Convert((from + ((to - from) * t)) / alpha, space, stored) * alpha : default;
+            (before[at], before[at + 1], before[at + 2], before[at + 3]) = (mixed.R, mixed.G, mixed.B, alpha);
+        }
+    }
 
     /// <summary>Composites a row of premultiplied <paramref name="source"/> pixels onto <paramref name="destination"/>.</summary>
     /// <param name="compositing">The layer's mode and spaces.</param>
@@ -176,7 +208,10 @@ internal static class LayerComposite
                     {
                         (Color erased, float kept) = EraseColor(Convert(cb, stored, blend), Convert(cs, stored, blend));
                         alpha = b * (1 - (a * (1 - kept)));
-                        result = under + ((Convert(erased, blend, composite) - under) * a);
+
+                        // The current mode erases that much of the layer's coverage; GIMP 2.8's blends toward what is left.
+                        result = compositing.Legacy ? under + ((Convert(erased, blend, composite) - under) * a)
+                            : alpha > 0 ? ((under * (1 - a)) + (Convert(erased, blend, composite) * (a * kept))) * (b / alpha) : default;
                         break;
                     }
 
@@ -188,7 +223,9 @@ internal static class LayerComposite
                             LayerMode.LchHue or LayerMode.LchChroma or LayerMode.LchColor or LayerMode.LchLightness =>
                                 Convert(Lch(mode, Convert(cb, stored, BlendSpace.Lab), Convert(cs, stored, BlendSpace.Lab)), BlendSpace.Lab, composite),
                             LayerMode.Luminance => Convert(Luminance(Convert(cb, stored, BlendSpace.Linear), Convert(cs, stored, BlendSpace.Linear)), BlendSpace.Linear, composite),
-                            _ => Convert(Mix(mode, Convert(cb, stored, blend), Convert(cs, stored, blend), clamp), blend, composite),
+                            _ when blend == BlendSpace.Lab =>
+                                Convert(Mix(mode, Convert(cb, stored, blend) * 100, Convert(cs, stored, blend) * 100, false, false) * 0.01f, blend, composite),
+                            _ => Convert(Mix(mode, Convert(cb, stored, blend), Convert(cs, stored, blend), clamp, compositing.Unclamped), blend, composite),
                         };
 
                         if (compositing.Legacy && compositing.Composite == CompositeMode.ClipToBackdrop && mode != LayerMode.Normal)
@@ -235,8 +272,25 @@ internal static class LayerComposite
     }
 
     /// <summary>Returns a mode's color from the backdrop's and the layer's, channel by channel or in HSV or HSL.</summary>
-    private static Color Mix(LayerMode mode, Color b, Color s, bool clamp)
+    private static Color Mix(LayerMode mode, Color b, Color s, bool clamp, bool unclamped)
     {
+        if (unclamped)
+        {
+            clamp &= mode is not (LayerMode.Addition or LayerMode.Subtract or LayerMode.LinearBurn or LayerMode.LinearLight
+                or LayerMode.GrainExtract or LayerMode.GrainMerge);
+            switch (mode)
+            {
+                case LayerMode.Divide:
+                    return new(Ratio(b.R, s.R), Ratio(b.G, s.G), Ratio(b.B, s.B));
+                case LayerMode.Dodge:
+                    return new(Ratio(b.R, 1 - s.R), Ratio(b.G, 1 - s.G), Ratio(b.B, 1 - s.B));
+                case LayerMode.Burn:
+                    return new(1 - Ratio(1 - b.R, s.R), 1 - Ratio(1 - b.G, s.G), 1 - Ratio(1 - b.B, s.B));
+                default:
+                    break;
+            }
+        }
+
         Color result = mode switch
         {
             LayerMode.Multiply => new(b.R * s.R, b.G * s.G, b.B * s.B),
@@ -257,11 +311,11 @@ internal static class LayerComposite
             LayerMode.VividLight => new(Vivid(b.R, s.R), Vivid(b.G, s.G), Vivid(b.B, s.B)),
             LayerMode.PinLight => new(Pin(b.R, s.R), Pin(b.G, s.G), Pin(b.B, s.B)),
             LayerMode.LinearLight => new(b.R + (2 * s.R) - 1, b.G + (2 * s.G) - 1, b.B + (2 * s.B) - 1),
-            LayerMode.HardMix => new(b.R + s.R >= 1 ? 1 : 0, b.G + s.G >= 1 ? 1 : 0, b.B + s.B >= 1 ? 1 : 0),
+            LayerMode.HardMix => new(HardMix(b.R, s.R), HardMix(b.G, s.G), HardMix(b.B, s.B)),
             LayerMode.Exclusion => new(b.R + s.R - (2 * b.R * s.R), b.G + s.G - (2 * b.G * s.G), b.B + s.B - (2 * b.B * s.B)),
             LayerMode.LinearBurn => new(b.R + s.R - 1, b.G + s.G - 1, b.B + s.B - 1),
-            LayerMode.LumaDarken => Luma(s) < Luma(b) ? s : b,
-            LayerMode.LumaLighten => Luma(s) > Luma(b) ? s : b,
+            LayerMode.LumaDarken => LinearLuminance(s) < LinearLuminance(b) ? s : b,
+            LayerMode.LumaLighten => LinearLuminance(s) > LinearLuminance(b) ? s : b,
             LayerMode.HsvHue => HsvHue(b, s),
             LayerMode.HsvSaturation => HsvSaturation(b, s),
             LayerMode.HsvValue => HsvValue(b, s),
@@ -284,6 +338,12 @@ internal static class LayerComposite
 
     /// <summary>a / b within 0 to 1, where dividing by 0 gives 1, and 0 / 0 gives 0.</summary>
     private static float Quotient(float a, float b) => b > 0 ? Math.Clamp(a / b, 0, 1) : a > 0 ? 1 : 0;
+
+    /// <summary>a / b as far as it goes; dividing by nothing gives far past 1, and 0 / 0 gives 0.</summary>
+    private static float Ratio(float a, float b) => Math.Abs(b) > 1e-6f ? a / b : a > 1e-6f ? 1e6f : 0;
+
+    /// <summary>White where the two add up to 1, with room for what premultiplying rounded off.</summary>
+    private static float HardMix(float b, float s) => b + s >= 1 - 1e-5f ? 1 : 0;
 
     private static float Vivid(float b, float s) => s <= 0.5f ? 1 - Quotient(1 - b, 2 * s) : Quotient(b, 2 * (1 - s));
 
@@ -431,13 +491,14 @@ internal static class LayerComposite
         };
     }
 
+    // Below 0 the curves go on as their straight part, and above 1 as their power.
     private static float ToLinear(float v) => v is >= 0 and <= 1
         ? Look(s_toLinear ??= Table(Srgb.ToLinear), v)
-        : MathF.CopySign((float)Srgb.ToLinear(MathF.Abs(v)), v);
+        : v < 0 ? v / 12.92f : (float)Srgb.ToLinear(v);
 
     private static float ToEncoded(float v) => v is >= 0.0031308f and <= 1
         ? Look(s_toEncoded ??= Table(Srgb.FromLinear), v)
-        : v is > -0.0031308f and < 0.0031308f ? v * 12.92f : MathF.CopySign((float)Srgb.FromLinear(MathF.Abs(v)), v);
+        : v < 0.0031308f ? v * 12.92f : (float)Srgb.FromLinear(v);
 
     private static float Look(float[] table, float v)
     {
