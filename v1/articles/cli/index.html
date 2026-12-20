@@ -397,8 +397,13 @@ two pixels to a character cell, and a plain Windows console, which prints escape
 16 colors. <code>--protocol sixel</code> or <code>--protocol blocks</code> chooses without asking; <code>egami</code> waits at most 200 milliseconds for the
 terminal's answer.</p>
 <p>A picture is shrunk to fit the window, never enlarged; <code>--width</code> and <code>--height</code>, in character cells, give the box to fill
-instead. Transparent pixels keep the terminal's background. <code>--frame 3</code> shows one frame of an animation, and <code>--play</code> plays it
+instead. Half blocks are coarse, so there a small picture is drawn 40 columns wide, or one half block a pixel when it has fewer
+than 40 pixels across. Fully transparent pixels keep the terminal's background, and soft ones are blended onto the background
+color the terminal reports (black when it does not say). <code>--frame 3</code> shows one frame of an animation, and <code>--play</code> plays it
 in place, as many times as the file says or until a key is pressed (Ctrl+C included); without either, the first frame shows.</p>
+<p>Windows Terminal lays Sixel out on a cell of 10×20 pixels, reports only that cell, and stretches it to the font's own, so a
+Sixel picture can be a few percent narrower or wider than it should be. <code>show</code> cannot learn the font's cell there: give it
+with <code>--font-cell</code>, such as <code>--font-cell 9x19</code>, to keep circles round.</p>
 <p>Written to a file or a pipe, <code>show</code> asks nothing and draws half blocks, and Sixel only with <code>--protocol sixel</code>; a single Sixel
 picture is then a Sixel file, with no name above it. <code>egami mcp</code> does not offer <code>show</code>, which needs a terminal.</p>
 <h2 id="tracing-to-svg">Tracing to SVG</h2>

@@ -634,6 +634,7 @@ Options:
   --width &lt;cells&gt;                      Fit the picture into this many character columns instead of the window's.
   --height &lt;cells&gt;                     Fit the picture into this many lines instead of the window's.
   --protocol &lt;auto|sixel|blocks&gt;       How to draw: auto (Sixel where the terminal says it can, else half blocks), sixel or blocks. [default: auto]
+  --font-cell &lt;WxH&gt;                    The font's character cell in pixels, to correct the shape where the terminal reports another size (Windows Terminal reports 10x20 for Sixel).
   --frame &lt;number&gt;                     Show this frame of an animation, from 0.
   --play                               Play an animation in place, until a key or its last loop.
   --trace &lt;file.json&gt;                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
