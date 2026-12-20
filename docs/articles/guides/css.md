@@ -115,6 +115,7 @@ consumer's job.
 invalid value is dropped and an earlier valid one wins:
 
 - Boxes: `margin`, `padding`, `border` and their sides, `border-width`, `border-style`, `border-color`, `border-radius`,
+  the [corner shapes](#corner-shapes),
   `width`, `height` with their `min-` and `max-` forms, and `box-sizing`.
 - Backgrounds: the `background-*` longhands, which hold one comma-separated item per layer, and the `background` shorthand.
 - Lists: `list-style` and its longhands. Tables: `border-collapse`, `border-spacing`, `caption-side`, `empty-cells`,
@@ -129,6 +130,26 @@ Shorthands expand into longhands; what a shorthand leaves out is reset to its in
 style sheet and what each property means for layout stay with the consumer.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Css.cs#box)]
+
+## Corner shapes
+
+The default registry has the `corner-shape` properties of CSS Borders 4: the `corner-top-left-shape` longhands of the four
+corners, initially `round` and not inherited, and these shorthands:
+
+| Shorthand | Sets |
+| --- | --- |
+| `corner-shape` | the four shapes, one to four values from the top-left, clockwise |
+| `corner-top-shape`, `-right-`, `-bottom-`, `-left-` | the two shapes of a side, left before right and top before bottom |
+| `corner-top-left` and the other corners | a corner's shape and `border-*-radius`, in either order |
+| `corner-top`, `-right`, `-bottom`, `-left` | a side's shapes and radii |
+| `corner` | all shapes and radii |
+
+A shape or radius left out of a `corner` shorthand is reset to `round` or `0`. `TryGetCornerShape` gives a shape's
+superellipse parameter: `round` 1, `squircle` 2, `square` positive infinity, `bevel` 0, `scoop` -1, `notch` negative
+infinity, or the argument of `superellipse()`. Values keep the text the style sheet wrote. The flow-relative forms, such as
+`corner-start-start-shape`, are not registered.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Css.cs#corners)]
 
 ## Pages
 
