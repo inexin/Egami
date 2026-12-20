@@ -1,6 +1,8 @@
 #nullable enable
 Egami.Drawing.Stroke.Widths.get -> Egami.Drawing.WidthProfile?
 Egami.Drawing.Stroke.Widths.init -> void
+Egami.Drawing.Tracing.TracedShape.Widths.get -> Egami.Drawing.WidthProfile?
+Egami.Drawing.Tracing.TracedShape.Widths.init -> void
 Egami.Drawing.WidthInterpolation
 Egami.Drawing.WidthInterpolation.Linear = 1 -> Egami.Drawing.WidthInterpolation
 Egami.Drawing.WidthInterpolation.Smooth = 0 -> Egami.Drawing.WidthInterpolation
@@ -9,18 +11,30 @@ Egami.Drawing.WidthProfile.<Clone>$() -> Egami.Drawing.WidthProfile!
 Egami.Drawing.WidthProfile.Equals(Egami.Drawing.WidthProfile? other) -> bool
 Egami.Drawing.WidthProfile.Interpolation.get -> Egami.Drawing.WidthInterpolation
 Egami.Drawing.WidthProfile.Interpolation.init -> void
+Egami.Drawing.WidthProfile.Kind.get -> Egami.Drawing.WidthProfileKind
 Egami.Drawing.WidthProfile.Stops.get -> System.Collections.Generic.IReadOnlyList<Egami.Drawing.WidthStop>!
+Egami.Drawing.WidthProfileKind
+Egami.Drawing.WidthProfileKind.Distances = 1 -> Egami.Drawing.WidthProfileKind
+Egami.Drawing.WidthProfileKind.Fractions = 0 -> Egami.Drawing.WidthProfileKind
+Egami.Drawing.WidthProfileKind.PerPoint = 2 -> Egami.Drawing.WidthProfileKind
+Egami.Drawing.WidthProfileKind.Taper = 3 -> Egami.Drawing.WidthProfileKind
 Egami.Drawing.WidthStop
 Egami.Drawing.WidthStop.Equals(Egami.Drawing.WidthStop other) -> bool
+Egami.Drawing.WidthStop.Left.get -> float
 Egami.Drawing.WidthStop.Position.get -> float
+Egami.Drawing.WidthStop.Right.get -> float
 Egami.Drawing.WidthStop.Width.get -> float
 Egami.Drawing.WidthStop.WidthStop() -> void
+Egami.Drawing.WidthStop.WidthStop(float position, float left, float right) -> void
 Egami.Drawing.WidthStop.WidthStop(float position, float width) -> void
 override Egami.Drawing.WidthProfile.Equals(object? obj) -> bool
 override Egami.Drawing.WidthProfile.GetHashCode() -> int
 override Egami.Drawing.WidthProfile.ToString() -> string!
 override Egami.Drawing.WidthStop.GetHashCode() -> int
+static Egami.Drawing.WidthProfile.AtDistances(params System.ReadOnlySpan<Egami.Drawing.WidthStop> stops) -> Egami.Drawing.WidthProfile!
 static Egami.Drawing.WidthProfile.Create(params System.ReadOnlySpan<Egami.Drawing.WidthStop> stops) -> Egami.Drawing.WidthProfile!
+static Egami.Drawing.WidthProfile.PerPoint(params System.ReadOnlySpan<float> widths) -> Egami.Drawing.WidthProfile!
+static Egami.Drawing.WidthProfile.Taper(float start, float end, Egami.Drawing.WidthInterpolation easing = Egami.Drawing.WidthInterpolation.Smooth) -> Egami.Drawing.WidthProfile!
 static Egami.Drawing.WidthProfile.operator !=(Egami.Drawing.WidthProfile? left, Egami.Drawing.WidthProfile? right) -> bool
 static Egami.Drawing.WidthProfile.operator ==(Egami.Drawing.WidthProfile? left, Egami.Drawing.WidthProfile? right) -> bool
 static Egami.Drawing.WidthStop.operator !=(Egami.Drawing.WidthStop left, Egami.Drawing.WidthStop right) -> bool

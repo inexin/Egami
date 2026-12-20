@@ -8,7 +8,9 @@ namespace Egami.Drawing.Tracing;
 /// <param name="Reach">How many points either side a corner's turn is measured over: about one point per pixel gives 3.</param>
 /// <param name="MildCornerAngle">The turn, in radians, above which a bend that is all at one point (it turns as much over
 /// twice the reach) is a corner too; π for none.</param>
-internal sealed record CurveSettings(double Tolerance, double CornerAngle, bool Lines, bool Arcs, int Reach = 3, double MildCornerAngle = Math.PI)
+/// <param name="Retries">A fit whose squared error is within this many times the tolerance's square is reparameterized before it is split.</param>
+/// <param name="Rounds">The most reparameterizations of one fit.</param>
+internal sealed record CurveSettings(double Tolerance, double CornerAngle, bool Lines, bool Arcs, int Reach = 3, double MildCornerAngle = Math.PI, double Retries = 4, int Rounds = 4)
 {
     /// <summary>The distance within which points count as on one line or one circle.</summary>
     internal double SnapTolerance => Math.Min(0.3, 0.6 * Tolerance);
@@ -377,7 +379,7 @@ internal static class CubicFitter
     }
 
     /// <summary>Schneider's fit of the whole run with the given end tangents, split at the worst point until within tolerance.</summary>
-    private static void Schneider(Vec[] q, Vec t1, Vec t2, CurveSettings settings, List<CurveSegment> output)
+    internal static void Schneider(Vec[] q, Vec t1, Vec t2, CurveSettings settings, List<CurveSegment> output)
     {
         double tolerance2 = settings.Tolerance * settings.Tolerance;
         Stack<(int First, int Last, Vec T1, Vec T2)> pending = new();
@@ -395,9 +397,9 @@ internal static class CubicFitter
             double[] u = ChordLengths(q, first, last);
             (Vec c1, Vec c2) = Generate(q, first, last, u, left, right);
             (double error, int split) = MaxError(q, first, last, c1, c2, u);
-            if (error >= tolerance2 && error < 4 * tolerance2)
+            if (error >= tolerance2 && error < settings.Retries * tolerance2)
             {
-                for (int iteration = 0; iteration < 4 && error >= tolerance2; iteration++)
+                for (int iteration = 0; iteration < settings.Rounds && error >= tolerance2; iteration++)
                 {
                     Reparameterize(q, first, last, c1, c2, u);
                     (c1, c2) = Generate(q, first, last, u, left, right);

@@ -18,6 +18,9 @@ internal static class CenterlineTracer
     /// <summary>The ink a round end adds beyond the skeleton's last point, in widths squared: half a disc.</summary>
     private const double CapArea = Math.PI / 8;
 
+    /// <summary>A stroke whose widths differ by no more than this, in pixels, or a fifth of its width, has one width.</summary>
+    private const double Varies = 0.75;
+
     internal static TraceResult Trace(InkMap ink, byte[] intensities, TraceOptions options, CancellationToken cancellationToken)
     {
         int width = ink.Width, height = ink.Height, n = width * height;
@@ -116,13 +119,22 @@ internal static class CenterlineTracer
                 continue;
             }
 
-            Vec[] points = Refine(chain, coverage, toPaper, width, height);
+            (Vec[] points, double[] across) = Refine(chain, coverage, toPaper, width, height);
             if (!chain.Closed && chain.FreeEnds > 0)
             {
                 // Thinning stops short of a stroke's ends; each free end moves out to half the stroke's width inside the ink's
                 // end, so a round pen reaches where the ink does.
                 double rough = options.StrokeWidth ?? Width(area[c], chain.OwnedLength, chain.FreeEnds);
-                points = Extend(points, chain.Pixel[0] >= 0, chain.Pixel[^1] >= 0, rough, coverage, width, height);
+                Vec[] extended = Extend(points, chain.Pixel[0] >= 0, chain.Pixel[^1] >= 0, rough, coverage, width, height);
+
+                // The points Extend adds have no width of their own.
+                if (extended.Length > points.Length)
+                {
+                    bool front = extended[0] != points[0], back = extended[^1] != points[^1];
+                    across = [.. front ? [double.NaN] : Array.Empty<double>(), .. across, .. back ? [double.NaN] : Array.Empty<double>()];
+                }
+
+                points = extended;
             }
 
             FittedCurve curve = chain.Closed ? CubicFitter.FitClosed(points, settings) : CubicFitter.FitOpen(points, settings);
@@ -137,10 +149,103 @@ internal static class CenterlineTracer
             // the fitted curve's, the share of it the owned pixels span.
             double length = Length(curve) * Math.Min(1, chain.OwnedLength / Math.Max(chain.Length, 1e-6));
             float strokeWidth = options.StrokeWidth ?? (float)Width(area[c], length, chain.FreeEnds);
-            shapes.Add(new TracedShape(builder.ToPath(), Rgba8.Black, TracedShapeKind.Stroke, strokeWidth));
+            shapes.Add(new TracedShape(builder.ToPath(), Rgba8.Black, TracedShapeKind.Stroke, strokeWidth)
+            {
+                Widths = options.StrokeWidth is null ? Profile(points, across, chain.Closed, strokeWidth) : null,
+            });
         }
 
         return new TraceResult(shapes, width, height);
+    }
+
+    /// <summary>
+    /// The widths along a stroke as a profile, from the ink's width across it at its points; <see langword="null"/> where the
+    /// width hardly changes, so that a line of one width stays one.
+    /// </summary>
+    private static WidthProfile? Profile(Vec[] points, double[] across, bool closed, float strokeWidth)
+    {
+        List<double> distances = [], widths = [];
+        double total = 0;
+        for (int i = 0; i < points.Length; i++)
+        {
+            total += i > 0 ? (points[i] - points[i - 1]).Length : 0;
+            if (!double.IsNaN(across[i]))
+            {
+                distances.Add(total);
+                widths.Add(across[i]);
+            }
+        }
+
+        total += closed && points.Length > 1 ? (points[0] - points[^1]).Length : 0;
+        int n = widths.Count;
+        if (n < 3 || !(total > 0) || !(strokeWidth > 0))
+        {
+            return null;
+        }
+
+        // A median of five takes out the single readings a pixel's step or a passing stroke leaves.
+        double[] smooth = new double[n];
+        Span<double> window = stackalloc double[5];
+        for (int i = 0; i < n; i++)
+        {
+            for (int k = 0; k < 5; k++)
+            {
+                int j = i + k - 2;
+                window[k] = widths[closed ? ((j % n) + n) % n : Math.Clamp(j, 0, n - 1)];
+            }
+
+            window.Sort();
+            smooth[i] = window[2];
+        }
+
+        if (smooth.Max() - smooth.Min() <= Math.Max(Varies, 0.2 * strokeWidth))
+        {
+            return null;
+        }
+
+        bool[] kept = new bool[n];
+        kept[0] = kept[n - 1] = true;
+        Stack<(int First, int Last)> pending = new([(0, n - 1)]);
+        double tolerance = Math.Max(0.35, 0.08 * strokeWidth);
+        while (pending.Count > 0)
+        {
+            (int first, int last) = pending.Pop();
+            double worst = tolerance, span = distances[last] - distances[first];
+            int split = -1;
+            for (int i = first + 1; i < last; i++)
+            {
+                double t = span > 0 ? (distances[i] - distances[first]) / span : 0;
+                double off = Math.Abs(smooth[i] - smooth[first] - (t * (smooth[last] - smooth[first])));
+                if (off > worst)
+                {
+                    (worst, split) = (off, i);
+                }
+            }
+
+            if (split >= 0)
+            {
+                kept[split] = true;
+                pending.Push((first, split));
+                pending.Push((split, last));
+            }
+        }
+
+        List<WidthStop> stops = [];
+        for (int i = 0; i < n; i++)
+        {
+            if (kept[i])
+            {
+                stops.Add(new WidthStop((float)Math.Min(distances[i] / total, 1), (float)(smooth[i] / strokeWidth)));
+            }
+        }
+
+        // Round a closed stroke the width comes back to where it started.
+        if (closed && stops[^1].Position < 1)
+        {
+            stops.Add(new WidthStop(1, stops[0].Width));
+        }
+
+        return WidthProfile.Create([.. stops]) with { Interpolation = WidthInterpolation.Linear };
     }
 
     /// <summary>Moves a chain's free ends out along the stroke to half a pen width inside the end of its ink.</summary>
@@ -347,12 +452,16 @@ internal static class CenterlineTracer
     /// The chain's points, each skeleton pixel moved across the stroke to the middle of its ink: the coverage-weighted mean of
     /// the offsets along the normal. Points near a junction, where other strokes' ink lies, stay put.
     /// </summary>
-    private static Vec[] Refine(Chain chain, float[] coverage, double[] toPaper, int width, int height)
+    private static (Vec[] Points, double[] Across) Refine(Chain chain, float[] coverage, double[] toPaper, int width, int height)
     {
         List<Vec> source = chain.Points;
         int count = source.Count;
         Vec[] points = new Vec[count];
         bool[] keep = new bool[count];
+
+        // The ink's width across the stroke at each point, where it can be read; NaN elsewhere.
+        double[] across = new double[count];
+        Array.Fill(across, double.NaN);
 
         // How many points each point is from the nearest junction along the chain.
         int[] gap = new int[count];
@@ -420,18 +529,21 @@ internal static class CenterlineTracer
 
             double shift = sum > 0 ? Math.Clamp(weighted / sum, -r, r) : 0;
             points[i] = p + (normal * shift);
+            across[i] = sum * Step;
         }
 
         List<Vec> kept = [];
+        List<double> widths = [];
         for (int i = 0; i < count; i++)
         {
             if (keep[i])
             {
                 kept.Add(points[i]);
+                widths.Add(across[i]);
             }
         }
 
-        return kept.Count >= 2 || count < 2 ? [.. kept] : [points[0], points[^1]];
+        return kept.Count >= 2 || count < 2 ? ([.. kept], [.. widths]) : ([points[0], points[^1]], [across[0], across[^1]]);
     }
 
     /// <summary>A stroke: its points from end to end (or round), the skeleton pixels it owns, and how many free ends it has.</summary>
