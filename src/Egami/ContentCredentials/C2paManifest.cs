@@ -53,6 +53,13 @@ public sealed class C2paManifest
     /// <summary>Gets the claim signature, the CBOR of a COSE_Sign1 structure, as stored. It is not checked.</summary>
     public ReadOnlyMemory<byte> SignatureData { get; }
 
+    /// <summary>The signature box's content, which a claim signature reference hashes.</summary>
+    internal ReadOnlyMemory<byte> SignatureBoxData { get; init; }
+
+    /// <summary>The content of each box of the deprecated data box store, by label, which older hashed URIs name.</summary>
+    internal IReadOnlyDictionary<string, ReadOnlyMemory<byte>> DataBoxes { get; init; } =
+        new Dictionary<string, ReadOnlyMemory<byte>>();
+
     /// <summary>Gets the manifest's superbox content as the store holds it, compressed when <see cref="IsCompressed"/>.</summary>
     public ReadOnlyMemory<byte> Data { get; }
 

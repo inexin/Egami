@@ -251,7 +251,9 @@ public class C2paFileTests
         byte[] other = RiffChunk("VP8 ", [1, 2, 3]);
 
         Found(Webp(other, store));
-        Nothing(Webp(store, other));
+
+        // Not last, as A.3.9 asks: still read, so that verifying the changed file says what happened.
+        Found(Webp(store, other));
         Nothing(Webp(store, store));
         Nothing(Webp(other));
         Broken(Webp(other, store)[..^20]);

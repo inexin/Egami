@@ -86,10 +86,14 @@
       href: formats/jpegls.md
     - name: KTX and KTX 2
       href: formats/ktx.md
+    - name: Krita
+      href: formats/krita.md
     - name: Netpbm
       href: formats/pnm.md
     - name: OpenEXR
       href: formats/openexr.md
+    - name: OpenRaster
+      href: formats/openraster.md
     - name: PCX
       href: formats/pcx.md
     - name: PNG and APNG
@@ -116,6 +120,10 @@
       href: formats/wbmp.md
     - name: WebP
       href: formats/webp.md
+    - name: XCF
+      href: formats/xcf.md
+    - name: Paint.NET
+      href: formats/paint-net.md
     - name: XBM
       href: formats/xbm.md
     - name: XPM

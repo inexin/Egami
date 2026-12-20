@@ -62,8 +62,10 @@ settings, safety limits and registered formats a call uses.
 - [JPEG XL](https://inexin.github.io/Egami/v1/articles/formats/jxl.html): Egami reads and writes JPEG XL (ISO/IEC 18181), written from the specification with no native code.
 - [JPEG-LS](https://inexin.github.io/Egami/v1/articles/formats/jpegls.html): JPEG-LS (ITU-T T.87, ISO/IEC 14495-1) codes 2 to 16-bit samples losslessly, or near-losslessly with every sample within a set error, by predicting each sample from its neighbours and coding the error …
 - [KTX and KTX 2](https://inexin.github.io/Egami/v1/articles/formats/ktx.html): KTX (Khronos Texture) is the texture container of OpenGL, Vulkan and glTF.
+- [Krita](https://inexin.github.io/Egami/v1/articles/formats/krita.html): `KritaFormat` in Egami.Formats.Extended reads Krita's `.kra` and `.krz` files and does not write them.
 - [Netpbm](https://inexin.github.io/Egami/v1/articles/formats/pnm.html): Egami reads and writes the Netpbm formats.
 - [OpenEXR](https://inexin.github.io/Egami/v1/articles/formats/openexr.html): `ExrFormat` reads scanline and tiled files, single and multi-part (`ExrPartKind`), with every compression of OpenEXR 3 (`ExrCompression`.
+- [OpenRaster](https://inexin.github.io/Egami/v1/articles/formats/openraster.html): `OpenRasterFormat` in Egami.Formats.Extended reads OpenRaster (`.ora`), the layered format MyPaint, Krita and GIMP write.
 - [PCX](https://inexin.github.io/Egami/v1/articles/formats/pcx.html): PCX is ZSoft's PC Paintbrush format.
 - [PNG and APNG](https://inexin.github.io/Egami/v1/articles/formats/png.html): Egami reads and writes PNG and its animated form, APNG.
 - [PSD and PSB](https://inexin.github.io/Egami/v1/articles/formats/psd.html): Egami reads Adobe Photoshop documents (.psd) and large documents (.psb), written from Adobe's Photoshop File Format Specification.
@@ -77,6 +79,8 @@ settings, safety limits and registered formats a call uses.
 - [VP8 video frames](https://inexin.github.io/Egami/v1/articles/formats/vp8.html): `Vp8StreamDecoder` decodes VP8 video frame by frame and `Vp8StreamEncoder` encodes it; both work on frames, and Egami.Video uses them for WebM, Matroska and IVF files.
 - [WBMP](https://inexin.github.io/Egami/v1/articles/formats/wbmp.html): WBMP is the Wireless Application Protocol's one-bit bitmap.
 - [WebP](https://inexin.github.io/Egami/v1/articles/formats/webp.html): Egami reads and writes WebP.
+- [XCF](https://inexin.github.io/Egami/v1/articles/formats/xcf.html): `XcfFormat` in Egami.Formats.Extended reads GIMP's own format, `.xcf`, versions 0 to 26 (GIMP 1.x to 3.2), and the compressed `.xcf.gz` and `.xcf.xz`.
+- [Paint.NET](https://inexin.github.io/Egami/v1/articles/formats/paint-net.html): `PdnFormat` in Egami.Formats.Extended reads Paint.NET's own format, `.pdn`, as versions 3 and later write it.
 - [XBM](https://inexin.github.io/Egami/v1/articles/formats/xbm.html): XBM is the X Window System's one-bit bitmap, written as C source.
 - [XPM](https://inexin.github.io/Egami/v1/articles/formats/xpm.html): XPM, the X PixMap format, is C source holding an array of strings.
 - [Your own format](https://inexin.github.io/Egami/v1/articles/formats/custom.html): Egami's formats are plug-ins like any other.

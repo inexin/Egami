@@ -1,4 +1,6 @@
 using System.CommandLine;
+using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text;
 
 using Egami.Cli.Host;
@@ -38,6 +40,11 @@ internal static class ShowCommand
             DefaultValueFactory = _ => "auto",
         };
         protocol.AcceptOnlyFromAmong("auto", "sixel", "blocks");
+        Option<string> fontCell = new("--font-cell")
+        {
+            Description = "The font's character cell in pixels, to correct the shape where the terminal reports another size (Windows Terminal reports 10x20 for Sixel).",
+            HelpName = "WxH",
+        };
         Option<int?> frame = new("--frame") { Description = "Show this frame of an animation, from 0.", HelpName = "number" };
         Option<bool> play = new("--play") { Description = "Play an animation in place, until a key or its last loop." };
         Command command = new("show", "Draw pictures in the terminal, fitted to the window, each under its name.");
@@ -45,12 +52,13 @@ internal static class ShowCommand
         command.Options.Add(width);
         command.Options.Add(height);
         command.Options.Add(protocol);
+        command.Options.Add(fontCell);
         command.Options.Add(frame);
         command.Options.Add(play);
         command.SetAction(result =>
         {
             GlobalOptions.Configure(session, result);
-            Request request = new(result.GetValue(width), result.GetValue(height), result.GetValue(protocol)!, result.GetValue(frame), result.GetValue(play));
+            Request request = new(result.GetValue(width), result.GetValue(height), result.GetValue(protocol)!, Cell(result.GetValue(fontCell)), result.GetValue(frame), result.GetValue(play));
             if (request.Width is < 1 or > 10_000 || request.Height is < 1 or > 10_000)
             {
                 throw new UsageException("--width and --height are a number of character cells from 1 to 10000.");
@@ -91,6 +99,21 @@ internal static class ShowCommand
             return code;
         });
         return command;
+    }
+
+    private static (int Width, int Height)? Cell(string? text)
+    {
+        if (text is null)
+        {
+            return null;
+        }
+
+        string[] parts = text.Split('x', 'X');
+        return parts.Length == 2
+            && int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out int width) && width is >= 2 and <= 200
+            && int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out int height) && height is >= 2 and <= 400
+                ? (width, height)
+                : throw new UsageException("--font-cell is a width and a height in pixels, such as 9x19.");
     }
 
     private static void Show(CliSession session, Screen screen, Request request, InputFile file, bool named, Stream output)
@@ -134,6 +157,7 @@ internal static class ShowCommand
         if (!screen.Ansi)
         {
             screen.Terminal!.Write(name, null, null);
+            screen.Blend(sized);
             using IndexedImage indexed = sized.ToIndexed(new PaletteOptions { FixedPalette = ConsolePalette });
             HalfBlocks.Write(screen.Terminal, indexed.Indices, indexed.Width, indexed.Height);
             return;
@@ -164,11 +188,14 @@ internal static class ShowCommand
     }
 
     /// <summary>What the command line asked for.</summary>
-    private sealed record Request(int? Width, int? Height, string Protocol, int? Frame, bool Play);
+    private sealed record Request(int? Width, int? Height, string Protocol, (int Width, int Height)? FontCell, int? Frame, bool Play);
 
     /// <summary>Where the pictures go: the terminal if there is one, how to draw, and the box to fit them into.</summary>
-    private sealed record Screen(ITerminal? Terminal, bool Ansi, bool Sixel, int Columns, int Rows, int CellWidth, int CellHeight, bool Given)
+    private sealed record Screen(ITerminal? Terminal, bool Ansi, bool Sixel, int Columns, int Rows, int CellWidth, int CellHeight, (int Width, int Height)? FontCell, int Background, bool Given)
     {
+        // Half blocks are too coarse for a picture much narrower than this, unless it has fewer pixels across.
+        private const int FewestColumns = 40;
+
         public static Screen Open(CliSession session, Request request)
         {
             ITerminal? terminal = session.Console.Terminal;
@@ -184,42 +211,58 @@ internal static class ShowCommand
             // One line for the name above the picture and one for the prompt below it.
             int columns = request.Width ?? report.Columns ?? terminal?.Size?.Columns ?? 80;
             int rows = request.Height ?? Math.Max(1, (report.Rows ?? terminal?.Size?.Rows ?? 24) - 2);
-            return new Screen(terminal, ansi, sixel, columns, rows, report.CellWidth ?? 10, report.CellHeight ?? 20, request.Width is not null || request.Height is not null);
+            return new Screen(terminal, ansi, sixel, columns, rows, report.CellWidth ?? 10, report.CellHeight ?? 20, request.FontCell, report.Background ?? 0, request.Width is not null || request.Height is not null);
         }
 
         /// <summary>
         /// The pixels to resize a picture to, and the lines it then takes. It keeps its shape on screen, and is enlarged only
-        /// into a box the command line gave: else a small picture keeps a pixel of its own a pixel, or a half block, of the screen.
+        /// into a box the command line gave: else a small picture keeps a pixel of its own a pixel of the screen, and in half
+        /// blocks is <see cref="FewestColumns"/> columns wide or, with fewer pixels across than that, a half block a pixel.
         /// </summary>
         public (int Width, int Height, int Rows) Fit(int width, int height)
         {
+            // The font's cell on screen; Sixel is laid out on the cell the terminal reports, which may be another.
+            (int fontWidth, int fontHeight) = FontCell ?? (CellWidth, CellHeight);
+
             // A half block is a cell wide and half a cell high.
-            double boxWidth = (double)Columns * CellWidth, boxHeight = (double)Rows * CellHeight, half = CellHeight / 2.0;
+            double boxWidth = (double)Columns * fontWidth, boxHeight = (double)Rows * fontHeight, half = fontHeight / 2.0;
             double scale = Math.Min(boxWidth / width, boxHeight / height);
             if (!Given)
             {
-                scale = Math.Min(scale, Sixel ? 1 : CellWidth);
+                scale = Math.Min(scale, Sixel ? 1 : Math.Max(1, (double)Math.Min(FewestColumns, width) * fontWidth / width));
             }
 
             if (Sixel)
             {
-                int across = Round(width * scale, (int)boxWidth), down = Round(height * scale, (int)boxHeight);
+                int across = Round(width * scale * CellWidth / fontWidth, Columns * CellWidth);
+                int down = Round(height * scale * CellHeight / fontHeight, Rows * CellHeight);
                 return (across, down, ((down - 1) / CellHeight) + 1);
             }
 
-            int columns = Round(width * scale / CellWidth, Columns), halves = Round(height * scale / half, Rows * 2);
+            int columns = Round(width * scale / fontWidth, Columns), halves = Round(height * scale / half, Rows * 2);
             return (columns, halves, (halves + 1) / 2);
+        }
+
+        /// <summary>Puts see-through pixels over the terminal's background color; fully transparent ones stay.</summary>
+        public void Blend(Raster<Rgba8> picture)
+        {
+            for (int y = 0; y < picture.Height; y++)
+            {
+                TerminalReport.Blend(MemoryMarshal.AsBytes(picture.Row(y)), Background);
+            }
         }
 
         /// <summary>A frame as the bytes that draw it.</summary>
         public byte[] Encode(Raster<Rgba8> picture, bool animated)
         {
+            Blend(picture);
             if (Sixel)
             {
                 if (animated)
                 {
                     // What a frame does not draw would leave the one before it showing through.
-                    picture.Apply(ops => ops.Flatten(new Rgba8(0, 0, 0, 255)));
+                    Rgba8 under = new((byte)(Background >> 16), (byte)(Background >> 8), (byte)Background, 255);
+                    picture.Apply(ops => ops.Flatten(under));
                 }
 
                 using MemoryStream coded = new();
@@ -235,7 +278,7 @@ internal static class ShowCommand
             byte[] pixels = new byte[picture.Width * picture.Height * 4];
             for (int y = 0; y < picture.Height; y++)
             {
-                System.Runtime.InteropServices.MemoryMarshal.AsBytes(picture.Row(y)).CopyTo(pixels.AsSpan(y * picture.Width * 4));
+                MemoryMarshal.AsBytes(picture.Row(y)).CopyTo(pixels.AsSpan(y * picture.Width * 4));
             }
 
             return HalfBlocks.Encode(pixels, picture.Width, picture.Height);

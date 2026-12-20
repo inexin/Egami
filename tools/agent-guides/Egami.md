@@ -16,8 +16,10 @@ Namespaces: `Egami` (rasters, `EgamiContext`), `Egami.Pixels` (pixel types), `Eg
 - `Raster.ReadMetadata(path)`: EXIF, XMP, IPTC, ICC and resolution without decoding. `Raster.EditMetadata(path, m => ...)`:
   changes metadata (JPEG, PNG, WebP, GIF, TIFF, PSD, AVIF, HEIC, JPEG XL) without re-encoding pixels (`m.RemoveGps()`, `m.SetCopyright(...)`, `m.SetKeywords(...)`).
 - `Raster.ReadContentCredentials(path)`: the C2PA manifest store (`Egami.ContentCredentials`), or null. It reads what
-  the file claims, unverified. `store.VerifySignatures(options)` checks who signed (trust anchors come from the app); hashes
-  of the file are not checked, so never report the content as proven.
+  the file claims, unverified. To report anything as proven, use `Raster.VerifyContentCredentials(path, options)`: check
+  `IsAssetValid` (signature and content) and `State` (`Trusted` only with trust anchors from the app, read with
+  `C2paTrustAnchor.ReadPem` or `ReadJson`). Never present a signer's name as fact unless `Trusted`. An edit keeps the store,
+  invalid; `MetadataEditOptions.ContentCredentials = ContentCredentialsEdit.Remove` strips it.
 - `Raster.Create<TPixel>(width, height, fill)`: a new image.
 - `raster.Apply(ops => ...)` and `raster.Derive(ops => ...)`: `Fit`, `Resize`, `Crop`, `AutoOrient`, `Grayscale`, `Blur`,
   `Sharpen`, `Saturation` and the other operations, chained.

@@ -164,7 +164,8 @@ edits a GIF, which keeps the XMP copy.
 - **Refused files.** Editing throws `UnsupportedFormatException`, and leaves the file as it is, for other formats, for camera
   RAW files other than DNG, and for AVIF and HEIC files with a `mini` box or laid out in movie fragments. In a TIFF, only the
   first full-resolution page is edited.
-- **Content Credentials (C2PA)** are kept but no longer verify once a file changes
-  (`Metadata.ContentCredentialsInvalid`).
+- **Content Credentials (C2PA)** are kept but no longer verify once a file changes. The warning
+  (`Metadata.ContentCredentialsInvalid`) says whether they verified before. `ContentCredentialsEdit.Remove` takes them out;
+  see [Content Credentials](content-credentials.md#editing-and-content-credentials).
 - **Removing a position** cleans the main image's metadata only. Later images and motion-photo video are copied as they are
   and may still hold it (`Metadata.SecondaryImagesKept`).

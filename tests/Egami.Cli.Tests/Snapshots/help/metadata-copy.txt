@@ -28,6 +28,7 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --from <image> (REQUIRED)            The image to copy metadata from.
   --only <blocks>                      Blocks to copy, comma-separated: icc, exif, xmp, iptc, text, resolution; all by default.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
   -?, -h, --help                       Show help and usage information
   -v, --verbose                        Write information to standard error.

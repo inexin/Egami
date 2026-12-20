@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 
+using Egami.ContentCredentials;
 using Egami.Metadata;
 
 namespace Egami.Formats.Jxl;
@@ -103,7 +104,12 @@ internal sealed class JxlRewrite : RangeRewrite
             xmp = target.Xmp.IsEmpty ? [] : NewBox(XmlBox, 0, target.Xmp);
         }
 
-        bool reconstruction = BreaksReconstruction(exif is not null, xmp is not null);
+        HashSet<long> stores = RemoveContentCredentials ? Stores() : [];
+        RemovedContentCredentials = stores.Count > 0;
+
+        // Reconstruction data may hold the original JPEG's APP11 segments, so it goes with the store.
+        bool reconstruction = BreaksReconstruction(exif is not null, xmp is not null)
+            || (RemovedContentCredentials && _boxes.Any(b => b.Type == Jbrd));
         List<Part> output = [];
         if (_bare)
         {
@@ -149,7 +155,7 @@ internal sealed class JxlRewrite : RangeRewrite
                     output.AddRange(xmpPlaced ? [] : xmp);
                     xmpPlaced = true;
                 }
-                else if (box.Type != Jbrd || !reconstruction)
+                else if ((box.Type != Jbrd || !reconstruction) && !stores.Contains(box.Offset))
                 {
                     output.Add(Part.Source(box.Offset, box.Length));
                 }
@@ -161,7 +167,7 @@ internal sealed class JxlRewrite : RangeRewrite
             }
         }
 
-        if (changed != MetadataBlocks.None)
+        if (changed != MetadataBlocks.None || RemovedContentCredentials)
         {
             if (reconstruction)
             {
@@ -169,10 +175,30 @@ internal sealed class JxlRewrite : RangeRewrite
                     "The data that rebuilt the original JPEG file no longer fits the edited metadata and was removed; the pixels are unchanged.");
             }
 
+        }
+
+        if (changed != MetadataBlocks.None)
+        {
             WarnOfStaleData(target, changed, _boxes.Any(b => b.Inner == Jumb), _boxes.Any(b => b.Inner == Jhgm), warnings);
         }
 
         return (SourceLength, WriteParts(destination, output));
+    }
+
+    // Where the boxes that hold a C2PA manifest store start (C2PA, A.3.7).
+    private HashSet<long> Stores()
+    {
+        HashSet<long> stores = [];
+        Span<byte> description = stackalloc byte[24];
+        foreach (Box box in _boxes)
+        {
+            if (box.Type == Jumb && TryPeek(box.Offset + box.Head, description) && ContentCredentialsLocator.IsStoreDescription(description))
+            {
+                stores.Add(box.Offset);
+            }
+        }
+
+        return stores;
     }
 
     // JPEG reconstruction data takes the original file's Exif and XMP from these boxes, if the JPEG had them, so it no longer

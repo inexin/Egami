@@ -21,6 +21,7 @@ Options:
   --rating <-1-5>                      -1 (rejected), 0 (unrated) or 1 to 5 stars; an empty value removes it.
   --orientation <value>                How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels.
   --remove-gps                         Remove the position from EXIF and XMP.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   -?, -h, --help                       Show help and usage information
   -v, --verbose                        Write information to standard error.
   -vv, --debug                         Write debugging detail to standard error.

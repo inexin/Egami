@@ -150,6 +150,18 @@ internal sealed class PngRewrite : RangeRewrite
             ReplaceText(target.Text, !xmp.IsEmpty, !iptc.IsEmpty, replaced, beforeData);
         }
 
+        if (RemoveContentCredentials)
+        {
+            for (int i = 0; i < _chunks.Count; i++)
+            {
+                if (_chunks[i].Type == ContentCredentials)
+                {
+                    replaced[i] = [];
+                    RemovedContentCredentials = true;
+                }
+            }
+        }
+
         List<Part> output = [Part.Source(0, 8)];
         for (int i = 0; i < _chunks.Count; i++)
         {

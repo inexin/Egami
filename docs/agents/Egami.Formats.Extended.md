@@ -28,7 +28,13 @@ and no `Configuration`.
 ## Entry points
 
 - `WithExtendedFormats()`: every format in a context; `WithPcx()`, `WithSgi()`, `WithSunRaster()`, `WithXbm()`, `WithXpm()`,
-  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()` and `WithRaw()` one at a time.
+  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()`, `WithOpenRaster()`, `WithXcf()`, `WithKrita()`, `WithPaintNet()` and `WithRaw()` one at a time.
+- Layered files (`Egami.Formats.Extended.Layers`): `LayeredImage.ReadLayers` reads OpenRaster, XCF, Krita (`.kra`, `.krz`), Paint.NET (`.pdn`), PSD and PSB as a
+  `LayeredDocument` (`Layers` bottom to top, `ParentIndex`, `Info` to change with `with`, `Flatten`, `Merged`).
+  `Raster.Load` of an `.ora` or `.kra` gives the stored picture, else the flattened layers.
+- XCF (`XcfFormat`, `.xcf`, `.xcf.gz`, `.xcf.xz`, read only): Load flattens the layers with GIMP's modes and keeps the depth
+  (`Rgba8`, `GrayAlpha8`, `Rgba16`, `GrayAlpha16` or `RgbaF32`); GIMP 3 filters are listed in `LayeredLayer.Filters`, not
+  applied, and the Warnings say so.
 - Sixel (`SixelFormat`, `.six`): pixels are the sixel grid; `SixelDetails.PixelAspectRatio` says their shape and
   `SixelReaderOptions.ApplyAspectRatio` stretches. `SixelWriterOptions.Palette` picks colors and dithering.
 - DDS: Load gives mip 0 of the first surface; `DdsReaderOptions` (`Surface`, `MipLevel`, `IncludeMipLevels`,
@@ -267,6 +273,23 @@ using (FileStream twelve = File.Create("scan-12.jls"))
 {
     scan.Save(twelve, JpegLsFormat.Info, new JpegLsWriterOptions { BitsPerSample = 12 });
 }
+```
+
+Layers of an OpenRaster, XCF, Paint.NET or PSD file:
+
+```csharp
+// The layers of an OpenRaster, XCF, PSD or PSB file, bottom to top.
+using LayeredDocument document = LayeredImage.ReadLayers("drawing.ora");
+foreach (LayeredLayer layer in document.Layers)
+{
+    Console.WriteLine($"{layer.Info.Name}: {layer.Info.BlendModeName}, opacity {layer.Info.Opacity}, at {layer.X}, {layer.Y}");
+}
+
+// Hide the top layer and flatten the rest.
+LayeredLayer top = document.Layers[^1];
+top.Info = top.Info with { IsVisible = false };
+using Raster flat = document.Flatten();
+flat.Save("without-top.png");
 ```
 
 ## Common mistakes

@@ -35,8 +35,15 @@ internal sealed class ContentCredentialsLocator
         _length = Math.Max(0, stream.Length - _start);
     }
 
-    /// <summary>What a file holds: one store, two for a BMFF file with an update store, or a store that cannot be read.</summary>
-    internal readonly record struct Found(byte[] Store, byte[]? Update = null, string? Problem = null, bool Sidecar = false);
+    /// <summary>
+    /// What a file holds: one store, two for a BMFF file with an update store, or a store that cannot be read.
+    /// <see cref="Ranges"/> are the bytes of the file that carry the store and nothing else, in the form that hashes leave
+    /// out: whole segments, chunks or boxes, and the fields that hold only their size. A sidecar has none.
+    /// </summary>
+    internal readonly record struct Found(byte[] Store, byte[]? Update = null, string? Problem = null, bool Sidecar = false)
+    {
+        internal IReadOnlyList<(long Offset, long Length)> Ranges { get; init; } = [];
+    }
 
     /// <summary>Looks for the store in a seekable stream, from its current position.</summary>
     internal static Found? Find(Stream stream, SafetyLimits limits)
@@ -60,7 +67,8 @@ internal sealed class ContentCredentialsLocator
 
     private static uint U32(ReadOnlySpan<byte> bytes) => BinaryPrimitives.ReadUInt32BigEndian(bytes);
 
-    private static bool IsStoreDescription(ReadOnlySpan<byte> jumd) =>
+    /// <summary>Whether bytes start with the description box of a C2PA manifest store.</summary>
+    internal static bool IsStoreDescription(ReadOnlySpan<byte> jumd) =>
         jumd.Length >= 24 && U32(jumd[4..]) == Jumbf.Description && new Guid(jumd.Slice(8, 16), bigEndian: true) == Jumbf.Store;
 
     private static Found Broken(string problem) => new([], Problem: problem);
@@ -236,7 +244,11 @@ internal sealed class ContentCredentialsLocator
             written += part.Length;
         }
 
-        return new Found(store);
+        // Marker, length, "JP", instance, sequence number and box header come before each segment's part of the store.
+        return new Found(store)
+        {
+            Ranges = [.. group.Select(p => (p.Data - p.Header - 12, p.Length + p.Header + 12L))],
+        };
     }
 
     // A.3.2: one caBX chunk, before the first IDAT.
@@ -270,7 +282,7 @@ internal sealed class ContentCredentialsLocator
             position += 12L + length;
         }
 
-        return count == 1 && early ? ReadWhole(data, size) : null;
+        return count == 1 && early ? ReadWhole(data, size) with { Ranges = [(data - 8, size + 12)] } : null;
     }
 
     // A.3.8: tag 0xCD41 in the first or the last IFD of the main chain (14.5.2.7).
@@ -291,8 +303,8 @@ internal sealed class ContentCredentialsLocator
 
         ulong next = big ? Number(head[8..], 8, little) : Number(head[4..], 4, little);
         HashSet<ulong> visited = [];
-        (long Offset, long Count)? first = null;
-        (long Offset, long Count)? last = null;
+        (long Offset, long Count, long Field)? first = null;
+        (long Offset, long Count, long Field)? last = null;
         int ifds = 0;
         Span<byte> entry = stackalloc byte[20];
         int entrySize = big ? 20 : 12;
@@ -313,7 +325,7 @@ internal sealed class ContentCredentialsLocator
                 break;
             }
 
-            (long, long)? found = null;
+            (long, long, long)? found = null;
             for (ulong i = 0; i < entries; i++, position += entrySize)
             {
                 if (!TryRead(position, entry[..entrySize]))
@@ -328,7 +340,7 @@ internal sealed class ContentCredentialsLocator
 
                 ulong size = Number(entry[4..], word, little);
                 ulong offset = size <= (ulong)word ? (ulong)(position + 4 + word) : Number(entry[(4 + word)..], word, little);
-                found = ((long)Math.Min(offset, long.MaxValue), (long)Math.Min(size, long.MaxValue));
+                found = ((long)Math.Min(offset, long.MaxValue), (long)Math.Min(size, long.MaxValue), position + 4);
             }
 
             last = found;
@@ -350,7 +362,10 @@ internal sealed class ContentCredentialsLocator
             return null;
         }
 
-        return (last ?? first) is (long at, long count) ? ReadWhole(at, count) : null;
+        // The entry's count field changes with the store's size, so a data hash leaves it out too (16.3.1.5).
+        return (last ?? first) is (long at, long count, long field)
+            ? ReadWhole(at, count) with { Ranges = [(at, count), (field, word)] }
+            : null;
     }
 
     private static ulong Number(ReadOnlySpan<byte> bytes, int size, bool little)
@@ -374,7 +389,7 @@ internal sealed class ContentCredentialsLocator
         }
 
         long position = 13 + ((head[10] & 0x80) != 0 ? 3L << ((head[10] & 7) + 1) : 0);
-        (long Position, byte Major)? found = null;
+        (long Position, byte Major, long Block)? found = null;
         int count = 0;
         bool image = false;
         Span<byte> block = stackalloc byte[14];
@@ -399,7 +414,7 @@ internal sealed class ContentCredentialsLocator
                     count++;
                     if (!image)
                     {
-                        found = (position + 14, block[9]);
+                        found = (position + 14, block[9], position);
                     }
                 }
 
@@ -411,12 +426,14 @@ internal sealed class ContentCredentialsLocator
             }
         }
 
-        if (count != 1 || found is not (long at, byte major))
+        if (count != 1 || found is not (long at, byte major, long start))
         {
             return null;
         }
 
-        return major == 1 ? SubBlocks(at) : Broken($"The GIF manifest store has version {major}, which is not known.");
+        return major == 1
+            ? SubBlocks(at) with { Ranges = [(start, SkipBlocks(at) - start)] }
+            : Broken($"The GIF manifest store has version {major}, which is not known.");
     }
 
     private long SkipBlocks(long position)
@@ -481,7 +498,6 @@ internal sealed class ContentCredentialsLocator
         long data = 0;
         long size = 0;
         int count = 0;
-        bool last = false;
         while (position + 8 <= end && TryRead(position, head))
         {
             uint length = BinaryPrimitives.ReadUInt32LittleEndian(head[4..]);
@@ -491,13 +507,15 @@ internal sealed class ContentCredentialsLocator
                 count++;
                 data = position + 8;
                 size = length;
-                last = next >= end;
             }
 
             position = next;
         }
 
-        return count == 1 && last ? ReadWhole(data, size) : null;
+        // Writers put the chunk last (A.3.9). One that is not, as after another tool added chunks, is still read, so that
+        // checking the file reports the change instead of finding no credentials. The RIFF size field changes with the store's
+        // size (16.3.1.6).
+        return count == 1 ? ReadWhole(data, size) with { Ranges = [(4, 4), (data - 8, size + 8 + (size & 1))] } : null;
     }
 
     private bool TryReadBoxHead(long position, out uint type, out long payload, out long end)
@@ -544,6 +562,7 @@ internal sealed class ContentCredentialsLocator
         List<(long At, long Size)> manifests = [];
         List<(long At, long Size)> originals = [];
         List<(long At, long Size)> updates = [];
+        List<(long At, long Size)> boxes = [];
         Span<byte> head = stackalloc byte[32];
         long position = 0;
         while (TryReadBoxHead(position, out uint type, out long payload, out long end))
@@ -561,6 +580,10 @@ internal sealed class ContentCredentialsLocator
                         : ((List<(long, long)>?)null, 0);
                     long at = payload + 20 + skip;
                     list?.Add((at, end - at));
+                    if (list is not null)
+                    {
+                        boxes.Add((position, end - position));
+                    }
                 }
             }
 
@@ -580,11 +603,11 @@ internal sealed class ContentCredentialsLocator
 
         if (updates.Count == 0)
         {
-            return new Found(store);
+            return new Found(store) { Ranges = boxes };
         }
 
         return ReadBoxStore(updates[0].At, updates[0].Size) is byte[] update
-            ? new Found(store, update)
+            ? new Found(store, update) { Ranges = boxes }
             : Broken("The update manifest store is cut off.");
     }
 
@@ -621,6 +644,6 @@ internal sealed class ContentCredentialsLocator
             position = end;
         }
 
-        return count == 1 ? ReadWhole(data, size) : null;
+        return count == 1 ? ReadWhole(data, size) with { Ranges = [(data, size)] } : null;
     }
 }

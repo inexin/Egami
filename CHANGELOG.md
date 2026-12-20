@@ -7,7 +7,8 @@ changes that break code come only in a new major version.
 
 - Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
   else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
-  `--frame` and `--play` for animations. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
+  `--frame`, `--play` for animations and `--font-cell` for the shape in terminals that stretch Sixel. Soft transparency is
+  blended onto the terminal's background color. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
 - Egami.Formats.Extended: loading a camera raw uses less memory (a mosaic load of a 60 megapixel file peaks at about
   1 to 1.8 times the mosaic instead of 3.3 to 4.4 times).
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
@@ -21,7 +22,34 @@ changes that break code come only in a new major version.
   sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
 - Egami.Formats.Extended: 14-bit uncompressed RAFs of Fujifilm's Bayer bodies (the X-A5) no longer decode as noise.
 
+## Egami.Formats.Extended 1.8.0 (unreleased)
+
+### Layered files
+
+- Reads OpenRaster (`.ora`): `OpenRasterFormat` and `WithOpenRaster()`, part of `WithExtendedFormats()`. Load gives the
+  picture the app stored (`mergedimage.png`), else the flattened layers.
+- `LayeredImage.ReadLayers` reads the layers of OpenRaster, PSD and PSB files as a `LayeredDocument`: each layer's pixels,
+  place, mask, group and settings, `Flatten` with changed settings, and the stored picture as `Merged`.
+- Reads GIMP's XCF (`.xcf`, `.xcf.gz`, `.xcf.xz`), versions 0 to 26: `XcfFormat` and `WithXcf()`, part of
+  `WithExtendedFormats()`. Load flattens the layers with GIMP's layer modes, blend and composite spaces, masks and groups, at
+  the image's depth. `ReadLayers` reads XCF too; GIMP 3's filters are listed in `LayeredLayer.Filters` and not applied.
+- Reads Krita's `.kra` and `.krz`: `KritaFormat` and `WithKrita()`, part of `WithExtendedFormats()`. Load gives the stored
+  picture, else the flattened layers. `LayeredImage.ReadLayers` reads layers, groups, transparency masks, inherit alpha and
+  blend modes; filter layers and masks are kept in `LayeredLayer.Filters` and not applied.
+- Reads Paint.NET's `.pdn` (version 3 and later): `PdnFormat` and `WithPaintNet()`, part of `WithExtendedFormats()`. Load
+  flattens the layers with Paint.NET's 14 blend modes; `LayeredImage.ReadLayers` reads them.
+
 ## Egami.Drawing 1.8.0 (unreleased)
+
+### Corner shapes
+
+- `RoundRect` takes `CornerShapes`, CSS's `corner-shape`: each corner round, squircle, square, bevel, scoop, notch or
+  `CornerShape.Superellipse(k)`. `CornerShape.Lerp` interpolates as CSS does, and concave corners scale the radii so opposite
+  corners do not cross.
+- `Path.RoundRectContour` gives CSS's border contour path at any insets or outsets: inner border edges, shadow spread and
+  overflow clip edges.
+- Raster, PDF, SVG, EMF, ink and recorded output draw shaped corners as paths; `.egdr` files are unchanged in format. Round
+  corners draw as before.
 
 ### Variable-width strokes
 
@@ -38,6 +66,15 @@ changes that break code come only in a new major version.
 - New types `WidthProfile`, `WidthStop`, `WidthInterpolation` and `WidthProfileKind`. Strokes without a profile draw as
   before.
 
+## Egami.Css 1.8.0 (unreleased)
+
+### Corner shapes
+
+- The default registry has CSS Borders 4 `corner-shape`: the four `corner-*-shape` longhands, the shorthands
+  `corner-shape`, `corner-top-shape` and the other sides, and `corner`, `corner-top` and `corner-top-left` (and the other
+  sides and corners), which set shapes and `border-radius` together.
+- `CssComputedStyle.TryGetCornerShape` gives a shape's superellipse parameter. The flow-relative forms are not supported.
+
 ## Egami and Egami.Svg 1.8.0 (unreleased)
 
 - Egami: `Raster.ReadContentCredentials` reads the C2PA manifest store (Content Credentials) of JPEG, PNG, TIFF, DNG, GIF, WebP,
@@ -46,8 +83,19 @@ changes that break code come only in a new major version.
 - Egami: `C2paManifestStore.VerifySignatures` checks claim signatures (ECDSA, RSA-PSS, Ed25519 and ML-DSA), the signing
   certificate and its path to trust anchors the app gives, RFC 3161 time stamps and OCSP revocation, with the specification's
   status codes. No trust list is included, and the network is used only for online OCSP, when `ContentCredentialsOptions.Http`
-  is set. Hashes of assertions and of the file are not checked yet.
+  is set.
+- Egami: `Raster.VerifyContentCredentials` validates a file against its Content Credentials: assertion hashes and rules,
+  ingredient manifests and redactions, and the data, box, BMFF (with Merkle trees), multi-asset and collection hashes. The
+  result has the specification's validation state and status codes, and `ToJson` writes it as crJSON.
 - Egami.Svg: `SvgDocument.ReadContentCredentials` reads the store an SVG document carries.
+- Egami: `C2paTrustAnchor.ReadJson` reads a trust list in JSON (ETSI TS 119 602), such as the C2PA trust list, with the
+  periods each authority was trusted in.
+- Egami: `MetadataEditOptions.ContentCredentials` can take a file's Content Credentials out (`ContentCredentialsEdit.Remove`),
+  and `MetadataEditResult.RemovedContentCredentials` says so. The warning for kept credentials now says whether they verified
+  before the edit.
+- Egami.Cli: `egami credentials show` and `egami credentials verify` (`--trust`, `--trust-other`, `--tsa-trust`, `--online`,
+  `--json` for crJSON), also MCP tools.
+- Egami.Cli: `egami metadata strip`, `set` and `copy` take `--remove-credentials`, which takes a file's Content Credentials out.
 - Egami: the fast blur (`BlurMethod.Fast`) is faster at large sigma on 8-bit pixel types, and with it the glow
   effects and Egami.Drawing's mask blurs: from sigma 8 up (24 in linear light) it blurs a scaled-down copy. Results are within
   one 8-bit level of 1.7.0's.

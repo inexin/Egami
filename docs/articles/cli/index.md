@@ -320,8 +320,14 @@ two pixels to a character cell, and a plain Windows console, which prints escape
 terminal's answer.
 
 A picture is shrunk to fit the window, never enlarged; `--width` and `--height`, in character cells, give the box to fill
-instead. Transparent pixels keep the terminal's background. `--frame 3` shows one frame of an animation, and `--play` plays it
+instead. Half blocks are coarse, so there a small picture is drawn 40 columns wide, or one half block a pixel when it has fewer
+than 40 pixels across. Fully transparent pixels keep the terminal's background, and soft ones are blended onto the background
+color the terminal reports (black when it does not say). `--frame 3` shows one frame of an animation, and `--play` plays it
 in place, as many times as the file says or until a key is pressed (Ctrl+C included); without either, the first frame shows.
+
+Windows Terminal lays Sixel out on a cell of 10×20 pixels, reports only that cell, and stretches it to the font's own, so a
+Sixel picture can be a few percent narrower or wider than it should be. `show` cannot learn the font's cell there: give it
+with `--font-cell`, such as `--font-cell 9x19`, to keep circles round.
 
 Written to a file or a pipe, `show` asks nothing and draws half blocks, and Sixel only with `--protocol sixel`; a single Sixel
 picture is then a Sixel file, with no name above it. `egami mcp` does not offer `show`, which needs a terminal.

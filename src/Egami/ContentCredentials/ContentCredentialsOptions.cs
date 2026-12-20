@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json;
+
 namespace Egami.ContentCredentials;
 
 /// <summary>A trust anchor for Content Credentials: a root or intermediate certificate, and when it is trusted (C2PA 13.4).</summary>
@@ -8,6 +11,7 @@ public sealed class C2paTrustAnchor
 {
     private const string Begin = "-----BEGIN CERTIFICATE-----";
     private const string End = "-----END CERTIFICATE-----";
+    private const string TrustedStatus = "http://c2pa.org/conformance/trust-list/trusted";
 
     /// <summary>Creates a trust anchor from a certificate.</summary>
     /// <param name="certificate">The certificate's DER bytes.</param>
@@ -60,6 +64,85 @@ public sealed class C2paTrustAnchor
         }
 
         return anchors;
+    }
+
+    /// <summary>
+    /// Reads the certificates of a list of trusted entities in JSON (ETSI TS 119 602), the form of the C2PA trust list and the
+    /// C2PA TSA trust list (<c>C2PA-TRUST-LIST.json</c>). Unlike the PEM files, it says when each authority was trusted: every
+    /// period in which the list gave it the C2PA status <c>trusted</c> becomes an anchor with that
+    /// <see cref="NotBefore"/> and <see cref="NotAfter"/>. A list without statuses trusts all of its services. The list's own
+    /// signature is not checked: take it from where you trust it.
+    /// </summary>
+    /// <param name="json">The text.</param>
+    /// <returns>The anchors, in the list's order.</returns>
+    /// <exception cref="ArgumentException">A certificate entry does not hold a certificate.</exception>
+    /// <exception cref="FormatException">The text is not such a list, or a certificate or date in it cannot be read.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentials.cs" region="trust-json"/>
+    /// </example>
+    public static IReadOnlyList<C2paTrustAnchor> ReadJson(string json)
+    {
+        ArgumentNullException.ThrowIfNull(json);
+        try
+        {
+            using JsonDocument document = JsonDocument.Parse(json.TrimStart('\uFEFF'));
+            List<C2paTrustAnchor> anchors = [];
+            foreach (JsonElement entity in document.RootElement.GetProperty("LoTE").GetProperty("TrustedEntitiesList").EnumerateArray())
+            {
+                foreach (JsonElement service in entity.GetProperty("TrustedEntityServices").EnumerateArray())
+                {
+                    Add(service, anchors);
+                }
+            }
+
+            return anchors;
+        }
+        catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            throw new FormatException("The text is not a list of trusted entities in the JSON form of ETSI TS 119 602.", e);
+        }
+    }
+
+    // One anchor for each certificate and each period in which the service was trusted. A period ends where the next status
+    // starts (6.6.5, 6.7).
+    private static void Add(JsonElement service, List<C2paTrustAnchor> anchors)
+    {
+        JsonElement current = service.GetProperty("ServiceInformation");
+        List<JsonElement> states = [current];
+        if (service.TryGetProperty("ServiceHistory", out JsonElement history))
+        {
+            states.AddRange(history.EnumerateArray());
+        }
+
+        List<(DateTimeOffset? From, bool Trusted)> periods = [.. states.Select(Period).OrderBy(p => p.From)];
+        if (!current.GetProperty("ServiceDigitalIdentity").TryGetProperty("X509Certificates", out JsonElement certificates))
+        {
+            return;
+        }
+
+        foreach (JsonElement certificate in certificates.EnumerateArray())
+        {
+            byte[] der = Convert.FromBase64String(certificate.GetProperty("val").GetString() ?? string.Empty);
+            for (int i = 0; i < periods.Count; i++)
+            {
+                if (periods[i].Trusted)
+                {
+                    anchors.Add(new C2paTrustAnchor(der)
+                    {
+                        NotBefore = periods[i].From,
+                        NotAfter = i + 1 < periods.Count ? periods[i + 1].From : null,
+                    });
+                }
+            }
+        }
+    }
+
+    private static (DateTimeOffset? From, bool Trusted) Period(JsonElement state)
+    {
+        DateTimeOffset? from = state.TryGetProperty("StatusStartingTime", out JsonElement time)
+            ? DateTimeOffset.Parse(time.GetString() ?? string.Empty, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal)
+            : null;
+        return (from, !state.TryGetProperty("ServiceStatus", out JsonElement status) || status.GetString() == TrustedStatus);
     }
 }
 

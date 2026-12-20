@@ -57,6 +57,7 @@ Commands:
   layers <input> <folder>           Write each layer of a PSD or PSB file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode, opacity, visibility and group.
   metadata                          Show, set, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
   color <inputs>                    Convert images to another color profile (ICC, 2.1.2), tone mapping HDR to SDR where needed (2.9.1).
+  credentials                       Show or verify Content Credentials (C2PA): who says a file was made and changed how.
   text <inputs>                     Draw a caption or watermark on images, with any font and script, wrapped to fit (2.8.2 layout).
   overlay <inputs>                  Lay an image (a logo, a watermark, an SVG) on images, placed by anchor, with opacity and a blend mode.
   montage <inputs>                  Lay images out on a contact sheet: a grid of tiles, optionally labeled with their file names.
@@ -597,6 +598,7 @@ Options:
   --width <cells>                      Fit the picture into this many character columns instead of the window's.
   --height <cells>                     Fit the picture into this many lines instead of the window's.
   --protocol <auto|sixel|blocks>       How to draw: auto (Sixel where the terminal says it can, else half blocks), sixel or blocks. [default: auto]
+  --font-cell <WxH>                    The font's character cell in pixels, to correct the shape where the terminal reports another size (Windows Terminal reports 10x20 for Sixel).
   --frame <number>                     Show this frame of an animation, from 0.
   --play                               Play an animation in place, until a key or its last loop.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
@@ -700,6 +702,7 @@ Options:
   --rating <-1-5>                      -1 (rejected), 0 (unrated) or 1 to 5 stars; an empty value removes it.
   --orientation <value>                How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels.
   --remove-gps                         Remove the position from EXIF and XMP.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -739,6 +742,7 @@ Options:
   --in-place                           Allow outputs to replace their inputs.
   --fail-fast                          Stop at the first file that fails.
   --keep <blocks>                      Blocks to keep, comma-separated: icc, exif, xmp, iptc, text, resolution.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
@@ -780,6 +784,7 @@ Options:
   --fail-fast                          Stop at the first file that fails.
   --from <image> (REQUIRED)            The image to copy metadata from.
   --only <blocks>                      Blocks to copy, comma-separated: icc, exif, xmp, iptc, text, resolution; all by default.
+  --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
@@ -826,6 +831,73 @@ Options:
   --tone-map <method>                  How HDR is brought into a standard range: bt2390 (the default), reinhard or clip.
   --peak <nits>                        The HDR source's peak brightness in nits, when the file does not say.
   --reference-white <nits>             The brightness of SDR white in nits (203 by default).
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+```
+
+## credentials
+
+```text
+Description:
+  Show or verify Content Credentials (C2PA): who says a file was made and changed how.
+
+Usage:
+  egami credentials [command] [options]
+
+Options:
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+
+Commands:
+  show <input>    Show what a file's Content Credentials claim. Nothing is checked, and anyone can write a claim: run credentials verify before relying on one.
+  verify <input>  Check a file's Content Credentials: signatures, trust, and that the file is the one they describe. Exit code 0: trusted and the content matches; 4: the content matches but the signer is not trusted; 5: the file has none; 1: they are not valid.
+```
+
+### credentials show
+
+```text
+Description:
+  Show what a file's Content Credentials claim. Nothing is checked, and anyone can write a claim: run credentials verify before relying on one.
+
+Usage:
+  egami credentials show <input> [options]
+
+Arguments:
+  <input>  The image or .c2pa file, or - for standard input.
+
+Options:
+  --json                               Write JSON.
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+```
+
+### credentials verify
+
+```text
+Description:
+  Check a file's Content Credentials: signatures, trust, and that the file is the one they describe. Exit code 0: trusted and the content matches; 4: the content matches but the signer is not trusted; 5: the file has none; 1: they are not valid.
+
+Usage:
+  egami credentials verify <input> [options]
+
+Arguments:
+  <input>  The image or .c2pa file, or - for standard input.
+
+Options:
+  --trust <file>                       Trust anchors for claim signing certificates, such as the C2PA trust list: a PEM file, or the list in JSON. May be repeated. Without any, no signer is trusted.
+  --trust-other <file>                 Trust anchors, in the same forms, for signers whose certificate is for e-mail protection or document signing instead, as older ones are. May be repeated.
+  --tsa-trust <file>                   Time stamping authority trust anchors, in the same forms. May be repeated.
+  --online                             Ask the certificate authority whether a trusted certificate was revoked (OCSP), which tells it what is being checked.
+  --json                               Write the result as crJSON.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
