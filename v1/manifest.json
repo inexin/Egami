@@ -9737,6 +9737,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Krita.KritaFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Krita.KritaFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Krita.KritaFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Krita.KritaFormat.yml\" sourcestartlinenumber=\"1\">Krita's .kra and .krz files, read only. Load returns the picture Krita stored (<code>mergedimage.png</code>), or the flattened\nlayers when there is none, as in a .krz; <xref href=\"Egami.Formats.Extended.Layers.LayeredImage\" data-throw-if-not-resolved=\"false\"></xref> reads the layers.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Krita.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Krita.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Krita",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.Ktx.Ktx2Format.yml",
       "output": {
         ".html": {
@@ -9901,7 +9929,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Layers.LayeredFilter",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredFilter.yml\" sourcestartlinenumber=\"1\">A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters. Egami reads and keeps\nthem; flattening does not apply them and warns.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredFilter.yml\" sourcestartlinenumber=\"1\">A filter an app keeps on a layer to apply when it draws it, such as GIMP 3's non-destructive filters or Krita's filter layers and masks. Egami reads and keeps\nthem; flattening does not apply them and warns.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -9929,7 +9957,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Layers.LayeredImage",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredImage.yml\" sourcestartlinenumber=\"1\">Reads the layers of layered image files: OpenRaster (.ora), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Layers.LayeredImage.yml\" sourcestartlinenumber=\"1\">Reads the layers of layered image files: OpenRaster (.ora), Krita (.kra, .krz), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -25096,6 +25124,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/jxl.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/krita.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/krita.html"
         }
       },
       "version": ""

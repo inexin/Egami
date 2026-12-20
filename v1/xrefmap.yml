@@ -62520,6 +62520,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithJpegLs
   nameWithType: ExtendedContextExtensions.WithJpegLs
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithKrita(Egami.EgamiContext)
+  name: WithKrita(EgamiContext)
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithKrita_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Extended.ExtendedContextExtensions.WithKrita(Egami.EgamiContext)
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithKrita(Egami.EgamiContext)
+  nameWithType: ExtendedContextExtensions.WithKrita(EgamiContext)
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithKrita*
+  name: WithKrita
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithKrita_
+  commentId: Overload:Egami.Formats.Extended.ExtendedContextExtensions.WithKrita
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithKrita
+  nameWithType: ExtendedContextExtensions.WithKrita
 - uid: Egami.Formats.Extended.ExtendedContextExtensions.WithKtx(Egami.EgamiContext)
   name: WithKtx(EgamiContext)
   href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithKtx_Egami_EgamiContext_
@@ -63758,6 +63771,31 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.JpegLs.JpegLsWriterOptions.RestartInterval
   nameWithType: JpegLsWriterOptions.RestartInterval
+- uid: Egami.Formats.Extended.Krita
+  name: Egami.Formats.Extended.Krita
+  href: api/Egami.Formats.Extended.Krita.html
+  commentId: N:Egami.Formats.Extended.Krita
+  fullName: Egami.Formats.Extended.Krita
+  nameWithType: Egami.Formats.Extended.Krita
+- uid: Egami.Formats.Extended.Krita.KritaFormat
+  name: KritaFormat
+  href: api/Egami.Formats.Extended.Krita.KritaFormat.html
+  commentId: T:Egami.Formats.Extended.Krita.KritaFormat
+  fullName: Egami.Formats.Extended.Krita.KritaFormat
+  nameWithType: KritaFormat
+- uid: Egami.Formats.Extended.Krita.KritaFormat.Info
+  name: Info
+  href: api/Egami.Formats.Extended.Krita.KritaFormat.html#Egami_Formats_Extended_Krita_KritaFormat_Info
+  commentId: P:Egami.Formats.Extended.Krita.KritaFormat.Info
+  fullName: Egami.Formats.Extended.Krita.KritaFormat.Info
+  nameWithType: KritaFormat.Info
+- uid: Egami.Formats.Extended.Krita.KritaFormat.Info*
+  name: Info
+  href: api/Egami.Formats.Extended.Krita.KritaFormat.html#Egami_Formats_Extended_Krita_KritaFormat_Info_
+  commentId: Overload:Egami.Formats.Extended.Krita.KritaFormat.Info
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Krita.KritaFormat.Info
+  nameWithType: KritaFormat.Info
 - uid: Egami.Formats.Extended.Ktx
   name: Egami.Formats.Extended.Ktx
   href: api/Egami.Formats.Extended.Ktx.html

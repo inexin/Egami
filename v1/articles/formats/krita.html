@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Krita | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Krita | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/formats/krita.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="krita">Krita</h1>
+
+<p><code>KritaFormat</code> in Egami.Formats.Extended reads Krita's <code>.kra</code> and <code>.krz</code> files and does not write them. Register it with
+<code>WithKrita()</code>, or with every stable format through <code>WithExtendedFormats()</code>.</p>
+<p>Krita publishes no full specification of its files. The reader follows the Krita manual, KDE's &quot;Tile Data Format&quot; page, the
+LZF block format and public descriptions of the layer tree. It has not yet been checked against files Krita wrote, so treat
+it as early: please report a file it reads wrongly.</p>
+<h2 id="loading">Loading</h2>
+<p>Load gives <code>mergedimage.png</code>, the picture Krita stored, so an image looks as it did when it was saved. A <code>.krz</code>, or a file
+whose picture is damaged, loads as its flattened layers, at the image's depth and color model with alpha: <code>Rgba8</code>,
+<code>GrayAlpha8</code>, <code>Rgba16</code>, <code>GrayAlpha16</code> or, for half and float images, <code>RgbaF32</code>. CMYK, Lab, XYZ and YCbCr documents load only
+from the stored picture. Probe reads headers and decodes no pixels.</p>
+<pre><code class="lang-csharp">// A Krita file loads as the picture Krita stored, else as its flattened layers.
+EgamiContext context = EgamiContext.Default.WithKrita();
+using Raster image = Raster.Load(&quot;drawing.kra&quot;, context);
+image.Save(&quot;drawing.png&quot;);
+
+// Its layers, with the filters Krita keeps on them.
+using LayeredDocument document = LayeredImage.ReadLayers(&quot;drawing.kra&quot;);
+foreach (LayeredLayer layer in document.Layers)
+{
+    Console.WriteLine($&quot;{layer.Info.Name}: {layer.Info.BlendModeName}, {layer.Filters.Count} filters&quot;);
+}
+</code></pre><h2 id="layers">Layers</h2>
+<p><code>LayeredImage.ReadLayers</code> reads the layer tree into a <code>LayeredDocument</code> (see <a href="openraster.html#layers">OpenRaster</a> for the
+API): paint layers and groups with their names, opacity, visibility, place, blend mode, pass-through, inherit alpha
+(<code>IsClipped</code>) and transparency masks. An animated layer gives its first frame. The image's ICC profile is kept in
+<code>Metadata</code> and not applied.</p>
+<p>Filter layers and filter masks are kept in <code>LayeredLayer.Filters</code>, each a <code>LayeredFilter</code> with its settings, and not applied: a warning names each.</p>
+<h2 id="blend-modes">Blend modes</h2>
+<p>A <code>compositeop</code> whose formula Egami's <code>BlendMode</code> has draws with it: <code>normal</code>, <code>multiply</code>, <code>screen</code>, <code>overlay</code>, <code>darken</code>,
+<code>lighten</code>, <code>dodge</code>, <code>burn</code>, <code>hard_light</code>, <code>soft_light_svg</code>, <code>diff</code>, <code>equivalence</code>, <code>exclusion</code>, <code>add</code>, <code>linear_dodge</code>,
+<code>subtract</code>, <code>divide</code>, <code>linear_burn</code>, <code>linear light</code>, <code>vivid_light</code>, <code>pin_light</code>, <code>darker color</code>,
+<code>lighter color</code>, <code>dissolve</code>, <code>hue</code>, <code>saturation</code>, <code>color</code>, <code>luminize</code>, <code>erase</code>, <code>behind</code>, <code>destination-in</code>,
+<code>destination-atop</code> and <code>copy</code>. <code>soft_light</code> (Photoshop's), <code>hard_mix_photoshop</code>, <code>allanon</code>, <code>geometric_mean</code>, <code>grain_extract</code> and <code>grain_merge</code>
+are drawn too, for Krita files only. Any other draws as Normal; the warning names it. <code>BlendModeName</code> keeps Krita's name.</p>
+<p>Blending is on the stored values. Krita's &quot;Color&quot; family weighs the channels slightly differently from Egami's.</p>
+<h2 id="what-is-left-out">What is left out</h2>
+<p>Loads are lenient unless <code>RecoveryMode.Strict</code> is set, and say what they left out in the Warnings:</p>
+<ul>
+<li>Fill, vector, clone and file layers and transform masks are not drawn.</li>
+<li>Filter layers and filter masks are not applied.</li>
+<li>Layers in CMYK, Lab, XYZ or YCbCr have no pixels.</li>
+<li>A layer or mask whose data is missing or damaged is not drawn.</li>
+</ul>
+<h2 id="untrusted-files">Untrusted files</h2>
+<p>Entries are read by name into memory and never written to disk. The image, each entry's size, tile headers, decompressed
+tiles, layers and the flattening canvases are checked against <code>SafetyLimits</code> before they are allocated. Layers nest at most
+64 deep. <code>maindoc.xml</code>'s DTD is ignored and nothing outside the file is fetched. The whole file is held in memory while it is
+read.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/formats/krita.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
