@@ -318,9 +318,10 @@ internal sealed class KritaReader : IFormatReader
                 {
                     warnings.Add("Krita.FiltersNotApplied", $"The filter mask \"{mask.Name}\" ({mask.FilterName}) of \"{element.Name}\" was not applied.");
                 }
-                else if (mask.Type == "transformmask")
+                else if (mask.Type is "transformmask" or "colorizemask")
                 {
-                    warnings.Add("Krita.LayerSkipped", $"The transform mask \"{mask.Name}\" of \"{element.Name}\" was not applied.");
+                    string what = mask.Type == "transformmask" ? "transform" : "colorize";
+                    warnings.Add("Krita.LayerSkipped", $"The {what} mask \"{mask.Name}\" of \"{element.Name}\" was not applied.");
                 }
             }
         }

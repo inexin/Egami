@@ -16,6 +16,9 @@ internal static class KritaModes
     private static readonly Func<float, float, float> GrainExtract = static (d, s) => Math.Clamp(d - s + 0.5f, 0, 1);
     private static readonly Func<float, float, float> GrainMerge = static (d, s) => Math.Clamp(d + s - 0.5f, 0, 1);
 
+    // As Photoshop's, but two values that add up to exactly white stay black, as files Krita wrote show.
+    private static readonly Func<float, float, float> HardMix = static (d, s) => d + s > 1.00001f ? 1 : 0;
+
     public static (BlendMode? Mode, Func<float, float, float>? Formula) Of(string name) => name switch
     {
         "normal" => (BlendMode.SourceOver, null),
@@ -38,7 +41,7 @@ internal static class KritaModes
         "linear light" or "linear_light" => (BlendMode.LinearLight, null),
         "vivid_light" => (BlendMode.VividLight, null),
         "pin_light" => (BlendMode.PinLight, null),
-        "hard_mix_photoshop" => (BlendMode.HardMix, null),
+        "hard_mix_photoshop" => (null, HardMix),
         "darker color" => (BlendMode.DarkerColor, null),
         "lighter color" => (BlendMode.LighterColor, null),
         "dissolve" => (BlendMode.Dissolve, null),

@@ -29,9 +29,9 @@ Filter layers and filter masks are kept in `LayeredLayer.Filters`, each a `Layer
 
 A `compositeop` whose formula Egami's `BlendMode` has draws with it: `normal`, `multiply`, `screen`, `overlay`, `darken`,
 `lighten`, `dodge`, `burn`, `hard_light`, `soft_light_svg`, `diff`, `equivalence`, `exclusion`, `add`, `linear_dodge`,
-`subtract`, `divide`, `linear_burn`, `linear light`, `vivid_light`, `pin_light`, `hard_mix_photoshop`, `darker color`,
+`subtract`, `divide`, `linear_burn`, `linear light`, `vivid_light`, `pin_light`, `darker color`,
 `lighter color`, `dissolve`, `hue`, `saturation`, `color`, `luminize`, `erase`, `behind`, `destination-in`,
-`destination-atop` and `copy`. `soft_light` (Photoshop's), `allanon`, `geometric_mean`, `grain_extract` and `grain_merge`
+`destination-atop` and `copy`. `soft_light` (Photoshop's), `hard_mix_photoshop`, `allanon`, `geometric_mean`, `grain_extract` and `grain_merge`
 are drawn too, for Krita files only. Any other draws as Normal; the warning names it. `BlendModeName` keeps Krita's name.
 
 Blending is on the stored values. Krita's "Color" family weighs the channels slightly differently from Egami's.

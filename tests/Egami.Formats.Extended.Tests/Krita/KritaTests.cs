@@ -215,6 +215,8 @@ public class KritaTests
     [InlineData("geometric_mean", 100, 200, 141)]
     [InlineData("soft_light", 100, 200, 191)]
     [InlineData("add", 100, 200, 255)]
+    [InlineData("hard_mix_photoshop", 40, 215, 0)]
+    [InlineData("hard_mix_photoshop", 41, 215, 255)]
     public void CompositeOpsBlend(string op, byte source, byte backdrop, int expected)
     {
         byte[] file = KraFile.Create(
