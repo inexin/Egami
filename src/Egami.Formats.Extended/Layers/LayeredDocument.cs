@@ -38,6 +38,15 @@ public sealed class LayeredDocument : IDisposable
         (_readMerged, _psd) = (readMerged, psd);
     }
 
+    /// <summary>Gets the bits a channel the flattening gives (8, 16 or 32), or 0 for what the layers have.</summary>
+    internal int OutputDepth { get; init; }
+
+    /// <summary>Gets whether the flattening gives gray and alpha.</summary>
+    internal bool IsGray { get; init; }
+
+    /// <summary>Gets whether a clipped layer is clipped to all under it in its group (Krita's inherit alpha).</summary>
+    internal bool ClipsToBackdrop { get; init; }
+
     /// <summary>Gets the canvas width in pixels.</summary>
     public int Width { get; }
 
@@ -104,7 +113,7 @@ public sealed class LayeredDocument : IDisposable
         }
 
         WarningList warnings = new();
-        Raster flat = LayerStack.Flatten(Width, Height, Depth(), Nodes(), Context, warnings);
+        Raster flat = LayerStack.Flatten(Width, Height, OutputDepth > 0 ? OutputDepth : Depth(), Nodes(), Context, warnings, IsGray);
         flat.Metadata.ReplaceWith(Metadata);
         flat.Metadata.WarningList.AddRange(warnings);
         return flat;
@@ -171,7 +180,8 @@ public sealed class LayeredDocument : IDisposable
             }
 
             StackMask? mask = layer.Mask is { IsDisabled: false } m ? new StackMask(m.Pixels, m.Bounds, m.DefaultValue / 255f) : null;
-            StackLayer settings = new(info.Name, Math.Clamp(float.IsNaN(info.Opacity) ? 1 : info.Opacity, 0, 1), info.BlendMode, info.IsVisible, info.IsClipped, info.IsPassThrough, info.BlendModeName);
+            StackLayer settings = new(info.Name, Math.Clamp(float.IsNaN(info.Opacity) ? 1 : info.Opacity, 0, 1), info.BlendMode, info.IsVisible, info.IsClipped, info.IsPassThrough, info.BlendModeName,
+                info.BlendModeName == layer.Original.BlendModeName ? layer.Formula : null, info.IsClipped && ClipsToBackdrop);
             LayerNode node = new(settings, inside, layer.Pixels is null ? null : () => layer.Pixels, false, layer.X, layer.Y, mask);
             if (layer.ParentIndex < 0)
             {

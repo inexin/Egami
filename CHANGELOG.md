@@ -30,6 +30,9 @@ changes that break code come only in a new major version.
   picture the app stored (`mergedimage.png`), else the flattened layers.
 - `LayeredImage.ReadLayers` reads the layers of OpenRaster, PSD and PSB files as a `LayeredDocument`: each layer's pixels,
   place, mask, group and settings, `Flatten` with changed settings, and the stored picture as `Merged`.
+- Reads Krita's `.kra` and `.krz`: `KritaFormat` and `WithKrita()`, part of `WithExtendedFormats()`. Load gives the stored
+  picture, else the flattened layers. `LayeredImage.ReadLayers` reads layers, groups, transparency masks, inherit alpha and
+  blend modes; filter layers and masks are kept in `LayeredLayer.Filters` and not applied.
 
 ## Egami.Drawing 1.8.0 (unreleased)
 

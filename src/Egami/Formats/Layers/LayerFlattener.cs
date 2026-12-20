@@ -218,7 +218,7 @@ internal abstract class LayerFlattener
             return;
         }
 
-        BlendMode mode = ModeOf(layer);
+        BlendMode mode = layer.Formula is null ? ModeOf(layer) : BlendMode.SourceOver;
         float[] row = ArrayPool<float>.Shared.Rent(_stride * area.Width);
         try
         {
@@ -238,7 +238,14 @@ internal abstract class LayerFlattener
                     BlendIf(ranges, s, d);
                 }
 
-                BlendRow(mode, s, d, layer.Opacity, layer.FillOpacity, area.X, y);
+                if (layer.Formula is Func<float, float, float> formula)
+                {
+                    Separable(formula, s, d, layer.Opacity);
+                }
+                else
+                {
+                    BlendRow(mode, s, d, layer.Opacity, layer.FillOpacity, area.X, y);
+                }
 
                 if (clip is not null)
                 {
@@ -249,6 +256,31 @@ internal abstract class LayerFlattener
         finally
         {
             ArrayPool<float>.Shared.Return(row);
+        }
+    }
+
+    /// <summary>
+    /// Blends a row of premultiplied RGB pixels by the W3C compositing model with a <paramref name="formula"/> of one channel's
+    /// backdrop and source values, both straight.
+    /// </summary>
+    private static void Separable(Func<float, float, float> formula, ReadOnlySpan<float> s, Span<float> d, float opacity)
+    {
+        for (int at = 0; at < d.Length; at += 4)
+        {
+            float sa = s[at + 3] * opacity, da = d[at + 3];
+            if (sa <= 0)
+            {
+                continue;
+            }
+
+            for (int c = 0; c < 3; c++)
+            {
+                float source = s[at + c] * opacity;
+                float mixed = da > 0 ? formula(d[at + c] / da, s[at + c] / s[at + 3]) : 0;
+                d[at + c] = (source * (1 - da)) + (d[at + c] * (1 - sa)) + (sa * da * mixed);
+            }
+
+            d[at + 3] = sa + (da * (1 - sa));
         }
     }
 
@@ -444,5 +476,6 @@ internal abstract class LayerFlattener
     /// <param name="FillOpacity">Its fill opacity; 1 for formats without one.</param>
     /// <param name="IsPassThrough">Whether the mode is a group's pass through, which is Normal without a warning.</param>
     /// <param name="Ranges">Its blending ranges, or <see langword="null"/> when they hide nothing.</param>
-    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null);
+    /// <param name="Formula">A format's own separable mode, used in place of <paramref name="Mode"/>; RGB canvases only.</param>
+    private protected readonly record struct LayerBlend(string Name, BlendMode? Mode, float Opacity, float FillOpacity = 1, bool IsPassThrough = false, uint[]? Ranges = null, Func<float, float, float>? Formula = null);
 }

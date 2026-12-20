@@ -46,6 +46,7 @@ format, with its options:
 - [Netpbm](../formats/pnm.md)
 - [OpenEXR](../formats/openexr.md)
 - [OpenRaster](../formats/openraster.md) (in the Egami.Formats.Extended package)
+- [Krita](../formats/krita.md) (in the Egami.Formats.Extended package)
 - [PNG and APNG](../formats/png.md)
 - [PSD and PSB](../formats/psd.md)
 - [QOI](../formats/qoi.md)

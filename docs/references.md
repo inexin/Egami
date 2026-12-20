@@ -253,6 +253,11 @@ For OpenRaster (layered files, stage A), the OpenRaster file layout and layer st
 (https://www.openraster.org) and W3C Compositing and Blending Level 1 are the references. MyPaint, GIMP and Krita code is
 never read.
 
+For Krita's `.kra` and `.krz` (layered files, stage C), the Krita manual's `*.kra` and blending mode pages
+(https://docs.krita.org), KDE's "Tile Data Format" wiki page, the LZF format description in the ning/compress wiki, and public
+forum and mailing list posts that describe the tile layout and quote `maindoc.xml` are the references. Some details of the
+format are in none of them and await checking against files Krita wrote. Krita code is never read.
+
 For DPX and Cineon, SMPTE ST 268 (DPX 1.0, 2.0 and 3.0) and Kodak's Cineon "4.5 DRAFT - Image File Format Proposal for Digital
 Pictures" are the references, with Kodak's published printing-density to linear conversion (reference white 685, black 95,
 0.002 density a code, film gamma 0.6). ImageMagick and FFmpeg run only as black-box tools, to make test files and to compare
