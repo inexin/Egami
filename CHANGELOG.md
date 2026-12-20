@@ -48,6 +48,15 @@ changes that break code come only in a new major version.
 - New types `WidthProfile`, `WidthStop`, `WidthInterpolation` and `WidthProfileKind`. Strokes without a profile draw as
   before.
 
+## Egami.Css 1.8.0 (unreleased)
+
+### Corner shapes
+
+- The default registry has CSS Borders 4 `corner-shape`: the four `corner-*-shape` longhands, the shorthands
+  `corner-shape`, `corner-top-shape` and the other sides, and `corner`, `corner-top` and `corner-top-left` (and the other
+  sides and corners), which set shapes and `border-radius` together.
+- `CssComputedStyle.TryGetCornerShape` gives a shape's superellipse parameter. The flow-relative forms are not supported.
+
 ## Egami and Egami.Svg 1.8.0 (unreleased)
 
 - Egami: `Raster.ReadContentCredentials` reads the C2PA manifest store (Content Credentials) of JPEG, PNG, TIFF, DNG, GIF, WebP,

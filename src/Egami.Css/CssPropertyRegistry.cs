@@ -96,7 +96,8 @@ public sealed class CssPropertyRegistry
     /// <c>writing-mode</c>, <c>text-orientation</c>, <c>visibility</c>, <c>display</c> and <c>opacity</c>. Boxes: the
     /// <c>margin-*</c>, <c>padding-*</c> and <c>border-*</c> longhands with the <c>margin</c>, <c>padding</c>, <c>border</c>,
     /// <c>border-width</c>, <c>border-style</c>, <c>border-color</c>, <c>border-top</c> (and the other sides) and
-    /// <c>border-radius</c> shorthands; <c>width</c>, <c>height</c>, their <c>min-</c> and <c>max-</c> forms and
+    /// <c>border-radius</c> shorthands; the <c>corner-*-shape</c> longhands with the <c>corner</c>, <c>corner-shape</c>, side
+    /// and corner shorthands of CSS Borders 4; <c>width</c>, <c>height</c>, their <c>min-</c> and <c>max-</c> forms and
     /// <c>box-sizing</c>. Backgrounds: the <c>background-*</c> longhands, one comma-separated item per layer, and the
     /// <c>background</c> shorthand. Lists: <c>list-style-type</c>, <c>list-style-position</c>, <c>list-style-image</c> and
     /// <c>list-style</c>. Tables: <c>border-collapse</c>, <c>border-spacing</c>, <c>caption-side</c>, <c>empty-cells</c>,
