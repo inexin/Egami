@@ -263,6 +263,12 @@ forum and mailing list posts that describe the tile layout and quote `maindoc.xm
 in none of them were confirmed against files made by Krita 5.3.5 as a black box: its own files and exports, and hand-made
 files it opened and exported. Those files are not committed, and Krita code is never read.
 
+For Paint.NET's `.pdn` (layered files, stage D), Microsoft's [MS-NRBF] ".NET Remoting: Binary Format Data Structure"
+(Microsoft Open Specifications) is the reference for the serialized data. pypdn (MIT, https://github.com/addisonElliott/pypdn)
+is the reference for the layout of the file and of the layers' pixels, and its test files and pictures are in
+`tests/images/pdn`. Jens Gruschel's "Blend Modes" article (http://www.pegtop.net/delphi/articles/blendmodes/; its formulas,
+not its downloads) gave Reflect, Glow, Negation and Xor. Paint.NET code is never read.
+
 For DPX and Cineon, SMPTE ST 268 (DPX 1.0, 2.0 and 3.0) and Kodak's Cineon "4.5 DRAFT - Image File Format Proposal for Digital
 Pictures" are the references, with Kodak's published printing-density to linear conversion (reference white 685, black 95,
 0.002 density a code, film gamma 0.6). ImageMagick and FFmpeg run only as black-box tools, to make test files and to compare

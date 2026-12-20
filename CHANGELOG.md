@@ -36,6 +36,8 @@ changes that break code come only in a new major version.
 - Reads Krita's `.kra` and `.krz`: `KritaFormat` and `WithKrita()`, part of `WithExtendedFormats()`. Load gives the stored
   picture, else the flattened layers. `LayeredImage.ReadLayers` reads layers, groups, transparency masks, inherit alpha and
   blend modes; filter layers and masks are kept in `LayeredLayer.Filters` and not applied.
+- Reads Paint.NET's `.pdn` (version 3 and later): `PdnFormat` and `WithPaintNet()`, part of `WithExtendedFormats()`. Load
+  flattens the layers with Paint.NET's 14 blend modes; `LayeredImage.ReadLayers` reads them.
 
 ## Egami.Drawing 1.8.0 (unreleased)
 

@@ -157,6 +157,27 @@ public class FormatsExtended
         Add("drawing/layers/layer2", tile);
     }
 
+    [Fact]
+    public void PaintNet()
+    {
+        using SampleFiles files = new();
+
+        #region pdn
+        // A Paint.NET file loads as its flattened layers.
+        EgamiContext context = EgamiContext.Default.WithPaintNet();
+        using Raster image = Raster.Load("drawing.pdn", context);
+
+        using LayeredDocument document = LayeredImage.ReadLayers("drawing.pdn");
+        foreach (LayeredLayer layer in document.Layers)
+        {
+            Console.WriteLine($"{layer.Info.Name}: {layer.Info.BlendModeName}, {layer.Info.Opacity:P0}");
+        }
+        #endregion
+
+        Assert.Equal((8, 8), (image.Width, image.Height));
+        Assert.Equal(["Normal", "Multiply"], document.Layers.Select(l => l.Info.BlendModeName));
+    }
+
     /// <summary>Writes a two-layer OpenRaster file: duck.png with itself over its corner in multiply.</summary>
     private static void WriteOpenRaster(string path)
     {

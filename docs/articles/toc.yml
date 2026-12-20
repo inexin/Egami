@@ -122,6 +122,8 @@
       href: formats/webp.md
     - name: XCF
       href: formats/xcf.md
+    - name: Paint.NET
+      href: formats/paint-net.md
     - name: XBM
       href: formats/xbm.md
     - name: XPM

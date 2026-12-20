@@ -80,7 +80,7 @@ using DrawingPath = Egami.Drawing.Path;
 // its bytes choose as a COG on one thread, on three and spilled to a temporary file; the three must match, pass and load back.
 // The httprange target (COG stage C, HttpRangeFuzzTarget.cs) scripts a web server's answers (status, Content-Range, ETag, body)
 // from its first 32 bytes and serves the rest as a file through HttpRangeStream, read at offsets, copied, probed and loaded.
-// The pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf and krita targets (Egami.Formats.Extended, ExtendedFuzzTarget.cs) load each format
+// The pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf, krita and paintnet targets (Egami.Formats.Extended, ExtendedFuzzTarget.cs) load each format
 // every way, Probe, Load, Load from a stream that cannot seek and RasterDecoder, which must agree, and save what loads back; dds,
 // ktx and ktx2 also load every surface and mip level with LoadAll, and the smallest mip with MinimumSize (ktx and ktx2 also
 // with the stored layout); jpegls also saves what loads near-lossless, sample-interleaved, with HP3 and restarts, which
@@ -264,7 +264,7 @@ static Action<Stream> Target(string name) => name switch
     "avifbox" => stream => Egami.Fuzz.AvifFuzzTarget.LoadBoxes(ReadAll(stream), Context()),
     "av1" => stream => Egami.Fuzz.AvifFuzzTarget.DecodeAv1(ReadAll(stream), Context()),
     "av1stream" => stream => Egami.Fuzz.AvifFuzzTarget.DecodeStream(ReadAll(stream), Context()),
-    "pcx" or "sgi" or "sun" or "xbm" or "xpm" or "wbmp" or "farbfeld" or "dds" or "ktx" or "ktx2" or "jpegls" or "dpx" or "cineon" or "fits" or "raw" or "djvu" or "sixel" or "openraster" or "xcf" or "krita" => stream => Egami.Fuzz.ExtendedFuzzTarget.Load(ReadAll(stream), Context(), name),
+    "pcx" or "sgi" or "sun" or "xbm" or "xpm" or "wbmp" or "farbfeld" or "dds" or "ktx" or "ktx2" or "jpegls" or "dpx" or "cineon" or "fits" or "raw" or "djvu" or "sixel" or "openraster" or "xcf" or "krita" or "paintnet" => stream => Egami.Fuzz.ExtendedFuzzTarget.Load(ReadAll(stream), Context(), name),
     "dicom" => stream => Egami.Fuzz.DicomFuzzTarget.Load(ReadAll(stream), Context()),
     "heic" => stream => Egami.Fuzz.HeicFuzzTarget.Load(ReadAll(stream), Context()),
     "isobox" => stream => Egami.Fuzz.IsoBoxFuzzTarget.Walk(ReadAll(stream)),

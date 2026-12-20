@@ -80,6 +80,7 @@ settings, safety limits and registered formats a call uses.
 - [WBMP](https://inexin.github.io/Egami/v1/articles/formats/wbmp.html): WBMP is the Wireless Application Protocol's one-bit bitmap.
 - [WebP](https://inexin.github.io/Egami/v1/articles/formats/webp.html): Egami reads and writes WebP.
 - [XCF](https://inexin.github.io/Egami/v1/articles/formats/xcf.html): `XcfFormat` in Egami.Formats.Extended reads GIMP's own format, `.xcf`, versions 0 to 26 (GIMP 1.x to 3.2), and the compressed `.xcf.gz` and `.xcf.xz`.
+- [Paint.NET](https://inexin.github.io/Egami/v1/articles/formats/paint-net.html): `PdnFormat` in Egami.Formats.Extended reads Paint.NET's own format, `.pdn`, as versions 3 and later write it.
 - [XBM](https://inexin.github.io/Egami/v1/articles/formats/xbm.html): XBM is the X Window System's one-bit bitmap, written as C source.
 - [XPM](https://inexin.github.io/Egami/v1/articles/formats/xpm.html): XPM, the X PixMap format, is C source holding an array of strings.
 - [Your own format](https://inexin.github.io/Egami/v1/articles/formats/custom.html): Egami's formats are plug-ins like any other.

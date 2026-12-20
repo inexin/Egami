@@ -9,6 +9,7 @@ using Egami.Formats.Extended.Krita;
 using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.Layers;
 using Egami.Formats.Extended.OpenRaster;
+using Egami.Formats.Extended.PaintNet;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sixel;
 using Egami.Formats.Extended.Xcf;
@@ -18,7 +19,7 @@ using Egami.Quantization;
 namespace Egami.Fuzz;
 
 /// <summary>
-/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf and krita): each loads its format every way, Probe,
+/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf, krita and paintnet): each loads its format every way, Probe,
 /// Load leniently and strictly, as Rgba8 from a stream that cannot seek and row by row through RasterDecoder, which must agree
 /// with Load; a file that loads is saved back in its format and must load again at its size. Only EgamiExceptions may escape.
 /// </summary>
@@ -27,9 +28,9 @@ internal static class ExtendedFuzzTarget
     public static void Load(byte[] data, EgamiContext context, string name)
     {
         context = context.WithExtendedFormats();
-        // The target name is the format's name without spaces and dashes ("jpegls" for JPEG-LS) or its first word ("sun").
+        // The target name is the format's name without spaces, dashes and dots ("jpegls" for JPEG-LS, "paintnet" for Paint.NET) or its first word ("sun").
         FormatInfo format = context.Formats.First(f =>
-            string.Equals(f.Name.Replace("-", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal), name, StringComparison.OrdinalIgnoreCase)
+            string.Equals(f.Name.Replace("-", "", StringComparison.Ordinal).Replace(" ", "", StringComparison.Ordinal).Replace(".", "", StringComparison.Ordinal), name, StringComparison.OrdinalIgnoreCase)
             || string.Equals(f.Name.Split(' ')[0], name, StringComparison.OrdinalIgnoreCase));
         context = context with { Formats = [format] };
         foreach (RecoveryMode recovery in (RecoveryMode[])[RecoveryMode.Lenient, RecoveryMode.Strict])
@@ -116,7 +117,7 @@ internal static class ExtendedFuzzTarget
                     _ = document.Merged;
                 }
 
-                if (format == XcfFormat.Info)
+                if (format == XcfFormat.Info || format == PdnFormat.Info)
                 {
                     using LayeredDocument document = LayeredImage.ReadLayers(new MemoryStream(data), options, context);
                     using Raster flat = document.Flatten();

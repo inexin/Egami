@@ -44,6 +44,10 @@ internal enum LayerMode
     Erase,
     Merge,
     Split,
+    Reflect,
+    Glow,
+    Negation,
+    Xor,
 }
 
 /// <summary>Where a layer's coverage and its backdrop's end up.</summary>
@@ -100,7 +104,7 @@ internal sealed record LayerCompositing(LayerMode Mode, CompositeMode Composite,
 
 /// <summary>
 /// The per-pixel arithmetic of <see cref="LayerCompositing"/>, written from GIMP's documents (XCF, compositing and layer
-/// modes) and the Porter–Duff and W3C compositing models. Canvases hold premultiplied values in the document's own encoding.
+/// modes), Jens Gruschel's "Blend Modes" article (Reflect, Glow, Negation, Xor) and the Porter–Duff and W3C compositing models. Canvases hold premultiplied values in the document's own encoding.
 /// </summary>
 internal static class LayerComposite
 {
@@ -262,6 +266,10 @@ internal static class LayerComposite
             LayerMode.HsvSaturation => HsvSaturation(b, s),
             LayerMode.HsvValue => HsvValue(b, s),
             LayerMode.HslColor => HslColor(b, s),
+            LayerMode.Reflect => new(Reflect(b.R, s.R), Reflect(b.G, s.G), Reflect(b.B, s.B)),
+            LayerMode.Glow => new(Reflect(s.R, b.R), Reflect(s.G, b.G), Reflect(s.B, b.B)),
+            LayerMode.Negation => new(1 - MathF.Abs(1 - b.R - s.R), 1 - MathF.Abs(1 - b.G - s.G), 1 - MathF.Abs(1 - b.B - s.B)),
+            LayerMode.Xor => new(Xor(b.R, s.R), Xor(b.G, s.G), Xor(b.B, s.B)),
             _ => s,
         };
 
@@ -280,6 +288,12 @@ internal static class LayerComposite
     private static float Vivid(float b, float s) => s <= 0.5f ? 1 - Quotient(1 - b, 2 * s) : Quotient(b, 2 * (1 - s));
 
     private static float Pin(float b, float s) => s > 0.5f ? Math.Max(b, 2 * (s - 0.5f)) : Math.Min(b, 2 * s);
+
+    /// <summary>The square of <paramref name="b"/> over what <paramref name="s"/> lacks of 1; white where it lacks nothing.</summary>
+    private static float Reflect(float b, float s) => s >= 1 ? 1 : Math.Min(1, b * b / (1 - s));
+
+    /// <summary>The bits that differ between the two 8-bit values.</summary>
+    private static float Xor(float b, float s) => ((int)((Math.Clamp(b, 0, 1) * 255) + 0.5f) ^ (int)((Math.Clamp(s, 0, 1) * 255) + 0.5f)) / 255f;
 
     private static float Luma(Color c) => (0.2126f * c.R) + (0.7152f * c.G) + (0.0722f * c.B);
 
