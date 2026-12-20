@@ -257,9 +257,10 @@ internal static class ShadowBytes
 
     /// <summary>
     /// Fills each row with the shadow, <paramref name="color"/> at the shadow's alpha times the color's, and unless
-    /// <paramref name="shadowOnly"/> draws the image over it source-over, as the float path does on premultiplied values.
+    /// <paramref name="shadowOnly"/> draws the image over it source-over, as the float path does on premultiplied values. The
+    /// shadow's alpha is <paramref name="plane"/>'s, or <paramref name="reduced"/>'s scaled up a row at a time.
     /// </summary>
-    internal static void Compose<TPixel>(PixelPlane<GrayF32> plane, PixelPlane<TPixel> source, PixelPlane<TPixel> destination, Rgba8 color, bool shadowOnly, int extX, int extY, int left, int top, int maxParallelism, CancellationToken cancellationToken)
+    internal static void Compose<TPixel>(PixelPlane<GrayF32>? plane, ByteBlur.ReducedAlpha? reduced, PixelPlane<TPixel> source, PixelPlane<TPixel> destination, Rgba8 color, bool shadowOnly, int extX, int extY, int left, int top, int maxParallelism, CancellationToken cancellationToken)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int width = destination.Width, imageWidth = source.Width, alphaAt = StoredRows<TPixel>.AlphaByte;
@@ -272,6 +273,7 @@ internal static class ShadowBytes
         float ca = color.A / 255f;
         RowRunner.Run(destination.Height, (long)width * 4, maxParallelism, (start, end) =>
         {
+            ByteBlur.Upscaler up = reduced?.Reader() ?? default;
             for (int y = start; y < end; y++)
             {
                 if ((y & 63) == 0)
@@ -279,7 +281,17 @@ internal static class ShadowBytes
                     cancellationToken.ThrowIfCancellationRequested();
                 }
 
-                ReadOnlySpan<float> shadow = MemoryMarshal.Cast<GrayF32, float>(plane.Row(y + extY)).Slice(extX, width);
+                ReadOnlySpan<float> shadow;
+                if (reduced is null)
+                {
+                    shadow = MemoryMarshal.Cast<GrayF32, float>(plane!.Row(y + extY)).Slice(extX, width);
+                }
+                else
+                {
+                    up.Make(y + extY);
+                    shadow = up.Channel(0).Slice(extX, width);
+                }
+
                 Span<uint> row = MemoryMarshal.Cast<TPixel, uint>(destination.Row(y));
                 int sy = y - top;
                 if (shadowOnly || sy < 0 || sy >= source.Height)
@@ -292,6 +304,8 @@ internal static class ShadowBytes
                 Shadow(shadow[(left + imageWidth)..], row[(left + imageWidth)..], rgb, ca, alphaAt);
                 Over(MemoryMarshal.Cast<TPixel, uint>(source.Row(sy)), shadow.Slice(left, imageWidth), row.Slice(left, imageWidth), rgb, straight, ca, alphaAt);
             }
+
+            up.Dispose();
         }, cancellationToken);
     }
 

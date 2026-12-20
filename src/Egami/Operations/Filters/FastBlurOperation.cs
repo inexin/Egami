@@ -20,9 +20,15 @@ internal sealed class FastBlurOperation : IRasterOperation, INeedsNewPlane, ILin
     private readonly Colors.LinearCurve? _curve;
     private readonly int _strip;
 
+    // The fast Gaussian's σ, for byte types at a reduced size; zero for plain boxes.
+    private readonly float _sigmaX;
+    private readonly float _sigmaY;
+
     internal FastBlurOperation(float sigmaX, float sigmaY, bool linear)
         : this(BoxCascade.For(sigmaX), BoxCascade.For(sigmaY), linear, FastBlur.Strip)
     {
+        _sigmaX = sigmaX;
+        _sigmaY = sigmaY;
     }
 
     /// <summary>Runs <paramref name="x"/> across and <paramref name="y"/> down, in strips of <paramref name="strip"/> columns.</summary>
@@ -47,10 +53,29 @@ internal sealed class FastBlurOperation : IRasterOperation, INeedsNewPlane, ILin
     /// <summary>Gets <see langword="null"/>: running sums round by where they start, so a scope runs the blur on the whole image.</summary>
     public (int X, int Y)? Reach => null;
 
-    /// <summary>Gets how far the box passes read past a pixel, for <see cref="RasterOps.Reach"/>.</summary>
-    internal (int X, int Y) ReadReach => (_x.Reach, _y.Reach);
+    /// <summary>
+    /// Gets how far the blur reads past a pixel, for <see cref="RasterOps.Reach"/>: the box passes at full size, or at the reduced
+    /// size byte types take, whichever is further.
+    /// </summary>
+    internal (int X, int Y) ReadReach => (ReachOf(_x, _sigmaX), ReachOf(_y, _sigmaY));
 
-    public IRasterOperation WithCurve(Colors.LinearCurve curve) => new FastBlurOperation(_x, _y, _linear, _strip, curve);
+    public IRasterOperation WithCurve(Colors.LinearCurve curve)
+    {
+        return _sigmaX > 0 ? new FastBlurOperation(this, curve) : new FastBlurOperation(_x, _y, _linear, _strip, curve);
+    }
+
+    private FastBlurOperation(FastBlurOperation blur, Colors.LinearCurve curve)
+        : this(blur._x, blur._y, blur._linear, blur._strip, curve)
+    {
+        _sigmaX = blur._sigmaX;
+        _sigmaY = blur._sigmaY;
+    }
+
+    private int ReachOf(BoxCascade boxes, float sigma)
+    {
+        int factor = sigma > 0 ? ByteBlur.ReducedFactor(sigma, _linear) : 1;
+        return factor == 1 ? boxes.Reach : Math.Max(boxes.Reach, ByteBlur.ReducedReach(ByteBlur.ReducedCascade(sigma, factor), factor));
+    }
 
     public bool NeedsNewPlane(Size input) => true;
 
@@ -64,6 +89,13 @@ internal sealed class FastBlurOperation : IRasterOperation, INeedsNewPlane, ILin
         {
             IPixelMemorySource memory = (IPixelMemorySource?)input.Memory ?? input.Context.Memory;
             Colors.LinearCurve? curve = _linear ? _curve ?? Colors.LinearCurve.Srgb : null;
+            int fx = _sigmaX > 0 ? ByteBlur.ReducedFactor(_sigmaX, _linear) : 1, fy = _sigmaY > 0 ? ByteBlur.ReducedFactor(_sigmaY, _linear) : 1;
+            if (fx > 1 || fy > 1)
+            {
+                ByteBlur.RunReduced(input.Source, input.Destination, _sigmaX, _sigmaY, fx, fy, curve, memory, input.Context.MaxParallelism, input.CancellationToken);
+                return;
+            }
+
             ByteBlur.Run(input.Source, input.Destination, _x, _y, curve, memory, input.Context.MaxParallelism, input.CancellationToken);
             return;
         }
