@@ -22,6 +22,8 @@
     <Compile Include="..\Egami.Tests\Memory\AllocationMeter.cs" Link="Memory\AllocationMeter.cs" />
     <None Include="../images/ktx/*" LinkBase="images/ktx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/fuzz/xcf-seeds/*" LinkBase="images/xcf" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/pdn/*" LinkBase="images/pdn" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/fuzz/pdn-seeds/*" LinkBase="images/pdn-seeds" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/fuzz/dicom-seeds/*" LinkBase="images/dicom" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/ktx/*" LinkBase="reference/ktx" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/djvu/**/*" LinkBase="images/djvu" CopyToOutputDirectory="PreserveNewest" />

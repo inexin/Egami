@@ -55,6 +55,7 @@ format, with its options:
 - [VP8 video frames](../formats/vp8.md)
 - [WebP](../formats/webp.md)
 - [XCF](../formats/xcf.md) (in the Egami.Formats.Extended package)
+- [Paint.NET](../formats/paint-net.md) (in the Egami.Formats.Extended package)
 - [Your own format](../formats/custom.md): plug in a reader and writer for a format Egami does not have
 
 ## Egami: editing images

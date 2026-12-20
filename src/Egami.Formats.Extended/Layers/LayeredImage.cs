@@ -1,10 +1,11 @@
 using Egami.Formats.Extended.OpenRaster;
+using Egami.Formats.Extended.PaintNet;
 using Egami.Formats.Extended.Xcf;
 using Egami.Formats.Psd;
 
 namespace Egami.Formats.Extended.Layers;
 
-/// <summary>Reads the layers of layered image files: OpenRaster (.ora), GIMP's XCF (also .xcf.gz and .xcf.xz), PSD and PSB.</summary>
+/// <summary>Reads the layers of layered image files: OpenRaster (.ora), GIMP's XCF (also .xcf.gz and .xcf.xz), Paint.NET (.pdn), PSD and PSB.</summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="layered-read"/>
 /// </example>
@@ -60,9 +61,14 @@ public static class LayeredImage
             return OraReader.ReadLayers(data, length, read, used);
         }
 
+        if (PdnFormat.Matches(header))
+        {
+            return PdnReader.ReadLayers(input, data.AsMemory(0, length), read);
+        }
+
         return XcfFormat.Matches(header)
             ? XcfReader.ReadLayers(input, XcfSource.Open(data, length, used), read)
-            : throw new UnsupportedFormatException("The data is not a PSD, PSB, OpenRaster or XCF file.");
+            : throw new UnsupportedFormatException("The data is not a PSD, PSB, OpenRaster, XCF or Paint.NET file.");
     }
 
     private static LayeredDocument ReadPsd(byte[] data, int length, ReaderOptions options, EgamiContext context)

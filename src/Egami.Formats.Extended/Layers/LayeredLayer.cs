@@ -33,7 +33,7 @@ public enum LayeredLayerKind
 /// <param name="Opacity">The opacity, 0 (transparent) to 1.</param>
 /// <param name="BlendMode">
 /// The blend mode in Egami's terms, or <see langword="null"/> when Egami has none like it; it then draws as Normal, except in
-/// a format whose own modes Egami draws (XCF) while <paramref name="BlendMode"/> and <paramref name="BlendModeName"/> are
+/// a format whose own modes Egami draws (XCF, Paint.NET) while <paramref name="BlendMode"/> and <paramref name="BlendModeName"/> are
 /// left as read.
 /// </param>
 /// <param name="BlendModeName">The blend mode as the file's app names it, such as <c>svg:multiply</c> or <c>mul </c>.</param>

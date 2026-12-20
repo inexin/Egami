@@ -7,6 +7,7 @@ using Egami.Formats.Extended.Fits;
 using Egami.Formats.Extended.JpegLs;
 using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.OpenRaster;
+using Egami.Formats.Extended.PaintNet;
 using Egami.Formats.Extended.Pcx;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sgi;
@@ -30,7 +31,7 @@ public static class ExtendedContextExtensions
 {
     /// <summary>
     /// Returns a copy of <paramref name="context"/> with every stable format of this package registered: PCX, SGI, Sun raster,
-    /// XBM, XPM, WBMP, Farbfeld, DDS, KTX, KTX 2, JPEG-LS, camera RAW, DPX, Cineon, FITS, DjVu, Sixel, OpenRaster and XCF. Formats in preview are never included; each has its own method. Call it once, for example
+    /// XBM, XPM, WBMP, Farbfeld, DDS, KTX, KTX 2, JPEG-LS, camera RAW, DPX, Cineon, FITS, DjVu, Sixel, OpenRaster, XCF and Paint.NET. Formats in preview are never included; each has its own method. Call it once, for example
     /// <c>EgamiContext.SetDefault(new EgamiContext().WithExtendedFormats())</c> at startup.
     /// </summary>
     /// <param name="context">The context to add the formats to.</param>
@@ -42,7 +43,7 @@ public static class ExtendedContextExtensions
     public static EgamiContext WithExtendedFormats(this EgamiContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits().WithDjVu().WithSixel().WithOpenRaster().WithXcf();
+        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits().WithDjVu().WithSixel().WithOpenRaster().WithXcf().WithPaintNet();
     }
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads and writes PCX (<see cref="PcxFormat"/>).</summary>
@@ -128,6 +129,15 @@ public static class ExtendedContextExtensions
     /// <code language="csharp" source="../../tests/Egami.DocSamples/FormatsExtended.cs" region="xcf"/>
     /// </example>
     public static EgamiContext WithXcf(this EgamiContext context) => Add(context, XcfFormat.Info);
+
+    /// <summary>Returns a copy of <paramref name="context"/> that reads Paint.NET's .pdn files (<see cref="PdnFormat"/>).</summary>
+    /// <param name="context">The context to add the format to.</param>
+    /// <returns>The new context.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/FormatsExtended.cs" region="pdn"/>
+    /// </example>
+    public static EgamiContext WithPaintNet(this EgamiContext context) => Add(context, PdnFormat.Info);
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads DDS textures (<see cref="DdsFormat"/>).</summary>
     /// <param name="context">The context to add the format to.</param>

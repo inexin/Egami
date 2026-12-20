@@ -6,6 +6,48 @@ namespace Egami.Formats.Extended;
 internal static class InputData
 {
     /// <summary>
+    /// <see cref="ReadToEnd"/> into an array from the shared pool, which the caller returns to it when done.
+    /// </summary>
+    public static byte[] RentToEnd(EgamiInput input, out int length)
+    {
+        byte[] data = ArrayPool<byte>.Shared.Rent(64 * 1024);
+        length = 0;
+        try
+        {
+            while (true)
+            {
+                if (length == data.Length)
+                {
+                    int grown = (int)Math.Min((long)data.Length * 2, Array.MaxLength);
+                    if (grown <= data.Length)
+                    {
+                        return data;
+                    }
+
+                    input.CheckMemory(grown);
+                    byte[] larger = ArrayPool<byte>.Shared.Rent(grown);
+                    data.AsSpan(0, length).CopyTo(larger);
+                    ArrayPool<byte>.Shared.Return(data);
+                    data = larger;
+                }
+
+                int read = input.Read(data.AsSpan(length));
+                if (read == 0)
+                {
+                    return data;
+                }
+
+                length += read;
+            }
+        }
+        catch
+        {
+            ArrayPool<byte>.Shared.Return(data);
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Reads the rest of the input, at most <paramref name="max"/> bytes, checking each step against the load's memory budget.
     /// Returns the bytes in an array at least as long as the returned length.
     /// </summary>
