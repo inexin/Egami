@@ -242,6 +242,8 @@ internal sealed class ContentCredentialsParser
         List<C2paAssertion> assertions = [];
         List<(Box Box, JumbfDescription Description, int Content)> claims = [];
         ReadOnlyMemory<byte> signature = default;
+        ReadOnlyMemory<byte> signatureBox = default;
+        Dictionary<string, ReadOnlyMemory<byte>> dataBoxes = new(StringComparer.Ordinal);
         int signatures = 0;
         int stores = 0;
         while (position < box.End)
@@ -277,6 +279,11 @@ internal sealed class ContentCredentialsParser
             {
                 signatures++;
                 signature = Content(data, child, content, Jumbf.Cbor);
+                signatureBox = data[child.PayloadStart..child.End];
+            }
+            else if (part.Label == "c2pa.databoxes" && !ReadDataBoxes(data, child, content, dataBoxes))
+            {
+                return null;
             }
         }
 
@@ -307,7 +314,11 @@ internal sealed class ContentCredentialsParser
         }
 
         C2paManifestKind kind = description.Type == Jumbf.UpdateManifest ? C2paManifestKind.Update : C2paManifestKind.Standard;
-        return new C2paManifest(label, kind, compressed, claim, assertions, signature, boxData, status);
+        return new C2paManifest(label, kind, compressed, claim, assertions, signature, boxData, status)
+        {
+            SignatureBoxData = signatureBox,
+            DataBoxes = dataBoxes,
+        };
     }
 
     // The payload of the first content box of a type, or empty when there is none.
@@ -325,6 +336,27 @@ internal sealed class ContentCredentialsParser
         }
 
         return default;
+    }
+
+    // Older manifests keep icons and thumbnails in a data box store beside the assertions.
+    private bool ReadDataBoxes(ReadOnlyMemory<byte> data, Box box, int position, Dictionary<string, ReadOnlyMemory<byte>> boxes)
+    {
+        ReadOnlySpan<byte> bytes = data.Span;
+        while (position < box.End)
+        {
+            if (!TryNext(bytes, ref position, box.End, out Box child))
+            {
+                return false;
+            }
+
+            if (child.Type == Jumbf.Superbox && Jumbf.TryReadSuperbox(bytes, child, out JumbfDescription description, out _)
+                && description.Label is not null)
+            {
+                boxes[description.Label] = data[child.PayloadStart..child.End];
+            }
+        }
+
+        return true;
     }
 
     private bool ReadAssertions(

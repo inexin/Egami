@@ -63,6 +63,31 @@ public class ContentCredentials
     }
 
     [Fact]
+    public void Content()
+    {
+        using SampleFiles files = new();
+        ContentCredentialsOptions options = new();
+
+        #region content
+        // Signatures, the file's own bytes and every ingredient manifest. Null when the file has no credentials.
+        C2paVerification? result = Raster.VerifyContentCredentials("signed.jpg", options);
+        if (result is not null)
+        {
+            Console.WriteLine($"{result.State}; content matches: {result.IsContentValid}");
+            foreach (C2paStatus status in result.Status.Where(s => s.Kind == C2paStatusKind.Failure))
+            {
+                Console.WriteLine($"{status.Code} {status.Uri}: {status.Explanation}");
+            }
+
+            // The same result as crJSON, for other tools.
+            File.WriteAllText("signed.json", result.ToJson());
+        }
+        #endregion
+
+        Assert.True(result!.IsAssetValid);
+    }
+
+    [Fact]
     public void Assertions()
     {
         using SampleFiles files = new();

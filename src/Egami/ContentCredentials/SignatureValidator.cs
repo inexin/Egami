@@ -172,6 +172,7 @@ internal sealed class SignatureValidator(
             Certificates = chain,
             TimeStamp = stamped,
             TimeStampAuthority = stamp?.Authority.Subject,
+            TimeStampCertificate = stamp?.Authority.Data ?? default,
             ClaimedSigningTime = claimed,
         };
     }

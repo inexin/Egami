@@ -296,3 +296,28 @@ static Egami.Raster.ReadContentCredentials(System.IO.Stream! stream, Egami.Egami
 static Egami.Raster.ReadContentCredentials(System.ReadOnlyMemory<byte> data, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paManifestStore?
 static Egami.Raster.ReadContentCredentialsAsync(string! path, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paManifestStore?>!
 static Egami.Raster.ReadContentCredentialsAsync(System.IO.Stream! stream, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paManifestStore?>!
+Egami.ContentCredentials.C2paIngredientDelta
+Egami.ContentCredentials.C2paIngredientDelta.AssertionUri.get -> string!
+Egami.ContentCredentials.C2paIngredientDelta.Status.get -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paStatus!>!
+Egami.ContentCredentials.C2paStatus.ResourceUrl.get -> string?
+Egami.ContentCredentials.C2paStatus.ResourceUrl.init -> void
+Egami.ContentCredentials.C2paValidationState
+Egami.ContentCredentials.C2paValidationState.Invalid = 0 -> Egami.ContentCredentials.C2paValidationState
+Egami.ContentCredentials.C2paValidationState.Trusted = 3 -> Egami.ContentCredentials.C2paValidationState
+Egami.ContentCredentials.C2paValidationState.Valid = 2 -> Egami.ContentCredentials.C2paValidationState
+Egami.ContentCredentials.C2paValidationState.WellFormed = 1 -> Egami.ContentCredentials.C2paValidationState
+Egami.ContentCredentials.C2paVerification
+Egami.ContentCredentials.C2paVerification.IngredientDeltas.get -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paIngredientDelta!>!
+Egami.ContentCredentials.C2paVerification.IsAssetValid.get -> bool
+Egami.ContentCredentials.C2paVerification.IsContentValid.get -> bool
+Egami.ContentCredentials.C2paVerification.Signatures.get -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paSignatureVerification!>!
+Egami.ContentCredentials.C2paVerification.State.get -> Egami.ContentCredentials.C2paValidationState
+Egami.ContentCredentials.C2paVerification.Status.get -> System.Collections.Generic.IReadOnlyList<Egami.ContentCredentials.C2paStatus!>!
+Egami.ContentCredentials.C2paVerification.Store.get -> Egami.ContentCredentials.C2paManifestStore!
+Egami.ContentCredentials.C2paVerification.Time.get -> System.DateTimeOffset
+Egami.ContentCredentials.C2paVerification.ToJson() -> string!
+static Egami.Raster.VerifyContentCredentials(System.IO.Stream! stream, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paVerification?
+static Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory<byte> data, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paVerification?
+static Egami.Raster.VerifyContentCredentials(string! path, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paVerification?
+static Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream! stream, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!
+static Egami.Raster.VerifyContentCredentialsAsync(string! path, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!

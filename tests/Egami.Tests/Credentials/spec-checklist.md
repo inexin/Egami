@@ -1,14 +1,13 @@
 # C2PA 2.5: "shall" checklist
 
-Every sentence with "shall" in clauses 5, 8 to 13, 14.5 to 14.9, 14.10.4.2.7 and 16 and appendices A (image parts),
+Every sentence with "shall" in clauses 5, 8 to 13, 14.5 to 14.12 and 16 and appendices A (image parts),
 C and G of the [C2PA specification 2.5](https://spec.c2pa.org/) (CC BY 4.0, Coalition for Content Provenance and
 Authenticity). The line numbers are those of `C2PA_Specification-2.5.md` in c2pa-org/specifications; each row gives the
 sentence's first words.
 
-Status: **done** = Egami does it; **writer** = a rule for claim generators; **caller** = the app's to keep; **stage C** =
-validation still to come; **n/a** = outside this package.
+Status: **done** = Egami does it; **writer** = a rule for claim generators; **caller** = the app's to keep; **n/a** = outside this package.
 
-caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
+caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 
 | Line | Clause | Sentence | Status | Where |
 |--:|---|---|---|---|
@@ -22,7 +21,7 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 871 | 8.3 | Deprecated fields for C2PA standard assertions shall be indicated … | writer | Claim generator rule; this stage only reads. |
 | 871 | 8.3 | Claim generators shall not insert data into deprecated assertion … | writer | Claim generator rule; this stage only reads. |
 | 873 | 8.3 | In those situations where a non-backwards compatible change is … | writer | Claim generator rule; this stage only reads. |
-| 893 | 8.6 | The assertions and assertion store shall be stored as … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 893 | 8.6 | The assertions and assertion store shall be stored as … | done | Assertions are read from their store and matched by hashed URI (ManifestValidator.CheckReferences; ContentValidationTests.TheClaimsReferencesMustMatchTheStore) |
 | 909 | 8.8 | Redaction shall be performed either by removing the entire … | writer | Claim generator rule; this stage only reads. |
 | 911 | 8.8 | In addition, a record that something was removed shall … | writer | Claim generator rule; this stage only reads. |
 | 913 | 8.8 | When redacting an ingredient assertion that references a C2PA … | writer | Claim generator rule; this stage only reads. |
@@ -45,7 +44,7 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 1097 | 9.4.2.1 | These `self#jumbf` URIs may be relative to the entire … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
 | 1097 | 9.4.2.1 | URIs shall not contain the sequence `..` (a pair … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
 | 1142 | 9.4.2.2 | If present, this field shall be used as the … | writer | Claim generator rule; this stage only reads. |
-| 1152 | 9.4.2.3 | When creating a URI reference to any JUMBF box … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1152 | 9.4.2.3 | When creating a URI reference to any JUMBF box … | done | Hash over the box content without its header (ManifestValidator.Matches; ContentValidationTests) |
 | 1176 | 10.1 | A claim is encoded as a JUMBF superbox with … | writer | Claim generator rule; this stage only reads. |
 | 1181 | 10.1 | Validators should still accept this label (and associated `claim-map`), … | done | c2pa.claim is read (ContentCredentialsParser.ReadClaim; C2paStoreTests.ReadsVersion1Claims) |
 | 1321 | 10.2.2 | The `alg` field shall contain the hash algorithm used … | writer | Claim generator rule; this stage only reads. |
@@ -89,12 +88,12 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 1490 | 10.3.2.5.4 | If no time stamps are included, then neither header … | writer | Claim generator rule; this stage only reads. |
 | 1512 | 10.3.2.6 | If credential revocation information is attached in this manner, … | writer | Claim generator rule; this stage only reads. |
 | 1569 | 11.3.1 | All C2PA Manifests shall contain an assertion store, a … | done | Missing store, claim or signature is reported (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
-| 1574 | 11.3.2 | A standard C2PA Manifest shall contain exactly one hard … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1581 | 11.3.3 | An Update Manifest shall not contain assertions of types … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1583 | 11.3.3 | In cases where the existing content binding (e.g., a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1585 | 11.3.3 | An Update Manifest may contain assertions of type `c2pa.actions` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1596 | 11.3.3 | An Update Manifest shall not contain a thumbnail assertion. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1601 | 11.3.3 | The Update Manifest shall contain exactly one `c2pa.ingredient.v3` assertion … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1574 | 11.3.2 | A standard C2PA Manifest shall contain exactly one hard … | done | ManifestValidator.CheckStandardManifest, assertion.multipleHardBindings; ContentValidationTests.AStandardManifestNeedsOneHardBindingAndActions |
+| 1581 | 11.3.3 | An Update Manifest shall not contain assertions of types … | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 1583 | 11.3.3 | In cases where the existing content binding (e.g., a … | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 1585 | 11.3.3 | An Update Manifest may contain assertions of type `c2pa.actions` … | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 1596 | 11.3.3 | An Update Manifest shall not contain a thumbnail assertion. | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 1601 | 11.3.3 | The Update Manifest shall contain exactly one `c2pa.ingredient.v3` assertion … | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
 | 1621 | 11.5 | This serialized format shall be used also in formats … | writer | Claim generator rule; this stage only reads. |
 | 1621 | 11.5 | The following type, label, and content requirements shall apply: | writer | Claim generator rule; this stage only reads. |
 | 1636 | 11.5 | The boxes defined in Table 2, “C2PA JUMBF boxes” … | done | c2md reads as a standard manifest (ContentCredentialsParser.IsManifest) |
@@ -119,25 +118,25 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 1760 | 11.7.1 | Claim generators shall ensure that changes to pad data … | writer | Claim generator rule; this stage only reads. |
 | 1800 | 11.7.4 | If the serialized `COSE_Sign1_Tagged` structure exceeds the reserved size … | writer | Claim generator rule; this stage only reads. |
 | 1807 | 11.8 | As the C2PA Manifest Store is a JUMBF box, … | n/a | Media type of a served store; no network. |
-| 1837 | 12.1 | All cryptographic hashes used in the creation and validation … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1837 | 12.1 | All cryptographic hashes used in the creation and validation … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
 | 1839 | 12.1 | A list of hash algorithms that generators should use … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
 | 1841 | 12.1 | A list of hash algorithms that validators should support … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
 | 1850 | 12.1 | An algorithm shall appear in no more than one … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
 | 1850 | 12.1 | An algorithm that is instantiated over multiple output lengths … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
 | 1850 | 12.1 | If an algorithm does not appear in either list, … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
 | 1850 | 12.1 | For this reason, implementations shall not support additional algorithms … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
-| 1854 | 12.1 | The outputs of hash functions shall be stored as … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1854 | 12.1 | Wherever a field contains the output of a hash … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1854 | 12.1 | A hash algorithm identifier field should be present in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1854 | 12.1 | If no identifier is present in any of these … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1854 | 12.1 | The outputs of hash functions shall be stored as … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
+| 1854 | 12.1 | Wherever a field contains the output of a hash … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
+| 1854 | 12.1 | A hash algorithm identifier field should be present in … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
+| 1854 | 12.1 | If no identifier is present in any of these … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
 | 1878 | 12.2.1 | A single manifest shall not contain more than one … | writer | Claim generator rule; this stage only reads. |
-| 1904 | 12.2.2.3 | For fragmented MP4 (fMP4) files, the assertion itself shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1911 | 12.2.2.4 | For unstructured text assets that have a C2PA Manifest … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1916 | 12.2.2.5 | For structured text assets that have a C2PA Manifest … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1921 | 12.2.2.6 | For files that are written only by appending complete … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1926 | 12.2.2.7 | In workflows where the C2PA Manifest will refer to … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1934 | 12.2.2.8 | For file formats that aggregate multiple distinct parts, such … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 1959 | 12.2.3.1 | Because they serve a different purpose, a soft binding … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 1904 | 12.2.2.3 | For fragmented MP4 (fMP4) files, the assertion itself shall … | done | BmffHash.Fragments, for one file that holds its fragments; fragments in separate files are not read |
+| 1911 | 12.2.2.4 | For unstructured text assets that have a C2PA Manifest … | n/a | Text formats are not read. |
+| 1916 | 12.2.2.5 | For structured text assets that have a C2PA Manifest … | n/a | Text formats are not read. |
+| 1921 | 12.2.2.6 | For files that are written only by appending complete … | n/a | Text formats are not read. |
+| 1926 | 12.2.2.7 | In workflows where the C2PA Manifest will refer to … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 1934 | 12.2.2.8 | For file formats that aggregate multiple distinct parts, such … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 1959 | 12.2.3.1 | Because they serve a different purpose, a soft binding … | done | Soft bindings are never a hard binding (ContentBinding.IsHardBinding) |
 | 1969 | 12.3 | All claim signatures shall be generated using one of … | writer | Claim generator rule; this stage only reads. |
 | 1971 | 12.3 | A list of digital signature algorithms and key types … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
 | 1973 | 12.3 | A list of digital signature algorithms and key types … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
@@ -260,14 +259,14 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 2751 | 14.5.3.2 | References to specific C2PA Manifests within the C2PA Manifest … | n/a | Nothing is retrieved from remote locations. |
 | 2759 | 14.5.4 | When a compressed manifest is encountered, a validator shall … | done | Compressed manifests are opened; manifest.compressed.invalid (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
 | 2759 | 14.5.4 | If the data contained in the `brob` box of … | done | Compressed manifests are opened; manifest.compressed.invalid (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
-| 2766 | 14.5.5 | If the C2PA Manifest Store was located then the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 2766 | 14.5.5 | Accordingly, the validator shall treat this as a non-matching … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 2766 | 14.5.5 | If the C2PA Manifest Store was located then the … | done | ContentBinding.Check against the active manifest, or the parentOf chain's for an update (ContentValidator.BoundManifest); ContentValidationTests.AChangedPixelByteFailsTheContentOnly |
+| 2766 | 14.5.5 | Accordingly, the validator shall treat this as a non-matching … | done | ContentBinding.Check against the active manifest, or the parentOf chain's for an update (ContentValidator.BoundManifest); ContentValidationTests.AChangedPixelByteFailsTheContentOnly |
 | 2774 | 14.6.1 | There shall only be one such box in the … | done | claim.multiple (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
 | 2774 | 14.6.1 | If more than one is located, the C2PA Manifest … | done | claim.multiple (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
 | 2779 | 14.6.2 | If the content of the claim is not well-formed … | done | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
 | 2784 | 14.6.2 | If any are absent, then the claim shall be … | done | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
 | 2795 | 14.6.2 | If the `claim_generator_info` field does not contain a `name` … | done | claim.cbor.invalid, claim.malformed (ContentCredentialsParser.ReadClaim; C2paStoreTests.SaysWhatAClaimLacks, SaysThatAGeneratorHasNoName, TakesAnEmptyListAsPresent) |
-| 2797 | 14.6.2 | If there is an `icon` field in the `generator-info-map` … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 2797 | 14.6.2 | If there is an `icon` field in the `generator-info-map` … | done | ManifestValidator.Validate; ContentValidationTests.TheClaimGeneratorsIconIsAReference |
 | 2802 | 14.7 | The validator shall retrieve the URI reference for the … | done | claimSignature.missing (SignatureValidator; SignatureValidationTests) |
 | 2802 | 14.7 | If the `signature` field is not present, or the … | done | claimSignature.missing (SignatureValidator; SignatureValidationTests) |
 | 2804 | 14.7 | For all types of C2PA Manifests, the validation of … | done | signingCredential.invalid, algorithm.unsupported (SignatureValidator; SignatureValidationTests) |
@@ -322,146 +321,433 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 2977 | 14.9.2 | If the above conditions are met, the certificate shall … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
 | 2981 | 14.9.2 | If the `certStatus` field of the response is `unknown`, … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
 | 2983 | 14.9.2 | Else, the certificate shall be considered revoked and the … | done | SignatureValidator.CheckOnline (SignatureValidationTests). Deviations: an answer newer than an attested time speaks for it too; a good answer out of date is ocsp.inaccessible |
-| 3352 | 14.10.4.2.7 | If the assertion’s label is `c2pa.time-stamp`, the validator shall … | done | assertion.timestamp.malformed (SignatureValidator.CheckTimeStampAssertions; SignatureValidationTests) |
-| 3352 | 14.10.4.2.7 | If this is not the case, the claim shall … | done | assertion.timestamp.malformed (SignatureValidator.CheckTimeStampAssertions; SignatureValidationTests) |
+| 2995 | 14.10.1.1 | A validator shall check for required and not-permitted assertions. … | done | ManifestValidator.Validate, by manifest kind |
+| 3002 | 14.10.1.2 | If no such assertion is present, the manifest shall … | done | ManifestValidator.CheckStandardManifest; ContentValidationTests.AStandardManifestNeedsOneHardBindingAndActions |
+| 3002 | 14.10.1.2 | If there is more than one such assertion, the … | done | ManifestValidator.CheckStandardManifest; ContentValidationTests.AStandardManifestNeedsOneHardBindingAndActions |
+| 3004 | 14.10.1.2 | If there is more than one, the manifest shall … | done | ManifestValidator.CheckStandardManifest; ContentValidationTests.AStandardManifestNeedsOneHardBindingAndActions |
+| 3006 | 14.10.1.2 | If there is none, the manifest shall be rejected … | done | ManifestValidator.CheckStandardManifest; ContentValidationTests.AStandardManifestNeedsOneHardBindingAndActions |
+| 3008 | 14.10.1.2 | If none is present, or if more than one … | done | ManifestValidator.CheckStandardManifest; ContentValidationTests.AStandardManifestNeedsOneHardBindingAndActions |
+| 3016 | 14.10.1.3 | If there is not (i.e., either it is missing, … | done | ManifestValidator.CheckUpdateManifest; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 3018 | 14.10.1.3 | If there are, the manifest shall be rejected with … | done | ManifestValidator.CheckUpdateManifest; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 3020 | 14.10.1.3 | If there are, the manifest shall be rejected with … | done | ManifestValidator.CheckUpdateManifest; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 3022 | 14.10.1.3 | If it is not, the manifest shall be rejected … | done | ManifestValidator.CheckUpdateManifest; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
+| 3028 | 14.10.2 | A validator, when processing a claim, shall gather the … | done | ContentValidator.Collect; assertion.selfRedacted in ManifestValidator.CheckRedactions |
+| 3028 | 14.10.2 | A claim’s `redacted_assertions` field shall never include a JUMBF … | done | ContentValidator.Collect; assertion.selfRedacted in ManifestValidator.CheckRedactions |
+| 3040 | 14.10.3 | A validator shall accept either representation as a validly … | done | A redacted assertion may be gone or zeroed (ContentValidator) |
+| 3048 | 14.10.4.1 | For each assertion, the validator shall first determine if … | done | ManifestValidator.CheckReferences; ContentValidationTests.TheClaimsReferencesMustMatchTheStore |
+| 3053 | 14.10.4.1 | If it is in the list of redacted assertions, … | done | ManifestValidator.CheckReferences; ContentValidationTests.TheClaimsReferencesMustMatchTheStore |
+| 3055 | 14.10.4.1 | If the URI does not refer to a location … | done | ManifestValidator.CheckReferences; ContentValidationTests.TheClaimsReferencesMustMatchTheStore |
+| 3055 | 14.10.4.1 | If the URI cannot be resolved and the data … | done | ManifestValidator.CheckReferences; ContentValidationTests.TheClaimsReferencesMustMatchTheStore |
+| 3057 | 14.10.4.1 | If they do not match, the claim shall be … | done | ManifestValidator.CheckReferences; ContentValidationTests.TheClaimsReferencesMustMatchTheStore |
+| 3057 | 14.10.4.1 | Otherwise, a success code of `assertion.hashedURI.match` shall be recorded. … | done | ManifestValidator.CheckReferences; ContentValidationTests.TheClaimsReferencesMustMatchTheStore |
+| 3059 | 14.10.4.1 | If the content of a standard assertion is not … | done | assertion.cbor.invalid, assertion.json.invalid (ContentCredentialsParser) |
+| 3067 | 14.10.4.1 | If an assertion that is present in the assertion … | done | ManifestValidator.CheckReferences and CheckRedactions; ContentValidationTests |
+| 3069 | 14.10.4.1 | For each URI in the claim’s `redacted_assertions` array, if … | done | ManifestValidator.CheckReferences and CheckRedactions; ContentValidationTests |
+| 3071 | 14.10.4.1 | For those assertions that support assertion metadata (via a … | done | Only processStart and processEnd of metadata are checked (ManifestValidator.CheckAssertion) |
+| 3071 | 14.10.4.1 | If not, the claim shall be rejected with a … | done | Only processStart and processEnd of metadata are checked (ManifestValidator.CheckAssertion) |
+| 3079 | 14.10.4.2 | For each assertion, the validator shall check the assertion’s … | done | ManifestValidator.CheckAssertion, by label |
+| 3101 | 14.10.4.2 | If the value of any field of a standard … | done | ManifestValidator.CheckHashedUris; ContentValidationTests |
+| 3108 | 14.10.4.2.1 | If any of those fields are missing, the claim … | done | ManifestValidator.CheckCloudData; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3110 | 14.10.4.2.1 | If the `label` field of the external assertion is … | done | ManifestValidator.CheckCloudData; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3127 | 14.10.4.2.1 | If the manifest is an update manifest and the … | done | ManifestValidator.CheckCloudData; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3129 | 14.10.4.2.1 | If the `label` field of the external assertion is … | done | ManifestValidator.CheckCloudData; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3144 | 14.10.4.2.1 | The `location` field shall be validated according to Section … | done | ManifestValidator.CheckCloudData; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3146 | 14.10.4.2.1 | If the data for the external assertion is retrieved … | n/a | Cloud data is never retrieved. |
+| 3146 | 14.10.4.2.1 | If it does not, the claim shall be rejected … | n/a | Cloud data is never retrieved. |
+| 3154 | 14.10.4.2.2 | If it is missing, the claim shall be rejected … | done | ManifestValidator.CheckExternalReference; ContentValidationTests |
+| 3156 | 14.10.4.2.2 | If the `location` field contains one of `alg` or … | done | ManifestValidator.CheckExternalReference; ContentValidationTests |
+| 3158 | 14.10.4.2.2 | If the `location` field contains both `alg` and `hash` … | n/a | External data is never retrieved. |
+| 3158 | 14.10.4.2.2 | If they do not match, the validator shall report … | n/a | External data is never retrieved. |
+| 3160 | 14.10.4.2.2 | If the `label` field is present and its value … | done | ManifestValidator.CheckExternalReference; ContentValidationTests |
+| 3191 | 14.10.4.2.2 | If the `label` field is present and the data … | n/a | External data is never retrieved. |
+| 3191 | 14.10.4.2.2 | If it does not, the validator shall report a … | n/a | External data is never retrieved. |
+| 3199 | 14.10.4.2.3 | If it does not, the claim shall be rejected … | done | ManifestValidator: linked resources; every entry is reported as skipped with its resourceUrl; ContentValidationTests.LinkedResourcesAreReportedAsSkipped |
+| 3201 | 14.10.4.2.3 | If the `resources` field is missing or matches neither … | done | ManifestValidator: linked resources; every entry is reported as skipped with its resourceUrl; ContentValidationTests.LinkedResourcesAreReportedAsSkipped |
+| 3203 | 14.10.4.2.3 | Every success, informational, or failure code reported under this … | done | ManifestValidator: linked resources; every entry is reported as skipped with its resourceUrl; ContentValidationTests.LinkedResourcesAreReportedAsSkipped |
+| 3205 | 14.10.4.2.3 | For each well-formed entry in the `externalResources` or `relativeResources` … | done | ManifestValidator: linked resources; every entry is reported as skipped with its resourceUrl; ContentValidationTests.LinkedResourcesAreReportedAsSkipped |
+| 3205 | 14.10.4.2.3 | None of these codes, when reported under this procedure, … | done | ManifestValidator: linked resources; every entry is reported as skipped with its resourceUrl; ContentValidationTests.LinkedResourcesAreReportedAsSkipped |
+| 3209 | 14.10.4.2.3 | If any are missing, the claim shall be rejected … | done | ManifestValidator: linked resources; every entry is reported as skipped with its resourceUrl; ContentValidationTests.LinkedResourcesAreReportedAsSkipped |
+| 3211 | 14.10.4.2.3 | For each entry in the `externalResources` array whose data … | n/a | Linked resources are never retrieved. |
+| 3213 | 14.10.4.2.3 | If the URI cannot be resolved or the data … | n/a | Linked resources are never retrieved. |
+| 3215 | 14.10.4.2.3 | If the size-comparison step would return a failure code … | n/a | Linked resources are never retrieved. |
+| 3217 | 14.10.4.2.3 | If the content-type-comparison step would return a failure code … | n/a | Linked resources are never retrieved. |
+| 3219 | 14.10.4.2.3 | If the hash-comparison step would return a failure code … | n/a | Linked resources are never retrieved. |
+| 3221 | 14.10.4.2.3 | Otherwise, the validator shall report a success code of … | n/a | Linked resources are never retrieved. |
+| 3227 | 14.10.4.2.3 | If either is missing, the claim shall be rejected … | done | ManifestValidator: linked resources; ContentValidationTests |
+| 3229 | 14.10.4.2.3 | The shared `alg` field shall be validated as described … | done | ManifestValidator: linked resources; ContentValidationTests |
+| 3229 | 14.10.4.2.3 | If it is not present in either the allowed … | done | ManifestValidator: linked resources; ContentValidationTests |
+| 3229 | 14.10.4.2.3 | If it is present in the deprecated list, the … | done | ManifestValidator: linked resources; ContentValidationTests |
+| 3231 | 14.10.4.2.3 | Before use, a validator shall percent-decode the value of … | done | ManifestValidator: linked resources; ContentValidationTests |
+| 3231 | 14.10.4.2.3 | If this is found, the manifest shall be rejected … | done | ManifestValidator: linked resources; ContentValidationTests |
+| 3235 | 14.10.4.2.3 | If the URI cannot be resolved or the data … | n/a | Linked resources are never retrieved. |
+| 3237 | 14.10.4.2.3 | If the `size` field is present and the size … | n/a | Linked resources are never retrieved. |
+| 3239 | 14.10.4.2.3 | If the `dc:format` field is present and the media … | n/a | Linked resources are never retrieved. |
+| 3241 | 14.10.4.2.3 | Otherwise, the hash of the retrieved data shall be … | n/a | Linked resources are never retrieved. |
+| 3241 | 14.10.4.2.3 | If the resultant hash does not match the value … | n/a | Linked resources are never retrieved. |
+| 3243 | 14.10.4.2.3 | Otherwise, the validator shall report a success code of … | n/a | Linked resources are never retrieved. |
+| 3253 | 14.10.4.2.4 | Validators shall apply the syntax and internal-consistency checks below … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3255 | 14.10.4.2.4 | If not, the claim shall be rejected with a … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3259 | 14.10.4.2.4 | If the assertion’s label is `c2pa.actions.v2` and `when` is … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3261 | 14.10.4.2.4 | If not, the claim shall be rejected with a … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3263 | 14.10.4.2.4 | If the `action` field is either `c2pa.created` or `c2pa.opened`, … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3272 | 14.10.4.2.4 | If the action has no `parameters` field, or that … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3274 | 14.10.4.2.4 | If the action’s `parameters` field contains no `ingredients` field … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3276 | 14.10.4.2.4 | If the value of the `ingredients` field is not … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3280 | 14.10.4.2.4 | If not, then the claim shall be rejected with … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3282 | 14.10.4.2.4 | If not, then the claim shall be rejected with … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3284 | 14.10.4.2.4 | If not, then an informational code of `assertion.action.ingredientLocationMismatch` shall … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3286 | 14.10.4.2.4 | If not, then the claim shall be rejected with … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3288 | 14.10.4.2.4 | If not, then the claim shall be rejected with … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3294 | 14.10.4.2.4 | If not, then the claim shall be rejected with … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3299 | 14.10.4.2.4 | If the JUMBF URI is not present, or cannot … | done | ManifestValidator.CheckActions; no time source is consulted; ContentValidationTests |
+| 3304 | 14.10.4.2.4 | If there is an `icon` field in the `generator-info-map`, … | done | Icons are hashed URIs like any other (ManifestValidator.CheckHashedUris) |
+| 3309 | 14.10.4.2.4 | If the value of `relatedAssertions` is not an array … | done | ManifestValidator.CheckRelated and CheckActions; ContentValidationTests |
+| 3317 | 14.10.4.2.4 | If the referenced assertion cannot be resolved, or does … | done | ManifestValidator.CheckRelated and CheckActions; ContentValidationTests |
+| 3319 | 14.10.4.2.4 | If the referenced assertion is of type `c2pa.ingredient`, `c2pa.ingredient.v2`, … | done | ManifestValidator.CheckRelated and CheckActions; ContentValidationTests |
+| 3321 | 14.10.4.2.4 | If the referenced assertion has been redacted (it can … | done | ManifestValidator.CheckRelated and CheckActions; ContentValidationTests |
+| 3327 | 14.10.4.2.4 | If there is not, the claim shall be rejected … | done | ManifestValidator.CheckRelated and CheckActions; ContentValidationTests |
+| 3332 | 14.10.4.2.4 | If there is an `icon` field in the `action-template-map-v2`, … | done | Icons are hashed URIs like any other (ManifestValidator.CheckHashedUris) |
+| 3347 | 14.10.4.2.6 | If the assertion’s label is `c2pa.session-keys`, the validator shall … | n/a | Session keys serve live video (clause 15), which is not read. |
+| 3352 | 14.10.4.2.7 | If the assertion’s label is `c2pa.time-stamp`, the validator shall … | done | assertion.timestamp.malformed (SignatureValidator) |
+| 3352 | 14.10.4.2.7 | If this is not the case, the claim shall … | done | assertion.timestamp.malformed (SignatureValidator) |
+| 3359 | 14.10.4.2.8 | If the assertion’s label is `c2pa.alternative-content-representation`, a validator shall … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3361 | 14.10.4.2.8 | If the `type` field is `exif.originalPreservationImage`, the validator shall … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3366 | 14.10.4.2.8 | If more than one is found, the active manifest … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3368 | 14.10.4.2.8 | If both fields are present, or neither is present, … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3372 | 14.10.4.2.8 | If the active manifest does not include a `c2pa.hash.multi-asset` … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3374 | 14.10.4.2.8 | The `multiAssetPartIndex` field shall be a valid zero-based index … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3374 | 14.10.4.2.8 | If the index is out of bounds (i.e., greater … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3381 | 14.10.4.2.8 | The `embeddedOriginalPreservationImage` field shall be a hashed-uri-map structure, and … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3381 | 14.10.4.2.8 | If this hash field is missing, the assertion shall … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3383 | 14.10.4.2.8 | If the computed hash does not match the hash … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3386 | 14.10.4.2.8 | If no failure codes are encountered during the validation … | done | ManifestValidator.CheckAlternativeContent; ContentValidationTests |
+| 3394 | 14.10.4.3 | For all `hashed_uri` and `hashed_ext_uri` fields in standard assertions, … | done | ManifestValidator.CheckHashedUris and CheckHashedUri; ContentValidationTests |
+| 3394 | 14.10.4.3 | For a `hashed_ext_uri` whose resource the validator chooses to … | done | ManifestValidator.CheckHashedUris and CheckHashedUri; ContentValidationTests |
+| 3394 | 14.10.4.3 | For a `hashed_uri`, the validator shall perform the steps … | done | ManifestValidator.CheckHashedUris and CheckHashedUri; ContentValidationTests |
+| 3396 | 14.10.4.3 | If the field is not present or the destination … | done | ManifestValidator.CheckHashedUris and CheckHashedUri; ContentValidationTests |
+| 3398 | 14.10.4.3 | If it is not, the claim shall be rejected … | done | ManifestValidator.CheckHashedUris and CheckHashedUri; ContentValidationTests |
+| 3398 | 14.10.4.3 | If they do not match, the claim shall be … | done | ManifestValidator.CheckHashedUris and CheckHashedUri; ContentValidationTests |
+| 3406 | 14.10.5.1 | A validator shall first successfully validate a claim before … | n/a | External data is never retrieved. |
+| 3406 | 14.10.5.1 | A validator shall not attempt to retrieve external data … | n/a | External data is never retrieved. |
+| 3406 | 14.10.5.1 | As the retrieval of external data is optional, the … | n/a | External data is never retrieved. |
+| 3408 | 14.10.5.1 | If a validator chooses to retrieve any of the … | n/a | External data is never retrieved. |
+| 3408 | 14.10.5.1 | If successful, retrieved externally hosted assertions (identified by a … | n/a | External data is never retrieved. |
+| 3413 | 14.10.5.2 | The following procedure shall be used to validate the … | n/a | External data is never retrieved. |
+| 3415 | 14.10.5.2 | If the `url` field is not present, the validator … | n/a | External data is never retrieved. |
+| 3417 | 14.10.5.2 | If the length of the retrieved representation is not … | n/a | External data is never retrieved. |
+| 3419 | 14.10.5.2 | If they do not match, the validator shall return … | n/a | External data is never retrieved. |
+| 3423 | 14.10.5.2 | For a cloud data assertion, if the `dc:format` field … | n/a | External data is never retrieved. |
+| 3423 | 14.10.5.2 | The `content_type` field in the cloud data assertion, if … | n/a | External data is never retrieved. |
+| 3430 | 14.10.5.2 | If the `hash` field is not present or they … | n/a | External data is never retrieved. |
+| 3432 | 14.10.5.2 | Otherwise, the validator shall record a success code of … | n/a | External data is never retrieved. |
+| 3489 | 14.10.5.3.5 | Declared size comparison, media type validation, and hash computation … | n/a | Nothing is retrieved. |
+| 3522 | 14.11.1 | A validator shall perform the validation steps for the … | done | ContentVerifier.Verify and CheckContent |
+| 3522 | 14.11.1 | If any of the steps conclude the active manifest … | done | ContentVerifier.Verify and CheckContent |
+| 3532 | 14.11.2.1 | When processing a standard manifest, a validator shall validate … | done | ContentValidator.Collect walks every ingredient; an update manifest's parent among them |
+| 3537 | 14.11.2.2 | For update manifests, the `parentOf` ingredient of the update … | done | ContentValidator.Collect walks every ingredient; an update manifest's parent among them |
+| 3545 | 14.11.2.3 | Any time stamp manifests found in an ingredient shall … | done | Time stamp manifests are boxes of a type that is skipped. |
+| 3565 | 14.11.3.2 | If the `relationship` field is not present in an … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3567 | 14.11.3.2 | The value of the `relationship` field shall be one … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3567 | 14.11.3.2 | If the value of the `relationship` field is not … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3569 | 14.11.3.2 | If both an `activeManifest` and a `digitalSourceType` field are … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3573 | 14.11.3.2 | If the value of `relatedAssertions` is not an array … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3581 | 14.11.3.2 | If the referenced assertion cannot be resolved, or does … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3583 | 14.11.3.2 | If the referenced assertion is of type `c2pa.ingredient`, `c2pa.ingredient.v2`, … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3585 | 14.11.3.2 | If the referenced assertion’s label, disregarding any multiple-instance suffix, … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3587 | 14.11.3.2 | If the referenced assertion has been redacted (it can … | done | ManifestValidator.CheckIngredient and CheckRelated; ContentValidationTests.AssertionsThatBreakARuleAreReported |
+| 3594 | 14.11.3.3 | The validator shall recursively validate all ingredient manifests in … | done | ContentValidator.Collect and CheckIngredient; ContentValidationTests.AnIngredientsManifestIsValidatedToo |
+| 3594 | 14.11.3.3 | A validator need not implement the algorithm exactly as … | done | ContentValidator.Collect and CheckIngredient; ContentValidationTests.AnIngredientsManifestIsValidatedToo |
+| 3645 | 14.11.3.3 | Having compiled a list of all ingredient manifests and … | done | ContentValidator.Collect and CheckIngredient; ContentValidationTests.AnIngredientsManifestIsValidatedToo |
+| 3701 | 14.11.3.3.1 | For each URI in the list of redacted assertions … | done | ContentValidator.Collect and CheckIngredient; ContentValidationTests.AnIngredientsManifestIsValidatedToo |
+| 3708 | 14.11.3.3.1 | When using the claim signature hash validation method, the … | done | ContentValidator.Collect and CheckIngredient; ContentValidationTests.AnIngredientsManifestIsValidatedToo |
+| 3741 | 14.12 | The asset’s content shall be validated using the hard … | done | ContentVerifier.CheckContent, ContentValidator.BoundManifest; claim.hardBindings.missing; ContentValidationTests |
+| 3741 | 14.12 | If the active manifest is an update manifest, the … | done | ContentVerifier.CheckContent, ContentValidator.BoundManifest; claim.hardBindings.missing; ContentValidationTests |
+| 3741 | 14.12 | If no standard manifest is found, or the standard … | done | ContentVerifier.CheckContent, ContentValidator.BoundManifest; claim.hardBindings.missing; ContentValidationTests |
+| 3751 | 14.12.1.1 | Once a standard manifest (and its bindings) has been … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3753 | 14.12.1.1 | If the ending byte offset of one exclusion range … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3755 | 14.12.1.1 | If any update manifests were encountered then the `length` … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3757 | 14.12.1.1 | The hash shall be computed over the bytes of … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3757 | 14.12.1.1 | If the end of an exclusion range falls beyond … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3759 | 14.12.1.1 | If the hash algorithm specified in the `alg` field … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3759 | 14.12.1.1 | If the `hash` field is not present, then the … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3761 | 14.12.1.1 | A validator shall ensure that the data contained within … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3761 | 14.12.1.1 | If a validator encounters any data other than what … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3763 | 14.12.1.1 | If a validator encounters exclusion ranges other than for … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3768 | 14.12.1.1 | The validator shall ignore the presence and contents of … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3770 | 14.12.1.1 | If no error conditions were encountered, the validator shall … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3772 | 14.12.1.1 | If the hash computed over all the asset’s data … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3772 | 14.12.1.1 | If one is present, it shall be validated as … | done | ByteHashes.Data; ContentValidationTests.AChangedPixelByteFailsTheContentOnly and AnExclusionOfTheStoreMayTakeInNothingElse |
+| 3777 | 14.12.1.2 | Because the segment lengths are inside the exclusion range, … | done | JPEG: an exclusion is exactly the store's segments (ByteHashes.Data, exactLength) |
+| 3788 | 14.12.1.3.1 | For assets consisting of unstructured text with an embedded … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3792 | 14.12.1.3.1 | When decoding a wrapper, a validator shall accept a … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3792 | 14.12.1.3.1 | The manifest bytes are extracted using `manifestLength`; trailing bytes … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3835 | 14.12.1.4 | For structured text assets, the data hash shall be … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3835 | 14.12.1.4 | The validator shall follow the general data hash validation … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3843 | 14.12.1.5 | For ONNX files, the data hash shall be computed … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3843 | 14.12.1.5 | The validator shall follow the general data hash validation … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3845 | 14.12.1.5 | A validator shall verify that exactly one `StringStringEntryProto` entry … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3845 | 14.12.1.5 | If more than one such entry is encountered, the … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3847 | 14.12.1.5 | The validator shall verify that the exclusion range corresponds … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3852 | 14.12.1.6 | For SafeTensors files, the data hash shall be computed … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3852 | 14.12.1.6 | The validator shall follow the general data hash validation … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3854 | 14.12.1.6 | A validator shall verify that exactly one `c2pa:manifest` key … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3854 | 14.12.1.6 | If more than one such key is encountered, the … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3856 | 14.12.1.6 | The validator shall verify that the 8-byte header length … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3856 | 14.12.1.6 | If the header length field does not match the … | n/a | Text, ONNX and SafeTensors files are not read. |
+| 3861 | 14.12.2 | For any portions of an asset rendered for presentation … | done | ContentBinding.Check and Parts; the whole file is verified at once |
+| 3861 | 14.12.2 | If the standard hard binding does not validate, and … | done | ContentBinding.Check and Parts; the whole file is verified at once |
+| 3861 | 14.12.2 | If at any time content fails to be validated, … | done | ContentBinding.Check and Parts; the whole file is verified at once |
+| 3861 | 14.12.2 | The validator shall continue to report validation has failed, … | done | ContentBinding.Check and Parts; the whole file is verified at once |
+| 3863 | 14.12.2 | As the content becomes available, the validator shall validate … | n/a | Verification is of a whole file, not of a stream being played. |
+| 3863 | 14.12.2 | In addition, the validator shall validate that the sequence … | n/a | Verification is of a whole file, not of a stream being played. |
+| 3863 | 14.12.2 | Unless the player has explicitly signalled the validator that … | n/a | Verification is of a whole file, not of a stream being played. |
+| 3865 | 14.12.2 | The desired blocks shall be fetched, validated and the … | n/a | Verification is of a whole file, not of a stream being played. |
+| 3867 | 14.12.2 | In this case, the validator shall clearly signal to … | n/a | Verification is of a whole file, not of a stream being played. |
+| 3869 | 14.12.2 | The BMFF hash of this manifest content shall be … | n/a | Verification is of a whole file, not of a stream being played. |
+| 3871 | 14.12.2 | If the `bmff-hash-map` does not contain an `exclusions` field … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3873 | 14.12.2 | If the BMFF asset is fragmented and the `bmff-hash-map` … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3875 | 14.12.2 | If a validator encounters exclusion ranges other the required … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3877 | 14.12.2 | The validator shall ignore the presence and contents of … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3881 | 14.12.2 | If the ending byte offset of one `subset` range … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3881 | 14.12.2 | Otherwise, the validator shall add the success code `assertion.bmffHash.match` … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3883 | 14.12.2 | If the BMFF hashing process produces a `assertion.bmffHash.mismatch` failure … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3883 | 14.12.2 | If one is present, the `assertion.bmffHash.mismatch` failure code shall … | done | BmffHash.Run and Exclude; BmffHashTests |
+| 3888 | 14.12.2.1 | If the `bmff-hash-map.merkle` field is present, the validator shall … | done | BmffHash.Blocks and Proofs; BmffHashTests |
+| 3888 | 14.12.2.1 | If the number of elements is not equal to … | done | BmffHash.Blocks and Proofs; BmffHashTests |
+| 3888 | 14.12.2.1 | If the `merkle-map.fixedBlockSize` and `merkle-map.variableBlockSizes` fields are present, then … | done | BmffHash.Blocks and Proofs; BmffHashTests |
+| 3890 | 14.12.2.1 | If `merkle-map.count` is equal to the number of elements … | done | BmffHash.Blocks and Proofs; BmffHashTests |
+| 3892 | 14.12.2.1 | If `merkle-map.count` is larger than the number of elements … | done | BmffHash.Blocks and Proofs; BmffHashTests |
+| 3892 | 14.12.2.1 | If the hash calculated from the auxiliary `uuid` C2PA … | done | BmffHash.Blocks and Proofs; BmffHashTests |
+| 3894 | 14.12.2.1 | If `merkle-map.count` is smaller than the number of calculated … | done | BmffHash.Blocks and Proofs; BmffHashTests |
+| 3900 | 14.12.2.2 | If the `bmff-hash-map.merkle` field is present, the validator shall … | done | BmffHash.Fragments, for one file that holds its fragments; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 3900 | 14.12.2.2 | If the auxiliary `uuid` C2PA box doesn’t exist as … | done | BmffHash.Fragments, for one file that holds its fragments; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 3900 | 14.12.2.2 | If the hash calculated from the auxiliary `uuid` C2PA … | done | BmffHash.Fragments, for one file that holds its fragments; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 3905 | 14.12.3 | Once a standard manifest (and its bindings) has been … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3905 | 14.12.3 | If no such field is present, then the manifest … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3907 | 14.12.3 | The boxes shall appear in the asset in the … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3907 | 14.12.3 | If there are any other boxes present in the … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3907 | 14.12.3 | If the boxes appear out of order, then the … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3909 | 14.12.3 | The hash algorithm for each `box-hash-map` shall be determined … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3909 | 14.12.3 | If the hash algorithm is not specified in any … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3911 | 14.12.3 | If the box indicated by `boxIndex` does not exist, … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3911 | 14.12.3 | If the ending byte offset of one exclusion range … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3913 | 14.12.3 | The validator shall ignore the presence and contents of … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3915 | 14.12.3 | The hash shall be computed over the bytes of … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3915 | 14.12.3 | If the end of an exclusion range falls beyond … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3917 | 14.12.3 | For this reason a validator shall ensure that the … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3917 | 14.12.3 | If a validator encounters any data other than those … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3917 | 14.12.3 | If a validator encounters exclusion ranges other than that … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3919 | 14.12.3 | If the hash value for any box does not … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3921 | 14.12.3 | If any `box-hash-map` in the `boxes` array does not … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3923 | 14.12.3 | For each box listed in the `names` and `boxes` … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3923 | 14.12.3 | If there are multiple entries in a `names` array, … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3925 | 14.12.3 | If the `hash` field is not present, or any … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3925 | 14.12.3 | If the box hashing process produces a `assertion.boxesHash.mismatch` failure … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3925 | 14.12.3 | If one is present, it shall be validated as … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3927 | 14.12.3 | Otherwise, the validator shall add the success code `assertion.boxesHash.match` … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 3932 | 14.12.3.1 | When validating a JPEG 1 asset, a validator shall … | done | AssetBoxes names the store's segments C2PA (ByteHashes.Boxes) |
+| 3934 | 14.12.3.1 | If an `APP11` that is not part of the … | done | AssetBoxes names the store's segments C2PA (ByteHashes.Boxes) |
+| 3939 | 14.12.3.2 | The box containing the C2PA Manifest Store shall be … | done | AssetBoxes names the store's segments C2PA (ByteHashes.Boxes) |
+| 3944 | 14.12.3.3 | When validating a font, a validator shall check that … | n/a | Fonts are not read. |
+| 3946 | 14.12.3.3 | If any font tables are present which are not … | n/a | Fonts are not read. |
+| 3951 | 14.12.4 | If the standard validation of the hard binding in … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3951 | 14.12.4 | If more than one multi-asset hash assertion is present, … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3953 | 14.12.4 | Validation of the multi-asset hash assertion (`c2pa.hash.multi-asset`) shall be … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3953 | 14.12.4 | If the `parts` field is not present, or it … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3955 | 14.12.4 | For each part, the validator shall ensure that it … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3955 | 14.12.4 | If either of these are missing, then the manifest … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3957 | 14.12.4 | If the locator is a `byte-offset-locator`, then the validator … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3957 | 14.12.4 | If these conditions are not met, then the manifest … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3959 | 14.12.4 | If the locator is a `bmffBox`, then the validator … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3959 | 14.12.4 | If the box is not present, then the manifest … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3961 | 14.12.4 | Given a valid locator and hash, the validator shall … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3961 | 14.12.4 | If it is not present, and the `optional` field … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3961 | 14.12.4 | If the `optional` field is present with a value … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3966 | 14.12.4 | If the located parts are overlapping or do not, … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3968 | 14.12.4 | For each located part, the validator shall compute the … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3968 | 14.12.4 | Any uses of absolute byte offsets in a part’s … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3968 | 14.12.4 | If the part is truncated (shorter than the length … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3970 | 14.12.4 | If the hash assertion for each located part validates … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
+| 3978 | 14.12.5.1 | Validation of a collection data hash assertion (`c2pa.hash.collection.data`) that … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3978 | 14.12.5.1 | If there is no `uris` field present, then the … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3980 | 14.12.5.1 | Once determined, hashing shall be processed as specified in … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3982 | 14.12.5.1 | For each `uri-hashed-data-map` in the `uris` array, the validator … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3982 | 14.12.5.1 | If either of these fields are missing, then the … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3984 | 14.12.5.1 | In order to avoid any potential security concerns, a … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3984 | 14.12.5.1 | If either of these are found in a URI, … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3986 | 14.12.5.1 | For the asset retrieved from the URI, its hash … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3986 | 14.12.5.1 | If the resultant hash does not match the value … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3986 | 14.12.5.1 | Otherwise, the validator shall add the success code `assertion.collectionHash.match` … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3988 | 14.12.5.1 | If there are any files listed in the collection … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 3995 | 14.12.5.2 | When validating a ZIP file, the validator shall check … | n/a | ZIP and WARC collections are not read. |
+| 3995 | 14.12.5.2 | If the hash does not match, then the manifest … | n/a | ZIP and WARC collections are not read. |
+| 4002 | 14.12.5.3 | A validator shall reject the manifest with a failure … | n/a | ZIP and WARC collections are not read. |
+| 4002 | 14.12.5.3 | A validator shall then verify that the correspondence between … | n/a | ZIP and WARC collections are not read. |
+| 4002 | 14.12.5.3 | A record covered by no entry, an entry covered … | n/a | ZIP and WARC collections are not read. |
+| 4004 | 14.12.5.3 | Where a record is stored compressed, the validator shall … | n/a | ZIP and WARC collections are not read. |
+| 4004 | 14.12.5.3 | To bound the cost of decompressing untrusted input, the … | n/a | ZIP and WARC collections are not read. |
+| 4004 | 14.12.5.3 | A record failing either check shall be rejected with … | n/a | ZIP and WARC collections are not read. |
+| 4015 | 14.12.6.1 | Validation of a segment hash assertion (`c2pa.hash.segment`) that has … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4017 | 14.12.6.1 | If the `version` field is absent, or contains a … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4017 | 14.12.6.1 | If the `hash`, `segmentStart` or `segmentEnd` field is absent, … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4017 | 14.12.6.1 | If a `predecessorSentinel` field is present but does not … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4017 | 14.12.6.1 | If the `sentinelLength` field is absent while the sentinel … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4019 | 14.12.6.1 | Once determined, hashing shall be processed as specified in … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4021 | 14.12.6.1 | The validator shall verify that the byte offset at … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4021 | 14.12.6.1 | If it is not, then the manifest shall be … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4023 | 14.12.6.1 | The hash shall be computed over the bytes `[segmentStart,` … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4023 | 14.12.6.1 | If the resultant hash does not match the value … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4023 | 14.12.6.1 | Otherwise, the validator shall add the success code `assertion.segmentHash.match` … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4028 | 14.12.6.2 | The checkpoints present in a file shall together cover … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4030 | 14.12.6.2 | For the active checkpoint only, the validator shall verify … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4030 | 14.12.6.2 | The end boundary shall be determined as follows: … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4037 | 14.12.6.2 | If the end boundary is not equal to the … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4039 | 14.12.6.2 | For a checkpoint whose segment hash assertion contains no … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4039 | 14.12.6.2 | If it is not, then the manifest shall be … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4041 | 14.12.6.2 | For every other checkpoint, the validator shall verify that … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4041 | 14.12.6.2 | If it is not, then the manifest shall be … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4049 | 14.12.6.3 | Beginning with the active checkpoint, the validator shall, for … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4051 | 14.12.6.3 | If the resultant hash does not match the value … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4058 | 14.12.6.3 | If the C2PA Manifest Store of a checkpoint other … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 4058 | 14.12.6.3 | The active checkpoint shall not be rejected on that … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
 | 4573 | 16.1 | All assertions shall have a label as described in … | writer | Claim generator rule; this stage only reads. |
-| 4575 | 16.1 | The Codestream content type shall not be used for … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4577 | 16.1 | Unless otherwise mentioned, all assertions documented in this standard … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4577 | 16.1 | All assertions that are serialized as CBOR shall comply … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4632 | 16.3.1.1 | The `alg` field, if present, shall be a string … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4632 | 16.3.1.1 | If the `alg` field is not present, then the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4632 | 16.3.1.1 | The hash value shall be present in the `hash` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4634 | 16.3.1.1 | If only a portion of the asset shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4634 | 16.3.1.1 | These excluded ranges shall be ordered by increasing start … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 4575 | 16.1 | The Codestream content type shall not be used for … | writer | Claim generator rule; this stage only reads. |
+| 4577 | 16.1 | Unless otherwise mentioned, all assertions documented in this standard … | writer | Claim generator rule; this stage only reads. |
+| 4577 | 16.1 | All assertions that are serialized as CBOR shall comply … | writer | Claim generator rule; this stage only reads. |
+| 4632 | 16.3.1.1 | The `alg` field, if present, shall be a string … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
+| 4632 | 16.3.1.1 | If the `alg` field is not present, then the … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
+| 4632 | 16.3.1.1 | The hash value shall be present in the `hash` … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
+| 4634 | 16.3.1.1 | If only a portion of the asset shall be … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
+| 4634 | 16.3.1.1 | These excluded ranges shall be ordered by increasing start … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
 | 4636 | 16.3.1.1 | For data hash exclusion ranges, the range shall begin … | writer | Claim generator rule; this stage only reads. |
 | 4636 | 16.3.1.1 | Furthermore, the claim generator shall ensure the exclusion range … | writer | Claim generator rule; this stage only reads. |
-| 4638 | 16.3.1.1 | Claim generators shall not add this field to a … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 4638 | 16.3.1.1 | Claim generators shall not add this field to a … | done | The url field is ignored; the assertion's bytes are still hashed. |
 | 4640 | 16.3.1.1 | A data hash assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
-| 4642 | 16.3.1.1 | A data hash assertion shall not appear in a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4644 | 16.3.1.1 | A data hash assertion shall not be used with … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4703 | 16.3.1.2 | Normally, the `start` and `length` values of an `exclusion` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4703 | 16.3.1.2 | However, when a data hash assertion needs to be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4705 | 16.3.1.2 | The `pad` value shall be present and shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4705 | 16.3.1.2 | The `pad2` value, if present, shall be a zero-filled … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4713 | 16.3.1.3 | When hashing a JPEG 1 (.jpg) file into which … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 4642 | 16.3.1.1 | A data hash assertion shall not appear in a … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
+| 4644 | 16.3.1.1 | A data hash assertion shall not be used with … | writer | Claim generator rule; this stage only reads. |
+| 4703 | 16.3.1.2 | Normally, the `start` and `length` values of an `exclusion` … | writer | Claim generator rule; this stage only reads. |
+| 4703 | 16.3.1.2 | However, when a data hash assertion needs to be … | writer | Claim generator rule; this stage only reads. |
+| 4705 | 16.3.1.2 | The `pad` value shall be present and shall be … | writer | Claim generator rule; this stage only reads. |
+| 4705 | 16.3.1.2 | The `pad2` value, if present, shall be a zero-filled … | writer | Claim generator rule; this stage only reads. |
+| 4713 | 16.3.1.3 | When hashing a JPEG 1 (.jpg) file into which … | done | JPEG: an exclusion is exactly the store's segments (ByteHashes.Data, exactLength) |
 | 4739 | 16.3.2.1 | Portion(s) of a BMFF-based asset that a claim generator … | writer | Claim generator rule; this stage only reads. |
 | 4741 | 16.3.2.1 | A BMFF-based hash assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
-| 4743 | 16.3.2.1 | All Merkle trees used in BMFF-based hash assertions shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4749 | 16.3.2.1 | Validators shall ignore any `c2pa.hash.bmff` assertions, processing the manifest … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4751 | 16.3.2.1 | A BMFF-based hash assertion shall not appear in a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4753 | 16.3.2.1 | Claim generators shall not add this field to a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4758 | 16.3.2.2 | The `alg` field, if present, shall be a string … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4758 | 16.3.2.2 | If the `alg` field is not present, then the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4760 | 16.3.2.2 | For a non-fragmented MP4 asset, the `hash` field, the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4760 | 16.3.2.2 | For a fragmented MP4 asset validated using a Merkle … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4760 | 16.3.2.2 | For live media segments used by any of the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4764 | 16.3.2.2 | These `subset` ranges shall be ordered by increasing `offset` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4766 | 16.3.2.2 | The offset shall not be included for Merkle tree … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4791 | 16.3.2.2 | The `xpath` field’s string syntax shall be limited to … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4793 | 16.3.2.2 | Only abbreviated syntax shall be used. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4795 | 16.3.2.2 | Only full paths shall be used. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4797 | 16.3.2.2 | Only node selection via `node` or `node[integer]` shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4799 | 16.3.2.2 | Descendent syntax, i.e., `//`, shall NOT be used. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4801 | 16.3.2.2 | All nodes shall be BMFF `4cc` codes. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4819 | 16.3.2.2 | A non-leaf xpath node shall only point to a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4819 | 16.3.2.2 | If a child box of such an unusual box … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4819 | 16.3.2.2 | For example, the `'sgpd'` box contains other boxes but … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4821 | 16.3.2.2 | If the C2PA Manifest is embedded into the file, … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4823 | 16.3.2.2 | If a non-root excluded box is removed after the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4823 | 16.3.2.2 | If C2PA Manifest store size is reduced by using … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4823 | 16.3.2.2 | If it is expected that a non-root excluded box … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4823 | 16.3.2.2 | When the excluded box is added or the C2PA … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4823 | 16.3.2.2 | However if there is insufficient space in the `'free'` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4825 | 16.3.2.2 | Those boxes and offsets shall be included in the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4865 | 16.3.2.2 | When present, the Manifest Store with box `box_purpose` `update` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4867 | 16.3.2.2 | If a standard manifest is later added when a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 4871 | 16.3.2.2 | The Manifest Store with box `box_purpose` `original` shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 4743 | 16.3.2.1 | All Merkle trees used in BMFF-based hash assertions shall … | done | Null nodes add nothing; a node without a pair moves up (BmffHash.Verify; BmffHashTests) |
+| 4749 | 16.3.2.1 | Validators shall ignore any `c2pa.hash.bmff` assertions, processing the manifest … | done | ContentBinding.IsHardBinding takes BMFF hashes from version 2 on |
+| 4751 | 16.3.2.1 | A BMFF-based hash assertion shall not appear in a … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
+| 4753 | 16.3.2.1 | Claim generators shall not add this field to a … | done | The url field is ignored (BmffHash) |
+| 4758 | 16.3.2.2 | The `alg` field, if present, shall be a string … | done | BmffHash.Run; live media are not read; BmffHashTests |
+| 4758 | 16.3.2.2 | If the `alg` field is not present, then the … | done | BmffHash.Run; live media are not read; BmffHashTests |
+| 4760 | 16.3.2.2 | For a non-fragmented MP4 asset, the `hash` field, the … | done | BmffHash.Run; live media are not read; BmffHashTests |
+| 4760 | 16.3.2.2 | For a fragmented MP4 asset validated using a Merkle … | done | BmffHash.Run; live media are not read; BmffHashTests |
+| 4760 | 16.3.2.2 | For live media segments used by any of the … | done | BmffHash.Run; live media are not read; BmffHashTests |
+| 4764 | 16.3.2.2 | These `subset` ranges shall be ordered by increasing `offset` … | done | BmffHash.Exclude; BmffHashTests.ABadAssertionIsMalformed |
+| 4766 | 16.3.2.2 | The offset shall not be included for Merkle tree … | done | Leaf hashes of mdat blocks take no offsets (BmffHash.Blocks; BmffHashTests.AMerkleTreeCoversTheBlocksOfMdat) |
+| 4791 | 16.3.2.2 | The `xpath` field’s string syntax shall be limited to … | writer | Claim generator rule; this stage only reads. |
+| 4793 | 16.3.2.2 | Only abbreviated syntax shall be used. | writer | Claim generator rule; this stage only reads. |
+| 4795 | 16.3.2.2 | Only full paths shall be used. | writer | Claim generator rule; this stage only reads. |
+| 4797 | 16.3.2.2 | Only node selection via `node` or `node[integer]` shall be … | writer | Claim generator rule; this stage only reads. |
+| 4799 | 16.3.2.2 | Descendent syntax, i.e., `//`, shall NOT be used. | writer | Claim generator rule; this stage only reads. |
+| 4801 | 16.3.2.2 | All nodes shall be BMFF `4cc` codes. | writer | Claim generator rule; this stage only reads. |
+| 4819 | 16.3.2.2 | A non-leaf xpath node shall only point to a … | writer | Claim generator rule; this stage only reads. |
+| 4819 | 16.3.2.2 | If a child box of such an unusual box … | writer | Claim generator rule; this stage only reads. |
+| 4819 | 16.3.2.2 | For example, the `'sgpd'` box contains other boxes but … | writer | Claim generator rule; this stage only reads. |
+| 4821 | 16.3.2.2 | If the C2PA Manifest is embedded into the file, … | writer | Claim generator rule; this stage only reads. |
+| 4823 | 16.3.2.2 | If a non-root excluded box is removed after the … | writer | Claim generator rule; this stage only reads. |
+| 4823 | 16.3.2.2 | If C2PA Manifest store size is reduced by using … | writer | Claim generator rule; this stage only reads. |
+| 4823 | 16.3.2.2 | If it is expected that a non-root excluded box … | writer | Claim generator rule; this stage only reads. |
+| 4823 | 16.3.2.2 | When the excluded box is added or the C2PA … | writer | Claim generator rule; this stage only reads. |
+| 4823 | 16.3.2.2 | However if there is insufficient space in the `'free'` … | writer | Claim generator rule; this stage only reads. |
+| 4825 | 16.3.2.2 | Those boxes and offsets shall be included in the … | writer | Claim generator rule; this stage only reads. |
+| 4865 | 16.3.2.2 | When present, the Manifest Store with box `box_purpose` `update` … | writer | Claim generator rule; this stage only reads. |
+| 4867 | 16.3.2.2 | If a standard manifest is later added when a … | writer | Claim generator rule; this stage only reads. |
+| 4871 | 16.3.2.2 | The Manifest Store with box `box_purpose` `original` shall be … | writer | Claim generator rule; this stage only reads. |
 | 5330 | 16.3.3.1 | A general box hash assertion shall have a label … | writer | Claim generator rule; this stage only reads. |
 | 5330 | 16.3.3.1 | The boxes shall appear in the assertion in the … | writer | Claim generator rule; this stage only reads. |
 | 5332 | 16.3.3.1 | If this field is absent, or the field is … | writer | Claim generator rule; this stage only reads. |
-| 5334 | 16.3.3.1 | Each exclusion range shall be a map with `start` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5334 | 16.3.3.1 | These ranges shall be ordered by increasing start offset … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 5334 | 16.3.3.1 | Each exclusion range shall be a map with `start` … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5334 | 16.3.3.1 | These ranges shall be ordered by increasing start offset … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
 | 5336 | 16.3.3.1 | For box hash exclusion ranges, the range shall begin … | writer | Claim generator rule; this stage only reads. |
 | 5336 | 16.3.3.1 | Furthermore, the claim generator shall ensure the exclusion range … | writer | Claim generator rule; this stage only reads. |
-| 5338 | 16.3.3.1 | If both fields are present, the `excluded` field is … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5338 | 16.3.3.1 | When the `excluded` field is set to `false` or … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5340 | 16.3.3.1 | In the case where there are multiple instances of … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5342 | 16.3.3.1 | The `alg` field in `box-hash-map`, if present, shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5342 | 16.3.3.1 | If the `alg` field is not present in `box-hash-map`, … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5344 | 16.3.3.1 | The creation of the hashes is described in Section … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5344 | 16.3.3.1 | The hash value for a range of boxes shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5349 | 16.3.3.1 | `caBX` for PNG, or `21FF` for GIF) shall also … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5349 | 16.3.3.1 | In order to clearly identify it as the C2PA … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5349 | 16.3.3.1 | The C2PA Manifest Store shall be represented as a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5354 | 16.3.3.1 | The optional `pad` and `pad2` values, if present, shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5359 | 16.3.3.1 | A General Box Hash assertion shall not appear in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5364 | 16.3.3.2 | This box shall be labelled `c2pa.after` (for arbitrary data … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5364 | 16.3.3.2 | The `c2pa.after` box, if present, shall be the last … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5366 | 16.3.3.2 | The hard binding assertion, which covers the whole asset, … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5366 | 16.3.3.2 | A hash assertion for an individual part shall cover … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5374 | 16.3.3.3.1 | In those situations, all non-C2PA `APP11` boxes shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5374 | 16.3.3.3.1 | The `APP11` boxes containing the C2PA Manifest Store shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5374 | 16.3.3.3.1 | All other boxes shall be identified by the symbol … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 5338 | 16.3.3.1 | If both fields are present, the `excluded` field is … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5338 | 16.3.3.1 | When the `excluded` field is set to `false` or … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5340 | 16.3.3.1 | In the case where there are multiple instances of … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5342 | 16.3.3.1 | The `alg` field in `box-hash-map`, if present, shall be … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5342 | 16.3.3.1 | If the `alg` field is not present in `box-hash-map`, … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5344 | 16.3.3.1 | The creation of the hashes is described in Section … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5344 | 16.3.3.1 | The hash value for a range of boxes shall … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5349 | 16.3.3.1 | `caBX` for PNG, or `21FF` for GIF) shall also … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5349 | 16.3.3.1 | In order to clearly identify it as the C2PA … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5349 | 16.3.3.1 | The C2PA Manifest Store shall be represented as a … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5354 | 16.3.3.1 | The optional `pad` and `pad2` values, if present, shall … | writer | Claim generator rule; this stage only reads. |
+| 5359 | 16.3.3.1 | A General Box Hash assertion shall not appear in … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
+| 5364 | 16.3.3.2 | This box shall be labelled `c2pa.after` (for arbitrary data … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5364 | 16.3.3.2 | The `c2pa.after` box, if present, shall be the last … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5366 | 16.3.3.2 | The hard binding assertion, which covers the whole asset, … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5366 | 16.3.3.2 | A hash assertion for an individual part shall cover … | done | ByteHashes.Boxes; ContentValidationTests.ABoxHashListsEveryChunk |
+| 5374 | 16.3.3.3.1 | In those situations, all non-C2PA `APP11` boxes shall be … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5374 | 16.3.3.3.1 | The `APP11` boxes containing the C2PA Manifest Store shall … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5374 | 16.3.3.3.1 | All other boxes shall be identified by the symbol … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
 | 5381 | 16.3.3.3.1 | However, if the claim generator plans to treat the … | writer | Claim generator rule; this stage only reads. |
-| 5399 | 16.3.3.3.4 | For all boxes containing a block label, the naming … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5461 | 16.3.3.3.5 | For the purposes of calculating a general box hash, … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5461 | 16.3.3.3.5 | Each non-`LIST` **L1** chunk shall be treated as a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5461 | 16.3.3.3.5 | Each `LIST` **L1** chunk shall be treated as a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5461 | 16.3.3.3.5 | All chunks nested within a `LIST` **L1** chunk (**L2** … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5463 | 16.3.3.3.5 | In all cases, padding bytes shall be treated as … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5474 | 16.3.3.3.6 | The `checkSumAdjustment` value shall be treated as zero (`0`) … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5480 | 16.3.3.3.6 | Because font consumers shall not react to tables they … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5487 | 16.3.3.3.7 | The box-name for each non-C2PA logical bitstream shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5489 | 16.3.3.3.7 | The bitstream\_serial\_number in the box name shall be the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5788 | 16.3.3.4 | Normally, the `start` and `length` values of an `exclusion` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5788 | 16.3.3.4 | However, when a box hash assertion needs to be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5796 | 16.3.4.1 | In workflows where it is known in advance that … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 5399 | 16.3.3.3.4 | For all boxes containing a block label, the naming … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5461 | 16.3.3.3.5 | For the purposes of calculating a general box hash, … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5461 | 16.3.3.3.5 | Each non-`LIST` **L1** chunk shall be treated as a … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5461 | 16.3.3.3.5 | Each `LIST` **L1** chunk shall be treated as a … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5461 | 16.3.3.3.5 | All chunks nested within a `LIST` **L1** chunk (**L2** … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5463 | 16.3.3.3.5 | In all cases, padding bytes shall be treated as … | done | AssetBoxes names the boxes of JPEG, PNG, GIF, RIFF and JPEG XL |
+| 5474 | 16.3.3.3.6 | The `checkSumAdjustment` value shall be treated as zero (`0`) … | n/a | Fonts and Ogg are not read. |
+| 5480 | 16.3.3.3.6 | Because font consumers shall not react to tables they … | n/a | Fonts and Ogg are not read. |
+| 5487 | 16.3.3.3.7 | The box-name for each non-C2PA logical bitstream shall be … | n/a | Fonts and Ogg are not read. |
+| 5489 | 16.3.3.3.7 | The bitstream\_serial\_number in the box name shall be the … | n/a | Fonts and Ogg are not read. |
+| 5788 | 16.3.3.4 | Normally, the `start` and `length` values of an `exclusion` … | writer | Claim generator rule; this stage only reads. |
+| 5788 | 16.3.3.4 | However, when a box hash assertion needs to be … | writer | Claim generator rule; this stage only reads. |
+| 5796 | 16.3.4.1 | In workflows where it is known in advance that … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
 | 5801 | 16.3.4.1 | A collection data hash assertion shall have a label … | writer | Claim generator rule; this stage only reads. |
-| 5803 | 16.3.4.1 | A collection data hash assertion shall not appear in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5904 | 16.3.4.3 | The `alg` field, if present, shall be a string … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5904 | 16.3.4.3 | If the `alg` field is not present, then the … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 5803 | 16.3.4.1 | A collection data hash assertion shall not appear in … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
+| 5904 | 16.3.4.3 | The `alg` field, if present, shall be a string … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 5904 | 16.3.4.3 | If the `alg` field is not present, then the … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
 | 5906 | 16.3.4.3 | For each `uri-hashed-data-map`, the `uri` field shall be present. | writer | Claim generator rule; this stage only reads. |
 | 5906 | 16.3.4.3 | Except in the container formats described below, whose members … | writer | Claim generator rule; this stage only reads. |
 | 5906 | 16.3.4.3 | Such relative URIs shall be considered as relative to … | writer | Claim generator rule; this stage only reads. |
 | 5906 | 16.3.4.3 | A claim generator shall validate or sanitize the URIs … | writer | Claim generator rule; this stage only reads. |
-| 5908 | 16.3.4.3 | The `uri` field shall not contain a query component. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5910 | 16.3.4.3 | For container formats whose members are identified by an … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5912 | 16.3.4.3 | The hash shall be over all bytes (from 0 … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5919 | 16.3.4.4 | Each file in the collection shall be hashed individually … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5919 | 16.3.4.4 | The resultant hash value shall be stored in the … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 5908 | 16.3.4.3 | The `uri` field shall not contain a query component. | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 5910 | 16.3.4.3 | For container formats whose members are identified by an … | n/a | Containers that name members by URI (ZIP, WARC) are not read. |
+| 5912 | 16.3.4.3 | The hash shall be over all bytes (from 0 … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 5919 | 16.3.4.4 | Each file in the collection shall be hashed individually … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
+| 5919 | 16.3.4.4 | The resultant hash value shall be stored in the … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
 | 5950 | 16.3.5.2 | A multi-asset hash assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
-| 5952 | 16.3.5.2 | A multi-asset hash assertion shall not appear in a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5959 | 16.3.5.2 | Each part, including the primary part, shall be represented … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5959 | 16.3.5.2 | The `location` field shall contain a `locator` object that … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5959 | 16.3.5.2 | The `locator` object shall contain either a `bmffBox` field … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5959 | 16.3.5.2 | The `byteOffset` field shall contain the byte offset (from … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5959 | 16.3.5.2 | The `bmffBox` field shall contain the BMFF box of … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5959 | 16.3.5.2 | For a part described by a `bmffBox` field, the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5961 | 16.3.5.2 | The parts within the `parts` array shall be listed … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5966 | 16.3.5.2 | The `hashAssertion` field shall contain a hashed URI to … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5966 | 16.3.5.2 | A part’s hash assertion shall be a standard hard … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5966 | 16.3.5.2 | Any uses of absolute byte offsets in a part’s … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 5971 | 16.3.5.2 | The `optional` field shall be a boolean indicating if … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 5952 | 16.3.5.2 | A multi-asset hash assertion shall not appear in a … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
+| 5959 | 16.3.5.2 | Each part, including the primary part, shall be represented … | done | ContentBinding.Parts |
+| 5959 | 16.3.5.2 | The `location` field shall contain a `locator` object that … | done | ContentBinding.Parts |
+| 5959 | 16.3.5.2 | The `locator` object shall contain either a `bmffBox` field … | done | ContentBinding.Parts |
+| 5959 | 16.3.5.2 | The `byteOffset` field shall contain the byte offset (from … | done | ContentBinding.Parts |
+| 5959 | 16.3.5.2 | The `bmffBox` field shall contain the BMFF box of … | done | ContentBinding.Parts |
+| 5959 | 16.3.5.2 | For a part described by a `bmffBox` field, the … | done | ContentBinding.Parts |
+| 5961 | 16.3.5.2 | The parts within the `parts` array shall be listed … | done | ContentBinding.Parts |
+| 5966 | 16.3.5.2 | The `hashAssertion` field shall contain a hashed URI to … | done | ContentBinding.Parts |
+| 5966 | 16.3.5.2 | A part’s hash assertion shall be a standard hard … | done | ContentBinding.Parts |
+| 5966 | 16.3.5.2 | Any uses of absolute byte offsets in a part’s … | done | ContentBinding.Parts |
+| 5971 | 16.3.5.2 | The `optional` field shall be a boolean indicating if … | done | ContentBinding.Parts |
 | 6109 | 16.3.6.2 | A segment hash assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
 | 6109 | 16.3.6.2 | It is a hard binding, and shall be used … | writer | Claim generator rule; this stage only reads. |
-| 6111 | 16.3.6.2 | The `version` field shall be present and shall have … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6113 | 16.3.6.2 | The `alg` field, if present, shall be a string … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6113 | 16.3.6.2 | If the `alg` field is not present, then the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6115 | 16.3.6.2 | The `segmentStart` field shall contain the byte offset of … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6115 | 16.3.6.2 | For the first checkpoint in a file, `segmentStart` shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6115 | 16.3.6.2 | The `hash` field shall contain the hash of the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6117 | 16.3.6.2 | The `sentinelLength` field shall contain the byte length of … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6117 | 16.3.6.2 | It shall be present when the sentinel line references … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6122 | 16.3.6.2 | The `predecessorSentinel` field shall be present for every checkpoint … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6122 | 16.3.6.2 | Its `start` and `length` fields shall locate the sentinel … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6124 | 16.3.6.2 | A segment hash assertion shall not appear in a … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 6111 | 16.3.6.2 | The `version` field shall be present and shall have … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6113 | 16.3.6.2 | The `alg` field, if present, shall be a string … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6113 | 16.3.6.2 | If the `alg` field is not present, then the … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6115 | 16.3.6.2 | The `segmentStart` field shall contain the byte offset of … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6115 | 16.3.6.2 | For the first checkpoint in a file, `segmentStart` shall … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6115 | 16.3.6.2 | The `hash` field shall contain the hash of the … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6117 | 16.3.6.2 | The `sentinelLength` field shall contain the byte length of … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6117 | 16.3.6.2 | It shall be present when the sentinel line references … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6122 | 16.3.6.2 | The `predecessorSentinel` field shall be present for every checkpoint … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6122 | 16.3.6.2 | Its `start` and `length` fields shall locate the sentinel … | n/a | Segment hashes are for append-only text files; one is reported as assertion.segmentHash.mismatch. |
+| 6124 | 16.3.6.2 | A segment hash assertion shall not appear in a … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
 | 6212 | 16.3.7.1 | If a claim generator will be providing a soft … | writer | Claim generator rule; this stage only reads. |
-| 6214 | 16.3.7.1 | Claim generators shall not add this field to a … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6216 | 16.3.7.1 | Claim generators shall not add this field to a … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 6214 | 16.3.7.1 | Claim generators shall not add this field to a … | done | Ignored: soft bindings are not looked up. |
+| 6216 | 16.3.7.1 | Claim generators shall not add this field to a … | done | Ignored: soft bindings are not looked up. |
 | 6218 | 16.3.7.1 | A soft binding assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
-| 6335 | 16.3.7.3 | The soft binding algorithm used shall be present as … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6339 | 16.3.7.3 | The optional `pad` and `pad2` values, if present, shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6344 | 16.3.7.3.1 | Custom fields shall conform to the same syntax as … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 6335 | 16.3.7.3 | The soft binding algorithm used shall be present as … | writer | Claim generator rule; this stage only reads. |
+| 6339 | 16.3.7.3 | The optional `pad` and `pad2` values, if present, shall … | writer | Claim generator rule; this stage only reads. |
+| 6344 | 16.3.7.3.1 | Custom fields shall conform to the same syntax as … | writer | Claim generator rule; this stage only reads. |
 | 6358 | 16.3.7.4 | Entries in the soft binding algorithm list that have … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
 | 6379 | 16.3.7.4 | Deprecated algorithms shall not be used for creating soft … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
 | 6384 | 16.3.7.4 | "description": "Entity-specific namespace as specified for C2PA Assertions labels … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
@@ -489,7 +775,7 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 6673 | 16.4.1.2 | If the asset is created with no digital content, … | writer | Claim generator rule; this stage only reads. |
 | 6676 | 16.4.1.2 | If the asset was created by opening an existing … | writer | Claim generator rule; this stage only reads. |
 | 6676 | 16.4.1.2 | The claim generator shall also add a corresponding `c2pa.ingredient.v3` … | writer | Claim generator rule; this stage only reads. |
-| 6685 | 16.4.1.2 | The full set of actions assertions in a C2PA … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 6685 | 16.4.1.2 | The full set of actions assertions in a C2PA … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
 | 6696 | 16.4.1.3 | The generator shall set the `actions-map-v2` field, `allActionsIncluded`, which … | writer | Claim generator rule; this stage only reads. |
 | 6701 | 16.4.1.3 | In the situation where a claim generator is opening … | writer | Claim generator rule; this stage only reads. |
 | 6717 | 16.4.1.4.2 | If present, the `reason` field shall contain one of … | writer | Claim generator rule; this stage only reads. |
@@ -497,8 +783,8 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 6736 | 16.4.1.4.3 | If included, the value of the `when` field shall … | writer | Claim generator rule; this stage only reads. |
 | 6738 | 16.4.1.4.3 | It shall be interpreted as equivalent to `whenStart` and … | done | when also fills WhenStart and WhenEnd (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6742 | 16.4.1.4.3 | `whenStart` shall use `generator-lower-bound-time-type`, and `whenEnd` shall use `generator-upper-bound-time-type`, … | writer | Claim generator rule; this stage only reads. |
-| 6744 | 16.4.1.4.3 | When both fields are present, the time represented by … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6746 | 16.4.1.4.3 | `when` shall not appear with `whenStart` or `whenEnd` in … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 6744 | 16.4.1.4.3 | When both fields are present, the time represented by … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
+| 6746 | 16.4.1.4.3 | `when` shall not appear with `whenStart` or `whenEnd` in … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
 | 6754 | 16.4.1.4.4 | When multiple softwareAgents are used, as described in Section … | done | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6754 | 16.4.1.4.4 | A given action shall only have one `softwareAgent` or … | done | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6765 | 16.4.1.4.5 | An action may include a `digitalSourceType` key, whose value … | writer | Claim generator rule; this stage only reads. |
@@ -506,9 +792,9 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 6807 | 16.4.1.4.8 | When using a `c2pa.opened` or `c2pa.placed` action, the `ingredient` … | writer | Claim generator rule; this stage only reads. |
 | 6814 | 16.4.1.4.8 | When using a `c2pa.translated` action, the `sourceLanguage` and `targetLanguage` … | writer | Claim generator rule; this stage only reads. |
 | 6854 | 16.4.1.4.8 | When using a `c2pa.redacted` action, the `redacted` field in … | writer | Claim generator rule; this stage only reads. |
-| 6859 | 16.4.1.4.9 | If present, the value shall be an array of … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6861 | 16.4.1.4.9 | Each entry in `relatedAssertions` shall reference an assertion in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 6863 | 16.4.1.4.9 | Entries in `relatedAssertions` shall not reference an actions nor … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 6859 | 16.4.1.4.9 | If present, the value shall be an array of … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
+| 6861 | 16.4.1.4.9 | Each entry in `relatedAssertions` shall reference an assertion in … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
+| 6863 | 16.4.1.4.9 | Entries in `relatedAssertions` shall not reference an actions nor … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
 | 6873 | 16.4.1.5 | When using a `c2pa.watermarked.bound` action, a soft binding assertion … | writer | Claim generator rule; this stage only reads. |
 | 6957 | 16.4.1.6.1 | A C2PA Manifest Consumer shall take the values from … | done | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6965 | 16.4.1.6.1 | A C2PA Manifest Consumer that encounters a `templateParameters` field … | done | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
@@ -518,7 +804,7 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 7030 | 16.4.1.6.3 | If a embedded data assertion is used, then its … | writer | Claim generator rule; this stage only reads. |
 | 7040 | 16.4.1.7 | If the `metadata` of an actions assertion contains a … | writer | Claim generator rule; this stage only reads. |
 | 7059 | 16.4.1.10 | If it does so, then the ingredient assertion shall … | writer | Claim generator rule; this stage only reads. |
-| 7143 | 16.4.1.12.1 | As stated in Section 16.5.12, “Existing manifests”, an ingredient … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 7143 | 16.4.1.12.1 | As stated in Section 16.5.12, “Existing manifests”, an ingredient … | done | ManifestValidator.CheckIngredient; ContentValidationTests |
 | 7169 | 16.4.1.13 | They shall no longer be written into `c2pa.actions` or … | writer | Claim generator rule; this stage only reads. |
 | 7331 | 16.4.1.14 | Consumers shall treat the key-value | done | templateParameters merged as parameters (AssertionDecoder.Overlay) |
 | 7518 | 16.4.2.1 | An external reference assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
@@ -528,10 +814,10 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 7561 | 16.4.2.1 | For privacy and reliability reasons, data referenced through an … | done | External references are never retrieved. |
 | 7561 | 16.4.2.1 | For unhashed references, retrieved data shall be treated as … | done | External references are never retrieved. |
 | 7584 | 16.4.2.2 | Entity-specific evidence types shall conform to the same syntax … | writer | Claim generator rule; this stage only reads. |
-| 7748 | 16.4.3.1 | A relative URI in the `relativeResources` array shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 7748 | 16.4.3.1 | If a validator cannot determine the location of the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 7750 | 16.4.3.1 | A linked resource integrity assertion shall have a label … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 7750 | 16.4.3.1 | When present, a linked resource integrity assertion shall only … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 7748 | 16.4.3.1 | A relative URI in the `relativeResources` array shall be … | done | Every entry is reported as assertion.linkedResourceIntegrity.skipped: nothing is fetched (ManifestValidator; ContentValidationTests.LinkedResourcesAreReportedAsSkipped) |
+| 7748 | 16.4.3.1 | If a validator cannot determine the location of the … | done | Every entry is reported as assertion.linkedResourceIntegrity.skipped: nothing is fetched (ManifestValidator; ContentValidationTests.LinkedResourcesAreReportedAsSkipped) |
+| 7750 | 16.4.3.1 | A linked resource integrity assertion shall have a label … | done | assertion.linkedResourceIntegrity.notCreated (ManifestValidator) |
+| 7750 | 16.4.3.1 | When present, a linked resource integrity assertion shall only … | done | assertion.linkedResourceIntegrity.notCreated (ManifestValidator) |
 | 7893 | 16.4.4.1 | Such locations shall each be described using an asset … | writer | Claim generator rule; this stage only reads. |
 | 7893 | 16.4.4.1 | The location shall be expressed via a URI. | writer | Claim generator rule; this stage only reads. |
 | 7898 | 16.4.4.1 | An asset reference assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
@@ -559,9 +845,9 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 8145 | 16.5.5 | When describing a multi-file ingredient, such as the data … | writer | Claim generator rule; this stage only reads. |
 | 8482 | 16.5.10 | For that purpose, a thumbnail shall be added as … | writer | Claim generator rule; this stage only reads. |
 | 8482 | 16.5.10 | If a new thumbnail assertion is created in the … | writer | Claim generator rule; this stage only reads. |
-| 8489 | 16.5.11 | The value of this field shall be an array … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 8496 | 16.5.11 | Each assertion referenced by `relatedAssertions` shall have a label … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 8496 | 16.5.11 | This label component shall follow the usual rules for … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 8489 | 16.5.11 | The value of this field shall be an array … | done | ManifestValidator.CheckRelated; ContentValidationTests |
+| 8496 | 16.5.11 | Each assertion referenced by `relatedAssertions` shall have a label … | done | ManifestValidator.CheckRelated; ContentValidationTests |
+| 8496 | 16.5.11 | This label component shall follow the usual rules for … | done | ManifestValidator.CheckRelated; ContentValidationTests |
 | 8530 | 16.5.12.1 | If the ingredient has an existing C2PA Manifest Store, … | writer | Claim generator rule; this stage only reads. |
 | 8543 | 16.5.13.1 | To determine whether or not an existing manifest from … | writer | Claim generator rule; this stage only reads. |
 | 8551 | 16.5.13.1 | If the hashes match, then the claim generator shall … | writer | Claim generator rule; this stage only reads. |
@@ -573,12 +859,12 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 8589 | 16.5.13.3 | If the active manifest of the ingredient has been … | writer | Claim generator rule; this stage only reads. |
 | 8591 | 16.5.13.3 | For a C2PA Manifest present in the C2PA Manifest … | writer | Claim generator rule; this stage only reads. |
 | 8596 | 16.5.13.3 | However, in those cases where an ingredient is being … | writer | Claim generator rule; this stage only reads. |
-| 8601 | 16.5.13.3 | An ingredient assertion shall not contain both an `activeManifest` … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 8601 | 16.5.13.3 | An ingredient assertion shall not contain both an `activeManifest` … | done | ManifestValidator.CheckIngredient; ContentValidationTests |
 | 8625 | 16.5.13.4.1 | In addition, when the ingredient assertion references a C2PA … | writer | Claim generator rule; this stage only reads. |
 | 8625 | 16.5.13.4.1 | The result of that validation - all success codes, … | writer | Claim generator rule; this stage only reads. |
 | 8639 | 16.5.13.4.2 | The code shall conform to the same syntax as … | writer | Claim generator rule; this stage only reads. |
 | 8639 | 16.5.13.4.2 | `com.litware.malformedFrobber`) and the `validationStatus` object shall contain a `success` … | writer | Claim generator rule; this stage only reads. |
-| 8644 | 16.5.13.4.3 | In a v3 ingredient assertion with an `activeManifest` field, … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 8644 | 16.5.13.4.3 | In a v3 ingredient assertion with an `activeManifest` field, … | done | ContentValidator: assertion.ingredient.malformed without validationResults |
 | 8649 | 16.5.13.4.3 | When present, the `validationResults` field shall contain a `validation-results-map` … | writer | Claim generator rule; this stage only reads. |
 | 8653 | 16.5.13.4.3 | The delta validation results for an ingredient assertion shall … | writer | Claim generator rule; this stage only reads. |
 | 8657 | 16.5.13.4.3 | This status value comparison shall consider the status type … | writer | Claim generator rule; this stage only reads. |
@@ -682,8 +968,8 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 10363 | 16.9.2.2.5 | If no `end` is provided, the range shall end … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
 | 10363 | 16.9.2.2.5 | If neither is provided, the range shall represent the … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
 | 10374 | 16.9.2.2.6 | In such a case, the `identifier` shall be the … | writer | Claim generator rule; this stage only reads. |
-| 10810 | A.2 | When embedding a C2PA Manifest into a multi-part asset … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 10810 | A.2 | The active manifest of the primary part shall contain … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 10810 | A.2 | When embedding a C2PA Manifest into a multi-part asset … | writer | Claim generator rule; this stage only reads. |
+| 10810 | A.2 | The active manifest of the primary part shall contain … | writer | Claim generator rule; this stage only reads. |
 | 10818 | A.3.1 | The C2PA Manifest Store shall be embedded as the … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
 | 10820 | A.3.1 | Since a single marker segment in JPEG 1 cannot … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
 | 10820 | A.3.1 | When writing multiple segments, they shall be written in … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
@@ -719,8 +1005,8 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 11006 | A.3.8 | As such, the C2PA IFD Entry shall always be … | done | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
 | 11006 | A.3.8 | If only one single main IFD is present, the … | done | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
 | 11006 | A.3.8 | Otherwise, the C2PA IFD Entry shall be the only … | done | One store: first or last IFD (14.5.2.7) (ContentCredentialsLocator.Tiff) |
-| 11019 | A.3.9 | The C2PA Manifest Store shall be embedded into a … | done | WebP: last chunk of the RIFF (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
-| 11019 | A.3.9 | For compatibility reasons, this C2PA chunk shall appear as … | done | WebP: last chunk of the RIFF (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
+| 11019 | A.3.9 | The C2PA Manifest Store shall be embedded into a … | done | WebP: the one C2PA chunk of the RIFF, read wherever it is so that a changed file is reported (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
+| 11019 | A.3.9 | For compatibility reasons, this C2PA chunk shall appear as … | done | WebP: the one C2PA chunk of the RIFF, read wherever it is so that a changed file is reported (ContentCredentialsLocator.WebpFile; C2paFileTests.FindsTheStoreInAWebp). WAV and AVI are not read |
 | 11024 | A.3.10 | The C2PA Manifest Store shall be broken into chunks … | done | C2PA_GIF sub-blocks before the first image (ContentCredentialsLocator.Gif; C2paFileTests.FindsTheStoreInAGif) |
 | 11040 | A.3.10 | This block shall be embedded after the header and … | done | C2PA_GIF sub-blocks before the first image (ContentCredentialsLocator.Gif; C2paFileTests.FindsTheStoreInAGif) |
 | 11045 | A.3.11 | A JPEG XL file that uses the box structure … | done | One top-level jumb; brob and codestream do not count (ContentCredentialsLocator.Jxl; C2paFileTests.FindsTheStoreInAJpegXl) |
@@ -772,35 +1058,35 @@ caller: 4, done: 222, n/a: 105, stage C: 186, writer: 277 (total 794).
 | 11594 | A.5.2 | If a `ContentProvenanceBox` with a `box_purpose` of `'manifest'` is … | writer | Claim generator rule; this stage only reads. |
 | 11599 | A.5.2 | For fragmented MP4 (fMP4) files, for each initialization segment … | writer | Claim generator rule; this stage only reads. |
 | 11599 | A.5.2 | For fragmented MP4 (fMP4) streams that are live media … | writer | Claim generator rule; this stage only reads. |
-| 11637 | A.5.3.1 | The portion of the manifest containing the BMFF Hash … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11642 | A.5.3.1.1 | If the manifest contains a non-leaf row of the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11642 | A.5.3.1.1 | If they exist, they shall follow the last `'mdat'` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11644 | A.5.3.1.1 | The hash used for a given leaf node in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11644 | A.5.3.1.1 | The `'mdat'` is divided into sizes defined by `'fixedBlockSize'` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11646 | A.5.3.1.1 | All such `ContentProvenanceBox` boxes shall meet the following requirements. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11648 | A.5.3.1.1 | They shall be in the same sequence as the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11650 | A.5.3.1.1 | They shall be grouped such that a single merkle … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11652 | A.5.3.1.1 | The `location` value in the first box shall be … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11660 | A.5.3.1.2 | One `ContentProvenanceBox` box with `box_purpose` set to `'merkle'` as … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11662 | A.5.3.1.2 | The hash used for a given leaf node in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11670 | A.5.3.1.2 | One `ContentProvenanceBox` box with `box_purpose` set to `'merkle'` as … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11672 | A.5.3.1.2 | The hash used for a given leaf node in … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11672 | A.5.3.1.2 | The hash shall not cover data excluded by the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11676 | A.5.3.1.2 | If both forms are desirable, the second form shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11688 | A.5.3.1.4 | Regardless of how the asset is structured, the fields … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11692 | A.5.3.1.4 | For an auxiliary `'uuid'` C2PA box, this value shall … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11696 | A.5.3.1.4 | When `box_purpose` is `merkle`, this value shall contain raw … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11696 | A.5.3.1.4 | If there are multiple auxiliary `'uuid'` C2PA boxes with … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11749 | A.5.3.2 | For non-fragmented asset, the `localId` field in the `bmff-merkle-map` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11749 | A.5.3.2 | For fragmented asset, the `localId` field in the `bmff-merkle-map` … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11754 | A.5.4 | As a result, such a server shall either hash … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11759 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions, the entries … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11761 | A.5.5 | The entire `'uuid'` C2PA box shall be excluded. (The … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11770 | A.5.5 | The entire `'mfra'` box shall be excluded. | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11779 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions where the … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11791 | A.5.5 | As indicated in the CDDL Definition above, a relative … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11796 | A.5.6 | Timed-media streams that are neither audio nor video, such … | stage C | Validation of claim and assertion content, hashes and bindings. |
-| 11801 | A.5.7 | Externally referenced content declared inside BMFF boxes, such as … | stage C | Validation of claim and assertion content, hashes and bindings. |
+| 11637 | A.5.3.1 | The portion of the manifest containing the BMFF Hash … | writer | Claim generator rule; this stage only reads. |
+| 11642 | A.5.3.1.1 | If the manifest contains a non-leaf row of the … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11642 | A.5.3.1.1 | If they exist, they shall follow the last `'mdat'` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11644 | A.5.3.1.1 | The hash used for a given leaf node in … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11644 | A.5.3.1.1 | The `'mdat'` is divided into sizes defined by `'fixedBlockSize'` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11646 | A.5.3.1.1 | All such `ContentProvenanceBox` boxes shall meet the following requirements. | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11648 | A.5.3.1.1 | They shall be in the same sequence as the … | writer | Claim generator rule; this stage only reads. |
+| 11650 | A.5.3.1.1 | They shall be grouped such that a single merkle … | writer | Claim generator rule; this stage only reads. |
+| 11652 | A.5.3.1.1 | The `location` value in the first box shall be … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11660 | A.5.3.1.2 | One `ContentProvenanceBox` box with `box_purpose` set to `'merkle'` as … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 11662 | A.5.3.1.2 | The hash used for a given leaf node in … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 11670 | A.5.3.1.2 | One `ContentProvenanceBox` box with `box_purpose` set to `'merkle'` as … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 11672 | A.5.3.1.2 | The hash used for a given leaf node in … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 11672 | A.5.3.1.2 | The hash shall not cover data excluded by the … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
+| 11676 | A.5.3.1.2 | If both forms are desirable, the second form shall … | writer | Claim generator rule; this stage only reads. |
+| 11688 | A.5.3.1.4 | Regardless of how the asset is structured, the fields … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11692 | A.5.3.1.4 | For an auxiliary `'uuid'` C2PA box, this value shall … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11696 | A.5.3.1.4 | When `box_purpose` is `merkle`, this value shall contain raw … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11696 | A.5.3.1.4 | If there are multiple auxiliary `'uuid'` C2PA boxes with … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11749 | A.5.3.2 | For non-fragmented asset, the `localId` field in the `bmff-merkle-map` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11749 | A.5.3.2 | For fragmented asset, the `localId` field in the `bmff-merkle-map` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11754 | A.5.4 | As a result, such a server shall either hash … | writer | Claim generator rule; this stage only reads. |
+| 11759 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions, the entries … | writer | Claim generator rule; this stage only reads. |
+| 11761 | A.5.5 | The entire `'uuid'` C2PA box shall be excluded. (The … | writer | Claim generator rule; this stage only reads. |
+| 11770 | A.5.5 | The entire `'mfra'` box shall be excluded. | writer | Claim generator rule; this stage only reads. |
+| 11779 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions where the … | writer | Claim generator rule; this stage only reads. |
+| 11791 | A.5.5 | As indicated in the CDDL Definition above, a relative … | done | BmffHash.Proofs and Blocks; BmffHashTests |
+| 11796 | A.5.6 | Timed-media streams that are neither audio nor video, such … | writer | Claim generator rule; this stage only reads. |
+| 11801 | A.5.7 | Externally referenced content declared inside BMFF boxes, such as … | writer | Claim generator rule; this stage only reads. |
 | 12727 | Appendix | The `c2pa.metadata` assertion shall only contain the subset of … | writer | Claim generator rule; this stage only reads. |
 | 12732 | Appendix | In either case, they shall be serialized according to … | writer | Claim generator rule; this stage only reads. |
 | 14605 | G.5.1 | Consumers shall treat the key-value | done | Key-value pairs kept as stored (C2paAssertion.Value) |

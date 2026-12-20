@@ -4,8 +4,8 @@ A file with Content Credentials carries a C2PA manifest store: statements about 
 signed by the software or device that made it. Egami reads the store of JPEG, PNG, TIFF, DNG, GIF, WebP, HEIF, HEIC, AVIF
 and JPEG XL files and of .c2pa sidecar files, following version 2.5 of the C2PA specification.
 
-Reading verifies nothing. [Checking signatures](#checking-signatures) says who signed each claim. **Hashes are not checked
-yet**, so a validly signed store may describe other pixels than the ones in the file.
+Reading verifies nothing. [Verifying a file](#verifying-a-file) says whether the file is the one its credentials describe
+and who signed them; [Checking signatures](#checking-signatures) checks a store without its file.
 
 ## Reading
 
@@ -55,6 +55,48 @@ Actions and soft bindings can name where they apply: a `C2paRegion` of one or mo
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentials.cs#assertions)]
 
+## Verifying a file
+
+`Raster.VerifyContentCredentials` (or `VerifyContentCredentialsAsync`) does the whole validation of the specification and
+takes the same options as [checking signatures](#checking-signatures). It decodes no pixels.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentials.cs#content)]
+
+It checks:
+
+- the claim signature, the certificates, time stamps and revocation;
+- every assertion against the hash the claim holds of it, and the rules for manifests, actions, ingredients and references;
+- the file's bytes against the hard binding: a data hash, a general box hash, a BMFF hash with its Merkle trees, a
+  multi-asset hash, or a collection hash over files beside a sidecar;
+- the manifests of ingredients, back through the file's history, with redactions.
+
+`C2paVerification.State` is the specification's validation state:
+
+| State | Meaning |
+| --- | --- |
+| `Invalid` | The active manifest or an ingredient breaks a rule |
+| `WellFormed` | The manifests are sound; the signature did not verify, was made outside the certificate's validity, or the certificate is revoked |
+| `Valid` | Signed by the holder of a certificate that leads to no trust anchor of yours |
+| `Trusted` | Signed by a certificate that does |
+
+The values are `C2paValidationState`, and each entry of `IngredientDeltas` is a `C2paIngredientDelta`.
+
+The state is about the manifests. Whether the file is still the one they describe is `IsContentValid`, and `IsAssetValid` is
+both: at least `Valid` and matching content. `Status` has the codes of the active manifest and the content,
+`IngredientDeltas` what has changed in ingredients since they were added, and `ToJson` writes it all as crJSON.
+
+Some things are reported or left out rather than checked:
+
+- Nothing is fetched: remote stores, cloud data, external references and linked resources are not retrieved.
+- Video split into separate segment files (live or adaptive streaming) is not verified; a fragmented file in one piece is.
+- Text formats, ZIP and WARC collections and fonts are not read, and neither is the store of an SVG document.
+- Identity assertions of other specifications, such as CAWG's, are hashed like any assertion but not validated.
+- Soft bindings (watermarks, fingerprints) are not looked up.
+
+The specification is strict where some older files and tools are not, so another validator may accept what Egami calls
+`Invalid`: actions of a version 1 claim that name no ingredient, ingredient hashes as early drafts made them, a data hash
+that leaves out metadata beside the store, or an update manifest with a thumbnail.
+
 ## Checking signatures
 
 `C2paManifestStore.VerifySignatures` (or `VerifySignaturesAsync`) checks each manifest's claim signature and returns one
@@ -70,7 +112,7 @@ Actions and soft bindings can name where they apply: a `C2paRegion` of one or mo
 
 `Status` has the specification's codes, and `C2paStatus.Kind` says whether each is a success, information or a failure.
 `IsSignatureValid`, `IsSignerTrusted` and `HasNoFailure` summarize them. None of them says that the file is the one the
-claim describes.
+claim describes: that is [verifying a file](#verifying-a-file).
 
 ### What is trusted
 

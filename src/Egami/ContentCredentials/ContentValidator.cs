@@ -1,0 +1,323 @@
+using System.Text.Json;
+
+namespace Egami.ContentCredentials;
+
+/// <summary>
+/// The validation of a manifest store against its asset (C2PA clause 14): the active manifest, every ingredient manifest in
+/// its history (14.11.3.3) and the content (14.12). Signatures come from a <see cref="SignatureValidator"/>, which collects
+/// the revocation queries the caller must answer before the results are final.
+/// </summary>
+internal sealed class ContentValidator
+{
+    private const int MaxIngredients = 10_000;
+
+    private readonly C2paManifestStore _store;
+    private readonly Dictionary<C2paManifest, C2paSignatureVerification> _signatures;
+    private readonly HashSet<string> _redacted = new(StringComparer.Ordinal);
+    private readonly Dictionary<C2paManifest, IReadOnlyList<C2paStatus>> _checked = [];
+    private readonly List<Ingredient> _ingredients = [];
+
+    private ContentValidator(C2paManifestStore store, List<C2paSignatureVerification> signatures)
+    {
+        _store = store;
+        _signatures = signatures.ToDictionary(s => s.Manifest);
+    }
+
+    private sealed record Ingredient(C2paManifest Parent, C2paIngredientAssertion Assertion, C2paManifest? Target);
+
+    /// <summary>The result of checking the manifests; the content is checked after, once.</summary>
+    internal sealed record Manifests(
+        List<C2paStatus> Status, List<C2paIngredientDelta> Deltas, Dictionary<C2paManifest, IReadOnlyList<C2paStatus>> Checked,
+        bool NewIngredientStructureFailure);
+
+    internal static Manifests Validate(C2paManifestStore store, List<C2paSignatureVerification> signatures) =>
+        new ContentValidator(store, signatures).Run();
+
+    private Manifests Run()
+    {
+        List<C2paStatus> status = [.. _store.Status];
+        if (_store.ActiveManifest is not C2paManifest active)
+        {
+            return new Manifests(status, [], _checked, false);
+        }
+
+        Collect(active, [active]);
+        status.AddRange(Check(active));
+        List<C2paIngredientDelta> deltas = [];
+        bool structure = false;
+        foreach (Ingredient ingredient in _ingredients)
+        {
+            (List<C2paStatus> computed, List<C2paStatus> recorded) = CheckIngredient(ingredient, status);
+            HashSet<(string, string?)> known = [.. recorded.Select(Key)];
+            HashSet<(string, string?)> found = [.. computed.Select(Key)];
+            List<C2paStatus> added = [.. computed.Where(s => !known.Contains(Key(s)))];
+            structure |= added.Any(IsStructureFailure);
+            added.AddRange(recorded.Where(s => !found.Contains(Key(s))));
+            if (added.Count > 0)
+            {
+                deltas.Add(new C2paIngredientDelta(UriOf(ingredient), added));
+            }
+        }
+
+        return new Manifests(status, deltas, _checked, structure);
+    }
+
+    private static (string, string?) Key(C2paStatus status) => (status.Code, status.Uri);
+
+    private static string UriOf(Ingredient ingredient) =>
+        "self#jumbf=/c2pa/" + ingredient.Parent.Label + "/c2pa.assertions/" + ingredient.Assertion.Label;
+
+    /// <summary>
+    /// Returns whether a failure means the manifest breaks the specification, as opposed to failures of the signature, the
+    /// credential or the content, which the states above well-formed are about (13.3).
+    /// </summary>
+    internal static bool IsStructureFailure(C2paStatus status) =>
+        status.Kind == C2paStatusKind.Failure && !C2paVerification.IsContentCode(status.Code)
+        && status.Code is not ("claimSignature.mismatch" or "claimSignature.outsideValidity" or "signingCredential.untrusted"
+            or "signingCredential.ocsp.revoked" or "signingCredential.expired")
+        || status.Code == "claim.hardBindings.missing";
+
+    // The manifest an ingredient names. Early version 3 ingredients name its claim box; the claim signature reference, which
+    // is what is checked then, still ties the ingredient to that manifest.
+    private static C2paManifest? Named(C2paManifestStore store, C2paManifest parent, C2paIngredientAssertion ingredient)
+    {
+        string url = ingredient.ActiveManifest!.Url;
+        if (store.Resolve(parent, url) is C2paManifest manifest)
+        {
+            return manifest;
+        }
+
+        const string prefix = "self#jumbf=/c2pa/";
+        return ingredient.ClaimSignature is not null && url.StartsWith(prefix, StringComparison.Ordinal)
+            ? store.FindManifest(url[prefix.Length..].Split('/')[0])
+            : null;
+    }
+
+    // Steps 4 to 7 of the recursion of 14.11.3.3: the redactions and ingredient manifests of the whole history.
+    private void Collect(C2paManifest manifest, HashSet<C2paManifest> path)
+    {
+        if (manifest.Claim is not C2paClaim claim)
+        {
+            return;
+        }
+
+        foreach (string redacted in claim.RedactedAssertions)
+        {
+            string url = ManifestValidator.Absolute(manifest, redacted);
+            if (!url.StartsWith("self#jumbf=/c2pa/" + manifest.Label + "/", StringComparison.Ordinal))
+            {
+                _redacted.Add(url);
+            }
+        }
+
+        string prefix = "self#jumbf=/c2pa/" + manifest.Label + "/c2pa.assertions/";
+        foreach (C2paHashedUri reference in claim.CreatedAssertions.Concat(claim.GatheredAssertions))
+        {
+            string url = ManifestValidator.Absolute(manifest, reference.Url);
+            if (!url.StartsWith(prefix, StringComparison.Ordinal)
+                || manifest.FindAssertion(url[prefix.Length..]) is not C2paIngredientAssertion assertion
+                || ManifestValidator.Hash(reference.Algorithm ?? claim.Algorithm) is not { } algorithm
+                || !ManifestValidator.Matches(algorithm, assertion.BoxData, reference.Hash)
+                || ManifestValidator.IsBlank(assertion)
+                || assertion.ActiveManifest is null
+                || (manifest.Kind == C2paManifestKind.Update && assertion.Relationship != "parentOf"))
+            {
+                continue;
+            }
+
+            if (_ingredients.Count == MaxIngredients)
+            {
+                throw new CorruptDataException("C2PA", 0, $"The history holds more than {MaxIngredients} ingredients.");
+            }
+
+            C2paManifest? target = Named(_store, manifest, assertion);
+            bool seen = target is not null && _ingredients.Exists(i => i.Target == target);
+            _ingredients.Add(new Ingredient(manifest, assertion, target));
+
+            // Each manifest's ingredients are collected once, and a manifest in its own history is not followed again.
+            if (target is not null && !seen && path.Add(target))
+            {
+                Collect(target, path);
+                path.Remove(target);
+            }
+        }
+    }
+
+    private List<C2paStatus> Check(C2paManifest manifest)
+    {
+        if (_checked.TryGetValue(manifest, out IReadOnlyList<C2paStatus>? done))
+        {
+            return [.. done];
+        }
+
+        List<C2paStatus> status = [.. manifest.Status];
+        if (_signatures.TryGetValue(manifest, out C2paSignatureVerification? signature))
+        {
+            status.AddRange(signature.Status);
+        }
+
+        new ManifestValidator(_store, manifest, _redacted, status).Validate();
+        _checked[manifest] = status;
+        return status;
+    }
+
+    // 14.11.3.3: the hash of the manifest or of its claim signature, then, by the signature, the whole claim.
+    private (List<C2paStatus> Computed, List<C2paStatus> Recorded) CheckIngredient(Ingredient ingredient, List<C2paStatus> active)
+    {
+        List<C2paStatus> computed = [];
+        C2paIngredientAssertion assertion = ingredient.Assertion;
+        C2paHashedUri reference = assertion.ActiveManifest!;
+        List<C2paStatus> recorded = Recorded(assertion.Value);
+        if (assertion.Version >= 3 && assertion.Value.TryGetProperty("activeManifest", out _)
+            && !assertion.Value.TryGetProperty("validationResults", out _))
+        {
+            (ingredient.Parent == _store.ActiveManifest ? active : computed).Add(new C2paStatus(
+                "assertion.ingredient.malformed", UriOf(ingredient), "The ingredient records no validation results."));
+        }
+
+        string prefix = "self#jumbf=/c2pa/" + ingredient.Target?.Label + "/";
+        bool redacted = ingredient.Target is not null && _redacted.Any(u => u.StartsWith(prefix, StringComparison.Ordinal));
+        string url = ManifestValidator.Absolute(ingredient.Parent, reference.Url);
+        if (assertion.ClaimSignature is C2paHashedUri signature)
+        {
+            string signatureUrl = ManifestValidator.Absolute(ingredient.Parent, signature.Url);
+            if (ingredient.Target is null || signatureUrl != prefix + "c2pa.signature" || ingredient.Target.SignatureData.IsEmpty)
+            {
+                computed.Add(new C2paStatus("ingredient.claimSignature.missing", signatureUrl, "The claim signature is not there."));
+                return (computed, recorded);
+            }
+
+            if (!Matches(ingredient.Parent, signature, ingredient.Target.SignatureBoxData, computed, signatureUrl))
+            {
+                computed.Add(new C2paStatus("ingredient.claimSignature.mismatch", signatureUrl, "The claim signature does not match its hash."));
+                return (computed, recorded);
+            }
+
+            computed.Add(new C2paStatus("ingredient.claimSignature.validated", signatureUrl, "The claim signature matches its hash."));
+        }
+        else if (redacted)
+        {
+            computed.Add(new C2paStatus("ingredient.claimSignature.missing", url, "A redacted manifest needs a claim signature reference."));
+            return (computed, recorded);
+        }
+        else
+        {
+            if (ingredient.Target is null)
+            {
+                computed.Add(new C2paStatus("ingredient.manifest.missing", url, "The ingredient's manifest is not in the store."));
+            }
+            else if (!Matches(ingredient.Parent, reference, ingredient.Target.Data, computed, url))
+            {
+                computed.Add(new C2paStatus("ingredient.manifest.mismatch", url, "The ingredient's manifest does not match its hash."));
+            }
+            else
+            {
+                computed.Add(new C2paStatus("ingredient.manifest.validated", url, "The ingredient's manifest matches its hash."));
+            }
+
+            return (computed, recorded);
+        }
+
+        computed.AddRange(Check(ingredient.Target!));
+        foreach (string hidden in _redacted.Where(u => u.StartsWith(prefix, StringComparison.Ordinal)))
+        {
+            string label = hidden[(hidden.LastIndexOf('/') + 1)..];
+            if (ingredient.Target!.FindAssertion(label) is C2paAssertion kept && !ManifestValidator.IsBlank(kept))
+            {
+                computed.Add(new C2paStatus("assertion.notRedacted", hidden, "A redacted assertion still has its content."));
+            }
+        }
+
+        return (computed, recorded);
+    }
+
+    private static bool Matches(
+        C2paManifest parent, C2paHashedUri reference, ReadOnlyMemory<byte> box, List<C2paStatus> status, string url)
+    {
+        if (ManifestValidator.Hash(reference.Algorithm ?? parent.Claim?.Algorithm) is not { } algorithm)
+        {
+            status.Add(new C2paStatus("algorithm.unsupported", url, "No hash algorithm that C2PA allows is named."));
+            return false;
+        }
+
+        return ManifestValidator.Matches(algorithm, box, reference.Hash);
+    }
+
+    // What the ingredient assertion says was found when the ingredient was added: validationResults, or the older list.
+    private static List<C2paStatus> Recorded(JsonElement value)
+    {
+        List<C2paStatus> recorded = [];
+
+        void Add(JsonElement list)
+        {
+            if (list.ValueKind != JsonValueKind.Array)
+            {
+                return;
+            }
+
+            foreach (JsonElement item in list.EnumerateArray())
+            {
+                if (AssertionDecoder.Text(item, "code") is string code)
+                {
+                    recorded.Add(new C2paStatus(code, AssertionDecoder.Text(item, "url"), AssertionDecoder.Text(item, "explanation") ?? code));
+                }
+            }
+        }
+
+        void AddMap(JsonElement map)
+        {
+            if (map.ValueKind != JsonValueKind.Object)
+            {
+                return;
+            }
+
+            foreach (JsonProperty list in map.EnumerateObject())
+            {
+                Add(list.Value);
+            }
+        }
+
+        if (value.TryGetProperty("validationResults", out JsonElement results) && results.ValueKind == JsonValueKind.Object)
+        {
+            if (results.TryGetProperty("activeManifest", out JsonElement manifest))
+            {
+                AddMap(manifest);
+            }
+
+            foreach (JsonElement delta in AssertionDecoder.Array(results, "ingredientDeltas"))
+            {
+                if (delta.ValueKind == JsonValueKind.Object && delta.TryGetProperty("validationDeltas", out JsonElement deltas))
+                {
+                    AddMap(deltas);
+                }
+            }
+        }
+
+        if (value.TryGetProperty("validationStatus", out JsonElement old))
+        {
+            Add(old);
+        }
+
+        return recorded;
+    }
+
+    /// <summary>
+    /// Returns the manifest whose hard binding the active one rests on: itself, or for an update manifest the first standard
+    /// manifest up the chain of parents.
+    /// </summary>
+    internal static (C2paManifest? Standard, bool Updated) BoundManifest(C2paManifestStore store)
+    {
+        C2paManifest? manifest = store.ActiveManifest;
+        HashSet<C2paManifest> visited = [];
+        bool updated = false;
+        while (manifest is { Kind: C2paManifestKind.Update } && visited.Add(manifest))
+        {
+            updated = true;
+            C2paIngredientAssertion? parent = manifest.Assertions.OfType<C2paIngredientAssertion>()
+                .FirstOrDefault(i => i.Relationship == "parentOf" && i.ActiveManifest is not null);
+            manifest = parent is null ? null : Named(store, manifest, parent);
+        }
+
+        return (manifest is { Kind: C2paManifestKind.Standard } ? manifest : null, updated);
+    }
+}

@@ -28,17 +28,24 @@ internal static class Cbor
         return Skip(data, ref position, 0) && position == data.Length;
     }
 
+    /// <summary>Gets the length of the well-formed data item that starts <paramref name="data"/>, whatever follows it.</summary>
+    internal static bool TryGetLength(ReadOnlySpan<byte> data, out int length)
+    {
+        length = 0;
+        return Skip(data, ref length, 0);
+    }
+
     /// <summary>
     /// Converts one well-formed data item to JSON: byte strings become Base64 text, tags become their content, map keys that are
     /// not text become their JSON text, and NaN and infinities become text.
     /// </summary>
-    internal static JsonElement ToJson(ReadOnlySpan<byte> data)
+    internal static JsonElement ToJson(ReadOnlySpan<byte> data, bool wrapBytes = false)
     {
         ArrayBufferWriter<byte> buffer = new(Math.Max(64, data.Length));
         using (Utf8JsonWriter writer = new(buffer, new JsonWriterOptions { SkipValidation = true, MaxDepth = MaxDepth + 8 }))
         {
             int position = 0;
-            Write(writer, data, ref position);
+            Write(writer, data, ref position, wrapBytes);
         }
 
         Utf8JsonReader reader = new(buffer.WrittenSpan, new JsonReaderOptions { MaxDepth = MaxDepth + 8 });
@@ -178,7 +185,7 @@ internal static class Cbor
     }
 
     // The input has passed IsWellFormed, so lengths and nesting need no further checks.
-    private static void Write(Utf8JsonWriter writer, ReadOnlySpan<byte> data, ref int position)
+    private static void Write(Utf8JsonWriter writer, ReadOnlySpan<byte> data, ref int position, bool wrapBytes)
     {
         ReadHead(data, ref position, out int major, out int info, out ulong argument);
         bool indefinite = info == 31;
@@ -199,7 +206,16 @@ internal static class Cbor
 
                 break;
             case 2:
-                writer.WriteBase64StringValue(ReadString(data, ref position, indefinite, argument));
+                if (wrapBytes)
+                {
+                    // The crJSON form of a byte string.
+                    writer.WriteStringValue("b64'" + Convert.ToBase64String(ReadString(data, ref position, indefinite, argument)) + "'");
+                }
+                else
+                {
+                    writer.WriteBase64StringValue(ReadString(data, ref position, indefinite, argument));
+                }
+
                 break;
             case 3:
                 writer.WriteStringValue(ReadString(data, ref position, indefinite, argument));
@@ -208,7 +224,7 @@ internal static class Cbor
                 writer.WriteStartArray();
                 for (ulong i = 0; indefinite ? data[position] != Break : i < argument; i++)
                 {
-                    Write(writer, data, ref position);
+                    Write(writer, data, ref position, wrapBytes);
                 }
 
                 position += indefinite ? 1 : 0;
@@ -219,14 +235,14 @@ internal static class Cbor
                 for (ulong i = 0; indefinite ? data[position] != Break : i < argument; i++)
                 {
                     WriteKey(writer, data, ref position);
-                    Write(writer, data, ref position);
+                    Write(writer, data, ref position, wrapBytes);
                 }
 
                 position += indefinite ? 1 : 0;
                 writer.WriteEndObject();
                 break;
             case 6:
-                Write(writer, data, ref position);
+                Write(writer, data, ref position, wrapBytes);
                 break;
             default:
                 WriteSimple(writer, info, argument);
