@@ -189,7 +189,8 @@ public class FastBlurTests
 
     private static readonly Dictionary<string, string> PinnedHashes = new()
     {
-        ["duck.blur-2"] = "98C0AD2C5C8B4F80",
+        // Blur below σ 8 runs opaque images in fixed point: within a level of the 1.x pixels (FixedBlurTests).
+        ["duck.blur-2"] = "4FFBA7E76B3B4133",
         ["duck.blur-25-linear"] = "64A910FA4FB6B1CF",
         // Blur above σ 100 runs three boxes, which take the byte path from 2.5.7: within a level of the 1.x pixels (BytePathTests).
         ["egret.blur-150"] = "6386814A0C6C9BBE",

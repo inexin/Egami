@@ -35,14 +35,18 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
     // The σ of a Gaussian that may run recursively on an opaque image, or 0.
     private readonly float _recursive;
 
+    // Whether an opaque image may run this symmetric kernel in fixed point.
+    private readonly bool _fixedPoint;
+
     /// <summary>The rows between restarts of a box's vertical running sums; bands start only there.</summary>
     internal const int BoxRestart = 64;
 
     private ConvolutionOperation(
         float[]? row, float[]? column, float[]? full, int rx, int ry, bool box, EdgeMode edge, bool preserveAlpha, float offset, float sharpen, bool linear, Colors.LinearCurve? curve = null,
-        float recursive = 0)
+        float recursive = 0, bool fixedPoint = false)
     {
         _recursive = recursive;
+        _fixedPoint = fixedPoint;
         _curve = curve;
         _row = row;
         _column = column;
@@ -74,7 +78,7 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
         : (_rx, _ry);
 
     public IRasterOperation WithCurve(Colors.LinearCurve curve) =>
-        new ConvolutionOperation(_row, _column, _full, _rx, _ry, _box, _edge, _preserveAlpha, _offset, _sharpen, _linear, curve, _recursive);
+        new ConvolutionOperation(_row, _column, _full, _rx, _ry, _box, _edge, _preserveAlpha, _offset, _sharpen, _linear, curve, _recursive, _fixedPoint);
 
     /// <summary>
     /// Inside a scope the step runs on a band cut to the kernel's reach, which only the kernel reads exactly: the recursive filter,
@@ -85,16 +89,18 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
         : new ConvolutionOperation(_row, _column, _full, _rx, _ry, _box, _edge, _preserveAlpha, _offset, _sharpen, _linear, _curve);
 
     /// <summary>
-    /// A Gaussian blur: radius ceil(3σ), weights normalized to sum to 1. From <see cref="ByteBlur.RecursiveFrom"/> up, an opaque
-    /// image blurred on its encoded values runs a recursive filter instead, within a level of the kernel, unless
-    /// <paramref name="kernelOnly"/>.
+    /// A Gaussian blur: radius ceil(3σ), weights normalized to sum to 1. An opaque image blurred on its encoded values runs a
+    /// faster path within a level of the float kernel, unless <paramref name="kernelOnly"/>: the kernel in fixed point below
+    /// σ = <see cref="ByteBlur.RecursiveFrom"/>, a recursive filter from there up.
     /// </summary>
     internal static ConvolutionOperation Gaussian(float sigma, bool linear, float sharpen = 0, bool kernelOnly = false)
     {
         float[] weights = GaussianWeights(sigma);
         int r = weights.Length / 2;
-        float recursive = !kernelOnly && !linear && sharpen == 0 && sigma >= ByteBlur.RecursiveFrom ? sigma : 0;
-        return new ConvolutionOperation(weights, weights, null, r, r, box: false, EdgeMode.Clamp, preserveAlpha: false, offset: 0, sharpen, linear, recursive: recursive);
+        bool faster = !kernelOnly && !linear && sharpen == 0;
+        bool large = sigma >= ByteBlur.RecursiveFrom;
+        return new ConvolutionOperation(weights, weights, null, r, r, box: false, EdgeMode.Clamp, preserveAlpha: false, offset: 0, sharpen, linear,
+            recursive: faster && large ? sigma : 0, fixedPoint: faster && !large);
     }
 
     /// <summary>The mean over a (2r + 1) square, as running sums: for small radii, where whole rows read faster than strips.</summary>
@@ -176,6 +182,11 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
         if (_recursive > 0 && ByteBlur.TryRunRecursive(
                 input.Source, input.Destination, _recursive, (IPixelMemorySource?)input.Memory ?? input.Context.Memory,
                 input.Context.MaxParallelism, input.CancellationToken))
+        {
+            return;
+        }
+
+        if (_fixedPoint && ByteBlur.TryRunFixed(input.Source, input.Destination, _row!, input.Context.MaxParallelism, input.CancellationToken))
         {
             return;
         }
