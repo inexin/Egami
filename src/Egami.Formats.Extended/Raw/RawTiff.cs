@@ -163,6 +163,18 @@ internal sealed class RawSource : IDisposable
     {
         _input = input;
         _max = Math.Min(input.Limits.MaxTotalBytes, Array.MaxLength);
+
+        // A file that is already in memory is read where it lies; nothing writes into the source's bytes.
+        ArraySegment<byte> whole = input.WholeBuffer;
+        if (whole.Array is byte[] bytes && whole.Offset == 0 && whole.Count <= _max)
+        {
+            Data = bytes;
+            Length = whole.Count;
+            _ended = true;
+            input.Skip(whole.Count - input.Position);
+            return;
+        }
+
         Data = System.Buffers.ArrayPool<byte>.Shared.Rent(64 * 1024);
         _pooled = true;
     }
@@ -198,6 +210,13 @@ internal sealed class RawSource : IDisposable
             if (Length == Data.Length)
             {
                 long size = Math.Min(Math.Min(Math.Max((long)Data.Length * 2, 64 * 1024), Math.Max(end, Length + (256 * 1024))), _max);
+                if (_input.Length is long file)
+                {
+                    // The file's own length bounds a claim, so the buffer jumps to what is asked for, and takes the whole
+                    // file when that is more than half of it, instead of growing through copies of itself.
+                    long wanted = Math.Min(Math.Max(end, Length + (256 * 1024)), Math.Min(file, _max));
+                    size = Math.Max(size, wanted > file / 2 ? Math.Min(file, _max) : wanted);
+                }
                 _input.CheckMemory(size);
                 byte[] larger = System.Buffers.ArrayPool<byte>.Shared.Rent((int)size);
                 Data.AsSpan(0, Length).CopyTo(larger);

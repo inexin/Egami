@@ -530,6 +530,37 @@ public class RawMakerTests
         }
     }
 
+    [Fact]
+    public void AMosaicIsTheSameFromAnyKindOfSource()
+    {
+        // Memory that is read where it lies, a slice of a larger array, and a file, whose length is known.
+        const int Width = 640, Height = 480;
+        ushort[] samples = [.. Enumerable.Range(0, Width * Height).Select(i => (ushort)(unchecked((uint)i * 2654435761u) >> 18))];
+        byte[] file = Raf(Width, Height, 14, false, Pack14(samples));
+        byte[] padded = [0, 0, 0, .. file];
+        string path = Path.GetTempFileName();
+        try
+        {
+            File.WriteAllBytes(path, file);
+            using Raster<Gray16> fromArray = Raster.Load<Gray16>(file, Context, Mosaic);
+            using Raster<Gray16> fromSlice = Raster.Load<Gray16>(padded.AsMemory(3), Context, Mosaic);
+            using Raster<Gray16> fromFile = Raster.Load<Gray16>(path, Context, Mosaic);
+            using Raster<Rgb16> converted = Raster.Load<Rgb16>(file, Context, Mosaic);
+            for (int y = 0; y < Height; y++)
+            {
+                ReadOnlySpan<ushort> expected = samples.AsSpan(y * Width, Width);
+                Assert.Equal(expected, System.Runtime.InteropServices.MemoryMarshal.Cast<Gray16, ushort>(fromArray.Row(y)));
+                Assert.Equal(expected, System.Runtime.InteropServices.MemoryMarshal.Cast<Gray16, ushort>(fromSlice.Row(y)));
+                Assert.Equal(expected, System.Runtime.InteropServices.MemoryMarshal.Cast<Gray16, ushort>(fromFile.Row(y)));
+                Assert.Equal(expected[^1], converted.Row(y)[Width - 1].G);
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     /// <summary>14-bit samples, first in the highest bits, in 32-bit words stored little-endian.</summary>
     private static byte[] Pack14(ushort[] samples)
     {
