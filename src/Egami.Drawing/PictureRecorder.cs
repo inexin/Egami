@@ -94,6 +94,9 @@ public sealed class PictureRecorder : Canvas
     /// <inheritdoc/>
     protected override void OnDrawOval(RectF oval, Stroke? stroke, Paint paint) => _calls.Add(new DrawOvalCall(oval, stroke, paint));
 
+    // A recording keeps the profile as data; playing it back asks the target.
+    internal override bool DrawsWidthProfiles => true;
+
     /// <inheritdoc/>
     protected override void OnDrawPath(Path path, Stroke? stroke, Paint paint) => _calls.Add(new DrawPathCall(path, stroke, paint));
 

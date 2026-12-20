@@ -120,8 +120,9 @@ round pen, the strokes cover the ink again, and an editor can move, restyle or t
 - Ink is split from paper at `Threshold`, as in black and white, and `Noise` drops specks first.
 - Lines that cross run straight through each other, as two strokes; where a line ends on another, as in a T, it ends on the
   other's centre line. A closed loop, such as the letter O, is one closed stroke.
-- Each stroke has one width: the ink it covers over its length, allowing for its round ends. `StrokeWidth` sets one width for
-  all of them instead, for a single pen.
+- Each stroke's width is the ink it covers over its length, allowing for its round ends. Where the ink across a stroke
+  grows or narrows, as with a brush, `TracedShape.Widths` follows it with a [width profile](drawing.md#variable-width).
+  `StrokeWidth` sets one width for all strokes instead, for a single pen.
 - A dot too small to have a direction becomes a filled disc of its area.
 - On strokes drawn from known paths, the traced centre lines lie within about 0.05 to 0.1 pixels of the drawn ones on
   average and the widths within 5 %. Filled areas wider than a pen stroke come back as very wide strokes: trace those in

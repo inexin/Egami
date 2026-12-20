@@ -8,11 +8,14 @@ changes that break code come only in a new major version.
 - Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
   else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
   `--frame` and `--play` for animations. It is not an MCP tool. Egami.Cli.Host has the terminal code, for the other tools.
+- Egami.Formats.Extended: loading a camera raw uses less memory (a mosaic load of a 60 megapixel file peaks at about
+  1 to 1.8 times the mosaic instead of 3.3 to 4.4 times).
 - Egami.Formats.Extended: reads Sony ARW6, the Compressed and Compressed (HQ) raw of the ILCE-7RM6 and ILCE-7M5. The
   12-bit Compressed mode is refused.
 - Egami.Formats.Extended: a develop and a DNG conversion apply the lens corrections a camera records in the raw file:
-  Panasonic's distortion, and Fujifilm's distortion and vignetting on checked bodies. `RawReaderOptions.LensCorrections` turns
-  them off. They take the place of a matching lens profile, so those files develop differently than before.
+  Panasonic's distortion, Fujifilm's distortion and vignetting, and Sony's and Nikon Z's distortion, the last three on checked
+  bodies. `RawReaderOptions.LensCorrections` turns them off. They take the place of a matching lens profile, so those files
+  develop differently than before.
 - Egami.Formats.Extended: reads and writes Sixel (`.six`, `.sixel`), DEC's terminal graphics: `SixelFormat`,
   `SixelReaderOptions`, `SixelWriterOptions`, `SixelDetails` and `WithSixel()`, part of `WithExtendedFormats()`. Several
   sixel strings are frames, `IndexedImage` keeps register numbers, and the writer quantizes to at most 256 colors.
@@ -24,8 +27,16 @@ changes that break code come only in a new major version.
 
 - `Stroke.Widths` takes a `WidthProfile`: widths at positions along each contour, as multiples of `Stroke.Width`, for tapered
   ends, swelling brush lines and pen pressure. The stroke is what a round pen leaves when it grows and shrinks along the path;
-  corners take the join and ends the cap at the width there. The raster canvas and `Stroke.ToPath` draw it.
-- New types `WidthProfile`, `WidthStop` and `WidthInterpolation`. Strokes without a profile draw as before.
+  corners take the join and ends the cap at the width there.
+- Profiles by fraction of the length (`Create`), by distance from either end (`AtDistances`), by the path's points
+  (`PerPoint`, for recorded pen pressure) and tapered ends (`Taper`); `WidthStop` can give each side its own width. Dashes
+  take the widths of the stretch they come from.
+- The raster canvas, `Stroke.ToPath` and recorded pictures keep the profile; PDF, SVG, EMF and ink canvases get the outline
+  as curves to fill. `.egdr` files are now version 1.2: older readers draw the outline.
+- Centre-line tracing gives a stroke whose ink changes width a profile (`TracedShape.Widths`), unless
+  `TraceOptions.StrokeWidth` sets one width.
+- New types `WidthProfile`, `WidthStop`, `WidthInterpolation` and `WidthProfileKind`. Strokes without a profile draw as
+  before.
 
 ## Egami and Egami.Svg 1.8.0 (unreleased)
 

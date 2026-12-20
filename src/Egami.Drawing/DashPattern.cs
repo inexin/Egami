@@ -96,9 +96,43 @@ public sealed record class DashPattern
     /// <summary>Returns the path cut into its dashes, each an open contour; the path itself when the pattern is solid or would make too many.</summary>
     internal Path Apply(Path path)
     {
+        if (!TryPlan(path, out double[] lengths, out double phase, out PathMeasure? measure))
+        {
+            return path;
+        }
+
+        PathBuilder builder = new();
+        foreach (ContourMeasure contour in measure!.Contours)
+        {
+            foreach ((double from, double to) in Stretches(contour.ExactLength, lengths, phase))
+            {
+                if (to > from)
+                {
+                    contour.AddSegment(builder, from, to, startWithMove: true);
+                }
+                else
+                {
+                    // A zero-length dash is a dot, which round and square caps draw.
+                    System.Numerics.Vector2 dot = contour.GetPosition((float)from);
+                    builder.MoveTo(dot).LineTo(dot);
+                }
+            }
+        }
+
+        return builder.ToPathUnchecked(path.FillRule);
+    }
+
+    /// <summary>
+    /// The pattern's lengths, evened out, and the phase within one repeat; <see langword="false"/> when the path is drawn solid,
+    /// because the pattern is or would make too many dashes.
+    /// </summary>
+    internal bool TryPlan(Path path, out double[] lengths, out double phase, out PathMeasure? measure)
+    {
+        measure = null;
         // An odd count repeats to make an even one; lengths add up in double so a long pattern keeps its precision.
         int count = _intervals.Length % 2 == 0 ? _intervals.Length : 2 * _intervals.Length;
-        double[] lengths = new double[count];
+        lengths = new double[count];
+        phase = 0;
         double period = 0;
         for (int i = 0; i < count; i++)
         {
@@ -108,11 +142,11 @@ public sealed record class DashPattern
 
         if (!(period > 0) || path.IsEmpty)
         {
-            return path;
+            return false;
         }
 
-        PathMeasure measure = new(path);
         double total = 0;
+        measure = new PathMeasure(path);
         foreach (ContourMeasure contour in measure.Contours)
         {
             total += Math.Ceiling(contour.ExactLength / period) * (count / 2);
@@ -120,52 +154,45 @@ public sealed record class DashPattern
 
         if (total > MaxDashes)
         {
-            return path;
+            return false;
         }
 
-        double phase = Phase % period;
+        phase = Phase % period;
         if (phase < 0)
         {
             phase += period;
         }
 
-        PathBuilder builder = new();
-        foreach (ContourMeasure contour in measure.Contours)
+        return true;
+    }
+
+    /// <summary>The drawn stretches of a contour, as distances from its start; one of no length is a dot.</summary>
+    internal static IEnumerable<(double From, double To)> Stretches(double length, double[] lengths, double phase)
+    {
+        // Find where the phase falls in the pattern.
+        int index = 0, count = lengths.Length;
+        double left = phase;
+        while (left > 0 && left >= lengths[index])
         {
-            // Find where the phase falls in the pattern.
-            int index = 0;
-            double left = phase;
-            while (left > 0 && left >= lengths[index])
-            {
-                left -= lengths[index];
-                index = (index + 1) % count;
-            }
-
-            double distance = -left;
-            double length = contour.ExactLength;
-            while (distance <= length)
-            {
-                double end = distance + lengths[index];
-                if (index % 2 == 0 && end >= 0)
-                {
-                    double from = Math.Max(0, distance), to = Math.Min(length, end);
-                    if (to > from)
-                    {
-                        contour.AddSegment(builder, from, to, startWithMove: true);
-                    }
-                    else if (lengths[index] == 0)
-                    {
-                        // A zero-length dash is a dot, which round and square caps draw.
-                        System.Numerics.Vector2 dot = contour.GetPosition((float)from);
-                        builder.MoveTo(dot).LineTo(dot);
-                    }
-                }
-
-                distance = end;
-                index = (index + 1) % count;
-            }
+            left -= lengths[index];
+            index = (index + 1) % count;
         }
 
-        return builder.ToPathUnchecked(path.FillRule);
+        double distance = -left;
+        while (distance <= length)
+        {
+            double end = distance + lengths[index];
+            if (index % 2 == 0 && end >= 0)
+            {
+                double from = Math.Max(0, distance), to = Math.Min(length, end);
+                if (to > from || lengths[index] == 0)
+                {
+                    yield return (from, Math.Max(from, to));
+                }
+            }
+
+            distance = end;
+            index = (index + 1) % count;
+        }
     }
 }

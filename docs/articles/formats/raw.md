@@ -127,9 +127,11 @@ The develop runs in parallel bands, and its output is the same for any `EgamiCon
 ## Lens profiles
 
 A file that carries its own lens corrections (a DNG's warp and vignetting opcodes) is corrected with those. So is a file that
-records what its camera corrects in its own JPEGs: Panasonic's distortion (on every body, when the camera has it on) and
-Fujifilm's distortion and vignetting (on the bodies whose tables were checked against the camera's JPEG). Egami turns that data
-into the same DNG opcodes, so a converted DNG carries them, and `RawDetails.LensProfile` names the source, for example
+records what its camera corrects in its own JPEGs: Panasonic's distortion (on every body, when the camera has it on),
+Fujifilm's distortion and vignetting, and Sony's and Nikon Z's distortion. Fujifilm, Sony and Nikon are corrected only on the
+bodies whose tables were checked against the camera's JPEG: Sony's ILCE-7RM4A, ILCE-7M3, ILCE-7CR, ILCE-7RM6, ILCE-6700 and
+ZV-E10, in a 3:2 frame, and Nikon's Z 6, Z 6II, Z 7, Z 8 and Z f, in their full 3:2 image area. Sony's and Nikon's are applied
+when the camera had the correction on. Egami turns that data into the same DNG opcodes, so a converted DNG carries them, and `RawDetails.LensProfile` names the source, for example
 "Fujifilm in-camera: distortion, vignetting". Lateral chromatic aberration is not part of it; `AutoChromaticAberration` still
 applies on request. Data that is not plausible is not applied, with a `Raw.LensCorrectionSkipped` warning.
 
@@ -148,9 +150,20 @@ largest shift of the four corners, in pixels of a 1440 pixel wide image.
 | Fujifilm GFX100S | 10.6 | 0.2 |
 | Fujifilm X-T2, X100V, X-H2 (no distortion to correct) | 0.1 to 0.2 | 0.1 to 0.2 |
 | Panasonic GX85, G9, LX100, TZ100, FZ1000, GH5S, G85, S5, GM1, GX9 | 1.2 to 32.2 | 0.0 |
+| Sony ILCE-7RM4A | 15.5 | 0.8 |
+| Sony ILCE-6700 (little detail in the corners) | 29 | 3.6 |
+| Nikon Z 6 | 22.6 | 0.1 |
+| Nikon Z 6II | 22.2 | 0.0 |
+| Nikon Z 7 | 22.5 | 0.4 |
+| Nikon Z 8 | 5.5 | 0.1 |
+| Nikon Z f (little detail in two corners) | 15 | 0.0 |
 
 Where Adobe DNG Converter writes its own correction for these Fujifilm files, its DNG is as far from the JPEG (0.8 to
-2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off.
+2.9 pixels); for the X-T5, X-S10 and GFX100S it writes none, and its DNG is 9.5 to 25.5 pixels off. For the Nikon Z 6, Z 6II and Z 7
+files its correction and Egami's are within 0.07 % of the half diagonal of each other. It writes no distortion for the Sony,
+Z 8 and Z f files, so those have only the camera's JPEG to compare with. Egami develops some Z 6 and Z 7 files a few pixels
+past the camera's image area; their figures are for that area. The Sony ILCE-7M3, 7CR, 7RM6, 7M5 and
+ZV-E10 samples were shot with the camera's correction off or in 16:9, so their correction was not measured.
 
 For other files,
 `RawReaderOptions.LensProfiles` names folders of lens profiles that Egami reads at run time: Lensfun database files (`.xml`)
@@ -194,8 +207,10 @@ EXIF (with GPS) and XMP come through as for TIFF.
 - Non-square pixels (DefaultScale other than 1) are developed square. The third calibration illuminant of DNG 1.6, profile gain
   table maps, semantic masks and extra camera profiles are not read; opcode TrimBounds and WarpRectilinear2 are skipped with a
   warning.
-- Of the lens corrections cameras record in their own tags, those of Nikon Z and Sony, and of Olympus and OM System Micro Four
-  Thirds bodies, are not read; a lens profile, or `AutoChromaticAberration`, corrects those files instead.
+- Of the lens corrections cameras record in their own tags, Sony's vignetting and lateral chromatic aberration, Nikon's
+  vignetting and lateral chromatic aberration, and those of Olympus and OM System Micro Four Thirds bodies are not read; a lens
+  profile, or `AutoChromaticAberration`, corrects those instead. A lens profile is not applied on top of an in-camera
+  distortion correction.
 - Without a NoiseProfile (maker formats), luminance noise reduction measures the noise from the flattest parts of the image.
   Over the corpus the measure is a median 1.2 times Adobe's calibrated profiles, but for a few files (strongly textured scenes,
   the Canon EOS 350D, the Panasonic GH6) it reads up to several times higher, so the same setting reduces more. Luminance

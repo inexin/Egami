@@ -59,6 +59,12 @@ public sealed class TracedShape
     /// <summary>Gets the pen width of a stroked shape, in pixels; 0 for a filled one.</summary>
     public float StrokeWidth { get; }
 
+    /// <summary>
+    /// Gets how the width of a stroked shape changes along it, as multiples of <see cref="StrokeWidth"/>, or
+    /// <see langword="null"/> for one width.
+    /// </summary>
+    public WidthProfile? Widths { get; init; }
+
     /// <inheritdoc/>
     public override string ToString() => $"TracedShape {{ {Kind}, {Color}, {Path} }}";
 }
