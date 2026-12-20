@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 
 using Egami.Formats.Extended.Layers;
+using Egami.Formats.Extended.Layers.Filters;
 using Egami.Formats.Layers;
 using Egami.Metadata;
 using Egami.Operations;
@@ -122,6 +123,7 @@ internal sealed class XcfReader : IFormatReader
         WarningList warnings = new();
         Warn(document, warnings);
         List<Raster> masks = [];
+        long held = 0;
         try
         {
             List<LayerNode> nodes = Nodes(document.Layers);
@@ -158,9 +160,32 @@ internal sealed class XcfReader : IFormatReader
                     mask = new StackMask(pixels, new Rect(layer.X, layer.Y, layer.Width, layer.Height), 0);
                 }
 
+                List<LayerFilter> filters = [];
+                foreach (LayeredFilter filter in layer.Filters)
+                {
+                    if (!filter.IsVisible || Filter(document, filter) is not LayerFilter made)
+                    {
+                        continue;
+                    }
+
+                    if (Region(document, source, filter, input, options, warnings) is FilterRegion region)
+                    {
+                        masks.Add(region.Pixels);
+                        held += (long)region.Pixels.Width * region.Pixels.Height * region.Pixels.Layout.BytesPerPixel;
+                        if (held > input.Context.Limits.MaxTotalBytes)
+                        {
+                            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Context.Limits.MaxTotalBytes, held);
+                        }
+
+                        made = made with { Region = region };
+                    }
+
+                    filters.Add(made);
+                }
+
                 result.Add(layer.IsGroup
-                    ? new LayerNode(settings, Nodes(layer.Children), null, false, 0, 0, mask)
-                    : new LayerNode(settings, null, () => Pixels(document, source, layer, input, options, warnings), true, layer.X, layer.Y, mask));
+                    ? new LayerNode(settings, Nodes(layer.Children), null, false, 0, 0, mask) { Filters = filters }
+                    : new LayerNode(settings, null, () => Pixels(document, source, layer, input, options, warnings), true, layer.X, layer.Y, mask) { Filters = filters });
             }
 
             return result;
@@ -186,6 +211,10 @@ internal sealed class XcfReader : IFormatReader
             {
                 layer.Pixels?.Dispose();
                 layer.Mask?.Pixels.Dispose();
+                foreach (LayeredFilter filter in layer.Filters)
+                {
+                    filter.Region?.Pixels.Dispose();
+                }
             }
 
             throw;
@@ -198,6 +227,7 @@ internal sealed class XcfReader : IFormatReader
             OutputDepth = Depth(document),
             IsGray = document.BaseType == XcfBaseType.Gray,
             IsLinear = document.Precision.IsLinear,
+            Apply = filter => Filter(document, filter),
         };
 
         // Bottom to top, a group after its contents.
@@ -246,7 +276,16 @@ internal sealed class XcfReader : IFormatReader
                     IsPassThrough = settings.IsPassThrough,
                 };
                 int index = layers.Count;
-                layers.Add(new LayeredLayer(info, index, pixels, layer.X, layer.Y, mask) { Compositing = settings.Compositing, Filters = layer.Filters });
+                List<LayeredFilter> kept = [.. layer.Filters];
+                layers.Add(new LayeredLayer(info, index, pixels, layer.X, layer.Y, mask) { Compositing = settings.Compositing, Filters = kept });
+                for (int f = 0; f < kept.Count; f++)
+                {
+                    if (kept[f].IsVisible && Filter(document, kept[f]) is not null && Region(document, source, kept[f], input, options, warnings) is FilterRegion region)
+                    {
+                        kept[f] = kept[f] with { Region = region };
+                        Count((long)region.Pixels.Width * region.Pixels.Height * region.Pixels.Layout.BytesPerPixel);
+                    }
+                }
                 foreach (int child in inside)
                 {
                     layers[child].ParentIndex = index;
@@ -266,6 +305,90 @@ internal sealed class XcfReader : IFormatReader
                 throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, total);
             }
         }
+    }
+
+    private static LayerFilter? Filter(XcfDocument document, LayeredFilter filter) =>
+        filter.IsBlended ? null : GimpFilters.Create(filter, document.Precision.IsLinear, Depth(document) == 32);
+
+    /// <summary>Returns where a filter applies, or <see langword="null"/> when that is everywhere.</summary>
+    private static FilterRegion? Region(XcfDocument document, XcfSource source, LayeredFilter filter, EgamiInput input, ReaderOptions options, WarningList warnings)
+    {
+        if (filter.RegionAt == 0)
+        {
+            return null;
+        }
+
+        Raster? values = null;
+        try
+        {
+            // A channel over the image: its size, its name, its properties, then its pixels.
+            ReadOnlySpan<byte> size = source.Bytes(filter.RegionAt, 12);
+            int width = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(size), int.MaxValue);
+            int height = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(size[4..]), int.MaxValue);
+            if (width != document.Width || height != document.Height)
+            {
+                throw new CorruptDataException("XCF", filter.RegionAt, $"the selection of the filter '{filter.Name}' does not have the image's size.");
+            }
+
+            XcfLayer channel = new() { Name = filter.Name, Offset = filter.RegionAt, Width = width, Height = height };
+            values = XcfPixels.Read(document, source, channel, Hierarchy(document, source, filter.RegionAt), mask: true, input);
+            if (IsUnselected(values))
+            {
+                values.Dispose();
+                return null;
+            }
+
+            return new FilterRegion(values, new Rect(0, 0, width, height), 0);
+        }
+        catch (Exception e) when (Skippable(e, options))
+        {
+            values?.Dispose();
+            warnings.Add("Xcf.MaskSkipped", $"The selection of the filter '{filter.Name}' cannot be read, so the filter applies everywhere. {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Returns whether a selection selects all or nothing: GIMP keeps an empty one for a filter added with nothing selected,
+    /// which then applies everywhere.
+    /// </summary>
+    private static bool IsUnselected(Raster coverage)
+    {
+        bool none = true, all = true;
+        GrayF32[] row = new GrayF32[coverage.Width];
+        for (int y = 0; y < coverage.Height && (none || all); y++)
+        {
+            coverage.ReadRow(y, 0, row);
+            foreach (GrayF32 value in row)
+            {
+                none &= value.L <= 0;
+                all &= value.L >= 0.99999f;
+            }
+        }
+
+        return none || all;
+    }
+
+    /// <summary>Returns where the pixels of the channel at <paramref name="at"/> are.</summary>
+    private static long Hierarchy(XcfDocument document, XcfSource source, long at)
+    {
+        ReadOnlySpan<byte> size = source.Bytes(at, 12);
+        at += 12 + (long)BinaryPrimitives.ReadUInt32BigEndian(size[8..]);
+        while (true)
+        {
+            ReadOnlySpan<byte> property = source.Bytes(at, 8);
+            uint type = BinaryPrimitives.ReadUInt32BigEndian(property);
+            uint length = BinaryPrimitives.ReadUInt32BigEndian(property[4..]);
+            at += 8 + (long)length;
+            if (type == 0)
+            {
+                break;
+            }
+        }
+
+        int pointerSize = document.Version >= 11 ? 8 : 4;
+        ReadOnlySpan<byte> pointer = source.Bytes(at, pointerSize);
+        return pointerSize == 8 ? BinaryPrimitives.ReadInt64BigEndian(pointer) : BinaryPrimitives.ReadUInt32BigEndian(pointer);
     }
 
     private static int Depth(XcfDocument document) => document.BaseType == XcfBaseType.Indexed ? 8 : document.Precision.Depth;
@@ -377,23 +500,7 @@ internal sealed class XcfReader : IFormatReader
                 throw new CorruptDataException("XCF", at, $"the mask of '{layer.Name}' does not have the layer's size.");
             }
 
-            at += 12 + (long)BinaryPrimitives.ReadUInt32BigEndian(size[8..]);
-            while (true)
-            {
-                ReadOnlySpan<byte> property = source.Bytes(at, 8);
-                uint type = BinaryPrimitives.ReadUInt32BigEndian(property);
-                uint length = BinaryPrimitives.ReadUInt32BigEndian(property[4..]);
-                at += 8 + (long)length;
-                if (type == 0)
-                {
-                    break;
-                }
-            }
-
-            int pointerSize = document.Version >= 11 ? 8 : 4;
-            ReadOnlySpan<byte> pointer = source.Bytes(at, pointerSize);
-            long hierarchy = pointerSize == 8 ? BinaryPrimitives.ReadInt64BigEndian(pointer) : BinaryPrimitives.ReadUInt32BigEndian(pointer);
-            return XcfPixels.Read(document, source, layer, hierarchy, mask: true, input);
+            return XcfPixels.Read(document, source, layer, Hierarchy(document, source, layer.Mask), mask: true, input);
         }
         catch (Exception e) when (Skippable(e, options))
         {
@@ -424,7 +531,7 @@ internal sealed class XcfReader : IFormatReader
 
         if (filters.Count > 0)
         {
-            warnings.Add("Xcf.FiltersNotApplied", $"Filters are kept on their layers but not applied: {string.Join(", ", filters)}.");
+            warnings.Add("Xcf.FiltersNotApplied", $"Filters Egami does not apply were left out: {string.Join(", ", filters)}.");
         }
 
         void Look(List<XcfLayer> layers)
@@ -443,7 +550,7 @@ internal sealed class XcfReader : IFormatReader
 
                 foreach (LayeredFilter filter in layer.Filters)
                 {
-                    if (filter.IsVisible)
+                    if (filter.IsVisible && Filter(document, filter) is null)
                     {
                         filters.Add($"{filter.Operation} on '{layer.Name}'");
                     }

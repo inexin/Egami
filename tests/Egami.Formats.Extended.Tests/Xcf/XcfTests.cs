@@ -434,7 +434,7 @@ public class XcfTests
         link.Properties.Add((48, [.. XcfFile.Be(0u), .. XcfFile.Text("a.svg"), .. XcfFile.Be(1u), .. XcfFile.Be(1u)]));
         XcfEntry filtered = Solid(new Rgba8(9, 9, 9, 255), 28);
         filtered.Name = "photo";
-        filtered.Effects.Add(new XcfEffect("Blur", "gegl:gaussian-blur", true,
+        filtered.Effects.Add(new XcfEffect("Blocks", "gegl:pixelize", true,
             ("std-dev-x", 3, XcfFile.Be(1.5f)), ("abyss", 1, XcfFile.Be(2u)), ("clip", 2, XcfFile.Be(1u)), ("label", 4, XcfFile.Text("soft")), ("color", 8, [7, 7])));
         filtered.Effects.Add(new XcfEffect("Off", "gegl:invert-gamma", false));
         file.Layers.AddRange([floating, vector, link, filtered]);
@@ -449,7 +449,7 @@ public class XcfTests
             Assert.Equal(
                 ["Xcf.ChannelsIgnored", "Xcf.FiltersNotApplied", "Xcf.FloatingSelectionSkipped", "Xcf.LayerNotDrawn"],
                 warnings.Select(w => w.Id).Order());
-            Assert.Contains("gegl:gaussian-blur on 'photo'", warnings.Single(w => w.Id == "Xcf.FiltersNotApplied").Message);
+            Assert.Contains("gegl:pixelize on 'photo'", warnings.Single(w => w.Id == "Xcf.FiltersNotApplied").Message);
             Assert.DoesNotContain("invert", warnings.Single(w => w.Id == "Xcf.FiltersNotApplied").Message);
         }
 
@@ -458,14 +458,15 @@ public class XcfTests
         Assert.Equal(LayeredLayerKind.Vector, document.Layers.Single(l => l.Info.Name == "shape").Info.Kind);
         Assert.Null(document.Layers.Single(l => l.Info.Name == "linked").Pixels);
         IReadOnlyList<LayeredFilter> filters = document.Layers.Single(l => l.Info.Name == "photo").Filters;
-        Assert.Equal(["gegl:gaussian-blur", "gegl:invert-gamma"], filters.Select(f => f.Operation));
-        Assert.Equal(("Blur", "1.0", true, 0.5f), (filters[0].Name, filters[0].OperationVersion, filters[0].IsVisible, filters[0].Opacity));
-        Assert.False(filters[1].IsVisible);
-        Assert.Equal(1.5f, filters[0].Settings["std-dev-x"]);
-        Assert.Equal(2, filters[0].Settings["abyss"]);
-        Assert.Equal(true, filters[0].Settings["clip"]);
-        Assert.Equal("soft", filters[0].Settings["label"]);
-        Assert.Equal(new byte[] { 7, 7 }, filters[0].Settings["color"]);
+        // In the order GIMP applies them, the reverse of the file's.
+        Assert.Equal(["gegl:invert-gamma", "gegl:pixelize"], filters.Select(f => f.Operation));
+        Assert.Equal(("Blocks", "1.0", true, 0.5f), (filters[1].Name, filters[1].OperationVersion, filters[1].IsVisible, filters[1].Opacity));
+        Assert.False(filters[0].IsVisible);
+        Assert.Equal(1.5f, filters[1].Settings["std-dev-x"]);
+        Assert.Equal(2, filters[1].Settings["abyss"]);
+        Assert.Equal(true, filters[1].Settings["clip"]);
+        Assert.Equal("soft", filters[1].Settings["label"]);
+        Assert.Equal(new byte[] { 7, 7 }, filters[1].Settings["color"]);
     }
 
     [Fact]

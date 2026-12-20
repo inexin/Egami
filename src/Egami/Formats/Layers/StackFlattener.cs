@@ -83,7 +83,24 @@ internal sealed class StackFlattener : LayerFlattener
             return;
         }
 
+        frame.Drawing = Union(frame.Drawing, area);
         frame.Pending = new LayerPending(buffer, clip, area, layer, hidden: false);
+    }
+
+    /// <summary>
+    /// Draws what is waiting, then gives the open group's canvas, premultiplied, for a filter to change in place, and the part
+    /// of it layers have drawn on. Returns <see langword="false"/> in a hidden group.
+    /// </summary>
+    public bool TryBackdrop(out float[] canvas, out Rect drawn)
+    {
+        GroupFrame frame = (GroupFrame)_frames[^1];
+        if (!frame.Hidden)
+        {
+            Flush(frame);
+        }
+
+        (canvas, drawn) = (frame.Canvas, frame.Drawing);
+        return !frame.Hidden;
     }
 
     /// <summary>Opens a group; the layers added until <see cref="EndGroup"/> are inside it.</summary>
@@ -149,6 +166,7 @@ internal sealed class StackFlattener : LayerFlattener
             return;
         }
 
+        parent.Drawing = Union(parent.Drawing, frame.Drawing);
         StackLayer group = frame.Layer;
         if (frame.PassThrough)
         {
@@ -207,6 +225,22 @@ internal sealed class StackFlattener : LayerFlattener
     }
 
     private Rect Canvas => new(0, 0, _width, _height);
+
+    private static Rect Union(Rect a, Rect b)
+    {
+        if (a.Width <= 0 || a.Height <= 0)
+        {
+            return b;
+        }
+
+        if (b.Width <= 0 || b.Height <= 0)
+        {
+            return a;
+        }
+
+        int x = Math.Min(a.X, b.X), y = Math.Min(a.Y, b.Y);
+        return new Rect(x, y, Math.Max(a.Right, b.Right) - x, Math.Max(a.Bottom, b.Bottom) - y);
+    }
 
     /// <summary>Returns whether a mode changes the backdrop where the source is transparent, so it works on the whole canvas.</summary>
     private static bool Unbounded(in StackLayer layer) => layer.Compositing?.Unbounded ?? layer.BlendMode is BlendMode.Clear or BlendMode.Source
@@ -299,6 +333,9 @@ internal sealed class StackFlattener : LayerFlattener
 
         /// <summary>Gets or sets whether a layer has drawn on the canvas, so the next one has something under it.</summary>
         public bool Drawn { get; set; }
+
+        /// <summary>Gets or sets the part of the canvas layers have drawn on.</summary>
+        public Rect Drawing { get; set; }
     }
 
     private sealed class LayerPending(float[]? buffer, float[]? clip, Rect area, StackLayer layer, bool hidden)

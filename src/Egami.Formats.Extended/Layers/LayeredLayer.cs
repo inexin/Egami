@@ -124,8 +124,13 @@ public sealed class LayeredLayer
     /// <summary>Gets the layer's mask, or <see langword="null"/>.</summary>
     public LayeredMask? Mask { get; }
 
-    /// <summary>Gets the filters the file's app applies to the layer, first to last; flattening does not apply them.</summary>
+    /// <summary>
+    /// Gets the filters the file's app applies to the layer, in the order it applies them. A filter layer's own filter is first.
+    /// </summary>
     public IReadOnlyList<LayeredFilter> Filters { get; internal init; } = [];
+
+    /// <summary>Gets whether the mask is applied before the filters rather than after them.</summary>
+    internal bool MaskBeforeFilters { get; init; }
 
     /// <summary>Gets the app's own separable blend mode, when Egami draws one for the layer.</summary>
     internal Func<float, float, float>? Formula { get; init; }

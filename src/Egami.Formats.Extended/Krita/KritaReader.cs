@@ -3,6 +3,7 @@ using System.Runtime.InteropServices;
 using System.Xml;
 
 using Egami.Formats.Extended.Layers;
+using Egami.Formats.Extended.Layers.Filters;
 using Egami.Formats.Extended.Shared;
 using Egami.Formats.Layers;
 using Egami.Formats.Png;
@@ -99,7 +100,19 @@ internal sealed class KritaReader : IFormatReader
 
         Reading reading = new(package, document, input.Context, options, warnings);
         List<LayerNode> nodes = reading.Nodes(document.Layers);
-        Raster flat = LayerStack.Flatten(document.Width, document.Height, space.OutputDepth, nodes, input.Context, warnings, space.IsGray);
+        Raster flat;
+        try
+        {
+            flat = LayerStack.Flatten(document.Width, document.Height, space.OutputDepth, nodes, input.Context, warnings, space.IsGray);
+        }
+        finally
+        {
+            foreach (Raster held in reading.Held)
+            {
+                held.Dispose();
+            }
+        }
+
         flat.Metadata.ReplaceWith(MetadataOf(package, document));
         flat.Metadata.WarningList.AddRange(warnings);
         return flat;
@@ -132,6 +145,10 @@ internal sealed class KritaReader : IFormatReader
             {
                 layer.Pixels?.Dispose();
                 layer.Mask?.Pixels.Dispose();
+                foreach (LayeredFilter filter in layer.Filters)
+                {
+                    filter.Region?.Pixels.Dispose();
+                }
             }
 
             throw;
@@ -156,6 +173,7 @@ internal sealed class KritaReader : IFormatReader
             OutputDepth = document.ColorSpace.OutputDepth,
             IsGray = document.ColorSpace.IsGray,
             ClipsToBackdrop = true,
+            Apply = filter => Reading.Filter(document, filter),
         };
     }
 
@@ -206,6 +224,9 @@ internal sealed class KritaReader : IFormatReader
         private long _bytes;
         private Dictionary<string, string>? _byFile;
 
+        /// <summary>Gets the masks and selections the stack of <see cref="Nodes"/> draws with, the caller's to dispose.</summary>
+        public List<Raster> Held { get; } = [];
+
         /// <summary>Returns a group's layers as a stack, bottom to top, each layer decoded when the flattening reaches it.</summary>
         public List<LayerNode> Nodes(List<KritaNode> elements)
         {
@@ -214,24 +235,42 @@ internal sealed class KritaReader : IFormatReader
             {
                 KritaNode element = elements[i];
                 LayeredLayerKind kind = KindOf(element);
-                Note(element, kind);
-                if (kind is not (LayeredLayerKind.Layer or LayeredLayerKind.Group) || !IsPixels(element))
+                List<LayeredFilter> own = Filters(element);
+                Held.AddRange(own.Where(f => f.Region is not null).Select(f => f.Region!.Pixels));
+                Note(element, kind, own);
+                if (kind is not (LayeredLayerKind.Layer or LayeredLayerKind.Group or LayeredLayerKind.Filter) || (kind != LayeredLayerKind.Filter && !IsPixels(element)))
                 {
                     continue;
                 }
 
                 (var mode, var formula) = KritaModes.Of(element.CompositeOp);
                 StackLayer settings = new(element.Name, element.Opacity, mode, element.IsVisible, element.InheritsAlpha, element.IsPassThrough, element.CompositeOp, Formula: formula, ClipsToBackdrop: element.InheritsAlpha);
-                if (kind == LayeredLayerKind.Group)
+                List<LayerFilter> filters = [];
+                foreach (LayeredFilter filter in kind == LayeredLayerKind.Filter ? own.Take(1) : own)
                 {
-                    StackMask? mask = element.IsVisible && Mask(element) is (Raster pixels, false) ? new StackMask(pixels, new Rect(0, 0, document.Width, document.Height), 1) : null;
-                    result.Add(new LayerNode(settings, Nodes(element.Children), null, false, 0, 0, mask));
+                    if (element.IsVisible && filter.IsVisible && Filter(document, filter) is LayerFilter made)
+                    {
+                        made = made with { Region = filter.Region };
+                        filters.Add(kind == LayeredLayerKind.Filter ? made with { Opacity = element.Opacity } : made);
+                    }
                 }
-                else
+
+                StackMask? mask = null;
+                if (element.IsVisible && (kind != LayeredLayerKind.Layer || filters.Count > 0) && Mask(element) is (Raster pixels, false))
                 {
-                    // Decoded over the whole canvas, its mask already in its alpha.
-                    result.Add(new LayerNode(settings, null, () => Flat(element), true, 0, 0));
+                    mask = new StackMask(pixels, new Rect(0, 0, document.Width, document.Height), 1);
+                    Held.Add(pixels);
                 }
+
+                bool maskFirst = MaskFirst(element);
+                result.Add(kind switch
+                {
+                    LayeredLayerKind.Filter => new LayerNode(settings, null, null, false, 0, 0, mask) { Filters = filters, Adjusts = true },
+                    LayeredLayerKind.Group => new LayerNode(settings, Nodes(element.Children), null, false, 0, 0, mask) { Filters = filters, MaskFirst = maskFirst },
+
+                    // Decoded over the whole canvas; a mask of a layer without filters goes straight into its alpha.
+                    _ => new LayerNode(settings, null, () => Flat(element, masked: filters.Count == 0), true, 0, 0, mask) { Filters = filters, MaskFirst = maskFirst },
+                });
             }
 
             return result;
@@ -245,7 +284,8 @@ internal sealed class KritaReader : IFormatReader
             {
                 KritaNode element = elements[i];
                 LayeredLayerKind kind = KindOf(element);
-                Note(element, kind);
+                List<LayeredFilter> own = Filters(element);
+                Note(element, kind, own);
                 List<int> inside = kind == LayeredLayerKind.Group ? Layers(element.Children, layers) : [];
                 (var mode, var formula) = KritaModes.Of(element.CompositeOp);
                 LayeredLayerInfo info = new(element.Name, element.Opacity, mode, element.CompositeOp, element.IsVisible, kind)
@@ -275,7 +315,7 @@ internal sealed class KritaReader : IFormatReader
                     throw;
                 }
 
-                LayeredLayer layer = new(info, layers.Count, pixels, x, y, mask) { Formula = formula, Filters = Filters(element) };
+                LayeredLayer layer = new(info, layers.Count, pixels, x, y, mask) { Formula = formula, Filters = own, MaskBeforeFilters = MaskFirst(element) };
                 layers.Add(layer);
                 foreach (int child in inside)
                 {
@@ -301,11 +341,14 @@ internal sealed class KritaReader : IFormatReader
         private static bool IsPixels(KritaNode element) => element.Type is "paintlayer" or "grouplayer";
 
         /// <summary>Adds the warnings for what an element has that is not drawn.</summary>
-        private void Note(KritaNode element, LayeredLayerKind kind)
+        private void Note(KritaNode element, LayeredLayerKind kind, List<LayeredFilter> filters)
         {
             if (kind == LayeredLayerKind.Filter)
             {
-                warnings.Add("Krita.FiltersNotApplied", $"The filter layer \"{element.Name}\" ({element.FilterName}) was not applied.");
+                if (element.IsVisible && (!Replaces(element.CompositeOp) || Filter(document, filters[0]) is null))
+                {
+                    warnings.Add("Krita.FiltersNotApplied", $"The filter layer \"{element.Name}\" ({element.FilterName}) was not applied.");
+                }
             }
             else if (!IsPixels(element))
             {
@@ -316,6 +359,11 @@ internal sealed class KritaReader : IFormatReader
             {
                 if (mask.Type == "filtermask")
                 {
+                    if (filters.Any(f => f.Operation == mask.FilterName && f.Name == mask.Name && Filter(document, f) is not null))
+                    {
+                        continue;
+                    }
+
                     warnings.Add("Krita.FiltersNotApplied", $"The filter mask \"{mask.Name}\" ({mask.FilterName}) of \"{element.Name}\" was not applied.");
                 }
                 else if (mask.Type is "transformmask" or "colorizemask")
@@ -332,21 +380,78 @@ internal sealed class KritaReader : IFormatReader
             List<LayeredFilter> filters = [];
             if (element.Type == "adjustmentlayer")
             {
-                filters.Add(Filter(element));
+                filters.Add(Settings(element) with { IsBlended = !Replaces(element.CompositeOp) });
             }
 
             for (int i = element.Masks.Count - 1; i >= 0; i--)
             {
                 if (element.Masks[i].Type == "filtermask")
                 {
-                    filters.Add(Filter(element.Masks[i]));
+                    filters.Add(Settings(element.Masks[i]));
                 }
             }
 
             return filters;
         }
 
-        private LayeredFilter Filter(KritaNode node)
+        /// <summary>Returns how to apply a filter, or <see langword="null"/> for one Egami does not apply.</summary>
+        /// <summary>Returns whether a filter layer's mode puts the filtered picture in place of what is under it.</summary>
+        private static bool Replaces(string compositeOp) => compositeOp is "copy" or "normal";
+
+        public static LayerFilter? Filter(KritaDocument document, LayeredFilter filter) =>
+            filter.IsBlended ? null : KritaFilters.Create(filter, document.ColorSpace.IsGray, document.ColorSpace.OutputDepth == 32);
+
+        /// <summary>Returns whether a transparency mask is under the lowest filter mask, so the filters see what it leaves.</summary>
+        private static bool MaskFirst(KritaNode element)
+        {
+            for (int i = element.Masks.Count - 1; i >= 0; i--)
+            {
+                if (element.Masks[i] is { IsVisible: true, Type: "transparencymask" or "filtermask" } mask)
+                {
+                    return mask.Type == "transparencymask";
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>Returns where a filter layer or mask applies, or <see langword="null"/> when that is everywhere.</summary>
+        private FilterRegion? Region(KritaNode node)
+        {
+            if (Path(node.FileName + ".pixelselection") is null)
+            {
+                return null;
+            }
+
+            Count((long)document.Width * document.Height);
+            Raster<Gray8> coverage = Raster.Create<Gray8>(document.Width, document.Height, context);
+            try
+            {
+                for (int y = 0; y < coverage.Height; y++)
+                {
+                    MemoryMarshal.AsBytes(coverage.Row(y)).Fill(255);
+                }
+
+                Multiply(coverage, node);
+                for (int y = 0; y < coverage.Height; y++)
+                {
+                    if (MemoryMarshal.AsBytes(coverage.Row(y)).ContainsAnyExcept((byte)255))
+                    {
+                        return new FilterRegion(coverage, new Rect(0, 0, document.Width, document.Height), 1);
+                    }
+                }
+
+                coverage.Dispose();
+                return null;
+            }
+            catch
+            {
+                coverage.Dispose();
+                throw;
+            }
+        }
+
+        private LayeredFilter Settings(KritaNode node)
         {
             Dictionary<string, object> settings = new(StringComparer.Ordinal);
             try
@@ -378,11 +483,11 @@ internal sealed class KritaReader : IFormatReader
                 warnings.Add("Krita.FilterSettingsSkipped", $"The settings of \"{node.Name}\" cannot be read. {e.Message}");
             }
 
-            return new LayeredFilter(node.FilterName, node.Name) { OperationVersion = node.FilterVersion, IsVisible = node.IsVisible, Settings = settings };
+            return new LayeredFilter(node.FilterName, node.Name) { OperationVersion = node.FilterVersion, IsVisible = node.IsVisible, Settings = settings, Region = Region(node) };
         }
 
         /// <summary>Returns a paint layer's pixels over the canvas with its mask applied, or <see langword="null"/>.</summary>
-        private Raster? Flat(KritaNode element)
+        private Raster? Flat(KritaNode element, bool masked)
         {
             (Raster? pixels, _, _) = Pixels(element, canvasOnly: true);
             if (pixels is null)
@@ -392,7 +497,7 @@ internal sealed class KritaReader : IFormatReader
 
             try
             {
-                if (Mask(element) is (Raster mask, bool disabled))
+                if (masked && Mask(element) is (Raster mask, bool disabled))
                 {
                     using (mask)
                     {

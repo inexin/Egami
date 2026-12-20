@@ -1,3 +1,4 @@
+using Egami.Formats.Extended.Layers.Filters;
 using Egami.Formats.Layers;
 using Egami.Formats.Psd;
 using Egami.Metadata;
@@ -92,12 +93,16 @@ public sealed class LayeredDocument : IDisposable
     /// <summary>Gets whether a clipped layer is clipped to all under it in its group (Krita's inherit alpha).</summary>
     internal bool ClipsToBackdrop { get; init; }
 
+    /// <summary>Gets how to apply one of the file's filters, giving <see langword="null"/> for one Egami does not apply.</summary>
+    internal Func<LayeredFilter, LayerFilter?>? Apply { get; init; }
+
     /// <summary>
     /// Composites the layers, with each layer's <see cref="LayeredLayer.Info"/> as it is now. A PSD flattens as
     /// <see cref="PsdDocument.Flatten"/> does. Other formats composite on their stored values by the W3C compositing model, onto
     /// a transparent canvas, and give <see cref="Pixels.Rgba8"/>, or <see cref="Pixels.Rgba16"/> when a layer has 16 bits a
     /// channel. XCF flattens with GIMP's layer modes, spaces and composite modes, and gives the image's own depth and color
-    /// model with alpha.
+    /// model with alpha. The filters in <see cref="LayeredLayer.Filters"/> that <see cref="LayeredFilter"/>
+    /// names are applied.
     /// </summary>
     /// <param name="options">The options, or <see langword="null"/> for the defaults.</param>
     /// <returns>The flattened image at the canvas's size, with the document's metadata and the flattening's warnings. The caller must dispose it.</returns>
@@ -139,6 +144,10 @@ public sealed class LayeredDocument : IDisposable
         {
             layer.Pixels?.Dispose();
             layer.Mask?.Pixels.Dispose();
+            foreach (LayeredFilter filter in layer.Filters)
+            {
+                filter.Region?.Pixels.Dispose();
+            }
         }
     }
 
@@ -187,7 +196,24 @@ public sealed class LayeredDocument : IDisposable
             StackLayer settings = new(info.Name, Math.Clamp(float.IsNaN(info.Opacity) ? 1 : info.Opacity, 0, 1), info.BlendMode, info.IsVisible, info.IsClipped, info.IsPassThrough, info.BlendModeName,
                 info.BlendMode == layer.Original.BlendMode && info.BlendModeName == layer.Original.BlendModeName ? layer.Compositing : null,
                 info.BlendModeName == layer.Original.BlendModeName ? layer.Formula : null, info.IsClipped && ClipsToBackdrop);
-            LayerNode node = new(settings, inside, layer.Pixels is null ? null : () => layer.Pixels, false, layer.X, layer.Y, mask);
+            // A filter layer changes what is under it; its opacity is how much of the change shows.
+            bool adjusts = info.Kind == LayeredLayerKind.Filter;
+            List<LayerFilter> filters = [];
+            foreach (LayeredFilter filter in adjusts ? layer.Filters.Take(1) : layer.Filters)
+            {
+                if (filter.IsVisible && Apply?.Invoke(filter) is LayerFilter made)
+                {
+                    made = made with { Region = filter.Region };
+                    filters.Add(adjusts ? made with { Opacity = settings.Opacity } : made);
+                }
+            }
+
+            LayerNode node = new(settings, inside, layer.Pixels is null ? null : () => layer.Pixels, false, layer.X, layer.Y, mask)
+            {
+                Filters = filters,
+                MaskFirst = layer.MaskBeforeFilters,
+                Adjusts = adjusts,
+            };
             if (layer.ParentIndex < 0)
             {
                 root.Add(node);

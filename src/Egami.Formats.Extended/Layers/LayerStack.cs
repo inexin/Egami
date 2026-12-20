@@ -1,3 +1,6 @@
+using System.Runtime.InteropServices;
+
+using Egami.Formats.Extended.Layers.Filters;
 using Egami.Formats.Layers;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -12,7 +15,17 @@ namespace Egami.Formats.Extended.Layers;
 /// <param name="X">The left edge on the canvas.</param>
 /// <param name="Y">The top edge on the canvas.</param>
 /// <param name="Mask">The mask, or <see langword="null"/>.</param>
-internal sealed record LayerNode(StackLayer Layer, List<LayerNode>? Children, Func<Raster?>? Pixels, bool Owned, int X, int Y, StackMask? Mask = null);
+internal sealed record LayerNode(StackLayer Layer, List<LayerNode>? Children, Func<Raster?>? Pixels, bool Owned, int X, int Y, StackMask? Mask = null)
+{
+    /// <summary>Gets the filters applied to the layer's or group's own pixels, or <see langword="null"/>.</summary>
+    public IReadOnlyList<LayerFilter>? Filters { get; init; }
+
+    /// <summary>Gets whether the mask is applied before the filters rather than after them.</summary>
+    public bool MaskFirst { get; init; }
+
+    /// <summary>Gets whether the node is a filter layer: its filters change what is under it, where its mask shows.</summary>
+    public bool Adjusts { get; init; }
+}
 
 /// <summary>Flattens a tree of layers with <see cref="StackFlattener"/>, one layer at a time.</summary>
 internal static class LayerStack
@@ -24,7 +37,7 @@ internal static class LayerStack
         StackFlattener flattener = new(width, height, context, warnings, linear, depth == 32);
         try
         {
-            Add(flattener, nodes);
+            Add(flattener, nodes, new Rect(0, 0, width, height), context);
             return flattener.Finish(depth, gray);
         }
         finally
@@ -33,32 +46,198 @@ internal static class LayerStack
         }
     }
 
-    private static void Add(StackFlattener flattener, List<LayerNode> nodes)
+    private static void Add(StackFlattener flattener, List<LayerNode> nodes, Rect canvas, EgamiContext context)
     {
         for (int i = 0; i < nodes.Count; i++)
         {
             LayerNode node = nodes[i];
+            if (node.Adjusts)
+            {
+                if (node.Layer.IsVisible && node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] backdrop, out _))
+                {
+                    Filter(backdrop, canvas, canvas, node.Filters, node.Mask, context);
+                }
+
+                continue;
+            }
+
             if (node.Children is List<LayerNode> children)
             {
                 // A pass-through group that something is clipped to is isolated: the clip needs its contents as one layer.
-                StackLayer group = i + 1 < nodes.Count && nodes[i + 1].Layer.IsClipped ? node.Layer with { IsPassThrough = false } : node.Layer;
+                // So is one with filters, which change that one layer.
+                bool isolate = node.Filters is { Count: > 0 } || (i + 1 < nodes.Count && nodes[i + 1].Layer.IsClipped);
+                StackLayer group = isolate ? node.Layer with { IsPassThrough = false } : node.Layer;
                 flattener.BeginGroup(group, node.Mask);
-                Add(flattener, children);
+                Add(flattener, children, canvas, context);
+                if (node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] inside, out Rect drawn) && drawn.Width > 0)
+                {
+                    Filter(inside, canvas, drawn, node.Filters, null, context);
+                }
+
                 flattener.EndGroup();
                 continue;
             }
 
             Raster? pixels = node.Layer.IsVisible ? node.Pixels?.Invoke() : null;
+            Raster? filtered = null;
             try
             {
-                flattener.Add(node.Layer, pixels, node.X, node.Y, node.Mask);
+                (int x, int y, StackMask? mask) = (node.X, node.Y, node.Mask);
+                if (pixels is not null && node.Filters is { Count: > 0 } && Filtered(pixels, x, y, node, canvas, context) is (Raster made, Rect bounds))
+                {
+                    filtered = made;
+                    (x, y) = (bounds.X, bounds.Y);
+                    mask = node.MaskFirst ? null : mask;
+                }
+
+                flattener.Add(node.Layer, filtered ?? pixels, x, y, mask);
             }
             finally
             {
+                filtered?.Dispose();
                 if (node.Owned)
                 {
                     pixels?.Dispose();
                 }
+            }
+        }
+    }
+
+    /// <summary>
+    /// Returns a layer's pixels with its filters applied, and where they are on the canvas; <see langword="null"/> for a layer
+    /// too far off the canvas to show.
+    /// </summary>
+    private static (Raster, Rect)? Filtered(Raster pixels, int left, int top, LayerNode node, Rect canvas, EgamiContext context)
+    {
+        IReadOnlyList<LayerFilter> filters = node.Filters!;
+        long reach = filters.Sum(f => (long)f.Reach);
+        if (left >= canvas.Width + reach || top >= canvas.Height + reach || (long)left + pixels.Width <= -reach || (long)top + pixels.Height <= -reach)
+        {
+            return null;
+        }
+
+        Rect bounds = new(left, top, pixels.Width, pixels.Height);
+        FilterPixels buffer = Buffer(bounds, context);
+        for (int y = 0; y < bounds.Height; y++)
+        {
+            Span<float> row = buffer.Data.AsSpan(4 * y * bounds.Width, 4 * bounds.Width);
+            pixels.ReadRow(y, 0, MemoryMarshal.Cast<float, RgbaF32>(row));
+            for (int i = 0; i < row.Length; i += 4)
+            {
+                float a = Math.Clamp(row[i + 3], 0, 1);
+                row[i] *= a;
+                row[i + 1] *= a;
+                row[i + 2] *= a;
+                row[i + 3] = a;
+            }
+        }
+
+        if (node.MaskFirst && node.Mask is StackMask mask)
+        {
+            Cover(buffer, bounds, new FilterRegion(mask.Pixels, mask.Bounds, mask.Outside));
+        }
+
+        (buffer, bounds) = Run(buffer, bounds, canvas, filters, context);
+
+        Raster<RgbaF32> made = Raster.Create<RgbaF32>(bounds.Width, bounds.Height, context);
+        for (int y = 0; y < bounds.Height; y++)
+        {
+            Span<float> row = MemoryMarshal.Cast<RgbaF32, float>(made.Row(y));
+            buffer.Data.AsSpan(4 * y * bounds.Width, row.Length).CopyTo(row);
+            for (int i = 0; i < row.Length; i += 4)
+            {
+                float a = row[i + 3];
+                if (a > 0)
+                {
+                    row[i] /= a;
+                    row[i + 1] /= a;
+                    row[i + 2] /= a;
+                }
+            }
+        }
+
+        return (made, bounds);
+    }
+
+    /// <summary>Applies filters to the <paramref name="part"/> of a premultiplied canvas, where the <paramref name="mask"/> shows.</summary>
+    private static void Filter(float[] target, Rect canvas, Rect part, IReadOnlyList<LayerFilter> filters, StackMask? mask, EgamiContext context)
+    {
+        FilterPixels buffer = Buffer(part, context);
+        for (int y = 0; y < part.Height; y++)
+        {
+            target.AsSpan(4 * (((part.Y + y) * canvas.Width) + part.X), 4 * part.Width).CopyTo(buffer.Data.AsSpan(4 * y * part.Width));
+        }
+
+        (buffer, Rect bounds) = Run(buffer, part, canvas, filters, context);
+        FilterRegion? region = mask is null ? null : new FilterRegion(mask.Pixels, mask.Bounds, mask.Outside);
+        int x0 = Math.Max(bounds.X, 0), x1 = Math.Min(bounds.Right, canvas.Width);
+        float[] weights = new float[Math.Max(x1 - x0, 0)];
+        for (int y = Math.Max(bounds.Y, 0); y < Math.Min(bounds.Bottom, canvas.Height) && weights.Length > 0; y++)
+        {
+            weights.AsSpan().Fill(1);
+            region?.Multiply(weights, x0, y);
+            int from = 4 * (((y - bounds.Y) * bounds.Width) + x0 - bounds.X), to = 4 * ((y * canvas.Width) + x0);
+            for (int i = 0; i < 4 * weights.Length; i++)
+            {
+                target[to + i] += (buffer.Data[from + i] - target[to + i]) * weights[i / 4];
+            }
+        }
+    }
+
+    /// <summary>Runs each filter on the pixels in turn, giving it the room it asks for.</summary>
+    private static (FilterPixels, Rect) Run(FilterPixels buffer, Rect bounds, Rect canvas, IReadOnlyList<LayerFilter> filters, EgamiContext context)
+    {
+        foreach (LayerFilter filter in filters)
+        {
+            // As far as the filter reaches, but not further past the canvas than can show on it.
+            int reach = filter.Reach;
+            int x0 = Math.Min(bounds.X, Math.Max(bounds.X - reach, -reach)), y0 = Math.Min(bounds.Y, Math.Max(bounds.Y - reach, -reach));
+            int x1 = Math.Max(bounds.Right, Math.Min(bounds.Right + reach, canvas.Width + reach)), y1 = Math.Max(bounds.Bottom, Math.Min(bounds.Bottom + reach, canvas.Height + reach));
+            if (filter.WholeCanvas)
+            {
+                (x0, y0, x1, y1) = (Math.Min(x0, 0), Math.Min(y0, 0), Math.Max(x1, canvas.Width), Math.Max(y1, canvas.Height));
+            }
+
+            Rect wider = new(x0, y0, x1 - x0, y1 - y0);
+            if (wider != bounds)
+            {
+                FilterPixels more = Buffer(wider, context);
+                for (int y = 0; y < bounds.Height; y++)
+                {
+                    buffer.Data.AsSpan(4 * y * bounds.Width, 4 * bounds.Width).CopyTo(more.Data.AsSpan(4 * (((y + bounds.Y - y0) * wider.Width) + bounds.X - x0)));
+                }
+
+                (buffer, bounds) = (more, wider);
+            }
+
+            filter.Apply(buffer, bounds.X, bounds.Y);
+        }
+
+        return (buffer, bounds);
+    }
+
+    private static FilterPixels Buffer(Rect bounds, EgamiContext context)
+    {
+        context.Limits.CheckFrameSize(bounds.Width, bounds.Height);
+        long bytes = (long)bounds.Width * bounds.Height * 16;
+        if (bytes > context.Limits.MaxTotalBytes || bytes / 4 > Array.MaxLength)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, bytes);
+        }
+
+        return new FilterPixels(new float[bytes / 4], bounds.Width, bounds.Height);
+    }
+
+    private static void Cover(FilterPixels pixels, Rect bounds, FilterRegion region)
+    {
+        float[] weights = new float[bounds.Width];
+        for (int y = 0; y < bounds.Height; y++)
+        {
+            weights.AsSpan().Fill(1);
+            region.Multiply(weights, bounds.X, bounds.Y + y);
+            for (int i = 0; i < 4 * bounds.Width; i++)
+            {
+                pixels.Data[(4 * y * bounds.Width) + i] *= weights[i / 4];
             }
         }
     }
