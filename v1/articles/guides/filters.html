@@ -166,11 +166,13 @@ using Raster embossed = photo.Derive(ops =&gt; ops.Convolve(emboss, EdgeMode.Cla
 </tbody>
 </table>
 <h2 id="large-blurs">Large blurs</h2>
-<p><code>Blur(sigma)</code> computes the exact Gaussian, so its cost grows with sigma. <code>BlurMethod.Fast</code> runs three box passes per axis whose
-widths and fractional end weights give exactly the Gaussian's variance (Gwosdek et al., 2011): its cost does not grow with sigma,
-it costs several times less than the exact blur at sigma 20, and stays within 50 dB PSNR of it from sigma 3 up. On 8-bit straight
-pixel types it runs the passes on a copy scaled down by 2, 4 or 8 from sigma 8, 16 and 32 (24, 48 and 72 in linear light),
-which stays within a level of the passes at full size. The glow effects and Egami.Drawing's mask blurs use it too.</p>
+<p><code>Blur(sigma)</code> computes the exact Gaussian. Its cost grows with sigma, except on an opaque 8-bit image blurred on its encoded
+values from sigma 8 up: that is scaled down by 2, 4 or 8, blurred there by Deriche's recursive filter (1993) and scaled back
+up, whose cost does not grow with sigma, within a level of the kernel.
+<code>BlurMethod.Fast</code> runs three box passes per axis whose widths and fractional end weights give exactly the Gaussian's variance
+(Gwosdek et al., 2011): its cost does not grow with sigma, and it stays within 50 dB PSNR of the exact blur from sigma 3 up. On
+8-bit straight pixel types it runs the passes on a copy scaled down by 2, 4 or 8 from sigma 8, 16 and 32 (24, 48 and 72 in
+linear light), which stays within a level of the passes at full size. The glow effects and Egami.Drawing's mask blurs use it too.</p>
 <pre><code class="lang-csharp">// A large, soft background blur: Fast costs the same at any sigma and is within 50 dB of the exact Gaussian from sigma 3.
 using Raster soft = photo.Derive(ops =&gt; ops.Blur(40, ColorSpace.Linear, BlurMethod.Fast), Ct);
 </code></pre><h2 id="median-and-despeckle">Median and despeckle</h2>

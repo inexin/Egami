@@ -119,7 +119,9 @@ Enum BlurMethod  <a class="header-action link-secondary" title="View source" hre
   <dl class="parameters">
     <dt id="Egami_Operations_BlurMethod_Exact"><code>Exact = 0</code></dt>
   
-  <dd><p>The exact Gaussian kernel, radius ceil(3σ): what <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Blur_System_Single_Egami_Operations_ColorSpace_">Blur(float, ColorSpace)</a> does. Its cost grows with σ.</p>
+  <dd><p>The exact Gaussian kernel, radius ceil(3σ): what <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Blur_System_Single_Egami_Operations_ColorSpace_">Blur(float, ColorSpace)</a> does. Its cost grows with σ,
+except on opaque 8-bit images blurred on their encoded values from σ = 8 up: those are blurred at a reduced size by a
+recursive filter, whose cost does not, within a level of the kernel.</p>
 </dd>
     <dt id="Egami_Operations_BlurMethod_Fast"><code>Fast = 1</code></dt>
   
