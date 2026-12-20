@@ -99,26 +99,15 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
         int extX = reachX + (int)MathF.Ceiling(MathF.Abs(_dx)) + 1, extY = reachY + (int)MathF.Ceiling(MathF.Abs(_dy)) + 1;
         int planeWidth = width + (2 * extX), planeHeight = height + (2 * extY);
         IPixelMemorySource memory = (IPixelMemorySource?)input.Memory ?? input.Context.Memory;
-        // With AVX2 the fast blur's first sweep reads the moved alpha as it is made; at a reduced size the scaling down does, and
-        // the shadow scales up as it is composed. Either way the byte path writes no more than it has to.
-        bool bytes = ShadowBytes.Supports<TPixel>();
-        int fx = _fast ? ByteBlur.ReducedFactor(_sigmaX, linear: false) : 1, fy = _fast ? ByteBlur.ReducedFactor(_sigmaY, linear: false) : 1;
-        bool reduced = fx > 1 || fy > 1;
-        if (bytes && reduced)
-        {
-            ShadowBytes.AlphaBands<TPixel> moved = new(source, extX + left + _dx, extY + top + _dy);
-            using ByteBlur.ReducedAlpha small = ByteBlur.Reduce(null, moved, planeWidth, planeHeight, _sigmaX, _sigmaY, fx, fy, memory, input.Context.MaxParallelism, input.CancellationToken);
-            ShadowBytes.Compose(null, small, source, destination, _color, _shadowOnly, extX, extY, left, top, input.Context.MaxParallelism, input.CancellationToken);
-            return;
-        }
-
         PixelPlane<GrayF32> alpha = PixelPlane.Allocate<GrayF32>(planeWidth, planeHeight, memory);
         try
         {
             // Plane pixel (i, j) is canvas pixel (i − extX, j − extY), which reads the image at (i − extX − left − dx, …).
-            if (bytes && _fast && !reduced && ByteBlur.TryRun(alpha, new ShadowBytes.AlphaBands<TPixel>(source, extX + left + _dx, extY + top + _dy), bx!, by!, input.Context.MaxParallelism, input.CancellationToken))
+            // With AVX2 the fast blur's first sweep reads the moved alpha as it is made, a band at a time, and writes the plane once.
+            bool bytes = ShadowBytes.Supports<TPixel>();
+            if (bytes && _fast && ByteBlur.TryRun(alpha, new ShadowBytes.AlphaBands<TPixel>(source, extX + left + _dx, extY + top + _dy), bx!, by!, input.Context.MaxParallelism, input.CancellationToken))
             {
-                ShadowBytes.Compose(alpha, null, source, destination, _color, _shadowOnly, extX, extY, left, top, input.Context.MaxParallelism, input.CancellationToken);
+                ShadowBytes.Compose(alpha, source, destination, _color, _shadowOnly, extX, extY, left, top, input.Context.MaxParallelism, input.CancellationToken);
                 return;
             }
 
@@ -131,11 +120,7 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
                 Fill(input, alpha, source, extX + left + _dx, extY + top + _dy);
             }
 
-            if (reduced)
-            {
-                ByteBlur.RunReduced(alpha, _sigmaX, _sigmaY, fx, fy, memory, input.Context.MaxParallelism, input.CancellationToken);
-            }
-            else if (_fast)
+            if (_fast)
             {
                 ByteBlur.Run(alpha, bx!, by!, input.Context.MaxParallelism, input.CancellationToken);
             }
@@ -146,7 +131,7 @@ internal sealed class DropShadowOperation : IRasterOperation, INeedsNewPlane, IU
 
             if (bytes)
             {
-                ShadowBytes.Compose(alpha, null, source, destination, _color, _shadowOnly, extX, extY, left, top, input.Context.MaxParallelism, input.CancellationToken);
+                ShadowBytes.Compose(alpha, source, destination, _color, _shadowOnly, extX, extY, left, top, input.Context.MaxParallelism, input.CancellationToken);
             }
             else
             {

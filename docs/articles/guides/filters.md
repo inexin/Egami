@@ -26,7 +26,7 @@
 widths and fractional end weights give exactly the Gaussian's variance (Gwosdek et al., 2011): its cost does not grow with sigma,
 it costs several times less than the exact blur at sigma 20, and stays within 50 dB PSNR of it from sigma 3 up. On 8-bit straight
 pixel types it runs the passes on a copy scaled down by 2, 4 or 8 from sigma 8, 16 and 32 (24, 48 and 72 in linear light),
-which stays within a level of the passes at full size. `DropShadow` and Egami.Drawing's mask blurs use it too.
+which stays within a level of the passes at full size. The glow effects and Egami.Drawing's mask blurs use it too.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#fast-blur)]
 

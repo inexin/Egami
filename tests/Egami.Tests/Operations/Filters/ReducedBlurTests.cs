@@ -125,47 +125,6 @@ public class ReducedBlurTests
     }
 
     [Theory]
-    [InlineData(10f, 10f)]
-    [InlineData(32f, 16f)]
-    public void TheDropShadowIsWithinALevelOfTheFullSizeBoxes(float sigmaX, float sigmaY)
-    {
-        // The shadow's alpha plane: transparent past the shape, blurred as an alpha-only image of it padded well past the blur.
-        using Raster<Rgba8> source = Image("noise-alpha");
-        int padX = (int)(4 * sigmaX), padY = (int)(4 * sigmaY);
-        using Raster<Alpha8> alpha = Raster.Create<Alpha8>(source.Width + (2 * padX), source.Height + (2 * padY));
-        for (int y = 0; y < source.Height; y++)
-        {
-            for (int x = 0; x < source.Width; x++)
-            {
-                alpha.Row(y + padY)[x + padX] = new Alpha8(source.Row(y)[x].A);
-            }
-        }
-
-        using Raster<Alpha8> full = alpha.Derive(o => o.Add(Full(sigmaX, sigmaY, linear: false)), Ct);
-        using Raster<Rgba8> shadow = source.Derive(o => o.DropShadow(0, 0, sigmaX, new Rgba8(0, 0, 0, 255), new DropShadowOptions { SigmaY = sigmaY, ShadowOnly = true, Expand = false }), Ct);
-        for (int y = 0; y < source.Height; y++)
-        {
-            for (int x = 0; x < source.Width; x++)
-            {
-                int expected = full.Row(y + padY)[x + padX].A, actual = shadow.Row(y)[x].A;
-                Assert.True(Math.Abs(expected - actual) <= 1, $"({x}, {y}): {expected} and {actual}");
-            }
-        }
-    }
-
-    [Theory]
-    [InlineData("duck", 10f, true)]
-    [InlineData("noisy-alpha", 20f, false)]
-    [InlineData("shapes", 40f, false)]
-    public void TheDropShadowOfBytesIsWithinALevelOfTheFloatPath(string name, float sigma, bool shadowOnly)
-    {
-        // Four bytes a pixel scale the moved alpha down as it is made and up as it is composed; floats go through a plane.
-        using Raster<Rgba8> source = Image(name);
-        int gap = FloatGap(source, o => o.DropShadow(7.5f, -3.25f, sigma, new Rgba8(40, 90, 200, 210), new DropShadowOptions { ShadowOnly = shadowOnly }));
-        Assert.True(gap <= 1, $"{gap} levels");
-    }
-
-    [Theory]
     [InlineData(5f, false, 1)]
     [InlineData(8f, false, 2)]
     [InlineData(16f, false, 4)]
