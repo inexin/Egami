@@ -86,7 +86,7 @@ public class C2paSigningFormatTests
     private static List<(long At, long Size)> Pictures(byte[] file)
     {
         List<(long, long)> pictures = [];
-        for (int i = 2; i + 8 < file.Length && file[i] == 0xFF; )
+        for (int i = 2; i + 8 < file.Length && file[i] == 0xFF;)
         {
             int marker = file[i + 1];
             int length = BinaryPrimitives.ReadUInt16BigEndian(file.AsSpan(i + 2));

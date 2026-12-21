@@ -7,7 +7,7 @@ public abstract partial class Raster
 {
     /// <summary>
     /// Signs an image file in place with Content Credentials (C2PA 2.5): a new manifest that records what was done to it,
-    /// signed with your key, written into the file (JPEG and PNG) or to a <c>.c2pa</c> sidecar beside it (any format, see
+    /// signed with your key, written into the file (JPEG, PNG, TIFF, DNG, GIF, WebP, JPEG XL, HEIF, HEIC and AVIF) or to a <c>.c2pa</c> sidecar beside it (any format, see
     /// <see cref="C2paSigningOptions.Sidecar"/>). No pixel is decoded or changed.
     /// </summary>
     /// <remarks>
@@ -32,7 +32,7 @@ public abstract partial class Raster
     /// <returns>What was written and what the signing noticed.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The manifest holds something that cannot be written, such as an action called <c>c2pa.opened</c>.</exception>
-    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
     /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them, or do not verify and <see cref="C2paSigningOptions.RequireValidParent"/> is set.</exception>
     /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
     /// <exception cref="InvalidOperationException">The manifest declares a new creation of a file that holds credentials, or the signature does not verify with the certificate (the key belongs to another one).</exception>
@@ -62,7 +62,7 @@ public abstract partial class Raster
     /// <param name="cancellationToken">Cancels the signing before the file is replaced.</param>
     /// <returns>What was written and what the signing noticed.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
     /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them.</exception>
     /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
@@ -91,7 +91,7 @@ public abstract partial class Raster
     /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
     /// <returns>What was written and what the signing noticed.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
     /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them.</exception>
     /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
     /// <exception cref="FileNotFoundException">The file does not exist.</exception>
@@ -149,7 +149,7 @@ public abstract partial class Raster
     /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
     /// <returns>What was written and what the signing noticed.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
     /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them.</exception>
     /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
     /// <exception cref="IOException">A stream cannot be read or written.</exception>
@@ -251,7 +251,8 @@ public abstract partial class Raster
 
         /// <summary>Gets the check of the file's own credentials, with the stream at its start and left there.</summary>
         internal required Func<Stream, ContentCredentialsOptions, EgamiContext, bool, CancellationToken,
-            ValueTask<(C2paVerification? Verification, ContentCredentialsLocator.Found? Found)>> Check { get; init; }
+            ValueTask<(C2paVerification? Verification, ContentCredentialsLocator.Found? Found)>> Check
+        { get; init; }
 
         /// <summary>Gets where a store goes in the file, given what the check found.</summary>
         internal required Func<Stream, long, long, ContentCredentialsLocator.Found?, StoreEmbedding?> Plan { get; init; }

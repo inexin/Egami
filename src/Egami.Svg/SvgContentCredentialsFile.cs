@@ -9,7 +9,7 @@ namespace Egami.Svg;
 /// Finds where an SVG file carries a manifest store, in the bytes of the file, and where one goes (C2PA A.3.3). The file is not
 /// parsed as a document: what matters is where each tag lies, so that the file keeps every byte it had besides the store.
 /// </summary>
-internal sealed partial class SvgContentCredentialsFile
+internal sealed class SvgContentCredentialsFile
 {
     internal const string Namespace = "http://c2pa.org/manifest";
 
@@ -270,7 +270,7 @@ internal sealed partial class SvgContentCredentialsFile
     // Whether a start tag binds a prefix to the C2PA namespace, or to another one.
     private static (bool ToC2pa, bool Elsewhere) Binds(string tag, string prefix)
     {
-        foreach (Match match in Declaration().Matches(tag))
+        foreach (Match match in Declaration.Matches(tag))
         {
             if (match.Groups[1].Value == prefix)
             {
@@ -282,8 +282,6 @@ internal sealed partial class SvgContentCredentialsFile
         return (false, false);
     }
 
-    [GeneratedRegex("""\sxmlns:([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOptions.CultureInvariant)]
-    private static partial Regex DeclarationPattern();
-
-    private static Regex Declaration() => DeclarationPattern();
+    private static readonly Regex Declaration = new(
+        """\sxmlns:([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 }
