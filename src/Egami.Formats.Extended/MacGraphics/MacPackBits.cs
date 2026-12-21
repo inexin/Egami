@@ -132,10 +132,34 @@ internal static class MacPackBits
     /// </summary>
     public static byte[] Pack(ReadOnlySpan<byte> data, int unitSize = 1)
     {
+        var buffer = new byte[MaxPackedLength(data.Length, unitSize)];
+        return buffer.AsSpan(0, PackTo(data, unitSize, buffer)).ToArray();
+    }
+
+    /// <summary>The most bytes <see cref="PackTo"/> writes for <paramref name="length"/> bytes: all of them, and one count byte per 128 units.</summary>
+    /// <param name="length">The data's length.</param>
+    /// <param name="unitSize">1, or 2 for 16-bit units.</param>
+    public static int MaxPackedLength(int length, int unitSize = 1)
+    {
+        int units = length / Unit(unitSize);
+        return units * unitSize + (units + 127) / 128;
+    }
+
+    /// <summary>
+    /// <see cref="Pack"/> into <paramref name="destination"/>, which must hold <see cref="MaxPackedLength"/> bytes: the same
+    /// bytes, with no allocation.
+    /// </summary>
+    /// <returns>The number of bytes written.</returns>
+    public static int PackTo(ReadOnlySpan<byte> data, int unitSize, Span<byte> destination)
+    {
         int unit = Unit(unitSize);
-        var output = new List<byte>(data.Length + data.Length / 64 + 2);
+        if (destination.Length < MaxPackedLength(data.Length, unitSize))
+        {
+            throw new ArgumentException("The destination is shorter than MaxPackedLength.", nameof(destination));
+        }
+
         int n = data.Length / unit;
-        int i = 0;
+        int i = 0, written = 0;
         while (i < n)
         {
             int run = 1;
@@ -146,8 +170,9 @@ internal static class MacPackBits
 
             if (run >= 3 || (run == 2 && unit == 2))
             {
-                output.Add((byte)(1 - run));
-                output.AddRange(data.Slice(i * unit, unit));
+                destination[written++] = (byte)(1 - run);
+                data.Slice(i * unit, unit).CopyTo(destination[written..]);
+                written += unit;
                 i += run;
                 continue;
             }
@@ -157,10 +182,11 @@ internal static class MacPackBits
                 i++;
             }
 
-            output.Add((byte)(i - start - 1));
-            output.AddRange(data.Slice(start * unit, (i - start) * unit));
+            destination[written++] = (byte)(i - start - 1);
+            data.Slice(start * unit, (i - start) * unit).CopyTo(destination[written..]);
+            written += (i - start) * unit;
         }
-        return output.ToArray();
+        return written;
     }
 
     private static bool Same(ReadOnlySpan<byte> data, int unit, int a, int b) =>

@@ -191,6 +191,11 @@ internal static class ExtendedFuzzTarget
                     }
                 }
 
+                if (format == PictFormat.Info && recovery == RecoveryMode.Lenient)
+                {
+                    PictRoundTrips(data, context, format, raster, name);
+                }
+
                 if (format == SixelFormat.Info)
                 {
                     // Every string as a frame, and the register numbers.
@@ -244,6 +249,58 @@ internal static class ExtendedFuzzTarget
                 // refuses sample layouts and compressions it does not read, and PICT pixel formats and QuickTime codecs it does not draw.
             }
         }
+    }
+
+    // What loaded is written as every pixel format PICT stores without a palette and must load again at its size, the lossless ones to
+    // the same pixels; and the picture is played into a recording port, whose picture must load at the port's size.
+    private static void PictRoundTrips(byte[] data, EgamiContext context, FormatInfo format, Raster raster, string name)
+    {
+        using Raster<Rgba8> source = raster.As<Rgba8>();
+        PictReaderOptions keep = new() { PreserveAlpha = true };
+        foreach (PictPixelFormat pixelFormat in (PictPixelFormat[])[PictPixelFormat.Auto, PictPixelFormat.Rgb555, PictPixelFormat.Rgb888, PictPixelFormat.Argb8888])
+        {
+            using MemoryStream written = new();
+            source.Save(written, format, new PictWriterOptions { PixelFormat = pixelFormat, FlattenOnto = pixelFormat == PictPixelFormat.Rgb888 ? new Rgba8(255, 255, 255, 255) : null });
+            using Raster<Rgba8> back = Raster.Load<Rgba8>(written.ToArray(), format, context, keep);
+            if (back.Width != source.Width || back.Height != source.Height)
+            {
+                throw new InvalidOperationException($"{name}: a {pixelFormat} picture loads at {back.Width}×{back.Height}, not {source.Width}×{source.Height}.");
+            }
+
+            if (pixelFormat is PictPixelFormat.Auto or PictPixelFormat.Argb8888)
+            {
+                for (int y = 0; y < source.Height; y++)
+                {
+                    if (!source.Row(y).SequenceEqual(back.Row(y)) && !AllTransparentColorsDiffer(source.Row(y), back.Row(y)))
+                    {
+                        throw new InvalidOperationException($"{name}: a {pixelFormat} picture loads other pixels in row {y}.");
+                    }
+                }
+            }
+        }
+
+        QuickDrawPort port = new(48, 32);
+        using PictureRecorder recorder = PictureRecorder.Open(port, port.PortRect);
+        port.DrawPicture(data);
+        using Raster<Rgba8> replay = Raster.Load<Rgba8>(recorder.Close(), format, context);
+        if (replay.Width != 48 || replay.Height != 32)
+        {
+            throw new InvalidOperationException($"{name}: a recorded picture loads at {replay.Width}×{replay.Height}, not 48×32.");
+        }
+    }
+
+    // A pixel with no alpha has whatever color its row held; Auto keeps colors of an image whose alpha is all opaque or stores the plane.
+    private static bool AllTransparentColorsDiffer(ReadOnlySpan<Rgba8> a, ReadOnlySpan<Rgba8> b)
+    {
+        for (int x = 0; x < a.Length; x++)
+        {
+            if (a[x] != b[x] && !(a[x].A == 0 && b[x].A == 0))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static IEnumerable<RawReaderOptions> RawOptions(RecoveryMode recovery)

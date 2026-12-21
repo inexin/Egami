@@ -39,7 +39,7 @@ public class PictFormatTests
         Assert.Equal("PICT", PictFormat.Info.Name);
         Assert.Equal(["pict", "pct", "pic"], PictFormat.Info.Extensions);
         Assert.Equal(["image/x-pict"], PictFormat.Info.MimeTypes);
-        Assert.Null(PictFormat.Info.Writer);
+        Assert.NotNull(PictFormat.Info.Writer);
     }
 
     [Fact]

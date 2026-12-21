@@ -9,7 +9,7 @@ public class RecordingTests
 {
     private static MacRect R(int top, int left, int bottom, int right) => new((short)top, (short)left, (short)bottom, (short)right);
 
-    private static QuickDrawPort Port(QuickDrawVersion version) =>
+    private static QuickDrawEngine Port(QuickDrawVersion version) =>
         new(new RgbaBitmap(60, 60), new QuickDrawOptions { Version = version });
 
     public static TheoryData<QuickDrawVersion> Versions => [QuickDrawVersion.MacOS9, QuickDrawVersion.MacRom];

@@ -6,7 +6,7 @@ using static Egami.Formats.Extended.Tests.Pict.TestFont;
 
 namespace Egami.Formats.Extended.Tests.Pict;
 
-// The public port draws what the picture player draws: each case once through QuickDrawPort and once as the same
+// The public port draws what the picture player draws: each case once through QuickDrawEngine and once as the same
 // opcodes in a picture (frame = canvas, so no mapping), under both QuickDraws, compared pixel for pixel.
 public class PortTests
 {
@@ -45,7 +45,7 @@ public class PortTests
     }
 
     // Each drawing: the port calls, then the same as picture opcodes.
-    private static readonly Dictionary<string, (Action<QuickDrawPort> Port, Action<PictBuilder> Picture)> Drawings = new()
+    private static readonly Dictionary<string, (Action<QuickDrawEngine> Port, Action<PictBuilder> Picture)> Drawings = new()
     {
         ["rects"] = (p =>
         {
@@ -173,7 +173,7 @@ public class PortTests
         var (portCalls, opcodes) = Drawings[drawing];
         var fonts = Fonts();
         var canvas = new RgbaBitmap(Width, Height);
-        portCalls(new QuickDrawPort(canvas, new QuickDrawOptions { Version = version, Fonts = fonts }));
+        portCalls(new QuickDrawEngine(canvas, new QuickDrawOptions { Version = version, Fonts = fonts }));
 
         var picture = PictBuilder.V2(0, 0, Height, Width);
         opcodes(picture);
@@ -187,7 +187,7 @@ public class PortTests
     [Fact]
     public void Text_moves_the_pen_by_its_width()
     {
-        var port = new QuickDrawPort(new RgbaBitmap(Width, Height), new QuickDrawOptions { Fonts = Fonts() })
+        var port = new QuickDrawEngine(new RgbaBitmap(Width, Height), new QuickDrawOptions { Fonts = Fonts() })
         {
             TextFont = Family,
             TextSize = 9,
@@ -198,7 +198,7 @@ public class PortTests
         Assert.Equal(new MacPoint(8, 2 + 3 + 3 + 2), port.PenLocation);
     }
 
-    private static QuickDrawPort Port(QuickDrawVersion version = QuickDrawVersion.MacOS9) =>
+    private static QuickDrawEngine Port(QuickDrawVersion version = QuickDrawVersion.MacOS9) =>
         new(new RgbaBitmap(Width, Height), new QuickDrawOptions { Version = version, Fonts = Fonts() }) { TextFont = Family, TextSize = 9 };
 
     [Theory]
@@ -253,10 +253,10 @@ public class PortTests
         var port = Port(version);
         Assert.Equal(3 + 3 + 2 + 3, port.StringWidth("Ag A"));
         Assert.Equal(3, port.CharWidth((byte)'g'));
-        Assert.Equal(new FontInfo(3, 2, 3, 1), port.GetFontInfo());
+        Assert.Equal(new QuickDrawFontInfo(3, 2, 3, 1), port.GetFontInfo());
 
         port.TextFace = QuickDrawStyle.Bold | QuickDrawStyle.Shadow;   // extra 1 + 2 per character; shadow grows the metrics
-        Assert.Equal(new FontInfo(4, 4, 6, 1), port.GetFontInfo());
+        Assert.Equal(new QuickDrawFontInfo(4, 4, 6, 1), port.GetFontInfo());
         Assert.Equal((3 + 3) * 2, port.StringWidth("AA"));
 
         // CharExtra: 2 pixels at 9 points is kept per point, so each character gets 1.9995 more and the width truncates.
@@ -340,7 +340,7 @@ public class PortTests
     {
         byte[] image = [0xF0, 0xF0, 0xF0, 0xF0, 0x0F, 0x0F, 0x0F, 0x0F];
         byte[] mask = [0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF];
-        var port = new QuickDrawPort(new RgbaBitmap(Width, Height), new QuickDrawOptions { Version = version, ScreenDepth = 1 })
+        var port = new QuickDrawEngine(new RgbaBitmap(Width, Height), new QuickDrawOptions { Version = version, ScreenDepth = 1 })
         {
             ForeColor = RgbColor.White,
             BackColor = RgbColor.Black,

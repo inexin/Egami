@@ -13,7 +13,7 @@ namespace Egami.Formats.Extended.Pict;
 /// (<see cref="PictReaderOptions.Resolution"/> asks for the picture's own resolution instead). Shapes are scan-converted as
 /// QuickDraw's regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed
 /// images are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package's own
-/// code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. PICT is read only. Registered with
+/// code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. Save writes a raster as a version 2 picture with a pixel map (<see cref="PictWriterOptions"/>). Registered with
 /// <see cref="ExtendedContextExtensions.WithPict"/>.
 /// </summary>
 /// <remarks>
@@ -26,7 +26,7 @@ namespace Egami.Formats.Extended.Pict;
 /// </example>
 public static class PictFormat
 {
-    /// <summary>Gets the format's registration: name, MIME type, extensions, signature and reader. PICT is read only.</summary>
+    /// <summary>Gets the format's registration: name, MIME type, extensions, signature, reader and writer.</summary>
     public static FormatInfo Info { get; } = new()
     {
         Name = "PICT",
@@ -35,12 +35,22 @@ public static class PictFormat
         SignatureLength = PictHeader.FileHeaderSize + PictHeader.SignatureLength,
         Matches = Matches,
         Reader = new Reader(),
+        Writer = new Writer(),
     };
 
     private static bool Matches(ReadOnlySpan<byte> header)
     {
         byte[] data = header.ToArray();
         return PictHeader.IsPictFile(data) || (PictHeader.IsPicture(data) && !(data[10] == 0x11 && data[11] == 0x01));
+    }
+
+    private sealed class Writer : IFormatWriter
+    {
+        public void Write<TPixel>(Raster<TPixel> raster, Stream output, WriterOptions options)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            PictWriter.Write(raster, output, options as PictWriterOptions ?? PictWriterOptions.Default);
+        }
     }
 
     private sealed class Reader : IFormatReader
@@ -61,8 +71,13 @@ public static class PictFormat
             (int width, int height) = Size(info, options);
             CheckSize(input, width, height);
             PictDecodeOptions picture = ToDecodeOptions(options as PictReaderOptions, input);
-            RgbaBitmap bitmap = Decode(input, () => PictReader.Decode(data, picture, input.CancellationToken));
-            Raster<TPixel> raster = ToRaster<TPixel>(input, bitmap);
+            PictPicture drawn = Decode(input, () => PictReader.Read(data, picture, input.CancellationToken));
+            Raster<TPixel> raster = ToRaster<TPixel>(input, drawn.Bitmap);
+            if (drawn.Info.IccProfile is { Length: > 0 } icc)
+            {
+                raster.Metadata.IccProfile = icc;
+            }
+
             raster.Metadata.Resolution = picture.Resolution == PictResolution.PictureFrame
                 ? new Resolution(72, 72, ResolutionUnit.PerInch)
                 : new Resolution(info.HorizontalResolution, info.VerticalResolution, ResolutionUnit.PerInch);

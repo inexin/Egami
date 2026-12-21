@@ -1485,13 +1485,118 @@ public class FormatsExtended
         using Raster<Rgba8> picture = Raster.Load<Rgba8>("shapes.pict", context);
         Console.WriteLine($"{info.Width}×{info.Height}, {picture.Metadata.Resolution}");
 
-        // PICT is read only: save the drawing in a format Egami writes.
+        // Save the drawing in a format any viewer opens.
         picture.Save("shapes.png");
         #endregion
 
         Assert.Equal((240, 160), (picture.Width, picture.Height));
         Assert.Equal((info.Width, info.Height), (picture.Width, picture.Height));
         Assert.True(File.Exists("shapes.png"));
+    }
+
+    [Fact]
+    public void PictSave()
+    {
+        using SampleFiles files = new();
+
+        #region pict-save
+        EgamiContext context = EgamiContext.Default.WithPict();
+        using Raster<Rgba8> duck = Raster.Load<Rgba8>("duck.png", context);
+
+        // The extension picks PICT. The pixel format follows the pixels: 1, 2, 4 or 8-bit indexed when the colors fit,
+        // else 24-bit color, or 32-bit with an alpha plane when some pixel is transparent.
+        duck.Save("duck.pict");
+
+        // Choose the format, and put transparent pixels on white so the file is a plain opaque picture.
+        using (FileStream output = File.Create("duck-flat.pict"))
+        {
+            duck.Save(output, PictFormat.Info, new PictWriterOptions
+            {
+                PixelFormat = PictPixelFormat.Rgb555,
+                FlattenOnto = new Rgba8(255, 255, 255, 255),
+            });
+        }
+
+        // The picture reads back as it was written (ask for PreserveAlpha to get an alpha plane back).
+        using Raster<Rgba8> back = Raster.Load<Rgba8>("duck.pict", context);
+        #endregion
+
+        Assert.Equal((duck.Width, duck.Height), (back.Width, back.Height));
+        Assert.True(File.Exists("duck-flat.pict"));
+    }
+
+    [Fact]
+    public void QuickDrawPortDrawing()
+    {
+        using SampleFiles files = new();
+
+        #region quickdraw-port
+        // A port draws with QuickDraw's calls, pixel for pixel as the Macintosh's QuickDraw draws them.
+        QuickDrawPort port = new(160, 100);
+        port.DrawRect(QuickDrawVerb.Erase, port.PortRect);                    // white background pattern
+
+        port.ForeColor = new Rgba8(200, 30, 30, 255);
+        port.DrawRoundRect(QuickDrawVerb.Paint, new Rect(10, 10, 80, 50), 16, 16);
+
+        port.ForeColor = new Rgba8(0, 0, 0, 255);
+        port.PenSize = new Size(2, 2);
+        port.DrawOval(QuickDrawVerb.Frame, new Rect(60, 30, 90, 60));
+        port.DrawRect(QuickDrawVerb.Fill, new Rect(100, 10, 40, 20), QuickDrawPattern.Gray);
+
+        // Regions combine like sets, and clip or fill like any shape.
+        QuickDrawRegion ring = QuickDrawRegion.FromOval(new Rect(10, 60, 40, 30)).Difference(QuickDrawRegion.FromOval(new Rect(20, 66, 20, 18)));
+        port.DrawRegion(QuickDrawVerb.Paint, ring);
+
+        using Raster<Rgba8> drawing = port.ToRaster();
+        #endregion
+
+        Assert.Equal((160, 100), (drawing.Width, drawing.Height));
+        Assert.Equal(new Rgba8(200, 30, 30, 255), drawing.Row(30)[30]);
+        Assert.Equal(new Rgba8(255, 255, 255, 255), drawing.Row(5)[5]);
+    }
+
+    [Fact]
+    public void MacFormats()
+    {
+        using SampleFiles files = new();
+
+        #region mac-formats
+        // MacPaint documents (.mac, .pntg, .pnt) and QuickTime image files (.qtif, .qti) are read, not written.
+        EgamiContext context = EgamiContext.Default.WithMacPaint().WithQuickTimeImage();
+
+        using Raster<Rgba8> page = Raster.Load<Rgba8>("page.mac", context);       // always 576 × 720, black on white
+        using Raster<Rgba8> swatch = Raster.Load<Rgba8>("swatch.qtif", context);  // the file's ICC profile is in swatch.Metadata
+        #endregion
+
+        Assert.Equal((576, 720), (page.Width, page.Height));
+        Assert.Equal((2, 1), (swatch.Width, swatch.Height));
+    }
+
+    [Fact]
+    public void PictRecording()
+    {
+        using SampleFiles files = new();
+
+        #region pict-record
+        QuickDrawPort port = new(160, 100);
+
+        // Recording hides the pen, so the canvas is left alone and the calls become the picture's opcodes.
+        using PictureRecorder recorder = PictureRecorder.Open(port, port.PortRect);
+        port.ForeColor = new Rgba8(0, 0, 200, 255);
+        port.DrawOval(QuickDrawVerb.Paint, new Rect(20, 20, 100, 60));
+        port.MoveTo(10, 90);
+        port.LineTo(150, 10);
+        byte[] pict = recorder.Close();
+
+        // Play the picture back into a raster, or keep the bytes as a .pict file.
+        using Raster<Rgba8> played = Raster.Load<Rgba8>(pict, PictFormat.Info);
+        File.WriteAllBytes("oval.pict", [.. new byte[512], .. pict]);
+        #endregion
+
+        Assert.Equal((160, 100), (played.Width, played.Height));
+        Assert.Equal(new Rgba8(0, 0, 200, 255), played.Row(50)[70]);
+        using Raster<Rgba8> blank = port.ToRaster();
+        Assert.Equal(default, blank.Row(50)[70]);
     }
 
     [Fact]

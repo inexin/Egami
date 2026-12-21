@@ -8,7 +8,7 @@ using Egami.Formats.Extended.QuickTime;
 
 namespace Egami.Formats.Extended.Pict;
 
-/// <summary>Pictures drawn into a <see cref="QuickDrawPort"/>.</summary>
+/// <summary>Pictures drawn into a <see cref="QuickDrawEngine"/>.</summary>
 internal static class PictDrawing
 {
     /// <summary>
@@ -26,7 +26,7 @@ internal static class PictDrawing
     /// <param name="cancellationToken">Cancels playback between opcodes.</param>
     /// <exception cref="NotSupportedException">The picture uses an unsupported pixel format.</exception>
     /// <exception cref="EndOfStreamException">The picture data is truncated.</exception>
-    public static void DrawPicture(this QuickDrawPort port, byte[] picture, MacRect destination,
+    public static void DrawPicture(this QuickDrawEngine port, byte[] picture, MacRect destination,
         IPictImageCodec? imageCodec = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(port);
@@ -38,7 +38,7 @@ internal static class PictDrawing
             ScreenDepth = drawing.ScreenDepth,
             Fonts = drawing.Fonts,
             TextFallback = drawing.TextFallback,
-            HiliteColor = drawing.HiliteColor?.ToRgba(),
+            HiliteColor = drawing.HiliteColor is { } hilite ? new RgbaColor(hilite.R, hilite.G, hilite.B) : null,
             PreserveAlpha = drawing.PreserveAlpha,
             ImageCodec = imageCodec,
         };

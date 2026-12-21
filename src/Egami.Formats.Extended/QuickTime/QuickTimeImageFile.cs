@@ -53,8 +53,10 @@ internal static class QuickTimeImageFile
     /// <summary>Decodes the image.</summary>
     /// <param name="data">The file's bytes.</param>
     /// <param name="codec">Decoder for codecs the core lacks (e.g. JPEG); null for built-in codecs only.</param>
+    /// <param name="budget">The most memory one allocation may take; null for the default.</param>
     /// <exception cref="NotSupportedException">The file has no image, or its codec is not supported.</exception>
-    public static RgbaBitmap Decode(ReadOnlyMemory<byte> data, IPictImageCodec? codec = null) => Read(data, codec).Bitmap;
+    /// <exception cref="LimitExceededException">The image is over the budget.</exception>
+    public static RgbaBitmap Decode(ReadOnlyMemory<byte> data, IPictImageCodec? codec = null, DecodeBudget? budget = null) => Read(data, codec, budget).Bitmap;
 
     /// <summary>Decodes the image read from the current position of <paramref name="stream"/>.</summary>
     /// <inheritdoc cref="Read(Stream, IPictImageCodec?, CancellationToken)"/>
@@ -73,7 +75,7 @@ internal static class QuickTimeImageFile
     {
         var data = new BigEndianReader(stream).Source;
         cancellationToken.ThrowIfCancellationRequested();
-        return Read(data, codec);
+        return Read(data, codec, null);
     }
 
     // The description and ICC profile read from the current position of stream to its end, without decoding the image.
@@ -83,8 +85,9 @@ internal static class QuickTimeImageFile
         return (ReadDescription(data), ReadIccProfile(data));
     }
 
-    private static QuickTimeImageResult Read(ReadOnlyMemory<byte> data, IPictImageCodec? codec)
+    private static QuickTimeImageResult Read(ReadOnlyMemory<byte> data, IPictImageCodec? codec, DecodeBudget? budget)
     {
+        budget ??= DecodeBudget.Default;
         var description = ReadDescription(data);
         if (!TryFindAtom(data, "idat", out var atom))
         {
@@ -92,7 +95,7 @@ internal static class QuickTimeImageFile
         }
 
         var image = atom.ToArray();
-        var bitmap = QuickTimeCodecs.Decode(description, image, DecodeBudget.Default) ?? (codec ?? EgamiImageCodec.Instance).Decode(description, image, DecodeBudget.Default)
+        var bitmap = QuickTimeCodecs.Decode(description, image, budget) ?? (codec ?? EgamiImageCodec.Instance).Decode(description, image, budget)
             ?? throw new NotSupportedException($"QuickTime codec '{description.CodecType}' is not supported.");
         return new QuickTimeImageResult(bitmap, description, ReadIccProfile(data));
     }

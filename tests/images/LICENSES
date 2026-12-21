@@ -403,6 +403,11 @@ pict/
   tests (pict/golden holds the pictures the emulator comparison draws; their emulator screenshots are not in the repository).
   Made by Lars Dytterud, MIT, like ClassicMac. They hold no Apple font data: text pictures name a font and a size only.
 
+pict/written/
+  Pictures made by ClassicMac's picture writer from small gradients, one for each pixel format (the fixtures of ClassicMacWrittenTests,
+  which check that Egami writes the same bytes), and a MacPaint document and a QuickTime image file the tests build for the doc samples.
+  Made by Lars Dytterud, MIT, like ClassicMac.
+
 pict/limits/
   Small PICT files whose headers ask for far more memory than they hold (a bitmap opcode, a pixel pattern, an UncompressedQuickTime
   block and QuickTime image descriptions of 65535 × 65535 pixels), written by HeaderSizedAllocationTests for this repository, and

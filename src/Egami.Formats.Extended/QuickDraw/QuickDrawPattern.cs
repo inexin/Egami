@@ -6,9 +6,12 @@ namespace Egami.Formats.Extended.QuickDraw;
 /// A QuickDraw pattern: the classic 8×8 1-bit <c>Pattern</c> (one byte per row, the most significant bit leftmost; a 1
 /// draws the foreground colour, a 0 the background colour), or a colour <c>PixPat</c> read from a picture.
 /// </summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="quickdraw-port"/>
+/// </example>
 // A PixPat replaces the 1-bit pattern: type 1 is a full PixMap pattern, type 2 (ditherPat) a solid RGB color.
 // Operand layout: Inside Macintosh: Imaging With QuickDraw, Appendix A, Listing A-1.
-internal sealed class QuickDrawPattern
+public sealed class QuickDrawPattern
 {
     internal byte[] Mono = new byte[8];
     internal PixMap? Pixels;          // PixPat type 1

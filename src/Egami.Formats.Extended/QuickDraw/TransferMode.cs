@@ -7,7 +7,10 @@ namespace Egami.Formats.Extended.QuickDraw;
 /// Transfer Modes", "Highlighting"). Any other value may be cast to it too: the renderer draws each mode value as the
 /// chosen QuickDraw does, including the undocumented ones.
 /// </summary>
-internal enum TransferMode
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="quickdraw-port"/>
+/// </example>
+public enum TransferMode
 {
     /// <summary>The source replaces the destination.</summary>
     SrcCopy = 0,
