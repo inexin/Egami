@@ -166,6 +166,7 @@ edits a GIF, which keeps the XMP copy.
   first full-resolution page is edited.
 - **Content Credentials (C2PA)** are kept but no longer verify once a file changes. The warning
   (`Metadata.ContentCredentialsInvalid`) says whether they verified before. `ContentCredentialsEdit.Remove` takes them out;
-  see [Content Credentials](content-credentials.md#editing-and-content-credentials).
+  see [Content Credentials](content-credentials.md#editing-and-content-credentials). To keep them valid instead, sign the
+  edit: `MetadataEditOptions.Sign`, or `--sign` on `egami metadata set`, `strip` and `copy`.
 - **Removing a position** cleans the main image's metadata only. Later images and motion-photo video are copied as they are
   and may still hold it (`Metadata.SecondaryImagesKept`).

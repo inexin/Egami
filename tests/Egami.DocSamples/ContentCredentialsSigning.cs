@@ -70,6 +70,48 @@ public class ContentCredentialsSigning
     }
 
     [Fact]
+    public void SignWithKeyFiles()
+    {
+        using SampleFiles files = new();
+        (ECDsa made, byte[] leaf, byte[] authority) = Credential();
+        File.WriteAllText("chain.pem", PemEncoding.WriteString("CERTIFICATE", leaf) + "\n" + PemEncoding.WriteString("CERTIFICATE", authority) + "\n");
+        File.WriteAllText("key.pem", made.ExportPkcs8PrivateKeyPem());
+        File.WriteAllText("key-encrypted.pem", made.ExportEncryptedPkcs8PrivateKeyPem("a password", new PbeParameters(PbeEncryptionAlgorithm.Aes256Cbc, HashAlgorithmName.SHA256, 2000)));
+        using (X509Certificate2 own = X509CertificateLoader.LoadCertificate(leaf).CopyWithPrivateKey(made))
+        {
+            X509Certificate2Collection both = [own, X509CertificateLoader.LoadCertificate(authority)];
+            File.WriteAllBytes("signer.pfx", both.Export(X509ContentType.Pfx, "a password")!);
+        }
+
+        #region sign-from-pem
+        // A PEM file with the certificates, the signer's first, and one with the key. .NET reads both; the password of an
+        // encrypted key is passed to it, from where your app keeps it (an environment variable, a secret store), never from code.
+        using X509Certificate2 certificate = X509Certificate2.CreateFromEncryptedPemFile("chain.pem", "a password", "key-encrypted.pem");
+        X509Certificate2Collection chain = [];
+        chain.ImportFromPemFile("chain.pem");
+        using ECDsa key = certificate.GetECDsaPrivateKey()!;
+        C2paSigner fromPem = C2paSigner.Create(key, [.. chain.Select(c => (ReadOnlyMemory<byte>)c.RawData)]);
+        Raster.SignContentCredentials("duck.jpg", fromPem);
+        #endregion
+
+        ContentCredentialsOptions options = new() { TrustAnchors = { new C2paTrustAnchor(authority) } };
+        Assert.Equal(C2paValidationState.Trusted, Raster.VerifyContentCredentials("duck.jpg", options)!.State);
+
+        #region sign-from-pfx
+        // A PKCS #12 file holds the key and the whole chain.
+        X509Certificate2Collection all = X509CertificateLoader.LoadPkcs12CollectionFromFile("signer.pfx", "a password");
+        X509Certificate2 signing = all.First(c => c.HasPrivateKey);
+        using ECDsa pfxKey = signing.GetECDsaPrivateKey()!;
+        C2paSigner fromPfx = C2paSigner.Create(
+            pfxKey, [(ReadOnlyMemory<byte>)signing.RawData, .. all.Where(c => !c.HasPrivateKey).Select(c => (ReadOnlyMemory<byte>)c.RawData)]);
+        Raster.SignContentCredentials("duck.png", fromPfx);
+        #endregion
+
+        Assert.Equal(C2paValidationState.Trusted, Raster.VerifyContentCredentials("duck.png", options)!.State);
+        made.Dispose();
+    }
+
+    [Fact]
     public async Task SignWithAService()
     {
         using SampleFiles files = new();

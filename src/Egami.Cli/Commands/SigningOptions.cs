@@ -5,11 +5,6 @@ using Egami.ContentCredentials;
 
 namespace Egami.Cli.Commands;
 
-/// <summary>The signing identity <c>egami mcp</c> was started with, which its signing tools use and no call can change.</summary>
-/// <param name="Identity">The key and certificates.</param>
-/// <param name="TimeStampUrl">The time stamping authority to ask, or <see langword="null"/> for none.</param>
-internal sealed record ServerSigning(SigningIdentity Identity, Uri? TimeStampUrl);
-
 /// <summary>
 /// The options that choose how a command signs: the certificate and key (read from files, never given on the command line), a
 /// time stamp, revocation answers, thumbnails and what the manifest says. Shared by <c>credentials sign</c>,
@@ -109,7 +104,7 @@ internal sealed class SigningOptions
                 : throw new UsageException($"--tsa {address}: not an http or https address.");
         }
 
-        return new ServerSigning(identity, tsa);
+        return new ServerSigning(identity.Signer, tsa);
     }
 
     /// <summary>Loads an identity from files, reading the password from an environment variable or asking for it.</summary>

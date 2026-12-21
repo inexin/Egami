@@ -69,7 +69,7 @@ internal static class McpCommand
                         : throw new UsageException($"--sign-tsa {address}: not an http or https address.");
                 }
 
-                server = new ServerSigning(identity, tsa);
+                server = new ServerSigning(identity.Signer, tsa);
             }
             else if (result.GetValue(signKey) is not null || result.GetValue(signPasswordEnv) is not null || result.GetValue(signTsa) is not null)
             {

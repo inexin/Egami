@@ -61,7 +61,7 @@ public sealed partial class GuideTests
     }
 
     /// <summary>The egami lines of the guide's sh blocks.</summary>
-    private static IEnumerable<string> CommandLines(string markdown)
+    internal static IEnumerable<string> CommandLines(string markdown)
     {
         foreach (Match block in ShellBlock().Matches(markdown))
         {
@@ -76,7 +76,7 @@ public sealed partial class GuideTests
         }
     }
 
-    private static List<string> Split(string line)
+    internal static List<string> Split(string line)
     {
         List<string> words = [];
         StringBuilder word = new();

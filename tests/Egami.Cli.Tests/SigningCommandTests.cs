@@ -467,6 +467,30 @@ public sealed class SigningCommandTests : IDisposable
         Assert.Contains("--cert", noKey.Error, StringComparison.Ordinal);
     }
 
+    // The command lines of the signing section of docs/articles/guides/content-credentials.md, marked cli-sample, run as shown.
+    [Fact]
+    public void TheCommandLinesOfTheGuideRun()
+    {
+        string page = Path.Combine(Path.GetDirectoryName(Tool.Images)!, "..", "docs", "articles", "guides", "content-credentials.md");
+        string markdown = File.ReadAllText(page).ReplaceLineEndings("\n");
+        int marker = markdown.IndexOf("<!-- cli-sample: signing -->\n```sh\n", StringComparison.Ordinal);
+        Assert.True(marker >= 0, "the guide has no signing sample");
+        int start = markdown.IndexOf("```sh\n", marker, StringComparison.Ordinal) + 6;
+        string block = markdown[start..markdown.IndexOf("```", start, StringComparison.Ordinal)];
+
+        _tool.Copy(Jpeg, "photo.jpg");
+        _tool.Environment["SIGNER_PASSWORD"] = SigningFiles.Password;
+        int count = 0;
+        foreach (string line in GuideTests.CommandLines("```sh\n" + block + "```"))
+        {
+            ToolRun run = _tool.Run([.. GuideTests.Split(line).Skip(1)]);
+            Assert.True(run.Code == 0, $"{line}\nexit {run.Code}\n{run.Error}{run.Text}");
+            count++;
+        }
+
+        Assert.True(count >= 5, $"the sample has only {count} command lines");
+    }
+
     [Fact]
     public void TheHelpDoesNotOfferAPasswordOption()
     {

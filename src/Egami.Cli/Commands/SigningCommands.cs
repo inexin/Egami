@@ -114,7 +114,7 @@ internal static class SigningCommands
                     {
                         // Signed beside the file and put in its place once complete.
                         session.Paths?.Check(Path.GetFullPath(path, session.WorkingDirectory));
-                        signed = Raster.SignContentCredentials(path, server.Identity.Signer, own, options, context);
+                        signed = Raster.SignContentCredentials(path, server.Signer, own, options, context);
                         session.Written.Enqueue(path);
                     }
                     else
@@ -123,7 +123,7 @@ internal static class SigningCommands
                         Output.Write(session, path, destination =>
                         {
                             using Stream stream = input.Open(session);
-                            written = Raster.SignContentCredentials(stream, destination, server.Identity.Signer, own, options, context);
+                            written = Raster.SignContentCredentials(stream, destination, server.Signer, own, options, context);
                         });
                         signed = written!;
                     }
@@ -191,7 +191,7 @@ internal static class SigningCommands
                         if (inPlace)
                         {
                             session.Paths?.Check(Path.GetFullPath(path, session.WorkingDirectory));
-                            updated = Raster.UpdateContentCredentials(path, server.Identity.Signer, manifest, options, context);
+                            updated = Raster.UpdateContentCredentials(path, server.Signer, manifest, options, context);
                             session.Written.Enqueue(path);
                         }
                         else
@@ -200,7 +200,7 @@ internal static class SigningCommands
                             Output.Write(session, path, destination =>
                             {
                                 using Stream stream = input.Open(session);
-                                written = Raster.UpdateContentCredentials(stream, destination, server.Identity.Signer, manifest, options, context);
+                                written = Raster.UpdateContentCredentials(stream, destination, server.Signer, manifest, options, context);
                             });
                             updated = written!;
                         }
@@ -256,7 +256,7 @@ internal static class SigningCommands
         ServerSigning server = options.Signing.Identity(session, result);
         HttpClient? http = server.TimeStampUrl is not null || result.GetValue(options.Signing.Ocsp) ? SigningOptions.NewClient() : null;
         C2paSigningOptions signing = options.Signing.Options(result, server, http, updateRoom: SigningOptions.Room(result.GetValue(options.UpdateRoom)));
-        MetadataEditSigning edit = new(server.Identity.Signer)
+        MetadataEditSigning edit = new(server.Signer)
         {
             Manifest = options.Signing.Generator(result) is { } generator ? new C2paManifestBuilder { Generator = generator } : null,
             Options = signing,
