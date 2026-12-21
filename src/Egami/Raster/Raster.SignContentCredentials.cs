@@ -269,7 +269,7 @@ public abstract partial class Raster
         {
             layout = StoreEmbedding.Plan(source, start, length, found)
                 ?? throw new UnsupportedFormatException(
-                    "Content Credentials are written into JPEG and PNG files. Sign other formats with a sidecar (C2paSigningOptions.Sidecar).");
+                    "Content Credentials are not written into this format. Sign it with a sidecar (C2paSigningOptions.Sidecar).");
         }
 
         if (options.RequireValidParent && parent is { IsAssetValid: false })
