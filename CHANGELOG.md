@@ -8,10 +8,6 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
-- Egami.Formats.Extended: reads Canon CRW raw files (the EOS D30, D60, 10D, 300D and Digital Rebel, and the PowerShot G1 and G6)
-  and Minolta MRW (the Dynax, Maxxum and Alpha 5D and 7D, DiMAGE 5 and A2). The CRW mosaics are those craft-raw's decoder
-  gives, which match Adobe DNG Converter's bit for bit; so are the MRW ones. The PowerShot G5's coding is refused, and the G1's
-  complementary-colour sensor reads as a mosaic but does not develop. The camera table has a line for each body.
 - Egami.Formats.Extended: reads Epson ERF (R-D1, R-D1s, R-D1x), Mamiya MEF (ZD, from the layout only: no camera file was
   tested) and Hasselblad 3FR and FFF, including the lossless JPEG with selection value 8. ERF and MEF files record no white
   balance, so a develop measures it from the embedded preview, or uses daylight with a `Raw.WhiteBalanceDaylight` warning.
