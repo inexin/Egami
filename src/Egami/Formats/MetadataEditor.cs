@@ -239,6 +239,9 @@ internal static class MetadataEditor
         original.Position = start;
         long written = destination.CanSeek ? destination.Position : -1;
 
+        // A destination that cannot report its position is counted as it is written: each format wraps the store in headers of its own.
+        CountingWriter? counter = destination.CanSeek ? null : new CountingWriter(destination);
+
         C2paManifestBuilder manifest = (signing.Manifest ?? new C2paManifestBuilder()).Clone();
         manifest.AllActionsIncluded = manifest.AllActionsIncluded || manifest.Actions.Count == 0;
         if (!manifest.Actions.Any(a => a.Action == C2paActionName.EditedMetadata))
@@ -247,14 +250,61 @@ internal static class MetadataEditor
         }
 
         C2paSigningResult signed = Raster.SignFileAsync(
-            edited, original, null, destination, signing.Signer, manifest, signing.Options, context, sync: true, null, CancellationToken.None)
+            edited, original, null, counter ?? destination, signing.Signer, manifest, signing.Options, context, sync: true, null, CancellationToken.None)
             .GetAwaiter().GetResult().Result;
         List<EgamiDiagnostic> warnings = [.. result.Warnings.Where(w => w.Id != "Metadata.ContentCredentialsInvalid")];
         warnings.AddRange(signed.Warnings);
         return new MetadataEditResult(
             result.ChangedBlocks, result.DroppedOtherData, result.RemovedContentCredentials, result.BytesBefore,
-            written >= 0 ? destination.Position - written : edited.Length + signed.StoreLength,
+            counter is null ? destination.Position - written : counter.Count,
             warnings, signed);
+    }
+
+    // Passes writes through and counts them, for a destination that cannot say how much it holds.
+    private sealed class CountingWriter(Stream inner) : Stream
+    {
+        public long Count { get; private set; }
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush() => inner.Flush();
+
+        public override Task FlushAsync(CancellationToken cancellationToken) => inner.FlushAsync(cancellationToken);
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            inner.Write(buffer, offset, count);
+            Count += count;
+        }
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            inner.Write(buffer);
+            Count += buffer.Length;
+        }
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await inner.WriteAsync(buffer, cancellationToken).ConfigureAwait(false);
+            Count += buffer.Length;
+        }
+
+        public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+            => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
     }
 
     // Whether the credentials the edit invalidates were good for anything. No trust list is used and nothing is fetched.

@@ -95,6 +95,25 @@ public class C2paEditSigningTests
         Assert.Empty(Failures(Verify(file)));
     }
 
+    [Theory]
+    [InlineData("c2pa/signed.jpg")]
+    [InlineData("c2pa/signed.png")]
+    [InlineData("c2pa/signed.avif")]
+    [InlineData("c2pa/signed.tif")]
+    [InlineData("c2pa/signed.gif")]
+    [InlineData("c2pa/signed.webp")]
+    [InlineData("c2pa/signed.jxl")]
+    public void ADestinationThatCannotSeekIsToldTheLengthItGot(string name)
+    {
+        byte[] source = Read(name);
+        using MemoryStream sink = new();
+        MetadataEditResult result = Raster.EditMetadata(
+            new MemoryStream(source, false), new WriteOnly(sink), m => m.XmpData = new XmpData { Rights = "Ada" }, Signing());
+
+        Assert.Equal(sink.Length, result.BytesAfter);
+        Assert.Empty(Failures(Verify(sink.ToArray())));
+    }
+
     [Fact]
     public void AnEditThatChangesNothingStillSigns()
     {
@@ -140,6 +159,29 @@ public class C2paEditSigningTests
 
         Assert.NotNull(result.Signing);
         Assert.NotEqual(C2paValidationState.Trusted, result.Signing.ParentState);
+    }
+
+    private sealed class WriteOnly(Stream inner) : Stream
+    {
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override void Flush() => inner.Flush();
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => inner.Write(buffer, offset, count);
     }
 
     private sealed class ForwardOnly(byte[] data) : Stream
