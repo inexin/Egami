@@ -34,7 +34,7 @@ on 30 October 2026 and JPEG encode on 3 November; the rest come from runs betwee
 | Simple formats encode (BMP, PNM, QOI, TGA) | 18 | 1.00× | 3.25× |  |  |
 | GIF and APNG | 24 | 1.00× | 2.57× |  |  |
 | Reduced-size decode | 12 | 1.00× | 1.09× |  |  |
-| Operations (resize, blur, rotate, fill and more) | 36 | 1.00× | 3.44× |  |  |
+| Operations (resize, blur, rotate, fill and more) | 36 | 1.00× | 4.17× |  |  |
 | Blend modes (DrawImage) | 18 | 1.00× | 1.43× | 3.36× |  |
 | Compositor blend | 3 | 1.00× | 1.06× |  |  |
 | Scoped operations (rectangle, mask) | 4 | 1.00× | 5.40× |  | 35.46× |
@@ -122,7 +122,7 @@ which share the HEVC decoder, loaded 3 to 12 percent faster (a 12-megapixel phot
 The numbers come from a comparison harness kept apart from the Egami repository, so that Egami itself never references the
 other libraries. Most areas were run between 9 and 22 October 2026 against Egami's main branch on that day. JPEG and PNG were
 rerun on 30 October against Egami cd0e6b41 (decode, after the speed work in #208) and 35d45808 (encode), and JPEG encode again
-on 3 November against c7adaa2e (after the encode speed work in #244 to #246); WebP was rerun on 30 October against 6b8b07b9. The four blur rows under Operations were rerun on 7 December against b627b2c2 (after #533 to #536). Compare libraries within one run only: absolute times differ a little between runs.
+on 3 November against c7adaa2e (after the encode speed work in #244 to #246); WebP was rerun on 30 October against 6b8b07b9. The four blur rows under Operations were rerun on 20 December against a47606735 (after the blur speed work in #533 to #536 and #647, #655 and #657). Compare libraries within one run only: absolute times differ a little between runs.
 
 - **Machine:** AMD Ryzen 9 3900X, 12 cores and 24 threads, Windows 10 22H2, .NET 10.0.12 x64 (AVX2).
 - **Libraries:** ImageSharp 3.1.12, SkiaSharp (native Skia, libpng and libwebp), Magick.NET Q16 (native ImageMagick).
@@ -367,14 +367,14 @@ Run Oct 11.
 
 ### Operations (resize, blur, rotate, fill and more)
 
-Run Oct 18; the blur rows rerun on 7 December 2026 against Egami b627b2c2, after the blur speed work in #533 to #536.
+Run Oct 18; the blur rows rerun on 20 December 2026 against Egami a47606735, after the blur speed work in #533 to #536 and #647, #655 and #657.
 
 | Scenario | Threads | Egami | ImageSharp | ImageSharp ÷ Egami |
 | --- | --- | --- | --- | --- |
-| Blur, radius 25 | All cores | 22.78 ms | 74.31 ms | 3.26× |
-| Blur, radius 25 | 1 thread | 92.24 ms | 1,229 ms | 13.33× |
-| Blur, radius 3 | All cores | 2.24 ms | 9.79 ms | 4.38× |
-| Blur, radius 3 | 1 thread | 17.26 ms | 142 ms | 8.22× |
+| Blur, radius 25 | All cores | 1.99 ms | 96.05 ms | 48.27× |
+| Blur, radius 25 | 1 thread | 6.05 ms | 1,143 ms | 188.99× |
+| Blur, radius 3 | All cores | 1.18 ms | 12.18 ms | 10.34× |
+| Blur, radius 3 | 1 thread | 6.77 ms | 119 ms | 17.66× |
 | Color chain | All cores | 4.44 ms | 8.84 ms | 1.99× |
 | Color chain | 1 thread | 34.99 ms | 80.51 ms | 2.30× |
 | DrawImage | All cores | 106.4 µs | 305.3 µs | 2.87× |
@@ -409,6 +409,23 @@ Run Oct 18; the blur rows rerun on 7 December 2026 against Egami b627b2c2, after
 | Upscale | 1 thread | 16.45 ms | 26.32 ms | 1.60× |
 
 ImageSharp's resize times barely change between 1 thread and all cores in this run, so most of the all-cores resize gap (8 to 13×) comes from Egami's parallel resize.
+
+Blurs against SkiaSharp (native Skia), run 20 December 2026 against Egami a47606735: a 4000 × 3000 photo (DropShadow: a 1000 × 1000 logo), best of three interleaved rounds on a quiet machine. Under 1.00× Egami is faster than Skia on one thread. `Blur` is the exact Gaussian and Fast is `BlurMethod.Fast`. Skia's time hardly depends on sigma. Egami's exact blur is slower than Skia's from sigma 5 to 10, and its drop shadow is 1.58× Skia's time on one thread.
+
+| Scenario | 1 thread | All cores | 1 thread ÷ SkiaSharp |
+| --- | --- | --- | --- |
+| Blur, sigma 2 | 29.0 ms | 9.1 ms | 0.76× |
+| Blur, sigma 5 | 67.9 ms | 11.8 ms | 1.77× |
+| Blur, sigma 8 | 74.7 ms | 29.8 ms | 1.97× |
+| Blur, sigma 10 | 74.0 ms | 29.2 ms | 1.94× |
+| Blur, sigma 20 | 39.7 ms | 14.5 ms | 1.05× |
+| Blur, sigma 60 | 31.0 ms | 11.8 ms | 0.82× |
+| Fast blur, sigma 5 | 58.8 ms | 12.1 ms | 1.55× |
+| Fast blur, sigma 20 | 31.2 ms | 9.5 ms | 0.83× |
+| Fast blur, sigma 60 | 24.4 ms | 7.5 ms | 0.64× |
+| DropShadow, sigma 10 | 3.6 ms | 1.3 ms | 1.58× |
+
+SkiaSharp takes 38 ms for each blur here, on one thread and on all cores; its drop shadow takes 2.3 ms.
 
 ### Blend modes (DrawImage)
 
