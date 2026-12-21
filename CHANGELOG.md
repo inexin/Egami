@@ -5,6 +5,9 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
+- Egami.Formats.Extended: reads GoPro GPR raw files (the HERO5 to HERO11 Black and the Fusion), a DNG whose raw data is VC-5
+  (compression 9). Mosaics are bit for bit those GoPro's decoder writes. A zero AsShotNeutral counts as none, and the HERO7 and
+  HERO10 develop with Adobe's measured colour matrices.
 - Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
   else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
   `--frame`, `--play` for animations and `--font-cell` for the shape in terminals that stretch Sixel. Soft transparency is
