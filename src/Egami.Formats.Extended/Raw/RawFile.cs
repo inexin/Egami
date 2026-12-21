@@ -101,6 +101,23 @@ internal sealed class RawFile : IDisposable
             }
         }
 
+        if (maker is RawKind.Crw or RawKind.Mrw)
+        {
+            try
+            {
+                (RawFrame older, RawTiff view) = maker == RawKind.Crw ? CrwParser.Parse(source) : MrwParser.Parse(source);
+                return new RawFile(source, view, older);
+            }
+            catch (InvalidDataException e)
+            {
+                throw input.Corrupt(0, e.Message);
+            }
+            catch (Exception e) when (MakerDecoders.Malformed(e))
+            {
+                throw input.Corrupt(0, "The file's structure is malformed.");
+            }
+        }
+
         if (maker == RawKind.Raf)
         {
             try

@@ -18,6 +18,8 @@ internal enum RawKind
     Raf,
     Cr3,
     Srw,
+    Crw,
+    Mrw,
 }
 
 /// <summary>The codecs of maker sensor data, decoded by <see cref="MakerDecoders"/>; <see cref="Tiff"/> is TIFF's own compressions.</summary>
@@ -50,6 +52,8 @@ internal enum RawCodec
     SamsungV0,
     SamsungV1,
     SamsungV2,
+    CanonCrw,
+    MrwWords,
 }
 
 /// <summary>
@@ -71,6 +75,16 @@ internal static class MakerParser
         if (Cr3Parser.IsCr3(header))
         {
             return RawKind.Cr3;
+        }
+
+        if (CrwParser.IsCrw(header))
+        {
+            return RawKind.Crw;
+        }
+
+        if (MrwParser.IsMrw(header))
+        {
+            return RawKind.Mrw;
         }
 
         if (!RawTiff.TryHeader(header, out bool bigEndian, out ushort magic, out uint first))

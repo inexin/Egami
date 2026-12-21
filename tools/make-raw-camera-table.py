@@ -62,7 +62,7 @@ import urllib.request
 
 REPOSITORY = "https://raw.pixls.us/json/getrepository.php?set=all"
 CONVERTER = r"C:\Program Files\Adobe\Adobe DNG Converter\Adobe DNG Converter.exe"
-FORMATS = ["cr2", "cr3", "nef", "nrw", "pef", "arw", "sr2", "orf", "rw2", "raw", "rwl", "raf", "srw", "gpr"]
+FORMATS = ["cr2", "cr3", "nef", "nrw", "pef", "arw", "sr2", "orf", "rw2", "raw", "rwl", "raf", "srw", "gpr", "crw", "mrw"]
 # .raw names many unrelated formats; only Panasonic's and Leica's (RW2's layout, RW2 spec section 1) are Egami's.
 RAW_MAKES = ("panasonic", "leica")
 CACHE = os.path.join(".cache", "raw-cameras")
@@ -76,6 +76,7 @@ TAG_FM1, TAG_FM2 = 50964, 50965
 TAG_BASELINE = 50730
 TAG_NEWSUBFILE, TAG_WIDTH, TAG_HEIGHT = 254, 256, 257
 TAG_BLACK_REPEAT, TAG_BLACK, TAG_WHITE = 50713, 50714, 50717
+TAG_LINEARIZATION = 50712
 TAG_CROP_ORIGIN, TAG_CROP_SIZE, TAG_ACTIVE = 50719, 50720, 50829
 VERSION = 3
 
@@ -256,6 +257,18 @@ def colour(dng):
         return [int(round(x)) for x in v] if v else None
 
     black = t.values(TAG_BLACK, raw)
+    white = (ints(TAG_WHITE) or [65535])[0]
+    curve = t.values(TAG_LINEARIZATION, raw)
+    if curve and black:
+        # Adobe gives a few bodies' data a LinearizationTable (the EOS 300D's, 4001 points) and states the levels after it. Egami
+        # applies none for these bodies, so the table's levels are the codes the file holds: each level is put back through the curve.
+        def code(level):
+            c = next((i for i, v in enumerate(curve) if v >= level), len(curve) - 1)
+            if c == 0 or curve[c] == level:
+                return float(c)
+            return c - 1 + (level - curve[c - 1]) / (curve[c] - curve[c - 1])
+        black = [code(b) for b in black]
+        white = int(round(code(white)))
     return {
         "version": VERSION,
         "size": [ints(TAG_WIDTH)[0], ints(TAG_HEIGHT)[0]],
@@ -263,7 +276,7 @@ def colour(dng):
         "crop": (ints(TAG_CROP_ORIGIN) or []) + (ints(TAG_CROP_SIZE) or []) or None,
         "blackRepeat": ints(TAG_BLACK_REPEAT) or [1, 1],
         "black": [round(x, 2) for x in black] if black else [0],
-        "white": (ints(TAG_WHITE) or [65535])[0],
+        "white": white,
         "dngMake": t.values(TAG_MAKE) or "",
         "dngModel": t.values(TAG_MODEL) or "",
         "unique": t.values(TAG_UNIQUE) or "",

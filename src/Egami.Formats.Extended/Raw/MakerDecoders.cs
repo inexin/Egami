@@ -149,6 +149,12 @@ internal static class MakerDecoders
             case RawCodec.SamsungV2:
                 SamsungDecoder.V2(data, pixels, sensor.Bits);
                 break;
+            case RawCodec.CanonCrw:
+                CanonCrwDecoder.Decode(data, pixels, (CrwLayout)sensor.CodecData!, damaged);
+                break;
+            case RawCodec.MrwWords:
+                MrwWords(data, pixels);
+                break;
             default:
                 throw new NotSupportedException($"Egami does not read the {sensor.Codec} raw codec yet.");
         }
@@ -218,6 +224,16 @@ internal static class MakerDecoders
     }
 
     /// <summary>12-bit samples packed two in three bytes, least significant bits first (Sony spec, section 6; Fujifilm's 12-bit RAF, measured).</summary>
+    /// <summary>Minolta's 16-bit storage: a big-endian word each, though only 12 bits are sensor data (what lies above reads as full).</summary>
+    private static void MrwWords(ReadOnlySpan<byte> data, RawPixels pixels)
+    {
+        Span<ushort> output = pixels.U16;
+        for (int i = 0; i < output.Length && (i * 2) + 1 < data.Length; i++)
+        {
+            output[i] = (ushort)Math.Min(System.Buffers.Binary.BinaryPrimitives.ReadUInt16BigEndian(data[(i * 2)..]), (ushort)4095);
+        }
+    }
+
     private static void Packed12Lsb(ReadOnlySpan<byte> data, RawPixels pixels)
     {
         Span<ushort> out16 = pixels.U16;

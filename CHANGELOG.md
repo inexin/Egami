@@ -5,6 +5,10 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
+- Egami.Formats.Extended: reads Canon CRW raw files (the EOS D30, D60, 10D, 300D and Digital Rebel, and the PowerShot G1 and G6)
+  and Minolta MRW (the Dynax, Maxxum and Alpha 5D and 7D, DiMAGE 5 and A2). The CRW mosaics are those craft-raw's decoder
+  gives, which match Adobe DNG Converter's bit for bit; so are the MRW ones. The PowerShot G5's coding is refused, and the G1's
+  complementary-colour sensor reads as a mosaic but does not develop. The camera table has a line for each body.
 - Egami.Formats.Extended: reads GoPro GPR raw files (the HERO5 to HERO11 Black and the Fusion), a DNG whose raw data is VC-5
   (compression 9). Mosaics are bit for bit those GoPro's decoder writes. A zero AsShotNeutral counts as none, and the HERO7 and
   HERO10 develop with Adobe's measured colour matrices.
