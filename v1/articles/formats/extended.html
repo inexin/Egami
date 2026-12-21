@@ -88,7 +88,7 @@
 <h1 id="extended-formats">Extended formats</h1>
 
 <p>Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster,
-XBM, XPM, WBMP, Farbfeld, Sixel, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF), DjVu documents, OpenRaster, GIMP XCF and Paint.NET images and Krita files and writes DNG, and has DICOM as a
+XBM, XPM, WBMP, Farbfeld, Sixel, Macintosh PICT pictures (read), JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF), DjVu documents, OpenRaster, GIMP XCF and Paint.NET images and Krita files and writes DNG, and has DICOM as a
 preview. They are plugins on core Egami's public format API, the one <a href="custom.html">your own format</a> uses,
 so they load, probe, stream and save as the core formats do, inside the same safety limits. The package depends on core
 Egami only and ships with every Egami release.</p>
@@ -170,6 +170,12 @@ Console.WriteLine($&quot;{info.Format.Name} {info.Width}×{info.Height} {info.La
 <td><code>FarbfeldFormat</code></td>
 <td>16-bit RGBA</td>
 <td>16-bit RGBA</td>
+</tr>
+<tr>
+<td><a href="pict.html">PICT</a></td>
+<td><code>PictFormat</code></td>
+<td>Macintosh QuickDraw pictures, version 1, 2 and extended 2, as <code>.pict</code> files or bare: shapes, patterns, transfer modes, pixel maps, bitmap-font text and QuickTime still images, drawn exactly as Mac OS 9 or the 68k ROM draws them, through <code>PictReaderOptions</code></td>
+<td>—</td>
 </tr>
 <tr>
 <td><a href="sixel.html">Sixel</a></td>

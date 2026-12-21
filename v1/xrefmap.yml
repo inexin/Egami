@@ -63596,6 +63596,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithPcx
   nameWithType: ExtendedContextExtensions.WithPcx
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithPict(Egami.EgamiContext)
+  name: WithPict(EgamiContext)
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithPict_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Extended.ExtendedContextExtensions.WithPict(Egami.EgamiContext)
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithPict(Egami.EgamiContext)
+  nameWithType: ExtendedContextExtensions.WithPict(EgamiContext)
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithPict*
+  name: WithPict
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithPict_
+  commentId: Overload:Egami.Formats.Extended.ExtendedContextExtensions.WithPict
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithPict
+  nameWithType: ExtendedContextExtensions.WithPict
 - uid: Egami.Formats.Extended.ExtendedContextExtensions.WithRaw(Egami.EgamiContext)
   name: WithRaw(EgamiContext)
   href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithRaw_Egami_EgamiContext_
@@ -66623,6 +66636,484 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.Pcx.PcxFormat.Info
   nameWithType: PcxFormat.Info
+- uid: Egami.Formats.Extended.Pict
+  name: Egami.Formats.Extended.Pict
+  href: api/Egami.Formats.Extended.Pict.html
+  commentId: N:Egami.Formats.Extended.Pict
+  fullName: Egami.Formats.Extended.Pict
+  nameWithType: Egami.Formats.Extended.Pict
+- uid: Egami.Formats.Extended.Pict.PictFormat
+  name: PictFormat
+  href: api/Egami.Formats.Extended.Pict.PictFormat.html
+  commentId: T:Egami.Formats.Extended.Pict.PictFormat
+  fullName: Egami.Formats.Extended.Pict.PictFormat
+  nameWithType: PictFormat
+- uid: Egami.Formats.Extended.Pict.PictFormat.Info
+  name: Info
+  href: api/Egami.Formats.Extended.Pict.PictFormat.html#Egami_Formats_Extended_Pict_PictFormat_Info
+  commentId: P:Egami.Formats.Extended.Pict.PictFormat.Info
+  fullName: Egami.Formats.Extended.Pict.PictFormat.Info
+  nameWithType: PictFormat.Info
+- uid: Egami.Formats.Extended.Pict.PictFormat.Info*
+  name: Info
+  href: api/Egami.Formats.Extended.Pict.PictFormat.html#Egami_Formats_Extended_Pict_PictFormat_Info_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictFormat.Info
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictFormat.Info
+  nameWithType: PictFormat.Info
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions
+  name: PictReaderOptions
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html
+  commentId: T:Egami.Formats.Extended.Pict.PictReaderOptions
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions
+  nameWithType: PictReaderOptions
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.Default
+  name: Default
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Default
+  commentId: P:Egami.Formats.Extended.Pict.PictReaderOptions.Default
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.Default
+  nameWithType: PictReaderOptions.Default
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.Default*
+  name: Default
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Default_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictReaderOptions.Default
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.Default
+  nameWithType: PictReaderOptions.Default
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.Fonts
+  name: Fonts
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Fonts
+  commentId: P:Egami.Formats.Extended.Pict.PictReaderOptions.Fonts
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.Fonts
+  nameWithType: PictReaderOptions.Fonts
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.Fonts*
+  name: Fonts
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Fonts_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictReaderOptions.Fonts
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.Fonts
+  nameWithType: PictReaderOptions.Fonts
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha
+  name: PreserveAlpha
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_PreserveAlpha
+  commentId: P:Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha
+  nameWithType: PictReaderOptions.PreserveAlpha
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha*
+  name: PreserveAlpha
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_PreserveAlpha_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha
+  nameWithType: PictReaderOptions.PreserveAlpha
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw
+  name: QuickDraw
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_QuickDraw
+  commentId: P:Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw
+  nameWithType: PictReaderOptions.QuickDraw
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw*
+  name: QuickDraw
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_QuickDraw_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw
+  nameWithType: PictReaderOptions.QuickDraw
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.Resolution
+  name: Resolution
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Resolution
+  commentId: P:Egami.Formats.Extended.Pict.PictReaderOptions.Resolution
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.Resolution
+  nameWithType: PictReaderOptions.Resolution
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.Resolution*
+  name: Resolution
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Resolution_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictReaderOptions.Resolution
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.Resolution
+  nameWithType: PictReaderOptions.Resolution
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth
+  name: ScreenDepth
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_ScreenDepth
+  commentId: P:Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth
+  nameWithType: PictReaderOptions.ScreenDepth
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth*
+  name: ScreenDepth
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_ScreenDepth_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth
+  nameWithType: PictReaderOptions.ScreenDepth
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback
+  name: TextFallback
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_TextFallback
+  commentId: P:Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback
+  nameWithType: PictReaderOptions.TextFallback
+- uid: Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback*
+  name: TextFallback
+  href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_TextFallback_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback
+  nameWithType: PictReaderOptions.TextFallback
+- uid: Egami.Formats.Extended.Pict.PictResolution
+  name: PictResolution
+  href: api/Egami.Formats.Extended.Pict.PictResolution.html
+  commentId: T:Egami.Formats.Extended.Pict.PictResolution
+  fullName: Egami.Formats.Extended.Pict.PictResolution
+  nameWithType: PictResolution
+- uid: Egami.Formats.Extended.Pict.PictResolution.Native
+  name: Native
+  href: api/Egami.Formats.Extended.Pict.PictResolution.html#Egami_Formats_Extended_Pict_PictResolution_Native
+  commentId: F:Egami.Formats.Extended.Pict.PictResolution.Native
+  fullName: Egami.Formats.Extended.Pict.PictResolution.Native
+  nameWithType: PictResolution.Native
+- uid: Egami.Formats.Extended.Pict.PictResolution.PictureFrame
+  name: PictureFrame
+  href: api/Egami.Formats.Extended.Pict.PictResolution.html#Egami_Formats_Extended_Pict_PictResolution_PictureFrame
+  commentId: F:Egami.Formats.Extended.Pict.PictResolution.PictureFrame
+  fullName: Egami.Formats.Extended.Pict.PictResolution.PictureFrame
+  nameWithType: PictResolution.PictureFrame
+- uid: Egami.Formats.Extended.QuickDraw
+  name: Egami.Formats.Extended.QuickDraw
+  href: api/Egami.Formats.Extended.QuickDraw.html
+  commentId: N:Egami.Formats.Extended.QuickDraw
+  fullName: Egami.Formats.Extended.QuickDraw
+  nameWithType: Egami.Formats.Extended.QuickDraw
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary
+  name: FontLibrary
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.FontLibrary
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary
+  nameWithType: FontLibrary
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily(System.Int32,System.String,System.Byte[])
+  name: AddFamily(int, string?, byte[])
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddFamily_System_Int32_System_String_System_Byte___
+  commentId: M:Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily(System.Int32,System.String,System.Byte[])
+  name.vb: AddFamily(Integer, String, Byte())
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily(int, string?, byte[])
+  fullName.vb: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily(Integer, String, Byte())
+  nameWithType: FontLibrary.AddFamily(int, string?, byte[])
+  nameWithType.vb: FontLibrary.AddFamily(Integer, String, Byte())
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily*
+  name: AddFamily
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddFamily_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily
+  nameWithType: FontLibrary.AddFamily
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont(System.Int32,System.Byte[],System.String)
+  name: AddFont(int, byte[], string?)
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddFont_System_Int32_System_Byte___System_String_
+  commentId: M:Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont(System.Int32,System.Byte[],System.String)
+  name.vb: AddFont(Integer, Byte(), String)
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont(int, byte[], string?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont(Integer, Byte(), String)
+  nameWithType: FontLibrary.AddFont(int, byte[], string?)
+  nameWithType.vb: FontLibrary.AddFont(Integer, Byte(), String)
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont*
+  name: AddFont
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddFont_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont
+  nameWithType: FontLibrary.AddFont
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable(System.Int32,System.Byte[])
+  name: AddFontColorTable(int, byte[])
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddFontColorTable_System_Int32_System_Byte___
+  commentId: M:Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable(System.Int32,System.Byte[])
+  name.vb: AddFontColorTable(Integer, Byte())
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable(int, byte[])
+  fullName.vb: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable(Integer, Byte())
+  nameWithType: FontLibrary.AddFontColorTable(int, byte[])
+  nameWithType.vb: FontLibrary.AddFontColorTable(Integer, Byte())
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable*
+  name: AddFontColorTable
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddFontColorTable_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable
+  nameWithType: FontLibrary.AddFontColorTable
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt(System.Int32,System.Byte[])
+  name: AddNfnt(int, byte[])
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddNfnt_System_Int32_System_Byte___
+  commentId: M:Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt(System.Int32,System.Byte[])
+  name.vb: AddNfnt(Integer, Byte())
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt(int, byte[])
+  fullName.vb: Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt(Integer, Byte())
+  nameWithType: FontLibrary.AddNfnt(int, byte[])
+  nameWithType.vb: FontLibrary.AddNfnt(Integer, Byte())
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt*
+  name: AddNfnt
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddNfnt_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt
+  nameWithType: FontLibrary.AddNfnt
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork(System.Byte[])
+  name: AddResourceFork(byte[])
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddResourceFork_System_Byte___
+  commentId: M:Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork(System.Byte[])
+  name.vb: AddResourceFork(Byte())
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork(byte[])
+  fullName.vb: Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork(Byte())
+  nameWithType: FontLibrary.AddResourceFork(byte[])
+  nameWithType.vb: FontLibrary.AddResourceFork(Byte())
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork*
+  name: AddResourceFork
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_AddResourceFork_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork
+  nameWithType: FontLibrary.AddResourceFork
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId
+  name: ApplicationFontId
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_ApplicationFontId
+  commentId: P:Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId
+  nameWithType: FontLibrary.ApplicationFontId
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId*
+  name: ApplicationFontId
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_ApplicationFontId_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId
+  nameWithType: FontLibrary.ApplicationFontId
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId
+  name: SystemFontId
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_SystemFontId
+  commentId: P:Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId
+  nameWithType: FontLibrary.SystemFontId
+- uid: Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId*
+  name: SystemFontId
+  href: api/Egami.Formats.Extended.QuickDraw.FontLibrary.html#Egami_Formats_Extended_QuickDraw_FontLibrary_SystemFontId_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId
+  nameWithType: FontLibrary.SystemFontId
+- uid: Egami.Formats.Extended.QuickDraw.ITextFallback
+  name: ITextFallback
+  href: api/Egami.Formats.Extended.QuickDraw.ITextFallback.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.ITextFallback
+  fullName: Egami.Formats.Extended.QuickDraw.ITextFallback
+  nameWithType: ITextFallback
+- uid: Egami.Formats.Extended.QuickDraw.ITextFallback.Render(System.String,Egami.Formats.Extended.QuickDraw.TextFallbackStyle)
+  name: Render(string, TextFallbackStyle)
+  href: api/Egami.Formats.Extended.QuickDraw.ITextFallback.html#Egami_Formats_Extended_QuickDraw_ITextFallback_Render_System_String_Egami_Formats_Extended_QuickDraw_TextFallbackStyle_
+  commentId: M:Egami.Formats.Extended.QuickDraw.ITextFallback.Render(System.String,Egami.Formats.Extended.QuickDraw.TextFallbackStyle)
+  name.vb: Render(String, TextFallbackStyle)
+  fullName: Egami.Formats.Extended.QuickDraw.ITextFallback.Render(string, Egami.Formats.Extended.QuickDraw.TextFallbackStyle)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.ITextFallback.Render(String, Egami.Formats.Extended.QuickDraw.TextFallbackStyle)
+  nameWithType: ITextFallback.Render(string, TextFallbackStyle)
+  nameWithType.vb: ITextFallback.Render(String, TextFallbackStyle)
+- uid: Egami.Formats.Extended.QuickDraw.ITextFallback.Render*
+  name: Render
+  href: api/Egami.Formats.Extended.QuickDraw.ITextFallback.html#Egami_Formats_Extended_QuickDraw_ITextFallback_Render_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.ITextFallback.Render
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.ITextFallback.Render
+  nameWithType: ITextFallback.Render
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVersion
+  name: QuickDrawVersion
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawVersion
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVersion
+  nameWithType: QuickDrawVersion
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacOS9
+  name: MacOS9
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.html#Egami_Formats_Extended_QuickDraw_QuickDrawVersion_MacOS9
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacOS9
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacOS9
+  nameWithType: QuickDrawVersion.MacOS9
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacRom
+  name: MacRom
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.html#Egami_Formats_Extended_QuickDraw_QuickDrawVersion_MacRom
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacRom
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacRom
+  nameWithType: QuickDrawVersion.MacRom
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask
+  name: TextFallbackMask
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.TextFallbackMask
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask
+  nameWithType: TextFallbackMask
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Byte[],System.Single)
+  name: TextFallbackMask(int, int, int, int, byte[], float)
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask__ctor_System_Int32_System_Int32_System_Int32_System_Int32_System_Byte___System_Single_
+  commentId: M:Egami.Formats.Extended.QuickDraw.TextFallbackMask.#ctor(System.Int32,System.Int32,System.Int32,System.Int32,System.Byte[],System.Single)
+  name.vb: New(Integer, Integer, Integer, Integer, Byte(), Single)
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.TextFallbackMask(int, int, int, int, byte[], float)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.TextFallbackMask.New(Integer, Integer, Integer, Integer, Byte(), Single)
+  nameWithType: TextFallbackMask.TextFallbackMask(int, int, int, int, byte[], float)
+  nameWithType.vb: TextFallbackMask.New(Integer, Integer, Integer, Integer, Byte(), Single)
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.#ctor*
+  name: TextFallbackMask
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask__ctor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackMask.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.TextFallbackMask
+  fullName.vb: Egami.Formats.Extended.QuickDraw.TextFallbackMask.New
+  nameWithType: TextFallbackMask.TextFallbackMask
+  nameWithType.vb: TextFallbackMask.New
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Advance
+  name: Advance
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Advance
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Advance
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Advance
+  nameWithType: TextFallbackMask.Advance
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Advance*
+  name: Advance
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Advance_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Advance
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Advance
+  nameWithType: TextFallbackMask.Advance
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Bits
+  name: Bits
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Bits
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Bits
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Bits
+  nameWithType: TextFallbackMask.Bits
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Bits*
+  name: Bits
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Bits_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Bits
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Bits
+  nameWithType: TextFallbackMask.Bits
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Height
+  name: Height
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Height
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Height
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Height
+  nameWithType: TextFallbackMask.Height
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Height*
+  name: Height
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Height_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Height
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Height
+  nameWithType: TextFallbackMask.Height
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginX
+  name: OriginX
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_OriginX
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginX
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginX
+  nameWithType: TextFallbackMask.OriginX
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginX*
+  name: OriginX
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_OriginX_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginX
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginX
+  nameWithType: TextFallbackMask.OriginX
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginY
+  name: OriginY
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_OriginY
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginY
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginY
+  nameWithType: TextFallbackMask.OriginY
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginY*
+  name: OriginY
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_OriginY_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginY
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginY
+  nameWithType: TextFallbackMask.OriginY
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Width
+  name: Width
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Width
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Width
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Width
+  nameWithType: TextFallbackMask.Width
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Width*
+  name: Width
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html#Egami_Formats_Extended_QuickDraw_TextFallbackMask_Width_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackMask.Width
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackMask.Width
+  nameWithType: TextFallbackMask.Width
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle
+  name: TextFallbackStyle
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.TextFallbackStyle
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle
+  nameWithType: TextFallbackStyle
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.#ctor(System.Int32,System.Int32,System.Int32,System.String)
+  name: TextFallbackStyle(int, int, int, string?)
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle__ctor_System_Int32_System_Int32_System_Int32_System_String_
+  commentId: M:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.#ctor(System.Int32,System.Int32,System.Int32,System.String)
+  name.vb: New(Integer, Integer, Integer, String)
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.TextFallbackStyle(int, int, int, string?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.New(Integer, Integer, Integer, String)
+  nameWithType: TextFallbackStyle.TextFallbackStyle(int, int, int, string?)
+  nameWithType.vb: TextFallbackStyle.New(Integer, Integer, Integer, String)
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.#ctor*
+  name: TextFallbackStyle
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle__ctor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.TextFallbackStyle
+  fullName.vb: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.New
+  nameWithType: TextFallbackStyle.TextFallbackStyle
+  nameWithType.vb: TextFallbackStyle.New
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face
+  name: Face
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_Face
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face
+  nameWithType: TextFallbackStyle.Face
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face*
+  name: Face
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_Face_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face
+  nameWithType: TextFallbackStyle.Face
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId
+  name: FontId
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_FontId
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId
+  nameWithType: TextFallbackStyle.FontId
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId*
+  name: FontId
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_FontId_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId
+  nameWithType: TextFallbackStyle.FontId
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName
+  name: FontName
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_FontName
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName
+  nameWithType: TextFallbackStyle.FontName
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName*
+  name: FontName
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_FontName_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName
+  nameWithType: TextFallbackStyle.FontName
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size
+  name: Size
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_Size
+  commentId: P:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size
+  nameWithType: TextFallbackStyle.Size
+- uid: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size*
+  name: Size
+  href: api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html#Egami_Formats_Extended_QuickDraw_TextFallbackStyle_Size_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size
+  nameWithType: TextFallbackStyle.Size
 - uid: Egami.Formats.Extended.Raw
   name: Egami.Formats.Extended.Raw
   href: api/Egami.Formats.Extended.Raw.html

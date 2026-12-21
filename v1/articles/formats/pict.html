@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>PICT | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="PICT | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/formats/pict.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="pict">PICT</h1>
+
+<p>PICT is the Macintosh's picture format: a list of QuickDraw drawing commands (shapes, patterns, text, bitmaps and QuickTime
+images), not a grid of pixels. Egami reads it through the Egami.Formats.Extended package by drawing the commands the way a
+Macintosh does: register it with <code>WithPict()</code> or <code>WithExtendedFormats()</code> (<a href="extended.html">Extended formats</a>). PICT is read only.</p>
+<table>
+<thead>
+<tr>
+<th></th>
+<th></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Reads</td>
+<td>Version 1, version 2 and extended version 2 pictures, as <code>.pict</code> files (512-byte header first) or bare as a <code>PICT</code> resource holds them</td>
+</tr>
+<tr>
+<td>Writes</td>
+<td>—</td>
+</tr>
+<tr>
+<td>Natural pixel type</td>
+<td><code>Rgba8</code></td>
+</tr>
+<tr>
+<td><code>FormatInfo</code></td>
+<td><code>PictFormat.Info</code>: name <code>PICT</code>, extensions <code>.pict</code>, <code>.pct</code> and <code>.pic</code>, MIME type <code>image/x-pict</code></td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">// PICT (.pict, .pct, .pic) is the Macintosh's picture format; WithExtendedFormats() registers it too.
+EgamiContext context = EgamiContext.Default.WithPict();
+
+// Probe reads the size from the header. Load draws the picture the way QuickDraw does, into its frame at 72 dpi.
+RasterInfo info = Raster.Probe(&quot;shapes.pict&quot;, context);
+using Raster&lt;Rgba8&gt; picture = Raster.Load&lt;Rgba8&gt;(&quot;shapes.pict&quot;, context);
+Console.WriteLine($&quot;{info.Width}×{info.Height}, {picture.Metadata.Resolution}&quot;);
+
+// PICT is read only: save the drawing in a format Egami writes.
+picture.Save(&quot;shapes.png&quot;);
+</code></pre><h2 id="reading">Reading</h2>
+<p>Load draws the picture into a raster the size of its frame, at 72 dpi, as <code>DrawPicture</code> draws it into its own frame. A picture
+that carries a higher resolution (extended version 2) is scaled into the frame; <code>PictReaderOptions.Resolution</code> set to
+<code>PictResolution.Native</code> draws it at its own resolution instead, one pixel per unit, and <code>Metadata.Resolution</code> says which. Pixels
+the picture never draws stay transparent. Probe reads the size from the header without drawing.</p>
+<p>Every opcode of <em>Inside Macintosh: Imaging With QuickDraw</em>, Appendix A, is parsed or skipped by its operand size. The renderer
+reproduces QuickDraw's integer behaviour exactly: regions and the scan conversion of ovals, round rectangles, arcs and polygons,
+pen sizes and patterns, all transfer modes (Boolean, arithmetic and hilite), CopyBits and StretchBits with QuickDraw's row and
+column scaling, colorizing of 1-bit sources, and pixel maps of 1 to 32 bits, indexed, direct, packed or planar, with PackBits
+rows. Two QuickDraws differ in rounding and edge rules, and <code>PictReaderOptions.QuickDraw</code> picks one: <code>QuickDrawVersion.MacOS9</code>
+(the default) or the 68k ROM's <code>QuickDrawVersion.MacRom</code>. <code>PictReaderOptions.ScreenDepth</code> draws as a screen of 1, 2, 4, 8 or 16
+bits would, with the Macintosh's default colour tables, QuickDraw's colour matching and its dithering; the result is still RGBA.</p>
+<h3 id="text">Text</h3>
+<p>QuickDraw draws text with bitmap fonts, and no fonts are built in. Add the resource forks of a font suitcase, the System file or
+an application to a <code>FontLibrary</code> (<code>AddResourceFork</code>, or <code>AddFamily</code>, <code>AddNfnt</code> and <code>AddFont</code> for single resources) and pass it
+as <code>PictReaderOptions.Fonts</code>: the Font Manager's choice of strike, scaling and style, and the character generator, then place
+every pixel as the Macintosh does. Text in a family the library lacks goes to <code>PictReaderOptions.TextFallback</code>, an
+<code>ITextFallback</code> that rasterizes a run (a <code>TextFallbackStyle</code>: font, face and size) into a <code>TextFallbackMask</code> (TrueType-only
+families, for one); with neither, the text is left out and the
+pen does not move.</p>
+<pre><code class="lang-csharp">EgamiContext context = EgamiContext.Default.WithPict();
+
+// Draw as the 68k ROM's QuickDraw does, on a 4-bit screen with the Macintosh's 16 colors.
+PictReaderOptions screen = new() { QuickDraw = QuickDrawVersion.MacRom, ScreenDepth = 4 };
+using Raster&lt;Rgba8&gt; sixteen = Raster.Load&lt;Rgba8&gt;(&quot;shapes.pict&quot;, context, screen);
+
+// Text needs the Macintosh's own bitmap fonts: add the resource forks of a font suitcase or the System file.
+FontLibrary fonts = new();
+// fonts.AddResourceFork(File.ReadAllBytes(&quot;Geneva.rsrc&quot;));
+PictReaderOptions withFonts = new() { Fonts = fonts, Resolution = PictResolution.Native };
+using Raster&lt;Rgba8&gt; native = Raster.Load&lt;Rgba8&gt;(&quot;shapes.pict&quot;, context, withFonts);
+</code></pre><h3 id="quicktime-images">QuickTime images</h3>
+<p>A picture can hold QuickTime-compressed images. Egami decodes the still-image codecs of the era itself: Animation (<code>rle </code>),
+Cinepak (<code>cvid</code>), Apple Video (<code>rpza</code>), Graphics (<code>smc </code>), Planar RGB (<code>8BPS</code>), raw (<code>raw </code>), YUV (<code>yuv2</code> and <code>YVU9</code>), TGA
+(<code>tga </code>) and MacPaint (<code>PNTG</code>). JPEG, PNG, GIF, TIFF, WebP and Windows BMP images go through Egami's own readers. An image in
+another codec is not drawn; the picture's own fallback drawing shows, as on a Macintosh without that decompressor.</p>
+<h3 id="damaged-and-hostile-files">Damaged and hostile files</h3>
+<p>Truncated or invalid data is <code>CorruptDataException</code>, and a pixel format or codec the reader does not draw is
+<code>NotSupportedException</code>. The size is checked against the context's <a href="../guides/untrusted-input.md">safety limits</a> before anything
+is drawn, so a picture cannot ask for a canvas the limits forbid. The buffers its data sizes before it supplies the bytes (a pixel map's rows from <code>rowBytes</code> and the bounds, the bitmap of a QuickTime image from its description) are checked as well: each is refused with <code>LimitExceededException</code> when it is over <code>MaxTotalBytes</code>, <code>MaxPixels</code> or what is left of the memory budget, and rows the data cannot hold are <code>CorruptDataException</code>, before anything is allocated. The renderer allocates per picture, not per pixel.</p>
+<h3 id="detection">Detection</h3>
+<p>PICT has no magic number. Detection finds a <code>.pict</code> file (the picture's version and header opcodes follow the 512-byte header,
+zero or not) and a bare version 2 picture, whose frame, version opcode and header opcode are a signature. A bare version 1
+picture has only a two-byte version opcode, too weak to detect: it loads when the format is named (<code>Raster.Load(path, PictFormat.Info)</code>),
+or in a <code>.pict</code> file with an all-zero header.</p>
+<h2 id="checking-against-a-macintosh">Checking against a Macintosh</h2>
+<p>The renderer is checked pixel for pixel against pictures drawn by Mac OS 9 and ROM-era Macintosh emulators. The test pictures
+(<code>tests/images/pict/golden</code>) cover shapes, pen modes, lines, CopyBits in every mode and depth, colours, text, a 144 dpi picture
+and origin and clip changes. The screenshots and Apple's fonts are not in the repository, so that comparison runs only where you
+have them: capture each picture in SimpleText at 100% on a screen of millions of colours, save the screenshots as
+<code>screens/&lt;name&gt;.png</code> and the font resource forks in <code>fonts/</code> in a folder, and set <code>EGAMI_PICT_GOLDEN</code> to it before running the
+tests of <code>Egami.Formats.Extended.Tests</code> (<code>Pict.GoldenTests</code>).</p>
+<p>The code was written from Apple's documentation and from the behaviour of Mac OS 9 and the 68k ROM. Where Apple's opcode table (<em>Imaging With QuickDraw</em>, Appendix A) and the Macintosh differ, the reader does what the Macintosh does: the reserved opcodes <code>$00D0</code> to <code>$00DF</code> carry a 2-byte length, not the table's 4. Comments in the source cite
+sections of the notes it was written from, ClassicMac's <code>docs/formats/graphics/pict.md</code>, <code>quickdraw.md</code> and <code>quicktime.md</code>
+(<a href="https://github.com/inexin/ClassicMac">https://github.com/inexin/ClassicMac</a>).</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/formats/pict.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

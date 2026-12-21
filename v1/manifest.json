@@ -10269,6 +10269,146 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.PictFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.PictFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.PictFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictFormat.yml\" sourcestartlinenumber=\"1\">QuickDraw pictures, the Macintosh's PICT format: a <code>.pict</code> file (the 512-byte application header, then the picture) or\na bare picture as a <code>PICT</code> resource holds it, version 1, version 2 and extended version 2. Load draws the picture the\nway QuickDraw's <code>DrawPicture</code> does, into a <xref href=\"Egami.Pixels.Rgba8\" data-throw-if-not-resolved=\"false\"></xref> raster the size of the picture's frame at 72 dpi\n(<xref href=\"Egami.Formats.Extended.Pict.PictReaderOptions.Resolution\" data-throw-if-not-resolved=\"false\"></xref> asks for the picture's own resolution instead). Shapes are scan-converted as\nQuickDraw's regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed\nimages are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package's own\ncode, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. PICT is read only. Registered with\n<xref href=\"Egami.Formats.Extended.ExtendedContextExtensions.WithPict(Egami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.PictReaderOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.PictReaderOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.PictReaderOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictReaderOptions.yml\" sourcestartlinenumber=\"1\">Options for reading PICT with <xref href=\"Egami.Formats.Extended.Pict.PictFormat\" data-throw-if-not-resolved=\"false\"></xref>: which QuickDraw to reproduce, the screen it draws on, the fonts\nits text uses and the size of the result.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.PictResolution.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.PictResolution.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.PictResolution",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictResolution.yml\" sourcestartlinenumber=\"1\">The size a picture is drawn at.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.FontLibrary.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.FontLibrary.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.FontLibrary",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.FontLibrary.yml\" sourcestartlinenumber=\"1\">Classic Macintosh bitmap fonts for drawing a picture's text exactly as QuickDraw does: font families\n(<code>FOND</code> resources) and their bitmap strikes (<code>NFNT</code> and <code>FONT</code> resources), as found in the\nresource forks of font suitcases, the System file or an application. No fonts are built in.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.ITextFallback.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.ITextFallback.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.ITextFallback",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.ITextFallback.yml\" sourcestartlinenumber=\"1\">Rasterizes a run of text into a 1-bit mask, which the decoder then transfers with the picture's text mode\nand foreground color, like QuickDraw's own text drawing.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawVersion",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.yml\" sourcestartlinenumber=\"1\">The QuickDraw implementation to draw as. The two differ in a few rounding and edge rules.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.TextFallbackMask",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.TextFallbackMask.yml\" sourcestartlinenumber=\"1\">A rasterized text run: ink bits plus where the pen (on the baseline) sits inside the mask.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.TextFallbackStyle",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.yml\" sourcestartlinenumber=\"1\">The QuickDraw text state a run of text is drawn with.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw",
+      "Summary": null
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.Raw.DngCompression.yml",
       "output": {
         ".html": {
@@ -25366,6 +25506,16 @@
       "output": {
         ".html": {
           "relative_path": "articles/formats/pcx.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
+      "source_relative_path": "articles/formats/pict.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/formats/pict.html"
         }
       },
       "version": ""
