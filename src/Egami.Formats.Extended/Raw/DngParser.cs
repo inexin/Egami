@@ -12,8 +12,12 @@ internal static class DngParser
     public const int PhotometricCfa = 32803;
     public const int PhotometricLinearRaw = 34892;
 
-    /// <summary>Reads the file; throws <see cref="InvalidDataException"/> when it has no raw IFD.</summary>
-    public static RawFrame Parse(RawTiff tiff, uint firstIfd)
+    /// <summary>
+    /// Reads the file; throws <see cref="InvalidDataException"/> when it has no raw IFD. <paramref name="fallbackCfa"/> is the
+    /// pattern for a raw IFD that gives none (Hasselblad's 3FR and FFF); <paramref name="preferTable"/> takes the camera table's
+    /// colour over the file's own where the table has the camera.
+    /// </summary>
+    public static RawFrame Parse(RawTiff tiff, uint firstIfd, RawCfa? fallbackCfa = null, bool preferTable = false)
     {
         List<RawIfd> all = [];
         foreach (RawIfd ifd in tiff.Chain(firstIfd, MaxIfds))
@@ -31,8 +35,8 @@ internal static class DngParser
             && i.Int(RawTags.Photometric) is PhotometricCfa or PhotometricLinearRaw)
             ?? throw new InvalidDataException("The DNG has no raw IFD (NewSubFileType 0 with CFA or LinearRaw data).");
         RawFrame frame = new() { Sensor = Sensor(raw) };
-        Camera(frame, ifd0, raw);
-        RawData(frame, raw, ifd0);
+        Camera(frame, ifd0, raw, preferTable);
+        RawData(frame, raw, ifd0, fallbackCfa);
         foreach (RawIfd ifd in all)
         {
             if (ifd != raw && Preview(ifd) is RawPreviewSource preview)
@@ -99,7 +103,7 @@ internal static class DngParser
     }
 
     /// <summary>Reads the camera-wide tags, which DNG keeps in IFD0 (the raw IFD may repeat some).</summary>
-    private static void Camera(RawFrame frame, RawIfd ifd0, RawIfd raw)
+    internal static void Camera(RawFrame frame, RawIfd ifd0, RawIfd raw, bool preferTable)
     {
         frame.MetadataIfd = ifd0;
         frame.Make = ifd0.Ascii(RawTags.Make) ?? "";
@@ -126,13 +130,14 @@ internal static class DngParser
         profile.Illuminant1 = (int)Pick(RawTags.CalibrationIlluminant1).Int(RawTags.CalibrationIlluminant1);
         profile.Illuminant2 = (int)Pick(RawTags.CalibrationIlluminant2).Int(RawTags.CalibrationIlluminant2);
         profile.Name = ifd0.Ascii(RawTags.ProfileName);
-        if (profile.ColorMatrix1 is null && RawCameraTable.Find(frame.Make, frame.Model)?.Profile is RawProfile known)
+        if ((profile.ColorMatrix1 is null || preferTable) && RawCameraTable.Find(frame.Make, frame.Model)?.Profile is RawProfile known)
         {
-            // A DNG without colour data (some converters write none): the camera table's matrices.
+            // A DNG without colour data (some converters write none), or a file whose own matrix is a single one with no
+            // illuminant (Hasselblad's): the camera table's matrices.
             profile.ColorMatrix1 = known.ColorMatrix1;
             profile.ColorMatrix2 = known.ColorMatrix2;
-            profile.ForwardMatrix1 ??= known.ForwardMatrix1;
-            profile.ForwardMatrix2 ??= known.ForwardMatrix2;
+            profile.ForwardMatrix1 = preferTable ? known.ForwardMatrix1 : profile.ForwardMatrix1 ?? known.ForwardMatrix1;
+            profile.ForwardMatrix2 = preferTable ? known.ForwardMatrix2 : profile.ForwardMatrix2 ?? known.ForwardMatrix2;
             profile.Illuminant1 = known.Illuminant1;
             profile.Illuminant2 = known.Illuminant2;
         }
@@ -193,7 +198,7 @@ internal static class DngParser
     }
 
     /// <summary>Reads the tags that describe the raw data, from the raw IFD and, for what it lacks, IFD0.</summary>
-    private static void RawData(RawFrame frame, RawIfd raw, RawIfd ifd0)
+    internal static void RawData(RawFrame frame, RawIfd raw, RawIfd ifd0, RawCfa? fallbackCfa = null)
     {
         RawSensor sensor = frame.Sensor;
         int samples = sensor.Samples;
@@ -201,6 +206,12 @@ internal static class DngParser
         {
             long[]? dims = raw.Ints(RawTags.CfaRepeatPatternDim, 2);
             ReadOnlySpan<byte> pattern = raw.Bytes(RawTags.CfaPattern);
+            if (fallbackCfa is not null && !raw.Has(RawTags.CfaPattern))
+            {
+                dims = [fallbackCfa.Rows, fallbackCfa.Columns];
+                pattern = fallbackCfa.Colors;
+            }
+
             if (dims is not { Length: 2 } || dims[0] is < 1 or > 16 || dims[1] is < 1 or > 16 || pattern.Length < dims[0] * dims[1])
             {
                 throw new InvalidDataException("The DNG's CFA pattern is missing or does not match its repeat size.");
@@ -314,7 +325,7 @@ internal static class DngParser
     }
 
     /// <summary>Returns the preview an IFD holds: a baseline JPEG or 8-bit RGB, or <see langword="null"/>.</summary>
-    private static RawPreviewSource? Preview(RawIfd ifd)
+    internal static RawPreviewSource? Preview(RawIfd ifd)
     {
         int photometric = (int)ifd.Int(RawTags.Photometric, -1);
         int compression = (int)ifd.Int(RawTags.Compression, 1);

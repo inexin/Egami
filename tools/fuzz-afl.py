@@ -59,6 +59,7 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "raw-nikon": "tests/images/fuzz/raw-seeds/*.nef", "raw-sony": "tests/images/fuzz/raw-seeds/*.arw", "raw-fuji": "tests/images/fuzz/raw-seeds/*.raf", "raw-samsung": "tests/images/fuzz/raw-seeds/*.srw",
          # DNGs Egami wrote (DNG writing PR B): every compression, preview setting, LinearRaw and float.
          "raw-written": "tests/images/fuzz/raw-written-seeds/*",
+         "raw-older": "tests/images/fuzz/raw-seeds/*.3fr tests/images/fuzz/raw-seeds/*.fff tests/images/fuzz/raw-seeds/*.erf tests/images/fuzz/raw-seeds/*.mef",
          "raw-tiff": "tests/images/fuzz/raw-seeds/*.pef tests/images/fuzz/raw-seeds/*.arw tests/images/fuzz/raw-seeds/*.orf tests/images/fuzz/raw-seeds/*.rw2",
          "eps": "tests/images/fuzz/eps-seeds/*",
          "odg": "tests/images/fuzz/odg-seeds/*", "cdr": "tests/images/fuzz/cdr-seeds/*",

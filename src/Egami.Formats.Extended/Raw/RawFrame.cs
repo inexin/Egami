@@ -284,6 +284,12 @@ internal sealed class RawFrame
     /// <summary>Gets or sets whether the file gave its own active area and crop, which the camera table must not replace.</summary>
     public bool HasOwnCrop { get; set; }
 
+    /// <summary>
+    /// Gets or sets whether the file gives no white balance and the develop measures one from the embedded preview's neutral
+    /// pixels (ERF and MEF), once the mosaic is decoded (see <c>RawWhiteEstimate</c>).
+    /// </summary>
+    public bool EstimateWhite { get; set; }
+
     /// <summary>Gets or sets whether the file gave its own black levels, which the camera table must not replace.</summary>
     public bool HasOwnLevels { get; set; }
 

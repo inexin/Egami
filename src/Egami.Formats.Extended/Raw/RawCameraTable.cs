@@ -85,7 +85,18 @@ internal static class RawCameraTable
         return reader.ReadToEnd();
     }
 
-    private static string Key(string make, string model) => $"{make.Trim().ToUpperInvariant()}\u0001{model.Trim().ToUpperInvariant()}";
+    private static string Key(string make, string model)
+    {
+        make = make.Trim();
+        model = model.Trim();
+        if (make.Equals("Hasselblad", StringComparison.OrdinalIgnoreCase))
+        {
+            // Hasselblad's bodies spell one model with and without the make ("Hasselblad X2D 100C", "X2D 100C").
+            model = model.StartsWith("Hasselblad ", StringComparison.OrdinalIgnoreCase) ? model[11..].TrimStart() : model;
+        }
+
+        return $"{make.ToUpperInvariant()}\u0001{model.ToUpperInvariant()}";
+    }
 
     private static int Int(string s) => int.TryParse(s, NumberStyles.Integer, CultureInfo.InvariantCulture, out int v) ? v : 0;
 

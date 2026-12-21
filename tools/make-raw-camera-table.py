@@ -51,7 +51,7 @@ import urllib.request
 
 REPOSITORY = "https://raw.pixls.us/json/getrepository.php?set=all"
 CONVERTER = r"C:\Program Files\Adobe\Adobe DNG Converter\Adobe DNG Converter.exe"
-FORMATS = ["cr2", "cr3", "nef", "nrw", "pef", "arw", "sr2", "orf", "rw2", "raw", "rwl", "raf", "srw"]
+FORMATS = ["cr2", "cr3", "nef", "nrw", "pef", "arw", "sr2", "orf", "rw2", "raw", "rwl", "raf", "srw", "erf", "mef", "3fr", "fff"]
 # .raw names many unrelated formats; only Panasonic's and Leica's (RW2's layout, RW2 spec section 1) are Egami's.
 RAW_MAKES = ("panasonic", "leica")
 CACHE = os.path.join(".cache", "raw-cameras")
@@ -74,7 +74,7 @@ def reduced(row):
     return re.search(r"\b(sRAW|mRAW|sNEF)", row[2]) is not None
 
 
-def samples(repository, formats, reduced_only=False, non_commercial=()):
+def samples(repository, formats, reduced_only=False, non_commercial=(), extra_ids=()):
     """Returns the smallest full-resolution (or, with reduced_only, reduced) CC0 file of each camera in the given formats.
 
     Cameras named in non_commercial ("Make Model", lowercase) with no CC0 file take their smallest CC BY-NC-SA file instead,
@@ -93,6 +93,8 @@ def samples(repository, formats, reduced_only=False, non_commercial=()):
         if ext not in formats or (ext == "raw" and not row[0].strip().lower().startswith(RAW_MAKES)):
             continue
         key = (row[0].strip(), row[1].strip())
+        if int(re.search(r"getfile.php/(\d+)/", url).group(1)) in extra_ids:
+            key += (url,)  # one more sample of a model: what the file names one camera as, Adobe names two ways
         if key not in cameras or (cc0, -float(mb)) > (cameras[key]["cc0"], -cameras[key]["mb"]):
             cameras[key] = {"make": key[0], "model": key[1], "url": url, "name": name, "sha": sha, "mb": float(mb), "ext": ext,
                             "id": int(re.search(r"getfile.php/(\d+)/", url).group(1)), "cc0": cc0}
@@ -268,6 +270,8 @@ def main():
     parser.add_argument("--keep", action="store_true", help="keep downloads and DNGs")
     parser.add_argument("--non-commercial", default="", help="comma-separated 'Make Model' cameras that may be measured from a "
                         "CC BY-NC-SA sample when they have no CC0 one (deleted once read, even with --keep)")
+    parser.add_argument("--extra-ids", default="", help="comma-separated sample file ids to measure besides each camera's chosen "
+                        "sample (a model whose files Adobe converts two ways, such as the CFV-50c's)")
     parser.add_argument("--cameras", default="", help="comma-separated 'Make Model' cameras: measure only these")
     args = parser.parse_args()
     non_commercial = tuple(c.strip().lower() for c in args.non_commercial.split(",") if c.strip())
@@ -279,7 +283,8 @@ def main():
     if not os.path.exists(listing):
         with open(listing, "wb") as f:
             f.write(urllib.request.urlopen(REPOSITORY, timeout=600).read())
-    todo = samples(json.load(open(listing, encoding="utf-8")), args.formats.split(","), non_commercial=non_commercial)
+    extra_ids = {int(i) for i in args.extra_ids.split(",") if i.strip()}
+    todo = samples(json.load(open(listing, encoding="utf-8")), args.formats.split(","), non_commercial=non_commercial, extra_ids=extra_ids)
     if only:
         todo = [t for t in todo if f"{t['make']} {t['model']}".lower() in only]
     if args.limit:
