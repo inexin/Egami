@@ -719,8 +719,9 @@ public abstract partial class Raster
             stream.Position = start;
             return Probe(stream, context).Format.MimeTypes is [string first, ..] ? first : null;
         }
-        catch (EgamiException)
+        catch (Exception e) when (e is EgamiException or NotSupportedException)
         {
+            // Probing reads a TIFF's description of its pixels, and says NotSupportedException for one it does not read.
             return null;
         }
         finally

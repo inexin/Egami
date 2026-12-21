@@ -491,6 +491,52 @@ public sealed class SigningCommandTests : IDisposable
         Assert.True(count >= 5, $"the sample has only {count} command lines");
     }
 
+    // The CLI path holds no more of the picture than the library does: signing a file with 16 MiB more in it allocates the same.
+    [Fact]
+    [Trait("Category", "Allocation")]
+    public void SigningAllocatesTheSameForABigFile()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+        string sample = _tool.Copy(Png);
+        byte[] png = File.ReadAllBytes(_tool.PathOf(sample));
+
+        long Allocated(string name, int padding)
+        {
+            // An extra IDAT chunk of zeros before IEND: the file is bigger and decodes the same, and nothing here decodes it.
+            byte[] chunk = new byte[12 + padding];
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32BigEndian(chunk, padding);
+            "IDAT"u8.CopyTo(chunk.AsSpan(4));
+            uint crc = uint.MaxValue;
+            foreach (byte value in chunk.AsSpan(4, 4 + padding))
+            {
+                crc ^= value;
+                for (int bit = 0; bit < 8; bit++)
+                {
+                    crc = (crc & 1) != 0 ? (crc >> 1) ^ 0xEDB88320u : crc >> 1;
+                }
+            }
+
+            System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(chunk.AsSpan(8 + padding), ~crc);
+            File.WriteAllBytes(_tool.PathOf(name), [.. png.AsSpan(0, png.Length - 12), .. chunk, .. png.AsSpan(png.Length - 12)]);
+            long fewest = long.MaxValue;
+            for (int i = 0; i < 6; i++)
+            {
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                ToolRun run = Sign(name, "-o", "out-" + name, "--cert", SigningFiles.Chain, "--key", SigningFiles.Key);
+                fewest = Math.Min(fewest, GC.GetAllocatedBytesForCurrentThread() - before);
+                Assert.True(run.Code == 0, run.Text + run.Error);
+                File.Delete(_tool.PathOf("out-" + name));
+            }
+
+            return fewest;
+        }
+
+        long small = Allocated("small.png", 100);
+        long large = Allocated("large.png", 16 * 1024 * 1024);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{small:N0} bytes; with 16 MiB more: {large:N0} bytes");
+        Assert.True(large < small + 64_000, $"{large:N0} bytes for the large file, {small:N0} for the small one.");
+    }
+
     [Fact]
     public void TheHelpDoesNotOfferAPasswordOption()
     {

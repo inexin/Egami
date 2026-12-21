@@ -44,6 +44,11 @@ internal sealed class GifEmbedding : StoreEmbedding
 
         // After the screen descriptor and the global color table, before anything else: the first image comes after it.
         long insertAt = 13 + ((head[10] & 0x80) != 0 ? 3L << ((head[10] & 7) + 1) : 0);
+        if (insertAt > length)
+        {
+            throw new CorruptDataException("GIF", 13, "The GIF ends inside its color table.");
+        }
+
         if (removed.Count > 0)
         {
             insertAt = Math.Min(insertAt, removed.Min(r => r.Offset));

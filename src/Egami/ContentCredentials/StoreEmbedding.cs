@@ -200,7 +200,7 @@ internal abstract class StoreEmbedding
             return TiffEmbedding.Plan(stream, start, length, old);
         }
 
-        if (read >= 6 && head[..4].SequenceEqual("GIF8"u8))
+        if (read >= 6 && (head[..6].SequenceEqual("GIF87a"u8) || head[..6].SequenceEqual("GIF89a"u8)))
         {
             return GifEmbedding.Plan(stream, start, length, old);
         }

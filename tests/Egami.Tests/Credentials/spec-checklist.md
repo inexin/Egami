@@ -5,9 +5,9 @@ C and G of the [C2PA specification 2.5](https://spec.c2pa.org/) (CC BY 4.0, Coal
 Authenticity). The line numbers are those of `C2PA_Specification-2.5.md` in c2pa-org/specifications; each row gives the
 sentence's first words.
 
-Status: **done** = Egami does it; **writer** = a rule for claim generators; **caller** = the app's to keep; **n/a** = outside this package.
+Status: **done** = Egami does it; **writer** = a rule for claim generators that the signing review has not reached; **gap** = a rule for claim generators that Egami's signing does not meet (listed in the pull request that added the signing tools); **caller** = the app's to keep; **n/a** = outside this package.
 
-caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
+caller: 15, done: 652, gap: 15, n/a: 259, writer: 140 (total 1081).
 
 | Line | Clause | Sentence | Status | Where |
 |--:|---|---|---|---|
@@ -28,22 +28,22 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 920 | 8.8 | Claim generators shall not redact assertions with a label … | writer | Claim generator rule; this stage only reads. |
 | 920 | 8.8 | When creating an update manifest, the claim generator shall … | writer | Claim generator rule; this stage only reads. |
 | 942 | 8.9 | A direct `tdate`, or a map without `timeStampType`, shall … | done | Time maps give their value; tdate and map alike (AssertionDecoder.Time; C2paStoreTests.ReadsActionsWithTemplates) |
-| 960 | 9.1 | A `c2pa` URN shall consist of two mandatory and … | writer | Claim generator rule; this stage only reads. |
-| 971 | 9.1 | When present, the "Claim Generator identifier" string shall consist … | writer | Claim generator rule; this stage only reads. |
-| 973 | 9.1 | When present, the "Version and Reason" string shall consist … | writer | Claim generator rule; this stage only reads. |
-| 973 | 9.1 | In addition, when a "Version and Reason" string is … | writer | Claim generator rule; this stage only reads. |
-| 1026 | 9.2 | In such a case, the modified version of the … | writer | Claim generator rule; this stage only reads. |
-| 1030 | 9.2 | If the current URN does not contain a "Claim … | writer | Claim generator rule; this stage only reads. |
-| 1032 | 9.2 | In all cases, the claim generator shall append a … | writer | Claim generator rule; this stage only reads. |
-| 1043 | 9.3 | When working with assets that do not contain a … | writer | Claim generator rule; this stage only reads. |
-| 1053 | 9.4.1 | All references to information in the manifest, whether stored … | writer | Claim generator rule; this stage only reads. |
+| 960 | 9.1 | A `c2pa` URN shall consist of two mandatory and … | done | ManifestSigner ctor line 97: "urn:c2pa:" + Guid.NewGuid() (v4, no optional parts); C2paSigningTests.ASignedFileVerifiesAsTrusted checks the prefix only, not v4 |
+| 971 | 9.1 | When present, the "Claim Generator identifier" string shall consist … | n/a | Egami writes no claim generator identifier in labels it makes (urn:c2pa:UUID only); Relabel keeps the part of an ingredient's label as read |
+| 973 | 9.1 | When present, the "Version and Reason" string shall consist … | done | ManifestSigner.Relabel writes count_1 with positive integers; C2paSigningCaseTests.RelabelingFollowsSection92 |
+| 973 | 9.1 | In addition, when a "Version and Reason" string is … | done | Relabel gives an empty generator part when none (urn:c2pa:UUID::1_1); RelabelingFollowsSection92, AManifestThatClashesWithAnotherIsRelabeled |
+| 1026 | 9.2 | In such a case, the modified version of the … | done | ManifestSigner.Place relabels a different manifest of a taken label (Relabeled changes only the label); C2paSigningCaseTests.AManifestThatClashesWithAnotherIsRelabeled |
+| 1030 | 9.2 | If the current URN does not contain a "Claim … | done | ManifestSigner.Relabel: generator = parts[1] or empty, so a ':' is added; RelabelingFollowsSection92 (urn:c2pa:0b1c -> urn:c2pa:0b1c::1_1) |
+| 1032 | 9.2 | In all cases, the claim generator shall append a … | done | Relabel appends count_1, count from ++_relabelled starting at 1 (Place); RelabelingFollowsSection92. An existing version_reason is replaced, not appended (ABNF allows one) |
+| 1043 | 9.3 | When working with assets that do not contain a … | gap | ManifestSigner.ClaimBox line 465 writes a random xmp:iid GUID as instanceID; the file's xmpMM:InstanceID/DocumentID is never read (no XMP code in the signing path) nor put in the ingredient. Minor: 10.2.2 says should |
+| 1053 | 9.4.1 | All references to information in the manifest, whether stored … | done | All references are JUMBF URIs: ManifestSigner.HashedUri (self#jumbf=c2pa.assertions/..), claim signature self#jumbf=c2pa.signature, ingredient activeManifest self#jumbf=/c2pa/label; AComponentCarriesItsManifestsAndItsCheckIntoTheNewStore |
 | 1058 | 9.4.1 | When the reference is to a compressed manifest, the … | done | No brob in URIs; compressed manifests resolve by their own label (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
 | 1058 | 9.4.1 | In addition, the URI reference to a compressed manifest … | done | No brob in URIs; compressed manifests resolve by their own label (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
 | 1060 | 9.4.1 | When resolving an internal JUMBF URI reference, if any … | done | Ambiguous labels resolve to nothing (FindManifest, FindAssertion; C2paStoreTests.RefusesAmbiguousLabels) |
 | 1097 | 9.4.2.1 | Because assertion stores shall be located in the same … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
 | 1097 | 9.4.2.1 | These `self#jumbf` URIs may be relative to the entire … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
 | 1097 | 9.4.2.1 | URIs shall not contain the sequence `..` (a pair … | done | self#jumbf only, absolute or relative, no ".." (C2paManifestStore.Resolve; C2paStoreTests.ResolvesNothingElse) |
-| 1142 | 9.4.2.2 | If present, this field shall be used as the … | writer | Claim generator rule; this stage only reads. |
+| 1142 | 9.4.2.2 | If present, this field shall be used as the … | n/a | Egami writes no hashed_ext_uri (only embedded hashed_uri); no external references |
 | 1152 | 9.4.2.3 | When creating a URI reference to any JUMBF box … | done | Hash over the box content without its header (ManifestValidator.Matches; ContentValidationTests) |
 | 1176 | 10.1 | A claim is encoded as a JUMBF superbox with … | writer | Claim generator rule; this stage only reads. |
 | 1181 | 10.1 | Validators should still accept this label (and associated `claim-map`), … | done | c2pa.claim is read (ContentCredentialsParser.ReadClaim; C2paStoreTests.ReadsVersion1Claims) |
@@ -59,34 +59,34 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 1345 | 10.2.2 | When present, the `redacted_assertions` field shall contain one or … | writer | Claim generator rule; this stage only reads. |
 | 1356 | 10.2.3.1 | Detailed information about the claim generator shall be present … | done | GeneratorInfo comes from claim_generator_info (C2paClaim.GeneratorInfo) |
 | 1356 | 10.2.3.1 | A Manifest Consumer shall use the value of `claim_generator_info` … | done | GeneratorInfo comes from claim_generator_info (C2paClaim.GeneratorInfo) |
-| 1364 | 10.2.3.2 | When adding a `claim_generator_info` field, its value is a … | writer | Claim generator rule; this stage only reads. |
-| 1364 | 10.2.3.2 | The data in this object shall represent the non-human … | writer | Claim generator rule; this stage only reads. |
-| 1366 | 10.2.3.2 | The value of the `icon` field, if present, shall … | writer | Claim generator rule; this stage only reads. |
-| 1366 | 10.2.3.2 | This hashed URI shall be to an embedded data … | writer | Claim generator rule; this stage only reads. |
-| 1371 | 10.2.3.2 | A `specVersion` field should be present, and if so, … | writer | Claim generator rule; this stage only reads. |
-| 1405 | 10.3.2.1 | The claim shall contain a `created_assertions` field and may … | writer | Claim generator rule; this stage only reads. |
-| 1405 | 10.3.2.1 | In a standard manifest, the `created_assertions` field’s value shall … | writer | Claim generator rule; this stage only reads. |
-| 1407 | 10.3.2.1 | If any assertions in ingredient claims are being redacted, … | writer | Claim generator rule; this stage only reads. |
-| 1414 | 10.3.2.2 | If a manifest with the same unique identifier is … | writer | Claim generator rule; this stage only reads. |
-| 1414 | 10.3.2.2 | If they are identical, the new manifest shall be … | writer | Claim generator rule; this stage only reads. |
-| 1414 | 10.3.2.2 | If they are different, the new manifest shall be … | writer | Claim generator rule; this stage only reads. |
-| 1431 | 10.3.2.4 | For both types of manifests, standard and update, the … | writer | Claim generator rule; this stage only reads. |
-| 1443 | 10.3.2.5.1 | A manifest shall contain only one time stamp. | writer | Claim generator rule; this stage only reads. |
+| 1364 | 10.2.3.2 | When adding a `claim_generator_info` field, its value is a … | done | ManifestSigner.ClaimBox/GeneratorInfo(required:true) always writes claim_generator_info with name, empty name throws; C2paSigningCaseTests.ACustomGeneratorReplacesEgami |
+| 1364 | 10.2.3.2 | The data in this object shall represent the non-human … | done | Default generator is Egami and its version (EgamiGenerator); C2paManifestBuilder.Generator doc says it is the signing software; a custom one is the caller's statement; ACustomGeneratorReplacesEgami |
+| 1366 | 10.2.3.2 | The value of the `icon` field, if present, shall … | n/a | Egami writes no icon field in claim_generator_info (GeneratorInfo writes name, version, operating_system, specVersion only) |
+| 1366 | 10.2.3.2 | This hashed URI shall be to an embedded data … | n/a | No icon written, so no c2pa.icon embedded data assertion either |
+| 1371 | 10.2.3.2 | A `specVersion` field should be present, and if so, … | done | GeneratorInfo(required:true) writes specVersion "2.5.0"; C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent. A caller-given SpecVersion is not checked for SemVer |
+| 1405 | 10.3.2.1 | The claim shall contain a `created_assertions` field and may … | done | ManifestSigner.ClaimBox writes created_assertions with a hashed URI for every assertion; C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent; gathered_assertions unused (may) |
+| 1405 | 10.3.2.1 | In a standard manifest, the `created_assertions` field’s value shall … | done | ManifestSigner.Layout lines 155-188 adds c2pa.hash.data or c2pa.hash.bmff.v3 to the list ClaimBox hashes (sidecar too); update manifests have none (11.3.3); ASignedFileVerifiesAsTrusted, AChangedPixelByteBreaksTheHardBinding |
+| 1407 | 10.3.2.1 | If any assertions in ingredient claims are being redacted, … | n/a | Egami never redacts assertions of ingredient claims (copies ingredient manifests whole) and writes no redacted_assertions |
+| 1414 | 10.3.2.2 | If a manifest with the same unique identifier is … | done | ManifestSigner.Place compares a same-label manifest box byte for byte (lines 863-874); C2paSigningCaseTests.TheSameManifestInTwoIngredientsIsStoredOnce, AManifestThatClashesWithAnotherIsRelabeled |
+| 1414 | 10.3.2.2 | If they are identical, the new manifest shall be … | done | Identical: the existing box is reused, not added again (Place lines 865-869); C2paSigningCaseTests.TheSameManifestInTwoIngredientsIsStoredOnce |
+| 1414 | 10.3.2.2 | If they are different, the new manifest shall be … | done | Different: relabeled per 9.2 (Relabel/Relabeled), a compressed one that clashes throws (line 871); AManifestThatClashesWithAnotherIsRelabeled |
+| 1431 | 10.3.2.4 | For both types of manifests, standard and update, the … | done | CoseWriter.ToBeSigned over the claim CBOR; CoseWriter.Sign1 writes nil payload (detached); same path for update manifests; EveryAlgorithmSignsAndVerifies, C2paUpdateSigningTests.AnUpdateAddsAManifestAndKeepsEveryByteOutsideTheStore |
+| 1443 | 10.3.2.5.1 | A manifest shall contain only one time stamp. | done | ManifestSigner.TimeStampEntry writes exactly one tstToken; Raster.SignContentCredentials.cs 566-586 keeps only the last attempt's token; C2paNetworkSigningTests.ASignatureIsTimeStampedAndTheValidatorTrustsTheStamp (1 request) |
 | 1451 | 10.3.2.5.2 | A claim generator shall not create one, but a … | done | sigTst is read and checked (SignatureValidator.TimeStamp; SignatureValidationTests) |
-| 1453 | 10.3.2.5.2 | A "v2 payload" shall be used by claim generators … | writer | Claim generator rule; this stage only reads. |
-| 1461 | 10.3.2.5.3 | All time stamps shall be obtained as described in … | writer | Claim generator rule; this stage only reads. |
-| 1463 | 10.3.2.5.3 | The `MessageImprint` of the `TimeStampReq` structure (RFC 3161, section … | writer | Claim generator rule; this stage only reads. |
-| 1465 | 10.3.2.5.3 | The `context` element shall be `CounterSignature`. | writer | Claim generator rule; this stage only reads. |
-| 1467 | 10.3.2.5.3 | The `payload` element shall be the value described by … | writer | Claim generator rule; this stage only reads. |
-| 1477 | 10.3.2.5.3 | The `certReq` boolean of the `TimeStampReq` structure shall be … | writer | Claim generator rule; this stage only reads. |
-| 1483 | 10.3.2.5.4 | If present, the value of this header shall be … | writer | Claim generator rule; this stage only reads. |
-| 1483 | 10.3.2.5.4 | The content of the `TimeStampResp` structure received in reply … | writer | Claim generator rule; this stage only reads. |
-| 1485 | 10.3.2.5.4 | v2 time stamps shall be stored in a COSE … | writer | Claim generator rule; this stage only reads. |
-| 1485 | 10.3.2.5.4 | When present, the value of this header shall be … | writer | Claim generator rule; this stage only reads. |
-| 1485 | 10.3.2.5.4 | The value of the `timeStampToken` field of the `TimeStampResp` … | writer | Claim generator rule; this stage only reads. |
-| 1485 | 10.3.2.5.4 | It shall be formatted as a DER-encoded RFC 3161 … | writer | Claim generator rule; this stage only reads. |
-| 1490 | 10.3.2.5.4 | If no time stamps are included, then neither header … | writer | Claim generator rule; this stage only reads. |
-| 1512 | 10.3.2.6 | If credential revocation information is attached in this manner, … | writer | Claim generator rule; this stage only reads. |
+| 1453 | 10.3.2.5.2 | A "v2 payload" shall be used by claim generators … | done | ManifestSigner.Attempt.ToBeTimeStamped(signature) uses the serialized signature bstr with its head (v2); no v1 payload is ever made; ASignatureIsTimeStampedAndTheValidatorTrustsTheStamp |
+| 1461 | 10.3.2.5.3 | All time stamps shall be obtained as described in … | done | SigningNetwork.TimeStampRequest/TimeStampAsync build an RFC 3161 request and check the reply (Check); C2paNetworkSigningTests.ATimeStampThatIsNotGoodIsLeftOutWithAWarning |
+| 1463 | 10.3.2.5.3 | The `MessageImprint` of the `TimeStampReq` structure (RFC 3161, section … | done | Imprint = hash of the CounterSignature ToBeSigned with SHA-256/384/512 (SigningNetwork.ImprintHash, TimeStampAsync); ASignatureIsTimeStamped... asserts hash OID, Check compares imprint |
+| 1465 | 10.3.2.5.3 | The `context` element shall be `CounterSignature`. | done | ManifestSigner.Attempt.ToBeTimeStamped passes context "CounterSignature" (line 272); ASignatureIsTimeStampedAndTheValidatorTrustsTheStamp (validator recomputes and accepts) |
+| 1467 | 10.3.2.5.3 | The `payload` element shall be the value described by … | done | Payload element = serialized signature bstr incl. head (ManifestSigner lines 270-272, 10.3.2.5.2); same test |
+| 1477 | 10.3.2.5.3 | The `certReq` boolean of the `TimeStampReq` structure shall be … | done | SigningNetwork.TimeStampRequest line 46 writes certReq TRUE; the fake authority in C2paNetworkSigningTests.Authorities.Stamp asserts it |
+| 1483 | 10.3.2.5.4 | If present, the value of this header shall be … | n/a | v1 sigTst is deprecated and never written; only sigTst2 |
+| 1483 | 10.3.2.5.4 | The content of the `TimeStampResp` structure received in reply … | n/a | v1 TimeStampResp storage is never written (v2 only) |
+| 1485 | 10.3.2.5.4 | v2 time stamps shall be stored in a COSE … | done | ManifestSigner.TimeStampEntry uses CoseWriter.Entry("sigTst2") in the unprotected header; ASignatureIsTimeStampedAndTheValidatorTrustsTheStamp |
+| 1485 | 10.3.2.5.4 | When present, the value of this header shall be … | done | Value is tstContainer {tstTokens:[{val:bstr}]} (ManifestSigner.TimeStampEntry); same test |
+| 1485 | 10.3.2.5.4 | The value of the `timeStampToken` field of the `TimeStampResp` … | done | SigningNetwork.ReadToken stores the timeStampToken element after PKIStatusInfo, not the whole TimeStampResp; ATimeStampThatIsNotGoodIsLeftOutWithAWarning (Refused, Garbage) |
+| 1485 | 10.3.2.5.4 | It shall be formatted as a DER-encoded RFC 3161 … | done | Token is stored as a CBOR bstr (val) verbatim from the TSA (ReadToken/ReadEncodedValue, parsed as BER): DER is not checked or re-encoded, so it relies on the TSA sending DER |
+| 1490 | 10.3.2.5.4 | If no time stamps are included, then neither header … | done | CoseWriter.Sign1 writes only rVals, sigTst2 (when stamped) and pad; no stamp means neither header; WithoutATimeStampUrlNothingIsFetchedAndTheWarningStays (no test inspects the header) |
+| 1512 | 10.3.2.6 | If credential revocation information is attached in this manner, … | gap | Raster.SignContentCredentials.cs 540-587: StapleOcsp adds rVals (SetRevocation) independent of TimeStampUrl, and a failed or absent stamp only warns (RequireTimeStamp default false), so rVals can be written with no time stamp |
 | 1569 | 11.3.1 | All C2PA Manifests shall contain an assertion store, a … | done | Missing store, claim or signature is reported (ContentCredentialsParser.ReadManifest; C2paStoreTests.ReportsClaimAndSignatureFailures) |
 | 1574 | 11.3.2 | A standard C2PA Manifest shall contain exactly one hard … | done | ManifestValidator.CheckStandardManifest, assertion.multipleHardBindings; ContentValidationTests.AStandardManifestNeedsOneHardBindingAndActions |
 | 1581 | 11.3.3 | An Update Manifest shall not contain assertions of types … | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
@@ -94,8 +94,8 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 1585 | 11.3.3 | An Update Manifest may contain assertions of type `c2pa.actions` … | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
 | 1596 | 11.3.3 | An Update Manifest shall not contain a thumbnail assertion. | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
 | 1601 | 11.3.3 | The Update Manifest shall contain exactly one `c2pa.ingredient.v3` assertion … | done | ManifestValidator.CheckUpdateManifest, ByteHashes.Data shifts the offsets of the store; ContentValidationTests.AnUpdateManifestRestsOnItsParentsBinding |
-| 1621 | 11.5 | This serialized format shall be used also in formats … | writer | Claim generator rule; this stage only reads. |
-| 1621 | 11.5 | The following type, label, and content requirements shall apply: | writer | Claim generator rule; this stage only reads. |
+| 1621 | 11.5 | This serialized format shall be used also in formats … | done | Every format and the .c2pa sidecar hold the JUMBF store as is (StoreEmbedding subclasses, ManifestSigner.Store); C2paSigningFormatTests.EveryAlgorithmSignsAndVerifiesInEveryFormat, C2paSigningCaseTests.ASidecarSignsAnyFormat |
+| 1621 | 11.5 | The following type, label, and content requirements shall apply: | done | Table 2 types and labels: ManifestSigner.Store (c2pa), manifest c2ma or c2um with urn label, c2pa.assertions c2as, c2pa.claim.v2 c2cl and c2pa.signature c2cs each with one cbor box, one of each per manifest; C2paSigningTests.ASignedFileVerifiesAsTrusted |
 | 1636 | 11.5 | The boxes defined in Table 2, “C2PA JUMBF boxes” … | done | c2md reads as a standard manifest (ContentCredentialsParser.IsManifest) |
 | 1636 | 11.5 | Manifest Consumers shall accept `c2md` superboxes as standard C2PA … | done | c2md reads as a standard manifest (ContentCredentialsParser.IsManifest) |
 | 1641 | 11.5.1 | The C2PA Assertion Store is a JUMBF superbox that … | done | Store and assertion store found by type and label (ContentCredentialsParser.ParseStore, ReadManifest) |
@@ -105,18 +105,18 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 1653 | 11.5.2 | For either type of manifest, the value of the … | done | brob box, c2cm type, same label, Brotli of a whole manifest (ContentCredentialsParser.ReadCompressed; C2paStoreTests.ReadsCompressedManifests) |
 | 1673 | 11.5.3.1 | A C2PA Manifest Consumer shall never process an assertion, … | done | Only boxes inside the store are read; unknown superbox types skipped (ContentCredentialsParser; C2paStoreTests.SkipsBoxesItDoesNotKnow) |
 | 1673 | 11.5.3.1 | Additionally, when a C2PA Manifest Consumer encounters a JUMBF … | done | Only boxes inside the store are read; unknown superbox types skipped (ContentCredentialsParser; C2paStoreTests.SkipsBoxesItDoesNotKnow) |
-| 1681 | 11.5.3.2 | All JUMBF Description boxes (ISO 19566-5:2023, A.3) used in … | writer | Claim generator rule; this stage only reads. |
-| 1681 | 11.5.3.2 | In addition, because JUMBF URIs are used to refer … | writer | Claim generator rule; this stage only reads. |
-| 1683 | 11.5.3.2 | When including a salt in a _PRIVATE_ box as … | writer | Claim generator rule; this stage only reads. |
-| 1688 | 11.5.3.3 | As described in the JUMBF specification (ISO 19566-5:2023, A.3), … | writer | Claim generator rule; this stage only reads. |
-| 1690 | 11.5.3.3 | Because labels are used as part of JUMBF URIs, … | writer | Claim generator rule; this stage only reads. |
-| 1700 | 11.5.3.4 | If the _Requestable_ and _Label Present_ toggles are both … | writer | Claim generator rule; this stage only reads. |
-| 1745 | 11.7 | To accomplish this, a multiple step approach shall be … | writer | Claim generator rule; this stage only reads. |
-| 1750 | 11.7.1 | When creating a standard manifest, its claim shall include … | writer | Claim generator rule; this stage only reads. |
-| 1758 | 11.7.1 | When the size or location (or both) of the … | writer | Claim generator rule; this stage only reads. |
-| 1758 | 11.7.1 | The value of the `pad` key shall consist of … | writer | Claim generator rule; this stage only reads. |
-| 1760 | 11.7.1 | Claim generators shall ensure that changes to pad data … | writer | Claim generator rule; this stage only reads. |
-| 1800 | 11.7.4 | If the serialized `COSE_Sign1_Tagged` structure exceeds the reserved size … | writer | Claim generator rule; this stage only reads. |
+| 1681 | 11.5.3.2 | All JUMBF Description boxes (ISO 19566-5:2023, A.3) used in … | done | JumbfWriter.Description sets Toggles 0x03 (label present) on every jumd Egami writes; Relabeled keeps the toggle byte; no test asserts the toggle byte |
+| 1681 | 11.5.3.2 | In addition, because JUMBF URIs are used to refer … | done | Same 0x03 also sets Requestable; no test asserts the toggle byte |
+| 1683 | 11.5.3.2 | When including a salt in a _PRIVATE_ box as … | n/a | Egami writes no salt and no private box |
+| 1688 | 11.5.3.3 | As described in the JUMBF specification (ISO 19566-5:2023, A.3), … | done | JumbfWriter.IsValidLabel/Description reject U+0000-1F, U+007F-9F and / ; ? #, label is UTF-8 and null-terminated; C2paSigningCaseTests.AssertionsEgamiWritesAndBadLabelsAreRefused |
+| 1690 | 11.5.3.3 | Because labels are used as part of JUMBF URIs, … | done | IsValidLabel also rejects U+FEFF, U+FFFF and lone surrogates (IsPaired); AssertionsEgamiWritesAndBadLabelsAreRefused does not test those characters |
+| 1700 | 11.5.3.4 | If the _Requestable_ and _Label Present_ toggles are both … | gap | ManifestSigner.Store (478-486) writes only copied manifests plus the new one; ContentCredentialsParser.ParseStore (88-102) skips every other child of the c2pa store, so an unrecognized box with Requestable and Label Present toggles is dropped on re-signing and on update |
+| 1745 | 11.7 | To accomplish this, a multiple step approach shall be … | done | Egami lays the store out with the signature's room reserved, then fills hash, pad and signature in (ManifestSigner.Layout/Finish); equals the multiple step approach; C2paSigningCaseTests.EveryReservationLeavesAFileThatVerifies |
+| 1750 | 11.7.1 | When creating a standard manifest, its claim shall include … | done | ManifestSigner.Layout adds a data hash (or BMFF hash) to every standard manifest's claim, sidecar included; ASignedFileVerifiesAsTrusted (assertion.dataHash.match), AChangedPixelByteBreaksTheHardBinding |
+| 1758 | 11.7.1 | When the size or location (or both) of the … | n/a | Egami never writes a zero start/length placeholder: the layout is computed before the claim is signed (wide placeholder in DataHashCbor only sizes the box and is never written) |
+| 1758 | 11.7.1 | The value of the `pad` key shall consist of … | done | ManifestSigner.DataHashCbor writes pad and pad2 as new byte[n] (all 0x00); no test checks the pad bytes |
+| 1760 | 11.7.1 | Claim generators shall ensure that changes to pad data … | done | Exclusion is exactly the store's own bytes: JPEG whole APP11 segments with marker and length, PNG whole chunk with CRC, no padding in the file; C2paSigningCaseTests.TheJpegExclusionCoversEverySegmentWhole, ThePngExclusionCoversTheWholeChunk |
+| 1800 | 11.7.4 | If the serialized `COSE_Sign1_Tagged` structure exceeds the reserved size … | done | ManifestSigner.Attempt.Finish returns null and a larger reserve; the Raster.SignContentCredentials.cs loop signs and time stamps again, OCSP responses reused; ASignatureLargerThanExpectedIsSignedAgainWithMoreRoom, ATokenThatDoesNotFitTheRoomIsSignedAgainWithMore |
 | 1807 | 11.8 | As the C2PA Manifest Store is a JUMBF box, … | n/a | Media type of a served store; no network. |
 | 1837 | 12.1 | All cryptographic hashes used in the creation and validation … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
 | 1839 | 12.1 | A list of hash algorithms that generators should use … | done | Only SHA2-256, 384 and 512 for time stamp imprints and RSA/ECDSA (CertificatePath, SignatureAlgorithms.Hash); asset and assertion hashes are stage C |
@@ -129,7 +129,7 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 1854 | 12.1 | Wherever a field contains the output of a hash … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
 | 1854 | 12.1 | A hash algorithm identifier field should be present in … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
 | 1854 | 12.1 | If no identifier is present in any of these … | done | SHA2-256, 384 and 512 only; the nearest alg identifier, else the claim's (BindingScope.Algorithm) |
-| 1878 | 12.2.1 | A single manifest shall not contain more than one … | writer | Claim generator rule; this stage only reads. |
+| 1878 | 12.2.1 | A single manifest shall not contain more than one … | done | C2paManifestBuilder.CheckLabel refuses c2pa.hash.* labels; ManifestSigner.Layout writes exactly one c2pa.hash.data or c2pa.hash.bmff.v3 (none in updates); C2paSigningCaseTests.AssertionsEgamiWritesAndBadLabelsAreRefused |
 | 1904 | 12.2.2.3 | For fragmented MP4 (fMP4) files, the assertion itself shall … | done | BmffHash.Fragments, for one file that holds its fragments; fragments in separate files are not read |
 | 1911 | 12.2.2.4 | For unstructured text assets that have a C2PA Manifest … | n/a | Text formats are not read. |
 | 1916 | 12.2.2.5 | For structured text assets that have a C2PA Manifest … | n/a | Text formats are not read. |
@@ -137,7 +137,7 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 1926 | 12.2.2.7 | In workflows where the C2PA Manifest will refer to … | done | ContentBinding.Collection; ContentValidationTests.ACollectionHashChecksTheFilesBesideTheManifest |
 | 1934 | 12.2.2.8 | For file formats that aggregate multiple distinct parts, such … | done | ContentBinding.Parts; ContentValidationTests.AMultiAssetHashAllowsAMissingOptionalPart |
 | 1959 | 12.2.3.1 | Because they serve a different purpose, a soft binding … | done | Soft bindings are never a hard binding (ContentBinding.IsHardBinding) |
-| 1969 | 12.3 | All claim signatures shall be generated using one of … | writer | Claim generator rule; this stage only reads. |
+| 1969 | 12.3 | All claim signatures shall be generated using one of … | done | C2paSigner/CoseNumberOf offers only the 13 allowed algorithms; keys checked in C2paSigner.Create and ManifestSigner.CheckSignature; C2paSigningCaseTests.EveryAlgorithmSignsAndVerifies, ASignerChecksItsArguments |
 | 1971 | 12.3 | A list of digital signature algorithms and key types … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
 | 1973 | 12.3 | A list of digital signature algorithms and key types … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
 | 1979 | 12.3 | Nothing in Section 12.1, “Hashing” shall apply to this … | done | CoseAlgorithm lists ES, ESP, PS, EdDSA (Ed25519) and ML-DSA (SignatureValidationTests, SignatureAlgorithmTests); the deprecated list is empty |
@@ -154,7 +154,7 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 2079 | 12.3.3 | All digital signatures in C2PA structures shall be a … | done | COSE_Sign1_Tagged with alg in the protected header and a nil payload (CoseSignature.TryRead; SignatureValidationTests) |
 | 2081 | 12.3.3 | The same `alg` header in the `Sig_structure` above shall … | done | COSE_Sign1_Tagged with alg in the protected header and a nil payload (CoseSignature.TryRead; SignatureValidationTests) |
 | 2083 | 12.3.3 | When the `payload` is specified as detached, its value … | done | COSE_Sign1_Tagged with alg in the protected header and a nil payload (CoseSignature.TryRead; SignatureValidationTests) |
-| 2092 | 12.3.4 | If present, it shall represent the time at which … | writer | Claim generator rule; this stage only reads. |
+| 2092 | 12.3.4 | If present, it shall represent the time at which … | done | ManifestSigner ctor writes iat via CoseWriter.Protected from options.Time (default UtcNow), ClaimedTime can be off; C2paSigningTests.TheSignatureNamesTheAlgorithmTheChainAndTheClaimedTime, TheClaimedTimeCanBeLeftOut |
 | 2108 | 12.3.6 | In this case, the contents of the `payload` field … | done | Sig_structure built from the claim, never nil (CoseSignature.ToBeSigned) |
 | 2113 | 12.3.7 | To locate such a graphic, it shall look inside … | n/a | No user interface: the logotype of a certificate is not shown. Certificates gives the caller the certificate. |
 | 2135 | 13.2 | The credential shall be listed in the COSE protected … | done | Exactly one x5chain, else signingCredential.invalid (CoseSignature.Chain; SignatureValidationTests) |
@@ -177,9 +177,9 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 2257 | 13.4.3 | A validator shall not be pre-configured with any entries … | done | PrivateCredentials trusts an exact signer certificate only, never for time stamps; empty until the caller adds to it (SignatureValidator; SignatureValidationTests) |
 | 2259 | 13.4.3 | A validator shall only add entries to a private … | caller | The options are the caller's: nothing is added to or removed from them. |
 | 2259 | 13.4.3 | Similarly, a validator shall only remove entries from a … | caller | The options are the caller's: nothing is added to or removed from them. |
-| 2282 | 13.5 | Therefore, when creating the `x5chain` header as part of … | writer | Claim generator rule; this stage only reads. |
-| 2290 | 13.5 | Claim generators shall use only the integer `33` as … | writer | Claim generator rule; this stage only reads. |
-| 2290 | 13.5 | Claim generators shall place this header only in the … | writer | Claim generator rule; this stage only reads. |
+| 2282 | 13.5 | Therefore, when creating the `x5chain` header as part of … | done | CoseWriter.Protected writes C2paSigner.Chain (leaf then the intermediates the caller gives, C2paSigner.Checked drops a trailing self-issued root); C2paSigningTests.AnIntermediateIsInTheChainAndTheRootIsLeftOut |
+| 2290 | 13.5 | Claim generators shall use only the integer `33` as … | done | CoseWriter.Protected map.Add(33, chain) integer label, never the string x5chain; C2paSigningTests.TheSignatureNamesTheAlgorithmTheChainAndTheClaimedTime (reader accepts either label, so test is weak) |
+| 2290 | 13.5 | Claim generators shall place this header only in the … | done | x5chain only in the protected map (CoseWriter.Protected); unprotected holds only rVals, sigTst2 and pad (ManifestSigner.SetRevocation, TimeStampEntry, CoseWriter.Sign1); no test asserts the bucket |
 | 2292 | 13.5 | Validators shall accept either the string `x5chain` or the … | done | String and integer labels, either bucket, 33 when both (CoseSignature.Chain; SignatureValidationTests) |
 | 2292 | 13.5 | If both labels are present, this shall be treated … | done | String and integer labels, either bucket, 33 when both (CoseSignature.Chain; SignatureValidationTests) |
 | 2292 | 13.5 | Validators shall accept the header from either the protected … | done | String and integer labels, either bucket, 33 when both (CoseSignature.Chain; SignatureValidationTests) |
@@ -220,8 +220,8 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 2430 | 13.5.1.2 | When validating a certificate used to sign a C2PA … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
 | 2432 | 13.5.1.2 | Except for certificates accepted through the private credential store … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
 | 2434 | 13.5.1.2 | If one is present, then the validator shall ignore … | done | RFC 5280 path to an anchor of a purpose the certificate has; no certificate policies are asked for (CertificatePath, SignatureValidator.Anchors; SignatureValidationTests) |
-| 2439 | 13.5.2 | The claim generator shall not use Certificate Revocation Lists … | writer | Claim generator rule; this stage only reads. |
-| 2446 | 13.5.2 | If the certificate has an AIA extension, revocation information … | writer | Claim generator rule; this stage only reads. |
+| 2439 | 13.5.2 | The claim generator shall not use Certificate Revocation Lists … | done | Only OCSP is implemented (SigningNetwork.StapleAsync); no CRL code or option; StapleOcsp docs say CRLs are never used; C2paNetworkSigningTests.AnOcspResponseOfTheSignerIsStapledAndTheValidatorUsesIt |
+| 2446 | 13.5.2 | If the certificate has an AIA extension, revocation information … | gap | rVals is written (ManifestSigner.SetRevocation, {ocspVals:[bstr]} unprotected) only when StapleOcsp+Http are set; a cert with AIA/OCSP URL signed with defaults gets no rVals and no warning |
 | 2625 | 14.5.1 | The last C2PA Manifest superbox in the C2PA Manifest … | done | ActiveManifest is the last manifest (C2paManifestStore) |
 | 2627 | 14.5.1 | If no C2PA Manifest Store can be located by … | done | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
 | 2627 | 14.5.1 | Where an embedding method admits only a single C2PA … | done | null when none, or more than one in a location (ContentCredentialsLocator; C2paFileTests Finds* tests) |
@@ -619,19 +619,19 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 4632 | 16.3.1.1 | The hash value shall be present in the `hash` … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
 | 4634 | 16.3.1.1 | If only a portion of the asset shall be … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
 | 4634 | 16.3.1.1 | These excluded ranges shall be ordered by increasing start … | done | ByteHashes.Data, ContentBinding; ContentValidationTests |
-| 4636 | 16.3.1.1 | For data hash exclusion ranges, the range shall begin … | writer | Claim generator rule; this stage only reads. |
-| 4636 | 16.3.1.1 | Furthermore, the claim generator shall ensure the exclusion range … | writer | Claim generator rule; this stage only reads. |
+| 4636 | 16.3.1.1 | For data hash exclusion ranges, the range shall begin … | done | StoreEmbedding.Exclusions: each format excludes whole units (PNG chunk with CRC, all APP11 segments, GIF block, JXL jumb box, TIFF count and WebP RIFF size per 16.3.1.5/6); C2paSigningCaseTests.ThePngExclusionCoversTheWholeChunk |
+| 4636 | 16.3.1.1 | Furthermore, the claim generator shall ensure the exclusion range … | done | Only Part.Wrapped (the store in its wrapper) and the TIFF count and WebP RIFF size patches are Excluded=true (TiffEmbedding.Parts, WebpEmbedding.Parts); MPF offsets, free zeros and everything else are hashed |
 | 4638 | 16.3.1.1 | Claim generators shall not add this field to a … | done | The url field is ignored; the assertion's bytes are still hashed. |
-| 4640 | 16.3.1.1 | A data hash assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
+| 4640 | 16.3.1.1 | A data hash assertion shall have a label of … | done | ManifestSigner.DataHashLabel = c2pa.hash.data used in Layout; C2paSigningCaseTests.HardBinding reads FindAssertion c2pa.hash.data |
 | 4642 | 16.3.1.1 | A data hash assertion shall not appear in a … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
-| 4644 | 16.3.1.1 | A data hash assertion shall not be used with … | writer | Claim generator rule; this stage only reads. |
-| 4703 | 16.3.1.2 | Normally, the `start` and `length` values of an `exclusion` … | writer | Claim generator rule; this stage only reads. |
-| 4703 | 16.3.1.2 | However, when a data hash assertion needs to be … | writer | Claim generator rule; this stage only reads. |
-| 4705 | 16.3.1.2 | The `pad` value shall be present and shall be … | writer | Claim generator rule; this stage only reads. |
-| 4705 | 16.3.1.2 | The `pad2` value, if present, shall be a zero-filled … | writer | Claim generator rule; this stage only reads. |
+| 4644 | 16.3.1.1 | A data hash assertion shall not be used with … | done | Egami never compresses the manifest it signs (ManifestSigner.Store writes plain jumb boxes); data hash is its own top-level assertion, never in cloud-data or external-reference (not written at all) |
+| 4703 | 16.3.1.2 | Normally, the `start` and `length` values of an `exclusion` … | done | ManifestSigner.DataHashCbor wide:false writes start/length via CborWriter shortest form after layout; CborWriterTests.WideNumbersKeepTheirWidthAndStillReadBack; C2paSigningCaseTests.EveryReservationLeavesAFileThatVerifies |
+| 4703 | 16.3.1.2 | However, when a data hash assertion needs to be … | done | ManifestSigner.Layout first pass uses DataHashCbor wide:true (WideNumber 4-byte, 8-byte start for files over 3.75 GB), then pads back to that size (11.7.4); CborWriterTests.WideNumbersKeepTheirWidthAndStillReadBack |
+| 4705 | 16.3.1.2 | The `pad` value shall be present and shall be … | done | DataHashCbor always adds pad as new byte[n] zeros (empty for sidecar); C2paSigningCaseTests.HardBinding reads pad (length only, zero content not asserted) |
+| 4705 | 16.3.1.2 | The `pad2` value, if present, shall be a zero-filled … | done | DataHashCbor adds pad2 only as new byte[second] zeros when one pad string cannot fill the room (ManifestSigner.cs:434-444); no test hits the pad2 branch |
 | 4713 | 16.3.1.3 | When hashing a JPEG 1 (.jpg) file into which … | done | JPEG: an exclusion is exactly the store's segments (ByteHashes.Data, exactLength) |
-| 4739 | 16.3.2.1 | Portion(s) of a BMFF-based asset that a claim generator … | writer | Claim generator rule; this stage only reads. |
-| 4741 | 16.3.2.1 | A BMFF-based hash assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
+| 4739 | 16.3.2.1 | Portion(s) of a BMFF-based asset that a claim generator … | done | BmffEmbedding.IsBmff makes ManifestSigner.Layout write BmffHashCbor for HEIF/HEIC/AVIF; C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse |
+| 4741 | 16.3.2.1 | A BMFF-based hash assertion shall have a label of … | done | ManifestSigner.BmffHashLabel = c2pa.hash.bmff.v3; C2paSigningFormatTests.ASignedFileVerifiesAndKeepsItsSize (assertion.bmffHash.match) |
 | 4743 | 16.3.2.1 | All Merkle trees used in BMFF-based hash assertions shall … | done | Null nodes add nothing; a node without a pair moves up (BmffHash.Verify; BmffHashTests) |
 | 4749 | 16.3.2.1 | Validators shall ignore any `c2pa.hash.bmff` assertions, processing the manifest … | done | ContentBinding.IsHardBinding takes BMFF hashes from version 2 on |
 | 4751 | 16.3.2.1 | A BMFF-based hash assertion shall not appear in a … | done | assertion.cloud-data.hardBinding, assertion.external-reference.malformed (ManifestValidator; ContentValidationTests) |
@@ -643,25 +643,25 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 4760 | 16.3.2.2 | For live media segments used by any of the … | done | BmffHash.Run; live media are not read; BmffHashTests |
 | 4764 | 16.3.2.2 | These `subset` ranges shall be ordered by increasing `offset` … | done | BmffHash.Exclude; BmffHashTests.ABadAssertionIsMalformed |
 | 4766 | 16.3.2.2 | The offset shall not be included for Merkle tree … | done | Leaf hashes of mdat blocks take no offsets (BmffHash.Blocks; BmffHashTests.AMerkleTreeCoversTheBlocksOfMdat) |
-| 4791 | 16.3.2.2 | The `xpath` field’s string syntax shall be limited to … | writer | Claim generator rule; this stage only reads. |
-| 4793 | 16.3.2.2 | Only abbreviated syntax shall be used. | writer | Claim generator rule; this stage only reads. |
-| 4795 | 16.3.2.2 | Only full paths shall be used. | writer | Claim generator rule; this stage only reads. |
-| 4797 | 16.3.2.2 | Only node selection via `node` or `node[integer]` shall be … | writer | Claim generator rule; this stage only reads. |
-| 4799 | 16.3.2.2 | Descendent syntax, i.e., `//`, shall NOT be used. | writer | Claim generator rule; this stage only reads. |
-| 4801 | 16.3.2.2 | All nodes shall be BMFF `4cc` codes. | writer | Claim generator rule; this stage only reads. |
-| 4819 | 16.3.2.2 | A non-leaf xpath node shall only point to a … | writer | Claim generator rule; this stage only reads. |
-| 4819 | 16.3.2.2 | If a child box of such an unusual box … | writer | Claim generator rule; this stage only reads. |
-| 4819 | 16.3.2.2 | For example, the `'sgpd'` box contains other boxes but … | writer | Claim generator rule; this stage only reads. |
-| 4821 | 16.3.2.2 | If the C2PA Manifest is embedded into the file, … | writer | Claim generator rule; this stage only reads. |
-| 4823 | 16.3.2.2 | If a non-root excluded box is removed after the … | writer | Claim generator rule; this stage only reads. |
-| 4823 | 16.3.2.2 | If C2PA Manifest store size is reduced by using … | writer | Claim generator rule; this stage only reads. |
-| 4823 | 16.3.2.2 | If it is expected that a non-root excluded box … | writer | Claim generator rule; this stage only reads. |
-| 4823 | 16.3.2.2 | When the excluded box is added or the C2PA … | writer | Claim generator rule; this stage only reads. |
-| 4823 | 16.3.2.2 | However if there is insufficient space in the `'free'` … | writer | Claim generator rule; this stage only reads. |
-| 4825 | 16.3.2.2 | Those boxes and offsets shall be included in the … | writer | Claim generator rule; this stage only reads. |
-| 4865 | 16.3.2.2 | When present, the Manifest Store with box `box_purpose` `update` … | writer | Claim generator rule; this stage only reads. |
-| 4867 | 16.3.2.2 | If a standard manifest is later added when a … | writer | Claim generator rule; this stage only reads. |
-| 4871 | 16.3.2.2 | The Manifest Store with box `box_purpose` `original` shall be … | writer | Claim generator rule; this stage only reads. |
+| 4791 | 16.3.2.2 | The `xpath` field’s string syntax shall be limited to … | done | ManifestSigner.BmffHashCbor writes only the xpaths /uuid and /mfra; C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse |
+| 4793 | 16.3.2.2 | Only abbreviated syntax shall be used. | done | ManifestSigner.BmffHashCbor: xpath strings are abbreviated form (/uuid, /mfra) |
+| 4795 | 16.3.2.2 | Only full paths shall be used. | done | ManifestSigner.BmffHashCbor: full paths from the root only |
+| 4797 | 16.3.2.2 | Only node selection via `node` or `node[integer]` shall be … | done | ManifestSigner.BmffHashCbor: plain node names, no predicates (no node[integer] needed) |
+| 4799 | 16.3.2.2 | Descendent syntax, i.e., `//`, shall NOT be used. | done | ManifestSigner.BmffHashCbor: no // anywhere |
+| 4801 | 16.3.2.2 | All nodes shall be BMFF `4cc` codes. | done | ManifestSigner.BmffHashCbor: nodes are the 4cc codes uuid and mfra |
+| 4819 | 16.3.2.2 | A non-leaf xpath node shall only point to a … | n/a | Egami writes only single-node xpaths (/uuid, /mfra); no non-leaf xpath node exists (ManifestSigner.BmffHashCbor) |
+| 4819 | 16.3.2.2 | If a child box of such an unusual box … | n/a | Egami writes no subset exclusion and no child-of-container exclusion (ManifestSigner.BmffHashCbor) |
+| 4819 | 16.3.2.2 | For example, the `'sgpd'` box contains other boxes but … | n/a | No sgpd or other FullBox container is excluded; only /uuid and /mfra |
+| 4821 | 16.3.2.2 | If the C2PA Manifest is embedded into the file, … | done | BmffHashCbor always lists /uuid with data offset 8 value C2PA user type (ManifestSigner.C2paUserType matches the spec bytes); ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse |
+| 4823 | 16.3.2.2 | If a non-root excluded box is removed after the … | n/a | Egami's excluded boxes are root boxes (/uuid, /mfra); it removes no non-root excluded box after signing |
+| 4823 | 16.3.2.2 | If C2PA Manifest store size is reduced by using … | n/a | Egami never compresses a manifest store or shrinks one after signing |
+| 4823 | 16.3.2.2 | If it is expected that a non-root excluded box … | n/a | No non-root excluded box is ever expected to be added later; fragmented files (mfra, moof, sidx) are refused in BmffEmbedding.Plan |
+| 4823 | 16.3.2.2 | When the excluded box is added or the C2PA … | done | Update manifests are padded to the old store length with a free box inside the store (ManifestSigner.LayoutUpdate _room, Store); C2paUpdateSigningTests.ThePaddingIsFilledToTheLengthOfTheOldStore, EveryFormatCanBeUpdated (avif) |
+| 4823 | 16.3.2.2 | However if there is insufficient space in the `'free'` … | done | LayoutUpdate throws InvalidOperationException naming UpdateRoom and a new standard manifest when it does not fit, nothing written (also WriteUpdateAsync check); C2paUpdateSigningTests.AnUpdateIsRefusedWhenTheStoreHasNoRoomForIt |
+| 4825 | 16.3.2.2 | Those boxes and offsets shall be included in the … | done | BmffEmbedding.Boxes patches iloc, stco, co64 to post-embed values before Hash, offset kept per root box; saio, moof, sidx refused; C2paSigningFormatTests.TheChunkOffsetsOfAnImageSequenceStillFindTheirSamples |
+| 4865 | 16.3.2.2 | When present, the Manifest Store with box `box_purpose` `update` … | n/a | Egami never writes a box_purpose update box: updates are made in place inside the existing manifest box (UpdateRoom); BmffEmbedding.WriteWrapped writes only manifest |
+| 4867 | 16.3.2.2 | If a standard manifest is later added when a … | done | BmffEmbedding.Plan removes original, update and manifest boxes; ContentCredentialsLocator.Bmff merges them as parent; one manifest box written; only locator tested (C2paFileTests.AddsTheManifestsOfAnUpdateStore) |
+| 4871 | 16.3.2.2 | The Manifest Store with box `box_purpose` `original` shall be … | done | Same path: the new store is always written with box_purpose manifest (BmffEmbedding.WriteWrapped) and the old original/update boxes are dropped; no signing test for such a file |
 | 5330 | 16.3.3.1 | A general box hash assertion shall have a label … | writer | Claim generator rule; this stage only reads. |
 | 5330 | 16.3.3.1 | The boxes shall appear in the assertion in the … | writer | Claim generator rule; this stage only reads. |
 | 5332 | 16.3.3.1 | If this field is absent, or the field is … | writer | Claim generator rule; this stage only reads. |
@@ -767,45 +767,45 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 6576 | 16.3.7.5.1 | If a C2PA Manifest is found in a manifest … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
 | 6578 | 16.3.7.5.1 | A soft binding assertion shall be considered a match … | n/a | Soft binding algorithm list and discovery; not part of reading a file. |
 | 6593 | 16.4.1.1 | There are two versions of the actions assertion - … | done | v2 actions read (AssertionDecoder.Actions) |
-| 6597 | 16.4.1.1 | For each action present in either the `actions` or … | writer | Claim generator rule; this stage only reads. |
-| 6615 | 16.4.1.1 | If the signer does not have the information to … | writer | Claim generator rule; this stage only reads. |
-| 6669 | 16.4.1.2 | There shall be at least one actions assertion present … | writer | Claim generator rule; this stage only reads. |
-| 6671 | 16.4.1.2 | If the asset was created _de novo_ (for example, … | writer | Claim generator rule; this stage only reads. |
-| 6673 | 16.4.1.2 | For all assets, a corresponding `digitalSourceType` field, with an … | writer | Claim generator rule; this stage only reads. |
-| 6673 | 16.4.1.2 | If the asset is created with no digital content, … | writer | Claim generator rule; this stage only reads. |
-| 6676 | 16.4.1.2 | If the asset was created by opening an existing … | writer | Claim generator rule; this stage only reads. |
-| 6676 | 16.4.1.2 | The claim generator shall also add a corresponding `c2pa.ingredient.v3` … | writer | Claim generator rule; this stage only reads. |
+| 6597 | 16.4.1.1 | For each action present in either the `actions` or … | caller | C2paActionEntry ctor only rejects empty names; no check for predefined or entity-specific form; C2paActionEntry docs state the rule |
+| 6615 | 16.4.1.1 | If the signer does not have the information to … | caller | Whether a transformation is editorial is the app's knowledge; C2paActionName.Edited and Modified docs say which; Egami never picks one |
+| 6669 | 16.4.1.2 | There shall be at least one actions assertion present … | done | ManifestSigner.BuildAssertions always adds c2pa.actions.v2, first in _assertions and listed in created_assertions by ClaimBox; C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent |
+| 6671 | 16.4.1.2 | If the asset was created _de novo_ (for example, … | done | BuildAssertions: DigitalSourceType set gives c2pa.created as first element of the first actions assertion; caller decides whether the file is de novo; C2paSigningCaseTests.ANewCreationIsDeclaredWithItsSourceType |
+| 6673 | 16.4.1.2 | For all assets, a corresponding `digitalSourceType` field, with an … | done | BuildAssertions (ManifestSigner.cs:592-595) always writes digitalSourceType on c2pa.created, as created is defined by builder.DigitalSourceType; C2paSigningCaseTests.ANewCreationIsDeclaredWithItsSourceType |
+| 6673 | 16.4.1.2 | If the asset is created with no digital content, … | caller | The caller picks the value; C2paDigitalSourceType.Empty exists; Egami cannot tell an empty asset and signs an existing file; DigitalSourceType value is not validated |
+| 6676 | 16.4.1.2 | If the asset was created by opening an existing … | done | BuildAssertions: c2pa.opened is first element when not created, caller opened/created actions refused; C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent, C2paSigningCaseTests.TheActionThatOpensTheFileIsEgamisToAdd |
+| 6676 | 16.4.1.2 | The claim generator shall also add a corresponding `c2pa.ingredient.v3` … | done | BuildAssertions adds the parentOf c2pa.ingredient.v3 and parameters.ingredients hashed URI; C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent asserts Url self#jumbf=c2pa.assertions/c2pa.ingredient.v3 |
 | 6685 | 16.4.1.2 | The full set of actions assertions in a C2PA … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
-| 6696 | 16.4.1.3 | The generator shall set the `actions-map-v2` field, `allActionsIncluded`, which … | writer | Claim generator rule; this stage only reads. |
-| 6701 | 16.4.1.3 | In the situation where a claim generator is opening … | writer | Claim generator rule; this stage only reads. |
-| 6717 | 16.4.1.4.2 | If present, the `reason` field shall contain one of … | writer | Claim generator rule; this stage only reads. |
-| 6731 | 16.4.1.4.2 | When using a `c2pa.redacted` action, the `reason` field shall … | writer | Claim generator rule; this stage only reads. |
-| 6736 | 16.4.1.4.3 | If included, the value of the `when` field shall … | writer | Claim generator rule; this stage only reads. |
+| 6696 | 16.4.1.3 | The generator shall set the `actions-map-v2` field, `allActionsIncluded`, which … | done | ManifestSigner.cs:637 always writes allActionsIncluded as a boolean; C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent, C2paSigningCaseTests.TheActionsTheCallerListsFollowTheOneThatOpensTheFile |
+| 6701 | 16.4.1.3 | In the situation where a claim generator is opening … | done | allActionsIncluded is true when builder.Actions is empty (ManifestSigner.cs:637; MetadataEditor.EditAndSign also); C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent asserts True |
+| 6717 | 16.4.1.4.2 | If present, the `reason` field shall contain one of … | caller | ActionMap passes Reason through unchecked; C2paActionEntry.Reason docs name c2pa.PII.present as an example, namespace syntax not enforced |
+| 6731 | 16.4.1.4.2 | When using a `c2pa.redacted` action, the `reason` field shall … | caller | Egami does not redact; a caller who records c2pa.redacted (allowed in updates, ManifestSigner.CheckUpdate) must supply Reason and Parameters redacted; neither is required or checked |
+| 6736 | 16.4.1.4.3 | If included, the value of the `when` field shall … | done | ActionMap writes When via CborWriter.WriteDateTime: tag 0 plus RFC 3339 UTC text; C2paSigningCaseTests.TheActionsTheCallerListsFollowTheOneThatOpensTheFile |
 | 6738 | 16.4.1.4.3 | It shall be interpreted as equivalent to `whenStart` and … | done | when also fills WhenStart and WhenEnd (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
-| 6742 | 16.4.1.4.3 | `whenStart` shall use `generator-lower-bound-time-type`, and `whenEnd` shall use `generator-upper-bound-time-type`, … | writer | Claim generator rule; this stage only reads. |
+| 6742 | 16.4.1.4.3 | `whenStart` shall use `generator-lower-bound-time-type`, and `whenEnd` shall use `generator-upper-bound-time-type`, … | n/a | Egami writes no whenStart or whenEnd (C2paActionEntry has only When) |
 | 6744 | 16.4.1.4.3 | When both fields are present, the time represented by … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
 | 6746 | 16.4.1.4.3 | `when` shall not appear with `whenStart` or `whenEnd` in … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
 | 6754 | 16.4.1.4.4 | When multiple softwareAgents are used, as described in Section … | done | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6754 | 16.4.1.4.4 | A given action shall only have one `softwareAgent` or … | done | softwareAgentIndex resolved (AssertionDecoder.Action; C2paStoreTests.ReadsActionsWithTemplates) |
-| 6765 | 16.4.1.4.5 | An action may include a `digitalSourceType` key, whose value … | writer | Claim generator rule; this stage only reads. |
-| 6800 | 16.4.1.4.8 | Custom fields shall conform to the same syntax as … | writer | Claim generator rule; this stage only reads. |
-| 6807 | 16.4.1.4.8 | When using a `c2pa.opened` or `c2pa.placed` action, the `ingredient` … | writer | Claim generator rule; this stage only reads. |
-| 6814 | 16.4.1.4.8 | When using a `c2pa.translated` action, the `sourceLanguage` and `targetLanguage` … | writer | Claim generator rule; this stage only reads. |
-| 6854 | 16.4.1.4.8 | When using a `c2pa.redacted` action, the `redacted` field in … | writer | Claim generator rule; this stage only reads. |
+| 6765 | 16.4.1.4.5 | An action may include a `digitalSourceType` key, whose value … | caller | DigitalSourceType (builder and action) is written unchecked; docs point to C2paDigitalSourceType, which has the IPTC base and the two C2PA values |
+| 6800 | 16.4.1.4.8 | Custom fields shall conform to the same syntax as … | caller | Parameters keys are written as given (ActionMap); C2paActionEntry.Parameters docs say custom keys need a namespace; not enforced |
+| 6807 | 16.4.1.4.8 | When using a `c2pa.opened` or `c2pa.placed` action, the `ingredient` … | gap | ManifestSigner.cs:608-620 writes a caller c2pa.placed with no Ingredients (and no Parameters ingredients) as a bare action without hashed URIs; c2pa.opened and Egami-added placed are correct |
+| 6814 | 16.4.1.4.8 | When using a `c2pa.translated` action, the `sourceLanguage` and `targetLanguage` … | caller | Parameters sourceLanguage and targetLanguage pass through unvalidated; the app must give BCP 47 codes; Parameters docs do not mention it |
+| 6854 | 16.4.1.4.8 | When using a `c2pa.redacted` action, the `redacted` field in … | caller | Egami has no redaction feature and writes no redacted_assertions; the app supplies Parameters redacted URI; not checked |
 | 6859 | 16.4.1.4.9 | If present, the value shall be an array of … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
 | 6861 | 16.4.1.4.9 | Each entry in `relatedAssertions` shall reference an assertion in … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
 | 6863 | 16.4.1.4.9 | Entries in `relatedAssertions` shall not reference an actions nor … | done | ManifestValidator.CheckActions and CheckStandardManifest; ContentValidationTests |
-| 6873 | 16.4.1.5 | When using a `c2pa.watermarked.bound` action, a soft binding assertion … | writer | Claim generator rule; this stage only reads. |
+| 6873 | 16.4.1.5 | When using a `c2pa.watermarked.bound` action, a soft binding assertion … | caller | Egami adds no soft binding; an app recording c2pa.watermarked.bound must add the soft-binding assertion itself with AddAssertion; not checked |
 | 6957 | 16.4.1.6.1 | A C2PA Manifest Consumer shall take the values from … | done | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
 | 6965 | 16.4.1.6.1 | A C2PA Manifest Consumer that encounters a `templateParameters` field … | done | Templates overlaid, templateParameters merged (AssertionDecoder.Merge; C2paStoreTests.ReadsActionsWithTemplates) |
-| 7028 | 16.4.1.6.3 | Since a Manifest Consumer will know about all the … | writer | Claim generator rule; this stage only reads. |
-| 7030 | 16.4.1.6.3 | The value of the `icon` field, if present, shall … | writer | Claim generator rule; this stage only reads. |
-| 7030 | 16.4.1.6.3 | This hashed URI shall be to either a embedded … | writer | Claim generator rule; this stage only reads. |
-| 7030 | 16.4.1.6.3 | If a embedded data assertion is used, then its … | writer | Claim generator rule; this stage only reads. |
-| 7040 | 16.4.1.7 | If the `metadata` of an actions assertion contains a … | writer | Claim generator rule; this stage only reads. |
-| 7059 | 16.4.1.10 | If it does so, then the ingredient assertion shall … | writer | Claim generator rule; this stage only reads. |
+| 7028 | 16.4.1.6.3 | Since a Manifest Consumer will know about all the … | n/a | Egami writes no action templates, so no template icons |
+| 7030 | 16.4.1.6.3 | The value of the `icon` field, if present, shall … | n/a | Egami writes no templates and no icon field |
+| 7030 | 16.4.1.6.3 | This hashed URI shall be to either a embedded … | n/a | Egami writes no templates and no icon hashed URI |
+| 7030 | 16.4.1.6.3 | If a embedded data assertion is used, then its … | n/a | Egami writes no icon embedded-data assertion |
+| 7040 | 16.4.1.7 | If the `metadata` of an actions assertion contains a … | n/a | Egami writes no action templates or localization metadata |
+| 7059 | 16.4.1.10 | If it does so, then the ingredient assertion shall … | n/a | Egami does no soft binding lookup; an ingredient without a manifest has no activeManifest (ManifestSigner.IngredientCbor) |
 | 7143 | 16.4.1.12.1 | As stated in Section 16.5.12, “Existing manifests”, an ingredient … | done | ManifestValidator.CheckIngredient; ContentValidationTests |
-| 7169 | 16.4.1.13 | They shall no longer be written into `c2pa.actions` or … | writer | Claim generator rule; this stage only reads. |
+| 7169 | 16.4.1.13 | They shall no longer be written into `c2pa.actions` or … | caller | Egami itself writes only created, opened, placed, edited.metadata; C2paActionName omits the deprecated names but custom strings such as c2pa.saved are not refused |
 | 7331 | 16.4.1.14 | Consumers shall treat the key-value | done | templateParameters merged as parameters (AssertionDecoder.Overlay) |
 | 7518 | 16.4.2.1 | An external reference assertion shall have a label of … | writer | Claim generator rule; this stage only reads. |
 | 7523 | 16.4.2.1 | When used to reference an assertion, the `label` field … | writer | Claim generator rule; this stage only reads. |
@@ -829,57 +829,57 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 7968 | 16.4.5.1 | The `manifestId` field shall contain a C2PA Manifest identifier … | writer | Claim generator rule; this stage only reads. |
 | 7970 | 16.4.5.1 | The `uri` field shall contain a URI at which … | writer | Claim generator rule; this stage only reads. |
 | 7970 | 16.4.5.1 | The `proof` field shall contain a repository-defined JSON object … | writer | Claim generator rule; this stage only reads. |
-| 8097 | 16.5.1 | There are three versions of the ingredients assertion - … | writer | Claim generator rule; this stage only reads. |
-| 8105 | 16.5.2 | If the ingredient being added contains a C2PA Manifest, … | writer | Claim generator rule; this stage only reads. |
-| 8105 | 16.5.2 | When the claim generator provides the optional `instanceID` field … | writer | Claim generator rule; this stage only reads. |
-| 8113 | 16.5.3 | When adding an ingredient, its relationship to the current … | writer | Claim generator rule; this stage only reads. |
-| 8123 | 16.5.3 | When adding an ingredient assertion, a claim generator shall … | writer | Claim generator rule; this stage only reads. |
-| 8123 | 16.5.3 | Depending on the type of ingredient, one of the … | writer | Claim generator rule; this stage only reads. |
-| 8125 | 16.5.3 | When adding an ingredient with a `parentOf` relationship, a … | writer | Claim generator rule; this stage only reads. |
-| 8127 | 16.5.3 | When adding an ingredient with a `componentOf` relationship, a … | writer | Claim generator rule; this stage only reads. |
-| 8135 | 16.5.3 | An ingredient assertion with a `parentOf` or `componentOf` relationship … | writer | Claim generator rule; this stage only reads. |
-| 8135 | 16.5.3 | For example, since the actions assertion containing the mandatory … | writer | Claim generator rule; this stage only reads. |
-| 8140 | 16.5.4 | If present, the value of `dc:title` shall be a … | writer | Claim generator rule; this stage only reads. |
-| 8145 | 16.5.5 | If present, the value of `dc:format` shall be the … | writer | Claim generator rule; this stage only reads. |
-| 8145 | 16.5.5 | It is recommended that a claim generator should provide … | writer | Claim generator rule; this stage only reads. |
-| 8145 | 16.5.5 | When describing a multi-file ingredient, such as the data … | writer | Claim generator rule; this stage only reads. |
-| 8482 | 16.5.10 | For that purpose, a thumbnail shall be added as … | writer | Claim generator rule; this stage only reads. |
-| 8482 | 16.5.10 | If a new thumbnail assertion is created in the … | writer | Claim generator rule; this stage only reads. |
+| 8097 | 16.5.1 | There are three versions of the ingredients assertion - … | done | ManifestSigner.IngredientLabel c2pa.ingredient.v3 + NextIngredientLabel adds __N; C2paSigningCaseTests.AComponentCarriesItsManifestsAndItsCheckIntoTheNewStore (v3__1, v3__2) |
+| 8105 | 16.5.2 | If the ingredient being added contains a C2PA Manifest, … | done | ManifestSigner.IngredientCbor/Place: activeManifest url uses the copied manifest's label; C2paSigningCaseTests.ASignedFileKeepsItsHistoryAsTheParent |
+| 8105 | 16.5.2 | When the claim generator provides the optional `instanceID` field … | n/a | Egami never writes an ingredient instanceID (IngredientCbor has no such field), so 9.3 identification is not exercised |
+| 8113 | 16.5.3 | When adding an ingredient, its relationship to the current … | done | IngredientCbor always writes relationship (parentOf/componentOf/inputTo); C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent; C2paSigningCaseTests.AComponentCarries... |
+| 8123 | 16.5.3 | When adding an ingredient assertion, a claim generator shall … | done | ManifestSigner.BuildAssertions always writes c2pa.actions.v2 (lines 588-638); C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent |
+| 8123 | 16.5.3 | Depending on the type of ingredient, one of the … | done | BuildAssertions adds c2pa.opened (parentOf) or c2pa.placed (componentOf); inputTo needs none; see 8127 row for one edge; C2paSigningCaseTests.AComponentCarries... |
+| 8125 | 16.5.3 | When adding an ingredient with a `parentOf` relationship, a … | done | BuildAssertions 597-605 adds c2pa.opened referencing the parentOf ingredient; C2paSigningTests.TheManifestOpensTheFileAndRecordsItAsTheParent |
+| 8127 | 16.5.3 | When adding an ingredient with a `componentOf` relationship, a … | gap | ManifestSigner.cs:607-633: a componentOf ingredient listed by ANY caller action (e.g. c2pa.cropped via C2paActionEntry.Ingredients) counts as placed, so no c2pa.placed is added; only c2pa.placed-named actions are tested |
+| 8135 | 16.5.3 | An ingredient assertion with a `parentOf` or `componentOf` relationship … | done | ManifestSigner.ClaimBox puts every assertion in created_assertions, so ingredient and actions share the field; C2paSigningCaseTests.AComponentCarries... (no ingredientLocationMismatch) |
+| 8135 | 16.5.3 | For example, since the actions assertion containing the mandatory … | done | Same: c2pa.opened actions and its parentOf ingredient are both in created_assertions (ClaimBox); C2paSigningCaseTests.AComponentCarries... |
+| 8140 | 16.5.4 | If present, the value of `dc:title` shall be a … | done | IngredientCbor writes dc:title only from the caller's title or the file name; C2paSigningCaseTests.TheActionsTheCallerListsFollowTheOneThatOpensTheFile, AnIngredientFileIsReadFromItsPath |
+| 8145 | 16.5.5 | If present, the value of `dc:format` shall be the … | gap | Raster.SignContentCredentials.cs:720 MediaTypeOf takes Format.MimeTypes[0]: ingredients in EXR, JBIG2, PNM, TGA, ICO, ANI get unregistered x- types (image/x-exr, image/x-icon...), not IANA media types |
+| 8145 | 16.5.5 | It is recommended that a claim generator should provide … | gap | Same cause (MediaTypeOf line 720): dc:format is written for every probed ingredient but is not a valid IANA type for formats whose first MimeTypes entry is x-; JPEG PNG TIFF GIF WebP JXL HEIC AVIF are fine |
+| 8145 | 16.5.5 | When describing a multi-file ingredient, such as the data … | n/a | Egami writes no multi-file ingredients (an ingredient is one file); no multipart/mixed case exists |
+| 8482 | 16.5.10 | For that purpose, a thumbnail shall be added as … | done | ManifestSigner.IngredientCbor 735-740 writes thumbnail hashed URI to a c2pa.thumbnail.ingredient assertion; C2paThumbnailSigningTests.ASignedFileCarriesAThumbnailOfItselfAndOneOfItsParent |
+| 8482 | 16.5.10 | If a new thumbnail assertion is created in the … | done | IngredientCbor 737-739 adds the same reference to relatedAssertions; C2paThumbnailSigningTests.ASignedFileCarriesAThumbnailOfItselfAndOneOfItsParent (relatedAssertions url) |
 | 8489 | 16.5.11 | The value of this field shall be an array … | done | ManifestValidator.CheckRelated; ContentValidationTests |
 | 8496 | 16.5.11 | Each assertion referenced by `relatedAssertions` shall have a label … | done | ManifestValidator.CheckRelated; ContentValidationTests |
 | 8496 | 16.5.11 | This label component shall follow the usual rules for … | done | ManifestValidator.CheckRelated; ContentValidationTests |
-| 8530 | 16.5.12.1 | If the ingredient has an existing C2PA Manifest Store, … | writer | Claim generator rule; this stage only reads. |
-| 8543 | 16.5.13.1 | To determine whether or not an existing manifest from … | writer | Claim generator rule; this stage only reads. |
-| 8551 | 16.5.13.1 | If the hashes match, then the claim generator shall … | writer | Claim generator rule; this stage only reads. |
-| 8555 | 16.5.13.1 | The claim generator shall check if any assertions from … | writer | Claim generator rule; this stage only reads. |
-| 8559 | 16.5.13.1 | If all redactions were applied against the manifest already … | writer | Claim generator rule; this stage only reads. |
-| 8561 | 16.5.13.1 | If all redactions were applied against the manifest from … | writer | Claim generator rule; this stage only reads. |
-| 8563 | 16.5.13.1 | If different redactions were applied against both the C2PA … | writer | Claim generator rule; this stage only reads. |
-| 8566 | 16.5.13.1 | In all other cases, then the claim generator shall … | writer | Claim generator rule; this stage only reads. |
-| 8589 | 16.5.13.3 | If the active manifest of the ingredient has been … | writer | Claim generator rule; this stage only reads. |
-| 8591 | 16.5.13.3 | For a C2PA Manifest present in the C2PA Manifest … | writer | Claim generator rule; this stage only reads. |
-| 8596 | 16.5.13.3 | However, in those cases where an ingredient is being … | writer | Claim generator rule; this stage only reads. |
+| 8530 | 16.5.12.1 | If the ingredient has an existing C2PA Manifest Store, … | done | ManifestSigner.Place copies every manifest of the ingredient's store (validated or not) into the new store; C2paSigningCaseTests.AComponentCarriesItsManifestsAndItsCheckIntoTheNewStore |
+| 8543 | 16.5.13.1 | To determine whether or not an existing manifest from … | done | Raster.SignFileAsync CheckAsync validates each ingredient; ManifestSigner.Place compares label then box bytes; redaction branch is the gap in rows 8555-8563 |
+| 8551 | 16.5.13.1 | If the hashes match, then the claim generator shall … | done | ManifestSigner.Place 863-869 reuses an identical box (same label, same bytes) instead of copying; C2paSigningCaseTests.TheSameManifestInTwoIngredientsIsStoredOnce |
+| 8555 | 16.5.13.1 | The claim generator shall check if any assertions from … | gap | ManifestSigner.Place (852-888) never checks the redacted_assertions of either manifest: differing bytes under the same label are always relabeled, even when only redaction differs |
+| 8559 | 16.5.13.1 | If all redactions were applied against the manifest already … | gap | No redaction-only comparison exists (Place); a manifest already in the store that is the redacted one is not kept in favor of the unredacted copy: it is relabeled and both are stored |
+| 8561 | 16.5.13.1 | If all redactions were applied against the manifest from … | gap | No redaction-only comparison exists (Place); when the ingredient's copy is the redacted one the existing manifest is not replaced: the copy is relabeled and both are stored |
+| 8563 | 16.5.13.1 | If different redactions were applied against both the C2PA … | gap | No union-of-redactions logic exists (Egami writes no redactions and does not edit stored manifests); differing redactions fall to relabeling |
+| 8566 | 16.5.13.1 | In all other cases, then the claim generator shall … | done | ManifestSigner.Place relabels a conflicting different manifest via Relabel (9.2) and inserts it; C2paSigningCaseTests.AManifestThatClashesWithAnotherIsRelabeled, RelabelingFollowsSection92 |
+| 8589 | 16.5.13.3 | If the active manifest of the ingredient has been … | done | IngredientCbor 763-772 sets activeManifest and claimSignature when the ingredient's store has an active manifest; C2paSigningCaseTests.ASignedFileKeepsItsHistoryAsTheParent (lines 304-305) |
+| 8591 | 16.5.13.3 | For a C2PA Manifest present in the C2PA Manifest … | done | IngredientCbor uses HashedUri (url+hash) for both activeManifest and claimSignature; C2paSigningCaseTests.ASignedFileKeepsItsHistoryAsTheParent, AManifestThatClashes... (no ingredient.manifest.mismatch) |
+| 8596 | 16.5.13.3 | However, in those cases where an ingredient is being … | n/a | Egami never writes digitalSourceType into an ingredient assertion (IngredientCbor has no such field) |
 | 8601 | 16.5.13.3 | An ingredient assertion shall not contain both an `activeManifest` … | done | ManifestValidator.CheckIngredient; ContentValidationTests |
-| 8625 | 16.5.13.4.1 | In addition, when the ingredient assertion references a C2PA … | writer | Claim generator rule; this stage only reads. |
-| 8625 | 16.5.13.4.1 | The result of that validation - all success codes, … | writer | Claim generator rule; this stage only reads. |
-| 8639 | 16.5.13.4.2 | The code shall conform to the same syntax as … | writer | Claim generator rule; this stage only reads. |
-| 8639 | 16.5.13.4.2 | `com.litware.malformedFrobber`) and the `validationStatus` object shall contain a `success` … | writer | Claim generator rule; this stage only reads. |
+| 8625 | 16.5.13.4.1 | In addition, when the ingredient assertion references a C2PA … | done | Raster.SignFileAsync runs CheckAsync (signature and content validation) on parent and each ingredient; result goes to IngredientCbor validationResults; C2paSigningCaseTests.ASignedFileKeepsItsHistoryAsTheParent |
+| 8625 | 16.5.13.4.1 | The result of that validation - all success codes, … | done | IngredientCbor 747-761 + StatusMap write success, informational and failure codes of the validation; C2paSigningCaseTests.AnEditedParentIsKeptAndItsFailuresAreRecorded (failure recorded), line 307 (success) |
+| 8639 | 16.5.13.4.2 | The code shall conform to the same syntax as … | n/a | Egami writes v3 ingredients only; no v2 validationStatus |
+| 8639 | 16.5.13.4.2 | `com.litware.malformedFrobber`) and the `validationStatus` object shall contain a `success` … | n/a | Egami writes v3 only and no custom status codes (all codes it records are Appendix D codes) |
 | 8644 | 16.5.13.4.3 | In a v3 ingredient assertion with an `activeManifest` field, … | done | ContentValidator: assertion.ingredient.malformed without validationResults |
-| 8649 | 16.5.13.4.3 | When present, the `validationResults` field shall contain a `validation-results-map` … | writer | Claim generator rule; this stage only reads. |
-| 8653 | 16.5.13.4.3 | The delta validation results for an ingredient assertion shall … | writer | Claim generator rule; this stage only reads. |
-| 8657 | 16.5.13.4.3 | This status value comparison shall consider the status type … | writer | Claim generator rule; this stage only reads. |
-| 8687 | 16.5.13.4.3 | Each code is represented as a `status-map` object which … | writer | Claim generator rule; this stage only reads. |
-| 8689 | 16.5.13.4.3 | The code shall conform to the same syntax as … | writer | Claim generator rule; this stage only reads. |
-| 8695 | 16.5.13.4.3 | If present, the `trustListUris` field shall contain one or … | writer | Claim generator rule; this stage only reads. |
-| 8695 | 16.5.13.4.3 | Each `trust-list-uri-map` object in the `trustListUris` array shall contain … | writer | Claim generator rule; this stage only reads. |
-| 8705 | 16.5.13.4.3 | The `type` field shall conform to the same syntax … | writer | Claim generator rule; this stage only reads. |
-| 8707 | 16.5.13.4.3 | For trust lists formatted per ETSI TS 119 602 … | writer | Claim generator rule; this stage only reads. |
-| 8786 | 16.5.15 | If the Claim Generator does include such a C2PA … | writer | Claim generator rule; this stage only reads. |
-| 8786 | 16.5.15 | The algorithm names shall be listed with the C2PA … | writer | Claim generator rule; this stage only reads. |
-| 8809 | 16.6.1.1.1 | For thumbnails created at claim creation time, the thumbnail … | writer | Claim generator rule; this stage only reads. |
-| 8809 | 16.6.1.1.1 | There shall be no more than one thumbnail assertion … | writer | Claim generator rule; this stage only reads. |
-| 8818 | 16.6.1.1.2 | An ingredient thumbnail assertion shall have a label that … | writer | Claim generator rule; this stage only reads. |
-| 8818 | 16.6.1.1.2 | This assertion shall also be added to the ingredient’s … | writer | Claim generator rule; this stage only reads. |
+| 8649 | 16.5.13.4.3 | When present, the `validationResults` field shall contain a `validation-results-map` … | done | IngredientCbor 747-761 writes validationResults whenever the ingredient was checked, incl. activeManifest results; C2paSigningCaseTests.ASignedFileKeepsItsHistoryAsTheParent, ARemoteStoreIsRecordedAsAnUnreachableParent |
+| 8653 | 16.5.13.4.3 | The delta validation results for an ingredient assertion shall … | gap | ContentValidator.Run 56-58 drops ingredients whose delta is empty (spec wants one entry for every ingredient assertion with activeManifest), and statuses keep the original manifest label when Place relabels a manifest |
+| 8657 | 16.5.13.4.3 | This status value comparison shall consider the status type … | gap | ContentValidator.Run 55 also adds recorded statuses not found now, and Recorded() 287-293 folds in deeper ingredientDeltas, so validationDeltas hold statuses that are not this manifest's results; only (code,url) compared |
+| 8687 | 16.5.13.4.3 | Each code is represented as a `status-map` object which … | done | ManifestSigner.StatusMap writes code, optional url and explanation for each status; C2paSigningCaseTests.AnEditedParentIsKeptAndItsFailuresAreRecorded |
+| 8689 | 16.5.13.4.3 | The code shall conform to the same syntax as … | n/a | Egami records only the standard Appendix D codes (no custom codes written) |
+| 8695 | 16.5.13.4.3 | If present, the `trustListUris` field shall contain one or … | n/a | Egami never writes trustListUris (validationResults holds activeManifest, ingredientDeltas, specVersion only) |
+| 8695 | 16.5.13.4.3 | Each `trust-list-uri-map` object in the `trustListUris` array shall contain … | n/a | Egami never writes trustListUris |
+| 8705 | 16.5.13.4.3 | The `type` field shall conform to the same syntax … | n/a | Egami never writes trustListUris, so no type field |
+| 8707 | 16.5.13.4.3 | For trust lists formatted per ETSI TS 119 602 … | n/a | Egami never writes trustListUris, so no identifier field |
+| 8786 | 16.5.15 | If the Claim Generator does include such a C2PA … | n/a | Egami performs no soft binding lookups; it never discovers an ingredient manifest that way, so softBindingsMatched is not needed |
+| 8786 | 16.5.15 | The algorithm names shall be listed with the C2PA … | n/a | Same: no soft binding lookup, no softBindingAlgorithmsMatched written |
+| 8809 | 16.6.1.1.1 | For thumbnails created at claim creation time, the thumbnail … | done | ManifestSigner.ThumbnailClaimLabel c2pa.thumbnail.claim (line 645-648); C2paThumbnailSigningTests.ASignedFileCarriesAThumbnailOfItselfAndOneOfItsParent |
+| 8809 | 16.6.1.1.1 | There shall be no more than one thumbnail assertion … | done | BuildAssertions adds the claim thumbnail once; a caller assertion of that label would become c2pa.thumbnail.claim__1 (used set); C2paThumbnailSigningTests (one Embedded claim thumbnail) |
+| 8818 | 16.6.1.1.2 | An ingredient thumbnail assertion shall have a label that … | done | ThumbnailIngredientLabel c2pa.thumbnail.ingredient for the one parent thumbnail (BuildAssertions 566-569); C2paThumbnailSigningTests.ASignedFileCarriesAThumbnailOfItselfAndOneOfItsParent |
+| 8818 | 16.6.1.1.2 | This assertion shall also be added to the ingredient’s … | done | IngredientCbor 737-739 puts it in the ingredient's relatedAssertions; C2paThumbnailSigningTests.ASignedFileCarriesAThumbnailOfItselfAndOneOfItsParent (relatedAssertions) |
 | 8835 | 16.6.2.1 | It shall have a label of `c2pa.alternative-content-representation`. | writer | Claim generator rule; this stage only reads. |
 | 8861 | 16.6.2.2.1 | When referencing the OPI in MPF, the location shall … | writer | Claim generator rule; this stage only reads. |
 | 8866 | 16.6.2.2.1 | When moving the OPI into the C2PA Manifest, the … | writer | Claim generator rule; this stage only reads. |
@@ -968,8 +968,8 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 10363 | 16.9.2.2.5 | If no `end` is provided, the range shall end … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
 | 10363 | 16.9.2.2.5 | If neither is provided, the range shall represent the … | done | Range defaults are the caller’s to apply; C2paRange.Value keeps the range as stored |
 | 10374 | 16.9.2.2.6 | In such a case, the `identifier` shall be the … | writer | Claim generator rule; this stage only reads. |
-| 10810 | A.2 | When embedding a C2PA Manifest into a multi-part asset … | writer | Claim generator rule; this stage only reads. |
-| 10810 | A.2 | The active manifest of the primary part shall contain … | writer | Claim generator rule; this stage only reads. |
+| 10810 | A.2 | When embedding a C2PA Manifest into a multi-part asset … | n/a | Egami signs MPF and Ultra HDR JPEGs as one file with c2pa.hash.data over the whole file (store in first image APP11), not as a multi-part asset; no per-part hashes are claimed |
+| 10810 | A.2 | The active manifest of the primary part shall contain … | n/a | Same as the A.2 row above: Egami does not treat any asset as multi-part, so no multi-asset hash is written |
 | 10818 | A.3.1 | The C2PA Manifest Store shall be embedded as the … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
 | 10820 | A.3.1 | Since a single marker segment in JPEG 1 cannot … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
 | 10820 | A.3.1 | When writing multiple segments, they shall be written in … | done | APP11 segments, contiguous and numbered; MPF first image only (ContentCredentialsLocator.Jpeg; C2paFileTests.FindsTheStoreInAJpeg) |
@@ -1049,44 +1049,44 @@ caller: 4, done: 543, n/a: 211, writer: 323 (total 1081).
 | 11388 | A.3.17.5.2 | The `sentinelLength` field shall not be present. | n/a | Format not read by this package. |
 | 11392 | A.3.17.5.2 | The file shall not be modified again for the … | n/a | Format not read by this package. |
 | 11506 | A.5.1 | All BMFF-based C2PA assets, whether they are timed (e.g., … | done | Top-level uuid box (ContentCredentialsLocator.Bmff; C2paFileTests.FindsTheStoreInABmffFile, AddsTheManifestsOfAnUpdateStore) |
-| 11575 | A.5.1.2 | The `first_merkle_aux_offset` shall be set to the absolute file … | writer | Claim generator rule; this stage only reads. |
-| 11575 | A.5.1.2 | If the file contains no such boxes it shall … | writer | Claim generator rule; this stage only reads. |
-| 11582 | A.5.2 | A `ContentProvenanceBox` with box\_purpose set to `manifest` or `original` … | writer | Claim generator rule; this stage only reads. |
-| 11586 | A.5.2 | It shall appear either before the first 'mdat' or … | writer | Claim generator rule; this stage only reads. |
-| 11590 | A.5.2 | It shall appear before the first 'mdat' box. | writer | Claim generator rule; this stage only reads. |
-| 11592 | A.5.2 | A `ContentProvenanceBox` with a `box_purpose` of `update` shall be … | writer | Claim generator rule; this stage only reads. |
-| 11594 | A.5.2 | If a `ContentProvenanceBox` with a `box_purpose` of `'manifest'` is … | writer | Claim generator rule; this stage only reads. |
-| 11599 | A.5.2 | For fragmented MP4 (fMP4) files, for each initialization segment … | writer | Claim generator rule; this stage only reads. |
-| 11599 | A.5.2 | For fragmented MP4 (fMP4) streams that are live media … | writer | Claim generator rule; this stage only reads. |
-| 11637 | A.5.3.1 | The portion of the manifest containing the BMFF Hash … | writer | Claim generator rule; this stage only reads. |
+| 11575 | A.5.1.2 | The `first_merkle_aux_offset` shall be set to the absolute file … | done | BmffEmbedding.WriteWrapped writes 8 zero bytes after purpose (StoreBoxOverhead 45); Plan refuses merkle files; C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse parses it (zero not asserted) |
+| 11575 | A.5.1.2 | If the file contains no such boxes it shall … | done | Same: no merkle box is ever written (BmffEmbedding.Plan throws if one exists), so first_merkle_aux_offset is zero; value not asserted directly by a test |
+| 11582 | A.5.2 | A `ContentProvenanceBox` with box\_purpose set to `manifest` or `original` … | done | BmffEmbedding.Plan insertAt = end of ftyp (line 230); C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse (uuid manifest right after ftyp) |
+| 11586 | A.5.2 | It shall appear either before the first 'mdat' or … | done | Same: the box sits right after ftyp, before any moov or mdat; C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse |
+| 11590 | A.5.2 | It shall appear before the first 'mdat' box. | done | Same: store box directly after ftyp, so before the first mdat; C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse |
+| 11592 | A.5.2 | A `ContentProvenanceBox` with a `box_purpose` of `update` shall be … | n/a | Egami never writes a box with purpose update (it writes manifest only) |
+| 11594 | A.5.2 | If a `ContentProvenanceBox` with a `box_purpose` of `'manifest'` is … | gap | Update of AVIF or HEIC rewrites the manifest box in place at the same length (UpdateRoom padding; C2paUpdateSigningTests.EveryFormatCanBeUpdated), not original plus a new update box; interoperable but not the text |
+| 11599 | A.5.2 | For fragmented MP4 (fMP4) files, for each initialization segment … | n/a | Egami refuses fragmented files: BmffEmbedding.Plan throws on moof or sidx |
+| 11599 | A.5.2 | For fragmented MP4 (fMP4) streams that are live media … | n/a | Egami writes no live media or fMP4 streams (Plan refuses fragmented files) |
+| 11637 | A.5.3.1 | The portion of the manifest containing the BMFF Hash … | n/a | Egami writes no Merkle trees (bmff hash has no merkle field) |
 | 11642 | A.5.3.1.1 | If the manifest contains a non-leaf row of the … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11642 | A.5.3.1.1 | If they exist, they shall follow the last `'mdat'` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11644 | A.5.3.1.1 | The hash used for a given leaf node in … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11644 | A.5.3.1.1 | The `'mdat'` is divided into sizes defined by `'fixedBlockSize'` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11646 | A.5.3.1.1 | All such `ContentProvenanceBox` boxes shall meet the following requirements. | done | BmffHash.Proofs and Blocks; BmffHashTests |
-| 11648 | A.5.3.1.1 | They shall be in the same sequence as the … | writer | Claim generator rule; this stage only reads. |
-| 11650 | A.5.3.1.1 | They shall be grouped such that a single merkle … | writer | Claim generator rule; this stage only reads. |
+| 11648 | A.5.3.1.1 | They shall be in the same sequence as the … | n/a | Egami writes no Merkle boxes |
+| 11650 | A.5.3.1.1 | They shall be grouped such that a single merkle … | n/a | Egami writes no Merkle boxes |
 | 11652 | A.5.3.1.1 | The `location` value in the first box shall be … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11660 | A.5.3.1.2 | One `ContentProvenanceBox` box with `box_purpose` set to `'merkle'` as … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
 | 11662 | A.5.3.1.2 | The hash used for a given leaf node in … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
 | 11670 | A.5.3.1.2 | One `ContentProvenanceBox` box with `box_purpose` set to `'merkle'` as … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
 | 11672 | A.5.3.1.2 | The hash used for a given leaf node in … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
 | 11672 | A.5.3.1.2 | The hash shall not cover data excluded by the … | done | BmffHash.Fragments; fragments in separate files are not read; BmffHashTests.FragmentsAreProvedByTheirBoxes |
-| 11676 | A.5.3.1.2 | If both forms are desirable, the second form shall … | writer | Claim generator rule; this stage only reads. |
+| 11676 | A.5.3.1.2 | If both forms are desirable, the second form shall … | n/a | Egami writes no fMP4 repackaging |
 | 11688 | A.5.3.1.4 | Regardless of how the asset is structured, the fields … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11692 | A.5.3.1.4 | For an auxiliary `'uuid'` C2PA box, this value shall … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11696 | A.5.3.1.4 | When `box_purpose` is `merkle`, this value shall contain raw … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11696 | A.5.3.1.4 | If there are multiple auxiliary `'uuid'` C2PA boxes with … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11749 | A.5.3.2 | For non-fragmented asset, the `localId` field in the `bmff-merkle-map` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
 | 11749 | A.5.3.2 | For fragmented asset, the `localId` field in the `bmff-merkle-map` … | done | BmffHash.Proofs and Blocks; BmffHashTests |
-| 11754 | A.5.4 | As a result, such a server shall either hash … | writer | Claim generator rule; this stage only reads. |
-| 11759 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions, the entries … | writer | Claim generator rule; this stage only reads. |
-| 11761 | A.5.5 | The entire `'uuid'` C2PA box shall be excluded. (The … | writer | Claim generator rule; this stage only reads. |
-| 11770 | A.5.5 | The entire `'mfra'` box shall be excluded. | writer | Claim generator rule; this stage only reads. |
-| 11779 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions where the … | writer | Claim generator rule; this stage only reads. |
+| 11754 | A.5.4 | As a result, such a server shall either hash … | n/a | Egami is not a streaming server and generates no dynamic streams |
+| 11759 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions, the entries … | done | ManifestSigner.BmffHashCbor writes the /uuid and /mfra exclusions (lines 374-388); C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse (hash matches); entry list not asserted directly |
+| 11761 | A.5.5 | The entire `'uuid'` C2PA box shall be excluded. (The … | done | BmffHashCbor /uuid with data offset 8 and value C2paUserType (the C2PA UUID); BmffEmbedding hashes with the store box excluded; C2paSigningFormatTests.ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse |
+| 11770 | A.5.5 | The entire `'mfra'` box shall be excluded. | done | BmffHashCbor /mfra exclusion and BmffEmbedding.Boxes excludes mfra roots (line 149); no test asserts mfra specifically (files with moof are refused anyway) |
+| 11779 | A.5.5 | For all `c2pa.hash.bmff.v2` (deprecated) and `c2pa.hash.bmff.v3` assertions where the … | n/a | Egami writes no merkle field, so the extra /mdat exclusion does not apply |
 | 11791 | A.5.5 | As indicated in the CDDL Definition above, a relative … | done | BmffHash.Proofs and Blocks; BmffHashTests |
-| 11796 | A.5.6 | Timed-media streams that are neither audio nor video, such … | writer | Claim generator rule; this stage only reads. |
-| 11801 | A.5.7 | Externally referenced content declared inside BMFF boxes, such as … | writer | Claim generator rule; this stage only reads. |
+| 11796 | A.5.6 | Timed-media streams that are neither audio nor video, such … | n/a | Egami writes only image files (HEIF, HEIC, AVIF); its BMFF hash covers all other boxes, no timed-media streams are handled specially |
+| 11801 | A.5.7 | Externally referenced content declared inside BMFF boxes, such as … | n/a | Egami does not hash external references (dref url or urn boxes) and does not exclude those boxes; no cloud data assertion is written |
 | 12727 | Appendix | The `c2pa.metadata` assertion shall only contain the subset of … | writer | Claim generator rule; this stage only reads. |
 | 12732 | Appendix | In either case, they shall be serialized according to … | writer | Claim generator rule; this stage only reads. |
 | 14605 | G.5.1 | Consumers shall treat the key-value | done | Key-value pairs kept as stored (C2paAssertion.Value) |

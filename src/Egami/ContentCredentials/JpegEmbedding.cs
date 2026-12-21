@@ -106,6 +106,12 @@ internal sealed class JpegEmbedding : StoreEmbedding
                 break;
             }
 
+            if (position + 2 + size > length)
+            {
+                // A store put after the end of the file, or inside the segment, would not be found again.
+                throw new CorruptDataException("JPEG", position, "The file ends inside a segment.");
+            }
+
             if (code == 0xEB && ReadAt(stream, start, length, position + 4, head[..8]) == 8 && head[0] == (byte)'J' && head[1] == (byte)'P')
             {
                 instances.Add(BinaryPrimitives.ReadUInt16BigEndian(head[2..]));
