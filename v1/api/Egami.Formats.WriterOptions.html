@@ -254,6 +254,57 @@ public static class Raw8Format
 </h2>
 
 
+  <a id="Egami_Formats_WriterOptions_ContentCredentials_" data-uid="Egami.Formats.WriterOptions.ContentCredentials*"></a>
+
+  <h3 id="Egami_Formats_WriterOptions_ContentCredentials" data-uid="Egami.Formats.WriterOptions.ContentCredentials">
+  ContentCredentials
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L156"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how to sign the saved file with Content Credentials (C2PA), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> to write it unsigned. The raster
+is encoded once, as usual, and the signed file is what reaches the stream or the path. Several images saved to one file
+(<a class="xref" href="Egami.Raster.html#Egami_Raster_SaveAll_System_Collections_Generic_IEnumerable_Egami_Raster__System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_">SaveAll(IEnumerable&lt;Raster&gt;, Stream, FormatInfo, WriterOptions?)</a>) are signed together as one file with
+one hard binding, and the claim thumbnail is of the first. A format that cannot hold the store throws
+<a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a> rather than writing an unsigned file. A signed save to a path is written beside it
+and replaces the file only when it is whole, so the path may be the file the new one is signed from
+(<a class="xref" href="Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_ParentPath">ParentPath</a>) and a failure leaves that file as it was.
+Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public C2paSaveSigning? ContentCredentials { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.ContentCredentials.C2paSaveSigning.html">C2paSaveSigning</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Formats_WriterOptions_ContentCredentials_examples">Examples</h4>
+  <pre><code class="lang-csharp">// The raster is encoded as usual, and the file that reaches the disk is signed. The file it was loaded from is the
+// parent: its credentials, if it has any, are checked and kept.
+using Raster&lt;Rgb8&gt; raster = Raster.Load&lt;Rgb8&gt;("duck.jpg");
+raster.Apply(o =&gt; o.Resize(200, 0));
+C2paManifestBuilder manifest = new();
+manifest.Actions.Add(new C2paActionEntry(C2paActionName.Resized));
+raster.Save("small.jpg", new JpegWriterOptions
+{
+    ContentCredentials = new C2paSaveSigning(signer, "duck.jpg") { Manifest = manifest },
+});</code></pre>
+
+
+
+
+
+
   <a id="Egami_Formats_WriterOptions_Default_" data-uid="Egami.Formats.WriterOptions.Default*"></a>
 
   <h3 id="Egami_Formats_WriterOptions_Default" data-uid="Egami.Formats.WriterOptions.Default">
@@ -290,7 +341,7 @@ public static class Raw8Format
 
   <h3 id="Egami_Formats_WriterOptions_OmitSrgbProfile" data-uid="Egami.Formats.WriterOptions.OmitSrgbProfile">
   OmitSrgbProfile
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L165"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L180"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to leave out an embedded ICC profile that means sRGB (<a class="xref" href="Egami.Colors.ColorProfile.html#Egami_Colors_ColorProfile_IsEquivalentTo_Egami_Colors_ColorProfile_">IsEquivalentTo(ColorProfile)</a>), which
@@ -328,7 +379,7 @@ raster.Save(output, "png", new WriterOptions { OmitSrgbProfile = true });</code>
 
   <h3 id="Egami_Formats_WriterOptions_StripMetadata" data-uid="Egami.Formats.WriterOptions.StripMetadata">
   StripMetadata
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L144"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L159"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to leave out all metadata. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>: writers keep whatever their format supports.</p>
@@ -360,7 +411,7 @@ raster.Save(output, "png", new WriterOptions { OmitSrgbProfile = true });</code>
 
   <h3 id="Egami_Formats_WriterOptions_WriteWorldFile" data-uid="Egami.Formats.WriterOptions.WriteWorldFile">
   WriteWorldFile
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L155"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L170"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether saving to a path also writes a world file beside the image (<a class="xref" href="Egami.Metadata.WorldFile.html#Egami_Metadata_WorldFile_SidecarPath_System_String_">SidecarPath(string)</a>,

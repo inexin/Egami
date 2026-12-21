@@ -11169,6 +11169,22 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paManifestBuilder.Actions
   nameWithType: C2paManifestBuilder.Actions
+- uid: Egami.ContentCredentials.C2paManifestBuilder.AddAiDisclosure(System.String,System.String,System.String,System.String,System.Collections.Generic.IEnumerable{System.String})
+  name: AddAiDisclosure(string, string?, string?, string?, IEnumerable<string>?)
+  href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AddAiDisclosure_System_String_System_String_System_String_System_String_System_Collections_Generic_IEnumerable_System_String__
+  commentId: M:Egami.ContentCredentials.C2paManifestBuilder.AddAiDisclosure(System.String,System.String,System.String,System.String,System.Collections.Generic.IEnumerable{System.String})
+  name.vb: AddAiDisclosure(String, String, String, String, IEnumerable(Of String))
+  fullName: Egami.ContentCredentials.C2paManifestBuilder.AddAiDisclosure(string, string?, string?, string?, System.Collections.Generic.IEnumerable<string>?)
+  fullName.vb: Egami.ContentCredentials.C2paManifestBuilder.AddAiDisclosure(String, String, String, String, System.Collections.Generic.IEnumerable(Of String))
+  nameWithType: C2paManifestBuilder.AddAiDisclosure(string, string?, string?, string?, IEnumerable<string>?)
+  nameWithType.vb: C2paManifestBuilder.AddAiDisclosure(String, String, String, String, IEnumerable(Of String))
+- uid: Egami.ContentCredentials.C2paManifestBuilder.AddAiDisclosure*
+  name: AddAiDisclosure
+  href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AddAiDisclosure_
+  commentId: Overload:Egami.ContentCredentials.C2paManifestBuilder.AddAiDisclosure
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paManifestBuilder.AddAiDisclosure
+  nameWithType: C2paManifestBuilder.AddAiDisclosure
 - uid: Egami.ContentCredentials.C2paManifestBuilder.AddAssertion(System.String,System.Collections.Generic.IDictionary{System.String,System.Object})
   name: AddAssertion(string, IDictionary<string, object?>)
   href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AddAssertion_System_String_System_Collections_Generic_IDictionary_System_String_System_Object__
@@ -11210,6 +11226,38 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paManifestBuilder.AddJsonAssertion
   nameWithType: C2paManifestBuilder.AddJsonAssertion
+- uid: Egami.ContentCredentials.C2paManifestBuilder.AddMetadata(System.Collections.Generic.IReadOnlyDictionary{System.String,System.Object})
+  name: AddMetadata(IReadOnlyDictionary<string, object?>)
+  href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AddMetadata_System_Collections_Generic_IReadOnlyDictionary_System_String_System_Object__
+  commentId: M:Egami.ContentCredentials.C2paManifestBuilder.AddMetadata(System.Collections.Generic.IReadOnlyDictionary{System.String,System.Object})
+  name.vb: AddMetadata(IReadOnlyDictionary(Of String, Object))
+  fullName: Egami.ContentCredentials.C2paManifestBuilder.AddMetadata(System.Collections.Generic.IReadOnlyDictionary<string, object?>)
+  fullName.vb: Egami.ContentCredentials.C2paManifestBuilder.AddMetadata(System.Collections.Generic.IReadOnlyDictionary(Of String, Object))
+  nameWithType: C2paManifestBuilder.AddMetadata(IReadOnlyDictionary<string, object?>)
+  nameWithType.vb: C2paManifestBuilder.AddMetadata(IReadOnlyDictionary(Of String, Object))
+- uid: Egami.ContentCredentials.C2paManifestBuilder.AddMetadata*
+  name: AddMetadata
+  href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AddMetadata_
+  commentId: Overload:Egami.ContentCredentials.C2paManifestBuilder.AddMetadata
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paManifestBuilder.AddMetadata
+  nameWithType: C2paManifestBuilder.AddMetadata
+- uid: Egami.ContentCredentials.C2paManifestBuilder.AddTrainingMining(System.Collections.Generic.IEnumerable{Egami.ContentCredentials.C2paTrainingMiningEntry},System.Boolean)
+  name: AddTrainingMining(IEnumerable<C2paTrainingMiningEntry>, bool)
+  href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AddTrainingMining_System_Collections_Generic_IEnumerable_Egami_ContentCredentials_C2paTrainingMiningEntry__System_Boolean_
+  commentId: M:Egami.ContentCredentials.C2paManifestBuilder.AddTrainingMining(System.Collections.Generic.IEnumerable{Egami.ContentCredentials.C2paTrainingMiningEntry},System.Boolean)
+  name.vb: AddTrainingMining(IEnumerable(Of C2paTrainingMiningEntry), Boolean)
+  fullName: Egami.ContentCredentials.C2paManifestBuilder.AddTrainingMining(System.Collections.Generic.IEnumerable<Egami.ContentCredentials.C2paTrainingMiningEntry>, bool)
+  fullName.vb: Egami.ContentCredentials.C2paManifestBuilder.AddTrainingMining(System.Collections.Generic.IEnumerable(Of Egami.ContentCredentials.C2paTrainingMiningEntry), Boolean)
+  nameWithType: C2paManifestBuilder.AddTrainingMining(IEnumerable<C2paTrainingMiningEntry>, bool)
+  nameWithType.vb: C2paManifestBuilder.AddTrainingMining(IEnumerable(Of C2paTrainingMiningEntry), Boolean)
+- uid: Egami.ContentCredentials.C2paManifestBuilder.AddTrainingMining*
+  name: AddTrainingMining
+  href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AddTrainingMining_
+  commentId: Overload:Egami.ContentCredentials.C2paManifestBuilder.AddTrainingMining
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paManifestBuilder.AddTrainingMining
+  nameWithType: C2paManifestBuilder.AddTrainingMining
 - uid: Egami.ContentCredentials.C2paManifestBuilder.AllActionsIncluded
   name: AllActionsIncluded
   href: api/Egami.ContentCredentials.C2paManifestBuilder.html#Egami_ContentCredentials_C2paManifestBuilder_AllActionsIncluded
@@ -11492,6 +11540,30 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paMetadataAssertion.TryGetProperty
   nameWithType: C2paMetadataAssertion.TryGetProperty
+- uid: Egami.ContentCredentials.C2paOversightLevel
+  name: C2paOversightLevel
+  href: api/Egami.ContentCredentials.C2paOversightLevel.html
+  commentId: T:Egami.ContentCredentials.C2paOversightLevel
+  fullName: Egami.ContentCredentials.C2paOversightLevel
+  nameWithType: C2paOversightLevel
+- uid: Egami.ContentCredentials.C2paOversightLevel.FullyAutonomous
+  name: FullyAutonomous
+  href: api/Egami.ContentCredentials.C2paOversightLevel.html#Egami_ContentCredentials_C2paOversightLevel_FullyAutonomous
+  commentId: F:Egami.ContentCredentials.C2paOversightLevel.FullyAutonomous
+  fullName: Egami.ContentCredentials.C2paOversightLevel.FullyAutonomous
+  nameWithType: C2paOversightLevel.FullyAutonomous
+- uid: Egami.ContentCredentials.C2paOversightLevel.HumanValidated
+  name: HumanValidated
+  href: api/Egami.ContentCredentials.C2paOversightLevel.html#Egami_ContentCredentials_C2paOversightLevel_HumanValidated
+  commentId: F:Egami.ContentCredentials.C2paOversightLevel.HumanValidated
+  fullName: Egami.ContentCredentials.C2paOversightLevel.HumanValidated
+  nameWithType: C2paOversightLevel.HumanValidated
+- uid: Egami.ContentCredentials.C2paOversightLevel.PromptGuided
+  name: PromptGuided
+  href: api/Egami.ContentCredentials.C2paOversightLevel.html#Egami_ContentCredentials_C2paOversightLevel_PromptGuided
+  commentId: F:Egami.ContentCredentials.C2paOversightLevel.PromptGuided
+  fullName: Egami.ContentCredentials.C2paOversightLevel.PromptGuided
+  nameWithType: C2paOversightLevel.PromptGuided
 - uid: Egami.ContentCredentials.C2paRange
   name: C2paRange
   href: api/Egami.ContentCredentials.C2paRange.html
@@ -11626,6 +11698,114 @@ references:
   commentId: F:Egami.ContentCredentials.C2paRelationship.InputTo
   fullName: Egami.ContentCredentials.C2paRelationship.InputTo
   nameWithType: C2paRelationship.InputTo
+- uid: Egami.ContentCredentials.C2paSaveSigning
+  name: C2paSaveSigning
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html
+  commentId: T:Egami.ContentCredentials.C2paSaveSigning
+  fullName: Egami.ContentCredentials.C2paSaveSigning
+  nameWithType: C2paSaveSigning
+- uid: Egami.ContentCredentials.C2paSaveSigning.#ctor(Egami.ContentCredentials.C2paSigner)
+  name: C2paSaveSigning(C2paSigner)
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning__ctor_Egami_ContentCredentials_C2paSigner_
+  commentId: M:Egami.ContentCredentials.C2paSaveSigning.#ctor(Egami.ContentCredentials.C2paSigner)
+  name.vb: New(C2paSigner)
+  fullName: Egami.ContentCredentials.C2paSaveSigning.C2paSaveSigning(Egami.ContentCredentials.C2paSigner)
+  fullName.vb: Egami.ContentCredentials.C2paSaveSigning.New(Egami.ContentCredentials.C2paSigner)
+  nameWithType: C2paSaveSigning.C2paSaveSigning(C2paSigner)
+  nameWithType.vb: C2paSaveSigning.New(C2paSigner)
+- uid: Egami.ContentCredentials.C2paSaveSigning.#ctor(Egami.ContentCredentials.C2paSigner,System.IO.Stream)
+  name: C2paSaveSigning(C2paSigner, Stream)
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning__ctor_Egami_ContentCredentials_C2paSigner_System_IO_Stream_
+  commentId: M:Egami.ContentCredentials.C2paSaveSigning.#ctor(Egami.ContentCredentials.C2paSigner,System.IO.Stream)
+  name.vb: New(C2paSigner, Stream)
+  fullName: Egami.ContentCredentials.C2paSaveSigning.C2paSaveSigning(Egami.ContentCredentials.C2paSigner, System.IO.Stream)
+  fullName.vb: Egami.ContentCredentials.C2paSaveSigning.New(Egami.ContentCredentials.C2paSigner, System.IO.Stream)
+  nameWithType: C2paSaveSigning.C2paSaveSigning(C2paSigner, Stream)
+  nameWithType.vb: C2paSaveSigning.New(C2paSigner, Stream)
+- uid: Egami.ContentCredentials.C2paSaveSigning.#ctor(Egami.ContentCredentials.C2paSigner,System.String)
+  name: C2paSaveSigning(C2paSigner, string)
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning__ctor_Egami_ContentCredentials_C2paSigner_System_String_
+  commentId: M:Egami.ContentCredentials.C2paSaveSigning.#ctor(Egami.ContentCredentials.C2paSigner,System.String)
+  name.vb: New(C2paSigner, String)
+  fullName: Egami.ContentCredentials.C2paSaveSigning.C2paSaveSigning(Egami.ContentCredentials.C2paSigner, string)
+  fullName.vb: Egami.ContentCredentials.C2paSaveSigning.New(Egami.ContentCredentials.C2paSigner, String)
+  nameWithType: C2paSaveSigning.C2paSaveSigning(C2paSigner, string)
+  nameWithType.vb: C2paSaveSigning.New(C2paSigner, String)
+- uid: Egami.ContentCredentials.C2paSaveSigning.#ctor*
+  name: C2paSaveSigning
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning__ctor_
+  commentId: Overload:Egami.ContentCredentials.C2paSaveSigning.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.ContentCredentials.C2paSaveSigning.C2paSaveSigning
+  fullName.vb: Egami.ContentCredentials.C2paSaveSigning.New
+  nameWithType: C2paSaveSigning.C2paSaveSigning
+  nameWithType.vb: C2paSaveSigning.New
+- uid: Egami.ContentCredentials.C2paSaveSigning.Manifest
+  name: Manifest
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_Manifest
+  commentId: P:Egami.ContentCredentials.C2paSaveSigning.Manifest
+  fullName: Egami.ContentCredentials.C2paSaveSigning.Manifest
+  nameWithType: C2paSaveSigning.Manifest
+- uid: Egami.ContentCredentials.C2paSaveSigning.Manifest*
+  name: Manifest
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_Manifest_
+  commentId: Overload:Egami.ContentCredentials.C2paSaveSigning.Manifest
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSaveSigning.Manifest
+  nameWithType: C2paSaveSigning.Manifest
+- uid: Egami.ContentCredentials.C2paSaveSigning.Options
+  name: Options
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_Options
+  commentId: P:Egami.ContentCredentials.C2paSaveSigning.Options
+  fullName: Egami.ContentCredentials.C2paSaveSigning.Options
+  nameWithType: C2paSaveSigning.Options
+- uid: Egami.ContentCredentials.C2paSaveSigning.Options*
+  name: Options
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_Options_
+  commentId: Overload:Egami.ContentCredentials.C2paSaveSigning.Options
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSaveSigning.Options
+  nameWithType: C2paSaveSigning.Options
+- uid: Egami.ContentCredentials.C2paSaveSigning.ParentPath
+  name: ParentPath
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_ParentPath
+  commentId: P:Egami.ContentCredentials.C2paSaveSigning.ParentPath
+  fullName: Egami.ContentCredentials.C2paSaveSigning.ParentPath
+  nameWithType: C2paSaveSigning.ParentPath
+- uid: Egami.ContentCredentials.C2paSaveSigning.ParentPath*
+  name: ParentPath
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_ParentPath_
+  commentId: Overload:Egami.ContentCredentials.C2paSaveSigning.ParentPath
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSaveSigning.ParentPath
+  nameWithType: C2paSaveSigning.ParentPath
+- uid: Egami.ContentCredentials.C2paSaveSigning.ParentStream
+  name: ParentStream
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_ParentStream
+  commentId: P:Egami.ContentCredentials.C2paSaveSigning.ParentStream
+  fullName: Egami.ContentCredentials.C2paSaveSigning.ParentStream
+  nameWithType: C2paSaveSigning.ParentStream
+- uid: Egami.ContentCredentials.C2paSaveSigning.ParentStream*
+  name: ParentStream
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_ParentStream_
+  commentId: Overload:Egami.ContentCredentials.C2paSaveSigning.ParentStream
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSaveSigning.ParentStream
+  nameWithType: C2paSaveSigning.ParentStream
+- uid: Egami.ContentCredentials.C2paSaveSigning.Signer
+  name: Signer
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_Signer
+  commentId: P:Egami.ContentCredentials.C2paSaveSigning.Signer
+  fullName: Egami.ContentCredentials.C2paSaveSigning.Signer
+  nameWithType: C2paSaveSigning.Signer
+- uid: Egami.ContentCredentials.C2paSaveSigning.Signer*
+  name: Signer
+  href: api/Egami.ContentCredentials.C2paSaveSigning.html#Egami_ContentCredentials_C2paSaveSigning_Signer_
+  commentId: Overload:Egami.ContentCredentials.C2paSaveSigning.Signer
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSaveSigning.Signer
+  nameWithType: C2paSaveSigning.Signer
 - uid: Egami.ContentCredentials.C2paShape
   name: C2paShape
   href: api/Egami.ContentCredentials.C2paShape.html
@@ -12092,6 +12272,32 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paSigningOptions.ClaimedTime
   nameWithType: C2paSigningOptions.ClaimedTime
+- uid: Egami.ContentCredentials.C2paSigningOptions.Http
+  name: Http
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Http
+  commentId: P:Egami.ContentCredentials.C2paSigningOptions.Http
+  fullName: Egami.ContentCredentials.C2paSigningOptions.Http
+  nameWithType: C2paSigningOptions.Http
+- uid: Egami.ContentCredentials.C2paSigningOptions.Http*
+  name: Http
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Http_
+  commentId: Overload:Egami.ContentCredentials.C2paSigningOptions.Http
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSigningOptions.Http
+  nameWithType: C2paSigningOptions.Http
+- uid: Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp
+  name: RequireTimeStamp
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_RequireTimeStamp
+  commentId: P:Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp
+  fullName: Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp
+  nameWithType: C2paSigningOptions.RequireTimeStamp
+- uid: Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp*
+  name: RequireTimeStamp
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_RequireTimeStamp_
+  commentId: Overload:Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp
+  nameWithType: C2paSigningOptions.RequireTimeStamp
 - uid: Egami.ContentCredentials.C2paSigningOptions.RequireValidParent
   name: RequireValidParent
   href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_RequireValidParent
@@ -12131,6 +12337,32 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paSigningOptions.Sidecar
   nameWithType: C2paSigningOptions.Sidecar
+- uid: Egami.ContentCredentials.C2paSigningOptions.StapleOcsp
+  name: StapleOcsp
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_StapleOcsp
+  commentId: P:Egami.ContentCredentials.C2paSigningOptions.StapleOcsp
+  fullName: Egami.ContentCredentials.C2paSigningOptions.StapleOcsp
+  nameWithType: C2paSigningOptions.StapleOcsp
+- uid: Egami.ContentCredentials.C2paSigningOptions.StapleOcsp*
+  name: StapleOcsp
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_StapleOcsp_
+  commentId: Overload:Egami.ContentCredentials.C2paSigningOptions.StapleOcsp
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSigningOptions.StapleOcsp
+  nameWithType: C2paSigningOptions.StapleOcsp
+- uid: Egami.ContentCredentials.C2paSigningOptions.Thumbnails
+  name: Thumbnails
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Thumbnails
+  commentId: P:Egami.ContentCredentials.C2paSigningOptions.Thumbnails
+  fullName: Egami.ContentCredentials.C2paSigningOptions.Thumbnails
+  nameWithType: C2paSigningOptions.Thumbnails
+- uid: Egami.ContentCredentials.C2paSigningOptions.Thumbnails*
+  name: Thumbnails
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Thumbnails_
+  commentId: Overload:Egami.ContentCredentials.C2paSigningOptions.Thumbnails
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSigningOptions.Thumbnails
+  nameWithType: C2paSigningOptions.Thumbnails
 - uid: Egami.ContentCredentials.C2paSigningOptions.Time
   name: Time
   href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Time
@@ -12144,6 +12376,32 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paSigningOptions.Time
   nameWithType: C2paSigningOptions.Time
+- uid: Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl
+  name: TimeStampUrl
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_TimeStampUrl
+  commentId: P:Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl
+  fullName: Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl
+  nameWithType: C2paSigningOptions.TimeStampUrl
+- uid: Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl*
+  name: TimeStampUrl
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_TimeStampUrl_
+  commentId: Overload:Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl
+  nameWithType: C2paSigningOptions.TimeStampUrl
+- uid: Egami.ContentCredentials.C2paSigningOptions.UpdateRoom
+  name: UpdateRoom
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_UpdateRoom
+  commentId: P:Egami.ContentCredentials.C2paSigningOptions.UpdateRoom
+  fullName: Egami.ContentCredentials.C2paSigningOptions.UpdateRoom
+  nameWithType: C2paSigningOptions.UpdateRoom
+- uid: Egami.ContentCredentials.C2paSigningOptions.UpdateRoom*
+  name: UpdateRoom
+  href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_UpdateRoom_
+  commentId: Overload:Egami.ContentCredentials.C2paSigningOptions.UpdateRoom
+  isSpec: "True"
+  fullName: Egami.ContentCredentials.C2paSigningOptions.UpdateRoom
+  nameWithType: C2paSigningOptions.UpdateRoom
 - uid: Egami.ContentCredentials.C2paSigningOptions.Validation
   name: Validation
   href: api/Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Validation
@@ -12564,6 +12822,54 @@ references:
   isSpec: "True"
   fullName: Egami.ContentCredentials.C2paTrainingMiningEntry.Use
   nameWithType: C2paTrainingMiningEntry.Use
+- uid: Egami.ContentCredentials.C2paTrainingUse
+  name: C2paTrainingUse
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html
+  commentId: T:Egami.ContentCredentials.C2paTrainingUse
+  fullName: Egami.ContentCredentials.C2paTrainingUse
+  nameWithType: C2paTrainingUse
+- uid: Egami.ContentCredentials.C2paTrainingUse.AiGenerativeTraining
+  name: AiGenerativeTraining
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html#Egami_ContentCredentials_C2paTrainingUse_AiGenerativeTraining
+  commentId: F:Egami.ContentCredentials.C2paTrainingUse.AiGenerativeTraining
+  fullName: Egami.ContentCredentials.C2paTrainingUse.AiGenerativeTraining
+  nameWithType: C2paTrainingUse.AiGenerativeTraining
+- uid: Egami.ContentCredentials.C2paTrainingUse.AiInference
+  name: AiInference
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html#Egami_ContentCredentials_C2paTrainingUse_AiInference
+  commentId: F:Egami.ContentCredentials.C2paTrainingUse.AiInference
+  fullName: Egami.ContentCredentials.C2paTrainingUse.AiInference
+  nameWithType: C2paTrainingUse.AiInference
+- uid: Egami.ContentCredentials.C2paTrainingUse.AiTraining
+  name: AiTraining
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html#Egami_ContentCredentials_C2paTrainingUse_AiTraining
+  commentId: F:Egami.ContentCredentials.C2paTrainingUse.AiTraining
+  fullName: Egami.ContentCredentials.C2paTrainingUse.AiTraining
+  nameWithType: C2paTrainingUse.AiTraining
+- uid: Egami.ContentCredentials.C2paTrainingUse.Allowed
+  name: Allowed
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html#Egami_ContentCredentials_C2paTrainingUse_Allowed
+  commentId: F:Egami.ContentCredentials.C2paTrainingUse.Allowed
+  fullName: Egami.ContentCredentials.C2paTrainingUse.Allowed
+  nameWithType: C2paTrainingUse.Allowed
+- uid: Egami.ContentCredentials.C2paTrainingUse.Constrained
+  name: Constrained
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html#Egami_ContentCredentials_C2paTrainingUse_Constrained
+  commentId: F:Egami.ContentCredentials.C2paTrainingUse.Constrained
+  fullName: Egami.ContentCredentials.C2paTrainingUse.Constrained
+  nameWithType: C2paTrainingUse.Constrained
+- uid: Egami.ContentCredentials.C2paTrainingUse.DataMining
+  name: DataMining
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html#Egami_ContentCredentials_C2paTrainingUse_DataMining
+  commentId: F:Egami.ContentCredentials.C2paTrainingUse.DataMining
+  fullName: Egami.ContentCredentials.C2paTrainingUse.DataMining
+  nameWithType: C2paTrainingUse.DataMining
+- uid: Egami.ContentCredentials.C2paTrainingUse.NotAllowed
+  name: NotAllowed
+  href: api/Egami.ContentCredentials.C2paTrainingUse.html#Egami_ContentCredentials_C2paTrainingUse_NotAllowed
+  commentId: F:Egami.ContentCredentials.C2paTrainingUse.NotAllowed
+  fullName: Egami.ContentCredentials.C2paTrainingUse.NotAllowed
+  nameWithType: C2paTrainingUse.NotAllowed
 - uid: Egami.ContentCredentials.C2paTrustAnchor
   name: C2paTrustAnchor
   href: api/Egami.ContentCredentials.C2paTrustAnchor.html
@@ -82556,6 +82862,19 @@ references:
   commentId: T:Egami.Formats.WriterOptions
   fullName: Egami.Formats.WriterOptions
   nameWithType: WriterOptions
+- uid: Egami.Formats.WriterOptions.ContentCredentials
+  name: ContentCredentials
+  href: api/Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_ContentCredentials
+  commentId: P:Egami.Formats.WriterOptions.ContentCredentials
+  fullName: Egami.Formats.WriterOptions.ContentCredentials
+  nameWithType: WriterOptions.ContentCredentials
+- uid: Egami.Formats.WriterOptions.ContentCredentials*
+  name: ContentCredentials
+  href: api/Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_ContentCredentials_
+  commentId: Overload:Egami.Formats.WriterOptions.ContentCredentials
+  isSpec: "True"
+  fullName: Egami.Formats.WriterOptions.ContentCredentials
+  nameWithType: WriterOptions.ContentCredentials
 - uid: Egami.Formats.WriterOptions.Default
   name: Default
   href: api/Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_Default
@@ -107549,6 +107868,56 @@ references:
   isSpec: "True"
   fullName: Egami.Raster.TrimBounds
   nameWithType: Raster.TrimBounds
+- uid: Egami.Raster.UpdateContentCredentials(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name: UpdateContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_UpdateContentCredentials_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.UpdateContentCredentials(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name.vb: UpdateContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+  fullName: Egami.Raster.UpdateContentCredentials(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.UpdateContentCredentials(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext)
+  nameWithType: Raster.UpdateContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  nameWithType.vb: Raster.UpdateContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+- uid: Egami.Raster.UpdateContentCredentials(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name: UpdateContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  href: api/Egami.Raster.html#Egami_Raster_UpdateContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_
+  commentId: M:Egami.Raster.UpdateContentCredentials(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name.vb: UpdateContentCredentials(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+  fullName: Egami.Raster.UpdateContentCredentials(string, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Raster.UpdateContentCredentials(String, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext)
+  nameWithType: Raster.UpdateContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  nameWithType.vb: Raster.UpdateContentCredentials(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+- uid: Egami.Raster.UpdateContentCredentials*
+  name: UpdateContentCredentials
+  href: api/Egami.Raster.html#Egami_Raster_UpdateContentCredentials_
+  commentId: Overload:Egami.Raster.UpdateContentCredentials
+  isSpec: "True"
+  fullName: Egami.Raster.UpdateContentCredentials
+  nameWithType: Raster.UpdateContentCredentials
+- uid: Egami.Raster.UpdateContentCredentialsAsync(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name: UpdateContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  href: api/Egami.Raster.html#Egami_Raster_UpdateContentCredentialsAsync_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Raster.UpdateContentCredentialsAsync(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name.vb: UpdateContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+  fullName: Egami.Raster.UpdateContentCredentialsAsync(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Raster.UpdateContentCredentialsAsync(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext, System.Threading.CancellationToken)
+  nameWithType: Raster.UpdateContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  nameWithType.vb: Raster.UpdateContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+- uid: Egami.Raster.UpdateContentCredentialsAsync(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name: UpdateContentCredentialsAsync(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  href: api/Egami.Raster.html#Egami_Raster_UpdateContentCredentialsAsync_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Raster.UpdateContentCredentialsAsync(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name.vb: UpdateContentCredentialsAsync(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+  fullName: Egami.Raster.UpdateContentCredentialsAsync(string, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Raster.UpdateContentCredentialsAsync(String, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext, System.Threading.CancellationToken)
+  nameWithType: Raster.UpdateContentCredentialsAsync(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  nameWithType.vb: Raster.UpdateContentCredentialsAsync(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+- uid: Egami.Raster.UpdateContentCredentialsAsync*
+  name: UpdateContentCredentialsAsync
+  href: api/Egami.Raster.html#Egami_Raster_UpdateContentCredentialsAsync_
+  commentId: Overload:Egami.Raster.UpdateContentCredentialsAsync
+  isSpec: "True"
+  fullName: Egami.Raster.UpdateContentCredentialsAsync
+  nameWithType: Raster.UpdateContentCredentialsAsync
 - uid: Egami.Raster.VerifyContentCredentials(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
   name: VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)
   href: api/Egami.Raster.html#Egami_Raster_VerifyContentCredentials_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_
