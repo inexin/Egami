@@ -9,7 +9,7 @@ using Egami.ContentCredentials;
 
 namespace Egami.Cli.Commands;
 
-/// <summary><c>egami credentials show|verify</c>: a file's Content Credentials (C2PA), as claimed and as checked.</summary>
+/// <summary><c>egami credentials show|verify|sign|update</c>: a file's Content Credentials (C2PA), as claimed, as checked, and made.</summary>
 internal static class CredentialsCommands
 {
     /// <summary>The credentials are sound and the content matches, but the signer is not trusted.</summary>
@@ -23,9 +23,11 @@ internal static class CredentialsCommands
 
     public static Command Create(CliSession session)
     {
-        Command credentials = new("credentials", "Show or verify Content Credentials (C2PA): who says a file was made and changed how.");
+        Command credentials = new("credentials", "Show, verify or sign Content Credentials (C2PA): who says a file was made and changed how.");
         credentials.Subcommands.Add(Show(session));
         credentials.Subcommands.Add(Verify(session));
+        credentials.Subcommands.Add(SigningCommands.Sign(session));
+        credentials.Subcommands.Add(SigningCommands.Update(session));
         return credentials;
     }
 

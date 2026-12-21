@@ -31,6 +31,11 @@ public sealed partial class GuideTests
             dem.Save(tool.PathOf("dem.tif"));
         }
 
+
+        // The signing examples: a test certificate and key in the forms the guide names (chain.pem, key.pem, signer.pfx).
+        _ = new SigningFiles(tool);
+        tool.Environment["SIGNER_PASSWORD"] = SigningFiles.Password;
+
         string markdown = File.ReadAllText(Guide).ReplaceLineEndings("\n");
         int count = 0;
         foreach (string line in CommandLines(markdown))

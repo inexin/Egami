@@ -144,6 +144,27 @@ public class C2paEditSigningTests
     }
 
     [Fact]
+    public void AFileEditThatChangesNothingStillReplacesTheFileWithTheSignedOne()
+    {
+        string path = Path.Combine(Path.GetTempPath(), $"egami-{Guid.NewGuid():N}.jpg");
+        byte[] original = Image(jpeg: true);
+        File.WriteAllBytes(path, original);
+        try
+        {
+            MetadataEditResult result = Raster.EditMetadata(path, _ => { }, Signing());
+            Assert.Equal(MetadataBlocks.None, result.ChangedBlocks);
+            Assert.NotNull(result.Signing);
+            byte[] after = File.ReadAllBytes(path);
+            Assert.NotEqual(original.Length, after.Length);
+            Assert.Empty(Failures(Verify(after)));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void ASidecarIsRefused()
     {
         MetadataEditOptions options = new() { Sign = new MetadataEditSigning(EcSigner()) { Options = new C2paSigningOptions { Sidecar = true } } };

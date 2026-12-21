@@ -20,6 +20,11 @@ Namespaces: `Egami` (rasters, `EgamiContext`), `Egami.Pixels` (pixel types), `Eg
   `IsAssetValid` (signature and content) and `State` (`Trusted` only with trust anchors from the app, read with
   `C2paTrustAnchor.ReadPem` or `ReadJson`). Never present a signer's name as fact unless `Trusted`. An edit keeps the store,
   invalid; `MetadataEditOptions.ContentCredentials = ContentCredentialsEdit.Remove` strips it.
+- `Raster.SignContentCredentials(path, signer, manifest, options)` signs a file with Content Credentials; `Raster.UpdateContentCredentials`
+  adds an update manifest to one signed with `C2paSigningOptions.UpdateRoom`; `WriterOptions.ContentCredentials = new C2paSaveSigning(signer)`
+  signs as it saves, and `MetadataEditOptions.Sign` as it edits. The signer is a `C2paSigner` over an `ECDsa`, `RSA` or `MLDsa` key and its
+  certificate chain, or a callback that signs elsewhere. Keys come from the app: never write one into code or a log. Signing does not make a
+  file trusted: a viewer trusts a signer whose certificate chains to its trust list.
 - `Raster.Create<TPixel>(width, height, fill)`: a new image.
 - `raster.Apply(ops => ...)` and `raster.Derive(ops => ...)`: `Fit`, `Resize`, `Crop`, `AutoOrient`, `Grayscale`, `Blur`,
   `Sharpen`, `Saturation` and the other operations, chained.

@@ -1620,6 +1620,26 @@
             "type": "boolean",
             "description": "Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify."
           },
+          "sign": {
+            "type": "boolean",
+            "description": "Sign the result with Content Credentials (C2PA), recording the edit: the file's credentials become the parent, and the new ones verify. Needs --cert (and --key); without --sign an edit leaves old credentials in place, no longer valid."
+          },
+          "require_tsa": {
+            "type": "boolean",
+            "description": "Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning."
+          },
+          "ocsp": {
+            "type": "boolean",
+            "description": "Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs."
+          },
+          "claim_generator": {
+            "type": "string",
+            "description": "The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1."
+          },
+          "update_room": {
+            "type": "integer",
+            "description": "With --sign: leave this many bytes in the store, so that credentials update can later add an update manifest to it."
+          },
           "animate": {
             "type": "number",
             "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
@@ -1745,6 +1765,26 @@
           "reencode": {
             "type": "boolean",
             "description": "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation."
+          },
+          "sign": {
+            "type": "boolean",
+            "description": "Sign the result with Content Credentials (C2PA), recording the edit: the file's credentials become the parent, and the new ones verify. Needs --cert (and --key); without --sign an edit leaves old credentials in place, no longer valid."
+          },
+          "require_tsa": {
+            "type": "boolean",
+            "description": "Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning."
+          },
+          "ocsp": {
+            "type": "boolean",
+            "description": "Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs."
+          },
+          "claim_generator": {
+            "type": "string",
+            "description": "The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1."
+          },
+          "update_room": {
+            "type": "integer",
+            "description": "With --sign: leave this many bytes in the store, so that credentials update can later add an update manifest to it."
           },
           "animate": {
             "type": "number",
@@ -1875,6 +1915,26 @@
           "reencode": {
             "type": "boolean",
             "description": "Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation."
+          },
+          "sign": {
+            "type": "boolean",
+            "description": "Sign the result with Content Credentials (C2PA), recording the edit: the file's credentials become the parent, and the new ones verify. Needs --cert (and --key); without --sign an edit leaves old credentials in place, no longer valid."
+          },
+          "require_tsa": {
+            "type": "boolean",
+            "description": "Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning."
+          },
+          "ocsp": {
+            "type": "boolean",
+            "description": "Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs."
+          },
+          "claim_generator": {
+            "type": "string",
+            "description": "The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1."
+          },
+          "update_room": {
+            "type": "integer",
+            "description": "With --sign: leave this many bytes in the store, so that credentials update can later add an update manifest to it."
           },
           "animate": {
             "type": "number",
@@ -2962,10 +3022,6 @@
           "output": {
             "type": "string",
             "description": "Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index} (out/{dir}/{name}.dcm keeps a tree's folders), or - for standard output."
-          },
-          "key": {
-            "type": "string",
-            "description": "A file whose bytes (at least 16) are the key: the same key maps every UID and shifts every date the same way in every run, so a study anonymized in parts stays linked. Keep it secret."
           },
           "save_key": {
             "type": "string",

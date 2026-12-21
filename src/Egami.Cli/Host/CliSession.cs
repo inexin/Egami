@@ -35,6 +35,9 @@ internal sealed class CliSession : CliHostSession
     /// <summary>Gets or sets the inputs and steps of a <c>run</c> given as values rather than words (<c>egami mcp</c>'s run tool).</summary>
     public RunRequest? Run { get; set; }
 
+    /// <summary>Gets or sets the signing identity <c>egami mcp</c> was started with, or <see langword="null"/> when it has none (and for every run that is not a server).</summary>
+    internal Commands.ServerSigning? ServerSigning { get; set; }
+
     /// <summary>Gets or sets how camera RAW inputs are developed (the <c>--raw-*</c> options), or <see langword="null"/> for the defaults.</summary>
     public Formats.Extended.Raw.RawReaderOptions? Raw { get; set; }
 

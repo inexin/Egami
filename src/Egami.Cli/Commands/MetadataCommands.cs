@@ -156,11 +156,15 @@ internal static class MetadataCommands
         command.Options.Add(keep);
         command.Options.Add(removeCredentials);
         command.Options.Add(reencode);
+        MetadataSigningOptions sign = SigningCommands.AddMetadataSigning(command);
         command.SetAction(result =>
         {
             HashSet<string> kept = ParseBlocks(result.GetValue(keep), "--keep");
+            (MetadataEditSigning? signing, HttpClient? http) = SigningCommands.ForEdit(session, result, sign, result.GetValue(reencode));
+            using HttpClient? client = http;
+            RefuseSignAndRemove(signing, result.GetValue(removeCredentials));
             // A strip that keeps nothing also drops what is not metadata: images after the first and a camera's own segments.
-            MetadataEditOptions edit = new() { KeepOtherData = kept.Count != 0, ContentCredentials = MetadataEdits.Credentials(result.GetValue(removeCredentials)) };
+            MetadataEditOptions edit = new() { KeepOtherData = kept.Count != 0, ContentCredentials = MetadataEdits.Credentials(result.GetValue(removeCredentials)), Sign = signing };
             return Edit(session, result, options, reencode, "metadata-strip", () => metadata => Strip(metadata, kept), edit);
         });
         return command;
@@ -182,8 +186,12 @@ internal static class MetadataCommands
         command.Options.Add(only);
         command.Options.Add(removeCredentials);
         command.Options.Add(reencode);
+        MetadataSigningOptions sign = SigningCommands.AddMetadataSigning(command);
         command.SetAction(result =>
         {
+            (MetadataEditSigning? signing, HttpClient? http) = SigningCommands.ForEdit(session, result, sign, result.GetValue(reencode));
+            using HttpClient? client = http;
+            RefuseSignAndRemove(signing, result.GetValue(removeCredentials));
             HashSet<string> blocks = ParseBlocks(result.GetValue(only), "--only");
             if (blocks.Count == 0)
             {
@@ -195,9 +203,17 @@ internal static class MetadataCommands
                 InputFile source = Globber.Expand(session, [result.GetValue(from)!], recursive: false)[0];
                 RasterMetadata donor = MetadataReport.Load(session, new InputSource(source));
                 return metadata => CopyInto(donor, metadata, blocks);
-            }, new() { ContentCredentials = MetadataEdits.Credentials(result.GetValue(removeCredentials)) });
+            }, new() { ContentCredentials = MetadataEdits.Credentials(result.GetValue(removeCredentials)), Sign = signing });
         });
         return command;
+    }
+
+    private static void RefuseSignAndRemove(MetadataEditSigning? signing, bool remove)
+    {
+        if (signing is not null && remove)
+        {
+            throw new UsageException("--sign and --remove-credentials contradict: the credentials the file has become the parent of the new ones.");
+        }
     }
 
     /// <summary>
@@ -235,9 +251,18 @@ internal static class MetadataCommands
                         }
                         catch (UnsupportedFormatException error)
                         {
-                            throw new UnsupportedFormatException($"{error.Message} --reencode writes the image again instead, where egami can write it.");
+                            throw new UnsupportedFormatException(editing?.Sign is not null ? error.Message : $"{error.Message} --reencode writes the image again instead, where egami can write it.");
                         }
                     }
+                }
+
+                if (editing?.Sign is not null)
+                {
+                    // An image written again would be left unsigned without a word: say so instead.
+                    throw new UsageException(
+                        $"{input.File.Display}: --sign signs a file edited without re-encoding, and this one cannot be: "
+                        + (save.HasSettings ? "a writer option was given" : !MetadataEdits.Editable(format) ? $"egami does not edit {format.Name} metadata in place" : "the output is another format")
+                        + ". Edit it without --sign, then sign the result with credentials sign.");
                 }
 
                 RefuseLossy(session, result, options, reencode, input, output);
