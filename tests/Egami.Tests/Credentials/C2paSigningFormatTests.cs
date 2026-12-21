@@ -63,6 +63,7 @@ public class C2paSigningFormatTests
             { Convert.ToBase64String(gif[..14]) },
             { Convert.ToBase64String(badVersion) },
             { Convert.ToBase64String(badRiff) },
+            { Convert.ToBase64String([0, 0, 0, 0, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'a', (byte)'v', (byte)'i', (byte)'f', 0, 0, 0, 0, (byte)'a', (byte)'v', (byte)'i', (byte)'f', (byte)'m', (byte)'i', (byte)'f', (byte)'1']) },
             { Convert.ToBase64String([0, 0, 0, 12, (byte)'J', (byte)'X', (byte)'L', (byte)' ', 13, 10, 0x87, 10, 0, 0, 0, 16, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'j', (byte)'x', (byte)'l', (byte)' ', 0, 0, 0, 0, (byte)'j', (byte)'x', (byte)'l', (byte)' ']) },
         };
     }
