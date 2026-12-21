@@ -10,21 +10,23 @@ internal static class OcspClient
 
     internal static OcspResponse? Send(HttpClient client, OcspQuery query)
     {
+        using CancellationTokenSource limit = NetworkLimit.Start(client, CancellationToken.None);
         try
         {
             using HttpRequestMessage request = Message(query);
-            using HttpResponseMessage response = client.Send(request, HttpCompletionOption.ResponseHeadersRead);
+            using HttpResponseMessage response = client.Send(request, HttpCompletionOption.ResponseHeadersRead, limit.Token);
+            using CancellationTokenRegistration guard = NetworkLimit.Guard(response, limit.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
             }
 
-            using Stream body = response.Content.ReadAsStream();
+            using Stream body = response.Content.ReadAsStream(limit.Token);
             byte[] buffer = new byte[MaxResponseBytes + 1];
             int length = body.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false);
             return length <= MaxResponseBytes ? OcspResponse.TryRead(buffer.AsMemory(0, length)) : null;
         }
-        catch (Exception exception) when (exception is HttpRequestException or IOException or TaskCanceledException or InvalidOperationException)
+        catch (Exception exception) when (exception is HttpRequestException or IOException or OperationCanceledException or ObjectDisposedException or InvalidOperationException)
         {
             return null;
         }
@@ -32,27 +34,29 @@ internal static class OcspClient
 
     internal static async Task<OcspResponse?> SendAsync(HttpClient client, OcspQuery query, CancellationToken cancellationToken)
     {
+        using CancellationTokenSource limit = NetworkLimit.Start(client, cancellationToken);
         try
         {
             using HttpRequestMessage request = Message(query);
             using HttpResponseMessage response = await client
-                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                .SendAsync(request, HttpCompletionOption.ResponseHeadersRead, limit.Token).ConfigureAwait(false);
+            using CancellationTokenRegistration guard = NetworkLimit.Guard(response, limit.Token);
             if (!response.IsSuccessStatusCode)
             {
                 return null;
             }
 
-            Stream body = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            Stream body = await response.Content.ReadAsStreamAsync(limit.Token).ConfigureAwait(false);
             await using (body.ConfigureAwait(false))
             {
                 byte[] buffer = new byte[MaxResponseBytes + 1];
                 int length = await body
-                    .ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+                    .ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, limit.Token).ConfigureAwait(false);
                 return length <= MaxResponseBytes ? OcspResponse.TryRead(buffer.AsMemory(0, length)) : null;
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested
-            && exception is HttpRequestException or IOException or TaskCanceledException or InvalidOperationException)
+            && exception is HttpRequestException or IOException or OperationCanceledException or ObjectDisposedException or InvalidOperationException)
         {
             return null;
         }

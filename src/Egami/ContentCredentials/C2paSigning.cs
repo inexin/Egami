@@ -44,7 +44,10 @@ public sealed class C2paSigningOptions
     /// <summary>
     /// Gets the client that signing fetches with, or <see langword="null"/> (the default) to fetch nothing. It is used for
     /// <see cref="TimeStampUrl"/> and <see cref="StapleOcsp"/> and for nothing else: a request tells the server that a file is
-    /// being signed, and an OCSP request which certificate signs it.
+    /// being signed, and an OCSP request which certificate signs it. A request, with the reading of its answer, is held to the
+    /// client's <see cref="HttpClient.Timeout"/>, or to 100 seconds (the default of <see cref="HttpClient"/>) when that is
+    /// <see cref="Timeout.InfiniteTimeSpan"/>: an authority that stalls costs a warning (<see cref="RequireTimeStamp"/>: a
+    /// refusal) once the time is up, never a hang.
     /// </summary>
     public HttpClient? Http { get; init; }
 

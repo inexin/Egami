@@ -34,7 +34,60 @@ public class C2paNetworkSigningTests
         Garbage,
         Huge,
         Hang,
+
+        /// <summary>Headers at once, then a body that never comes.</summary>
+        StallBody,
     }
+
+    /// <summary>A body whose reads wait until the stream is disposed or the read is canceled, as a stalled connection does.</summary>
+    private sealed class StalledBody : Stream
+    {
+        private readonly ManualResetEventSlim _gate = new(false);
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => false;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            _gate.Wait();
+            throw new ObjectDisposedException(nameof(StalledBody));
+        }
+
+        public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return 0;
+        }
+
+        public override void Flush()
+        {
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                _gate.Set();
+            }
+
+            base.Dispose(disposing);
+        }
+    }
+
+    private static HttpResponseMessage StalledReply() => new(HttpStatusCode.OK) { Content = new StreamContent(new StalledBody()) };
 
     /// <summary>A time stamping authority and an OCSP responder that answer in the process.</summary>
     private sealed class Authorities : HttpMessageHandler
@@ -96,6 +149,8 @@ public class C2paNetworkSigningTests
 
             switch (Stamping)
             {
+                case Mode.StallBody:
+                    return StalledReply();
                 case Mode.ServerError:
                     return new HttpResponseMessage(HttpStatusCode.InternalServerError);
                 case Mode.Garbage:
@@ -117,6 +172,11 @@ public class C2paNetworkSigningTests
         {
             OcspRequests++;
             LastOcspRequest = body;
+            if (Revocation == Mode.StallBody)
+            {
+                return StalledReply();
+            }
+
             if (Revocation == Mode.ServerError)
             {
                 return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
@@ -150,9 +210,9 @@ public class C2paNetworkSigningTests
 
     private static (byte[] File, C2paSigningResult Result) Stamped(
         Authorities authorities, Action<C2paSigningOptions>? unused = null, bool require = false, bool sync = true, bool ocsp = false,
-        TestCertificate? leaf = null)
+        TestCertificate? leaf = null, Func<Authorities, HttpClient>? timeout = null)
     {
-        using HttpClient client = new(authorities, disposeHandler: false);
+        using HttpClient client = timeout is null ? new(authorities, disposeHandler: false) : timeout(authorities);
         C2paSigningOptions options = new() { Time = Pki.Now, Http = client, TimeStampUrl = TsaUrl, RequireTimeStamp = require, StapleOcsp = ocsp };
         C2paSigner signer = leaf is null ? EcSigner() : C2paSigner.Create((ECDsa)leaf.Key.Native!, [leaf.Data, Authority.Data]);
         using MemoryStream output = new();
@@ -334,6 +394,83 @@ public class C2paNetworkSigningTests
         await raster.SaveAsync(output, Egami.Formats.Png.PngFormat.Info, SavedWith(client), TestContext.Current.CancellationToken);
         Assert.Equal(1, authorities.AsyncRequests);
         Assert.Equal(1, authorities.StampRequests);
+    }
+
+    // ---- an authority that sends its headers and then stalls ---------------------------------------------------------------------
+
+    private static HttpClient Impatient(Authorities authorities) => new(authorities, disposeHandler: false) { Timeout = TimeSpan.FromMilliseconds(400) };
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AStalledTimeStampBodyEndsAsAWarningWithinTheClientsTimeout(bool sync)
+    {
+        Authorities authorities = new() { Stamping = Mode.StallBody };
+        (byte[] file, C2paSigningResult result) = await Task.Run(() => Stamped(authorities, sync: sync, timeout: Impatient), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        EgamiDiagnostic warning = Assert.Single(result.Warnings, w => w.Id == "Signing.TimeStampFailed");
+        Assert.Contains("tsa.example", warning.Message, StringComparison.Ordinal);
+        Assert.Equal(1, authorities.StampRequests);
+        Assert.Empty(Failures(Verify(file)));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AStalledTimeStampBodyIsARefusalWhenTheStampIsRequired(bool sync)
+    {
+        Authorities authorities = new() { Stamping = Mode.StallBody };
+        InvalidOperationException refused = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            Task.Run(() => Stamped(authorities, require: true, sync: sync, timeout: Impatient), TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+        Assert.Contains("time stamp", refused.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AStalledOcspBodyEndsAsAWarningWithinTheClientsTimeout(bool sync)
+    {
+        Authorities authorities = new() { Revocation = Mode.StallBody };
+        (_, C2paSigningResult result) = await Task.Run(() => Stamped(authorities, sync: sync, ocsp: true, leaf: Revocable, timeout: Impatient), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.Contains(result.Warnings, w => w.Id == "Signing.OcspFailed");
+        Assert.Equal(1, authorities.OcspRequests);
+    }
+
+    [Fact]
+    public async Task ACallersCancellationStillStopsAStalledBody()
+    {
+        Authorities authorities = new() { Stamping = Mode.StallBody };
+        using HttpClient client = new(authorities, disposeHandler: false) { Timeout = Timeout.InfiniteTimeSpan };
+        using CancellationTokenSource cancel = new();
+        C2paSigningOptions options = new() { Time = Pki.Now, Http = client, TimeStampUrl = TsaUrl };
+        Task<C2paSigningResult> signing = Raster.SignContentCredentialsAsync(
+            new MemoryStream(Image(true), false), new MemoryStream(), EcSigner(), null, options, null, cancel.Token);
+        await Task.Delay(100, CancellationToken.None);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => signing.WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task AStalledOcspBodyOfARevocationCheckGivesNoResponse(bool sync)
+    {
+        Authorities authorities = new() { Revocation = Mode.StallBody };
+        using HttpClient client = Impatient(authorities);
+        OcspQuery query = new(OcspUrl, [0x30, 0x00]);
+        OcspResponse? response = await Task.Run(async () => sync ? OcspClient.Send(client, query) : await OcspClient.SendAsync(client, query, CancellationToken.None), TestContext.Current.CancellationToken)
+            .WaitAsync(TimeSpan.FromSeconds(30), TestContext.Current.CancellationToken);
+        Assert.Null(response);
+        Assert.Equal(1, authorities.OcspRequests);
+    }
+
+    [Fact]
+    public void AClientWithoutATimeoutIsStillLimited()
+    {
+        using HttpClient endless = new() { Timeout = Timeout.InfiniteTimeSpan };
+        using HttpClient quick = new() { Timeout = TimeSpan.FromSeconds(7) };
+        Assert.Equal(TimeSpan.FromSeconds(100), NetworkLimit.Of(endless));
+        Assert.Equal(TimeSpan.FromSeconds(7), NetworkLimit.Of(quick));
     }
 
     [Fact]

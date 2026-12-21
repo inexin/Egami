@@ -221,33 +221,39 @@ internal static class SigningNetwork
     private static async Task<(byte[]? Body, string? Problem)> PostAsync(
         HttpClient client, Uri url, string contentType, string accept, byte[] request, bool sync, CancellationToken cancellationToken)
     {
+        // The client's timeout stops at the response headers: the body is held to it here, and a stalled one ends the wait.
+        using CancellationTokenSource limit = NetworkLimit.Start(client, cancellationToken);
+        CancellationToken token = limit.Token;
         try
         {
             using HttpRequestMessage message = new(HttpMethod.Post, url) { Content = new ByteArrayContent(request) };
             message.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
             message.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue(accept));
             using HttpResponseMessage response = sync
-                ? client.Send(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
-                : await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+                ? client.Send(message, HttpCompletionOption.ResponseHeadersRead, token)
+                : await client.SendAsync(message, HttpCompletionOption.ResponseHeadersRead, token).ConfigureAwait(false);
+            using CancellationTokenRegistration guard = NetworkLimit.Guard(response, token);
             if (!response.IsSuccessStatusCode)
             {
                 return (null, $"{url.Host} answered {(int)response.StatusCode}.");
             }
 
-            Stream body = sync ? response.Content.ReadAsStream(cancellationToken) : await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            Stream body = sync ? response.Content.ReadAsStream(token) : await response.Content.ReadAsStreamAsync(token).ConfigureAwait(false);
             await using (body.ConfigureAwait(false))
             {
                 byte[] buffer = new byte[MaxResponseBytes + 1];
                 int length = sync
                     ? body.ReadAtLeast(buffer, buffer.Length, throwOnEndOfStream: false)
-                    : await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+                    : await body.ReadAtLeastAsync(buffer, buffer.Length, throwOnEndOfStream: false, token).ConfigureAwait(false);
                 return length <= MaxResponseBytes ? (buffer.AsSpan(0, length).ToArray(), null) : (null, $"{url.Host} sent more than {MaxResponseBytes} bytes.");
             }
         }
         catch (Exception exception) when (!cancellationToken.IsCancellationRequested
-            && exception is HttpRequestException or IOException or TaskCanceledException or InvalidOperationException or NotSupportedException)
+            && exception is HttpRequestException or IOException or OperationCanceledException or ObjectDisposedException or InvalidOperationException or NotSupportedException)
         {
-            return (null, $"{url.Host} could not be reached: {exception.Message}");
+            return (null, limit.IsCancellationRequested
+                ? $"{url.Host} did not answer within {NetworkLimit.Of(client).TotalSeconds:0.##} seconds."
+                : $"{url.Host} could not be reached: {exception.Message}");
         }
     }
 }
