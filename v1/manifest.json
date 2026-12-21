@@ -1575,6 +1575,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paActionEntry.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paActionEntry.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paActionEntry",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paActionEntry.yml\" sourcestartlinenumber=\"1\">One action of the <code>c2pa.actions.v2</code> assertion (C2PA 16.4.1): what was done to the asset, and when, with what and why.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paActionName.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paActionName.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paActionName",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paActionName.yml\" sourcestartlinenumber=\"1\">The action names the C2PA specification defines (16.4.1.1, table 4), for <xref href=\"Egami.ContentCredentials.C2paActionEntry\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.ContentCredentials.C2paActionsAssertion.yml",
       "output": {
         ".html": {
@@ -1701,6 +1729,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paDigitalSourceType.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paDigitalSourceType.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paDigitalSourceType",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paDigitalSourceType.yml\" sourcestartlinenumber=\"1\">The digital source types of the IPTC vocabulary the C2PA specification names and the two it adds (16.4.1.4.5), for\n<xref href=\"Egami.ContentCredentials.C2paManifestBuilder.DigitalSourceType\" data-throw-if-not-resolved=\"false\"></xref> and <xref href=\"Egami.ContentCredentials.C2paActionEntry.DigitalSourceType\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.ContentCredentials.C2paEmbeddedDataAssertion.yml",
       "output": {
         ".html": {
@@ -1743,6 +1785,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paIngredient.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paIngredient.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paIngredient",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paIngredient.yml\" sourcestartlinenumber=\"1\">An asset used to make the one being signed besides the file itself, such as a photo placed in a composition. Its Content\nCredentials are checked, its manifests are copied into the new manifest store and the new manifest records what the check\nfound (C2PA 16.5.13). The file being signed is the parent ingredient and needs no <xref href=\"Egami.ContentCredentials.C2paIngredient\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.ContentCredentials.C2paIngredientAssertion.yml",
       "output": {
         ".html": {
@@ -1782,6 +1838,20 @@
       "IsMRef": true,
       "Title": "Egami.ContentCredentials.C2paManifest",
       "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paManifest.yml\" sourcestartlinenumber=\"1\">One manifest of a store: a set of assertions, the claim that lists them and the claim's signature.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paManifestBuilder.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paManifestBuilder.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paManifestBuilder",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paManifestBuilder.yml\" sourcestartlinenumber=\"1\">What goes into the manifest a signature makes: the actions taken, the ingredients, any other assertions and the claim\ngenerator. The manifest's other assertions (the actions that open or create the asset, the parent ingredient, the hard\nbinding to the file) are written by Egami.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -1855,6 +1925,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paRelationship.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paRelationship.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paRelationship",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paRelationship.yml\" sourcestartlinenumber=\"1\">How an ingredient relates to the asset that uses it (C2PA 16.5.3).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.ContentCredentials.C2paShape.yml",
       "output": {
         ".html": {
@@ -1869,6 +1953,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paSignatureAlgorithm.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paSignatureAlgorithm.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paSignatureAlgorithm",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSignatureAlgorithm.yml\" sourcestartlinenumber=\"1\">A signature algorithm C2PA allows for claim signatures (C2PA 12.3.1), named as COSE names it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.ContentCredentials.C2paSignatureVerification.yml",
       "output": {
         ".html": {
@@ -1880,6 +1978,48 @@
       "IsMRef": true,
       "Title": "Egami.ContentCredentials.C2paSignatureVerification",
       "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSignatureVerification.yml\" sourcestartlinenumber=\"1\">The result of checking one manifest's claim signature, signing credential, time stamp and revocation. It says nothing of\nthe manifest's assertions or of the file's content: those hashes are not checked.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paSigner.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paSigner.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paSigner",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSigner.yml\" sourcestartlinenumber=\"1\">The key and certificate chain that sign a claim. Egami does no private-key arithmetic of its own: a signer holds the key\nobject you give it (an <xref href=\"System.Security.Cryptography.ECDsa\" data-throw-if-not-resolved=\"false\"></xref>, <xref href=\"System.Security.Cryptography.RSA\" data-throw-if-not-resolved=\"false\"></xref> or <xref href=\"System.Security.Cryptography.MLDsa\" data-throw-if-not-resolved=\"false\"></xref> key, or a callback that signs\nelsewhere, such as in a hardware module or a cloud vault) and never exports it or disposes it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paSigningOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paSigningOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paSigningOptions",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSigningOptions.yml\" sourcestartlinenumber=\"1\">How a file is signed with Content Credentials.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.ContentCredentials.C2paSigningResult.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.ContentCredentials.C2paSigningResult.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.ContentCredentials.C2paSigningResult",
+      "Summary": "<p sourcefile=\"api/Egami.ContentCredentials.C2paSigningResult.yml\" sourcestartlinenumber=\"1\">What signing a file did.</p>\n"
     },
     {
       "type": "ManagedReference",
