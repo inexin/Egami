@@ -293,7 +293,8 @@ internal static class TestPki
     /// <summary>A TimeStampToken (RFC 3161) over data, signed by the authority with ECDSA.</summary>
     internal static byte[] TimeStamp(
         byte[] data, TestCertificate authority, DateTimeOffset time, TestCertificate[]? others = null,
-        bool wrongDigest = false, bool wrongSigningCertificate = false)
+        bool wrongDigest = false, bool wrongSigningCertificate = false, byte[]? imprint = null, BigInteger? nonce = null,
+        string hashOid = "2.16.840.1.101.3.4.2.1")
     {
         AsnWriter info = new(AsnEncodingRules.DER);
         using (info.PushSequence())
@@ -304,14 +305,18 @@ internal static class TestPki
             {
                 using (info.PushSequence())
                 {
-                    info.WriteObjectIdentifier("2.16.840.1.101.3.4.2.1");
+                    info.WriteObjectIdentifier(hashOid);
                 }
 
-                info.WriteOctetString(SHA256.HashData(data));
+                info.WriteOctetString(imprint ?? SHA256.HashData(data));
             }
 
             info.WriteInteger(7);
             info.WriteGeneralizedTime(time, omitFractionalSeconds: true);
+            if (nonce is BigInteger echoed)
+            {
+                info.WriteInteger(echoed);
+            }
         }
 
         byte[] content = info.Encode();

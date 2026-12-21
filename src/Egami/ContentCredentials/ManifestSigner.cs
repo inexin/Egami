@@ -60,6 +60,7 @@ internal sealed class ManifestSigner
     private const string BmffHashLabel = "c2pa.hash.bmff.v3";
     private const int PlaceholderPad = 16;
     private const int DefaultSlack = 1024;
+    private const int TimeStampSlack = 10 * 1024; // a time stamp token with the authority's certificates takes a few kilobytes
 
     private readonly SigningRequest _request;
     private readonly List<(string Label, byte[] Box)> _assertions = [];
@@ -72,6 +73,8 @@ internal sealed class ManifestSigner
     private readonly long? _issuedAt;
     private readonly byte[] _protected;
     private int _relabelled;
+    private byte[] _entries = [];
+    private int _entryCount;
 
     internal ManifestSigner(SigningRequest request)
     {
@@ -89,15 +92,38 @@ internal sealed class ManifestSigner
     /// <summary>Gets the length of the store the last layout made.</summary>
     internal int StoreLength { get; private set; }
 
+    /// <summary>Gets the end of the signing certificate's validity, which a signature without a time stamp stops verifying at.</summary>
+    internal DateTimeOffset SignerExpires => Certificate.TryRead(_request.Signer.Chain[0].ToArray())!.NotAfter;
+
+    /// <summary>
+    /// Sets the OCSP responses to staple in the unprotected header <c>rVals</c> (13.5.2), known before the claim is signed. They
+    /// take room in the signature structure, so this is called before the first layout.
+    /// </summary>
+    internal void SetRevocation(IReadOnlyList<byte[]> responses)
+    {
+        if (responses.Count == 0)
+        {
+            _entries = [];
+            _entryCount = 0;
+            return;
+        }
+
+        CborMap values = new();
+        values.Add("ocspVals", responses.Select(r => (object)r).ToArray());
+        _entries = CoseWriter.Entry("rVals", values);
+        _entryCount = 1;
+    }
+
     /// <summary>Returns the number of bytes to reserve for the signature when the options leave it open.</summary>
     internal int DefaultReserve() =>
-        CoseWriter.UnpaddedSize(_protected.Length, _request.Signer.SignatureSize) + DefaultSlack;
+        CoseWriter.UnpaddedSize(_protected.Length, _request.Signer.SignatureSize, _entries.Length)
+        + (_request.Options.TimeStampUrl is null ? 0 : TimeStampSlack) + DefaultSlack;
 
     /// <summary>Lays out the store with <paramref name="reserve"/> bytes for the signature and returns what is to be signed.</summary>
     internal Attempt Layout(int reserve)
     {
         SigningRequest request = _request;
-        int unpadded = CoseWriter.UnpaddedSize(_protected.Length, request.Signer.SignatureSize);
+        int unpadded = CoseWriter.UnpaddedSize(_protected.Length, request.Signer.SignatureSize, _entries.Length);
         int extra = CoseWriter.Extra(Math.Max(reserve - unpadded, 0));
         int signatureSize = unpadded + extra;
 
@@ -174,13 +200,25 @@ internal sealed class ManifestSigner
         internal int StoreLength => _storeLength;
 
         /// <summary>
-        /// Completes the store with the signature and returns it, or returns <see langword="null"/> and the room to reserve when
-        /// the signature does not fit the room that was reserved (it is then signed again).
+        /// Returns what a time stamp of <paramref name="signature"/> is over (C2PA 10.3.2.5.3): the ToBeSigned value with the
+        /// context <c>CounterSignature</c> and the signature field, head included, as its payload.
         /// </summary>
-        internal byte[]? Finish(byte[] signature, out int retryReserve)
+        internal byte[] ToBeTimeStamped(byte[] signature)
+        {
+            CborWriter encoded = new();
+            encoded.WriteBytes(signature);
+            return CoseWriter.ToBeSigned(_owner._protected, encoded.Written, "CounterSignature");
+        }
+
+        /// <summary>
+        /// Completes the store with the signature and returns it, or returns <see langword="null"/> and the room to reserve when
+        /// the signature does not fit the room that was reserved (it is then signed again). <paramref name="stamp"/> is the
+        /// unprotected header entry of the time stamp (see <see cref="TimeStampEntry"/>), when there is one.
+        /// </summary>
+        internal byte[]? Finish(byte[] signature, ReadOnlySpan<byte> stamp, out int retryReserve)
         {
             retryReserve = 0;
-            int unpadded = CoseWriter.UnpaddedSize(_owner._protected.Length, signature.Length);
+            int unpadded = CoseWriter.UnpaddedSize(_owner._protected.Length, signature.Length, _owner._entries.Length + stamp.Length);
             int extra = _signatureSize - unpadded;
             if (extra < 0 || (extra != 0 && CoseWriter.PadLength(extra) < 0))
             {
@@ -194,7 +232,8 @@ internal sealed class ManifestSigner
             }
 
             _owner.CheckSignature(ToBeSigned, signature);
-            byte[] cose = CoseWriter.Sign1(_owner._protected, extra, signature);
+            byte[] entries = [.. _owner._entries, .. stamp];
+            byte[] cose = CoseWriter.Sign1(_owner._protected, entries, _owner._entryCount + (stamp.IsEmpty ? 0 : 1), extra, signature);
             byte[] box = JumbfWriter.Super(Jumbf.Signature, "c2pa.signature", JumbfWriter.CborBox(cose));
             byte[] store = _owner.Store(_assertions, _claimBox, box);
             if (store.Length != _storeLength)
@@ -204,6 +243,16 @@ internal sealed class ManifestSigner
 
             return store;
         }
+    }
+
+    /// <summary>Returns the unprotected header entry <c>sigTst2</c> for a time stamp token (C2PA 10.3.2.5.4).</summary>
+    internal static byte[] TimeStampEntry(byte[] token)
+    {
+        CborMap holder = new();
+        holder.Add("val", token);
+        CborMap container = new();
+        container.Add("tstTokens", new object[] { holder });
+        return CoseWriter.Entry("sigTst2", container);
     }
 
     private static int ClaimPayloadStart(byte[] claimBox)
@@ -784,14 +833,21 @@ internal sealed class ManifestSigner
             request.Warnings.Add("Signing.CredentialInvalid", "The signing credential does not meet the C2PA certificate profile, so validators may reject the signature: " + string.Join(' ', problems));
         }
 
-        request.Warnings.Add(
-            "Signing.NoTimeStamp",
-            $"The signature has no time stamp from a time stamping authority, so it stops verifying once the signing certificate expires on {leaf.NotAfter:yyyy-MM-dd}.");
+        if (request.Options.TimeStampUrl is null)
+        {
+            WarnOfNoTimeStamp();
+        }
+
         if (request.Parent is { } parent && !parent.IsAssetValid)
         {
             request.Warnings.Add("Signing.ParentInvalid", "The file's own Content Credentials do not verify; what was found is recorded in the new manifest.");
         }
     }
+
+    /// <summary>Warns that the signature has no time stamp and stops verifying when the signing certificate expires (14.8.2).</summary>
+    internal void WarnOfNoTimeStamp() => _request.Warnings.Add(
+        "Signing.NoTimeStamp",
+        $"The signature has no time stamp from a time stamping authority, so it stops verifying once the signing certificate expires on {SignerExpires:yyyy-MM-dd}.");
 
     // A signature that does not verify with the first certificate means the key is not the certificate's.
     private void CheckSignature(byte[] toBeSigned, byte[] signature)

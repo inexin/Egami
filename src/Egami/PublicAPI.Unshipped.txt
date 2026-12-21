@@ -315,14 +315,22 @@ Egami.ContentCredentials.C2paSigningOptions
 Egami.ContentCredentials.C2paSigningOptions.C2paSigningOptions() -> void
 Egami.ContentCredentials.C2paSigningOptions.ClaimedTime.get -> bool
 Egami.ContentCredentials.C2paSigningOptions.ClaimedTime.init -> void
+Egami.ContentCredentials.C2paSigningOptions.Http.get -> System.Net.Http.HttpClient?
+Egami.ContentCredentials.C2paSigningOptions.Http.init -> void
+Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp.get -> bool
+Egami.ContentCredentials.C2paSigningOptions.RequireTimeStamp.init -> void
 Egami.ContentCredentials.C2paSigningOptions.RequireValidParent.get -> bool
 Egami.ContentCredentials.C2paSigningOptions.RequireValidParent.init -> void
 Egami.ContentCredentials.C2paSigningOptions.ReservedSignatureBytes.get -> int
 Egami.ContentCredentials.C2paSigningOptions.ReservedSignatureBytes.init -> void
 Egami.ContentCredentials.C2paSigningOptions.Sidecar.get -> bool
 Egami.ContentCredentials.C2paSigningOptions.Sidecar.init -> void
+Egami.ContentCredentials.C2paSigningOptions.StapleOcsp.get -> bool
+Egami.ContentCredentials.C2paSigningOptions.StapleOcsp.init -> void
 Egami.ContentCredentials.C2paSigningOptions.Time.get -> System.DateTimeOffset?
 Egami.ContentCredentials.C2paSigningOptions.Time.init -> void
+Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl.get -> System.Uri?
+Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl.init -> void
 Egami.ContentCredentials.C2paSigningOptions.Validation.get -> Egami.ContentCredentials.ContentCredentialsOptions?
 Egami.ContentCredentials.C2paSigningOptions.Validation.init -> void
 Egami.ContentCredentials.C2paSigningResult

@@ -282,6 +282,16 @@ public abstract partial class Raster
         options ??= new C2paSigningOptions();
         ContentCredentialsOptions validation = options.Validation ?? new ContentCredentialsOptions();
         DateTimeOffset time = options.Time ?? DateTimeOffset.UtcNow;
+        if ((options.TimeStampUrl is not null || options.StapleOcsp) && options.Http is null)
+        {
+            throw new ArgumentException("A time stamp authority or an OCSP responder is asked through the client in C2paSigningOptions.Http: nothing is fetched without one.", nameof(options));
+        }
+
+        if (options.TimeStampUrl is { IsAbsoluteUri: false } || options.TimeStampUrl is { Scheme: not ("http" or "https") })
+        {
+            throw new ArgumentException("The time stamp authority's address must be an http or https URL.", nameof(options));
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         // The layout reads the file in several places: a stream that cannot seek is held in memory.
@@ -349,6 +359,12 @@ public abstract partial class Raster
             Time = time,
         };
         ManifestSigner engine = new(request);
+        if (options.StapleOcsp)
+        {
+            engine.SetRevocation(await SigningNetwork.StapleAsync(signer.Chain, options.Http!, warnings, sync, cancellationToken).ConfigureAwait(false));
+        }
+
+        bool stampFailed = false;
         int reserve = options.ReservedSignatureBytes > 0 ? options.ReservedSignatureBytes : engine.DefaultReserve();
         byte[]? store = null;
         for (int attempts = 0; store is null; attempts++)
@@ -368,7 +384,29 @@ public abstract partial class Raster
                 throw new InvalidOperationException("The signer returned no signature.");
             }
 
-            store = attempt.Finish(signature, out reserve);
+            byte[] stamp = [];
+            if (options.TimeStampUrl is { } authority && !stampFailed)
+            {
+                (byte[]? token, string? problem) = await SigningNetwork.TimeStampAsync(
+                    options.Http!, authority, SigningNetwork.ImprintHash(signer.Algorithm), attempt.ToBeTimeStamped(signature), validation, sync,
+                    cancellationToken).ConfigureAwait(false);
+                if (token is not null)
+                {
+                    stamp = ManifestSigner.TimeStampEntry(token);
+                }
+                else if (options.RequireTimeStamp)
+                {
+                    throw new InvalidOperationException("The time stamp that was required could not be had. " + problem);
+                }
+                else
+                {
+                    stampFailed = true;
+                    warnings.Add("Signing.TimeStampFailed", "No time stamp was added to the signature. " + problem);
+                    engine.WarnOfNoTimeStamp();
+                }
+            }
+
+            store = attempt.Finish(signature, stamp, out reserve);
         }
 
         if (layout is null)

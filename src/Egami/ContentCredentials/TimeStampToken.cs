@@ -40,6 +40,9 @@ internal sealed class TimeStampToken
     /// <summary>Gets the attested time, genTime.</summary>
     internal DateTimeOffset Time { get; private set; }
 
+    /// <summary>Gets the nonce of the request the token answers, or <see langword="null"/> when the token has none.</summary>
+    internal System.Numerics.BigInteger? Nonce { get; private set; }
+
     /// <summary>Gets the OID of the digest the signed attributes hold of the content.</summary>
     internal string DigestAlgorithm { get; private set; } = "";
 
@@ -254,5 +257,21 @@ internal sealed class TimeStampToken
         Imprint = imprint.ReadOctetString();
         info.ReadInteger();
         Time = info.ReadGeneralizedTime();
+
+        // RFC 3161, 2.4.2: accuracy, ordering and then the nonce, each optional.
+        if (info.HasData && info.PeekTag().HasSameClassAndValue(Asn1Tag.Sequence))
+        {
+            info.ReadEncodedValue();
+        }
+
+        if (info.HasData && info.PeekTag().HasSameClassAndValue(Asn1Tag.Boolean))
+        {
+            info.ReadBoolean();
+        }
+
+        if (info.HasData && info.PeekTag().HasSameClassAndValue(Asn1Tag.Integer))
+        {
+            Nonce = info.ReadInteger();
+        }
     }
 }

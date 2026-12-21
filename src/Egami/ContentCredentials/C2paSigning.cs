@@ -40,6 +40,34 @@ public sealed class C2paSigningOptions
     /// may need more: when the signature does not fit, the signing is repeated with twice the room.
     /// </summary>
     public int ReservedSignatureBytes { get; init; }
+
+    /// <summary>
+    /// Gets the client that signing fetches with, or <see langword="null"/> (the default) to fetch nothing. It is used for
+    /// <see cref="TimeStampUrl"/> and <see cref="StapleOcsp"/> and for nothing else: a request tells the server that a file is
+    /// being signed, and an OCSP request which certificate signs it.
+    /// </summary>
+    public HttpClient? Http { get; init; }
+
+    /// <summary>
+    /// Gets the address of an RFC 3161 time stamping authority, or <see langword="null"/> (the default) for no time stamp. A
+    /// time stamp of the signature (C2PA 10.3.2.5, <c>sigTst2</c>) lets the manifest keep verifying after the signing
+    /// certificate expires. The request carries a hash of the signature and nothing of the file. Needs <see cref="Http"/>.
+    /// </summary>
+    public Uri? TimeStampUrl { get; init; }
+
+    /// <summary>
+    /// Gets whether to refuse to sign when <see cref="TimeStampUrl"/> gives no valid time stamp. By default the file is signed
+    /// without one and the result says so (<c>Signing.TimeStampFailed</c>, <c>Signing.NoTimeStamp</c>).
+    /// </summary>
+    public bool RequireTimeStamp { get; init; }
+
+    /// <summary>
+    /// Gets whether to ask the OCSP responder of the signing certificate, and of each intermediate authority in the chain, that
+    /// names one, and store the responses in the signature (C2PA 13.5.2, <c>rVals</c>), so that a validator can check
+    /// revocation offline. Certificate revocation lists are never used. A responder that fails is reported
+    /// (<c>Signing.OcspFailed</c>). Needs <see cref="Http"/>.
+    /// </summary>
+    public bool StapleOcsp { get; init; }
 }
 
 /// <summary>What signing a file did.</summary>
@@ -73,7 +101,9 @@ public sealed class C2paSigningResult
 
     /// <summary>
     /// Gets what the signing noticed: <c>Signing.NoTimeStamp</c> when the signature has no time stamp and stops verifying when the signing
-    /// certificate expires, <c>Signing.CredentialInvalid</c> when the certificate would not verify (C2PA 12.3.5), and
+    /// certificate expires (with <see cref="C2paSigningOptions.TimeStampUrl"/> only when the authority gave none, and then
+    /// <c>Signing.TimeStampFailed</c> says why), <c>Signing.OcspFailed</c>, <c>Signing.OcspSkipped</c> and <c>Signing.CertificateRevoked</c>
+    /// for <see cref="C2paSigningOptions.StapleOcsp"/>, <c>Signing.CredentialInvalid</c> when the certificate would not verify (C2PA 12.3.5), and
     /// <c>Signing.ParentInvalid</c> when the file's own Content Credentials did not verify.
     /// </summary>
     public IReadOnlyList<EgamiDiagnostic> Warnings { get; }
