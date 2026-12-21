@@ -44,6 +44,12 @@ internal sealed class SigningRequest
 
     internal required DateTimeOffset Time { get; init; }
 
+    /// <summary>Gets whether the manifest is an update manifest (C2PA 11.3.3): no hard binding, the file's own credentials as its parent.</summary>
+    internal bool Update { get; init; }
+
+    /// <summary>Gets the length the store of an update has to have so that the file's bytes stay where they are, or 0 for any.</summary>
+    internal int TargetLength { get; init; }
+
     /// <summary>Gets a JPEG of the signed file for the claim thumbnail, or <see langword="null"/> for none.</summary>
     internal byte[]? ClaimThumbnail { get; init; }
 
@@ -81,6 +87,7 @@ internal sealed class ManifestSigner
     private readonly long? _issuedAt;
     private readonly byte[] _protected;
     private int _relabelled;
+    private int _room;
     private byte[] _entries = [];
     private int _entryCount;
 
@@ -90,6 +97,7 @@ internal sealed class ManifestSigner
         ManifestLabel = "urn:c2pa:" + Guid.NewGuid().ToString("D");
         _issuedAt = request.Options.ClaimedTime ? request.Time.ToUnixTimeSeconds() : null;
         _protected = CoseWriter.Protected(request.Signer.CoseNumber, request.Signer.Chain, _issuedAt);
+        _room = request.Update ? 0 : Math.Max(request.Options.UpdateRoom, 0);
         BuildAssertions();
         WarnOfCredential();
     }
@@ -131,6 +139,11 @@ internal sealed class ManifestSigner
     internal Attempt Layout(int reserve)
     {
         SigningRequest request = _request;
+        if (request.Update)
+        {
+            return LayoutUpdate(reserve);
+        }
+
         int unpadded = CoseWriter.UnpaddedSize(_protected.Length, request.Signer.SignatureSize, _entries.Length);
         int extra = CoseWriter.Extra(Math.Max(reserve - unpadded, 0));
         int signatureSize = unpadded + extra;
@@ -175,6 +188,47 @@ internal sealed class ManifestSigner
         byte[] claim = ClaimBox(final);
         StoreLength = storeLength;
         return new Attempt(this, final, claim, storeLength, signatureSize, extra, unpadded);
+    }
+
+    // An update manifest has no hard binding to lay out. Its store has to be as long as the one it replaces, so that nothing the
+    // file's own hard binding covers moves: what is left over is padded with a free box, or with the signature's own padding.
+    private Attempt LayoutUpdate(int reserve)
+    {
+        SigningRequest request = _request;
+        int unpadded = CoseWriter.UnpaddedSize(_protected.Length, request.Signer.SignatureSize, _entries.Length);
+        for (int step = 0; ; step++)
+        {
+            int extra = CoseWriter.Extra(Math.Max(reserve - unpadded, 0) + step);
+            int signatureSize = unpadded + extra;
+            _room = 0;
+            byte[] zeroSignature = JumbfWriter.Super(Jumbf.Signature, "c2pa.signature", JumbfWriter.CborBox(new byte[signatureSize]));
+            byte[] claim = ClaimBox(_assertions);
+            int length = Store(_assertions, claim, zeroSignature).Length;
+            int target = request.TargetLength;
+            if (target <= 0 || length == target)
+            {
+                StoreLength = length;
+                return new Attempt(this, _assertions, claim, length, signatureSize, extra, unpadded);
+            }
+
+            if (length > target)
+            {
+                throw new InvalidOperationException(
+                    $"The update manifest does not fit in the {target} bytes of the credentials it adds to ({length} are needed), so the bytes that the file's hard binding covers would move. Sign with C2paSigningOptions.UpdateRoom to leave room, or sign a new standard manifest instead.");
+            }
+
+            if (target - length >= 8)
+            {
+                _room = target - length;
+                StoreLength = target;
+                return new Attempt(this, _assertions, claim, target, signatureSize, extra, unpadded);
+            }
+
+            if (step > 32)
+            {
+                throw new InvalidOperationException("The update manifest could not be padded to the length of the store it replaces.");
+            }
+        }
     }
 
     internal sealed class Attempt
@@ -424,8 +478,10 @@ internal sealed class ManifestSigner
     private byte[] Store(List<(string Label, byte[] Box)> assertions, byte[] claim, byte[] signature)
     {
         byte[] assertionStore = JumbfWriter.Super(Jumbf.AssertionStore, "c2pa.assertions", [.. assertions.Select(a => (ReadOnlyMemory<byte>)a.Box)]);
-        byte[] manifest = JumbfWriter.Super(Jumbf.StandardManifest, ManifestLabel, assertionStore, claim, signature);
-        ReadOnlyMemory<byte>[] parts = [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest];
+        byte[] manifest = JumbfWriter.Super(_request.Update ? Jumbf.UpdateManifest : Jumbf.StandardManifest, ManifestLabel, assertionStore, claim, signature);
+        ReadOnlyMemory<byte>[] parts = _room >= 8
+            ? [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest, JumbfWriter.Box(Jumbf.Free, new byte[_room - 8])]
+            : [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest];
         return JumbfWriter.Super(Jumbf.Store, "c2pa", parts);
     }
 
@@ -480,6 +536,11 @@ internal sealed class ManifestSigner
     {
         SigningRequest request = _request;
         C2paManifestBuilder builder = request.Builder;
+        if (request.Update)
+        {
+            CheckUpdate();
+        }
+
         bool created = builder.DigitalSourceType is not null;
         if (created && request.Parent is not null)
         {
@@ -751,6 +812,38 @@ internal sealed class ManifestSigner
         map.Add("informational", informational.ToArray());
         map.Add("failure", failure.ToArray());
         return map;
+    }
+
+    // 11.3.3: what an update manifest may hold. The file's own credentials are its one ingredient, so there is nothing else to record.
+    private void CheckUpdate()
+    {
+        SigningRequest request = _request;
+        C2paManifestBuilder builder = request.Builder;
+        if (request.Parent is not { Store.Manifests.Count: > 0 })
+        {
+            throw new InvalidOperationException("The file holds no Content Credentials to add an update manifest to.");
+        }
+
+        if (builder.DigitalSourceType is not null || request.Ingredients.Count > 0)
+        {
+            throw new ArgumentException("An update manifest has the file's own credentials as its one ingredient and records no new creation or ingredient (C2PA 11.3.3).");
+        }
+
+        foreach (C2paActionEntry action in builder.Actions)
+        {
+            if (action.Action is not (C2paActionName.EditedMetadata or C2paActionName.Published or C2paActionName.Redacted))
+            {
+                throw new ArgumentException($"An update manifest may only say \"{C2paActionName.EditedMetadata}\", \"{C2paActionName.Published}\" or \"{C2paActionName.Redacted}\" (and Egami adds \"{C2paActionName.Opened}\"), not \"{action.Action}\", which would change the content (C2PA 11.3.3).");
+            }
+        }
+
+        foreach ((string label, _, _) in builder.CustomAssertions)
+        {
+            if (label.StartsWith("c2pa.hash.", StringComparison.Ordinal) || label.StartsWith("c2pa.thumbnail", StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"An update manifest may not hold the assertion \"{label}\", a content binding or a thumbnail (C2PA 11.3.3).");
+            }
+        }
     }
 
     // ---- manifests copied ----------------------------------------------------------------------------------------------------

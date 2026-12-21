@@ -77,6 +77,14 @@ public sealed class C2paSigningOptions
     /// thumbnail and the result says so (<c>Signing.ThumbnailFailed</c>).
     /// </summary>
     public bool Thumbnails { get; init; }
+
+    /// <summary>
+    /// Gets how many bytes of padding to leave inside the store, so that <see cref="Raster.UpdateContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>
+    /// can later add an update manifest without changing the length of the store (and so without moving a byte that the hard
+    /// binding covers). Defaults to 0: the store is as small as it can be. About 6000 bytes hold an update manifest that
+    /// records one action, signed with an ES256 key and a short certificate chain.
+    /// </summary>
+    public int UpdateRoom { get; init; }
 }
 
 /// <summary>What signing a file did.</summary>
