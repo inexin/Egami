@@ -1,6 +1,7 @@
 using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Extended.Pict;
 using Egami.Formats.Extended.QuickDraw;
+using Egami.Formats.Extended.QuickTime;
 
 using Xunit;
 
@@ -186,6 +187,26 @@ public class HeaderSizedAllocationTests
         Assert.Throws<LimitExceededException>(() => Raster.Load<Egami.Pixels.Rgba8>(picture, limited));
         using Raster<Egami.Pixels.Rgba8> raster = Raster.Load<Egami.Pixels.Rgba8>(picture, EgamiContext.Default.WithPict());
         Assert.Equal((1, 1), (raster.Width, raster.Height));
+    }
+
+    [Fact]
+    public void AnEmbeddedImageIsBoundByTheLoadsBudgetNotTheDefaultOne()
+    {
+        // 1000 × 1000 PNG: 4 MB as a bitmap. Its bitmap must carry the budget it was loaded under, so that drawing it (the
+        // PixMap made from it charges the bitmap's budget) counts against that load and not against the 256 MiB default.
+        using var raster = Raster.Create<Egami.Pixels.Rgba8>(1000, 1000);
+        using var ms = new MemoryStream();
+        raster.Save(ms, Egami.Formats.Png.PngFormat.Info);
+        var charged = new List<long>();
+        var budget = new DecodeBudget(1L << 30, charged.Add);
+
+        RgbaBitmap? bitmap = EgamiImageCodec.Load(ms.ToArray(), Egami.Formats.Png.PngFormat.Info, budget);
+
+        Assert.NotNull(bitmap);
+        Assert.Same(budget, bitmap.Budget);
+        charged.Clear();
+        PixMap.FromBitmap(bitmap);
+        Assert.Contains(4_000_000L, charged);
     }
 
     [Theory]

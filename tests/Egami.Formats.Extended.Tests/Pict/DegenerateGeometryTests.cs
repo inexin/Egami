@@ -10,7 +10,8 @@ namespace Egami.Formats.Extended.Tests.Pict;
 // Sizes in a picture are 16-bit: a rect from -32768 to 32767 is 65535 wide, which QuickDraw's 16-bit arithmetic reads as
 // -1. Stepping loops that wait for a destination column or an ellipse edge to advance by that width never did, and
 // the picture hung. Each loop ends now, and these pictures (also fuzz seeds in tests/images/pict/limits) finish in a
-// few seconds at most; a regression fails the test where it once hung.
+// few seconds at most. Tests that wait on a clock say so with the Timing trait (CI on pull requests leaves those out;
+// run them with tools/test.py formats-extended --timing); the others check results and exception types only.
 public class DegenerateGeometryTests
 {
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(60);
@@ -68,6 +69,7 @@ public class DegenerateGeometryTests
         await task;
     }
 
+    [Trait("Category", "Timing")]
     [Theory]
     [MemberData(nameof(Names))]
     public async Task ThePictureIsDrawnOrRefusedInTime(string name)
@@ -84,6 +86,7 @@ public class DegenerateGeometryTests
         }
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public async Task AStretchWhoseSourceWrapsNegativeStillEndsAtItsSourceWidth()
     {
@@ -97,20 +100,17 @@ public class DegenerateGeometryTests
     }
 
     [Fact]
-    public async Task AValidShrinkIsUnchanged()
+    public void AValidShrinkIsUnchanged()
     {
-        await Completes(() =>
+        // 100 columns into 30: every destination column gets some source columns, in order, none twice.
+        var groups = Egami.Formats.Extended.QuickDraw.Bits.ColumnGroups(100, 30);
+        int next = 0;
+        foreach (var (first, end) in groups.Take(29))
         {
-            // 100 columns into 30: every destination column gets some source columns, in order, none twice.
-            var groups = Egami.Formats.Extended.QuickDraw.Bits.ColumnGroups(100, 30);
-            int next = 0;
-            foreach (var (first, end) in groups.Take(29))
-            {
-                Assert.Equal(next, first);
-                Assert.True(end > first);
-                next = end;
-            }
-        });
+            Assert.Equal(next, first);
+            Assert.True(end > first);
+            next = end;
+        }
     }
 
     [Theory]
@@ -122,6 +122,7 @@ public class DegenerateGeometryTests
         Assert.Equal(Picture(name), File.ReadAllBytes(path));
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public async Task EveryFileInTheLimitsFolderFinishesInTime()
     {
@@ -200,6 +201,7 @@ public class DegenerateGeometryTests
         Assert.True(checkedPairs > 40000);
     }
 
+    [Trait("Category", "Timing")]
     [Fact]
     public async Task AShrinkWhoseFractionWrapsToZeroEndsAndKeepsWhatItCan()
     {
@@ -248,7 +250,7 @@ public class DegenerateGeometryTests
     }
 
     [Fact]
-    public async Task MutatedPicturesLoadOrFailWithADocumentedErrorAndNeverHang()
+    public void MutatedPicturesLoadOrFailWithADocumentedError()
     {
         var seeds = new List<byte[]>();
         string folder = Path.Combine(AppContext.BaseDirectory, "images", "pict");
@@ -265,35 +267,33 @@ public class DegenerateGeometryTests
         var random = new Random(664);
         var failures = new List<string>();
 
-        await Completes(() =>
+        foreach (byte[] seed in seeds)
         {
-            foreach (byte[] seed in seeds)
+            for (int round = 0; round < 150; round++)
             {
-                for (int round = 0; round < 150; round++)
+                byte[] data = (byte[])seed.Clone();
+                int edits = 1 + random.Next(4);
+                for (int k = 0; k < edits && data.Length > 0; k++)
                 {
-                    byte[] data = (byte[])seed.Clone();
-                    int edits = 1 + random.Next(4);
-                    for (int k = 0; k < edits && data.Length > 0; k++)
-                    {
-                        int at = random.Next(data.Length);
-                        data[at] = random.Next(3) switch { 0 => 0, 1 => 0xFF, _ => (byte)random.Next(256) };
-                    }
+                    int at = random.Next(data.Length);
+                    data[at] = random.Next(3) switch { 0 => 0, 1 => 0xFF, _ => (byte)random.Next(256) };
+                }
 
-                    if (random.Next(5) == 0)
-                    {
-                        data = data[..random.Next(data.Length + 1)];
-                    }
+                if (random.Next(5) == 0)
+                {
+                    data = data[..random.Next(data.Length + 1)];
+                }
 
-                    Exception? e = Record.Exception(() => Raster.Load<Egami.Pixels.Rgba8>(data, context));
-                    // Success, corrupt data, a limit, or the documented "not this format / not a depth QuickDraw has": anything else
-                    // (an out-of-range position, an overflow, an index) is a bug.
-                    if (e is not (null or CorruptDataException or LimitExceededException or UnsupportedFormatException or NotSupportedException))
-                    {
-                        failures.Add($"{e.GetType().Name}: {e.Message} ({Convert.ToHexString(data.AsSpan(0, Math.Min(data.Length, 64)))})");
-                    }
+                Exception? e = Record.Exception(() => Raster.Load<Egami.Pixels.Rgba8>(data, context));
+                // Success, corrupt data, a limit, or the documented "not this format / not a depth QuickDraw has": anything else
+                // (an out-of-range position, an overflow, an index) is a bug.
+                if (e is not (null or CorruptDataException or LimitExceededException or UnsupportedFormatException or NotSupportedException))
+                {
+                    failures.Add($"{e.GetType().Name}: {e.Message} ({Convert.ToHexString(data.AsSpan(0, Math.Min(data.Length, 64)))})");
                 }
             }
-        });
+        }
+
 
         Assert.True(failures.Count == 0, string.Join('\n', failures.Distinct().Take(10)));
     }

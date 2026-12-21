@@ -65,7 +65,7 @@ internal sealed class EgamiImageCodec : IPictImageCodec
         {
             using var raster = Raster.Load<Rgba8>(data, format, context);
             budget.Charge((long)raster.Width * raster.Height * 4);
-            return RgbaBitmap.FromRaster(raster);
+            return RgbaBitmap.FromRaster(raster, budget);
         }
         catch (LimitExceededException)
         {

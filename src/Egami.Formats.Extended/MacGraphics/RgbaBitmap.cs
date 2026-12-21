@@ -71,22 +71,24 @@ internal sealed class RgbaBitmap
     public Raster<Rgba8> AsRaster() => Raster.Wrap<Rgba8>(Pixels.AsMemory(), Width, Height, Width * 4);
 
     /// <summary>
-    /// A bitmap of an Egami raster's pixels (its first frame), converted to 8-bit straight RGBA as Egami converts.
+    /// A bitmap of an Egami raster's pixels (its first frame), converted to 8-bit straight RGBA as Egami converts. The bitmap's
+    /// <see cref="Budget"/> is <paramref name="budget"/> (the default when null): the load that made the raster owns the limit.
     /// </summary>
-    public static RgbaBitmap FromRaster(Raster raster)
+    public static RgbaBitmap FromRaster(Raster raster, DecodeBudget? budget = null)
     {
         ArgumentNullException.ThrowIfNull(raster);
+        budget ??= DecodeBudget.Default;
         if (raster is Raster<Rgba8> rgba)
         {
-            return Copy(rgba);
+            return Copy(rgba, budget);
         }
 
         using var converted = raster.As<Rgba8>();
-        return Copy(converted);
+        return Copy(converted, budget);
 
-        static RgbaBitmap Copy(Raster<Rgba8> source)
+        static RgbaBitmap Copy(Raster<Rgba8> source, DecodeBudget budget)
         {
-            var bitmap = new RgbaBitmap(source.Width, source.Height);
+            var bitmap = new RgbaBitmap(source.Width, source.Height) { Budget = budget };
             for (var y = 0; y < source.Height; y++)
             {
                 MemoryMarshal.AsBytes(source.Row(y)).CopyTo(bitmap.Pixels.AsSpan(y * source.Width * 4));
