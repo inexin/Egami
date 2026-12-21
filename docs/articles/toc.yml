@@ -96,6 +96,8 @@
       href: formats/openraster.md
     - name: PCX
       href: formats/pcx.md
+    - name: PICT
+      href: formats/pict.md
     - name: PNG and APNG
       href: formats/png.md
     - name: PSD and PSB

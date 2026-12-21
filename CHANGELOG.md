@@ -42,6 +42,17 @@ changes that break code come only in a new major version.
 
 ## Egami.Formats.Extended 1.8.0 (unreleased)
 
+### PICT
+
+- Reads Macintosh PICT pictures (`.pict`, `.pct`, `.pic`; versions 1, 2 and extended 2, with or without the 512-byte file
+  header): `PictFormat`, `PictReaderOptions` (`QuickDraw`, `ScreenDepth`, `Resolution`, `Fonts`, `TextFallback`,
+  `PreserveAlpha`), `PictResolution`, `QuickDrawVersion`, `FontLibrary`, `ITextFallback` and `WithPict()`, part of
+  `WithExtendedFormats()`. Load draws the picture with a software QuickDraw that reproduces Mac OS 9's or the 68k ROM's integer
+  behaviour (regions, patterns, transfer modes, CopyBits scaling, pixel maps of every depth, screens of 1 to 16 bits, text from
+  the bitmap fonts of a Macintosh you supply) at the picture frame's size and 72 dpi. QuickTime still images inside a picture
+  decode with the package's own codecs (Animation, Cinepak, Apple Video, Graphics, Planar RGB, raw, YUV, TGA) and with Egami's
+  readers for JPEG, PNG, GIF, TIFF, WebP and BMP. PICT is read only.
+
 ### Layered files
 
 - Reads OpenRaster (`.ora`): `OpenRasterFormat` and `WithOpenRaster()`, part of `WithExtendedFormats()`. Load gives the

@@ -307,6 +307,14 @@ For Sixel, DEC's VT330/VT340 Programmer Reference Manual (chapter 14, sixel grap
 Reference (EK-PPLV2-PM.B01, chapter 5 and Table 2-2) are the references. Other Sixel implementations are never read; some run
 only as black boxes in the comparison gates.
 
+For PICT, Apple's *Inside Macintosh: Imaging With QuickDraw* (Appendix A, "Picture Opcodes", and the chapters on regions, patterns,
+transfer modes, CopyBits and pixel maps), *Inside Macintosh: Text* and *More Macintosh Toolbox* (the Font Manager, the `FOND`,
+`NFNT` and `FONT` resources), the Technical Notes on pictures, and the QuickTime File Format Specification (image descriptions and
+the still-image codecs) are the references. The renderer was written by the maintainer as the ClassicMac project (MIT) and moved
+here; where the documents were silent, it follows the behaviour of Mac OS 9's and the 68k ROM's QuickDraw, which it checks against
+pictures drawn by a Macintosh emulator (the screenshots are not committed; see the PICT guide). Executor (MIT) is the one other
+implementation whose code it follows closely: its notice is in `THIRD-PARTY-NOTICES.md`.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its

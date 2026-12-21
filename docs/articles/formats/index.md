@@ -5,7 +5,7 @@ map), TIFF, Radiance .hdr, OpenEXR, JPEG XL, AVIF, and Windows icons and cursors
 2000, JPEG XR, Windows animated cursors (ANI), Photoshop's PSD and PSB, layers included, and EPS files by their previews or Photoshop's own image. HEIC phone photos load and save through the
 separate, opt-in Egami.Heic package; core Egami detects and probes them. SVG and metafiles (WMF, EMF, CGM) load through the separate
 [Egami.Svg](../guides/svg.md) and [Egami.Metafiles](../guides/metafiles.md) packages, and PCX, SGI, Sun raster, XBM, XPM, WBMP
-Farbfeld, Sixel, JPEG-LS, DDS and KTX textures, DPX and Cineon film frames, FITS, DjVu, OpenRaster, XCF, Krita, Paint.NET, camera RAW (DNG and the camera makers' formats, with DNG written) and, as a preview, DICOM images and datasets through
+Farbfeld, Sixel, PICT, JPEG-LS, DDS and KTX textures, DPX and Cineon film frames, FITS, DjVu, OpenRaster, XCF, Krita, Paint.NET, camera RAW (DNG and the camera makers' formats, with DNG written) and, as a preview, DICOM images and datasets through
 [Egami.Formats.Extended](extended.md). The Package column says which package holds each format. Every reader checks sizes against the
 safety limits before it allocates, and every reader has been fuzzed.
 
@@ -47,6 +47,7 @@ through [`Vp8StreamDecoder`](vp8.md) and [`Av1StreamDecoder`](av1.md), VP8 and A
 | [XPM](xpm.md) | Version 3, any color keys, None, hex colors and X11 names | Version 3 with every color of the raster | `Rgba8` | Egami.Formats.Extended |
 | [WBMP](wbmp.md) | Type 0 | Type 0 | `Gray8`, black 0 and white 255 | Egami.Formats.Extended |
 | [Farbfeld](farbfeld.md) | The whole format | 16-bit RGBA | `Rgba16` | Egami.Formats.Extended |
+| [PICT](pict.md) | Macintosh pictures: version 1, 2 and extended 2, drawn as QuickDraw draws them, with QuickTime still images | — | `Rgba8` | Egami.Formats.Extended |
 | [Sixel](sixel.md) | DEC terminal graphics, 7 or 8-bit, several strings as frames | Up to 256 colors, run-length coded | `Rgba8` | Egami.Formats.Extended |
 | [OpenRaster](openraster.md) | The stored picture or the flattened layers | No | As the stored PNG, else `Rgba8` or `Rgba16` | Egami.Formats.Extended |
 | [XCF](xcf.md) | GIMP's format, versions 0 to 26, also gzip or xz compressed; the flattened layers | No | `Rgba8`, `GrayAlpha8`, their 16-bit forms or `RgbaF32` | Egami.Formats.Extended |

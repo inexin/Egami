@@ -28,13 +28,16 @@ and no `Configuration`.
 ## Entry points
 
 - `WithExtendedFormats()`: every format in a context; `WithPcx()`, `WithSgi()`, `WithSunRaster()`, `WithXbm()`, `WithXpm()`,
-  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()`, `WithOpenRaster()`, `WithXcf()`, `WithKrita()`, `WithPaintNet()` and `WithRaw()` one at a time.
+  `WithWbmp()`, `WithFarbfeld()`, `WithJpegLs()`, `WithDds()`, `WithKtx()`, `WithKtx2()`, `WithDpx()`, `WithCineon()`, `WithFits()`, `WithDjVu()`, `WithSixel()`, `WithOpenRaster()`, `WithXcf()`, `WithKrita()`, `WithPaintNet()`, `WithPict()` and `WithRaw()` one at a time.
 - Layered files (`Egami.Formats.Extended.Layers`): `LayeredImage.ReadLayers` reads OpenRaster, XCF, Krita (`.kra`, `.krz`), Paint.NET (`.pdn`), PSD and PSB as a
   `LayeredDocument` (`Layers` bottom to top, `ParentIndex`, `Info` to change with `with`, `Flatten`, `Merged`).
   `Raster.Load` of an `.ora` or `.kra` gives the stored picture, else the flattened layers.
 - XCF (`XcfFormat`, `.xcf`, `.xcf.gz`, `.xcf.xz`, read only): Load flattens the layers with GIMP's modes and keeps the depth
   (`Rgba8`, `GrayAlpha8`, `Rgba16`, `GrayAlpha16` or `RgbaF32`); GIMP 3 filters are listed in `LayeredLayer.Filters`, not
   applied, and the Warnings say so.
+- PICT (`PictFormat`, `.pict`, `.pct`, `.pic`, read only): Load draws the picture as QuickDraw does, `Rgba8`, at its frame size and 72 dpi;
+  `PictReaderOptions` (`QuickDraw`, `ScreenDepth`, `Resolution`, `Fonts`, `TextFallback`, `PreserveAlpha`). Text needs the Mac's own bitmap
+  fonts in a `FontLibrary` (`AddResourceFork`); without them it is left out. A bare version 1 picture loads only when the format is named.
 - Sixel (`SixelFormat`, `.six`): pixels are the sixel grid; `SixelDetails.PixelAspectRatio` says their shape and
   `SixelReaderOptions.ApplyAspectRatio` stretches. `SixelWriterOptions.Palette` picks colors and dithering.
 - DDS: Load gives mip 0 of the first surface; `DdsReaderOptions` (`Surface`, `MipLevel`, `IncludeMipLevels`,
