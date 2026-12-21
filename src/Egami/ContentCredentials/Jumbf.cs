@@ -26,6 +26,7 @@ internal static class Jumbf
     internal const uint BinaryData = 0x62696462; // bidb
     internal const uint UuidContent = 0x75756964; // uuid
     internal const uint Brotli = 0x62726F62; // brob
+    internal const uint Free = 0x66726565; // free
 
     /// <summary>The most boxes one store may hold, a guard against hostile input.</summary>
     internal const int MaxBoxes = 100_000;

@@ -107,9 +107,24 @@ internal sealed class TiffContainer : IDisposable
         Warnings.Add(id, problem, offset);
     }
 
+    /// <summary>
+    /// Returns whether an IFD of the main chain only holds Content Credentials (C2PA tag 0xCD41, and no image): a directory of its
+    /// own at the end of the chain, where a file of several pages keeps its manifest store. It is no page.
+    /// </summary>
+    private bool IsCredentialsOnly(int index)
+    {
+        TiffIfd ifd = _chain[index];
+        return ifd.Has(0xCD41) && !ifd.Has(TiffTags.ImageWidth) && !ifd.Has(TiffTags.ImageLength);
+    }
+
     /// <summary>Returns whether an IFD of the main chain is a full-resolution page: not reduced, not a transparency mask.</summary>
     public bool IsFullPage(int index)
     {
+        if (IsCredentialsOnly(index))
+        {
+            return false;
+        }
+
         (uint subfile, int photometric) = TiffPage.Kind(File, _chain[index]);
         return (subfile & 5) == 0 && photometric != 4;
     }
@@ -160,6 +175,11 @@ internal sealed class TiffContainer : IDisposable
         List<(int, int)> images = [];
         for (int i = 0; i < _chain.Count; i++)
         {
+            if (IsCredentialsOnly(i))
+            {
+                continue;
+            }
+
             (uint subfile, int photometric) = TiffPage.Kind(File, _chain[i]);
             if ((subfile & 4) != 0 || photometric == 4)
             {

@@ -182,7 +182,9 @@ public sealed class ContentCredentialsOptions
 
     /// <summary>
     /// Gets or sets the client for online revocation (OCSP) checks of trusted certificates. It is <see langword="null"/> by
-    /// default: nothing is fetched. A query tells the certificate's authority which credential is being checked.
+    /// default: nothing is fetched. A query tells the certificate's authority which credential is being checked. A query, with
+    /// the reading of its answer, is held to the client's <see cref="HttpClient.Timeout"/>, or to 100 seconds when that is
+    /// <see cref="Timeout.InfiniteTimeSpan"/>; a responder that stalls gives no answer.
     /// </summary>
     public HttpClient? Http { get; set; }
 

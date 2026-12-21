@@ -475,12 +475,31 @@ public abstract partial class Raster
         span.Tag(this, format.Name);
         try
         {
-            FormatPipeline.Save(stream, format, options ?? WriterOptions.Default, WriteWith);
+            WriterOptions used = options ?? WriterOptions.Default;
+            if (used.ContentCredentials is { } signing)
+            {
+                SaveSignedAsync(
+                    this, Context, stream, signing, e =>
+                    {
+                        FormatPipeline.Save(e, format, used, WriteWith);
+                        return Task.CompletedTask;
+                    },
+                    sync: true, CancellationToken.None).GetAwaiter().GetResult();
+                return;
+            }
+
+            FormatPipeline.Save(stream, format, used, WriteWith);
         }
         catch (Exception e) when (span.Fail(e))
         {
             throw;
         }
+    }
+
+    /// <summary>Encodes the raster as <see cref="Save(Stream, FormatInfo, WriterOptions?)"/> does, but does not sign it (the caller signs what it makes of this).</summary>
+    internal void SaveUnsigned(Stream stream, FormatInfo format, WriterOptions? options)
+    {
+        FormatPipeline.Save(stream, format, options ?? WriterOptions.Default, WriteWith);
     }
 
     /// <summary>
@@ -575,7 +594,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
-        WriteFile(path, stream => Save(stream, format, options));
+        WriteFile(path, stream => Save(stream, format, options), options);
         WorldFileSidecar.Write(path, Metadata, asked);
     }
 
@@ -600,7 +619,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
-        WriteFile(path, stream => Save(stream, format, options, progress, cancellationToken));
+        WriteFile(path, stream => Save(stream, format, options, progress, cancellationToken), options);
         WorldFileSidecar.Write(path, Metadata, asked);
     }
 
@@ -697,19 +716,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
-        FileStream stream = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
-        try
-        {
-            await using (stream.ConfigureAwait(false))
-            {
-                await SaveAsync(stream, format, options, progress, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        catch
-        {
-            File.Delete(path);
-            throw;
-        }
+        await WriteFileAsync(path, stream => SaveAsync(stream, format, options, progress, cancellationToken), options).ConfigureAwait(false);
 
         WorldFileSidecar.Write(path, Metadata, asked);
     }
@@ -751,19 +758,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
-        FileStream stream = new(path, FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
-        try
-        {
-            await using (stream.ConfigureAwait(false))
-            {
-                await SaveAsync(stream, format, options, cancellationToken).ConfigureAwait(false);
-            }
-        }
-        catch
-        {
-            File.Delete(path);
-            throw;
-        }
+        await WriteFileAsync(path, stream => SaveAsync(stream, format, options, cancellationToken), options).ConfigureAwait(false);
 
         WorldFileSidecar.Write(path, Metadata, asked);
     }
@@ -781,17 +776,74 @@ public abstract partial class Raster
             : new MemoryStream(data.ToArray(), 0, data.Length, writable: false, publiclyVisible: true);
     }
 
-    internal static void WriteFile(string path, Action<Stream> write)
+    internal static void WriteFile(string path, Action<Stream> write, WriterOptions? options = null)
     {
+        // A file that is signed as it is saved may be signed from the file it replaces (C2paSaveSigning.ParentPath): it is written
+        // beside the target and replaces it only when it is whole, so a failure leaves what was there.
+        bool beside = options?.ContentCredentials is not null;
+        string target = beside ? TemporaryBeside(path) : path;
         try
         {
-            using FileStream stream = new(path, FileMode.Create, FileAccess.Write, FileShare.None);
-            write(stream);
+            using (FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None))
+            {
+                write(stream);
+            }
+
+            if (beside)
+            {
+                ReplaceWithTemporary(target, path);
+            }
         }
         catch
         {
-            File.Delete(path);
+            File.Delete(target);
             throw;
+        }
+    }
+
+    /// <summary>Writes a file as <see cref="WriteFile(string, Action{Stream}, WriterOptions?)"/> does, asynchronously.</summary>
+    internal static async Task WriteFileAsync(string path, Func<Stream, Task> write, WriterOptions? options)
+    {
+        bool beside = options?.ContentCredentials is not null;
+        string target = beside ? TemporaryBeside(path) : path;
+        FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
+        try
+        {
+            await using (stream.ConfigureAwait(false))
+            {
+                await write(stream).ConfigureAwait(false);
+            }
+
+            if (beside)
+            {
+                ReplaceWithTemporary(target, path);
+            }
+        }
+        catch
+        {
+            File.Delete(target);
+            throw;
+        }
+    }
+
+    /// <summary>Returns a name for a file in the folder of <paramref name="path"/>, to be written whole before it takes the place of <paramref name="path"/>.</summary>
+    internal static string TemporaryBeside(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+    }
+
+    /// <summary>Puts the finished <paramref name="temporary"/> file in the place of <paramref name="path"/>, which may not exist yet.</summary>
+    internal static void ReplaceWithTemporary(string temporary, string path)
+    {
+        string full = Path.GetFullPath(path);
+        if (File.Exists(full))
+        {
+            File.Replace(temporary, full, null);
+        }
+        else
+        {
+            File.Move(temporary, full);
         }
     }
 }

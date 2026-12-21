@@ -20,20 +20,31 @@ internal static class CoseWriter
     }
 
     /// <summary>Returns the bytes that are signed (RFC 9052, 4.4): the context, the protected headers, no external data and the payload.</summary>
-    internal static byte[] ToBeSigned(ReadOnlySpan<byte> protectedHeaders, ReadOnlySpan<byte> payload)
+    internal static byte[] ToBeSigned(ReadOnlySpan<byte> protectedHeaders, ReadOnlySpan<byte> payload, string context = "Signature1")
     {
         CborWriter writer = new();
         writer.WriteArrayHeader(4);
-        writer.WriteText("Signature1");
+        writer.WriteText(context);
         writer.WriteBytes(protectedHeaders);
         writer.WriteBytes([]);
         writer.WriteBytes(payload);
         return writer.ToArray();
     }
 
-    /// <summary>The size of a COSE_Sign1_Tagged without padding: the tag and array head, the three byte strings and the empty header map and payload.</summary>
-    internal static int UnpaddedSize(int protectedLength, int signatureLength) =>
-        2 + CborWriter.BytesSize(protectedLength) + 1 + 1 + CborWriter.BytesSize(signatureLength);
+    /// <summary>
+    /// The size of a COSE_Sign1_Tagged without padding: the tag and array head, the three byte strings and the header map and
+    /// payload, the map holding the <paramref name="entriesLength"/> bytes of its entries (see <see cref="Entry"/>).
+    /// </summary>
+    internal static int UnpaddedSize(int protectedLength, int signatureLength, int entriesLength = 0) =>
+        2 + CborWriter.BytesSize(protectedLength) + 1 + entriesLength + 1 + CborWriter.BytesSize(signatureLength);
+
+    /// <summary>Returns one entry of the unprotected header map: its label and value, encoded.</summary>
+    internal static byte[] Entry(string label, object value)
+    {
+        CborMap map = new();
+        map.Add(label, value);
+        return CborWriter.Encode(map)[1..];
+    }
 
     /// <summary>Returns how many extra bytes the unpadded structure can be grown by with the unprotected <c>pad</c> (11.7.2), at least <paramref name="wanted"/>.</summary>
     internal static int Extra(int wanted)
@@ -65,20 +76,22 @@ internal static class CoseWriter
         return -1;
     }
 
-    /// <summary>Writes the structure, grown by <paramref name="extra"/> bytes with the unprotected header <c>pad</c> (see <see cref="Extra"/>).</summary>
-    internal static byte[] Sign1(ReadOnlySpan<byte> protectedHeaders, int extra, ReadOnlySpan<byte> signature)
+    /// <summary>
+    /// Writes the structure with the unprotected header entries <paramref name="entries"/> (<paramref name="entryCount"/> of
+    /// them, each from <see cref="Entry"/>), grown by <paramref name="extra"/> bytes with the unprotected header <c>pad</c> (see
+    /// <see cref="Extra"/>).
+    /// </summary>
+    internal static byte[] Sign1(
+        ReadOnlySpan<byte> protectedHeaders, ReadOnlySpan<byte> entries, int entryCount, int extra, ReadOnlySpan<byte> signature)
     {
         CborWriter writer = new();
         writer.WriteTag(18);
         writer.WriteArrayHeader(4);
         writer.WriteBytes(protectedHeaders);
-        if (extra == 0)
+        writer.WriteMapHeader(entryCount + (extra == 0 ? 0 : 1));
+        writer.WriteRaw(entries);
+        if (extra != 0)
         {
-            writer.WriteMapHeader(0);
-        }
-        else
-        {
-            writer.WriteMapHeader(1);
             writer.WriteText("pad");
             writer.WriteBytes(new byte[PadLength(extra)]);
         }

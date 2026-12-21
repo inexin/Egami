@@ -43,6 +43,18 @@ internal sealed class SigningRequest
     internal required WarningList Warnings { get; init; }
 
     internal required DateTimeOffset Time { get; init; }
+
+    /// <summary>Gets whether the manifest is an update manifest (C2PA 11.3.3): no hard binding, the file's own credentials as its parent.</summary>
+    internal bool Update { get; init; }
+
+    /// <summary>Gets the length the store of an update has to have so that the file's bytes stay where they are, or 0 for any.</summary>
+    internal int TargetLength { get; init; }
+
+    /// <summary>Gets a JPEG of the signed file for the claim thumbnail, or <see langword="null"/> for none.</summary>
+    internal byte[]? ClaimThumbnail { get; init; }
+
+    /// <summary>Gets a JPEG of the parent for the ingredient thumbnail, or <see langword="null"/> for none.</summary>
+    internal byte[]? ParentThumbnail { get; init; }
 }
 
 /// <summary>
@@ -56,10 +68,13 @@ internal sealed class ManifestSigner
     private const string ActionsLabel = "c2pa.actions.v2";
     private const string IngredientLabel = "c2pa.ingredient.v3";
     private const int PlaceholderStore = 64; // any store is longer; only the number of ranges matters
+    private const string ThumbnailClaimLabel = "c2pa.thumbnail.claim";
+    private const string ThumbnailIngredientLabel = "c2pa.thumbnail.ingredient";
     private const string DataHashLabel = "c2pa.hash.data";
     private const string BmffHashLabel = "c2pa.hash.bmff.v3";
     private const int PlaceholderPad = 16;
     private const int DefaultSlack = 1024;
+    private const int TimeStampSlack = 10 * 1024; // a time stamp token with the authority's certificates takes a few kilobytes
 
     private readonly SigningRequest _request;
     private readonly List<(string Label, byte[] Box)> _assertions = [];
@@ -72,6 +87,9 @@ internal sealed class ManifestSigner
     private readonly long? _issuedAt;
     private readonly byte[] _protected;
     private int _relabelled;
+    private int _room;
+    private byte[] _entries = [];
+    private int _entryCount;
 
     internal ManifestSigner(SigningRequest request)
     {
@@ -79,6 +97,7 @@ internal sealed class ManifestSigner
         ManifestLabel = "urn:c2pa:" + Guid.NewGuid().ToString("D");
         _issuedAt = request.Options.ClaimedTime ? request.Time.ToUnixTimeSeconds() : null;
         _protected = CoseWriter.Protected(request.Signer.CoseNumber, request.Signer.Chain, _issuedAt);
+        _room = request.Update ? 0 : Math.Max(request.Options.UpdateRoom, 0);
         BuildAssertions();
         WarnOfCredential();
     }
@@ -89,15 +108,43 @@ internal sealed class ManifestSigner
     /// <summary>Gets the length of the store the last layout made.</summary>
     internal int StoreLength { get; private set; }
 
+    /// <summary>Gets the end of the signing certificate's validity, which a signature without a time stamp stops verifying at.</summary>
+    internal DateTimeOffset SignerExpires => Certificate.TryRead(_request.Signer.Chain[0].ToArray())!.NotAfter;
+
+    /// <summary>
+    /// Sets the OCSP responses to staple in the unprotected header <c>rVals</c> (13.5.2), known before the claim is signed. They
+    /// take room in the signature structure, so this is called before the first layout.
+    /// </summary>
+    internal void SetRevocation(IReadOnlyList<byte[]> responses)
+    {
+        if (responses.Count == 0)
+        {
+            _entries = [];
+            _entryCount = 0;
+            return;
+        }
+
+        CborMap values = new();
+        values.Add("ocspVals", responses.Select(r => (object)r).ToArray());
+        _entries = CoseWriter.Entry("rVals", values);
+        _entryCount = 1;
+    }
+
     /// <summary>Returns the number of bytes to reserve for the signature when the options leave it open.</summary>
     internal int DefaultReserve() =>
-        CoseWriter.UnpaddedSize(_protected.Length, _request.Signer.SignatureSize) + DefaultSlack;
+        CoseWriter.UnpaddedSize(_protected.Length, _request.Signer.SignatureSize, _entries.Length)
+        + (_request.Options.TimeStampUrl is null ? 0 : TimeStampSlack) + DefaultSlack;
 
     /// <summary>Lays out the store with <paramref name="reserve"/> bytes for the signature and returns what is to be signed.</summary>
     internal Attempt Layout(int reserve)
     {
         SigningRequest request = _request;
-        int unpadded = CoseWriter.UnpaddedSize(_protected.Length, request.Signer.SignatureSize);
+        if (request.Update)
+        {
+            return LayoutUpdate(reserve);
+        }
+
+        int unpadded = CoseWriter.UnpaddedSize(_protected.Length, request.Signer.SignatureSize, _entries.Length);
         int extra = CoseWriter.Extra(Math.Max(reserve - unpadded, 0));
         int signatureSize = unpadded + extra;
 
@@ -143,6 +190,47 @@ internal sealed class ManifestSigner
         return new Attempt(this, final, claim, storeLength, signatureSize, extra, unpadded);
     }
 
+    // An update manifest has no hard binding to lay out. Its store has to be as long as the one it replaces, so that nothing the
+    // file's own hard binding covers moves: what is left over is padded with a free box, or with the signature's own padding.
+    private Attempt LayoutUpdate(int reserve)
+    {
+        SigningRequest request = _request;
+        int unpadded = CoseWriter.UnpaddedSize(_protected.Length, request.Signer.SignatureSize, _entries.Length);
+        for (int step = 0; ; step++)
+        {
+            int extra = CoseWriter.Extra(Math.Max(reserve - unpadded, 0) + step);
+            int signatureSize = unpadded + extra;
+            _room = 0;
+            byte[] zeroSignature = JumbfWriter.Super(Jumbf.Signature, "c2pa.signature", JumbfWriter.CborBox(new byte[signatureSize]));
+            byte[] claim = ClaimBox(_assertions);
+            int length = Store(_assertions, claim, zeroSignature).Length;
+            int target = request.TargetLength;
+            if (target <= 0 || length == target)
+            {
+                StoreLength = length;
+                return new Attempt(this, _assertions, claim, length, signatureSize, extra, unpadded);
+            }
+
+            if (length > target)
+            {
+                throw new InvalidOperationException(
+                    $"The update manifest does not fit in the {target} bytes of the credentials it adds to ({length} are needed), so the bytes that the file's hard binding covers would move. Sign with C2paSigningOptions.UpdateRoom to leave room, or sign a new standard manifest instead.");
+            }
+
+            if (target - length >= 8)
+            {
+                _room = target - length;
+                StoreLength = target;
+                return new Attempt(this, _assertions, claim, target, signatureSize, extra, unpadded);
+            }
+
+            if (step > 32)
+            {
+                throw new InvalidOperationException("The update manifest could not be padded to the length of the store it replaces.");
+            }
+        }
+    }
+
     internal sealed class Attempt
     {
         private readonly ManifestSigner _owner;
@@ -174,13 +262,25 @@ internal sealed class ManifestSigner
         internal int StoreLength => _storeLength;
 
         /// <summary>
-        /// Completes the store with the signature and returns it, or returns <see langword="null"/> and the room to reserve when
-        /// the signature does not fit the room that was reserved (it is then signed again).
+        /// Returns what a time stamp of <paramref name="signature"/> is over (C2PA 10.3.2.5.3): the ToBeSigned value with the
+        /// context <c>CounterSignature</c> and the signature field, head included, as its payload.
         /// </summary>
-        internal byte[]? Finish(byte[] signature, out int retryReserve)
+        internal byte[] ToBeTimeStamped(byte[] signature)
+        {
+            CborWriter encoded = new();
+            encoded.WriteBytes(signature);
+            return CoseWriter.ToBeSigned(_owner._protected, encoded.Written, "CounterSignature");
+        }
+
+        /// <summary>
+        /// Completes the store with the signature and returns it, or returns <see langword="null"/> and the room to reserve when
+        /// the signature does not fit the room that was reserved (it is then signed again). <paramref name="stamp"/> is the
+        /// unprotected header entry of the time stamp (see <see cref="TimeStampEntry"/>), when there is one.
+        /// </summary>
+        internal byte[]? Finish(byte[] signature, ReadOnlySpan<byte> stamp, out int retryReserve)
         {
             retryReserve = 0;
-            int unpadded = CoseWriter.UnpaddedSize(_owner._protected.Length, signature.Length);
+            int unpadded = CoseWriter.UnpaddedSize(_owner._protected.Length, signature.Length, _owner._entries.Length + stamp.Length);
             int extra = _signatureSize - unpadded;
             if (extra < 0 || (extra != 0 && CoseWriter.PadLength(extra) < 0))
             {
@@ -194,7 +294,8 @@ internal sealed class ManifestSigner
             }
 
             _owner.CheckSignature(ToBeSigned, signature);
-            byte[] cose = CoseWriter.Sign1(_owner._protected, extra, signature);
+            byte[] entries = [.. _owner._entries, .. stamp];
+            byte[] cose = CoseWriter.Sign1(_owner._protected, entries, _owner._entryCount + (stamp.IsEmpty ? 0 : 1), extra, signature);
             byte[] box = JumbfWriter.Super(Jumbf.Signature, "c2pa.signature", JumbfWriter.CborBox(cose));
             byte[] store = _owner.Store(_assertions, _claimBox, box);
             if (store.Length != _storeLength)
@@ -204,6 +305,16 @@ internal sealed class ManifestSigner
 
             return store;
         }
+    }
+
+    /// <summary>Returns the unprotected header entry <c>sigTst2</c> for a time stamp token (C2PA 10.3.2.5.4).</summary>
+    internal static byte[] TimeStampEntry(byte[] token)
+    {
+        CborMap holder = new();
+        holder.Add("val", token);
+        CborMap container = new();
+        container.Add("tstTokens", new object[] { holder });
+        return CoseWriter.Entry("sigTst2", container);
     }
 
     private static int ClaimPayloadStart(byte[] claimBox)
@@ -367,8 +478,10 @@ internal sealed class ManifestSigner
     private byte[] Store(List<(string Label, byte[] Box)> assertions, byte[] claim, byte[] signature)
     {
         byte[] assertionStore = JumbfWriter.Super(Jumbf.AssertionStore, "c2pa.assertions", [.. assertions.Select(a => (ReadOnlyMemory<byte>)a.Box)]);
-        byte[] manifest = JumbfWriter.Super(Jumbf.StandardManifest, ManifestLabel, assertionStore, claim, signature);
-        ReadOnlyMemory<byte>[] parts = [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest];
+        byte[] manifest = JumbfWriter.Super(_request.Update ? Jumbf.UpdateManifest : Jumbf.StandardManifest, ManifestLabel, assertionStore, claim, signature);
+        ReadOnlyMemory<byte>[] parts = _room >= 8
+            ? [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest, JumbfWriter.Box(Jumbf.Free, new byte[_room - 8])]
+            : [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest];
         return JumbfWriter.Super(Jumbf.Store, "c2pa", parts);
     }
 
@@ -423,6 +536,11 @@ internal sealed class ManifestSigner
     {
         SigningRequest request = _request;
         C2paManifestBuilder builder = request.Builder;
+        if (request.Update)
+        {
+            CheckUpdate();
+        }
+
         bool created = builder.DigitalSourceType is not null;
         if (created && request.Parent is not null)
         {
@@ -441,10 +559,16 @@ internal sealed class ManifestSigner
         string NextIngredientLabel() => count++ == 0 ? IngredientLabel : IngredientLabel + "__" + (count - 1);
 
         (string Label, byte[] Box)? parentIngredient = null;
+        (string Label, byte[] Box)? parentThumbnail = null;
         if (!created)
         {
             string label = NextIngredientLabel();
-            byte[] cbor = IngredientCbor(builder.ParentTitle ?? request.ParentName, request.ParentFormat, "parentOf", request.Parent);
+            if (request.ParentThumbnail is { } picture)
+            {
+                parentThumbnail = (ThumbnailIngredientLabel, JumbfWriter.EmbeddedAssertion(ThumbnailIngredientLabel, "image/jpeg", picture));
+            }
+
+            byte[] cbor = IngredientCbor(builder.ParentTitle ?? request.ParentName, request.ParentFormat, "parentOf", request.Parent, parentThumbnail);
             parentIngredient = (label, JumbfWriter.CborAssertion(label, cbor));
             ingredients.Add(parentIngredient.Value);
         }
@@ -454,7 +578,7 @@ internal sealed class ManifestSigner
         {
             string label = NextIngredientLabel();
             string relationship = input.Source.Relationship == C2paRelationship.InputTo ? "inputTo" : "componentOf";
-            byte[] cbor = IngredientCbor(input.Source.Title, input.MediaType, relationship, input.Verification);
+            byte[] cbor = IngredientCbor(input.Source.Title, input.MediaType, relationship, input.Verification, null);
             byte[] box = JumbfWriter.CborAssertion(label, cbor);
             ingredients.Add((label, box));
             labels[input.Source] = label;
@@ -513,6 +637,15 @@ internal sealed class ManifestSigner
         assertion.Add("allActionsIncluded", builder.AllActionsIncluded || builder.Actions.Count == 0);
         _assertions.Add((ActionsLabel, JumbfWriter.CborAssertion(ActionsLabel, CborWriter.Encode(assertion))));
         _assertions.AddRange(ingredients);
+        if (parentThumbnail is { } thumbnail)
+        {
+            _assertions.Add(thumbnail);
+        }
+
+        if (request.ClaimThumbnail is { } claimPicture)
+        {
+            _assertions.Add((ThumbnailClaimLabel, JumbfWriter.EmbeddedAssertion(ThumbnailClaimLabel, "image/jpeg", claimPicture)));
+        }
 
         HashSet<string> used = [.. _assertions.Select(a => a.Label), DataHashLabel, BmffHashLabel];
         foreach ((string label, bool isJson, byte[] data) in builder.CustomAssertions)
@@ -582,7 +715,8 @@ internal sealed class ManifestSigner
 
     // An ingredient assertion (16.5.13): the file, how it relates to the new asset and, when it holds Content Credentials, what
     // checking them found, with its manifests copied into the new store.
-    private byte[] IngredientCbor(string? title, string? format, string relationship, C2paVerification? verification)
+    private byte[] IngredientCbor(
+        string? title, string? format, string relationship, C2paVerification? verification, (string Label, byte[] Box)? thumbnail)
     {
         CborMap map = new();
         if (title is not null)
@@ -596,6 +730,15 @@ internal sealed class ManifestSigner
         }
 
         map.Add("relationship", relationship);
+
+        // 16.5.13 and 16.6.1.1.2: the thumbnail is referenced by the ingredient and is one of its related assertions.
+        if (thumbnail is { } picture)
+        {
+            CborMap reference = HashedUri("self#jumbf=c2pa.assertions/" + picture.Label, JumbfWriter.Content(picture.Box).Span);
+            map.Add("thumbnail", reference);
+            map.Add("relatedAssertions", new object[] { reference });
+        }
+
         if (verification is null)
         {
             return CborWriter.Encode(map);
@@ -669,6 +812,38 @@ internal sealed class ManifestSigner
         map.Add("informational", informational.ToArray());
         map.Add("failure", failure.ToArray());
         return map;
+    }
+
+    // 11.3.3: what an update manifest may hold. The file's own credentials are its one ingredient, so there is nothing else to record.
+    private void CheckUpdate()
+    {
+        SigningRequest request = _request;
+        C2paManifestBuilder builder = request.Builder;
+        if (request.Parent is not { Store.Manifests.Count: > 0 })
+        {
+            throw new InvalidOperationException("The file holds no Content Credentials to add an update manifest to.");
+        }
+
+        if (builder.DigitalSourceType is not null || request.Ingredients.Count > 0)
+        {
+            throw new ArgumentException("An update manifest has the file's own credentials as its one ingredient and records no new creation or ingredient (C2PA 11.3.3).");
+        }
+
+        foreach (C2paActionEntry action in builder.Actions)
+        {
+            if (action.Action is not (C2paActionName.EditedMetadata or C2paActionName.Published or C2paActionName.Redacted))
+            {
+                throw new ArgumentException($"An update manifest may only say \"{C2paActionName.EditedMetadata}\", \"{C2paActionName.Published}\" or \"{C2paActionName.Redacted}\" (and Egami adds \"{C2paActionName.Opened}\"), not \"{action.Action}\", which would change the content (C2PA 11.3.3).");
+            }
+        }
+
+        foreach ((string label, _, _) in builder.CustomAssertions)
+        {
+            if (label.StartsWith("c2pa.hash.", StringComparison.Ordinal) || label.StartsWith("c2pa.thumbnail", StringComparison.Ordinal))
+            {
+                throw new ArgumentException($"An update manifest may not hold the assertion \"{label}\", a content binding or a thumbnail (C2PA 11.3.3).");
+            }
+        }
     }
 
     // ---- manifests copied ----------------------------------------------------------------------------------------------------
@@ -784,14 +959,21 @@ internal sealed class ManifestSigner
             request.Warnings.Add("Signing.CredentialInvalid", "The signing credential does not meet the C2PA certificate profile, so validators may reject the signature: " + string.Join(' ', problems));
         }
 
-        request.Warnings.Add(
-            "Signing.NoTimeStamp",
-            $"The signature has no time stamp from a time stamping authority, so it stops verifying once the signing certificate expires on {leaf.NotAfter:yyyy-MM-dd}.");
+        if (request.Options.TimeStampUrl is null)
+        {
+            WarnOfNoTimeStamp();
+        }
+
         if (request.Parent is { } parent && !parent.IsAssetValid)
         {
             request.Warnings.Add("Signing.ParentInvalid", "The file's own Content Credentials do not verify; what was found is recorded in the new manifest.");
         }
     }
+
+    /// <summary>Warns that the signature has no time stamp and stops verifying when the signing certificate expires (14.8.2).</summary>
+    internal void WarnOfNoTimeStamp() => _request.Warnings.Add(
+        "Signing.NoTimeStamp",
+        $"The signature has no time stamp from a time stamping authority, so it stops verifying once the signing certificate expires on {SignerExpires:yyyy-MM-dd}.");
 
     // A signature that does not verify with the first certificate means the key is not the certificate's.
     private void CheckSignature(byte[] toBeSigned, byte[] signature)

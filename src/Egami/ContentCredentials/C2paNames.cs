@@ -165,3 +165,47 @@ public static class C2paDigitalSourceType
     /// <summary>A capture of what a screen shows.</summary>
     public const string ScreenCapture = Iptc + "screenCapture";
 }
+
+/// <summary>The human oversight levels of an AI disclosure assertion (C2PA 16.8.2.4), for <see cref="C2paManifestBuilder.AddAiDisclosure"/>.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
+/// </example>
+public static class C2paOversightLevel
+{
+    /// <summary>No person reviewed the model's output.</summary>
+    public const string FullyAutonomous = "fully_autonomous";
+
+    /// <summary>A person gave the model prompts or settings but did not approve the output.</summary>
+    public const string PromptGuided = "prompt_guided";
+
+    /// <summary>A person reviewed and approved the output before its release.</summary>
+    public const string HumanValidated = "human_validated";
+}
+
+/// <summary>The uses of an asset a training and data mining assertion talks about, and what it says of them, for <see cref="C2paManifestBuilder.AddTrainingMining"/>.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
+/// </example>
+public static class C2paTrainingUse
+{
+    /// <summary>The use is allowed.</summary>
+    public const string Allowed = "allowed";
+
+    /// <summary>The use is not allowed.</summary>
+    public const string NotAllowed = "notAllowed";
+
+    /// <summary>The use is allowed under the conditions in the entry's constraint.</summary>
+    public const string Constrained = "constrained";
+
+    /// <summary>Training a generative AI model on the asset.</summary>
+    public const string AiGenerativeTraining = "cawg.ai_generative_training";
+
+    /// <summary>Using the asset as input to an AI model that infers from it.</summary>
+    public const string AiInference = "cawg.ai_inference";
+
+    /// <summary>Training an AI model that is not generative.</summary>
+    public const string AiTraining = "cawg.ai_training";
+
+    /// <summary>Mining the asset for data.</summary>
+    public const string DataMining = "cawg.data_mining";
+}

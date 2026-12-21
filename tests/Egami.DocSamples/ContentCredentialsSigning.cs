@@ -2,7 +2,9 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 
 using Egami.ContentCredentials;
+using Egami.Formats.Jpeg;
 using Egami.Metadata;
+using Egami.Pixels;
 
 namespace Egami.DocSamples;
 
@@ -263,6 +265,156 @@ public class ContentCredentialsSigning
             Assert.True(Raster.VerifyContentCredentials(path)!.IsContentValid, path);
         }
 
+        key.Dispose();
+    }
+
+    // A time stamp authority that is down: the sample's own stand-in, so that no sample asks a server on the internet.
+    private sealed class Unavailable : HttpMessageHandler
+    {
+        protected override HttpResponseMessage Send(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            new(System.Net.HttpStatusCode.ServiceUnavailable);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+            Task.FromResult(Send(request, cancellationToken));
+    }
+
+    [Fact]
+    public void SignWithATimeStamp()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+        using HttpClient http = new(new Unavailable());
+
+        #region time-stamp
+        // Nothing is fetched unless you pass a client and an address: here, the signature is sent to a time stamp authority
+        // (RFC 3161), and the certificate chain of the signer is sent to the OCSP responders its certificates name.
+        C2paSigningOptions options = new()
+        {
+            Http = http,
+            TimeStampUrl = new Uri("http://timestamp.example/tsa"),
+            StapleOcsp = true,
+        };
+        C2paSigningResult result = Raster.SignContentCredentials("duck.jpg", signer, options: options);
+
+        // An authority that does not answer is a warning, and the file is signed without a time stamp. Set RequireTimeStamp
+        // to refuse to sign instead.
+        foreach (EgamiDiagnostic warning in result.Warnings)
+        {
+            Console.WriteLine($"{warning.Id}: {warning.Message}");
+        }
+        #endregion
+
+        Assert.Contains(result.Warnings, w => w.Id == "Signing.TimeStampFailed");
+        Assert.Contains(result.Warnings, w => w.Id == "Signing.NoTimeStamp");
+        Assert.True(Raster.VerifyContentCredentials("duck.jpg")!.IsContentValid);
+        key.Dispose();
+    }
+
+    [Fact]
+    public void SignWithThumbnails()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+
+        #region thumbnails
+        // A JPEG of the file (1024 pixels on its long side at most) and one of the file it was made from go in the manifest.
+        Raster.SignContentCredentials("signed.jpg", signer, options: new C2paSigningOptions { Thumbnails = true });
+        C2paManifest active = Raster.ReadContentCredentials("signed.jpg")!.ActiveManifest!;
+        Console.WriteLine(active.FindAssertion("c2pa.thumbnail.claim")?.Data.Length);
+        #endregion
+
+        Assert.NotNull(active.FindAssertion("c2pa.thumbnail.claim"));
+        Assert.NotNull(active.FindAssertion("c2pa.thumbnail.ingredient"));
+        key.Dispose();
+    }
+
+    [Fact]
+    public void UpdateTheCredentialsOfAFile()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+
+        #region update
+        // Leave room in the store when you sign, for the updates that may come.
+        Raster.SignContentCredentials("duck.jpg", signer, options: new C2paSigningOptions { UpdateRoom = 8000 });
+
+        // Later, say that the file was published. No pixel and no byte outside the store changes, so the manifest that was
+        // signed first still verifies, and the new one, an update manifest, has it as its parent.
+        C2paManifestBuilder published = new();
+        published.Actions.Add(new C2paActionEntry(C2paActionName.Published));
+        Raster.UpdateContentCredentials("duck.jpg", signer, published);
+
+        // Without the room, or with an update that says more than the room holds, InvalidOperationException says so and the
+        // file is left as it was.
+        #endregion
+
+        C2paVerification verified = Raster.VerifyContentCredentials("duck.jpg")!;
+        Assert.True(verified.IsContentValid);
+        Assert.Equal(C2paManifestKind.Update, verified.Store.ActiveManifest!.Kind);
+        key.Dispose();
+    }
+
+    [Fact]
+    public void SignWhileSaving()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+
+        #region sign-on-save
+        // The raster is encoded as usual, and the file that reaches the disk is signed. The file it was loaded from is the
+        // parent: its credentials, if it has any, are checked and kept.
+        using Raster<Rgb8> raster = Raster.Load<Rgb8>("duck.jpg");
+        raster.Apply(o => o.Resize(200, 0));
+        C2paManifestBuilder manifest = new();
+        manifest.Actions.Add(new C2paActionEntry(C2paActionName.Resized));
+        raster.Save("small.jpg", new JpegWriterOptions
+        {
+            ContentCredentials = new C2paSaveSigning(signer, "duck.jpg") { Manifest = manifest },
+        });
+        #endregion
+
+        C2paVerification verified = Raster.VerifyContentCredentials("small.jpg")!;
+        Assert.True(verified.IsContentValid);
+        Assert.Equal(["c2pa.opened", "c2pa.resized"], verified.Store.ActiveManifest!.Assertions.OfType<C2paActionsAssertion>().Single().Actions.Select(a => a.Action));
+        key.Dispose();
+    }
+
+    [Fact]
+    public void RecordWhatAModelDidAndWhatMayBeDoneWithTheFile()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+
+        #region assertion-builders
+        C2paManifestBuilder manifest = new();
+
+        // c2pa.ai-disclosure: the model, how a person took part, and the field of science.
+        manifest.AddAiDisclosure(
+            "c2pa.types.model.pytorch", modelName: "Painter", humanOversightLevel: C2paOversightLevel.HumanValidated,
+            scientificDomains: ["cs.CV"]);
+
+        // What the owner allows done with the file (cawg.training-mining).
+        manifest.AddTrainingMining(
+        [
+            new C2paTrainingMiningEntry(C2paTrainingUse.AiGenerativeTraining, C2paTrainingUse.NotAllowed, null),
+            new C2paTrainingMiningEntry(C2paTrainingUse.DataMining, C2paTrainingUse.Allowed, null),
+        ]);
+
+        // c2pa.metadata: XMP values you vouch for, as JSON-LD. The @context is written from the prefixes.
+        manifest.AddMetadata(new Dictionary<string, object?> { ["tiff:Make"] = "Acme", ["exif:FNumber"] = 4.0 });
+
+        Raster.SignContentCredentials("duck.jpg", signer, manifest);
+        #endregion
+
+        C2paManifest active = Raster.ReadContentCredentials("duck.jpg")!.ActiveManifest!;
+        Assert.NotNull(active.FindAssertion("c2pa.ai-disclosure"));
+        Assert.NotNull(active.FindAssertion("cawg.training-mining"));
+        Assert.NotNull(active.FindAssertion("c2pa.metadata"));
         key.Dispose();
     }
 }

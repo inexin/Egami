@@ -159,6 +159,25 @@ public abstract partial class YuvRaster
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(format);
         ThrowIfDisposed();
+        if (options?.ContentCredentials is { } signing)
+        {
+            // The planes are encoded as they would be unsigned, then the file is signed: no picture is made of them but the one
+            // the claim thumbnail needs, decoded from the file.
+            Raster.SaveSignedAsync(
+                null, Context, stream, signing, encoded =>
+                {
+                    SaveEncoded(encoded, format, options);
+                    return Task.CompletedTask;
+                },
+                sync: true, CancellationToken.None).GetAwaiter().GetResult();
+            return;
+        }
+
+        SaveEncoded(stream, format, options);
+    }
+
+    private void SaveEncoded(Stream stream, FormatInfo format, WriterOptions? options)
+    {
         if (format.Writer is Formats.Jpeg.JpegWriter)
         {
             Formats.Jpeg.JpegWriterOptions jpeg = options as Formats.Jpeg.JpegWriterOptions ?? new Formats.Jpeg.JpegWriterOptions { StripMetadata = options?.StripMetadata ?? false };
@@ -193,7 +212,7 @@ public abstract partial class YuvRaster
         }
 
         using Raster raster = ToRaster();
-        raster.Save(stream, format, options);
+        raster.SaveUnsigned(stream, format, options);
     }
 
     /// <summary>Encodes the picture in the registered format with this name or file extension. See <see cref="Save(Stream, FormatInfo, WriterOptions?)"/>.</summary>
@@ -227,7 +246,7 @@ public abstract partial class YuvRaster
     {
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         options = FormatPipeline.OptionsForPath(format, path, options);
-        Raster.WriteFile(path, stream => Save(stream, format, options));
+        Raster.WriteFile(path, stream => Save(stream, format, options), options);
     }
 
     private static IYuvFormatReader Reader(FormatInfo format)

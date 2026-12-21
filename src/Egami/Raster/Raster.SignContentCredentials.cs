@@ -194,7 +194,160 @@ public abstract partial class Raster
             .ConfigureAwait(false)).Result;
     }
 
+    /// <summary>
+    /// Adds an update manifest (C2PA 11.3.3) to the Content Credentials of a file, in place: a signed record of something that
+    /// changed no pixel and no byte the file's hard binding covers, such as that the file was published
+    /// (<see cref="C2paActionName.Published"/>) or that its metadata was edited (<see cref="C2paActionName.EditedMetadata"/>).
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The update manifest has no hard binding and no thumbnail, and the file's own credentials as its one parent ingredient. The store
+    /// stays where it is in the file, and every byte outside it is unchanged, which is what keeps the earlier manifests valid: for
+    /// that, the store has to keep its length. Sign the file with
+    /// <see cref="C2paSigningOptions.UpdateRoom"/> to leave room for it. When the covered bytes would change, nothing is written
+    /// and <see cref="InvalidOperationException"/> says why; sign a new standard manifest with
+    /// <see cref="SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/> then.
+    /// </para>
+    /// <para>The file is replaced only once the new one is complete and has been checked.</para>
+    /// </remarks>
+    /// <param name="path">The file, which holds Content Credentials.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record: actions of <see cref="C2paActionName.EditedMetadata"/>, <see cref="C2paActionName.Published"/> or <see cref="C2paActionName.Redacted"/>, and custom assertions that are not bindings or thumbnails.</param>
+    /// <param name="options">How to sign, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context whose limits and diagnostics apply, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The manifest holds what an update manifest may not (an action that changes content, an ingredient, a thumbnail), or the options ask for a sidecar.</exception>
+    /// <exception cref="InvalidOperationException">The file holds no Content Credentials, or the update would change bytes that the hard binding covers.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is in a format that cannot hold the store.</exception>
+    /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="update"/>
+    /// </example>
+    public static C2paSigningResult UpdateContentCredentials(
+        string path, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null,
+        EgamiContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return UpdateInPlaceAsync(path, signer, manifest, options, context, sync: true, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Adds an update manifest to the Content Credentials of a file in place, awaiting the signer and any queries. See
+    /// <see cref="UpdateContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <param name="path">The file, which holds Content Credentials.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record.</param>
+    /// <param name="options">How to sign, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the update before the file is replaced.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The manifest holds what an update manifest may not, or the options ask for a sidecar.</exception>
+    /// <exception cref="InvalidOperationException">The file holds no Content Credentials, or the update would change bytes that the hard binding covers.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="update"/>
+    /// </example>
+    public static Task<C2paSigningResult> UpdateContentCredentialsAsync(
+        string path, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null,
+        EgamiContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return UpdateInPlaceAsync(path, signer, manifest, options, context, sync: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Adds an update manifest to the Content Credentials of a file in a stream and writes the result to another stream. See
+    /// <see cref="UpdateContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <param name="source">The file, from its current position. A stream that cannot seek is buffered. It is left open.</param>
+    /// <param name="destination">Where the updated file is written. It is left open, and holds nothing of the file when the update is refused.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record.</param>
+    /// <param name="options">How to sign, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The manifest holds what an update manifest may not, or the options ask for a sidecar.</exception>
+    /// <exception cref="InvalidOperationException">The file holds no Content Credentials, or the update would change bytes that the hard binding covers.</exception>
+    /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="update"/>
+    /// </example>
+    public static C2paSigningResult UpdateContentCredentials(
+        Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
+        C2paSigningOptions? options = null, EgamiContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        return SignFileAsync(source, null, null, destination, signer, manifest, options, context, sync: true, null, null, CancellationToken.None, update: true)
+            .GetAwaiter().GetResult().Result;
+    }
+
+    /// <summary>
+    /// Adds an update manifest to the Content Credentials of a file in a stream, awaiting the signer. See
+    /// <see cref="UpdateContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <param name="source">The file.</param>
+    /// <param name="destination">Where the updated file is written.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record.</param>
+    /// <param name="options">How to sign, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the update.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The manifest holds what an update manifest may not, or the options ask for a sidecar.</exception>
+    /// <exception cref="InvalidOperationException">The file holds no Content Credentials, or the update would change bytes that the hard binding covers.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="update"/>
+    /// </example>
+    public static async Task<C2paSigningResult> UpdateContentCredentialsAsync(
+        Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
+        C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        return (await SignFileAsync(source, null, null, destination, signer, manifest, options, context, sync: false, null, null, cancellationToken, update: true)
+            .ConfigureAwait(false)).Result;
+    }
+
     // ---- the work --------------------------------------------------------------------------------------------------------------
+
+    private static async Task<C2paSigningResult> UpdateInPlaceAsync(
+        string path, C2paSigner signer, C2paManifestBuilder? manifest, C2paSigningOptions? options, EgamiContext? context, bool sync,
+        CancellationToken cancellationToken)
+    {
+        string full = Path.GetFullPath(path);
+        string temporary = Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        C2paSigningResult result;
+        try
+        {
+            using FileStream source = OpenRead(path);
+            using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
+            {
+                (result, _) = await SignFileAsync(
+                    source, null, Path.GetFileName(path), destination, signer, manifest, options, context, sync, null, null, cancellationToken, update: true)
+                    .ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
+
+        File.Replace(temporary, full, null);
+        return result;
+    }
 
     internal static async Task<C2paSigningResult> SignInPlaceAsync(
         string path, C2paSigner signer, C2paManifestBuilder? manifest, C2paSigningOptions? options, EgamiContext? context, bool sync,
@@ -210,7 +363,7 @@ public abstract partial class Raster
         EgamiContext? context, bool sync, SigningFormat? format, CancellationToken cancellationToken)
     {
         string full = Path.GetFullPath(destinationPath);
-        string temporary = Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        string temporary = TemporaryBeside(full);
         C2paSigningResult result;
         try
         {
@@ -218,7 +371,7 @@ public abstract partial class Raster
             using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
             {
                 (result, _) = await SignFileAsync(
-                    source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, format, cancellationToken)
+                    source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, null, format, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -231,15 +384,7 @@ public abstract partial class Raster
         }
 
         // The source is closed: the destination may be the source itself.
-        if (File.Exists(full))
-        {
-            File.Replace(temporary, full, null);
-        }
-        else
-        {
-            File.Move(temporary, full);
-        }
-
+        ReplaceWithTemporary(temporary, full);
         return options?.Sidecar == true ? result.WithSidecar(full) : result;
     }
 
@@ -264,24 +409,41 @@ public abstract partial class Raster
     private static async Task<(C2paSigningResult Result, long Written)> SignStreamsAsync(
         Stream stream, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest, C2paSigningOptions? options,
         EgamiContext? context, bool sync, CancellationToken cancellationToken)
-        => await SignFileAsync(stream, null, name, destination, signer, manifest, options, context, sync, null, cancellationToken)
+        => await SignFileAsync(stream, null, name, destination, signer, manifest, options, context, sync, null, null, cancellationToken)
             .ConfigureAwait(false);
 
     /// <summary>
     /// Signs the file in <paramref name="stream"/>. <paramref name="parent"/>, when given, is the file the credentials come from
     /// (the file before an edit that <paramref name="stream"/> holds the result of); <paramref name="format"/> replaces the core's
-    /// own formats.
+    /// own formats. <paramref name="pixels"/>, when given, is the raster <paramref name="stream"/> was encoded from: the claim
+    /// thumbnail is made of it rather than of a decode of the file.
     /// </summary>
     internal static async Task<(C2paSigningResult Result, long Written)> SignFileAsync(
         Stream stream, Stream? parent, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest,
-        C2paSigningOptions? options, EgamiContext? context, bool sync, SigningFormat? format, CancellationToken cancellationToken)
+        C2paSigningOptions? options, EgamiContext? context, bool sync, Raster? pixels, SigningFormat? format, CancellationToken cancellationToken,
+        bool update = false)
     {
         ArgumentNullException.ThrowIfNull(signer);
         EgamiContext used = context ?? EgamiContext.Default;
         manifest ??= new C2paManifestBuilder();
         options ??= new C2paSigningOptions();
+        if (update && options.Sidecar)
+        {
+            throw new ArgumentException("A sidecar holds no bytes that credentials bind to: sign it again rather than update it.", nameof(options));
+        }
+
         ContentCredentialsOptions validation = options.Validation ?? new ContentCredentialsOptions();
         DateTimeOffset time = options.Time ?? DateTimeOffset.UtcNow;
+        if ((options.TimeStampUrl is not null || options.StapleOcsp) && options.Http is null)
+        {
+            throw new ArgumentException("A time stamp authority or an OCSP responder is asked through the client in C2paSigningOptions.Http: nothing is fetched without one.", nameof(options));
+        }
+
+        if (options.TimeStampUrl is { IsAbsoluteUri: false } || options.TimeStampUrl is { Scheme: not ("http" or "https") })
+        {
+            throw new ArgumentException("The time stamp authority's address must be an http or https URL.", nameof(options));
+        }
+
         cancellationToken.ThrowIfCancellationRequested();
 
         // The layout reads the file in several places: a stream that cannot seek is held in memory.
@@ -316,6 +478,11 @@ public abstract partial class Raster
             throw new CorruptDataException("C2PA", 0, "The file's Content Credentials do not verify, and the options refuse to sign a file like that.");
         }
 
+        if (update && parentCheck is not { Store.Manifests.Count: > 0 })
+        {
+            throw new InvalidOperationException("The file holds no Content Credentials to add an update manifest to.");
+        }
+
         parentStream.Position = parentStart;
         string? parentFormat = format?.MediaType ?? MediaTypeOf(parentStream, used);
         List<IngredientInput> ingredients = [];
@@ -332,6 +499,23 @@ public abstract partial class Raster
 
         source.Position = start;
         WarningList warnings = new();
+        byte[]? claimThumbnail = null;
+        byte[]? parentThumbnail = null;
+        if (options.Thumbnails && !update)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            claimThumbnail = pixels is not null
+                ? SigningThumbnails.FromRaster(pixels)
+                : SigningThumbnails.FromStream(source, used, warnings, "the signed file");
+            if (manifest.DigitalSourceType is null)
+            {
+                parentThumbnail = ReferenceEquals(parentStream, source) && pixels is null
+                    ? claimThumbnail
+                    : SigningThumbnails.FromStream(parentStream, used, warnings, "the parent");
+            }
+        }
+
+        source.Position = start;
         SigningRequest request = new()
         {
             Source = source,
@@ -347,8 +531,18 @@ public abstract partial class Raster
             Options = options,
             Warnings = warnings,
             Time = time,
+            ClaimThumbnail = claimThumbnail,
+            ParentThumbnail = parentThumbnail,
+            Update = update,
+            TargetLength = update ? parentCheck!.Store.Data.Length : 0,
         };
         ManifestSigner engine = new(request);
+        if (options.StapleOcsp)
+        {
+            engine.SetRevocation(await SigningNetwork.StapleAsync(signer.Chain, options.Http!, warnings, sync, cancellationToken).ConfigureAwait(false));
+        }
+
+        bool stampFailed = false;
         int reserve = options.ReservedSignatureBytes > 0 ? options.ReservedSignatureBytes : engine.DefaultReserve();
         byte[]? store = null;
         for (int attempts = 0; store is null; attempts++)
@@ -368,12 +562,38 @@ public abstract partial class Raster
                 throw new InvalidOperationException("The signer returned no signature.");
             }
 
-            store = attempt.Finish(signature, out reserve);
+            byte[] stamp = [];
+            if (options.TimeStampUrl is { } authority && !stampFailed)
+            {
+                (byte[]? token, string? problem) = await SigningNetwork.TimeStampAsync(
+                    options.Http!, authority, SigningNetwork.ImprintHash(signer.Algorithm), attempt.ToBeTimeStamped(signature), validation, sync,
+                    cancellationToken).ConfigureAwait(false);
+                if (token is not null)
+                {
+                    stamp = ManifestSigner.TimeStampEntry(token);
+                }
+                else if (options.RequireTimeStamp)
+                {
+                    throw new InvalidOperationException("The time stamp that was required could not be had. " + problem);
+                }
+                else
+                {
+                    stampFailed = true;
+                    warnings.Add("Signing.TimeStampFailed", "No time stamp was added to the signature. " + problem);
+                    engine.WarnOfNoTimeStamp();
+                }
+            }
+
+            store = attempt.Finish(signature, stamp, out reserve);
         }
 
         if (layout is null)
         {
             destination.Write(store);
+        }
+        else if (update)
+        {
+            await WriteUpdateAsync(layout, source, start, destination, store, parentCheck!, validation, used, sync, cancellationToken).ConfigureAwait(false);
         }
         else
         {
@@ -390,6 +610,69 @@ public abstract partial class Raster
         C2paSigningResult result = new(
             engine.ManifestLabel, parentCheck?.State, parentCheck?.Status ?? [], [.. warnings], store.Length, null);
         return (result, store.Length);
+    }
+
+    /// <summary>Encodes with <paramref name="encode"/> into memory, then signs the file as <paramref name="signing"/> says and writes it to <paramref name="destination"/>.</summary>
+    /// <remarks><paramref name="pixels"/>, when given, is what the claim thumbnail is made of (the first image of several).</remarks>
+    internal static async Task SaveSignedAsync(
+        Raster? pixels, EgamiContext context, Stream destination, C2paSaveSigning signing, Func<Stream, Task> encode, bool sync,
+        CancellationToken cancellationToken)
+    {
+        C2paSigningOptions options = signing.Options ?? new C2paSigningOptions();
+        if (options.Sidecar)
+        {
+            throw new ArgumentException("The store of a file that is signed as it is saved goes in the file: a sidecar is not written.", nameof(signing));
+        }
+
+        if (signing.ParentPath is null && signing.ParentStream is null && signing.Manifest?.DigitalSourceType is null)
+        {
+            throw new ArgumentException("A file that is signed as it is saved either names the file it was made from, or declares a new creation with the manifest's DigitalSourceType.", nameof(signing));
+        }
+
+        using MemoryStream encoded = new();
+        await encode(encoded).ConfigureAwait(false);
+        encoded.Position = 0;
+        FileStream? parentFile = signing.ParentPath is { } path ? OpenRead(path) : null;
+        using MemoryStream? held = signing.ParentStream is { } given ? BufferedIfNeeded(given, context) : null;
+        try
+        {
+            Stream? parent = parentFile ?? held ?? signing.ParentStream;
+            long parentPosition = parent?.Position ?? 0;
+            string? name = signing.ParentPath is { } named ? Path.GetFileName(named) : null;
+            await SignFileAsync(
+                encoded, parent, name, destination, signing.Signer, signing.Manifest, options, context, sync, pixels, null, cancellationToken)
+                .ConfigureAwait(false);
+            if (parent is not null && parent.CanSeek)
+            {
+                parent.Position = parentPosition;
+            }
+        }
+        finally
+        {
+            parentFile?.Dispose();
+        }
+    }
+
+    // 11.3.3: an update leaves every byte that the hard binding covers as it was. The file is made, and checked, before it is written.
+    private static async Task WriteUpdateAsync(
+        StoreEmbedding layout, Stream source, long start, Stream destination, byte[] store, C2paVerification before,
+        ContentCredentialsOptions validation, EgamiContext context, bool sync, CancellationToken cancellationToken)
+    {
+        using MemoryStream made = new();
+        layout.Write(source, start, made, store);
+        made.Position = 0;
+        (C2paVerification? after, _) = await CheckAsync(made, validation, context, sync, cancellationToken).ConfigureAwait(false);
+        static bool IsBinding(C2paStatus s) => s.Kind == C2paStatusKind.Failure && s.Code.Contains("Hash.", StringComparison.Ordinal);
+        C2paStatus? broken = after?.Status.FirstOrDefault(s => IsBinding(s) && !before.Status.Any(b => b.Code == s.Code && b.Uri == s.Uri));
+        if (after is null || broken is not null)
+        {
+            throw new InvalidOperationException(
+                "The update would change bytes that the file's hard binding covers" + (broken is null ? "." : $" ({broken.Code}: {broken.Explanation})")
+                + " Sign with C2paSigningOptions.UpdateRoom to leave room for updates, or sign a new standard manifest instead.");
+        }
+
+        made.Position = 0;
+        made.CopyTo(destination);
     }
 
     // The file's own Content Credentials as the check finds them, and where it found them.
