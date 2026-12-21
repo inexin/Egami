@@ -149,6 +149,9 @@ internal static class MakerDecoders
             case RawCodec.SamsungV2:
                 SamsungDecoder.V2(data, pixels, sensor.Bits);
                 break;
+            case RawCodec.EpsonBlocks:
+                EpsonBlocks(tiff.Data, (int)offset, (int)count, pixels, parallel, damaged);
+                break;
             case RawCodec.CanonCrw:
                 CanonCrwDecoder.Decode(data, pixels, (CrwLayout)sensor.CodecData!, damaged);
                 break;
@@ -242,6 +245,44 @@ internal static class MakerDecoders
             out16[i] = (ushort)(data[p] | ((data[p + 1] & 0xF) << 8));
             out16[i + 1] = (ushort)((data[p + 1] >> 4) | (data[p + 2] << 4));
         }
+    }
+
+    /// <summary>
+    /// Epson's ERF (measured on the R-D1, R-D1s and R-D1x): each row is 16-byte blocks, 15 bytes holding ten 12-bit samples most
+    /// significant bit first, then a zero pad byte. A row's end is padded to a whole block.
+    /// </summary>
+    private static void EpsonBlocks(byte[] file, int offset, int count, RawPixels pixels, ParallelOptions parallel, Action<int, string> damaged)
+    {
+        int width = pixels.Width, height = pixels.Height;
+        long rowBytes = ((width + 9L) / 10) * 16;
+        if (count < (rowBytes * (height - 1)) + (((width - 1) / 10) * 16L) + 15)
+        {
+            damaged(0, "The ERF raw data ends early; what is missing reads as black.");
+        }
+
+        RawParallel.For(0, height, parallel, y =>
+        {
+            Span<ushort> row = pixels.U16Row(y);
+            long at = y * rowBytes;
+            for (int x = 0; x < width; x += 10)
+            {
+                long block = at + ((x / 10) * 16L);
+                if (block + 15 > count)
+                {
+                    // Data that ends inside a row leaves the rest of it black.
+                    return;
+                }
+
+                ReadOnlySpan<byte> b = file.AsSpan(offset + (int)block, 15);
+                for (int k = 0; k < 10 && x + k < width; k++)
+                {
+                    int i = (k * 3) >> 1;
+                    row[x + k] = (k & 1) == 0
+                        ? (ushort)((b[i] << 4) | (b[i + 1] >> 4))
+                        : (ushort)(((b[i] & 15) << 8) | b[i + 1]);
+                }
+            }
+        });
     }
 
     /// <summary>
