@@ -90,9 +90,10 @@
 <p>Camera RAW files hold the sensor data a camera recorded, before any processing. Egami reads DNG (.dng), the open RAW format
 Adobe publishes, which phones, Leica, Pentax, Ricoh, Hasselblad and Adobe DNG Converter write, and the makers' own formats:
 Canon CR2 and CR3, Nikon NEF and NRW, Pentax PEF, Sony ARW and SR2, Olympus ORF, Panasonic RW2 and RAW, Leica RWL,
-Fujifilm RAF, Samsung SRW, GoPro GPR, Epson ERF, Mamiya MEF and Hasselblad 3FR and FFF. It develops them into an image on load
-(<a href="#canon-cr3">Canon CR3</a>, <a href="#samsung-srw">Samsung SRW</a>, <a href="#gopro-gpr">GoPro GPR</a> and
-<a href="#epson-erf-mamiya-mef-and-hasselblad-3fr-and-fff">Epson, Mamiya and Hasselblad</a> have what is particular to those).
+Fujifilm RAF, Samsung SRW, GoPro GPR, Epson ERF, Mamiya MEF, Hasselblad 3FR and FFF, Canon CRW and Minolta MRW. It develops them into an image on load
+(<a href="#canon-cr3">Canon CR3</a>, <a href="#samsung-srw">Samsung SRW</a>, <a href="#gopro-gpr">GoPro GPR</a>,
+<a href="#epson-erf-mamiya-mef-and-hasselblad-3fr-and-fff">Epson, Mamiya and Hasselblad</a> and
+<a href="#canon-crw-and-minolta-mrw">Canon CRW and Minolta MRW</a> have what is particular to those).
 <a href="../guides/camera-raw.html">Developing camera RAW</a> is about choosing the develop. It reads through the Egami.Formats.Extended
 package: register it with <code>WithRaw()</code> or <code>WithExtendedFormats()</code>
 (<a href="extended.html">Extended formats</a>). RAW is detected ahead of TIFF, since a DNG file (like most maker formats) is a TIFF file;
@@ -119,7 +120,7 @@ without it, a DNG opens as TIFF and only its preview pages load.</p>
 </tr>
 <tr>
 <td><code>FormatInfo</code></td>
-<td><code>RawFormat.Info</code>: name <code>RAW</code>, extensions <code>.dng</code>, <code>.cr2</code>, <code>.nef</code>, <code>.nrw</code>, <code>.pef</code>, <code>.arw</code>, <code>.sr2</code>, <code>.orf</code>, <code>.rw2</code>, <code>.rwl</code>, <code>.raf</code>, <code>.cr3</code>, <code>.srw</code>, <code>.gpr</code>, <code>.erf</code>, <code>.mef</code>, <code>.3fr</code> and <code>.fff</code>, with each format's MIME type. Panasonic's older <code>.raw</code> files are found by their header, not their extension</td>
+<td><code>RawFormat.Info</code>: name <code>RAW</code>, extensions <code>.dng</code>, <code>.cr2</code>, <code>.nef</code>, <code>.nrw</code>, <code>.pef</code>, <code>.arw</code>, <code>.sr2</code>, <code>.orf</code>, <code>.rw2</code>, <code>.rwl</code>, <code>.raf</code>, <code>.cr3</code>, <code>.srw</code>, <code>.gpr</code>, <code>.erf</code>, <code>.mef</code>, <code>.3fr</code>, <code>.fff</code>, <code>.crw</code> and <code>.mrw</code>, with each format's MIME type. Panasonic's older <code>.raw</code> files are found by their header, not their extension</td>
 </tr>
 </tbody>
 </table>
@@ -233,6 +234,19 @@ warns (<code>Raw.WhiteBalanceDaylight</code>). On the three ERF samples the esti
 third (a preview lit by tungsten that the camera did not balance); a fixed daylight is 5%, 23% and 56% off.
 The H3D's and H4D's 3FR files give no black level, and Adobe's DNGs of them are corrected by amounts the files do not hold
 (1% to 2% of the range, per colour): those two bodies develop with black 0.</p>
+<h2 id="canon-crw-and-minolta-mrw">Canon CRW and Minolta MRW</h2>
+<p>Canon's CRW (the EOS D30, D60, 10D, 300D and Digital Rebel, the PowerShot G1 and G6) is a CIFF heap: records for the sensor's
+size and borders, the camera's name, the rotation, the white balance and the raw data. The raw data is 10 or 12 bits of
+entropy-coded differences (64-sample blocks of run and size codes, one of three frozen code table pairs, two chains of
+differences by column parity that start again at every row), and a 12-bit file keeps each sample's two low bits in a plane in
+front of the coded high bits. Egami decodes it and gets the same samples craft-raw's decoder does, and Adobe DNG Converter's DNG
+holds the same mosaic. The white balance comes from the ColorBalance record where the body has one (D60, 10D, 300D, Rebel), else
+from the camera table. The PowerShot G5's coding is not one Egami reads (<code>NotSupportedException</code>; the embedded JPEG loads as the
+preview), and the G1's sensor is a complementary one (green, magenta, yellow, cyan): the mosaic reads, but it does not develop.
+Files whose <code>.CRW</code> is a CHDK raw dump, not a CIFF heap, are not read.</p>
+<p>Minolta's MRW (Dynax, Maxxum and Alpha 5D and 7D, DiMAGE 5 and A2) is a block container (<code>PRD</code> for the sizes, storage and Bayer
+layout, <code>WBG</code> for the white balance, <code>TTW</code> for a TIFF with the camera's name, orientation and Exif) in front of 12-bit samples,
+packed two to three bytes or as big-endian words. Egami reads both storages; the mosaic equals Adobe DNG Converter's.</p>
 <h2 id="the-develop">The develop</h2>
 <p>The develop follows the DNG specification's processing order:</p>
 <ol>
