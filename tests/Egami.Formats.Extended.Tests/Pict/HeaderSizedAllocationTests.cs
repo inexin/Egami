@@ -17,7 +17,7 @@ public class HeaderSizedAllocationTests
 
     // PixMap fields after the bounds: version, packType, packSize, hRes, vRes, pixelType, pixelSize 8, cmpCount, cmpSize,
     // planeBytes, pmTable, reserved, then an empty colour table.
-    private static PictBuilder PixMapFields(PictBuilder b) => b
+    internal static PictBuilder PixMapFields(PictBuilder b) => b
         .U16(0).U16(0).U16(0).U16(0).U16(0x48).U16(0).U16(0x48).U16(0)
         .U16(0).U16(8).U16(1).U16(8).U16(0).U16(0).U16(0).U16(0).U16(0).U16(0)
         .U16(0).U16(0).U16(0).U16(0xFFFF);

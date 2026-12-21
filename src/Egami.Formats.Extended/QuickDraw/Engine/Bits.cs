@@ -645,9 +645,11 @@ internal static class Bits
                 }
                 return result;
         }
-        // General shrink: source column i lands on destination column ((fraction / 2) + i * fraction) >> 16.
+        // General shrink: source column i lands on destination column ((fraction / 2) + i * fraction) >> 16. Bounded by the
+        // source width: a width over 32767 wraps negative in the (short) cast above and can make the fraction 0, which
+        // never reaches the next destination column.
         int current = 0, start = 0;
-        for (int i = 0; current < dstWidth; i++)
+        for (int i = 0; current < dstWidth && i < srcWidth; i++)
         {
             int d = (int)(((fraction >> 1) + (long)i * fraction) >> 16);
             if (d == current)

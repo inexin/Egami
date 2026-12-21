@@ -75,6 +75,11 @@ internal static class RegionShapes
 
         private bool fixedEdges;
 
+        // The half-pixel moves the edges may make in all. An ellipse's edges move about as many half pixels as it is wide, so
+        // a real one never gets near this; a rect whose width or height wraps negative in 16 bits (-32768 to 32767 is 65535
+        // wide) gives a zero or reversed step that never reaches its target, which the Macintosh loops on too.
+        private long moves = 1 << 22;
+
         // An ellipse with no scan lines (a hollow shape whose pen fills it).
         public static EllipseEdges None() => new EllipseEdges { Top = short.MaxValue };
 
@@ -115,14 +120,14 @@ internal static class RegionShapes
 
             int y = oddY;
             oddY = (short)(oddY + 2);
-            while ((int)(sum >> 32) < target)
+            while ((int)(sum >> 32) < target && moves-- > 0)
             {
                 right += 0x8000;
                 left -= 0x8000;
                 sum += term;
                 term += termStep;
             }
-            while ((int)(sum >> 32) > target)
+            while ((int)(sum >> 32) > target && moves-- > 0)
             {
                 right -= 0x8000;
                 left += 0x8000;
