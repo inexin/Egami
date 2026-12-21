@@ -62,6 +62,9 @@
     <InternalsVisibleTo Include="Egami.Formats.Extended" />
     <!-- The RAW reader's tests decode the lossless JPEG writer's CFA tiles, which DNG writing codes (DNG writing design). -->
     <InternalsVisibleTo Include="Egami.Formats.Extended.Tests" />
+    <!-- Egami.Svg signs and checks the Content Credentials of an SVG file with the signing engine and the validator: the file is
+         text, which the core's own formats do not read, and it carries the store as Base64 (C2PA A.3.3). Same release train. -->
+    <InternalsVisibleTo Include="Egami.Svg" />
   </ItemGroup>
 
 </Project>

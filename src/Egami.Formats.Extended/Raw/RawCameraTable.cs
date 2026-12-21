@@ -5,7 +5,9 @@ namespace Egami.Formats.Extended.Raw;
 /// <summary>
 /// The camera colour table: per camera, the colour matrices Adobe DNG Converter writes for it, measured as a black box by
 /// tools/make-raw-camera-table.py and embedded as RawCameras.txt (decision Q6). Maker formats, which carry no colour matrices of
-/// their own, take theirs from here by the file's Make and Model; a DNG without a ColorMatrix1 does too.
+/// their own, take theirs from here by the file's Make and Model; a DNG without a ColorMatrix1 does too. A camera whose files come in
+/// several raw sizes (full size, crop modes, reduced sizes) has a line for each size, and a line records the bit depth of the file it
+/// was measured on where the levels follow it.
 /// </summary>
 internal static class RawCameraTable
 {
@@ -23,7 +25,7 @@ internal static class RawCameraTable
     /// <summary>Parses the table's lines; comment lines start with <c>#</c>, and a line that does not parse is skipped.</summary>
     internal static Dictionary<string, RawCameraEntry> Parse(string text)
     {
-        Dictionary<string, RawCameraEntry> cameras = new(StringComparer.Ordinal);
+        Dictionary<string, List<RawCameraEntry>> rows = new(StringComparer.Ordinal);
         foreach (string line in text.Split('\n'))
         {
             if (line.Length == 0 || line[0] == '#')
@@ -64,10 +66,24 @@ internal static class RawCameraTable
                     ExposureBias = f.Length >= 17 && Numbers(f[16]) is { Length: 1 } bias ? bias[0] : null,
                     ReducedWhite = f.Length >= 18 && Numbers(f[17]) is { Length: 1 } reduced ? reduced[0] : null,
                     ReducedExposure = f.Length >= 19 && Numbers(f[18]) is { Length: 1 } exposure ? exposure[0] : null,
+                    Bits = f.Length >= 20 ? Int(f[19]) : 0,
                 };
             }
 
-            cameras.TryAdd(Key(f[0], f[1]), camera);
+            if (!rows.TryGetValue(Key(f[0], f[1]), out List<RawCameraEntry>? list))
+            {
+                rows[Key(f[0], f[1])] = list = [];
+            }
+
+            list.Add(camera);
+        }
+
+        // The entry of a camera is its full-size line (the largest; the first of equals), which knows the others.
+        Dictionary<string, RawCameraEntry> cameras = new(StringComparer.Ordinal);
+        foreach ((string key, List<RawCameraEntry> list) in rows)
+        {
+            RawCameraEntry full = list.Select((entry, index) => (entry, index)).OrderByDescending(p => (long)p.entry.Width * p.entry.Height).ThenBy(p => p.index).First().entry;
+            cameras[key] = full with { Sizes = list };
         }
 
         return cameras;
@@ -181,4 +197,66 @@ internal sealed record RawCameraEntry(RawProfile Profile)
     /// pair gives the same brightness at every ISO; it differs from the camera's full-resolution one.
     /// </summary>
     public double? ReducedExposure { get; init; }
+
+    /// <summary>
+    /// Gets the bit depth of the file this line was measured on, or 0 where the table does not say: the levels of a file of
+    /// another depth follow it by powers of two.
+    /// </summary>
+    public int Bits { get; init; }
+
+    /// <summary>Gets every line of the camera, one per measured raw size (this one among them), or just this one.</summary>
+    public IReadOnlyList<RawCameraEntry> Sizes { get; init; } = [];
+
+    /// <summary>
+    /// Returns the line for a raw of this size: the one measured on the same size, or up to 64 pixels smaller (an
+    /// NEF's padding at the right and bottom is not in Adobe's DNG), the nearest if several; and whether one was found. When none
+    /// was, the full-size line comes back, whose margins a size of its own takes (see <see cref="MarginsFor"/>).
+    /// </summary>
+    /// <param name="width">The raw array's width in the file.</param>
+    /// <param name="height">The raw array's height in the file.</param>
+    public (RawCameraEntry Row, bool Fits) ForSize(int width, int height)
+    {
+        RawCameraEntry? best = null;
+        int distance = int.MaxValue;
+        IEnumerable<RawCameraEntry> rows = Sizes.Count == 0 ? new[] { this } : Sizes;
+        foreach (RawCameraEntry row in rows)
+        {
+            if (row.Width > 0 && row.Width <= width && row.Height <= height && width - row.Width <= 64 && height - row.Height <= 64
+                && (width - row.Width) + (height - row.Height) is int d && d < distance)
+            {
+                best = row;
+                distance = d;
+            }
+        }
+
+        return best is null ? (this, false) : (best, true);
+    }
+
+    /// <summary>
+    /// Returns the active area and default crop this full-size line's margins give a raw of another size (the sizes between a
+    /// camera's modes keep the sensor's border and the crop's margin): an area as wide as the raw less the line's border at the
+    /// right and bottom, and a crop that keeps the line's margin on each side. <see langword="null"/> when the line has no area,
+    /// or its margins are not those of a masked border (over 64 pixels), or the raw is too small for them.
+    /// </summary>
+    /// <param name="width">The raw array's width in the file.</param>
+    /// <param name="height">The raw array's height in the file.</param>
+    public (Rect Active, Rect Crop)? MarginsFor(int width, int height)
+    {
+        if (ActiveArea is not Rect a || DefaultCrop is not Rect c || Width <= 0)
+        {
+            return null;
+        }
+
+        int rightBorder = Width - a.Right, bottomBorder = Height - a.Bottom;
+        int rightMargin = a.Width - c.X - c.Width, bottomMargin = a.Height - c.Y - c.Height;
+        if (a.X < 0 || a.Y < 0 || rightBorder < 0 || bottomBorder < 0 || c.X < 0 || c.Y < 0 || rightMargin < 0 || bottomMargin < 0
+            || Math.Max(Math.Max(a.X + rightBorder, a.Y + bottomBorder), Math.Max(c.X + rightMargin, c.Y + bottomMargin)) > 64)
+        {
+            return null;
+        }
+
+        Rect active = new(a.X, a.Y, width - a.X - rightBorder, height - a.Y - bottomBorder);
+        Rect crop = new(c.X, c.Y, active.Width - c.X - rightMargin, active.Height - c.Y - bottomMargin);
+        return crop.Width > 0 && crop.Height > 0 ? (active, crop) : null;
+    }
 }

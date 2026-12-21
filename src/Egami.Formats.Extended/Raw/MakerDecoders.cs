@@ -125,6 +125,12 @@ internal static class MakerDecoders
             case RawCodec.CanonSraw:
                 CanonSraw(tiff.Data, (int)offset, (int)count, pixels, (CanonSraw)sensor.CodecData!, parallel, damaged);
                 break;
+            case RawCodec.NikonPacked:
+                NikonPacked(tiff.Data, (int)offset, (int)count, pixels, (NikonPacking)sensor.CodecData!, parallel);
+                break;
+            case RawCodec.NikonSmall:
+                NikonSmall(tiff.Data, (int)offset, (int)count, pixels, parallel);
+                break;
             case RawCodec.FujiCompressed:
                 FujiDecoder.Decode(tiff.Data, (int)offset, (int)count, pixels, parallel, damaged);
                 break;
@@ -1289,6 +1295,103 @@ internal static class MakerDecoders
             finally
             {
                 ArrayPool<byte>.Shared.Return(reversed);
+            }
+        });
+    }
+
+    /// <summary>
+    /// Packed uncompressed NEF (compression 34713 without a linearization table): every row starts on its own <c>Stride</c>
+    /// bytes and holds 12- or 14-bit samples packed LSB-first, the first sample in the low bits of the first byte (measured
+    /// against Adobe DNG Converter's DNG of D4S, D810, Z 6 and Z 7 files). A strip that ends early leaves the rest black.
+    /// </summary>
+    private static void NikonPacked(byte[] file, int offset, int count, RawPixels pixels, NikonPacking packing, ParallelOptions parallel)
+    {
+        int stride = packing.Stride, bits = packing.Bits;
+        RawParallel.For(0, pixels.Height, parallel, y =>
+        {
+            long start = (long)y * stride;
+            if (start < count)
+            {
+                UnpackLsb(file.AsSpan(offset + (int)start, (int)Math.Min(stride, count - start)), bits, pixels.U16Row(y));
+            }
+        });
+    }
+
+    /// <summary>
+    /// Unpacks 12- or 14-bit samples stored LSB-first (the first sample in the low bits of the first byte) into
+    /// <paramref name="output"/>; samples the row has no bytes for stay as they are.
+    /// </summary>
+    internal static void UnpackLsb(ReadOnlySpan<byte> row, int bits, Span<ushort> output)
+    {
+        int x = 0, p = 0;
+        if (bits == 12)
+        {
+            for (; x + 1 < output.Length && p + 3 <= row.Length; x += 2, p += 3)
+            {
+                output[x] = (ushort)(row[p] | ((row[p + 1] & 0xF) << 8));
+                output[x + 1] = (ushort)((row[p + 1] >> 4) | (row[p + 2] << 4));
+            }
+        }
+        else if (bits == 14)
+        {
+            for (; x + 3 < output.Length && p + 7 <= row.Length; x += 4, p += 7)
+            {
+                ulong v = row[p] | ((ulong)row[p + 1] << 8) | ((ulong)row[p + 2] << 16) | ((ulong)row[p + 3] << 24)
+                    | ((ulong)row[p + 4] << 32) | ((ulong)row[p + 5] << 40) | ((ulong)row[p + 6] << 48);
+                output[x] = (ushort)(v & 0x3FFF);
+                output[x + 1] = (ushort)((v >> 14) & 0x3FFF);
+                output[x + 2] = (ushort)((v >> 28) & 0x3FFF);
+                output[x + 3] = (ushort)(v >> 42);
+            }
+        }
+
+        // The last samples of a row that does not end on a whole group.
+        uint mask = (1u << bits) - 1;
+        for (long bit = (long)x * bits; x < output.Length; x++, bit += bits)
+        {
+            int at = (int)(bit >> 3);
+            if (at >= row.Length)
+            {
+                break;
+            }
+
+            uint v = row[at] | (at + 1 < row.Length ? (uint)row[at + 1] << 8 : 0) | (at + 2 < row.Length ? (uint)row[at + 2] << 16 : 0);
+            output[x] = (ushort)((v >> (int)(bit & 7)) & mask);
+        }
+    }
+
+    /// <summary>
+    /// Nikon small raw (sNEF): rows of three bytes per pixel, each pair of pixels as four 12-bit samples packed LSB-first: the two
+    /// lumas, then the pair's blue and red differences (4:2:2, both pixels of the pair take the pair's). Adobe DNG Converter's
+    /// LinearRaw DNG of D810 and D4S files is, to within 2 levels over the whole image, 32 × luma plus a fixed linear map of the
+    /// differences centred on 2048, with the white balance left in the data (measured). The values are tone-mapped: the frame
+    /// carries the table that linearizes them (<see cref="NikonSmallCurve"/>).
+    /// </summary>
+    private static void NikonSmall(byte[] file, int offset, int count, RawPixels pixels, ParallelOptions parallel)
+    {
+        int width = pixels.Width, rowBytes = checked(width * 3);
+        RawParallel.For(0, pixels.Height, parallel, y =>
+        {
+            long start = (long)y * rowBytes;
+            if (start >= count)
+            {
+                return;
+            }
+
+            ReadOnlySpan<byte> src = file.AsSpan(offset + (int)start, (int)Math.Min(rowBytes, count - start));
+            Span<ushort> row = pixels.U16Row(y);
+            for (int x = 0, p = 0; x + 1 < width && p + 6 <= src.Length; x += 2, p += 6)
+            {
+                int y0 = src[p] | ((src[p + 1] & 0xF) << 8), y1 = (src[p + 1] >> 4) | (src[p + 2] << 4);
+                int cb = (src[p + 3] | ((src[p + 4] & 0xF) << 8)) - 2048, cr = ((src[p + 4] >> 4) | (src[p + 5] << 4)) - 2048;
+                int dr = ((1625 * cb) + (183412 * cr) + 2048) >> 12, dg = ((-43708 * cb) - (93990 * cr) + 2048) >> 12, db = ((232347 * cb) - (826 * cr) + 2048) >> 12;
+                int at = x * 3;
+                row[at] = (ushort)Math.Clamp((32 * y0) + dr, 0, ushort.MaxValue);
+                row[at + 1] = (ushort)Math.Clamp((32 * y0) + dg, 0, ushort.MaxValue);
+                row[at + 2] = (ushort)Math.Clamp((32 * y0) + db, 0, ushort.MaxValue);
+                row[at + 3] = (ushort)Math.Clamp((32 * y1) + dr, 0, ushort.MaxValue);
+                row[at + 4] = (ushort)Math.Clamp((32 * y1) + dg, 0, ushort.MaxValue);
+                row[at + 5] = (ushort)Math.Clamp((32 * y1) + db, 0, ushort.MaxValue);
             }
         });
     }

@@ -9,6 +9,13 @@ changes that break code come only in a new major version.
   tested) and Hasselblad 3FR and FFF, including the lossless JPEG with selection value 8. ERF and MEF files record no white
   balance, so a develop measures it from the embedded preview, or uses daylight with a `Raw.WhiteBalanceDaylight` warning.
   `RawFormat.Info.Extensions` gains `erf`, `mef`, `3fr` and `fff`, and the camera table 16 Epson and Hasselblad rows.
+- Egami.Formats.Extended: Nikon Z 6 and Z 7 raws of the larger sizes (the full-size 3:2 and the DX crop) are cropped as Adobe
+  DNG Converter crops them, not 16 to 32 pixels too big, and the camera table keeps a line for each raw size of a body, with
+  the bit depth its levels were measured on, so 14-bit NEFs of bodies whose line came from a 12-bit file (D4S, Z 6 and Z 7)
+  develop with the right levels, not far from Adobe's. Re-measured: D810, D850, D500, D6, Z 50II, Z 5II and Z 6III.
+- Egami.Formats.Extended: reads packed uncompressed Nikon NEFs (12 and 14 bit, which threw `NotSupportedException`) and Nikon's
+  small raws (sNEF, of the D810 and D4S, which failed as corrupt). A small raw is LinearRaw, so `RawOutput.Mosaic`
+  gives `Rgb16`.
 - Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
   else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
   `--frame`, `--play` for animations and `--font-cell` for the shape in terminals that stretch Sixel. Soft transparency is
@@ -113,6 +120,19 @@ changes that break code come only in a new major version.
   keys). `C2paManifestBuilder` has the title, generator, actions, ingredients and custom assertions; the file's own credentials
   become the parent ingredient, with what a check of them found. No time stamp or OCSP response is added yet: a
   `Signing.NoTimeStamp` warning says so.
+- Egami: `Raster.SignContentCredentials` writes the store into TIFF, BigTIFF and DNG, GIF, WebP, JPEG XL (a bare codestream is
+  put in a container), HEIF, HEIC and AVIF files too, and into JPEGs with extra pictures (Ultra HDR, MPF), whose picture
+  offsets it keeps correct. A HEIF file's store is a `uuid` box after `ftyp` with a BMFF hash (v3, A.5.5) over the whole file,
+  and the offsets of `iloc`, `stco` and `co64` follow the box. It refuses fragmented files (`moof`, `sidx`), and writes no box
+  hash (`c2pa.hash.boxes`). `MediaType` sniffing of a HEIF file no longer reads the file whole.
+- Egami: `MetadataEditOptions.Sign` (`MetadataEditSigning`) signs the file an edit writes: the metadata is written once and the
+  manifest once, without decoding a pixel. The file's credentials are checked first and kept as the parent of a standard
+  manifest (not an update manifest, which C2PA 2.5 11.3.3 does not allow here) whose actions are `c2pa.opened`, yours and
+  `c2pa.edited.metadata`. It replaces the stale-credentials warning (`Metadata.ContentCredentialsInvalid`).
+  `MetadataEditResult.Signing` says what was signed.
+- Egami.Svg: `SvgDocument.SignContentCredentials` (and `SignContentCredentialsAsync`) signs a finished SVG file: the store is
+  the Base64 text of a `c2pa:manifest` element in the `metadata` element (A.3.3), every other byte of the file stays, and a
+  data hash covers all of it but the text. `SvgDocument.VerifyContentCredentials` checks a signed file against its hard binding.
 - Egami: the fast blur (`BlurMethod.Fast`) is faster at large sigma on 8-bit pixel types, and with it the glow
   effects and Egami.Drawing's mask blurs: from sigma 8 up (24 in linear light) it blurs a scaled-down copy. Results are within
   one 8-bit level of 1.7.0's.

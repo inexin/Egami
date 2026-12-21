@@ -42,7 +42,7 @@ develop if that does, else the full develop. LoadAll gives the developed image, 
 A maker file goes through the same develop as a DNG. What a DNG carries in its tags comes from elsewhere:
 
 - The sensor data is decoded by each maker's codec: Canon's sliced lossless JPEG and sRAW and mRAW, Nikon's Huffman coding and
-  curve, Pentax's Huffman coding, Sony's ARW2, ARW1, lossless JPEG tiles and ARW6 (the Compressed and Compressed
+  curve, packed uncompressed NEFs (12 and 14 bit, stored LSB-first, and the Z series' rows padded to 16 bytes) and small raws (sNEF), Pentax's Huffman coding, Sony's ARW2, ARW1, lossless JPEG tiles and ARW6 (the Compressed and Compressed
   HQ raw of the ILCE-7RM6 and ILCE-7M5), Olympus's and Panasonic's own codings (Panasonic
   RawFormat 4 to 8, and the 12-bit packed and 16-bit data of older files without a RawFormat tag, such as the DMC-FZ8, FZ50
   and LX1 and the Leica Digilux 3), Fujifilm's compressed codec (lossless and lossy, X-Trans and Bayer), Samsung's three
@@ -54,11 +54,11 @@ A maker file goes through the same develop as a DNG. What a DNG carries in its t
 - Colour matrices, and levels and crops a file does not give, come from Egami's camera table: for each camera, what Adobe DNG
   Converter writes in a DNG of a sample file, measured as a black box. A camera that is not in the table develops with a
   generic matrix and a `CameraUnknown` warning.
-- Canon sRAW and mRAW files are LinearRaw (three samples a pixel), so `RawOutput.Mosaic` gives `Rgb16`. Fujifilm X-Trans
+- Canon sRAW and mRAW files and Nikon's small raws (sNEF, of the D810 and D4S) are LinearRaw (three samples a pixel), so `RawOutput.Mosaic` gives `Rgb16`. Fujifilm X-Trans
   sensors (6 × 6 pattern) are demosaiced by Egami's own gradient-weighted method whatever `Demosaic` says. A RAF's
   dynamic-range setting moves the baseline exposure as it does in Adobe's DNGs.
 
-Not read: Sony SRF, Nikon's small (sNEF) and High Efficiency raws, the Sony A100, RAFs from before 2012 whose CFA section is not
+Not read: Sony SRF, Nikon's High Efficiency raws, the Sony A100, RAFs from before 2012 whose CFA section is not
 a TIFF, and 14-bit packed RAFs, and the 12-bit Compressed mode of ARW6. They throw `NotSupportedException`.
 
 ## Canon CR3
