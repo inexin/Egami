@@ -49,6 +49,9 @@ public class C2paNetworkSigningTests
 
         internal int OcspRequests { get; private set; }
 
+        /// <summary>Requests that came by <c>SendAsync</c>: a blocking <c>HttpClient.Send</c> does not count.</summary>
+        internal int AsyncRequests { get; private set; }
+
         internal string? StampHash { get; private set; }
 
         internal byte[]? LastOcspRequest { get; private set; }
@@ -69,6 +72,7 @@ public class C2paNetworkSigningTests
 
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
+            AsyncRequests++;
             if (Stamping == Mode.Hang && request.RequestUri!.Host == "tsa.example")
             {
                 StampRequests++;
@@ -279,6 +283,56 @@ public class C2paNetworkSigningTests
         done.Cancel();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Raster.SignContentCredentialsAsync(
             new MemoryStream(Image(true), false), new MemoryStream(), EcSigner(), null, options, null, done.Token));
+        Assert.Equal(1, authorities.StampRequests);
+    }
+
+    private static Egami.Formats.WriterOptions SavedWith(HttpClient client) => new()
+    {
+        ContentCredentials = new C2paSaveSigning(EcSigner())
+        {
+            Manifest = new C2paManifestBuilder { DigitalSourceType = C2paDigitalSourceType.DigitalCreation },
+            Options = new C2paSigningOptions { Time = Pki.Now, Http = client, TimeStampUrl = TsaUrl },
+        },
+    };
+
+    [Fact]
+    public async Task SaveAllAsyncOfASingleImageFormatAsksTheAuthorityWithoutBlocking()
+    {
+        Authorities authorities = new();
+        using HttpClient client = new(authorities, disposeHandler: false);
+        using Raster<Egami.Pixels.Rgb8> raster = Raster.Create<Egami.Pixels.Rgb8>(16, 16);
+        using MemoryStream output = new();
+        await Raster.SaveAllAsync([raster], output, Egami.Formats.Png.PngFormat.Info, SavedWith(client), TestContext.Current.CancellationToken);
+
+        Assert.Equal(1, authorities.StampRequests);
+        Assert.Equal(1, authorities.AsyncRequests);
+        Assert.NotNull(Assert.Single(Verify(output.ToArray(), Trusting()).Signatures).TimeStamp);
+    }
+
+    [Fact]
+    public async Task SaveAllAsyncOfASingleImageFormatStopsWaitingWhenCanceled()
+    {
+        Authorities authorities = new() { Stamping = Mode.Hang };
+        using HttpClient client = new(authorities, disposeHandler: false);
+        using Raster<Egami.Pixels.Rgb8> raster = Raster.Create<Egami.Pixels.Rgb8>(16, 16);
+        using CancellationTokenSource cancel = new();
+        using MemoryStream output = new();
+        Task saving = Raster.SaveAllAsync([raster], output, Egami.Formats.Png.PngFormat.Info, SavedWith(client), cancel.Token);
+        await Task.Delay(50, CancellationToken.None);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => saving.WaitAsync(TimeSpan.FromSeconds(30), CancellationToken.None));
+        Assert.Equal(1, authorities.StampRequests);
+    }
+
+    [Fact]
+    public async Task SaveAsyncAsksTheAuthorityWithoutBlockingToo()
+    {
+        Authorities authorities = new();
+        using HttpClient client = new(authorities, disposeHandler: false);
+        using Raster<Egami.Pixels.Rgb8> raster = Raster.Create<Egami.Pixels.Rgb8>(16, 16);
+        using MemoryStream output = new();
+        await raster.SaveAsync(output, Egami.Formats.Png.PngFormat.Info, SavedWith(client), TestContext.Current.CancellationToken);
+        Assert.Equal(1, authorities.AsyncRequests);
         Assert.Equal(1, authorities.StampRequests);
     }
 

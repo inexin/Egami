@@ -497,6 +497,13 @@ internal static class FormatPipeline
             throw new ArgumentException($"The {format.Name} format holds one image; {rasters.Count} rasters were given. Save each to its own file, or use a format that holds several, such as TIFF.", nameof(rasters));
         }
 
+        if (!sync && options.ContentCredentials is not null)
+        {
+            // Signed asynchronously: the signer, the time stamp and the OCSP request are awaited, and the caller's token reaches them.
+            await SaveAsync(rasters[0], output, format, options, null, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
         rasters[0].Save(output, format, options);
     }
 

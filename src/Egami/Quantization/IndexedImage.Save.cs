@@ -85,7 +85,21 @@ public sealed partial class IndexedImage
             throw new InvalidOperationException($"The image holds index {HighestIndex()}, past the end of its {Palette.Count}-color palette.");
         }
 
-        indexed.WriteIndexed(this, stream, options ?? WriterOptions.Default);
+        WriterOptions used = options ?? WriterOptions.Default;
+        if (used.ContentCredentials is { } signing)
+        {
+            // Encoded as it would be unsigned, then the file is signed; the claim thumbnail is made from the encoded file.
+            Raster.SaveSignedAsync(
+                null, _context, stream, signing, encoded =>
+                {
+                    indexed.WriteIndexed(this, encoded, used);
+                    return Task.CompletedTask;
+                },
+                sync: true, CancellationToken.None).GetAwaiter().GetResult();
+            return;
+        }
+
+        indexed.WriteIndexed(this, stream, used);
     }
 
     /// <summary>

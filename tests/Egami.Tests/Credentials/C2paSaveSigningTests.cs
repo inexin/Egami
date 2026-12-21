@@ -272,6 +272,79 @@ public class C2paSaveSigningTests
         Assert.NotNull(verification.Store.ActiveManifest);
     }
 
+    // ---- palette images, and the asynchronous entry points ----------------------------------------------------------------------
+
+    private static Egami.Quantization.IndexedImage Indexed()
+    {
+        Egami.Quantization.Palette palette = Egami.Quantization.Palette.FromColors([new Rgba8(255, 255, 255, 255), new Rgba8(200, 30, 30, 255)]);
+        byte[] indices = new byte[16 * 16];
+        for (int i = 0; i < indices.Length; i++)
+        {
+            indices[i] = (byte)((i / 16) % 2);
+        }
+
+        return Egami.Quantization.IndexedImage.Create(16, 16, palette, indices);
+    }
+
+    [Fact]
+    public void APaletteImageSavedToAStreamIsSigned()
+    {
+        using Egami.Quantization.IndexedImage image = Indexed();
+        using MemoryStream output = new();
+        image.Save(output, Egami.Formats.Png.PngFormat.Info, new Egami.Formats.Png.PngWriterOptions { ContentCredentials = Creation() });
+        Assert.Empty(Failures(Verify(output.ToArray())));
+        Assert.NotNull(Verify(output.ToArray()).Store.ActiveManifest);
+    }
+
+    [Fact]
+    public void APaletteImageSavedToAPathIsSigned()
+    {
+        using Egami.Quantization.IndexedImage image = Indexed();
+        string path = Path.Combine(Path.GetTempPath(), "egami-indexed-" + Guid.NewGuid().ToString("N") + ".png");
+        try
+        {
+            image.Save(path, new Egami.Formats.Png.PngWriterOptions { ContentCredentials = Creation() });
+            Assert.Empty(Failures(Verify(File.ReadAllBytes(path))));
+            Assert.NotNull(Verify(File.ReadAllBytes(path)).Store.ActiveManifest);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void APaletteImageInAFormatThatCannotHoldTheStoreIsRefusedNotSavedUnsigned()
+    {
+        using Egami.Quantization.IndexedImage image = Indexed();
+        using MemoryStream output = new();
+        Assert.Throws<UnsupportedFormatException>(() =>
+            image.Save(output, Egami.Formats.Tga.TgaFormat.Info, new Egami.Formats.Tga.TgaWriterOptions { ContentCredentials = Creation() }));
+        string path = Path.Combine(Path.GetTempPath(), "egami-indexed-" + Guid.NewGuid().ToString("N") + ".tga");
+        Assert.Throws<UnsupportedFormatException>(() => image.Save(path, new Egami.Formats.Tga.TgaWriterOptions { ContentCredentials = Creation() }));
+        Assert.False(File.Exists(path));
+    }
+
+    [Fact]
+    public async Task AnAsynchronousSignerGetsTheCallersTokenFromEverySaveThatTakesOne()
+    {
+        using Raster<Rgb8> raster = Raster.Create<Rgb8>(16, 16);
+        using CancellationTokenSource cancel = new();
+        List<bool> seen = [];
+        C2paSigner signer = C2paSigner.FromCallback(EcSigner().Algorithm, EcSigner().Chain, (data, token) =>
+        {
+            seen.Add(token.CanBeCanceled);
+            throw new InvalidOperationException("seen");
+        });
+        Egami.Formats.WriterOptions options = new() { ContentCredentials = new C2paSaveSigning(signer) { Manifest = Creation().Manifest, Options = Options() } };
+        using MemoryStream output = new();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => raster.SaveAsync(output, Egami.Formats.Png.PngFormat.Info, options, cancel.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Raster.SaveAllAsync([raster], output, Egami.Formats.Png.PngFormat.Info, options, cancel.Token));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => Raster.SaveAllAsync(
+            [raster, raster], output, Egami.Formats.Tiff.TiffFormat.Info, options, cancel.Token));
+        Assert.Equal([true, true, true], seen);
+    }
+
     // ---- the builders ----------------------------------------------------------------------------------------------------------
 
     private static C2paManifest SignedWith(C2paManifestBuilder manifest) =>
