@@ -51,7 +51,7 @@ another codec is not drawn; the picture's own fallback drawing shows, as on a Ma
 
 Truncated or invalid data is `CorruptDataException`, and a pixel format or codec the reader does not draw is
 `NotSupportedException`. The size is checked against the context's [safety limits](../guides/untrusted-input.md) before anything
-is drawn, so a picture cannot ask for a canvas the limits forbid. The renderer allocates per picture, not per pixel.
+is drawn, so a picture cannot ask for a canvas the limits forbid. The buffers its data sizes before it supplies the bytes (a pixel map's rows from `rowBytes` and the bounds, the bitmap of a QuickTime image from its description) are checked as well: each is refused with `LimitExceededException` when it is over `MaxTotalBytes`, `MaxPixels` or what is left of the memory budget, and rows the data cannot hold are `CorruptDataException`, before anything is allocated. The renderer allocates per picture, not per pixel.
 
 ### Detection
 

@@ -14,7 +14,11 @@ internal interface IPictImageCodec
     /// </summary>
     /// <param name="description">The QuickTime image description.</param>
     /// <param name="data">The compressed image data.</param>
-    RgbaBitmap? Decode(PictImageDescription description, byte[] data);
+    /// <param name="budget">
+    /// What one allocation may be: the image description's size is the file's, so a codec charges the bitmap it makes here
+    /// first and refuses an image over it with <see cref="Egami.LimitExceededException"/>.
+    /// </param>
+    RgbaBitmap? Decode(PictImageDescription description, byte[] data, DecodeBudget budget);
 }
 
 /// <summary>A QuickTime image description (<c>ImageDescription</c>) of an image embedded in a picture.</summary>

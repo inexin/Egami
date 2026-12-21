@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Runtime.InteropServices;
 
 using Egami;
@@ -14,8 +15,19 @@ internal sealed class RgbaBitmap
 {
     /// <summary>Creates a transparent bitmap.</summary>
     public RgbaBitmap(int width, int height)
-        : this(width, height, new byte[checked(width * height * 4)])
+        : this(width, height, new byte[SizeOf(width, height)])
     {
+    }
+
+    // The bytes of a bitmap, or InvalidDataException for a size no array holds (a header can ask for 65535 × 65535).
+    private static int SizeOf(int width, int height)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
+        long bytes = (long)width * height * 4;
+        return bytes <= Array.MaxLength
+            ? (int)bytes
+            : throw new InvalidDataException($"An image of {width} × {height} pixels is too large.");
     }
 
     /// <summary>Wraps an existing RGBA buffer of exactly <paramref name="width"/> × <paramref name="height"/> × 4 bytes.</summary>
@@ -35,6 +47,12 @@ internal sealed class RgbaBitmap
         Height = height;
         Pixels = pixels;
     }
+
+    /// <summary>
+    /// What decoders drawing into this bitmap may allocate for their own buffers, which a picture's data sizes before it
+    /// supplies the bytes.
+    /// </summary>
+    public DecodeBudget Budget { get; init; } = DecodeBudget.Default;
 
     /// <summary>Width in pixels.</summary>
     public int Width { get; }

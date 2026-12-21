@@ -12,7 +12,7 @@ namespace Egami.Formats.Extended.QuickTime;
 // Video), 'YVU9' (Intel Raw), 'tga ' (Targa, through Egami's reader) and 'PNTG' (MacPaint).
 internal static class QuickTimeCodecs
 {
-    public static RgbaBitmap? Decode(PictImageDescription d, byte[] data)
+    public static RgbaBitmap? Decode(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
         if (d.Width <= 0 || d.Height <= 0)
         {
@@ -23,15 +23,15 @@ internal static class QuickTimeCodecs
         {
             return d.CodecType switch
             {
-                "raw " => Raw(d, data),
-                "rle " => AnimationCodec.Decode(d, data),
-                "rpza" => RoadPizzaCodec.Decode(d, data),
-                "smc " => GraphicsCodec.Decode(d, data),
-                "cvid" => CinepakCodec.Decode(d, data),
-                "8BPS" => Planar(d, data),
-                "yuv2" => Yuv2(d, data),
-                "YVU9" => Yvu9(d, data),
-                "tga " => EgamiImageCodec.Load(data, TgaFormat.Info),
+                "raw " => Raw(d, data, budget),
+                "rle " => AnimationCodec.Decode(d, data, budget),
+                "rpza" => RoadPizzaCodec.Decode(d, data, budget),
+                "smc " => GraphicsCodec.Decode(d, data, budget),
+                "cvid" => CinepakCodec.Decode(d, data, budget),
+                "8BPS" => Planar(d, data, budget),
+                "yuv2" => Yuv2(d, data, budget),
+                "YVU9" => Yvu9(d, data, budget),
+                "tga " => EgamiImageCodec.Load(data, TgaFormat.Info, budget),
                 "PNTG" => DecodeMacPaint(data),
                 _ => null,
             };
@@ -100,7 +100,7 @@ internal static class QuickTimeCodecs
 
     // 'raw ': rows of the description's depth; the row length is taken from the data (rows are usually padded
     // to an even number of bytes).
-    private static RgbaBitmap? Raw(PictImageDescription d, byte[] data)
+    private static RgbaBitmap? Raw(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
         int depth = d.Depth;
         int bits = depth > 32 ? depth - 32 : depth;
@@ -108,7 +108,7 @@ internal static class QuickTimeCodecs
         int perRow = data.Length / d.Height;
         int rowBytes = perRow >= minRow && perRow <= minRow + 3 ? perRow : (minRow + 1) & ~1;
         var palette = Palette(d);
-        var img = new RgbaBitmap(d.Width, d.Height);
+        var img = budget.CreateBitmap(d.Width, d.Height);
         for (int y = 0; y < d.Height && (long)y * rowBytes + minRow <= data.Length; y++)
         {
             var row = data.AsSpan(y * rowBytes, minRow);
@@ -122,7 +122,7 @@ internal static class QuickTimeCodecs
 
     // '8BPS': a u16 PackBits byte count per row of each plane, then the planes (red, green, blue, then alpha;
     // one plane of palette indices for 8-bit images).
-    private static RgbaBitmap? Planar(PictImageDescription d, byte[] data)
+    private static RgbaBitmap? Planar(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
         int channels = d.Depth switch { 8 => 1, 24 => 3, 32 => 4, _ => 0 };
         if (channels == 0)
@@ -136,6 +136,7 @@ internal static class QuickTimeCodecs
             return null;
         }
 
+        budget.Charge((long)channels * d.Width * d.Height);
         var planes = new byte[channels * d.Width * d.Height];
         var counts = new BigEndianReader(data);                                         // a u16 byte count per line
         int p = 2 * lines;
@@ -151,7 +152,7 @@ internal static class QuickTimeCodecs
             p += count;
         }
         var palette = Palette(d);
-        var img = new RgbaBitmap(d.Width, d.Height);
+        var img = budget.CreateBitmap(d.Width, d.Height);
         int plane = d.Width * d.Height;
         for (int y = 0; y < d.Height; y++)
         {
@@ -168,10 +169,10 @@ internal static class QuickTimeCodecs
     }
 
     // 'yuv2': Y0 U Y1 V per pixel pair, chroma as signed bytes.
-    private static RgbaBitmap? Yuv2(PictImageDescription d, byte[] data)
+    private static RgbaBitmap? Yuv2(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
         int pairs = (d.Width + 1) / 2;
-        var img = new RgbaBitmap(d.Width, d.Height);
+        var img = budget.CreateBitmap(d.Width, d.Height);
         for (int y = 0; y < d.Height; y++)
         {
             for (int k = 0; k < pairs; k++)
@@ -192,7 +193,7 @@ internal static class QuickTimeCodecs
     }
 
     // 'YVU9': a full Y plane, then V and U planes subsampled 4x4 (unsigned, centered on 128).
-    private static RgbaBitmap? Yvu9(PictImageDescription d, byte[] data)
+    private static RgbaBitmap? Yvu9(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
         int w = d.Width, h = d.Height, cw = (w + 3) / 4, ch = (h + 3) / 4;
         if (data.Length < w * h + 2 * cw * ch)
@@ -200,7 +201,7 @@ internal static class QuickTimeCodecs
             return null;
         }
 
-        var img = new RgbaBitmap(w, h);
+        var img = budget.CreateBitmap(w, h);
         for (int y = 0; y < h; y++)
         {
             for (int x = 0; x < w; x++)

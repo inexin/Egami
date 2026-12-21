@@ -149,6 +149,7 @@ internal static class TextDrawer
             return newFrac;
         }
 
+        canvas.Budget.Charge((long)bufWidth * height + 32);
         int length = bufWidth * height;
         var buffer = new bool[length + 32];
 
@@ -227,6 +228,7 @@ internal static class TextDrawer
         {
             int passes = (s.Shadow & 3) + 1;
             int shadowHeight = height + 4;
+            canvas.Budget.Charge((long)bufWidth * shadowHeight);
             var shadow = new bool[bufWidth * shadowHeight];
             Array.Copy(buffer, shadow, length);
             for (int i = 0; i < passes; i++)
@@ -449,20 +451,20 @@ internal static class TextDrawer
     {
         if (masked)
         {
-            var mask = MaskRegion(bits, srcRect, dstRect, colors.MacOS9);
+            var mask = MaskRegion(canvas.Budget, bits, srcRect, dstRect, colors.MacOS9);
             clip = clip == null ? mask : clip.Intersect(mask);
         }
         Bits.CopyBits(canvas, bits, srcRect, dstRect, mode, clip, hilitePending, colors, false);
     }
 
-    private static Region MaskRegion(PixMap bits, PictRect srcRect, PictRect dstRect, bool macOS9)
+    private static Region MaskRegion(DecodeBudget budget, PixMap bits, PictRect srcRect, PictRect dstRect, bool macOS9)
     {
         if (dstRect.IsEmpty)
         {
             return Region.Empty;
         }
 
-        var scratch = new RgbaBitmap(dstRect.Width, dstRect.Height);
+        var scratch = budget.CreateBitmap(dstRect.Width, dstRect.Height);
         var black = new RgbaColor(0, 0, 0);
         Bits.CopyBits(scratch, bits, srcRect, new PictRect(0, 0, dstRect.Height, dstRect.Width), TransferModes.SrcCopy,
             null, false, new PortColors(black, new RgbaColor(255, 255, 255), default, default, macOS9), false);

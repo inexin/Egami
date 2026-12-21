@@ -29,6 +29,12 @@ internal sealed class BigEndianReader
     {
     }
 
+    /// <summary>
+    /// What decoders reading from this reader may allocate for buffers that its data only sizes (a pixel map's rows). Readers
+    /// made from this one share it.
+    /// </summary>
+    public DecodeBudget Budget { get; set; } = DecodeBudget.Default;
+
     /// <summary>All the bytes the reader reads from.</summary>
     public ReadOnlyMemory<byte> Source => source;
 
@@ -461,7 +467,7 @@ internal sealed class BigEndianReader
             throw new EndOfStreamException();
         }
 
-        var sub = new BigEndianReader(source.Slice(position, length));
+        var sub = new BigEndianReader(source.Slice(position, length)) { Budget = Budget };
         position += length;
         return sub;
     }
@@ -476,7 +482,7 @@ internal sealed class BigEndianReader
     public BigEndianReader ReadSubReaderAt(int offset, int length)
     {
         ValidateRange(offset, length);
-        return new BigEndianReader(source.Slice(offset, length));
+        return new BigEndianReader(source.Slice(offset, length)) { Budget = Budget };
     }
 
     /// <summary>Creates a bounded reader from an absolute offset to the end, without changing <see cref="Position"/>.</summary>
@@ -490,7 +496,7 @@ internal sealed class BigEndianReader
             throw new EndOfStreamException();
         }
 
-        return new BigEndianReader(source[offset..]);
+        return new BigEndianReader(source[offset..]) { Budget = Budget };
     }
 
     /// <summary>Attempts to return the next <paramref name="length"/> bytes as a borrowed slice.</summary>

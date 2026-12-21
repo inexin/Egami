@@ -42,7 +42,7 @@ internal static class PictDrawing
             PreserveAlpha = drawing.PreserveAlpha,
             ImageCodec = imageCodec,
         };
-        var reader = new Egami.Formats.Extended.MacGraphics.BigEndianReader(picture);
+        var reader = new Egami.Formats.Extended.MacGraphics.BigEndianReader(picture) { Budget = port.Canvas.Budget };
         var info = PictHeader.Parse(reader, out bool v1);
         var saved = port.Save();
         try

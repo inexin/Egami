@@ -60,7 +60,7 @@ public static class PictFormat
             PictInfo info = Header(input, data);
             (int width, int height) = Size(info, options);
             CheckSize(input, width, height);
-            PictDecodeOptions picture = ToDecodeOptions(options as PictReaderOptions);
+            PictDecodeOptions picture = ToDecodeOptions(options as PictReaderOptions, input);
             RgbaBitmap bitmap = Decode(input, () => PictReader.Decode(data, picture, input.CancellationToken));
             Raster<TPixel> raster = ToRaster<TPixel>(input, bitmap);
             raster.Metadata.Resolution = picture.Resolution == PictResolution.PictureFrame
@@ -92,7 +92,9 @@ public static class PictFormat
             return (Math.Max(1, rect.Width), Math.Max(1, rect.Height));
         }
 
-        private static PictDecodeOptions ToDecodeOptions(PictReaderOptions? options)
+        // The input, when there is one to draw from, gives the picture's buffers the load's limits: no buffer its data sizes may be
+        // more than a frame of MaxPixels or the memory budget allows, and each counts against that budget as it is made.
+        private static PictDecodeOptions ToDecodeOptions(PictReaderOptions? options, EgamiInput? input = null)
         {
             options ??= PictReaderOptions.Default;
             return new PictDecodeOptions
@@ -103,6 +105,9 @@ public static class PictFormat
                 PreserveAlpha = options.PreserveAlpha,
                 Fonts = options.Fonts,
                 TextFallback = options.TextFallback,
+                Budget = input is null
+                    ? null
+                    : new DecodeBudget(Math.Min(input.Limits.MaxTotalBytes, input.Limits.MaxPixels > long.MaxValue / 4 ? long.MaxValue : input.Limits.MaxPixels * 4), input.CheckMemory),
             };
         }
     }

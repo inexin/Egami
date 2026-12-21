@@ -18,7 +18,7 @@ internal static class CinepakCodec
         public sbyte U, V;
     }
 
-    public static RgbaBitmap? Decode(PictImageDescription d, byte[] data)
+    public static RgbaBitmap? Decode(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
         if (data.Length < 10)
         {
@@ -31,7 +31,7 @@ internal static class CinepakCodec
         var v1 = new Entry[256];
         bool palette = d.Depth <= 8, gray = d.Depth > 32;
         var colors = palette ? QuickTimeCodecs.Palette(d) : null;
-        var img = new RgbaBitmap(d.Width, d.Height);
+        var img = budget.CreateBitmap(d.Width, d.Height);
         int p = 10, top = 0;
         for (int s = 0; s < strips && p + 12 <= data.Length; s++)
         {

@@ -43,6 +43,13 @@ internal sealed class PictDecodeOptions
     /// </summary>
     public long MaxPixels { get; init; } = 64L * 1024 * 1024;
 
+    /// <summary>
+    /// The most bytes one buffer the picture's data sizes (a pixel map's rows, a QuickTime image, a mask) may be; larger is
+    /// refused with <see cref="Egami.LimitExceededException"/> before it is allocated. Null (the default) allows four bytes
+    /// for each of <see cref="MaxPixels"/>.
+    /// </summary>
+    public DecodeBudget? Budget { get; init; }
+
     /// <summary>The size to draw the picture at. Defaults to <see cref="PictResolution.Native"/>.</summary>
     public PictResolution Resolution { get; init; } = PictResolution.Native;
 

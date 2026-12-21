@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 
 namespace Egami.Formats.Extended.MacGraphics;
@@ -89,6 +90,7 @@ internal sealed class PixMap
     public static PixMap FromBitmap(RgbaBitmap bitmap)
     {
         ArgumentNullException.ThrowIfNull(bitmap);
+        bitmap.Budget.Charge((long)bitmap.Width * bitmap.Height * 4);
         var data = new byte[bitmap.Width * bitmap.Height * 4];
         var px = bitmap.Pixels;
         for (int i = 0; i < bitmap.Width * bitmap.Height; i++)
@@ -347,6 +349,7 @@ internal sealed class PixMap
         long needed = Height <= 0 || Width <= 0 ? 0 : (long)(Height - 1) * RowBytes + ((long)Width * PixelSize + 7) / 8;
         if (needed > Data.Length)
         {
+            b.Budget.Charge(needed);
             var data = Data;
             Array.Resize(ref data, checked((int)needed));
             Data = data;
@@ -356,10 +359,34 @@ internal sealed class PixMap
     private void ReadPixDataRows(Egami.Formats.Extended.MacGraphics.BigEndianReader b)
     {
         int height = Math.Max(0, Height);
-        Data = new byte[RowBytes * height];
+        long size = (long)RowBytes * height;
         bool direct = IsPixMap && PixelType == 16;
+        bool unpacked = RowBytes < 8 || (direct && PackType == 1);
 
-        if (RowBytes < 8 || (direct && PackType == 1))
+        // The header sizes the rows before any of them is read: unpacked rows must be in the data, and no rows may be larger
+        // than the budget lets one buffer be.
+        if (unpacked && size > b.Remaining)
+        {
+            throw new EndOfStreamException();
+        }
+
+        // Packed rows are at least a count and one run of 128 bytes (256 for word chunks) per 2 bytes each, however
+        // repetitive: a header cannot ask for more rows than the data has bytes for (rows skipped by packType 5 and up
+        // are bounded by their counts alone).
+        if (!unpacked && height > 0)
+        {
+            bool skipped = direct && PackType >= 5;
+            long perRow = (RowBytes > 250 ? 2 : 1) + (skipped ? 0 : 2L * ((RowBytes + 255) / 256));
+            if (perRow * height > b.Remaining)
+            {
+                throw new EndOfStreamException();
+            }
+        }
+
+        b.Budget.Charge(size);
+        Data = new byte[size];
+
+        if (unpacked)
         {
             var raw = b.ReadBytes(Data.Length).ToArray();
             Buffer.BlockCopy(raw, 0, Data, 0, raw.Length);

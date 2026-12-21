@@ -92,7 +92,7 @@ internal static class QuickTimeImageFile
         }
 
         var image = atom.ToArray();
-        var bitmap = QuickTimeCodecs.Decode(description, image) ?? (codec ?? EgamiImageCodec.Instance).Decode(description, image)
+        var bitmap = QuickTimeCodecs.Decode(description, image, DecodeBudget.Default) ?? (codec ?? EgamiImageCodec.Instance).Decode(description, image, DecodeBudget.Default)
             ?? throw new NotSupportedException($"QuickTime codec '{description.CodecType}' is not supported.");
         return new QuickTimeImageResult(bitmap, description, ReadIccProfile(data));
     }

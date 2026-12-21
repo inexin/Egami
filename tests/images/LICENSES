@@ -402,3 +402,8 @@ pict/
   PICT pictures drawn by ClassicMac's picture writer from shapes, patterns, pixel maps and text commands, the fixtures of the PICT
   tests (pict/golden holds the pictures the emulator comparison draws; their emulator screenshots are not in the repository).
   Made by Lars Dytterud, MIT, like ClassicMac. They hold no Apple font data: text pictures name a font and a size only.
+
+pict/limits/
+  Small PICT files whose headers ask for far more memory than they hold (a bitmap opcode, a pixel pattern, an UncompressedQuickTime
+  block and QuickTime image descriptions of 65535 × 65535 pixels), written by HeaderSizedAllocationTests for this repository.
+  Public domain (CC0).

@@ -31,29 +31,45 @@ internal sealed class EgamiImageCodec : IPictImageCodec
     }
 
     /// <inheritdoc/>
-    public RgbaBitmap? Decode(PictImageDescription description, byte[] data)
+    public RgbaBitmap? Decode(PictImageDescription description, byte[] data, DecodeBudget budget)
     {
         ArgumentNullException.ThrowIfNull(description);
         ArgumentNullException.ThrowIfNull(data);
+        ArgumentNullException.ThrowIfNull(budget);
         return description.CodecType switch
         {
-            "jpeg" => Load(data, JpegFormat.Info),
-            "png " => Load(data, PngFormat.Info),
-            "gif " => Load(data, GifFormat.Info),
-            "tiff" => Load(data, TiffFormat.Info),
-            "webp" => Load(data, WebpFormat.Info),
-            "WRLE" => Load(WithBmpHeaders(description, data), BmpFormat.Info),
+            "jpeg" => Load(data, JpegFormat.Info, budget),
+            "png " => Load(data, PngFormat.Info, budget),
+            "gif " => Load(data, GifFormat.Info, budget),
+            "tiff" => Load(data, TiffFormat.Info, budget),
+            "webp" => Load(data, WebpFormat.Info, budget),
+            "WRLE" => Load(WithBmpHeaders(description, data), BmpFormat.Info, budget),
             _ => null,
         };
     }
 
     /// <summary>A whole file of <paramref name="format"/> as an RGBA bitmap, or null when it does not decode.</summary>
-    internal static RgbaBitmap? Load(byte[] data, FormatInfo format)
+    internal static RgbaBitmap? Load(byte[] data, FormatInfo format, DecodeBudget budget)
     {
+        // The image's own header sizes the raster: Egami's readers refuse one over what the budget lets a bitmap be.
+        long pixels = budget.MaxBytes / 4;
+        EgamiContext context = EgamiContext.Default with
+        {
+            Limits = SafetyLimits.Default with
+            {
+                MaxPixels = Math.Min(SafetyLimits.Default.MaxPixels, pixels),
+                MaxTotalBytes = Math.Min(SafetyLimits.Default.MaxTotalBytes, budget.MaxBytes),
+            },
+        };
         try
         {
-            using var raster = Raster.Load<Rgba8>(data, format);
+            using var raster = Raster.Load<Rgba8>(data, format, context);
+            budget.Charge((long)raster.Width * raster.Height * 4);
             return RgbaBitmap.FromRaster(raster);
+        }
+        catch (LimitExceededException)
+        {
+            throw;
         }
         catch (Exception e) when (e is EgamiException or NotSupportedException or InvalidDataException or EndOfStreamException)
         {

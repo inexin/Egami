@@ -20,7 +20,7 @@ public class QuickTimeTests
     private static readonly RgbaColor Red = new(255, 0, 0), Green = new(0, 255, 0), Blue = new(0, 0, 255);
 
     // 0x8200 block: version, matrix (scale sx/sy, translate tx/ty), no matte, mode, srcRect, no mask, image description.
-    private static byte[] QuickTimeOpcode(string codec, int width, int height, int depth, byte[] data,
+    internal static byte[] QuickTimeOpcode(string codec, int width, int height, int depth, byte[] data,
         int sx = 1, int sy = 1, int tx = 0, int ty = 0, int clutId = -1, int mode = 64)
     {
         var b = new PictBuilder();
@@ -138,7 +138,7 @@ public class QuickTimeTests
     {
         public PictImageDescription? Seen;
         public byte[]? Data;
-        public RgbaBitmap? Decode(PictImageDescription description, byte[] data) { Seen = description; Data = data; return null; }
+        public RgbaBitmap? Decode(PictImageDescription description, byte[] data, DecodeBudget budget) { Seen = description; Data = data; return null; }
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class QuickTimeTests
     public void EgamiImageCodec_decodes_WRLE_as_a_headerless_BMP()
     {
         byte[] rows = [0, 0, 255, 255, 0, 0, 0, 0, /* bottom: red, blue */ 0, 255, 0, 0, 255, 0, 0, 0 /* top: green, green */];
-        var bmp = EgamiImageCodec.Instance.Decode(new PictImageDescription("WRLE", 2, 2, 24, -1, 72, 72, ""), rows)!;
+        var bmp = EgamiImageCodec.Instance.Decode(new PictImageDescription("WRLE", 2, 2, 24, -1, 72, 72, ""), rows, DecodeBudget.Default)!;
         Assert.Equal(new[] { Green, Green, Red, Blue }, new[] { bmp[0, 0], bmp[1, 0], bmp[0, 1], bmp[1, 1] });
     }
 
@@ -206,10 +206,10 @@ public class QuickTimeTests
     public void EgamiImageCodec_returns_null_for_other_codecs_and_damaged_data()
     {
         var codec = EgamiImageCodec.Instance;
-        Assert.Null(codec.Decode(new PictImageDescription("zzzz", 2, 1, 32, -1, 72, 72, ""), [1, 2, 3]));
-        Assert.Null(codec.Decode(new PictImageDescription("png ", 2, 1, 32, -1, 72, 72, ""), [1, 2, 3]));
-        Assert.Null(codec.Decode(new PictImageDescription("jpeg", 2, 1, 32, -1, 72, 72, ""), [0xFF, 0xD8, 0xFF, 0xDB, 0, 4]));
-        Assert.Null(codec.Decode(new PictImageDescription("tiff", 2, 1, 32, -1, 72, 72, ""), [.. "MM\0*"u8, 0, 0, 0, 8]));
+        Assert.Null(codec.Decode(new PictImageDescription("zzzz", 2, 1, 32, -1, 72, 72, ""), [1, 2, 3], DecodeBudget.Default));
+        Assert.Null(codec.Decode(new PictImageDescription("png ", 2, 1, 32, -1, 72, 72, ""), [1, 2, 3], DecodeBudget.Default));
+        Assert.Null(codec.Decode(new PictImageDescription("jpeg", 2, 1, 32, -1, 72, 72, ""), [0xFF, 0xD8, 0xFF, 0xDB, 0, 4], DecodeBudget.Default));
+        Assert.Null(codec.Decode(new PictImageDescription("tiff", 2, 1, 32, -1, 72, 72, ""), [.. "MM\0*"u8, 0, 0, 0, 8], DecodeBudget.Default));
     }
 
     // ---- built-in codecs ----
@@ -218,7 +218,7 @@ public class QuickTimeTests
     {
         var d = new PictImageDescription(codec, w, h, depth, clutId, 72, 72, "")
         { ColorTable = StandardColorTables.ForId(clutId) ?? StandardColorTables.ForDepth(depth) };
-        return QuickTimeCodecs.Decode(d, data) ?? throw new Xunit.Sdk.XunitException("undecodable");
+        return QuickTimeCodecs.Decode(d, data, DecodeBudget.Default) ?? throw new Xunit.Sdk.XunitException("undecodable");
     }
 
     [Fact]

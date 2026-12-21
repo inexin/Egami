@@ -71,7 +71,9 @@ internal static class PictReader
                 $"The picture is {width} × {height} pixels, over the {options.MaxPixels}-pixel limit."));
         }
 
-        var canvas = new RgbaBitmap(width, height);
+        var budget = options.Budget ?? new DecodeBudget(options.MaxPixels > long.MaxValue / 4 ? long.MaxValue : options.MaxPixels * 4);
+        b.Budget = budget;
+        var canvas = budget.CreateBitmap(width, height);
         var port = new GrafPort(canvas, info.FrameRect, bounds, options);
         Play(b, info, v1, port, options, cancellationToken);
         return new PictPicture(canvas, info);
@@ -156,7 +158,7 @@ internal static class PictReader
                         }
                     case 0x8201:                        // UncompressedQuickTime
                         {
-                            var drawn = UncompressedQuickTime(port, ReadLengthPrefixedBytes(b), macOS9);
+                            var drawn = UncompressedQuickTime(port, ReadLengthPrefixedBytes(b), macOS9, b.Budget);
                             if (drawn != null)
                             {
                                 quickTimeRect = drawn;
@@ -212,9 +214,9 @@ internal static class PictReader
     // UncompressedQuickTime (0x8201): version, the 3x3 matrix, matte size and rect, the matte (skipped, then
     // word-aligned), then a bitmap opcode with its operands, drawn as QuickTime draws it. Returns where it drew
     // (picture space), or null when the block holds no bitmap opcode.
-    private static PictRect? UncompressedQuickTime(GrafPort port, byte[] block, bool macOS9)
+    private static PictRect? UncompressedQuickTime(GrafPort port, byte[] block, bool macOS9, DecodeBudget budget)
     {
-        var b = new Egami.Formats.Extended.MacGraphics.BigEndianReader(block);
+        var b = new Egami.Formats.Extended.MacGraphics.BigEndianReader(block) { Budget = budget };
         try
         {
             b.ReadUInt16();                                        // version

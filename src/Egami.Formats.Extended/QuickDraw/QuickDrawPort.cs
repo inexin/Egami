@@ -625,9 +625,10 @@ internal sealed class QuickDrawPort
             return Region.Empty;
         }
 
-        var scratch = new RgbaBitmap(w, h);
+        var scratch = canvas.Budget.CreateBitmap(w, h);
         var colors = new PortColors(new RgbaColor(0, 0, 0), new RgbaColor(255, 255, 255), (0, 0, 0), new RgbaColor(0, 0, 0), macOS9);
         Bits.CopyBits(scratch, mask, maskRect, new PictRect(0, 0, h, w), TransferModes.SrcCopy, null, false, colors, false);
+        canvas.Budget.Charge((long)w * h);
         var set = new bool[w * h];
         for (int y = 0; y < h; y++)
         {
