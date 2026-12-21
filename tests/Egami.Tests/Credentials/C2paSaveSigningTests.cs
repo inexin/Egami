@@ -144,6 +144,134 @@ public class C2paSaveSigningTests
         Assert.Throws<UnsupportedFormatException>(() => raster.Save(new MemoryStream(), "bmp", new Egami.Formats.WriterOptions { ContentCredentials = signing }));
     }
 
+    // ---- the paths that once dropped the option ---------------------------------------------------------------------------------
+
+    private static C2paSaveSigning Creation() => new(EcSigner())
+    {
+        Manifest = new C2paManifestBuilder { DigitalSourceType = C2paDigitalSourceType.DigitalCreation },
+        Options = Options(),
+    };
+
+    [Fact]
+    public void SeveralImagesSavedTogetherAreSignedAsOneFile()
+    {
+        using Raster<Rgb8> first = Raster.Create<Rgb8>(40, 30);
+        using Raster<Rgb8> second = Raster.Create<Rgb8>(20, 10);
+        using MemoryStream output = new();
+        Raster.SaveAll([first, second], output, "tiff", new Egami.Formats.WriterOptions { ContentCredentials = Creation() });
+
+        C2paVerification verification = Verify(output.ToArray());
+        Assert.Empty(Failures(verification));
+        Assert.Equal(C2paValidationState.Trusted, verification.State);
+        Assert.Single(verification.Store.Manifests);
+        Assert.Equal(2, Raster.LoadAll(output.ToArray()).Count);
+    }
+
+    [Fact]
+    public async Task SeveralImagesSavedTogetherAreSignedAsynchronouslyAndToAPath()
+    {
+        using Raster<Rgb8> first = Raster.Create<Rgb8>(40, 30);
+        using Raster<Rgb8> second = Raster.Create<Rgb8>(20, 10);
+        using MemoryStream output = new();
+        await Raster.SaveAllAsync([first, second], output, Egami.Formats.Tiff.TiffFormat.Info, new Egami.Formats.WriterOptions { ContentCredentials = Creation() }, TestContext.Current.CancellationToken);
+        Assert.Empty(Failures(Verify(output.ToArray())));
+
+        string path = Path.Combine(Path.GetTempPath(), "egami-all-" + Guid.NewGuid().ToString("N") + ".tif");
+        try
+        {
+            Raster.SaveAll([first, second], path, new Egami.Formats.WriterOptions { ContentCredentials = Creation() });
+            Assert.Empty(Failures(Verify(File.ReadAllBytes(path))));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void OneImageSavedWithSaveAllIsSignedToo()
+    {
+        using Raster<Rgb8> only = Raster.Create<Rgb8>(16, 16);
+        using MemoryStream output = new();
+        Raster.SaveAll([only], output, "png", new Egami.Formats.WriterOptions { ContentCredentials = Creation() });
+        Assert.Empty(Failures(Verify(output.ToArray())));
+        Assert.NotNull(Verify(output.ToArray()).Store.ActiveManifest);
+    }
+
+    [Fact]
+    public void SeveralImagesInAFormatThatCannotHoldTheStoreAreRefused()
+    {
+        using Raster<Rgb8> first = Raster.Create<Rgb8>(16, 16);
+        using Raster<Rgb8> second = Raster.Create<Rgb8>(8, 8);
+        using MemoryStream output = new();
+        Assert.Throws<UnsupportedFormatException>(() =>
+            Raster.SaveAll([first, second], output, "ico", new Egami.Formats.WriterOptions { ContentCredentials = Creation() }));
+    }
+
+    [Theory]
+    [InlineData("x.pbm")]
+    [InlineData("x.pgm")]
+    [InlineData("x.ppm")]
+    [InlineData("x.pam")]
+    [InlineData("x.pfm")]
+    [InlineData("x.pnm")]
+    public void ANetpbmFileCannotBeSignedAndIsNotSavedUnsigned(string name)
+    {
+        using Raster<Rgb8> raster = Raster.Create<Rgb8>(8, 8);
+        string directory = Path.Combine(Path.GetTempPath(), "egami-pnm-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            string path = Path.Combine(directory, name);
+            Assert.Throws<UnsupportedFormatException>(() => raster.Save(path, new Egami.Formats.WriterOptions { ContentCredentials = Creation() }));
+            Assert.Throws<UnsupportedFormatException>(() => raster.Save(path, new Egami.Formats.WriterOptions { ContentCredentials = Creation() }, null, CancellationToken.None));
+            Assert.False(File.Exists(path));
+        }
+        finally
+        {
+            Directory.Delete(directory, true);
+        }
+    }
+
+    [Fact]
+    public async Task ANetpbmFileSavedAsynchronouslyIsRefusedToo()
+    {
+        using Raster<Rgb8> raster = Raster.Create<Rgb8>(8, 8);
+        string path = Path.Combine(Path.GetTempPath(), "egami-pnm-" + Guid.NewGuid().ToString("N") + ".ppm");
+        try
+        {
+            await Assert.ThrowsAsync<UnsupportedFormatException>(() => raster.SaveAsync(
+                path, new Egami.Formats.WriterOptions { ContentCredentials = Creation() }, null, TestContext.Current.CancellationToken));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void ThePathChoosingTheNetpbmVariantKeepsTheOtherOptions()
+    {
+        Egami.Formats.WriterOptions asked = new() { StripMetadata = true, OmitSrgbProfile = true, ContentCredentials = Creation() };
+        Egami.Formats.WriterOptions? made = Egami.Formats.FormatPipeline.OptionsForPath(Egami.Formats.Pnm.PnmFormat.Info, "x.ppm", asked);
+        Assert.NotNull(made);
+        Assert.True(made.StripMetadata);
+        Assert.True(made.OmitSrgbProfile);
+        Assert.Same(asked.ContentCredentials, made.ContentCredentials);
+    }
+
+    [Fact]
+    public void PlanarYuvPicturesAreSignedWhenSavedToo()
+    {
+        using Raster<Rgb8> rgb = Raster.Create<Rgb8>(32, 32);
+        using YuvRaster yuv = YuvRaster.FromRaster(rgb, ChromaFormat.Yuv420, YuvColor.Jpeg);
+        using MemoryStream output = new();
+        yuv.Save(output, JpegFormat.Info, new JpegWriterOptions { ContentCredentials = Creation() });
+        C2paVerification verification = Verify(output.ToArray());
+        Assert.Empty(Failures(verification));
+        Assert.NotNull(verification.Store.ActiveManifest);
+    }
+
     // ---- the builders ----------------------------------------------------------------------------------------------------------
 
     private static C2paManifest SignedWith(C2paManifestBuilder manifest) =>

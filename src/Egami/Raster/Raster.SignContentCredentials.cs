@@ -621,8 +621,10 @@ public abstract partial class Raster
     }
 
     /// <summary>Encodes with <paramref name="encode"/> into memory, then signs the file as <paramref name="signing"/> says and writes it to <paramref name="destination"/>.</summary>
-    internal async Task SaveSignedAsync(
-        Stream destination, C2paSaveSigning signing, Func<Stream, Task> encode, bool sync, CancellationToken cancellationToken)
+    /// <remarks><paramref name="pixels"/>, when given, is what the claim thumbnail is made of (the first image of several).</remarks>
+    internal static async Task SaveSignedAsync(
+        Raster? pixels, EgamiContext context, Stream destination, C2paSaveSigning signing, Func<Stream, Task> encode, bool sync,
+        CancellationToken cancellationToken)
     {
         C2paSigningOptions options = signing.Options ?? new C2paSigningOptions();
         if (options.Sidecar)
@@ -639,14 +641,14 @@ public abstract partial class Raster
         await encode(encoded).ConfigureAwait(false);
         encoded.Position = 0;
         FileStream? parentFile = signing.ParentPath is { } path ? OpenRead(path) : null;
-        using MemoryStream? held = signing.ParentStream is { } given ? BufferedIfNeeded(given, Context) : null;
+        using MemoryStream? held = signing.ParentStream is { } given ? BufferedIfNeeded(given, context) : null;
         try
         {
             Stream? parent = parentFile ?? held ?? signing.ParentStream;
             long parentPosition = parent?.Position ?? 0;
             string? name = signing.ParentPath is { } named ? Path.GetFileName(named) : null;
             await SignFileAsync(
-                encoded, parent, name, destination, signing.Signer, signing.Manifest, options, Context, sync, this, null, cancellationToken)
+                encoded, parent, name, destination, signing.Signer, signing.Manifest, options, context, sync, pixels, null, cancellationToken)
                 .ConfigureAwait(false);
             if (parent is not null && parent.CanSeek)
             {

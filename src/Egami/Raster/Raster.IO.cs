@@ -479,7 +479,7 @@ public abstract partial class Raster
             if (used.ContentCredentials is { } signing)
             {
                 SaveSignedAsync(
-                    stream, signing, e =>
+                    this, Context, stream, signing, e =>
                     {
                         FormatPipeline.Save(e, format, used, WriteWith);
                         return Task.CompletedTask;
@@ -494,6 +494,12 @@ public abstract partial class Raster
         {
             throw;
         }
+    }
+
+    /// <summary>Encodes the raster as <see cref="Save(Stream, FormatInfo, WriterOptions?)"/> does, but does not sign it (the caller signs what it makes of this).</summary>
+    internal void SaveUnsigned(Stream stream, FormatInfo format, WriterOptions? options)
+    {
+        FormatPipeline.Save(stream, format, options ?? WriterOptions.Default, WriteWith);
     }
 
     /// <summary>

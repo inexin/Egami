@@ -436,7 +436,7 @@ internal static class FormatPipeline
         span.Tag(format.Name, rasters.Count);
         try
         {
-            SaveAllCore(rasters, output, format, options);
+            SaveAllCore(rasters, output, format, options, sync: true, CancellationToken.None).GetAwaiter().GetResult();
         }
         catch (Exception e) when (span.Fail(e))
         {
@@ -444,7 +444,22 @@ internal static class FormatPipeline
         }
     }
 
-    private static void SaveAllCore(IReadOnlyList<Raster> rasters, Stream output, FormatInfo format, WriterOptions options)
+    /// <summary>As <see cref="SaveAll(IReadOnlyList{Raster}, Stream, FormatInfo, WriterOptions)"/>, awaiting the signer when the options sign the file.</summary>
+    internal static async Task SaveAllAsync(IReadOnlyList<Raster> rasters, Stream output, FormatInfo format, WriterOptions options, CancellationToken cancellationToken)
+    {
+        using TraceSpan span = Tracer.Start(Tracer.Save, output);
+        span.Tag(format.Name, rasters.Count);
+        try
+        {
+            await SaveAllCore(rasters, output, format, options, sync: false, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception e) when (span.Fail(e))
+        {
+            throw;
+        }
+    }
+
+    private static async Task SaveAllCore(IReadOnlyList<Raster> rasters, Stream output, FormatInfo format, WriterOptions options, bool sync, CancellationToken cancellationToken)
     {
         IFormatWriter writer = format.Writer ?? throw new UnsupportedFormatException(format.MissingWriter ?? $"The {format.Name} format has no writer.");
         if (rasters.Count == 0)
@@ -459,6 +474,20 @@ internal static class FormatPipeline
 
         if (writer is IMultiImageWriter multi)
         {
+            if (options.ContentCredentials is { } signing)
+            {
+                // One file, one manifest, one hard binding: the images are encoded together, then the file is signed whole. The
+                // claim thumbnail is of the first image.
+                await Raster.SaveSignedAsync(
+                    rasters[0], rasters[0].Context, output, signing, encoded =>
+                    {
+                        multi.WriteAll(rasters, encoded, options);
+                        return Task.CompletedTask;
+                    },
+                    sync, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             multi.WriteAll(rasters, output, options);
             return;
         }
@@ -496,8 +525,8 @@ internal static class FormatPipeline
             span.Tag(raster, format.Name);
             if (options.ContentCredentials is { } signing)
             {
-                await raster.SaveSignedAsync(
-                    stream, signing, encoded => SaveAsyncCore(raster, encoded, format, options, reporter, cancellationToken), sync: false,
+                await Raster.SaveSignedAsync(
+                    raster, raster.Context, stream, signing, encoded => SaveAsyncCore(raster, encoded, format, options, reporter, cancellationToken), sync: false,
                     cancellationToken).ConfigureAwait(false);
                 return;
             }
@@ -589,7 +618,15 @@ internal static class FormatPipeline
         };
         return kind == Pnm.PnmKind.Auto
             ? options
-            : new Pnm.PnmWriterOptions { Kind = kind, PlainText = pnm?.PlainText ?? false, StripMetadata = options?.StripMetadata ?? false };
+            : new Pnm.PnmWriterOptions
+            {
+                Kind = kind,
+                PlainText = pnm?.PlainText ?? false,
+                StripMetadata = options?.StripMetadata ?? false,
+                WriteWorldFile = options?.WriteWorldFile ?? false,
+                OmitSrgbProfile = options?.OmitSrgbProfile ?? false,
+                ContentCredentials = options?.ContentCredentials,
+            };
     }
 
     /// <summary>

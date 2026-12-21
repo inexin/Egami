@@ -142,8 +142,10 @@ public class WriterOptions
 
     /// <summary>
     /// Gets how to sign the saved file with Content Credentials (C2PA), or <see langword="null"/> to write it unsigned. The raster
-    /// is encoded once, as usual, and the signed file is what reaches the stream or the path. Saving more than one image to one
-    /// file, and formats that cannot hold the store, are refused. Defaults to <see langword="null"/>.
+    /// is encoded once, as usual, and the signed file is what reaches the stream or the path. Several images saved to one file
+    /// (<see cref="Raster.SaveAll(IEnumerable{Raster}, Stream, FormatInfo, WriterOptions?)"/>) are signed together as one file with
+    /// one hard binding, and the claim thumbnail is of the first. A format that cannot hold the store throws
+    /// <see cref="UnsupportedFormatException"/> rather than writing an unsigned file. Defaults to <see langword="null"/>.
     /// </summary>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-on-save"/>

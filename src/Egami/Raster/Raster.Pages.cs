@@ -331,7 +331,7 @@ public abstract partial class Raster
         ArgumentNullException.ThrowIfNull(format);
         cancellationToken.ThrowIfCancellationRequested();
         using PooledBufferStream buffer = new();
-        FormatPipeline.SaveAll([.. rasters], buffer, format, options ?? WriterOptions.Default);
+        await FormatPipeline.SaveAllAsync([.. rasters], buffer, format, options ?? WriterOptions.Default, cancellationToken).ConfigureAwait(false);
         await stream.WriteAsync(buffer.Written, cancellationToken).ConfigureAwait(false);
     }
 
