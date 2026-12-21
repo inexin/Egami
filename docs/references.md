@@ -307,6 +307,14 @@ For Sixel, DEC's VT330/VT340 Programmer Reference Manual (chapter 14, sixel grap
 Reference (EK-PPLV2-PM.B01, chapter 5 and Table 2-2) are the references. Other Sixel implementations are never read; some run
 only as black boxes in the comparison gates.
 
+For PICT, Apple's *Inside Macintosh: Imaging With QuickDraw* (Appendix A, "Picture Opcodes", and the chapters on regions, patterns,
+transfer modes, CopyBits and pixel maps), *Inside Macintosh: Text* and *More Macintosh Toolbox* (the Font Manager, the `FOND`,
+`NFNT` and `FONT` resources), the Technical Notes on pictures, and the QuickTime File Format Specification (image descriptions and
+the still-image codecs) are the references. The renderer was written by the maintainer as the ClassicMac project (MIT) and moved
+here; where the documents were silent, it follows the behaviour of Mac OS 9's and the 68k ROM's QuickDraw, which it checks against
+pictures drawn by a Macintosh emulator (the screenshots are not committed; see the PICT guide). Executor (MIT) is the one other
+implementation whose code it follows closely: its notice is in `THIRD-PARTY-NOTICES.md`.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its
@@ -416,7 +424,7 @@ LGPL code is never read.
 | Apple ALAC (macosforge/alac, commit c38887c) | Apache-2.0 | The ALAC decoder and encoder (`src/Egami.Video/Audio/Codecs/Alac`), so packets equal Apple's encoder's byte for byte; `tools/video/alacref` builds Apple's code as the reference |
 | minimp3 (lieff) | CC0 1.0 | The MPEG audio decoder (`src/Egami.Video/Audio/Codecs/Mp3`): frame decoding, tables, synthesis and frame search; its copies of the ISO compliance streams and references test it |
 | oxideav-aac (Karpelès Lab, commit ff39596) | MIT | The AAC LC decoder (`src/Egami.Video/Audio/Codecs/Aac`): syntax parsing, tables, inverse quantization, stereo tools, noise substitution, TNS and the filterbank, rewritten over float buffers; parts of the AAC LC encoder: window switching and grouping, the intensity and noise tests, codebook costs and sections, TNS analysis and the block layout |
-| craft-raw (`crates/raw` of storytold/craft-libs, commit 2c189086) | MIT OR Apache-2.0, taken under MIT | Sony ARW6 in Egami.Formats.Extended (`Raw/SonyArw6.cs`, `Raw/SonyLlvc.cs`): the strip layout, the departures from SMPTE RDD 34, the colour reconstruction and the companding curve. In-camera lens corrections (`Raw/RawInCameraLens.cs`): the makers' table layouts, fits and limits. Nikon packed NEFs and small raws (`Raw/MakerDecoders.cs`, `NikonPacked` and `NikonSmall`; its `nef.rs` at commit f3256fd): read for the layouts only (LSB-first packing, the row strides, 4:2:2 YCbCr samples), every constant measured again against Adobe DNG Converter's DNGs, no code translated. Its ORF decoder is not read |
+| craft-raw (`crates/raw` of storytold/craft-libs, commit 2c189086) | MIT OR Apache-2.0, taken under MIT | Sony ARW6 in Egami.Formats.Extended (`Raw/SonyArw6.cs`, `Raw/SonyLlvc.cs`): the strip layout, the departures from SMPTE RDD 34, the colour reconstruction and the companding curve. In-camera lens corrections (`Raw/RawInCameraLens.cs`): the makers' table layouts, fits and limits. Nikon packed NEFs and small raws (`Raw/MakerDecoders.cs`, `NikonPacked` and `NikonSmall`; its `nef.rs` at commit f3256fd): read for the layouts only (LSB-first packing, the row strides, 4:2:2 YCbCr samples), every constant measured again against Adobe DNG Converter's DNGs, no code translated. Epson ERF, Mamiya MEF and Hasselblad 3FR and FFF in Egami.Formats.Extended (`Raw/MakerParser.cs`, `Raw/MakerDecoders.cs`, `Raw/LosslessJpeg.cs`, `Raw/RawWhiteEstimate.cs`): the Epson 16-byte blocks, the maker-note tags and picture origin, Hasselblad's selection value 8 lossless JPEG and the embedded 3FR header of an FFF, the preview-based white balance. Its ORF decoder is not read |
 | GoPro gpr (gopro/gpr, commit 446c736) | Apache-2.0 OR MIT, taken under MIT | GoPro GPR raw files in Egami.Formats.Extended (`Raw/Vc5Decoder.cs`, `Raw/Vc5Codebook.cs`): the VC-5 (SMPTE ST 2073) stream's tags, the run-length codebook, the dequantisation, the inverse 2-6 wavelet and the packing to the mosaic, translated closely from `vc5_decoder` and `vc5_common`. `gpr_tools` is built on the maintainer's PC as a black box to check mosaics bit for bit; it is never committed |
 
 ### Tools run as black boxes only (never read)

@@ -81,6 +81,62 @@ Egami.Formats.Extended.Layers.LayeredMask.IsDisabled.get -> bool
 Egami.Formats.Extended.Layers.LayeredMask.Pixels.get -> Egami.Raster!
 Egami.Formats.Extended.OpenRaster.OpenRasterFormat
 Egami.Formats.Extended.PaintNet.PdnFormat
+Egami.Formats.Extended.Pict.PictFormat
+Egami.Formats.Extended.Pict.PictReaderOptions
+Egami.Formats.Extended.Pict.PictReaderOptions.Equals(Egami.Formats.Extended.Pict.PictReaderOptions? other) -> bool
+Egami.Formats.Extended.Pict.PictReaderOptions.Fonts.get -> Egami.Formats.Extended.QuickDraw.FontLibrary?
+Egami.Formats.Extended.Pict.PictReaderOptions.Fonts.init -> void
+Egami.Formats.Extended.Pict.PictReaderOptions.PictReaderOptions() -> void
+Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha.get -> bool
+Egami.Formats.Extended.Pict.PictReaderOptions.PreserveAlpha.init -> void
+Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw.get -> Egami.Formats.Extended.QuickDraw.QuickDrawVersion
+Egami.Formats.Extended.Pict.PictReaderOptions.QuickDraw.init -> void
+Egami.Formats.Extended.Pict.PictReaderOptions.Resolution.get -> Egami.Formats.Extended.Pict.PictResolution
+Egami.Formats.Extended.Pict.PictReaderOptions.Resolution.init -> void
+Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth.get -> int
+Egami.Formats.Extended.Pict.PictReaderOptions.ScreenDepth.init -> void
+Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback.get -> Egami.Formats.Extended.QuickDraw.ITextFallback?
+Egami.Formats.Extended.Pict.PictReaderOptions.TextFallback.init -> void
+Egami.Formats.Extended.Pict.PictResolution
+Egami.Formats.Extended.Pict.PictResolution.Native = 0 -> Egami.Formats.Extended.Pict.PictResolution
+Egami.Formats.Extended.Pict.PictResolution.PictureFrame = 1 -> Egami.Formats.Extended.Pict.PictResolution
+Egami.Formats.Extended.QuickDraw.FontLibrary
+Egami.Formats.Extended.QuickDraw.FontLibrary.AddFamily(int familyId, string? name, byte[]! fond) -> void
+Egami.Formats.Extended.QuickDraw.FontLibrary.AddFont(int resourceId, byte[]! data, string? familyName = null) -> void
+Egami.Formats.Extended.QuickDraw.FontLibrary.AddFontColorTable(int resourceId, byte[]! data) -> void
+Egami.Formats.Extended.QuickDraw.FontLibrary.AddNfnt(int resourceId, byte[]! data) -> void
+Egami.Formats.Extended.QuickDraw.FontLibrary.AddResourceFork(byte[]! resourceFork) -> int
+Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId.get -> int
+Egami.Formats.Extended.QuickDraw.FontLibrary.ApplicationFontId.init -> void
+Egami.Formats.Extended.QuickDraw.FontLibrary.FontLibrary() -> void
+Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId.get -> int
+Egami.Formats.Extended.QuickDraw.FontLibrary.SystemFontId.init -> void
+Egami.Formats.Extended.QuickDraw.ITextFallback
+Egami.Formats.Extended.QuickDraw.ITextFallback.Render(string! text, Egami.Formats.Extended.QuickDraw.TextFallbackStyle style) -> Egami.Formats.Extended.QuickDraw.TextFallbackMask?
+Egami.Formats.Extended.QuickDraw.QuickDrawVersion
+Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacOS9 = 0 -> Egami.Formats.Extended.QuickDraw.QuickDrawVersion
+Egami.Formats.Extended.QuickDraw.QuickDrawVersion.MacRom = 1 -> Egami.Formats.Extended.QuickDraw.QuickDrawVersion
+Egami.Formats.Extended.QuickDraw.TextFallbackMask
+Egami.Formats.Extended.QuickDraw.TextFallbackMask.Advance.get -> float
+Egami.Formats.Extended.QuickDraw.TextFallbackMask.Bits.get -> byte[]!
+Egami.Formats.Extended.QuickDraw.TextFallbackMask.Height.get -> int
+Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginX.get -> int
+Egami.Formats.Extended.QuickDraw.TextFallbackMask.OriginY.get -> int
+Egami.Formats.Extended.QuickDraw.TextFallbackMask.TextFallbackMask(int width, int height, int originX, int originY, byte[]! bits, float advance) -> void
+Egami.Formats.Extended.QuickDraw.TextFallbackMask.Width.get -> int
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Deconstruct(out int FontId, out int Face, out int Size, out string? FontName) -> void
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Equals(Egami.Formats.Extended.QuickDraw.TextFallbackStyle other) -> bool
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face.get -> int
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Face.init -> void
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId.get -> int
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontId.init -> void
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName.get -> string?
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.FontName.init -> void
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size.get -> int
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size.init -> void
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.TextFallbackStyle() -> void
+Egami.Formats.Extended.QuickDraw.TextFallbackStyle.TextFallbackStyle(int FontId, int Face, int Size, string? FontName = null) -> void
 Egami.Formats.Extended.Sixel.SixelDetails
 Egami.Formats.Extended.Sixel.SixelDetails.BackgroundMode.get -> int
 Egami.Formats.Extended.Sixel.SixelDetails.BackgroundMode.set -> void
@@ -121,15 +177,22 @@ override Egami.Formats.Extended.Layers.LayeredFlattenOptions.ToString() -> strin
 override Egami.Formats.Extended.Layers.LayeredLayerInfo.Equals(object? obj) -> bool
 override Egami.Formats.Extended.Layers.LayeredLayerInfo.GetHashCode() -> int
 override Egami.Formats.Extended.Layers.LayeredLayerInfo.ToString() -> string!
+override Egami.Formats.Extended.Pict.PictReaderOptions.<Clone>$() -> Egami.Formats.Extended.Pict.PictReaderOptions!
+override Egami.Formats.Extended.Pict.PictReaderOptions.Equals(object? obj) -> bool
+override Egami.Formats.Extended.Pict.PictReaderOptions.GetHashCode() -> int
+override Egami.Formats.Extended.Pict.PictReaderOptions.ToString() -> string!
+override Egami.Formats.Extended.QuickDraw.TextFallbackStyle.GetHashCode() -> int
 override Egami.Formats.Extended.Sixel.SixelDetails.Copy() -> Egami.Metadata.FormatDetails!
 override Egami.Formats.Extended.Sixel.SixelReaderOptions.<Clone>$() -> Egami.Formats.Extended.Sixel.SixelReaderOptions!
 override Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(object? obj) -> bool
 override Egami.Formats.Extended.Sixel.SixelReaderOptions.GetHashCode() -> int
 override Egami.Formats.Extended.Sixel.SixelReaderOptions.ToString() -> string!
+override sealed Egami.Formats.Extended.Pict.PictReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
 override sealed Egami.Formats.Extended.Sixel.SixelReaderOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
 static Egami.Formats.Extended.ExtendedContextExtensions.WithKrita(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithOpenRaster(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithPaintNet(this Egami.EgamiContext! context) -> Egami.EgamiContext!
+static Egami.Formats.Extended.ExtendedContextExtensions.WithPict(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithSixel(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.ExtendedContextExtensions.WithXcf(this Egami.EgamiContext! context) -> Egami.EgamiContext!
 static Egami.Formats.Extended.Krita.KritaFormat.Info.get -> Egami.Formats.FormatInfo!
@@ -144,9 +207,17 @@ static Egami.Formats.Extended.Layers.LayeredLayerInfo.operator !=(Egami.Formats.
 static Egami.Formats.Extended.Layers.LayeredLayerInfo.operator ==(Egami.Formats.Extended.Layers.LayeredLayerInfo? left, Egami.Formats.Extended.Layers.LayeredLayerInfo? right) -> bool
 static Egami.Formats.Extended.OpenRaster.OpenRasterFormat.Info.get -> Egami.Formats.FormatInfo!
 static Egami.Formats.Extended.PaintNet.PdnFormat.Info.get -> Egami.Formats.FormatInfo!
+static Egami.Formats.Extended.Pict.PictFormat.Info.get -> Egami.Formats.FormatInfo!
+static Egami.Formats.Extended.Pict.PictReaderOptions.Default.get -> Egami.Formats.Extended.Pict.PictReaderOptions!
+static Egami.Formats.Extended.Pict.PictReaderOptions.operator !=(Egami.Formats.Extended.Pict.PictReaderOptions? left, Egami.Formats.Extended.Pict.PictReaderOptions? right) -> bool
+static Egami.Formats.Extended.Pict.PictReaderOptions.operator ==(Egami.Formats.Extended.Pict.PictReaderOptions? left, Egami.Formats.Extended.Pict.PictReaderOptions? right) -> bool
+static Egami.Formats.Extended.QuickDraw.TextFallbackStyle.operator !=(Egami.Formats.Extended.QuickDraw.TextFallbackStyle left, Egami.Formats.Extended.QuickDraw.TextFallbackStyle right) -> bool
+static Egami.Formats.Extended.QuickDraw.TextFallbackStyle.operator ==(Egami.Formats.Extended.QuickDraw.TextFallbackStyle left, Egami.Formats.Extended.QuickDraw.TextFallbackStyle right) -> bool
 static Egami.Formats.Extended.Sixel.SixelFormat.Info.get -> Egami.Formats.FormatInfo!
 static Egami.Formats.Extended.Sixel.SixelReaderOptions.Default.get -> Egami.Formats.Extended.Sixel.SixelReaderOptions!
 static Egami.Formats.Extended.Sixel.SixelReaderOptions.operator !=(Egami.Formats.Extended.Sixel.SixelReaderOptions? left, Egami.Formats.Extended.Sixel.SixelReaderOptions? right) -> bool
 static Egami.Formats.Extended.Sixel.SixelReaderOptions.operator ==(Egami.Formats.Extended.Sixel.SixelReaderOptions? left, Egami.Formats.Extended.Sixel.SixelReaderOptions? right) -> bool
 static Egami.Formats.Extended.Sixel.SixelWriterOptions.Default.get -> Egami.Formats.Extended.Sixel.SixelWriterOptions!
 static Egami.Formats.Extended.Xcf.XcfFormat.Info.get -> Egami.Formats.FormatInfo!
+~override Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Equals(object obj) -> bool
+~override Egami.Formats.Extended.QuickDraw.TextFallbackStyle.ToString() -> string

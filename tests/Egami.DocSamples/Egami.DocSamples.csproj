@@ -26,6 +26,7 @@
     <None Include="../images/ops/duck.png" Link="images/duck.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/c2pa/signed.jpg" Link="images/signed.jpg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/gif/loop-3.gif" Link="images/loop.gif" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../images/pict/golden/shapes.pict" Link="images/shapes.pict" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/ico/set.ico" Link="images/app.ico" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/fuzz/xcf-seeds/groups.xcf" Link="images/drawing.xcf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/fuzz/pdn-seeds/two.pdn" Link="images/drawing.pdn" CopyToOutputDirectory="PreserveNewest" />

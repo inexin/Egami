@@ -10,6 +10,8 @@ using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.Layers;
 using Egami.Formats.Extended.OpenRaster;
 using Egami.Formats.Extended.PaintNet;
+using Egami.Formats.Extended.Pict;
+using Egami.Formats.Extended.QuickDraw;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sixel;
 using Egami.Formats.Extended.Xcf;
@@ -19,12 +21,27 @@ using Egami.Quantization;
 namespace Egami.Fuzz;
 
 /// <summary>
-/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf, krita and paintnet): each loads its format every way, Probe,
+/// The Egami.Formats.Extended fuzz targets (pcx, sgi, sun, xbm, xpm, wbmp, farbfeld, dds, ktx, ktx2, jpegls, dpx, cineon, fits, raw, djvu, sixel, openraster, xcf, krita, paintnet and pict): each loads its format every way, Probe,
 /// Load leniently and strictly, as Rgba8 from a stream that cannot seek and row by row through RasterDecoder, which must agree
 /// with Load; a file that loads is saved back in its format and must load again at its size. Only EgamiExceptions may escape.
 /// </summary>
 internal static class ExtendedFuzzTarget
 {
+    /// <summary>
+    /// Checks the rows a decoder streamed against the rows Load gave. A method of its own: this loop in the giant Load method made
+    /// the JIT compile an on-stack replacement of all of it, seconds long, on a tall picture, which AFL counted as a hang.
+    /// </summary>
+    private static void CompareRows(string name, Raster<Rgba8> band, Raster<Rgba8> converted, int y, int rows)
+    {
+        for (int i = 0; i < rows; i++)
+        {
+            if (!band.Row(i).SequenceEqual(converted.Row(y + i)))
+            {
+                throw new InvalidOperationException($"{name}: row {y + i} streams differently from Load.");
+            }
+        }
+    }
+
     public static void Load(byte[] data, EgamiContext context, string name)
     {
         context = context.WithExtendedFormats();
@@ -53,14 +70,7 @@ internal static class ExtendedFuzzTarget
                 int y = 0;
                 while (decoder.ReadRows(band) is int rows and > 0)
                 {
-                    for (int i = 0; i < rows; i++)
-                    {
-                        if (!band.Row(i).SequenceEqual(converted.Row(y + i)))
-                        {
-                            throw new InvalidOperationException($"{name}: row {y + i} streams differently from Load.");
-                        }
-                    }
-
+                    CompareRows(name, band, converted, y, rows);
                     y += rows;
                 }
 
@@ -163,6 +173,24 @@ internal static class ExtendedFuzzTarget
                     using Raster small = Raster.Load(data, format, context, options with { MinimumSize = new Size(1, 1) });
                 }
 
+                if (format == PictFormat.Info)
+                {
+                    // Both QuickDraws, at the picture frame and at its own resolution, on every screen depth: each must load at the size Probe gives.
+                    foreach (QuickDrawVersion version in (QuickDrawVersion[])[QuickDrawVersion.MacOS9, QuickDrawVersion.MacRom])
+                    {
+                        foreach (PictResolution resolution in (PictResolution[])[PictResolution.PictureFrame, PictResolution.Native])
+                        {
+                            PictReaderOptions pict = new() { Recovery = recovery, QuickDraw = version, Resolution = resolution, ScreenDepth = version == QuickDrawVersion.MacRom ? 8 : 32 };
+                            RasterInfo pictInfo = Raster.Probe(data, format, context, pict);
+                            using Raster other = Raster.Load(data, format, context, pict);
+                            if (other.Width != pictInfo.Width || other.Height != pictInfo.Height)
+                            {
+                                throw new InvalidOperationException($"{name}: Probe says {pictInfo.Width}×{pictInfo.Height} for {version} {resolution}, Load gives {other.Width}×{other.Height}.");
+                            }
+                        }
+                    }
+                }
+
                 if (format == SixelFormat.Info)
                 {
                     // Every string as a frame, and the register numbers.
@@ -210,10 +238,10 @@ internal static class ExtendedFuzzTarget
             catch (EgamiException)
             {
             }
-            catch (NotSupportedException) when (recovery == RecoveryMode.Lenient || format == RawFormat.Info)
+            catch (NotSupportedException) when (recovery == RecoveryMode.Lenient || format == RawFormat.Info || format == PictFormat.Info)
             {
                 // A writer refuses sizes its format cannot hold, such as PCX over 65,534 pixels wide; RAW, as core TIFF does,
-                // refuses sample layouts and compressions it does not read.
+                // refuses sample layouts and compressions it does not read, and PICT pixel formats and QuickTime codecs it does not draw.
             }
         }
     }

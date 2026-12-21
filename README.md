@@ -44,7 +44,7 @@ Add only the packages you use. Each one has its own guides, and its name links t
 | --- | --- | --- | --- |
 | [Egami](src/Egami) | Rasters and pixel types; PNG, JPEG, GIF, WebP, TIFF, JPEG XL, AVIF and more; resizing, color management, filters, metadata, tensors for machine learning | [Getting started](https://inexin.github.io/Egami/v1/articles/getting-started.html), [formats](https://inexin.github.io/Egami/v1/articles/formats/index.html), [all guides](https://inexin.github.io/Egami/v1/articles/guides/index.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.svg)](https://www.nuget.org/packages/Egami) |
 | [Egami.Heic](src/Egami.Heic) | Reads and writes HEIC phone photos; opt-in because HEVC is covered by patents | [Guide](https://inexin.github.io/Egami/v1/articles/formats/heic.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Heic.svg)](https://www.nuget.org/packages/Egami.Heic) |
-| [Egami.Formats.Extended](src/Egami.Formats.Extended) | Extra image formats as plugins: camera RAW (developed on load, converted to DNG), DDS textures, DPX and Cineon film frames, FITS, PCX, SGI, Sun raster, XBM, XPM, WBMP, Farbfeld and Sixel, DjVu documents (read); the DICOM dataset as a preview | [Guide](https://inexin.github.io/Egami/v1/articles/formats/extended.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Formats.Extended.svg)](https://www.nuget.org/packages/Egami.Formats.Extended) |
+| [Egami.Formats.Extended](src/Egami.Formats.Extended) | Extra image formats as plugins: camera RAW (developed on load, converted to DNG), DDS textures, DPX and Cineon film frames, FITS, PCX, SGI, Sun raster, XBM, XPM, WBMP, Farbfeld and Sixel, DjVu documents and Macintosh PICT pictures (read); the DICOM dataset as a preview | [Guide](https://inexin.github.io/Egami/v1/articles/formats/extended.html) | [![NuGet](https://img.shields.io/nuget/v/Egami.Formats.Extended.svg)](https://www.nuget.org/packages/Egami.Formats.Extended) |
 
 ### Drawing and text
 
@@ -113,7 +113,7 @@ The documentation is at [inexin.github.io/Egami](https://inexin.github.io/Egami/
   limits. They are grouped by package and go from the basics to the specialized, and many end with recipes for common tasks.
 - **The [API reference](https://inexin.github.io/Egami/v1/api/Egami.html)** lists every type and member.
 
-What each version adds is in the [changelog](CHANGELOG.md).
+What each version adds is in the [release notes](https://github.com/inexin/Egami/releases). [CHANGELOG.md](CHANGELOG.md) keeps the history up to December 2026.
 
 ## Contributing
 

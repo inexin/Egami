@@ -3,15 +3,15 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+> From the first pull request after 21 December 2026 this file is no longer edited. The notes of a release are the GitHub
+> release notes, generated from the titles of the merged pull requests. What is listed here stays as history.
+
 ## Unreleased
 
-- Egami: signing Content Credentials goes further (C2PA 2.5). `C2paSigningOptions.TimeStampUrl` and `Http` add an RFC 3161
-  time stamp (`sigTst2`) so that the signature outlives the certificate; `StapleOcsp` staples OCSP responses of the chain
-  (`rVals`); both are off by default and fetch nothing without the client you pass (`RequireTimeStamp` refuses to sign without
-  one). `Thumbnails` adds the claim and parent thumbnails (`c2pa.thumbnail.claim`, `c2pa.thumbnail.ingredient`).
-  `Raster.UpdateContentCredentials` (and `...Async`) adds an update manifest, with `UpdateRoom` leaving padding in the store for
-  it. `WriterOptions.ContentCredentials` (`C2paSaveSigning`) signs a file as it is saved from a raster. `AddAiDisclosure`,
-  `AddTrainingMining` and `AddMetadata` build those assertions, with `C2paOversightLevel` and `C2paTrainingUse`.
+- Egami.Formats.Extended: reads Epson ERF (R-D1, R-D1s, R-D1x), Mamiya MEF (ZD, from the layout only: no camera file was
+  tested) and Hasselblad 3FR and FFF, including the lossless JPEG with selection value 8. ERF and MEF files record no white
+  balance, so a develop measures it from the embedded preview, or uses daylight with a `Raw.WhiteBalanceDaylight` warning.
+  `RawFormat.Info.Extensions` gains `erf`, `mef`, `3fr` and `fff`, and the camera table 16 Epson and Hasselblad rows.
 - Egami.Formats.Extended: reads GoPro GPR raw files (the HERO5 to HERO11 Black and the Fusion), a DNG whose raw data is VC-5
   (compression 9). Mosaics are bit for bit those GoPro's decoder writes. A zero AsShotNeutral counts as none, and the HERO7 and
   HERO10 develop with Adobe's measured colour matrices.
@@ -44,6 +44,17 @@ changes that break code come only in a new major version.
   `format`, and `egami info` shows the number of layers.
 
 ## Egami.Formats.Extended 1.8.0 (unreleased)
+
+### PICT
+
+- Reads Macintosh PICT pictures (`.pict`, `.pct`, `.pic`; versions 1, 2 and extended 2, with or without the 512-byte file
+  header): `PictFormat`, `PictReaderOptions` (`QuickDraw`, `ScreenDepth`, `Resolution`, `Fonts`, `TextFallback`,
+  `PreserveAlpha`), `PictResolution`, `QuickDrawVersion`, `FontLibrary`, `ITextFallback` and `WithPict()`, part of
+  `WithExtendedFormats()`. Load draws the picture with a software QuickDraw that reproduces Mac OS 9's or the 68k ROM's integer
+  behaviour (regions, patterns, transfer modes, CopyBits scaling, pixel maps of every depth, screens of 1 to 16 bits, text from
+  the bitmap fonts of a Macintosh you supply) at the picture frame's size and 72 dpi. QuickTime still images inside a picture
+  decode with the package's own codecs (Animation, Cinepak, Apple Video, Graphics, Planar RGB, raw, YUV, TGA) and with Egami's
+  readers for JPEG, PNG, GIF, TIFF, WebP and BMP. PICT is read only.
 
 ### Layered files
 
