@@ -415,6 +415,24 @@ public abstract partial class Raster
         long start = stream.Position;
         try
         {
+            // The brand of an ISO base media file names it: probing reads such a file whole, which signing has no need for.
+            Span<byte> head = stackalloc byte[12];
+            if (stream.Read(head) == 12 && head[4..8].SequenceEqual("ftyp"u8))
+            {
+                ReadOnlySpan<byte> brand = head[8..];
+                if (brand.SequenceEqual("avif"u8) || brand.SequenceEqual("avis"u8))
+                {
+                    return "image/avif";
+                }
+
+                if (brand.SequenceEqual("heic"u8) || brand.SequenceEqual("heix"u8) || brand.SequenceEqual("heim"u8)
+                    || brand.SequenceEqual("heis"u8) || brand.SequenceEqual("hevc"u8) || brand.SequenceEqual("hevx"u8))
+                {
+                    return "image/heic";
+                }
+            }
+
+            stream.Position = start;
             return Probe(stream, context).Format.MimeTypes is [string first, ..] ? first : null;
         }
         catch (EgamiException)

@@ -161,4 +161,204 @@ public class C2paSigningFormatTests
         Assert.NotNull(parent.ActiveManifest);
         Assert.True(result.Store.Manifests.Count >= 2);
     }
+
+    public static TheoryData<string, string> EveryAlgorithmInEveryFormat()
+    {
+        TheoryData<string, string> data = [];
+        foreach (string file in new[]
+        {
+            "tiff/bilevel-packbits.tif", "tiff/rgb8-bigtiff.tif", "gif/colors-2.gif", "webp/lossless-colors-16.webp", "jxl/duck-12bit-lossless.jxl",
+            "heic/odd-31x17.heic", "avif/duck-420-q60.avif", "mpf/uhdr-default.jpg",
+        })
+        {
+            foreach (string algorithm in new[]
+            {
+                "ES256", "ES384", "ES512", "ESP256", "PS256", "PS384", "PS512", "EdDSA", "ML-DSA-44", "ML-DSA-65", "ML-DSA-87",
+            })
+            {
+                data.Add(file, algorithm);
+            }
+        }
+
+        return data;
+    }
+
+    [Theory]
+    [MemberData(nameof(EveryAlgorithmInEveryFormat))]
+    public void EveryAlgorithmSignsAndVerifiesInEveryFormat(string name, string algorithm)
+    {
+        (C2paSigner signer, _) = C2paSigningCaseTests.SignerFor(algorithm);
+        byte[] file = Sign(Read(name), signer).File;
+
+        C2paVerification verification = Verify(file);
+        Assert.Empty(Failures(verification));
+        Assert.Equal(C2paValidationState.Trusted, verification.State);
+        Assert.Contains("claimSignature.validated", Codes(verification));
+    }
+
+    // ---- offsets of a file with a movie ------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("heic/pan-sequence.heic")]
+    [InlineData("heic/pan-sequence-intra.heic")]
+    public void TheChunkOffsetsOfAnImageSequenceStillFindTheirSamples(string name)
+    {
+        byte[] source = Read(name);
+        byte[] file = Sign(source).File;
+
+        List<long> before = ChunkOffsets(source);
+        List<long> after = ChunkOffsets(file);
+        Assert.NotEmpty(before);
+        Assert.Equal(before.Count, after.Count);
+        for (int i = 0; i < before.Count; i++)
+        {
+            Assert.True(
+                source.AsSpan((int)before[i], 16).SequenceEqual(file.AsSpan((int)after[i], 16)), $"chunk {i} is not where its offset says");
+        }
+
+        Assert.NotEqual(before, after);
+    }
+
+    private static List<long> ChunkOffsets(byte[] file)
+    {
+        List<long> offsets = [];
+        Walk(file, 0, file.Length, offsets);
+        return offsets;
+
+        static void Walk(byte[] file, long from, long to, List<long> offsets)
+        {
+            for (long at = from; at + 8 <= to;)
+            {
+                long size = BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan((int)at));
+                string type = System.Text.Encoding.ASCII.GetString(file, (int)at + 4, 4);
+                if (size == 0)
+                {
+                    size = to - at;
+                }
+
+                if (size < 8 || at + size > to)
+                {
+                    return;
+                }
+
+                switch (type)
+                {
+                    case "moov" or "trak" or "mdia" or "minf" or "stbl":
+                        Walk(file, at + 8, at + size, offsets);
+                        break;
+                    case "stco":
+                        for (int i = 0; i < BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan((int)at + 12)); i++)
+                        {
+                            offsets.Add(BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan((int)at + 16 + (i * 4))));
+                        }
+
+                        break;
+                    case "co64":
+                        for (int i = 0; i < BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan((int)at + 12)); i++)
+                        {
+                            offsets.Add((long)BinaryPrimitives.ReadUInt64BigEndian(file.AsSpan((int)at + 16 + (i * 8))));
+                        }
+
+                        break;
+                }
+
+                at += size;
+            }
+        }
+    }
+
+    // ---- what a hash covers ------------------------------------------------------------------------------------------------------
+
+    [Theory]
+    [InlineData("heic/odd-31x17.heic")]
+    [InlineData("avif/duck-420-q60.avif")]
+    public void ABoxHashFilesLeavesTheStoreBoxOutAndNothingElse(string name)
+    {
+        byte[] file = Sign(Read(name)).File;
+        C2paVerification verification = Verify(file);
+        Assert.Contains(verification.Status, s => s.Code == "assertion.bmffHash.match");
+
+        // The store is one uuid box after ftyp, with the purpose "manifest".
+        long ftyp = BinaryPrimitives.ReadUInt32BigEndian(file);
+        Assert.Equal("uuid", System.Text.Encoding.ASCII.GetString(file, (int)ftyp + 4, 4));
+        Assert.Equal("manifest", System.Text.Encoding.ASCII.GetString(file, (int)ftyp + 28, 8));
+
+        // Changing the offset an item is found at breaks the hash, which holds the offsets (16.3.2).
+        string[] failures = Failures(Verify(Changed(file, ftyp)));
+        Assert.NotEmpty(failures);
+    }
+
+    private static byte[] Changed(byte[] file, long storeBox)
+    {
+        byte[] copy = [.. file];
+        // The last byte before the store's end is part of the store: the signature fails, not the hash. A byte after it is the file's.
+        long after = storeBox + BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan((int)storeBox));
+        copy[after + 12] ^= 0x01;
+        return copy;
+    }
+
+    // ---- allocation --------------------------------------------------------------------------------------------------------------
+
+    // The files already hold credentials, so the check of what the file holds finds the store and never looks for a remote one in
+    // the XMP, which reads the whole file in some formats.
+    [Theory]
+    [InlineData("c2pa/signed.tif")]
+    [InlineData("c2pa/signed.gif")]
+    [InlineData("c2pa/signed.webp")]
+    [InlineData("c2pa/signed.jxl")]
+    [InlineData("c2pa/signed.avif")]
+    [Trait("Category", "Allocation")]
+    public void SigningAllocatesNothingThatGrowsWithTheFile(string name)
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+        C2paSigner signer = EcSigner();
+        long Allocated(int padding)
+        {
+            byte[] file = Padded(name, Read(name), padding);
+            using MemoryStream source = new(file, false);
+            using MemoryStream destination = new(file.Length + 65536);
+            long fewest = long.MaxValue;
+            for (int i = 0; i < 10; i++)
+            {
+                source.Position = 0;
+                destination.SetLength(0);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                Raster.SignContentCredentials(source, destination, signer, null, Now());
+                fewest = Math.Min(fewest, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+
+            return fewest;
+        }
+
+        long small = Allocated(100);
+        long large = Allocated(16 * 1024 * 1024);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{name}: {small:N0} bytes; with 16 MiB more: {large:N0} bytes");
+        Assert.True(large < small + 2_000, $"{large:N0} bytes for the large file, {small:N0} for the small one.");
+    }
+
+    // The file with more bytes in a place that carries no image: a trailing box, chunk, comment or unused space.
+    private static byte[] Padded(string name, byte[] file, int padding)
+    {
+        byte[] zeros = new byte[padding];
+        switch (Path.GetExtension(name))
+        {
+            case ".tif":
+                return [.. file, .. zeros];
+            case ".heic" or ".avif" or ".jxl":
+                byte[] box = new byte[8 + padding];
+                BinaryPrimitives.WriteUInt32BigEndian(box, (uint)box.Length);
+                "mdat"u8.CopyTo(box.AsSpan(4));
+                return [.. file, .. box];
+            case ".webp":
+                byte[] chunk = new byte[8 + padding];
+                "JUNK"u8.CopyTo(chunk);
+                BinaryPrimitives.WriteUInt32LittleEndian(chunk.AsSpan(4), (uint)padding);
+                byte[] riff = [.. file, .. chunk];
+                BinaryPrimitives.WriteUInt32LittleEndian(riff.AsSpan(4), (uint)(riff.Length - 8));
+                return riff;
+            default:
+                // A GIF: bytes after its trailer.
+                return [.. file, .. zeros];
+        }
+    }
 }
