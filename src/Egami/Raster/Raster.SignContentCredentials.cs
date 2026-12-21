@@ -46,7 +46,7 @@ public abstract partial class Raster
         EgamiContext? context = null)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return SignInPlaceAsync(path, signer, manifest, options, context, sync: true, CancellationToken.None).GetAwaiter().GetResult();
+        return SignInPlaceAsync(path, signer, manifest, options, context, sync: true, null, CancellationToken.None).GetAwaiter().GetResult();
     }
 
     /// <summary>
@@ -75,7 +75,7 @@ public abstract partial class Raster
         EgamiContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return SignInPlaceAsync(path, signer, manifest, options, context, sync: false, cancellationToken);
+        return SignInPlaceAsync(path, signer, manifest, options, context, sync: false, null, cancellationToken);
     }
 
     /// <summary>
@@ -105,7 +105,7 @@ public abstract partial class Raster
     {
         ArgumentNullException.ThrowIfNull(sourcePath);
         ArgumentNullException.ThrowIfNull(destinationPath);
-        return SignToPathAsync(sourcePath, destinationPath, signer, manifest, options, context, sync: true, CancellationToken.None)
+        return SignToPathAsync(sourcePath, destinationPath, signer, manifest, options, context, sync: true, null, CancellationToken.None)
             .GetAwaiter().GetResult();
     }
 
@@ -133,7 +133,7 @@ public abstract partial class Raster
     {
         ArgumentNullException.ThrowIfNull(sourcePath);
         ArgumentNullException.ThrowIfNull(destinationPath);
-        return SignToPathAsync(sourcePath, destinationPath, signer, manifest, options, context, sync: false, cancellationToken);
+        return SignToPathAsync(sourcePath, destinationPath, signer, manifest, options, context, sync: false, null, cancellationToken);
     }
 
     /// <summary>
@@ -196,18 +196,18 @@ public abstract partial class Raster
 
     // ---- the work --------------------------------------------------------------------------------------------------------------
 
-    private static async Task<C2paSigningResult> SignInPlaceAsync(
+    internal static async Task<C2paSigningResult> SignInPlaceAsync(
         string path, C2paSigner signer, C2paManifestBuilder? manifest, C2paSigningOptions? options, EgamiContext? context, bool sync,
-        CancellationToken cancellationToken)
+        SigningFormat? format, CancellationToken cancellationToken)
     {
         bool sidecar = options?.Sidecar == true;
-        return await SignToPathAsync(path, sidecar ? path + ".c2pa" : path, signer, manifest, options, context, sync, cancellationToken)
+        return await SignToPathAsync(path, sidecar ? path + ".c2pa" : path, signer, manifest, options, context, sync, format, cancellationToken)
             .ConfigureAwait(false);
     }
 
-    private static async Task<C2paSigningResult> SignToPathAsync(
+    internal static async Task<C2paSigningResult> SignToPathAsync(
         string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest, C2paSigningOptions? options,
-        EgamiContext? context, bool sync, CancellationToken cancellationToken)
+        EgamiContext? context, bool sync, SigningFormat? format, CancellationToken cancellationToken)
     {
         string full = Path.GetFullPath(destinationPath);
         string temporary = Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
@@ -217,8 +217,8 @@ public abstract partial class Raster
             using FileStream source = OpenRead(sourcePath);
             using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
             {
-                (result, _) = await SignStreamsAsync(
-                    source, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, cancellationToken)
+                (result, _) = await SignFileAsync(
+                    source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, format, cancellationToken)
                     .ConfigureAwait(false);
             }
 
