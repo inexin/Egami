@@ -2053,6 +2053,10 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
+Canon CRW: `src/Egami.Formats.Extended/Raw/CanonCrwDecoder.cs` holds the frozen code tables and the decoding model of
+`crates/crw` of craft-libs (commit f3256fd), and `CrwParser.cs` and `MrwParser.cs` the CIFF heap walk and the MRW block layouts
+of `crates/raw/src/crw.rs` and `mrw.rs`, translated to C#; the same license applies.
+
 ## gpr (GoPro)
 
 `src/Egami.Formats.Extended/Raw/Vc5Decoder.cs` and `Vc5Codebook.cs` hold code translated from GoPro's gpr

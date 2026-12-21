@@ -18,8 +18,8 @@ public static class RawFormat
     public static FormatInfo Info { get; } = new()
     {
         Name = "RAW",
-        MimeTypes = ["image/x-adobe-dng", "image/dng", "image/x-canon-cr2", "image/x-nikon-nef", "image/x-nikon-nrw", "image/x-pentax-pef", "image/x-sony-arw", "image/x-sony-sr2", "image/x-olympus-orf", "image/x-panasonic-rw2", "image/x-leica-rwl", "image/x-fuji-raf", "image/x-canon-cr3", "image/x-samsung-srw", "image/x-epson-erf", "image/x-mamiya-mef", "image/x-hasselblad-3fr", "image/x-hasselblad-fff", "image/x-gopro-gpr"],
-        Extensions = ["dng", "cr2", "nef", "nrw", "pef", "arw", "sr2", "orf", "rw2", "rwl", "raf", "cr3", "srw", "erf", "mef", "3fr", "fff", "gpr"],
+        MimeTypes = ["image/x-adobe-dng", "image/dng", "image/x-canon-cr2", "image/x-nikon-nef", "image/x-nikon-nrw", "image/x-pentax-pef", "image/x-sony-arw", "image/x-sony-sr2", "image/x-olympus-orf", "image/x-panasonic-rw2", "image/x-leica-rwl", "image/x-fuji-raf", "image/x-canon-cr3", "image/x-samsung-srw", "image/x-epson-erf", "image/x-mamiya-mef", "image/x-hasselblad-3fr", "image/x-hasselblad-fff", "image/x-gopro-gpr", "image/x-canon-crw", "image/x-minolta-mrw"],
+        Extensions = ["dng", "cr2", "nef", "nrw", "pef", "arw", "sr2", "orf", "rw2", "rwl", "raf", "cr3", "srw", "erf", "mef", "3fr", "fff", "gpr", "crw", "mrw"],
         SignatureLength = RawDetect.SignatureLength,
         Matches = RawDetect.Matches,
         Reader = new RawReader(),

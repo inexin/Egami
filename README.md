@@ -113,7 +113,7 @@ The documentation is at [inexin.github.io/Egami](https://inexin.github.io/Egami/
   limits. They are grouped by package and go from the basics to the specialized, and many end with recipes for common tasks.
 - **The [API reference](https://inexin.github.io/Egami/v1/api/Egami.html)** lists every type and member.
 
-What each version adds is in the [changelog](CHANGELOG.md).
+What each version adds is in the [release notes](https://github.com/inexin/Egami/releases). [CHANGELOG.md](CHANGELOG.md) keeps the history up to December 2026.
 
 ## Contributing
 
