@@ -85509,6 +85509,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.MetadataEditOptions.Recovery
   nameWithType: MetadataEditOptions.Recovery
+- uid: Egami.Metadata.MetadataEditOptions.Sign
+  name: Sign
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Sign
+  commentId: P:Egami.Metadata.MetadataEditOptions.Sign
+  fullName: Egami.Metadata.MetadataEditOptions.Sign
+  nameWithType: MetadataEditOptions.Sign
+- uid: Egami.Metadata.MetadataEditOptions.Sign*
+  name: Sign
+  href: api/Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_Sign_
+  commentId: Overload:Egami.Metadata.MetadataEditOptions.Sign
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditOptions.Sign
+  nameWithType: MetadataEditOptions.Sign
 - uid: Egami.Metadata.MetadataEditResult
   name: MetadataEditResult
   href: api/Egami.Metadata.MetadataEditResult.html
@@ -85580,6 +85593,19 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.MetadataEditResult.RemovedContentCredentials
   nameWithType: MetadataEditResult.RemovedContentCredentials
+- uid: Egami.Metadata.MetadataEditResult.Signing
+  name: Signing
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_Signing
+  commentId: P:Egami.Metadata.MetadataEditResult.Signing
+  fullName: Egami.Metadata.MetadataEditResult.Signing
+  nameWithType: MetadataEditResult.Signing
+- uid: Egami.Metadata.MetadataEditResult.Signing*
+  name: Signing
+  href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_Signing_
+  commentId: Overload:Egami.Metadata.MetadataEditResult.Signing
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditResult.Signing
+  nameWithType: MetadataEditResult.Signing
 - uid: Egami.Metadata.MetadataEditResult.Warnings
   name: Warnings
   href: api/Egami.Metadata.MetadataEditResult.html#Egami_Metadata_MetadataEditResult_Warnings
@@ -85593,6 +85619,70 @@ references:
   isSpec: "True"
   fullName: Egami.Metadata.MetadataEditResult.Warnings
   nameWithType: MetadataEditResult.Warnings
+- uid: Egami.Metadata.MetadataEditSigning
+  name: MetadataEditSigning
+  href: api/Egami.Metadata.MetadataEditSigning.html
+  commentId: T:Egami.Metadata.MetadataEditSigning
+  fullName: Egami.Metadata.MetadataEditSigning
+  nameWithType: MetadataEditSigning
+- uid: Egami.Metadata.MetadataEditSigning.#ctor(Egami.ContentCredentials.C2paSigner)
+  name: MetadataEditSigning(C2paSigner)
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning__ctor_Egami_ContentCredentials_C2paSigner_
+  commentId: M:Egami.Metadata.MetadataEditSigning.#ctor(Egami.ContentCredentials.C2paSigner)
+  name.vb: New(C2paSigner)
+  fullName: Egami.Metadata.MetadataEditSigning.MetadataEditSigning(Egami.ContentCredentials.C2paSigner)
+  fullName.vb: Egami.Metadata.MetadataEditSigning.New(Egami.ContentCredentials.C2paSigner)
+  nameWithType: MetadataEditSigning.MetadataEditSigning(C2paSigner)
+  nameWithType.vb: MetadataEditSigning.New(C2paSigner)
+- uid: Egami.Metadata.MetadataEditSigning.#ctor*
+  name: MetadataEditSigning
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning__ctor_
+  commentId: Overload:Egami.Metadata.MetadataEditSigning.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Metadata.MetadataEditSigning.MetadataEditSigning
+  fullName.vb: Egami.Metadata.MetadataEditSigning.New
+  nameWithType: MetadataEditSigning.MetadataEditSigning
+  nameWithType.vb: MetadataEditSigning.New
+- uid: Egami.Metadata.MetadataEditSigning.Manifest
+  name: Manifest
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning_Manifest
+  commentId: P:Egami.Metadata.MetadataEditSigning.Manifest
+  fullName: Egami.Metadata.MetadataEditSigning.Manifest
+  nameWithType: MetadataEditSigning.Manifest
+- uid: Egami.Metadata.MetadataEditSigning.Manifest*
+  name: Manifest
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning_Manifest_
+  commentId: Overload:Egami.Metadata.MetadataEditSigning.Manifest
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditSigning.Manifest
+  nameWithType: MetadataEditSigning.Manifest
+- uid: Egami.Metadata.MetadataEditSigning.Options
+  name: Options
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning_Options
+  commentId: P:Egami.Metadata.MetadataEditSigning.Options
+  fullName: Egami.Metadata.MetadataEditSigning.Options
+  nameWithType: MetadataEditSigning.Options
+- uid: Egami.Metadata.MetadataEditSigning.Options*
+  name: Options
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning_Options_
+  commentId: Overload:Egami.Metadata.MetadataEditSigning.Options
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditSigning.Options
+  nameWithType: MetadataEditSigning.Options
+- uid: Egami.Metadata.MetadataEditSigning.Signer
+  name: Signer
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning_Signer
+  commentId: P:Egami.Metadata.MetadataEditSigning.Signer
+  fullName: Egami.Metadata.MetadataEditSigning.Signer
+  nameWithType: MetadataEditSigning.Signer
+- uid: Egami.Metadata.MetadataEditSigning.Signer*
+  name: Signer
+  href: api/Egami.Metadata.MetadataEditSigning.html#Egami_Metadata_MetadataEditSigning_Signer_
+  commentId: Overload:Egami.Metadata.MetadataEditSigning.Signer
+  isSpec: "True"
+  fullName: Egami.Metadata.MetadataEditSigning.Signer
+  nameWithType: MetadataEditSigning.Signer
 - uid: Egami.Metadata.RasterMetadata
   name: RasterMetadata
   href: api/Egami.Metadata.RasterMetadata.html
@@ -108494,6 +108584,74 @@ references:
   isSpec: "True"
   fullName: Egami.Svg.SvgDocument.Save
   nameWithType: SvgDocument.Save
+- uid: Egami.Svg.SvgDocument.SignContentCredentials(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name: SignContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_
+  commentId: M:Egami.Svg.SvgDocument.SignContentCredentials(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name.vb: SignContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+  fullName: Egami.Svg.SvgDocument.SignContentCredentials(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Svg.SvgDocument.SignContentCredentials(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext)
+  nameWithType: SvgDocument.SignContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  nameWithType.vb: SvgDocument.SignContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+- uid: Egami.Svg.SvgDocument.SignContentCredentials(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name: SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_
+  commentId: M:Egami.Svg.SvgDocument.SignContentCredentials(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name.vb: SignContentCredentials(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+  fullName: Egami.Svg.SvgDocument.SignContentCredentials(string, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Svg.SvgDocument.SignContentCredentials(String, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext)
+  nameWithType: SvgDocument.SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  nameWithType.vb: SvgDocument.SignContentCredentials(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+- uid: Egami.Svg.SvgDocument.SignContentCredentials(System.String,System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name: SignContentCredentials(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_String_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_
+  commentId: M:Egami.Svg.SvgDocument.SignContentCredentials(System.String,System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)
+  name.vb: SignContentCredentials(String, String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+  fullName: Egami.Svg.SvgDocument.SignContentCredentials(string, string, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Svg.SvgDocument.SignContentCredentials(String, String, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext)
+  nameWithType: SvgDocument.SignContentCredentials(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  nameWithType.vb: SvgDocument.SignContentCredentials(String, String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext)
+- uid: Egami.Svg.SvgDocument.SignContentCredentials*
+  name: SignContentCredentials
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_
+  commentId: Overload:Egami.Svg.SvgDocument.SignContentCredentials
+  isSpec: "True"
+  fullName: Egami.Svg.SvgDocument.SignContentCredentials
+  nameWithType: SvgDocument.SignContentCredentials
+- uid: Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name: SignContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name.vb: SignContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+  fullName: Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.IO.Stream, System.IO.Stream, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext, System.Threading.CancellationToken)
+  nameWithType: SvgDocument.SignContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  nameWithType.vb: SvgDocument.SignContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+- uid: Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name: SignContentCredentialsAsync(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name.vb: SignContentCredentialsAsync(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+  fullName: Egami.Svg.SvgDocument.SignContentCredentialsAsync(string, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Svg.SvgDocument.SignContentCredentialsAsync(String, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext, System.Threading.CancellationToken)
+  nameWithType: SvgDocument.SignContentCredentialsAsync(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  nameWithType.vb: SvgDocument.SignContentCredentialsAsync(String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+- uid: Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.String,System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name: SignContentCredentialsAsync(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_String_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_
+  commentId: M:Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.String,System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)
+  name.vb: SignContentCredentialsAsync(String, String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+  fullName: Egami.Svg.SvgDocument.SignContentCredentialsAsync(string, string, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder?, Egami.ContentCredentials.C2paSigningOptions?, Egami.EgamiContext?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Svg.SvgDocument.SignContentCredentialsAsync(String, String, Egami.ContentCredentials.C2paSigner, Egami.ContentCredentials.C2paManifestBuilder, Egami.ContentCredentials.C2paSigningOptions, Egami.EgamiContext, System.Threading.CancellationToken)
+  nameWithType: SvgDocument.SignContentCredentialsAsync(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  nameWithType.vb: SvgDocument.SignContentCredentialsAsync(String, String, C2paSigner, C2paManifestBuilder, C2paSigningOptions, EgamiContext, CancellationToken)
+- uid: Egami.Svg.SvgDocument.SignContentCredentialsAsync*
+  name: SignContentCredentialsAsync
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentialsAsync_
+  commentId: Overload:Egami.Svg.SvgDocument.SignContentCredentialsAsync
+  isSpec: "True"
+  fullName: Egami.Svg.SvgDocument.SignContentCredentialsAsync
+  nameWithType: SvgDocument.SignContentCredentialsAsync
 - uid: Egami.Svg.SvgDocument.Size
   name: Size
   href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_Size
@@ -108520,6 +108678,31 @@ references:
   isSpec: "True"
   fullName: Egami.Svg.SvgDocument.Title
   nameWithType: SvgDocument.Title
+- uid: Egami.Svg.SvgDocument.VerifyContentCredentials(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name: VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_VerifyContentCredentials_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_
+  commentId: M:Egami.Svg.SvgDocument.VerifyContentCredentials(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name.vb: VerifyContentCredentials(Stream, ContentCredentialsOptions, EgamiContext)
+  fullName: Egami.Svg.SvgDocument.VerifyContentCredentials(System.IO.Stream, Egami.ContentCredentials.ContentCredentialsOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Svg.SvgDocument.VerifyContentCredentials(System.IO.Stream, Egami.ContentCredentials.ContentCredentialsOptions, Egami.EgamiContext)
+  nameWithType: SvgDocument.VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)
+  nameWithType.vb: SvgDocument.VerifyContentCredentials(Stream, ContentCredentialsOptions, EgamiContext)
+- uid: Egami.Svg.SvgDocument.VerifyContentCredentials(System.String,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name: VerifyContentCredentials(string, ContentCredentialsOptions?, EgamiContext?)
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_VerifyContentCredentials_System_String_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_
+  commentId: M:Egami.Svg.SvgDocument.VerifyContentCredentials(System.String,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)
+  name.vb: VerifyContentCredentials(String, ContentCredentialsOptions, EgamiContext)
+  fullName: Egami.Svg.SvgDocument.VerifyContentCredentials(string, Egami.ContentCredentials.ContentCredentialsOptions?, Egami.EgamiContext?)
+  fullName.vb: Egami.Svg.SvgDocument.VerifyContentCredentials(String, Egami.ContentCredentials.ContentCredentialsOptions, Egami.EgamiContext)
+  nameWithType: SvgDocument.VerifyContentCredentials(string, ContentCredentialsOptions?, EgamiContext?)
+  nameWithType.vb: SvgDocument.VerifyContentCredentials(String, ContentCredentialsOptions, EgamiContext)
+- uid: Egami.Svg.SvgDocument.VerifyContentCredentials*
+  name: VerifyContentCredentials
+  href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_VerifyContentCredentials_
+  commentId: Overload:Egami.Svg.SvgDocument.VerifyContentCredentials
+  isSpec: "True"
+  fullName: Egami.Svg.SvgDocument.VerifyContentCredentials
+  nameWithType: SvgDocument.VerifyContentCredentials
 - uid: Egami.Svg.SvgDocument.ViewBox
   name: ViewBox
   href: api/Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_ViewBox

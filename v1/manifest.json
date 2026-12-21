@@ -14245,6 +14245,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Metadata.MetadataEditSigning.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Metadata.MetadataEditSigning.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Metadata.MetadataEditSigning",
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.MetadataEditSigning.yml\" sourcestartlinenumber=\"1\">Signs the file an edit writes with Content Credentials (C2PA): a new manifest that opens the file as it was, records the\nmetadata edit as <code>c2pa.edited.metadata</code> and is signed with your key. See <xref href=\"Egami.Metadata.MetadataEditOptions.Sign\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Metadata.RasterMetadata.yml",
       "output": {
         ".html": {

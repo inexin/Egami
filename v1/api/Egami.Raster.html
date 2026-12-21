@@ -7860,7 +7860,7 @@ C2paSigningResult toStream = Raster.SignContentCredentials(source, destination, 
     <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
 </dd>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
-    <dd><p>The file is not a JPEG or PNG and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
+    <dd><p>The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>The file's Content Credentials cannot be read so as to keep them.</p>
@@ -7883,7 +7883,7 @@ C2paSigningResult toStream = Raster.SignContentCredentials(source, destination, 
   </h3>
 
   <div class="markdown level1 summary"><p>Signs an image file in place with Content Credentials (C2PA 2.5): a new manifest that records what was done to it,
-signed with your key, written into the file (JPEG and PNG) or to a <code>.c2pa</code> sidecar beside it (any format, see
+signed with your key, written into the file (JPEG, PNG, TIFF, DNG, GIF, WebP, JPEG XL, HEIF, HEIC and AVIF) or to a <code>.c2pa</code> sidecar beside it (any format, see
 <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a>). No pixel is decoded or changed.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -7967,7 +7967,7 @@ your object or your service: Egami asks it to sign and nothing else.
     <dd><p>The manifest holds something that cannot be written, such as an action called <code>c2pa.opened</code>.</p>
 </dd>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
-    <dd><p>The file is not a JPEG or PNG and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
+    <dd><p>The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>The file's Content Credentials cannot be read so as to keep them, or do not verify and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_RequireValidParent">RequireValidParent</a> is set.</p>
@@ -8058,7 +8058,7 @@ C2paSigningResult toStream = Raster.SignContentCredentials(source, destination, 
     <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
 </dd>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
-    <dd><p>The file is not a JPEG or PNG and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
+    <dd><p>The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>The file's Content Credentials cannot be read so as to keep them.</p>
@@ -8237,7 +8237,7 @@ foreach (EgamiDiagnostic warning in result.Warnings)
     <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
 </dd>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
-    <dd><p>The file is not a JPEG or PNG and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
+    <dd><p>The file is in a format that cannot hold the store (or is a fragmented HEIF file) and <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> is not set.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>The file's Content Credentials cannot be read so as to keep them.</p>

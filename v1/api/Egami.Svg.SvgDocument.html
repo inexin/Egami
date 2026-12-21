@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Svg_SvgDocument" data-uid="Egami.Svg.SvgDocument" class="text-break">
-Class SvgDocument  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L28"><i class="bi bi-code-slash"></i></a>
+Class SvgDocument  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L5"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -1320,11 +1320,605 @@ document.Save(stream);</code></pre>
 
 
 
+  <a id="Egami_Svg_SvgDocument_SignContentCredentials_" data-uid="Egami.Svg.SvgDocument.SignContentCredentials*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_SignContentCredentials_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_" data-uid="Egami.Svg.SvgDocument.SignContentCredentials(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)">
+  SignContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L140"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Signs an SVG file in a stream with Content Credentials and writes the signed file to another stream. See
+<a class="xref" href="Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_">SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static C2paSigningResult SignContentCredentials(Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The SVG file, read from its current position to its end. A stream that cannot seek is read into memory.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>Where to write. With <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> it receives the store alone.</p>
+</dd>
+    <dt><code>signer</code> <a class="xref" href="Egami.ContentCredentials.C2paSigner.html">C2paSigner</a></dt>
+    <dd><p>The key and certificates to sign with.</p>
+</dd>
+    <dt><code>manifest</code> <a class="xref" href="Egami.ContentCredentials.C2paManifestBuilder.html">C2paManifestBuilder</a></dt>
+    <dd><p>What to record, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html">C2paSigningOptions</a></dt>
+    <dd><p>How to sign, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.ContentCredentials.C2paSigningResult.html">C2paSigningResult</a></dt>
+    <dd><p>What was written and what the signing noticed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_SignContentCredentials_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// To another file, or from one stream to another. Neither changes the source.
+SvgDocument.SignContentCredentials("logo.svg", "logo-signed.svg", signer);
+
+using FileStream source = File.OpenRead("logo.svg");
+using FileStream destination = File.Create("logo-signed-2.svg");
+await SvgDocument.SignContentCredentialsAsync(source, destination, signer, cancellationToken: Ct);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The data is not an SVG, or it is not in UTF-8.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>A stream cannot be read or written.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Svg_SvgDocument_SignContentCredentials_" data-uid="Egami.Svg.SvgDocument.SignContentCredentials*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_" data-uid="Egami.Svg.SvgDocument.SignContentCredentials(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)">
+  SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Signs an SVG file in place with Content Credentials (C2PA 2.5): a new manifest that records what was done to it, signed
+with your key, written into the file as the Base64 text of a <code>c2pa:manifest</code> element in its <code>metadata</code> element
+(C2PA specification, A.3.3). The file is not parsed or written again as a document: every other byte stays as it was.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static C2paSigningResult SignContentCredentials(string path, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The SVG file, in UTF-8. With <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a> it is left as it is and <code>path.c2pa</code> is written.</p>
+</dd>
+    <dt><code>signer</code> <a class="xref" href="Egami.ContentCredentials.C2paSigner.html">C2paSigner</a></dt>
+    <dd><p>The key and certificates to sign with.</p>
+</dd>
+    <dt><code>manifest</code> <a class="xref" href="Egami.ContentCredentials.C2paManifestBuilder.html">C2paManifestBuilder</a></dt>
+    <dd><p>What to record, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for a file that was opened and saved again.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html">C2paSigningOptions</a></dt>
+    <dd><p>How to sign, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context whose limits and diagnostics apply, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.ContentCredentials.C2paSigningResult.html">C2paSigningResult</a></dt>
+    <dd><p>What was written and what the signing noticed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Sign the finished file: the store goes in as the Base64 text of a c2pa:manifest element in the metadata element, and every
+// other byte stays as it was. Changing the file afterwards, even its whitespace, breaks the hard binding.
+C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+C2paSigningResult result = SvgDocument.SignContentCredentials("logo.svg", signer, new C2paManifestBuilder { Title = "logo.svg" });
+Console.WriteLine($"{result.ManifestLabel}: {result.StoreLength} bytes");</code></pre>
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Sign the file once it is finished: the hard binding is a hash of every byte of the file but the Base64 text, so any
+edit afterwards, even to the whitespace, makes it fail. Credentials the file already holds are checked and kept as the
+new manifest's parent. See <a class="xref" href="Egami.Raster.html#Egami_Raster_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_">SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)</a>
+for what a signature does and does not promise.</p>
+</div>
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The file is not an SVG, or it is not in UTF-8.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The file's tags do not close, or it holds more than one manifest store.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a limit of the context.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>The file does not exist.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>The file cannot be read or written.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Svg_SvgDocument_SignContentCredentials_" data-uid="Egami.Svg.SvgDocument.SignContentCredentials*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_SignContentCredentials_System_String_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_" data-uid="Egami.Svg.SvgDocument.SignContentCredentials(System.String,System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext)">
+  SignContentCredentials(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Signs an SVG file with Content Credentials and writes the result to another file. See
+<a class="xref" href="Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_">SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static C2paSigningResult SignContentCredentials(string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>sourcePath</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The SVG file to sign. It is not changed.</p>
+</dd>
+    <dt><code>destinationPath</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The signed file, or the sidecar with <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html#Egami_ContentCredentials_C2paSigningOptions_Sidecar">Sidecar</a>. It is replaced if it exists.</p>
+</dd>
+    <dt><code>signer</code> <a class="xref" href="Egami.ContentCredentials.C2paSigner.html">C2paSigner</a></dt>
+    <dd><p>The key and certificates to sign with.</p>
+</dd>
+    <dt><code>manifest</code> <a class="xref" href="Egami.ContentCredentials.C2paManifestBuilder.html">C2paManifestBuilder</a></dt>
+    <dd><p>What to record, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html">C2paSigningOptions</a></dt>
+    <dd><p>How to sign, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.ContentCredentials.C2paSigningResult.html">C2paSigningResult</a></dt>
+    <dd><p>What was written and what the signing noticed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_SignContentCredentials_System_String_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// To another file, or from one stream to another. Neither changes the source.
+SvgDocument.SignContentCredentials("logo.svg", "logo-signed.svg", signer);
+
+using FileStream source = File.OpenRead("logo.svg");
+using FileStream destination = File.Create("logo-signed-2.svg");
+await SvgDocument.SignContentCredentialsAsync(source, destination, signer, cancellationToken: Ct);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The file is not an SVG, or it is not in UTF-8.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>The file does not exist.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>A file cannot be read or written.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_" data-uid="Egami.Svg.SvgDocument.SignContentCredentialsAsync*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_" data-uid="Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.IO.Stream,System.IO.Stream,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)">
+  SignContentCredentialsAsync(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L168"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Signs an SVG file in a stream, awaiting the signer. See <a class="xref" href="Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_">SignContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Task&lt;C2paSigningResult&gt; SignContentCredentialsAsync(Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The SVG file.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>Where to write.</p>
+</dd>
+    <dt><code>signer</code> <a class="xref" href="Egami.ContentCredentials.C2paSigner.html">C2paSigner</a></dt>
+    <dd><p>The key and certificates to sign with.</p>
+</dd>
+    <dt><code>manifest</code> <a class="xref" href="Egami.ContentCredentials.C2paManifestBuilder.html">C2paManifestBuilder</a></dt>
+    <dd><p>What to record, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html">C2paSigningOptions</a></dt>
+    <dd><p>How to sign, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the signing.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="Egami.ContentCredentials.C2paSigningResult.html">C2paSigningResult</a>&gt;</dt>
+    <dd><p>What was written and what the signing noticed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_IO_Stream_System_IO_Stream_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// To another file, or from one stream to another. Neither changes the source.
+SvgDocument.SignContentCredentials("logo.svg", "logo-signed.svg", signer);
+
+using FileStream source = File.OpenRead("logo.svg");
+using FileStream destination = File.Create("logo-signed-2.svg");
+await SvgDocument.SignContentCredentialsAsync(source, destination, signer, cancellationToken: Ct);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was canceled.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_" data-uid="Egami.Svg.SvgDocument.SignContentCredentialsAsync*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_" data-uid="Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)">
+  SignContentCredentialsAsync(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Signs an SVG file in place, awaiting the signer. See <a class="xref" href="Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_">SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Task&lt;C2paSigningResult&gt; SignContentCredentialsAsync(string path, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The SVG file.</p>
+</dd>
+    <dt><code>signer</code> <a class="xref" href="Egami.ContentCredentials.C2paSigner.html">C2paSigner</a></dt>
+    <dd><p>The key and certificates to sign with.</p>
+</dd>
+    <dt><code>manifest</code> <a class="xref" href="Egami.ContentCredentials.C2paManifestBuilder.html">C2paManifestBuilder</a></dt>
+    <dd><p>What to record, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html">C2paSigningOptions</a></dt>
+    <dd><p>How to sign, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the signing before the file is replaced.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="Egami.ContentCredentials.C2paSigningResult.html">C2paSigningResult</a>&gt;</dt>
+    <dd><p>What was written and what the signing noticed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Sign the finished file: the store goes in as the Base64 text of a c2pa:manifest element in the metadata element, and every
+// other byte stays as it was. Changing the file afterwards, even its whitespace, breaks the hard binding.
+C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+C2paSigningResult result = SvgDocument.SignContentCredentials("logo.svg", signer, new C2paManifestBuilder { Title = "logo.svg" });
+Console.WriteLine($"{result.ManifestLabel}: {result.StoreLength} bytes");</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The file is not an SVG, or it is not in UTF-8.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was canceled.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>The file cannot be read or written.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_" data-uid="Egami.Svg.SvgDocument.SignContentCredentialsAsync*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_String_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken_" data-uid="Egami.Svg.SvgDocument.SignContentCredentialsAsync(System.String,System.String,Egami.ContentCredentials.C2paSigner,Egami.ContentCredentials.C2paManifestBuilder,Egami.ContentCredentials.C2paSigningOptions,Egami.EgamiContext,System.Threading.CancellationToken)">
+  SignContentCredentialsAsync(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?, CancellationToken)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L112"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Signs an SVG file and writes the result to another file, awaiting the signer. See <a class="xref" href="Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_SignContentCredentials_System_String_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_">SignContentCredentials(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static Task&lt;C2paSigningResult&gt; SignContentCredentialsAsync(string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>sourcePath</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The SVG file to sign.</p>
+</dd>
+    <dt><code>destinationPath</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The signed file, or the sidecar.</p>
+</dd>
+    <dt><code>signer</code> <a class="xref" href="Egami.ContentCredentials.C2paSigner.html">C2paSigner</a></dt>
+    <dd><p>The key and certificates to sign with.</p>
+</dd>
+    <dt><code>manifest</code> <a class="xref" href="Egami.ContentCredentials.C2paManifestBuilder.html">C2paManifestBuilder</a></dt>
+    <dd><p>What to record, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.C2paSigningOptions.html">C2paSigningOptions</a></dt>
+    <dd><p>How to sign, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+    <dt><code>cancellationToken</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.cancellationtoken">CancellationToken</a></dt>
+    <dd><p>Cancels the signing before the destination is replaced.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.threading.tasks.task-1">Task</a>&lt;<a class="xref" href="Egami.ContentCredentials.C2paSigningResult.html">C2paSigningResult</a>&gt;</dt>
+    <dd><p>What was written and what the signing noticed.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_SignContentCredentialsAsync_System_String_System_String_Egami_ContentCredentials_C2paSigner_Egami_ContentCredentials_C2paManifestBuilder_Egami_ContentCredentials_C2paSigningOptions_Egami_EgamiContext_System_Threading_CancellationToken__examples">Examples</h4>
+  <pre><code class="lang-csharp">// To another file, or from one stream to another. Neither changes the source.
+SvgDocument.SignContentCredentials("logo.svg", "logo-signed.svg", signer);
+
+using FileStream source = File.OpenRead("logo.svg");
+using FileStream destination = File.Create("logo-signed-2.svg");
+await SvgDocument.SignContentCredentialsAsync(source, destination, signer, cancellationToken: Ct);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>An argument is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.operationcanceledexception">OperationCanceledException</a></dt>
+    <dd><p><code class="paramref">cancellationToken</code> was canceled.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a></dt>
+    <dd><p>A file cannot be read or written.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Svg_SvgDocument_VerifyContentCredentials_" data-uid="Egami.Svg.SvgDocument.VerifyContentCredentials*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_VerifyContentCredentials_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_" data-uid="Egami.Svg.SvgDocument.VerifyContentCredentials(System.IO.Stream,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)">
+  VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L196"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Validates the Content Credentials of an SVG file: the signatures of its manifests, and that the file matches the hard binding
+of the active one. The signer's trust is checked as <a class="xref" href="Egami.Raster.html#Egami_Raster_VerifyContentCredentials_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_">VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)</a> does.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static C2paVerification? VerifyContentCredentials(Stream stream, ContentCredentialsOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>stream</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a></dt>
+    <dd><p>The SVG file, which must be seekable, read from its current position to its end.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.ContentCredentialsOptions.html">ContentCredentialsOptions</a></dt>
+    <dd><p>What to trust, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for nothing.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context whose limits apply, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.ContentCredentials.C2paVerification.html">C2paVerification</a></dt>
+    <dd><p>The result, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the file holds no Content Credentials.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_VerifyContentCredentials_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Checks the signatures and that the file matches its hard binding. The reader that only parses the store is
+// SvgDocument.ReadContentCredentials.
+C2paVerification? verification = SvgDocument.VerifyContentCredentials("logo.svg");
+Console.WriteLine(verification?.IsContentValid);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">stream</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The data is not an SVG, or it is not in UTF-8.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The file breaks a limit of the context.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Svg_SvgDocument_VerifyContentCredentials_" data-uid="Egami.Svg.SvgDocument.VerifyContentCredentials*"></a>
+
+  <h3 id="Egami_Svg_SvgDocument_VerifyContentCredentials_System_String_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_" data-uid="Egami.Svg.SvgDocument.VerifyContentCredentials(System.String,Egami.ContentCredentials.ContentCredentialsOptions,Egami.EgamiContext)">
+  VerifyContentCredentials(string, ContentCredentialsOptions?, EgamiContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L214"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Validates the Content Credentials of an SVG file. See <a class="xref" href="Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_VerifyContentCredentials_System_IO_Stream_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext_">VerifyContentCredentials(Stream, ContentCredentialsOptions?, EgamiContext?)</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static C2paVerification? VerifyContentCredentials(string path, ContentCredentialsOptions? options = null, EgamiContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The SVG file.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.ContentCredentials.ContentCredentialsOptions.html">ContentCredentialsOptions</a></dt>
+    <dd><p>What to trust, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for nothing.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.EgamiContext.html">EgamiContext</a></dt>
+    <dd><p>The context, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.EgamiContext.html#Egami_EgamiContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.ContentCredentials.C2paVerification.html">C2paVerification</a></dt>
+    <dd><p>The result, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when the file holds no Content Credentials.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgDocument_VerifyContentCredentials_System_String_Egami_ContentCredentials_ContentCredentialsOptions_Egami_EgamiContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Checks the signatures and that the file matches its hard binding. The reader that only parses the store is
+// SvgDocument.ReadContentCredentials.
+C2paVerification? verification = SvgDocument.VerifyContentCredentials("logo.svg");
+Console.WriteLine(verification?.IsContentValid);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>The file does not exist.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The data is not an SVG, or it is not in UTF-8.</p>
+</dd>
+  </dl>
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L28" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.SignContentCredentials.cs/#L5" class="edit-link">Edit this page</a>
         </div>
 
 

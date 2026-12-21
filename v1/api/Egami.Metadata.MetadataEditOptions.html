@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Metadata_MetadataEditOptions" data-uid="Egami.Metadata.MetadataEditOptions" class="text-break">
-Class MetadataEditOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L60"><i class="bi bi-code-slash"></i></a>
+Class MetadataEditOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L92"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -168,7 +168,7 @@ MetadataEditResult result = Raster.EditMetadata("duck.jpg", m =&gt; m.RemoveGps(
 
   <h3 id="Egami_Metadata_MetadataEditOptions_Blocks" data-uid="Egami.Metadata.MetadataEditOptions.Blocks">
   Blocks
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L63"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L95"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the blocks that may change; the others keep their bytes whatever the edit does. Defaults to <a class="xref" href="Egami.Metadata.MetadataBlocks.html#Egami_Metadata_MetadataBlocks_All">All</a>.</p>
@@ -200,7 +200,7 @@ MetadataEditResult result = Raster.EditMetadata("duck.jpg", m =&gt; m.RemoveGps(
 
   <h3 id="Egami_Metadata_MetadataEditOptions_ContentCredentials" data-uid="Egami.Metadata.MetadataEditOptions.ContentCredentials">
   ContentCredentials
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L81"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L113"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the file's Content Credentials (C2PA) are kept, though they no longer verify once the file changes, or
@@ -233,7 +233,7 @@ taken out. Defaults to <a class="xref" href="Egami.Metadata.ContentCredentialsEd
 
   <h3 id="Egami_Metadata_MetadataEditOptions_KeepExifThumbnail" data-uid="Egami.Metadata.MetadataEditOptions.KeepExifThumbnail">
   KeepExifThumbnail
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L98"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the EXIF thumbnail is kept. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>.</p>
@@ -265,7 +265,7 @@ taken out. Defaults to <a class="xref" href="Egami.Metadata.ContentCredentialsEd
 
   <h3 id="Egami_Metadata_MetadataEditOptions_KeepOtherData" data-uid="Egami.Metadata.MetadataEditOptions.KeepOtherData">
   KeepOtherData
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a JPEG keeps what is neither its main image nor metadata: the images and video after the first image's end (HDR
@@ -301,7 +301,7 @@ Adobe's color marker, such as a camera's own. When <a href="https://learn.micros
 
   <h3 id="Egami_Metadata_MetadataEditOptions_Recovery" data-uid="Egami.Metadata.MetadataEditOptions.Recovery">
   Recovery
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L84"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L129"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how a damaged file is handled. Defaults to <a class="xref" href="Egami.Formats.RecoveryMode.html#Egami_Formats_RecoveryMode_Lenient">Lenient</a>.</p>
@@ -329,11 +329,51 @@ Adobe's color marker, such as a camera's own. When <a href="https://learn.micros
 
 
 
+  <a id="Egami_Metadata_MetadataEditOptions_Sign_" data-uid="Egami.Metadata.MetadataEditOptions.Sign*"></a>
+
+  <h3 id="Egami_Metadata_MetadataEditOptions_Sign" data-uid="Egami.Metadata.MetadataEditOptions.Sign">
+  Sign
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L126"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how to sign the edited file with Content Credentials, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> to write it unsigned. The credentials the
+file holds are checked first and kept as the parent of a new manifest, so the file verifies after the edit instead of
+holding stale credentials. The metadata is written once and the manifest once; no pixel is decoded or encoded.
+This replaces <a class="xref" href="Egami.Metadata.MetadataEditOptions.html#Egami_Metadata_MetadataEditOptions_ContentCredentials">ContentCredentials</a>, and the edit's <code>Metadata.ContentCredentialsInvalid</code> warning does not
+apply. The file is signed even when the edit changes nothing. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public MetadataEditSigning? Sign { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Metadata.MetadataEditSigning.html">MetadataEditSigning</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+  <h4 class="section" id="Egami_Metadata_MetadataEditOptions_Sign_remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>The manifest is a standard manifest, not an update manifest: C2PA does not allow an update manifest for a change to
+the metadata that a hard binding covers (11.3.3).</p>
+</div>
+
+
+
+
 
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L60" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/MetadataEditing.cs/#L92" class="edit-link">Edit this page</a>
         </div>
 
 
