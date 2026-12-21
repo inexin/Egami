@@ -27,6 +27,8 @@ internal enum RawKind
 
     /// <summary>Hasselblad's 3FR and FFF, which are TIFF with DNG's tags in a SubIFD.</summary>
     Hasselblad,
+    Crw,
+    Mrw,
 }
 
 /// <summary>The codecs of maker sensor data, decoded by <see cref="MakerDecoders"/>; <see cref="Tiff"/> is TIFF's own compressions.</summary>
@@ -62,6 +64,8 @@ internal enum RawCodec
 
     /// <summary>Epson's 12-bit blocks: 16 bytes hold ten samples, most significant bit first, then a pad byte.</summary>
     EpsonBlocks,
+    CanonCrw,
+    MrwWords,
 }
 
 /// <summary>
@@ -83,6 +87,16 @@ internal static class MakerParser
         if (Cr3Parser.IsCr3(header))
         {
             return RawKind.Cr3;
+        }
+
+        if (CrwParser.IsCrw(header))
+        {
+            return RawKind.Crw;
+        }
+
+        if (MrwParser.IsMrw(header))
+        {
+            return RawKind.Mrw;
         }
 
         if (!RawTiff.TryHeader(header, out bool bigEndian, out ushort magic, out uint first))
