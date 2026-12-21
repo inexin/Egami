@@ -234,7 +234,7 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
 
 - **Assertions that Egami writes for you.** `C2paManifestBuilder.AddAiDisclosure` (`c2pa.ai-disclosure`, with
   `C2paOversightLevel`), `AddTrainingMining` (`cawg.training-mining`, or the older `c2pa.training-mining`, with
-  `C2paTrainingUse`) and `AddMetadata` (`c2pa.metadata`, as JSON-LD with the `@context` written from the XMP prefixes) check
+  `C2paTrainingUse`; custom uses go in your own namespace, and the prefix `cawg.` is reserved for the four of the CAWG specification) and `AddMetadata` (`c2pa.metadata`, as JSON-LD with the `@context` written from the XMP prefixes) check
   what the specification says of their fields. The IPTC digital source types are in `C2paDigitalSourceType`.
 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#assertion-builders)]

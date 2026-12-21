@@ -189,6 +189,16 @@ public class C2paSaveSigningTests
         C2paManifestBuilder legacy = new();
         legacy.AddTrainingMining([new C2paTrainingMiningEntry("c2pa.ai_training", C2paTrainingUse.Allowed, null)], legacyLabel: true);
         Assert.IsType<C2paTrainingMiningAssertion>(SignedWith(legacy).FindAssertion("c2pa.training-mining"));
+
+        // CAWG 1.1, 3.2: custom uses of one's own are allowed, and constraint_info is a field of any entry.
+        C2paManifestBuilder custom = new();
+        custom.AddTrainingMining(
+        [
+            new C2paTrainingMiningEntry("com.example.summaries", C2paTrainingUse.Allowed, "Credit the author"),
+            new C2paTrainingMiningEntry(C2paTrainingUse.AiTraining, C2paTrainingUse.Allowed, null),
+        ]);
+        C2paTrainingMiningAssertion read = Assert.IsType<C2paTrainingMiningAssertion>(SignedWith(custom).FindAssertion("cawg.training-mining"));
+        Assert.Contains(read.Entries, e => e is { Name: "com.example.summaries", Use: "allowed", ConstraintInfo: "Credit the author" });
     }
 
     [Fact]
@@ -196,10 +206,14 @@ public class C2paSaveSigningTests
     {
         C2paManifestBuilder manifest = new();
         Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([]));
-        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry("x", "maybe", null)]));
-        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry("x", "allowed", "why")]));
+        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry("com.example.x", "maybe", null)]));
+        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry("com.example.x", "allowed", "")]));
+        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry("cawg.ai_painting", "allowed", null)]));
+        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry("c2pa.ai_training", "allowed", null)]));
+        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry("not a label!", "allowed", null)]));
+        Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining([new C2paTrainingMiningEntry(C2paTrainingUse.AiTraining, "allowed", null)], legacyLabel: true));
         Assert.Throws<ArgumentException>(() => manifest.AddTrainingMining(
-            [new C2paTrainingMiningEntry("x", "allowed", null), new C2paTrainingMiningEntry("x", "allowed", null)]));
+            [new C2paTrainingMiningEntry("com.example.x", "allowed", null), new C2paTrainingMiningEntry("com.example.x", "allowed", null)]));
     }
 
     [Fact]

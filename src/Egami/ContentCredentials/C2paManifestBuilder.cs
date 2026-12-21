@@ -333,13 +333,22 @@ public sealed class C2paManifestBuilder
     }
 
     /// <summary>
-    /// Adds a training and data mining assertion (<c>cawg.training-mining</c>, which took over from C2PA's
-    /// <c>c2pa.training-mining</c>): what the owner allows done with the asset. Readers, Egami's included, understand both labels.
+    /// Adds a training and data mining assertion (<c>cawg.training-mining</c> of the CAWG Training and Data Mining Assertion
+    /// specification 1.1, which took over from C2PA 1.x's <c>c2pa.training-mining</c>): what the owner allows done with the
+    /// asset. Readers, Egami's included, understand both labels.
     /// </summary>
-    /// <param name="entries">One entry for each use you say something about: its <see cref="C2paTrainingMiningEntry.Name"/> (see <see cref="C2paTrainingUse"/>), whether it is allowed, and for <see cref="C2paTrainingUse.Constrained"/> what the constraint is.</param>
-    /// <param name="legacyLabel">Whether to use the label <c>c2pa.training-mining</c> of C2PA 1.x and 2.0 to 2.2, for readers that know only that.</param>
+    /// <param name="entries">
+    /// One entry for each use you say something about: its <see cref="C2paTrainingMiningEntry.Name"/> (one of the four in
+    /// <see cref="C2paTrainingUse"/>, or a custom use named in your own namespace, such as <c>com.example.summaries</c>),
+    /// whether it is allowed, and what the constraint is. A constrained use counts as not allowed to a reader that does not know
+    /// better.
+    /// </param>
+    /// <param name="legacyLabel">
+    /// Whether to write the label <c>c2pa.training-mining</c> of C2PA 1.x for readers that know only that, with entry names of the
+    /// <c>c2pa.</c> prefix (<c>c2pa.ai_training</c>) in place of the <c>cawg.</c> ones.
+    /// </param>
     /// <returns>This builder.</returns>
-    /// <exception cref="ArgumentException">There are no entries, a name is empty or repeated, or a use is not one of <see cref="C2paTrainingUse"/>, or a constraint goes with a use that is not constrained.</exception>
+    /// <exception cref="ArgumentException">There are no entries, a name is repeated, is not a label, or begins with a prefix that is reserved (<c>cawg.</c> but for the four uses, and <c>c2pa.</c> unless <paramref name="legacyLabel"/> is set), a use is not one of <see cref="C2paTrainingUse"/>, or a constraint is empty.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="entries"/> is <see langword="null"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
@@ -353,6 +362,7 @@ public sealed class C2paManifestBuilder
         {
             ArgumentNullException.ThrowIfNull(entry, nameof(entries));
             ArgumentException.ThrowIfNullOrEmpty(entry.Name);
+            CheckTrainingName(entry.Name, legacyLabel);
             if (!names.Add(entry.Name))
             {
                 throw new ArgumentException($"\"{entry.Name}\" is named twice.", nameof(entries));
@@ -363,9 +373,9 @@ public sealed class C2paManifestBuilder
                 throw new ArgumentException($"The use of \"{entry.Name}\" is \"{entry.Use}\": say allowed, notAllowed or constrained (C2paTrainingUse).", nameof(entries));
             }
 
-            if (entry.ConstraintInfo is not null && entry.Use != C2paTrainingUse.Constrained)
+            if (entry.ConstraintInfo is { Length: 0 })
             {
-                throw new ArgumentException($"A constraint on \"{entry.Name}\" goes with the use \"constrained\".", nameof(entries));
+                throw new ArgumentException($"The constraint of \"{entry.Name}\" is empty: leave it out, or say what it is.", nameof(entries));
             }
 
             CborMap value = new();
@@ -387,6 +397,32 @@ public sealed class C2paManifestBuilder
         map.Add("entries", all);
         _assertions.Add((legacyLabel ? "c2pa.training-mining" : "cawg.training-mining", false, CborWriter.Encode(map)));
         return this;
+    }
+
+    // CAWG training and data mining 1.1, 3.1: the four uses, and custom ones that follow the label syntax of the C2PA specification;
+    // the prefix cawg. is reserved for later versions of that specification, and c2pa. belongs to the C2PA's own (1.x) uses.
+    private static void CheckTrainingName(string name, bool legacy)
+    {
+        bool known = name is C2paTrainingUse.AiGenerativeTraining or C2paTrainingUse.AiInference or C2paTrainingUse.AiTraining or C2paTrainingUse.DataMining;
+        if (!UseName.IsMatch(name))
+        {
+            throw new ArgumentException($"\"{name}\" cannot be the name of a use: it is words of letters, digits, \"-\" and \"_\" joined by dots, as in com.example.summaries.", nameof(name));
+        }
+
+        if (name.StartsWith("cawg.", StringComparison.Ordinal) && !known)
+        {
+            throw new ArgumentException($"\"{name}\" is not one of the four uses of the specification, and the prefix cawg. is reserved for it. Name a custom use in your own namespace.", nameof(name));
+        }
+
+        if (known && legacy)
+        {
+            throw new ArgumentException($"\"{name}\" is a name of the current label: the c2pa.training-mining of C2PA 1.x names its uses c2pa.ai_training, c2pa.data_mining and so on.", nameof(name));
+        }
+
+        if (name.StartsWith("c2pa.", StringComparison.Ordinal) && !legacy)
+        {
+            throw new ArgumentException($"\"{name}\" is a use of C2PA 1.x, written with legacyLabel. Use the cawg. names or one in your own namespace.", nameof(name));
+        }
     }
 
     /// <summary>
@@ -494,6 +530,9 @@ public sealed class C2paManifestBuilder
                 throw new ArgumentException($"The value of \"{name}\" is a {value.GetType().Name}, which has no JSON form here.", nameof(value));
         }
     }
+
+    private static readonly System.Text.RegularExpressions.Regex UseName =
+        new("^[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
     private static readonly System.Text.RegularExpressions.Regex ScientificDomain =
         new("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
