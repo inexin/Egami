@@ -420,7 +420,17 @@ Egami.Metadata.ContentCredentialsEdit.Keep = 0 -> Egami.Metadata.ContentCredenti
 Egami.Metadata.ContentCredentialsEdit.Remove = 1 -> Egami.Metadata.ContentCredentialsEdit
 Egami.Metadata.MetadataEditOptions.ContentCredentials.get -> Egami.Metadata.ContentCredentialsEdit
 Egami.Metadata.MetadataEditOptions.ContentCredentials.init -> void
+Egami.Metadata.MetadataEditOptions.Sign.get -> Egami.Metadata.MetadataEditSigning?
+Egami.Metadata.MetadataEditOptions.Sign.init -> void
 Egami.Metadata.MetadataEditResult.RemovedContentCredentials.get -> bool
+Egami.Metadata.MetadataEditResult.Signing.get -> Egami.ContentCredentials.C2paSigningResult?
+Egami.Metadata.MetadataEditSigning
+Egami.Metadata.MetadataEditSigning.Manifest.get -> Egami.ContentCredentials.C2paManifestBuilder?
+Egami.Metadata.MetadataEditSigning.Manifest.init -> void
+Egami.Metadata.MetadataEditSigning.MetadataEditSigning(Egami.ContentCredentials.C2paSigner! signer) -> void
+Egami.Metadata.MetadataEditSigning.Options.get -> Egami.ContentCredentials.C2paSigningOptions?
+Egami.Metadata.MetadataEditSigning.Options.init -> void
+Egami.Metadata.MetadataEditSigning.Signer.get -> Egami.ContentCredentials.C2paSigner!
 override Egami.ContentCredentials.C2paAssetType.Equals(object? obj) -> bool
 override Egami.ContentCredentials.C2paAssetType.GetHashCode() -> int
 override Egami.ContentCredentials.C2paAssetType.ToString() -> string!

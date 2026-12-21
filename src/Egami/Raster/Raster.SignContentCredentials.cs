@@ -243,9 +243,37 @@ public abstract partial class Raster
         return options?.Sidecar == true ? result.WithSidecar(full) : result;
     }
 
+    /// <summary>How a format other than the core's own is checked and written, for the packages that add one.</summary>
+    internal sealed class SigningFormat
+    {
+        /// <summary>Gets the media type the parent ingredient records.</summary>
+        internal required string MediaType { get; init; }
+
+        /// <summary>Gets the check of the file's own credentials, with the stream at its start and left there.</summary>
+        internal required Func<Stream, ContentCredentialsOptions, EgamiContext, bool, CancellationToken,
+            ValueTask<(C2paVerification? Verification, ContentCredentialsLocator.Found? Found)>> Check { get; init; }
+
+        /// <summary>Gets where a store goes in the file, given what the check found.</summary>
+        internal required Func<Stream, long, long, ContentCredentialsLocator.Found?, StoreEmbedding?> Plan { get; init; }
+    }
+
+    /// <summary>Gives a stream that can seek: the stream itself, or what it held, read into memory within the context's limits.</summary>
+    internal static MemoryStream? BufferedIfNeeded(Stream stream, EgamiContext context) => stream.CanSeek ? null : Buffered(stream, context);
+
     private static async Task<(C2paSigningResult Result, long Written)> SignStreamsAsync(
         Stream stream, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest, C2paSigningOptions? options,
         EgamiContext? context, bool sync, CancellationToken cancellationToken)
+        => await SignFileAsync(stream, null, name, destination, signer, manifest, options, context, sync, null, cancellationToken)
+            .ConfigureAwait(false);
+
+    /// <summary>
+    /// Signs the file in <paramref name="stream"/>. <paramref name="parent"/>, when given, is the file the credentials come from
+    /// (the file before an edit that <paramref name="stream"/> holds the result of); <paramref name="format"/> replaces the core's
+    /// own formats.
+    /// </summary>
+    internal static async Task<(C2paSigningResult Result, long Written)> SignFileAsync(
+        Stream stream, Stream? parent, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest,
+        C2paSigningOptions? options, EgamiContext? context, bool sync, SigningFormat? format, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(signer);
         EgamiContext used = context ?? EgamiContext.Default;
@@ -262,23 +290,33 @@ public abstract partial class Raster
         long length = source.Length - start;
         CheckTotal(length, used);
 
-        (C2paVerification? parent, ContentCredentialsLocator.Found? found) =
-            await CheckAsync(source, validation, used, sync, cancellationToken).ConfigureAwait(false);
+        Stream parentStream = parent ?? source;
+        long parentStart = parentStream.Position;
+        (C2paVerification? parentCheck, ContentCredentialsLocator.Found? found) = format is null
+            ? await CheckAsync(parentStream, validation, used, sync, cancellationToken).ConfigureAwait(false)
+            : await format.Check(parentStream, validation, used, sync, cancellationToken).ConfigureAwait(false);
+        if (parent is not null && format is null)
+        {
+            // What the edited file still carries of its own, which the new store replaces.
+            found = ContentCredentialsLocator.Find(source, used.Limits);
+            source.Position = start;
+        }
+
         StoreEmbedding? layout = null;
         if (!options.Sidecar)
         {
-            layout = StoreEmbedding.Plan(source, start, length, found)
+            layout = (format is null ? StoreEmbedding.Plan(source, start, length, found) : format.Plan(source, start, length, found))
                 ?? throw new UnsupportedFormatException(
                     "Content Credentials are not written into this format. Sign it with a sidecar (C2paSigningOptions.Sidecar).");
         }
 
-        if (options.RequireValidParent && parent is { IsAssetValid: false })
+        if (options.RequireValidParent && parentCheck is { IsAssetValid: false })
         {
             throw new CorruptDataException("C2PA", 0, "The file's Content Credentials do not verify, and the options refuse to sign a file like that.");
         }
 
-        source.Position = start;
-        string? format = MediaTypeOf(source, used);
+        parentStream.Position = parentStart;
+        string? parentFormat = format?.MediaType ?? MediaTypeOf(parentStream, used);
         List<IngredientInput> ingredients = [];
         foreach (C2paIngredient ingredient in manifest.AllIngredients())
         {
@@ -299,8 +337,8 @@ public abstract partial class Raster
             Start = start,
             Length = length,
             Layout = layout,
-            Parent = parent,
-            ParentFormat = format,
+            Parent = parentCheck,
+            ParentFormat = parentFormat,
             ParentName = name,
             Ingredients = ingredients,
             Builder = manifest,
@@ -349,7 +387,7 @@ public abstract partial class Raster
         }
 
         C2paSigningResult result = new(
-            engine.ManifestLabel, parent?.State, parent?.Status ?? [], [.. warnings], store.Length, null);
+            engine.ManifestLabel, parentCheck?.State, parentCheck?.Status ?? [], [.. warnings], store.Length, null);
         return (result, store.Length);
     }
 
