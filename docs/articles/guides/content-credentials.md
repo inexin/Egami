@@ -118,8 +118,8 @@ The specification asks more of a program that shows credentials than of one that
 
 ## Editing and Content Credentials
 
-An edit changes the file's bytes, so its credentials no longer verify. `Raster.EditMetadata` keeps the store unless told
-otherwise, and its `Metadata.ContentCredentialsInvalid` warning says whether the file verified before the edit (without a
+An edit changes the file's bytes, so its credentials no longer verify. To keep them valid, [sign while
+editing](#signing). Otherwise `Raster.EditMetadata` keeps the store unless told otherwise, and its `Metadata.ContentCredentialsInvalid` warning says whether the file verified before the edit (without a
 trust list, so it speaks of the signature and the content, not of who signed). `ContentCredentialsEdit.Remove` takes the
 store out:
 
@@ -137,9 +137,9 @@ afterwards](#signing).
 
 ## Signing
 
-`Raster.SignContentCredentials` adds a signed manifest to a finished JPEG or PNG file, or writes one as a `.c2pa` sidecar
-for any format. It changes no pixel: the manifest goes in beside the image data and a hard binding (the C2PA data hash)
-covers every other byte of the file. Egami builds and checks the manifest; you bring the key and its certificates.
+`Raster.SignContentCredentials` adds a signed manifest to a finished JPEG, PNG, TIFF, DNG, GIF, WebP, JPEG XL, HEIF, HEIC or
+AVIF file, or writes one as a `.c2pa` sidecar for any format. It changes no pixel: the manifest goes in beside the image data
+and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers every other byte of the file. Egami builds and checks the manifest; you bring the key and its certificates.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign)]
 
@@ -179,6 +179,27 @@ covers every other byte of the file. Egami builds and checks the manifest; you b
 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-sidecar)]
 
+- **Where the store goes.** Each format takes it where the specification says (A.3, A.5): JPEG as APP11 segments (in the
+  first picture of a file with Ultra HDR or other pictures, whose offsets Egami corrects), PNG as a `caBX` chunk before the
+  image data, TIFF and DNG as the tag 0xCD41 in the last directory, GIF as an application extension before the first image,
+  WebP as a `C2PA` chunk at the end of the RIFF, JPEG XL as a `jumb` box, and HEIF, HEIC and AVIF as a `uuid` box after
+  `ftyp`. A HEIF file's boxes move, so the offsets in `iloc`, `stco` and `co64` are changed with them; the BMFF hash holds each
+  box with its offset in the signed file. A box hash (`c2pa.hash.boxes`) is not written.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-formats)]
+
+- **SVG.** `SvgDocument.SignContentCredentials` in Egami.Svg signs a finished SVG file: the store is the Base64 text of a
+  `c2pa:manifest` element in the `metadata` element, and nothing else in the file is touched. Sign last: any later change to
+  the file, even to its white space, breaks the hash. `SvgDocument.VerifyContentCredentials` checks such a file.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/SvgContentCredentials.cs#sign)]
+
+- **While editing metadata.** `MetadataEditOptions.Sign` (a `MetadataEditSigning` with your signer, and optionally a manifest and options) writes the edit and the signature in one pass. The file's credentials
+  are checked first and become the parent of a new, standard manifest with the actions `c2pa.opened` and
+  `c2pa.edited.metadata` (an update manifest is not allowed for this, 11.3.3). No pixel is decoded or encoded.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#edit-sign)]
+
 The overloads take a path (the file is replaced when the new one is complete), a source and a destination path, or two
 streams, and have `...Async` twins that await the signer and nothing else. An ingredient's `C2paRelationship` is
 `ComponentOf` (placed in the picture; Egami adds a `c2pa.placed` action for it) or `InputTo` (used, not placed).
@@ -186,8 +207,8 @@ streams, and have `...Async` twins that await the signer and nothing else. An in
 [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-streams)]
  `C2paSigningResult` has the manifest's label,
 the state of the parent's credentials, the warnings (also given to the context's diagnostics) and the store's length.
-Signing a file in a format other than JPEG or PNG without `Sidecar` throws `UnsupportedFormatException`. Signing holds the
-file's bytes only as they pass through, so its memory does not grow with the picture.
+Signing a file in another format without `Sidecar` throws `UnsupportedFormatException`, as does a fragmented HEIF file.
+Signing holds the file's bytes only as they pass through, so its memory does not grow with the picture.
 
 The signature is checked against the certificate before the file is written, so a signer that returns something that is not
 a signature, or that returns it in the wrong form (a DER sequence for ECDSA, where C2PA wants `r` and `s` side by side),

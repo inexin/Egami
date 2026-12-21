@@ -116,6 +116,19 @@ changes that break code come only in a new major version.
   keys). `C2paManifestBuilder` has the title, generator, actions, ingredients and custom assertions; the file's own credentials
   become the parent ingredient, with what a check of them found. No time stamp or OCSP response is added yet: a
   `Signing.NoTimeStamp` warning says so.
+- Egami: `Raster.SignContentCredentials` writes the store into TIFF, BigTIFF and DNG, GIF, WebP, JPEG XL (a bare codestream is
+  put in a container), HEIF, HEIC and AVIF files too, and into JPEGs with extra pictures (Ultra HDR, MPF), whose picture
+  offsets it keeps correct. A HEIF file's store is a `uuid` box after `ftyp` with a BMFF hash (v3, A.5.5) over the whole file,
+  and the offsets of `iloc`, `stco` and `co64` follow the box. It refuses fragmented files (`moof`, `sidx`), and writes no box
+  hash (`c2pa.hash.boxes`). `MediaType` sniffing of a HEIF file no longer reads the file whole.
+- Egami: `MetadataEditOptions.Sign` (`MetadataEditSigning`) signs the file an edit writes: the metadata is written once and the
+  manifest once, without decoding a pixel. The file's credentials are checked first and kept as the parent of a standard
+  manifest (not an update manifest, which C2PA 2.5 11.3.3 does not allow here) whose actions are `c2pa.opened`, yours and
+  `c2pa.edited.metadata`. It replaces the stale-credentials warning (`Metadata.ContentCredentialsInvalid`).
+  `MetadataEditResult.Signing` says what was signed.
+- Egami.Svg: `SvgDocument.SignContentCredentials` (and `SignContentCredentialsAsync`) signs a finished SVG file: the store is
+  the Base64 text of a `c2pa:manifest` element in the `metadata` element (A.3.3), every other byte of the file stays, and a
+  data hash covers all of it but the text. `SvgDocument.VerifyContentCredentials` checks a signed file against its hard binding.
 - Egami: the fast blur (`BlurMethod.Fast`) is faster at large sigma on 8-bit pixel types, and with it the glow
   effects and Egami.Drawing's mask blurs: from sigma 8 up (24 in linear light) it blurs a scaled-down copy. Results are within
   one 8-bit level of 1.7.0's.

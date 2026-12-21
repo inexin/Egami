@@ -160,6 +160,31 @@ public sealed class C2paManifestBuilder
 
     internal IReadOnlyList<(string Label, bool IsJson, byte[] Data)> CustomAssertions => _assertions;
 
+    /// <summary>A copy that can be added to without changing the caller's builder: same title, actions, ingredients and assertions.</summary>
+    internal C2paManifestBuilder Clone()
+    {
+        C2paManifestBuilder copy = new()
+        {
+            Title = Title,
+            ParentTitle = ParentTitle,
+            Generator = Generator,
+            DigitalSourceType = DigitalSourceType,
+            AllActionsIncluded = AllActionsIncluded,
+        };
+        foreach (C2paActionEntry action in Actions)
+        {
+            copy.Actions.Add(action);
+        }
+
+        foreach (C2paIngredient ingredient in Ingredients)
+        {
+            copy.Ingredients.Add(ingredient);
+        }
+
+        copy._assertions.AddRange(_assertions);
+        return copy;
+    }
+
     /// <summary>The ingredients of the builder and of its actions, each once, the builder's own first.</summary>
     internal IReadOnlyList<C2paIngredient> AllIngredients()
     {
