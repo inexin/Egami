@@ -209,6 +209,35 @@ public class HeaderSizedAllocationTests
         Assert.Contains(4_000_000L, charged);
     }
 
+    // A blank 8200 × 8200 picture (67.2 million pixels, over the 64M default a standalone PictReader uses): header and end only.
+    private static byte[] BigBlankPicture() => PictBuilder.V2(0, 0, 8200, 8200).U16(0x00FF).ToArray();
+
+    [Fact]
+    public void ALoadsPixelLimitDecidesHowBigAPictureMayBe()
+    {
+        byte[] picture = BigBlankPicture();
+
+        using (Raster<Egami.Pixels.Rgba8> raster = Raster.Load<Egami.Pixels.Rgba8>(picture, EgamiContext.Default.WithPict()))
+        {
+            Assert.Equal((8200, 8200), (raster.Width, raster.Height));
+        }
+
+        var stricter = EgamiContext.Default.WithPict() with { Limits = SafetyLimits.Default with { MaxPixels = 8200L * 8200 - 1 } };
+        Assert.Throws<LimitExceededException>(() => Raster.Load<Egami.Pixels.Rgba8>(picture, stricter));
+    }
+
+    [Fact]
+    public void AStricterPixelLimitThanTheDefaultIsHonoured()
+    {
+        byte[] picture = PictBuilder.V2(0, 0, 100, 100).U16(0x00FF).ToArray();
+        var stricter = EgamiContext.Default.WithPict() with { Limits = SafetyLimits.Default with { MaxPixels = 9999 } };
+
+        Assert.Throws<LimitExceededException>(() => Raster.Load<Egami.Pixels.Rgba8>(picture, stricter));
+        using Raster<Egami.Pixels.Rgba8> raster = Raster.Load<Egami.Pixels.Rgba8>(picture,
+            EgamiContext.Default.WithPict() with { Limits = SafetyLimits.Default with { MaxPixels = 10000 } });
+        Assert.Equal((100, 100), (raster.Width, raster.Height));
+    }
+
     [Theory]
     [MemberData(nameof(Names))]
     public void TheSeedFilesAreThesePictures(string name)
