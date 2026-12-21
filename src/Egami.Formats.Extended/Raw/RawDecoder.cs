@@ -18,6 +18,7 @@ namespace Egami.Formats.Extended.Raw;
 internal static class RawDecoder
 {
     public const int CompressionNone = 1;
+    public const int CompressionVc5 = 9;
     public const int CompressionJpeg = 7;
     public const int CompressionDeflate = 8;
     public const int CompressionDeflateOld = 32946;
@@ -121,7 +122,7 @@ internal static class RawDecoder
             throw new NotSupportedException($"Egami does not read {sensor.Bits}-bit {(sensor.Float ? "floating-point" : "integer")} raw samples.");
         }
 
-        if (sensor.Compression is not (CompressionNone or CompressionJpeg or CompressionDeflate or CompressionDeflateOld or CompressionLossyJpeg or CompressionJpegXl))
+        if (sensor.Compression is not (CompressionNone or CompressionJpeg or CompressionDeflate or CompressionDeflateOld or CompressionLossyJpeg or CompressionJpegXl or CompressionVc5))
         {
             throw new NotSupportedException($"Egami does not read raw data with TIFF compression {sensor.Compression}.");
         }
@@ -190,6 +191,9 @@ internal static class RawDecoder
             case CompressionNone:
                 Unpacked(sensor, data, pixels, x0, y0, cols, rows, sensor.UnitWidth, damaged, u);
                 break;
+            case CompressionVc5:
+                Vc5(sensor, tiff, input, pixels, offset, count, x0, y0, cols, rows);
+                break;
             case CompressionDeflate:
             case CompressionDeflateOld:
                 Deflated(sensor, tiff.Data.AsMemory(offset, count), pixels, x0, y0, cols, rows, input, damaged, u);
@@ -205,6 +209,15 @@ internal static class RawDecoder
                 Decoded(sensor, tiff.Data.AsMemory(offset, count), JxlFormat.Info, pixels, x0, y0, cols, rows, input);
                 break;
         }
+    }
+
+    /// <summary>Decodes a VC-5 strip: GoPro's GPR files. The mosaic's colour order is the DNG's CFAPattern: red-green-green-blue or not.</summary>
+    private static void Vc5(RawSensor sensor, RawTiff tiff, EgamiInput input, RawPixels pixels, int offset, int count, int x0, int y0, int cols, int rows)
+    {
+        ReadOnlySpan<byte> pattern = sensor.Ifd.Bytes(RawTags.CfaPattern);
+        bool rggb = pattern.Length == 4 && pattern[0] == 0 && pattern[1] == 1 && pattern[2] == 1 && pattern[3] == 2;
+        ParallelOptions options = new() { MaxDegreeOfParallelism = Math.Max(1, input.Context.MaxParallelism), CancellationToken = input.CancellationToken };
+        Vc5Decoder.Decode(tiff.Data.AsMemory(offset, count), pixels, input, x0, y0, cols, rows, rggb, options);
     }
 
     /// <summary>Where each stored row and column of an image kept in fields belongs: <c>Rows[stored]</c> is the image row.</summary>
