@@ -153,8 +153,6 @@ Every user-visible change updates the docs in the same pull request:
 - Code shown in the docs lives in `tests/Egami.DocSamples/` as `#region` blocks, so it is compiled and run with the tests.
   Guides include it with `[!code-csharp[](../../../tests/Egami.DocSamples/File.cs#region)]`, and XML `<example>` tags point at
   the same regions. Don't paste code into a guide that the tests don't run.
-- An entry in `CHANGELOG.md` under the package's next version (for example `## Egami.Fonts 1.1.0 (unreleased)`, at the shared
-  version for the release train; add the heading if it is not there yet), grouped by feature.
 - A new package also goes into `docs/docfx.json` (API reference) and `docs/articles/packages.md`.
 - `python tools/check-docs.py <package folder>` must pass for every package you touched.
 
@@ -194,9 +192,13 @@ All changes, including the maintainer's, go through a branch and a pull request 
 - Before you open the pull request, rebase onto `main` and run `dotnet format Egami.slnx --verify-no-changes`, the tests and
   `python tools/check-docs.py` for each package you touched. If `main` moves on, rebase again and push with
   `--force-with-lease`; never force-push a branch someone else works on.
+- The PR title is the release note: write it as one line that says what users get (for example `Egami.Fonts: ligatures in
+  variable fonts`). Do not edit `CHANGELOG.md`: a release's notes are generated from the merged pull request titles, grouped
+  by label with `.github/release.yml`. Give a pull request the `enhancement`, `bug`, `documentation` or `dependencies` label
+  when it fits one.
 - Fill in the PR template, including the provenance section. List your local results: benchmark numbers for hot code, and the
   tests with `DOTNET_EnableHWIntrinsic=0` when you touch SIMD code.
-- New public API needs XML docs and an update to `PublicAPI.Unshipped.txt` (`python tools/update-public-api.py` adds what the build reports). `PublicAPI.Shipped.txt` is the frozen 1.0 API: changing or removing anything in it is a breaking change and needs a maintainer's agreement first; say so in the commit and the changelog.
+- New public API needs XML docs and an update to `PublicAPI.Unshipped.txt` (`python tools/update-public-api.py` adds what the build reports). `PublicAPI.Shipped.txt` is the frozen 1.0 API: changing or removing anything in it is a breaking change and needs a maintainer's agreement first; say so in the commit and the pull request title.
 - A public interface in a package at 1.0 or above (for example `IGlyphOutlineSink`, `IColorPaintVisitor`, `IFontFallbackResolver` and `ITextPaint` in Egami.Fonts, and `ICssElement` in Egami.Css) is frozen for the major version: a member added in 1.x comes as a default interface method, so code that implements the interface keeps compiling.
 - Core Egami takes no package references except build-time analyzers. A satellite package may also use a managed MIT, BSD or
   Apache-2.0 package the maintainer approved by name, listed in [docs/references.md](docs/references.md#approved-packages).

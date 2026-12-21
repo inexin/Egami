@@ -3,6 +3,9 @@
 All notable changes to Egami are listed here. Egami follows [Semantic Versioning](https://semver.org): from 1.0, public API
 changes that break code come only in a new major version.
 
+> From the first pull request after 21 December 2026 this file is no longer edited. The notes of a release are the GitHub
+> release notes, generated from the titles of the merged pull requests. What is listed here stays as history.
+
 ## Unreleased
 
 - Egami.Formats.Extended: reads Canon CRW raw files (the EOS D30, D60, 10D, 300D and Digital Rebel, and the PowerShot G1 and G6)
