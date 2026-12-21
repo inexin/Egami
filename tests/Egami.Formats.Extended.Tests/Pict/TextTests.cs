@@ -1,9 +1,11 @@
-using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Extended.MacFonts;
+using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Extended.Pict;
 using Egami.Formats.Extended.QuickDraw;
 using Egami.Formats.Extended.QuickTime;
+
 using Xunit;
+
 using static Egami.Formats.Extended.Tests.Pict.TestFont;
 
 namespace Egami.Formats.Extended.Tests.Pict;

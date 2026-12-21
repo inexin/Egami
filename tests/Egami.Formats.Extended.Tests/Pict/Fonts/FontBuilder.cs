@@ -1,6 +1,7 @@
-using Egami.Formats.Extended.MacGraphics;
 using System.Buffers.Binary;
 using System.Text;
+
+using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.Tests.Pict;
 

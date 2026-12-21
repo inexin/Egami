@@ -1,7 +1,8 @@
-using System.Runtime.InteropServices;
 using System;
-using Egami.Pixels;
+using System.Runtime.InteropServices;
+
 using Egami;
+using Egami.Pixels;
 
 namespace Egami.Formats.Extended.MacGraphics;
 

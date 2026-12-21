@@ -1,6 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System;
+
 using Egami.Formats.Extended.MacFonts;
 using Egami.Formats.Extended.MacGraphics;
 
@@ -15,8 +16,11 @@ namespace Egami.Formats.Extended.QuickDraw;
 /// Families are found by number (the picture's TxFont) or, when the picture names its fonts (the fontName
 /// opcode), by name. Old-style <c>FONT</c> resources without a family record are found by their resource id
 /// (family × 128 + size). Text in a family the library lacks falls back to
-/// the picture decoder's text fallback (<c>PictDecodeOptions.TextFallback</c>).
+/// the reader's text fallback (<c>PictReaderOptions.TextFallback</c>).
 /// </remarks>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-options"/>
+/// </example>
 public sealed class FontLibrary
 {
     private readonly Dictionary<int, FontFamily> families = new Dictionary<int, FontFamily>();

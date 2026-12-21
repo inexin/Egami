@@ -88,6 +88,9 @@ internal sealed class PictDecodeOptions
 }
 
 /// <summary>The size a picture is drawn at.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-options"/>
+/// </example>
 public enum PictResolution
 {
     /// <summary>

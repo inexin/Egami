@@ -1,6 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
-using System;
+
 using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.QuickDraw;

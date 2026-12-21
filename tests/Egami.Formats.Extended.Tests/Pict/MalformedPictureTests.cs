@@ -1,6 +1,7 @@
 using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Extended.Pict;
 using Egami.Formats.Extended.QuickDraw;
+
 using Xunit;
 
 namespace Egami.Formats.Extended.Tests.Pict;

@@ -1,10 +1,11 @@
-using System.Collections.Generic;
 using System;
+using System.Collections.Generic;
+
 using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.Pict;
 
-// _PackBits as QuickDraw packs a recorded picture's rows (docs/formats/codecs/packbits.md §4.2): a run of 3 to 128 equal
+// _PackBits as QuickDraw packs a recorded picture's rows (ClassicMac ClassicMac docs/formats/codecs/packbits.md §4.2): a run of 3 to 128 equal
 // bytes as (1 − count, byte), anything else in literals of up to 128 (count − 1, bytes). Mac OS 9's NQDPackBits ends a
 // literal where a run of 3 begins (Core's PackBits.Pack packs the same). The ROM's ($A8CF) differs twice: its look-ahead
 // reads up to 2 bytes past the row (in StdBits, the next row), so a row ending in "b b" before another b packs as the

@@ -1,6 +1,9 @@
+using System;
 using System.Buffers.Binary;
 using System.IO;
-using System;
+
+using Egami;
+using Egami.Formats;
 using Egami.Formats.Bmp;
 using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Gif;
@@ -9,16 +12,14 @@ using Egami.Formats.Png;
 using Egami.Formats.Tga;
 using Egami.Formats.Tiff;
 using Egami.Formats.Webp;
-using Egami.Formats;
 using Egami.Pixels;
-using Egami;
 
 namespace Egami.Formats.Extended.QuickTime;
 
 /// <summary>
 /// Decodes QuickTime images stored as whole files of a modern format with Egami's readers: <c>jpeg</c>, <c>png </c>,
 /// <c>gif </c>, <c>tiff</c>, <c>webp</c> and <c>WRLE</c> (Windows BMP, stored without its file header). Pictures and
-/// QuickTime image files use it when no other codec is given (docs/formats/graphics/quicktime.md §5).
+/// QuickTime image files use it when no other codec is given (ClassicMac ClassicMac docs/formats/graphics/quicktime.md §5).
 /// </summary>
 internal sealed class EgamiImageCodec : IPictImageCodec
 {

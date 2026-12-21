@@ -1,6 +1,7 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
-using System;
+
 using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.QuickDraw;
@@ -8,7 +9,7 @@ namespace Egami.Formats.Extended.QuickDraw;
 /// <summary>A polygon as ClosePoly gives it: its bounding box and its points, in local coordinates (<c>PolyHandle</c>).</summary>
 internal sealed record Polygon(MacRect BoundingBox, IReadOnlyList<MacPoint> Points);
 
-// OpenRgn's rgnBuf (docs/formats/graphics/quickdraw.md §2.26, §4.13): the inversion points of the shapes framed and the lines drawn while it is open,
+// OpenRgn's rgnBuf (ClassicMac ClassicMac docs/formats/graphics/quickdraw.md §2.26, §4.13): the inversion points of the shapes framed and the lines drawn while it is open,
 // in local coordinates, with each QuickDraw's buffer limit.
 internal sealed class RegionRecording(bool macOS9)
 {

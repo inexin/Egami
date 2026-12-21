@@ -1,7 +1,7 @@
+using System;
 using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
-using System;
 
 namespace Egami.Formats.Extended.MacGraphics;
 

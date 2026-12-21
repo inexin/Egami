@@ -397,3 +397,8 @@ c2pa/v1.jpg
 
 fuzz/c2pa-seeds/
   Small files with made-up C2PA manifest stores, written byte by byte for this repository. Public domain (CC0).
+
+pict/
+  PICT pictures drawn by ClassicMac's picture writer from shapes, patterns, pixel maps and text commands, the fixtures of the PICT
+  tests (pict/golden holds the pictures the emulator comparison draws; their emulator screenshots are not in the repository).
+  Made by Lars Dytterud, MIT, like ClassicMac. They hold no Apple font data: text pictures name a font and a size only.

@@ -11,6 +11,8 @@ using Egami.Formats.Extended.JpegLs;
 using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.Layers;
 using Egami.Formats.Extended.Pcx;
+using Egami.Formats.Extended.Pict;
+using Egami.Formats.Extended.QuickDraw;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sgi;
 using Egami.Formats.Extended.Sixel;
@@ -1467,6 +1469,52 @@ public class FormatsExtended
         Assert.True(new FileInfo("duck-near.jls").Length < new FileInfo("duck-hp1.jls").Length);
         JpegLsDetails details = Assert.IsType<JpegLsDetails>(Raster.Load("scan-12.jls", EgamiContext.Default.WithJpegLs()).Metadata.FormatDetails);
         Assert.Equal(12, details.BitsPerSample);
+    }
+
+    [Fact]
+    public void Pict()
+    {
+        using SampleFiles files = new();
+
+        #region pict-load
+        // PICT (.pict, .pct, .pic) is the Macintosh's picture format; WithExtendedFormats() registers it too.
+        EgamiContext context = EgamiContext.Default.WithPict();
+
+        // Probe reads the size from the header. Load draws the picture the way QuickDraw does, into its frame at 72 dpi.
+        RasterInfo info = Raster.Probe("shapes.pict", context);
+        using Raster<Rgba8> picture = Raster.Load<Rgba8>("shapes.pict", context);
+        Console.WriteLine($"{info.Width}×{info.Height}, {picture.Metadata.Resolution}");
+
+        // PICT is read only: save the drawing in a format Egami writes.
+        picture.Save("shapes.png");
+        #endregion
+
+        Assert.Equal((240, 160), (picture.Width, picture.Height));
+        Assert.Equal((info.Width, info.Height), (picture.Width, picture.Height));
+        Assert.True(File.Exists("shapes.png"));
+    }
+
+    [Fact]
+    public void PictOptions()
+    {
+        using SampleFiles files = new();
+
+        #region pict-options
+        EgamiContext context = EgamiContext.Default.WithPict();
+
+        // Draw as the 68k ROM's QuickDraw does, on a 4-bit screen with the Macintosh's 16 colors.
+        PictReaderOptions screen = new() { QuickDraw = QuickDrawVersion.MacRom, ScreenDepth = 4 };
+        using Raster<Rgba8> sixteen = Raster.Load<Rgba8>("shapes.pict", context, screen);
+
+        // Text needs the Macintosh's own bitmap fonts: add the resource forks of a font suitcase or the System file.
+        FontLibrary fonts = new();
+        // fonts.AddResourceFork(File.ReadAllBytes("Geneva.rsrc"));
+        PictReaderOptions withFonts = new() { Fonts = fonts, Resolution = PictResolution.Native };
+        using Raster<Rgba8> native = Raster.Load<Rgba8>("shapes.pict", context, withFonts);
+        #endregion
+
+        Assert.Equal((240, 160), (sixteen.Width, sixteen.Height));
+        Assert.Equal((240, 160), (native.Width, native.Height));
     }
 
     [Fact]

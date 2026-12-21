@@ -6,6 +6,9 @@ namespace Egami.Formats.Extended.QuickDraw;
 /// Rasterizes a run of text into a 1-bit mask, which the decoder then transfers with the picture's text mode
 /// and foreground color, like QuickDraw's own text drawing.
 /// </summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-options"/>
+/// </example>
 public interface ITextFallback
 {
     /// <summary>Renders <paramref name="text"/>, or returns null to draw nothing.</summary>
@@ -13,6 +16,9 @@ public interface ITextFallback
 }
 
 /// <summary>A rasterized text run: ink bits plus where the pen (on the baseline) sits inside the mask.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-options"/>
+/// </example>
 public sealed class TextFallbackMask
 {
     /// <summary>Creates a mask.</summary>
@@ -61,4 +67,7 @@ public sealed class TextFallbackMask
 /// <param name="Face">QuickDraw style bits (TxFace): 1 bold, 2 italic, 4 underline, 8 outline, 16 shadow, 32 condense, 64 extend.</param>
 /// <param name="Size">Point size (TxSize); 0 means the font's default size.</param>
 /// <param name="FontName">The font's name, when the picture names it (a picture's fontName opcode, 0x002C).</param>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-options"/>
+/// </example>
 public readonly record struct TextFallbackStyle(int FontId, int Face, int Size, string? FontName = null);

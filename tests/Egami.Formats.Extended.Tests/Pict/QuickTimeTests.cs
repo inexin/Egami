@@ -1,12 +1,14 @@
 using System.Text;
+
+using Egami;
+using Egami.Formats;
 using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Extended.Pict;
 using Egami.Formats.Extended.QuickDraw;
 using Egami.Formats.Extended.QuickTime;
-using Egami;
-using Egami.Formats;
 using Egami.Formats.Png;
 using Egami.Pixels;
+
 using Xunit;
 
 namespace Egami.Formats.Extended.Tests.Pict;

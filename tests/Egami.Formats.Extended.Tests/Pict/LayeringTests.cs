@@ -1,5 +1,6 @@
-using Egami.Formats.Extended.MacGraphics;
 using System.Text.RegularExpressions;
+
+using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.Tests.Pict;
 

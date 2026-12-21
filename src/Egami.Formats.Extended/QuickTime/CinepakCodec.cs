@@ -1,4 +1,5 @@
 using System;
+
 using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.QuickTime;

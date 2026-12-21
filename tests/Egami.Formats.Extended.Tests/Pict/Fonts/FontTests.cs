@@ -1,6 +1,8 @@
 using System.Text;
-using Egami.Formats.Extended.MacGraphics;
+
 using Egami.Formats.Extended.MacFonts;
+using Egami.Formats.Extended.MacGraphics;
+
 using static Egami.Formats.Extended.Tests.Pict.FontBuilder;
 
 namespace Egami.Formats.Extended.Tests.Pict;

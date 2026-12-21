@@ -2096,3 +2096,40 @@ Egami's Paint.NET (`.pdn`) reader, in `src/Egami.Formats.Extended/PaintNet`, fol
     LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
     OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
     SOFTWARE.
+
+## Executor (PICT and QuickDraw)
+
+Egami's PICT reader and QuickDraw renderer (`src/Egami.Formats.Extended/Pict`, `QuickDraw` and `MacGraphics`) were written by the
+maintainer as the ClassicMac project and follow Apple's *Inside Macintosh: Imaging With QuickDraw* and Technical Notes. Where the
+code follows [Executor](https://github.com/autc04/executor) closely (picture playback, pixel data layouts, regions, drawing and
+transfer modes), a comment names the routine. Executor is distributed under the MIT license:
+
+    Copyright 1986-2004 Abacus Research & Development, Inc.
+    Copyright 2018-2019 Wolfgang Thaller
+
+    Permission is hereby granted, free of charge, to any person
+    obtaining a copy of this software and associated documentation
+    files (the "Software"), to deal in the Software without
+    restriction, including without limitation the rights to use,
+    copy, modify, merge, publish, distribute, sublicense, and/or sell
+    copies of the Software, and to permit persons to whom the
+    Software is furnished to do so, subject to the following
+    conditions:
+
+    The above copyright notice and this permission notice shall be
+    included in all copies or substantial portions of the Software.
+
+    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+    EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+    OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+    NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+    HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+    WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+    FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+    OTHER DEALINGS IN THE SOFTWARE.
+
+## Mac OS Roman mapping (Apple, distributed by Unicode)
+
+`src/Egami.Formats.Extended/MacGraphics/MacRoman.cs` holds the byte-to-Unicode values of Apple's Mac OS Roman mapping table,
+<https://www.unicode.org/Public/MAPPINGS/VENDORS/APPLE/ROMAN.TXT> (version c02, 2005), which is (c) Apple Computer, Inc. and
+published by the Unicode Consortium with Apple's other vendor mappings. Egami contains the values, not the file.

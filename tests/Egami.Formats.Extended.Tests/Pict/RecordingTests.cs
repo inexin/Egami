@@ -3,7 +3,7 @@ using Egami.Formats.Extended.QuickDraw;
 
 namespace Egami.Formats.Extended.Tests.Pict;
 
-// Region and polygon recording (docs/formats/graphics/quickdraw.md §2.26, §2.27): OpenRgn/CloseRgn take whole shapes
+// Region and polygon recording (ClassicMac ClassicMac docs/formats/graphics/quickdraw.md §2.26, §2.27): OpenRgn/CloseRgn take whole shapes
 // and lines as inversion points; OpenPoly/ClosePoly take lines' end points; the pen is hidden meanwhile.
 public class RecordingTests
 {

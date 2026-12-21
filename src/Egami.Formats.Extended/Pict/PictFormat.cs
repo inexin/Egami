@@ -1,6 +1,7 @@
 using Egami.Formats.Extended.MacGraphics;
 using Egami.Metadata;
 using Egami.Pixels;
+
 using static Egami.Formats.Extended.Pict.EgamiFormatReading;
 
 namespace Egami.Formats.Extended.Pict;

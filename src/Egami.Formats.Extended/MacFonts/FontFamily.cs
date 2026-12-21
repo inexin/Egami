@@ -1,7 +1,8 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
-using System;
+
 using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.MacFonts;

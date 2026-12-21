@@ -1,6 +1,6 @@
+using System;
 using System.Buffers.Binary;
 using System.IO;
-using System;
 
 namespace Egami.Formats.Extended.MacGraphics;
 

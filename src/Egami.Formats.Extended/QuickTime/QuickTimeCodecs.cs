@@ -1,5 +1,6 @@
-using System.IO;
 using System;
+using System.IO;
+
 using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Tga;
 

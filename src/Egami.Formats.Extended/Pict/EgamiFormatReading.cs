@@ -1,10 +1,11 @@
+using System;
 using System.IO;
 using System.Runtime.InteropServices;
-using System;
-using Egami.Formats.Extended.MacGraphics;
-using Egami.Formats;
-using Egami.Pixels;
+
 using Egami;
+using Egami.Formats;
+using Egami.Formats.Extended.MacGraphics;
+using Egami.Pixels;
 
 namespace Egami.Formats.Extended.Pict;
 

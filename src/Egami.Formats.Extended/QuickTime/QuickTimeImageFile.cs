@@ -1,7 +1,8 @@
+using System;
 using System.IO;
 using System.Text;
 using System.Threading;
-using System;
+
 using Egami.Formats.Extended.MacGraphics;
 
 namespace Egami.Formats.Extended.QuickTime;

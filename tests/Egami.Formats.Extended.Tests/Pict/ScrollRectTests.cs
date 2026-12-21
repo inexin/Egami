@@ -3,7 +3,7 @@ using Egami.Formats.Extended.QuickDraw;
 
 namespace Egami.Formats.Extended.Tests.Pict;
 
-// ScrollRect (docs/formats/graphics/quickdraw.md §2.25): the rect's pixels moved by srcCopy in black and white through
+// ScrollRect (ClassicMac ClassicMac docs/formats/graphics/quickdraw.md §2.25): the rect's pixels moved by srcCopy in black and white through
 // the rect, the clip and the screen, and the part left behind erased only when there is an update region; the same in
 // both QuickDraws.
 public class ScrollRectTests

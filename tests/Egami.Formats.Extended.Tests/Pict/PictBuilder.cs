@@ -1,4 +1,5 @@
 using System.Text;
+
 using Egami.Formats.Extended.MacGraphics;
 using Egami.Formats.Extended.Pict;
 using Egami.Formats.Extended.QuickDraw;

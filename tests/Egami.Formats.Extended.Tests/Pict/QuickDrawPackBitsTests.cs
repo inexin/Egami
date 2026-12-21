@@ -3,7 +3,7 @@ using Egami.Formats.Extended.Pict;
 
 namespace Egami.Formats.Extended.Tests.Pict;
 
-// _PackBits as the pictures QuickDraw records pack their rows (docs/formats/codecs/packbits.md §4.2): runs of 3 to 128,
+// _PackBits as the pictures QuickDraw records pack their rows (ClassicMac ClassicMac docs/formats/codecs/packbits.md §4.2): runs of 3 to 128,
 // literals of up to 128; the ROM peeks past the row and never ends a literal early.
 public class QuickDrawPackBitsTests
 {
