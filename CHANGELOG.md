@@ -103,6 +103,12 @@ changes that break code come only in a new major version.
 - Egami.Cli: `egami credentials show` and `egami credentials verify` (`--trust`, `--trust-other`, `--tsa-trust`, `--online`,
   `--json` for crJSON), also MCP tools.
 - Egami.Cli: `egami metadata strip`, `set` and `copy` take `--remove-credentials`, which takes a file's Content Credentials out.
+- Egami: `Raster.SignContentCredentials` (and `SignContentCredentialsAsync`) adds a signed C2PA manifest to a JPEG or PNG
+  file, or writes one as a `.c2pa` sidecar for any format. `C2paSigner` signs with .NET's `ECDsa` (ES256, ES384, ES512,
+  ESP256, ESP384, ESP512), `RSA` (PS256, PS384, PS512) and `MLDsa` keys, or through a callback (Ed25519, hardware and cloud
+  keys). `C2paManifestBuilder` has the title, generator, actions, ingredients and custom assertions; the file's own credentials
+  become the parent ingredient, with what a check of them found. No time stamp or OCSP response is added yet: a
+  `Signing.NoTimeStamp` warning says so.
 - Egami: the fast blur (`BlurMethod.Fast`) is faster at large sigma on 8-bit pixel types, and with it the glow
   effects and Egami.Drawing's mask blurs: from sigma 8 up (24 in linear light) it blurs a scaled-down copy. Results are within
   one 8-bit level of 1.7.0's.

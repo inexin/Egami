@@ -19,6 +19,9 @@ internal abstract class TestKey
     /// <summary>Signs as COSE has it.</summary>
     internal abstract byte[] Sign(byte[] data, int algorithm);
 
+    /// <summary>Gets the .NET key object that holds the private key, or <see langword="null"/> for a key .NET has no type for.</summary>
+    internal virtual AsymmetricAlgorithm? Native => null;
+
     /// <summary>Signs a certificate with RSA PKCS #1, which only an RSA key can.</summary>
     internal virtual byte[] SignCertificate(byte[] data) => throw new NotSupportedException();
 
@@ -40,6 +43,8 @@ internal abstract class TestKey
 
         internal override PublicKey Public => new(_key);
 
+        internal override AsymmetricAlgorithm Native => _key;
+
         internal override byte[] Sign(byte[] data, int algorithm) =>
             _key.SignData(data, HashOf(algorithm), DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
     }
@@ -53,6 +58,8 @@ internal abstract class TestKey
         internal override int CoseAlgorithm => -37;
 
         internal override PublicKey Public => new(_key);
+
+        internal override AsymmetricAlgorithm Native => _key;
 
         internal override byte[] Sign(byte[] data, int algorithm) => _key.SignData(data, HashOf(algorithm), RSASignaturePadding.Pss);
 

@@ -1,0 +1,388 @@
+using Egami.ContentCredentials;
+using Egami.Formats;
+
+namespace Egami;
+
+public abstract partial class Raster
+{
+    /// <summary>
+    /// Signs an image file in place with Content Credentials (C2PA 2.5): a new manifest that records what was done to it,
+    /// signed with your key, written into the file (JPEG and PNG) or to a <c>.c2pa</c> sidecar beside it (any format, see
+    /// <see cref="C2paSigningOptions.Sidecar"/>). No pixel is decoded or changed.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// Content Credentials the file already holds are checked first and kept: the file becomes the new manifest's parent
+    /// ingredient, with what the check found. Credentials whose signature or hash no longer matches, as after an edit that
+    /// kept them, are kept and recorded as failures. <see cref="C2paSigningOptions.RequireValidParent"/> refuses them instead.
+    /// </para>
+    /// <para>
+    /// Signing a file does not make its credentials trusted: the signer's certificate must chain to a trust anchor the
+    /// viewer holds. Egami checks the certificate against the C2PA certificate profile and warns (<c>Signing.CredentialInvalid</c>)
+    /// when it does not meet it, and warns (<c>Signing.NoTimeStamp</c>) that the signature has no time stamp. The key stays in
+    /// your object or your service: Egami asks it to sign and nothing else.
+    /// </para>
+    /// <para>The file is replaced only once the new one is complete.</para>
+    /// </remarks>
+    /// <param name="path">The file. With <see cref="C2paSigningOptions.Sidecar"/> it is left as it is and <c>path.c2pa</c> is written.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record, or <see langword="null"/> for a file that was opened and saved again.</param>
+    /// <param name="options">How to sign, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">The context whose limits and diagnostics apply, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The manifest holds something that cannot be written, such as an action called <c>c2pa.opened</c>.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them, or do not verify and <see cref="C2paSigningOptions.RequireValidParent"/> is set.</exception>
+    /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
+    /// <exception cref="InvalidOperationException">The manifest declares a new creation of a file that holds credentials, or the signature does not verify with the certificate (the key belongs to another one).</exception>
+    /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign"/>
+    /// </example>
+    public static C2paSigningResult SignContentCredentials(
+        string path, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null,
+        EgamiContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return SignInPlaceAsync(path, signer, manifest, options, context, sync: true, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Signs an image file in place with Content Credentials, awaiting the signer and any revocation queries. See
+    /// <see cref="SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <remarks>The file itself is read and written synchronously: only the signer's callback and the queries are awaited.</remarks>
+    /// <param name="path">The file.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record, or <see langword="null"/>.</param>
+    /// <param name="options">How to sign, or <see langword="null"/>.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the signing before the file is replaced.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them.</exception>
+    /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign"/>
+    /// </example>
+    public static Task<C2paSigningResult> SignContentCredentialsAsync(
+        string path, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null,
+        EgamiContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(path);
+        return SignInPlaceAsync(path, signer, manifest, options, context, sync: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Signs an image file with Content Credentials and writes the result to another file, or with
+    /// <see cref="C2paSigningOptions.Sidecar"/> writes the <c>.c2pa</c> sidecar to it. See
+    /// <see cref="SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <param name="sourcePath">The file to sign. It is not changed.</param>
+    /// <param name="destinationPath">The signed file, or the sidecar. It is replaced if it exists.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record, or <see langword="null"/>.</param>
+    /// <param name="options">How to sign, or <see langword="null"/>.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them.</exception>
+    /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
+    /// <exception cref="FileNotFoundException">The file does not exist.</exception>
+    /// <exception cref="IOException">A file cannot be read or written.</exception>
+    public static C2paSigningResult SignContentCredentials(
+        string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest = null,
+        C2paSigningOptions? options = null, EgamiContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePath);
+        ArgumentNullException.ThrowIfNull(destinationPath);
+        return SignToPathAsync(sourcePath, destinationPath, signer, manifest, options, context, sync: true, CancellationToken.None)
+            .GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Signs an image file with Content Credentials and writes the result to another file, awaiting the signer. See
+    /// <see cref="SignContentCredentials(string, string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <param name="sourcePath">The file to sign.</param>
+    /// <param name="destinationPath">The signed file, or the sidecar.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record, or <see langword="null"/>.</param>
+    /// <param name="options">How to sign, or <see langword="null"/>.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the signing before the destination is replaced.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="IOException">A file cannot be read or written.</exception>
+    public static Task<C2paSigningResult> SignContentCredentialsAsync(
+        string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest = null,
+        C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(sourcePath);
+        ArgumentNullException.ThrowIfNull(destinationPath);
+        return SignToPathAsync(sourcePath, destinationPath, signer, manifest, options, context, sync: false, cancellationToken);
+    }
+
+    /// <summary>
+    /// Signs an image file in a stream with Content Credentials and writes the signed file to another stream, or with
+    /// <see cref="C2paSigningOptions.Sidecar"/> the <c>.c2pa</c> sidecar. See
+    /// <see cref="SignContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <param name="source">The file, from its current position. A stream that cannot seek is buffered. It is left open.</param>
+    /// <param name="destination">Where the signed file, or the sidecar, is written. It is left open.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record, or <see langword="null"/>.</param>
+    /// <param name="options">How to sign, or <see langword="null"/>.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is not a JPEG or PNG and <see cref="C2paSigningOptions.Sidecar"/> is not set.</exception>
+    /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them.</exception>
+    /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
+    /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    public static C2paSigningResult SignContentCredentials(
+        Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
+        C2paSigningOptions? options = null, EgamiContext? context = null)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        return SignStreamsAsync(source, null, destination, signer, manifest, options, context, sync: true, CancellationToken.None)
+            .GetAwaiter().GetResult().Result;
+    }
+
+    /// <summary>
+    /// Signs an image file in a stream with Content Credentials, awaiting the signer. See
+    /// <see cref="SignContentCredentials(Stream, Stream, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>.
+    /// </summary>
+    /// <param name="source">The file.</param>
+    /// <param name="destination">Where the signed file, or the sidecar, is written.</param>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="manifest">What to record, or <see langword="null"/>.</param>
+    /// <param name="options">How to sign, or <see langword="null"/>.</param>
+    /// <param name="context">The context, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
+    /// <param name="cancellationToken">Cancels the signing.</param>
+    /// <returns>What was written and what the signing noticed.</returns>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
+    /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    public static async Task<C2paSigningResult> SignContentCredentialsAsync(
+        Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
+        C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        ArgumentNullException.ThrowIfNull(destination);
+        return (await SignStreamsAsync(source, null, destination, signer, manifest, options, context, sync: false, cancellationToken)
+            .ConfigureAwait(false)).Result;
+    }
+
+    // ---- the work --------------------------------------------------------------------------------------------------------------
+
+    private static async Task<C2paSigningResult> SignInPlaceAsync(
+        string path, C2paSigner signer, C2paManifestBuilder? manifest, C2paSigningOptions? options, EgamiContext? context, bool sync,
+        CancellationToken cancellationToken)
+    {
+        bool sidecar = options?.Sidecar == true;
+        return await SignToPathAsync(path, sidecar ? path + ".c2pa" : path, signer, manifest, options, context, sync, cancellationToken)
+            .ConfigureAwait(false);
+    }
+
+    private static async Task<C2paSigningResult> SignToPathAsync(
+        string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest, C2paSigningOptions? options,
+        EgamiContext? context, bool sync, CancellationToken cancellationToken)
+    {
+        string full = Path.GetFullPath(destinationPath);
+        string temporary = Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        C2paSigningResult result;
+        try
+        {
+            using FileStream source = OpenRead(sourcePath);
+            using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
+            {
+                (result, _) = await SignStreamsAsync(
+                    source, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            File.Delete(temporary);
+            throw;
+        }
+
+        // The source is closed: the destination may be the source itself.
+        if (File.Exists(full))
+        {
+            File.Replace(temporary, full, null);
+        }
+        else
+        {
+            File.Move(temporary, full);
+        }
+
+        return options?.Sidecar == true ? result.WithSidecar(full) : result;
+    }
+
+    private static async Task<(C2paSigningResult Result, long Written)> SignStreamsAsync(
+        Stream stream, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest, C2paSigningOptions? options,
+        EgamiContext? context, bool sync, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(signer);
+        EgamiContext used = context ?? EgamiContext.Default;
+        manifest ??= new C2paManifestBuilder();
+        options ??= new C2paSigningOptions();
+        ContentCredentialsOptions validation = options.Validation ?? new ContentCredentialsOptions();
+        DateTimeOffset time = options.Time ?? DateTimeOffset.UtcNow;
+        cancellationToken.ThrowIfCancellationRequested();
+
+        // The layout reads the file in several places: a stream that cannot seek is held in memory.
+        using MemoryStream? buffered = stream.CanSeek ? null : Buffered(stream, used);
+        Stream source = buffered ?? stream;
+        long start = source.Position;
+        long length = source.Length - start;
+        CheckTotal(length, used);
+
+        (C2paVerification? parent, ContentCredentialsLocator.Found? found) =
+            await CheckAsync(source, validation, used, sync, cancellationToken).ConfigureAwait(false);
+        StoreEmbedding? layout = null;
+        if (!options.Sidecar)
+        {
+            layout = StoreEmbedding.Plan(source, start, length, found)
+                ?? throw new UnsupportedFormatException(
+                    "Content Credentials are written into JPEG and PNG files. Sign other formats with a sidecar (C2paSigningOptions.Sidecar).");
+        }
+
+        if (options.RequireValidParent && parent is { IsAssetValid: false })
+        {
+            throw new CorruptDataException("C2PA", 0, "The file's Content Credentials do not verify, and the options refuse to sign a file like that.");
+        }
+
+        source.Position = start;
+        string? format = MediaTypeOf(source, used);
+        List<IngredientInput> ingredients = [];
+        foreach (C2paIngredient ingredient in manifest.AllIngredients())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            byte[] data = ingredient.Path is { } path ? ReadIngredient(path, used) : ingredient.Data.ToArray();
+            CheckTotal(data.Length, used);
+            using MemoryStream memory = new(data, writable: false);
+            (C2paVerification? check, _) = await CheckAsync(memory, validation, used, sync, cancellationToken).ConfigureAwait(false);
+            memory.Position = 0;
+            ingredients.Add(new IngredientInput { Source = ingredient, Verification = check, MediaType = MediaTypeOf(memory, used) });
+        }
+
+        source.Position = start;
+        WarningList warnings = new();
+        SigningRequest request = new()
+        {
+            Source = source,
+            Start = start,
+            Length = length,
+            Layout = layout,
+            Parent = parent,
+            ParentFormat = format,
+            ParentName = name,
+            Ingredients = ingredients,
+            Builder = manifest,
+            Signer = signer,
+            Options = options,
+            Warnings = warnings,
+            Time = time,
+        };
+        ManifestSigner engine = new(request);
+        int reserve = options.ReservedSignatureBytes > 0 ? options.ReservedSignatureBytes : engine.DefaultReserve();
+        byte[]? store = null;
+        for (int attempts = 0; store is null; attempts++)
+        {
+            if (attempts == 4)
+            {
+                throw new InvalidOperationException("The signature does not fit the room that was reserved for it, however much is reserved.");
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            ManifestSigner.Attempt attempt = engine.Layout(reserve);
+            byte[] signature = sync
+                ? signer.Sign(attempt.ToBeSigned)
+                : await signer.SignAsync(attempt.ToBeSigned, cancellationToken).ConfigureAwait(false);
+            if (signature is null || signature.Length == 0)
+            {
+                throw new InvalidOperationException("The signer returned no signature.");
+            }
+
+            store = attempt.Finish(signature, out reserve);
+        }
+
+        if (layout is null)
+        {
+            destination.Write(store);
+        }
+        else
+        {
+            layout.Write(source, start, destination, store);
+        }
+
+        destination.Flush();
+        if (used.Diagnostics is Action<EgamiDiagnostic> handler)
+        {
+            warnings.Bind(handler);
+            warnings.Flush();
+        }
+
+        C2paSigningResult result = new(
+            engine.ManifestLabel, parent?.State, parent?.Status ?? [], [.. warnings], store.Length, null);
+        return (result, store.Length);
+    }
+
+    // The file's own Content Credentials as the check finds them, and where it found them.
+    private static async ValueTask<(C2paVerification? Verification, ContentCredentialsLocator.Found? Found)> CheckAsync(
+        Stream stream, ContentCredentialsOptions options, EgamiContext context, bool sync, CancellationToken cancellationToken)
+    {
+        long start = stream.Position;
+        (C2paManifestStore? store, ContentCredentialsLocator.Found? found) = Locate(stream, null, context);
+        if (store is null)
+        {
+            return (null, found);
+        }
+
+        IReadOnlyList<C2paSignatureVerification> signatures = sync
+            ? store.VerifySignatures(options)
+            : await store.VerifySignaturesAsync(options, cancellationToken).ConfigureAwait(false);
+        C2paVerification verification = Verified(store, signatures, found, stream, null, options, context);
+        stream.Position = start;
+        return (verification, found);
+    }
+
+    private static string? MediaTypeOf(Stream stream, EgamiContext context)
+    {
+        long start = stream.Position;
+        try
+        {
+            return Probe(stream, context).Format.MimeTypes is [string first, ..] ? first : null;
+        }
+        catch (EgamiException)
+        {
+            return null;
+        }
+        finally
+        {
+            stream.Position = start;
+        }
+    }
+
+    private static byte[] ReadIngredient(string path, EgamiContext context)
+    {
+        using FileStream file = OpenRead(path);
+        CheckTotal(file.Length, context);
+        byte[] data = new byte[file.Length];
+        file.ReadExactly(data);
+        return data;
+    }
+}
