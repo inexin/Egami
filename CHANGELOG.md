@@ -5,6 +5,13 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
+- Egami.Formats.Extended: Nikon Z 6 and Z 7 raws of the larger sizes (the full-size 3:2 and the DX crop) are cropped as Adobe
+  DNG Converter crops them, not 16 to 32 pixels too big, and the camera table keeps a line for each raw size of a body, with
+  the bit depth its levels were measured on, so 14-bit NEFs of bodies whose line came from a 12-bit file (D4S, Z 6 and Z 7)
+  develop with the right levels, not far from Adobe's. Re-measured: D810, D850, D500, D6, Z 50II, Z 5II and Z 6III.
+- Egami.Formats.Extended: reads packed uncompressed Nikon NEFs (12 and 14 bit, which threw `NotSupportedException`) and Nikon's
+  small raws (sNEF, of the D810 and D4S, which failed as corrupt). A small raw is LinearRaw, so `RawOutput.Mosaic`
+  gives `Rgb16`.
 - Egami.Cli: `egami show` draws pictures in the terminal, fitted to the window: Sixel where the terminal says it draws it,
   else Unicode half blocks in 24-bit color (16 colors in a plain Windows console), with `--width`, `--height`, `--protocol`,
   `--frame`, `--play` for animations and `--font-cell` for the shape in terminals that stretch Sixel. Soft transparency is
