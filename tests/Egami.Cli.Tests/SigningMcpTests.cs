@@ -102,12 +102,14 @@ public sealed class SigningMcpTests : IAsyncDisposable
         McpClient client = await Connect(null, KeyOptions);
         IList<McpClientTool> tools = await client.ListToolsAsync(cancellationToken: Token);
         string[] secret = ["cert", "key", "password_env", "password", "tsa", "sign_cert", "sign_key"];
-        foreach (McpClientTool tool in tools.Where(t => t.Name is "credentials_sign" or "credentials_update" or "metadata_set" or "metadata_strip" or "metadata_copy"))
+        foreach (McpClientTool tool in tools)
         {
             JsonElement properties = tool.ProtocolTool.InputSchema.GetProperty("properties");
             foreach (string name in secret)
             {
-                Assert.False(properties.TryGetProperty(name, out _), $"{tool.Name} takes {name}");
+                // dicom anonymize's key file is its own option, which a call may choose.
+                bool theirs = name == "key" && tool.Name == "dicom_anonymize";
+                Assert.True(properties.TryGetProperty(name, out _) == theirs, $"{tool.Name} {(theirs ? "lacks" : "takes")} {name}");
             }
         }
 

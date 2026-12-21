@@ -139,7 +139,7 @@ internal sealed class McpCatalog
         foreach (Option option in command.Options)
         {
             json |= option.Name == "--json";
-            if (!set.Excluded.Contains(option.Name))
+            if (!set.Excluded.Contains(option.Name) && !set.ExcludedFrom.Contains((name, option.Name)))
             {
                 parameters.Add(Parameter(option));
             }

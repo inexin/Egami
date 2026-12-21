@@ -3023,6 +3023,10 @@
             "type": "string",
             "description": "Where to write: a file, a folder, a template with {name}, {ext}, {dir} and {index} (out/{dir}/{name}.dcm keeps a tree's folders), or - for standard output."
           },
+          "key": {
+            "type": "string",
+            "description": "A file whose bytes (at least 16) are the key: the same key maps every UID and shifts every date the same way in every run, so a study anonymized in parts stays linked. Keep it secret."
+          },
           "save_key": {
             "type": "string",
             "description": "Without --key, write the random key this run used to this file, to anonymize more of the same study later."

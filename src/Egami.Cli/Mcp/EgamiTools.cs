@@ -77,7 +77,14 @@ internal static class EgamiTools
                 "--online",
 
                 // A call never gives a key, a password or an address to send a signature to: the server's signing key and --sign-tsa are the whole of it.
-                "--cert", "--key", "--password-env", "--tsa",
+                "--cert", "--password-env", "--tsa",
+            },
+
+            // --key is also dicom anonymize's key file, which a call may choose: only the signing commands lose it.
+            ExcludedFrom = new HashSet<(string, string)>
+            {
+                ("credentials_sign", "--key"), ("credentials_update", "--key"),
+                ("metadata_set", "--key"), ("metadata_strip", "--key"), ("metadata_copy", "--key"),
             },
 
             // Arguments a command can't run without, though its tree calls them optional (tool review R3).

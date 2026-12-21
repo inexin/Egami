@@ -49,6 +49,12 @@ internal sealed class McpToolSet
     public IReadOnlySet<string> Excluded { get; init; } = DefaultExcluded;
 
     /// <summary>
+    /// Gets the options that are left out of one tool only, by the tool's name and the option's name, for an option that another
+    /// command uses under the same name for something an assistant may choose.
+    /// </summary>
+    public IReadOnlySet<(string Tool, string Option)> ExcludedFrom { get; init; } = new HashSet<(string, string)>();
+
+    /// <summary>
     /// Gets the options of the root command, shared by every command, that every tool taking files takes too, such as how an
     /// input is read; none by default.
     /// </summary>
