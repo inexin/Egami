@@ -53,8 +53,16 @@ public static class PictFormat
         }
     }
 
-    private sealed class Reader : IFormatReader
+    // A picture's resolution and profile are known only after its opcodes are read (the profile is a comment in them), so
+    // its metadata comes from a load of it.
+    private sealed class Reader : IFormatReader, IMetadataReader
     {
+        public RasterMetadata ReadMetadata(EgamiInput input, ReaderOptions options)
+        {
+            using Raster<Rgba8> raster = Read<Rgba8>(input, options);
+            return raster.Metadata;
+        }
+
         public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
         {
             byte[] data = ReadAll(input);
