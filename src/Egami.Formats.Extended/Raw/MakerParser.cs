@@ -43,6 +43,8 @@ internal enum RawCodec
     Unpacked16,
     FujiCompressed,
     CanonSraw,
+    NikonPacked,
+    NikonSmall,
     CanonCrx,
     SamsungUncompressed,
     SamsungV0,
@@ -263,16 +265,20 @@ internal static class MakerParser
                 // sRAW and mRAW data take the baseline exposure Adobe gives them with the table's white level for them.
                 frame.BaselineExposure = reduced;
             }
-            // The table's area applies when the raw is the measured size, or larger by padding Adobe's DNG leaves out (a NEF's
-            // extra columns at the right).
-            bool fits = camera.Width > 0 && camera.Width <= frame.Sensor.Width && camera.Height <= frame.Sensor.Height
-                && frame.Sensor.Width - camera.Width <= 64 && frame.Sensor.Height - camera.Height <= 64;
-            if (fits && camera.ActiveArea is Rect active && !frame.HasOwnCrop)
+            // The table's area applies when the raw is a measured size, or larger by padding Adobe's DNG leaves out (a NEF's
+            // extra columns at the right). A size with no line of its own takes the full-size line's margins.
+            (RawCameraEntry row, bool fits) = camera.ForSize(frame.Sensor.Width, frame.Sensor.Height);
+            if (fits && row.ActiveArea is Rect active && !frame.HasOwnCrop)
             {
                 frame.Active = active;
-                frame.Crop = camera.DefaultCrop is Rect c ? (c.X, c.Y, c.Width, c.Height) : (0, 0, active.Width, active.Height);
+                frame.Crop = row.DefaultCrop is Rect c ? (c.X, c.Y, c.Width, c.Height) : (0, 0, active.Width, active.Height);
             }
-            else if (frame.HasOwnCrop && camera.ActiveArea is Rect adobeArea && camera.DefaultCrop is Rect adobeCrop
+            else if (!fits && !frame.HasOwnCrop && frame.Sensor.Samples == 1 && camera.MarginsFor(frame.Sensor.Width, frame.Sensor.Height) is { } margins)
+            {
+                frame.Active = margins.Active;
+                frame.Crop = (margins.Crop.X, margins.Crop.Y, margins.Crop.Width, margins.Crop.Height);
+            }
+            else if (frame.HasOwnCrop && row.ActiveArea is Rect adobeArea && row.DefaultCrop is Rect adobeCrop
                 && (frame.Crop.Width, frame.Crop.Height) == (adobeCrop.Width, adobeCrop.Height))
             {
                 // The file's own crop (a CR2's SensorInfo, a RAF's crop tags, a RW2's borders) is the one Adobe measured: the
@@ -287,17 +293,25 @@ internal static class MakerParser
                 }
             }
 
-            if (!frame.HasOwnLevels && camera.White > 0)
+            if (!frame.HasOwnLevels && row.White > 0)
             {
-                frame.BlackRows = camera.BlackRepeat.Rows;
-                frame.BlackColumns = camera.BlackRepeat.Columns;
-                frame.Black = camera.Black.Length == camera.BlackRepeat.Rows * camera.BlackRepeat.Columns ? camera.Black : [camera.Black.Average()];
+                frame.BlackRows = row.BlackRepeat.Rows;
+                frame.BlackColumns = row.BlackRepeat.Columns;
+                frame.Black = row.Black.Length == row.BlackRepeat.Rows * row.BlackRepeat.Columns ? row.Black : [row.Black.Average()];
                 if (frame.Black.Length != frame.BlackRows * frame.BlackColumns)
                 {
                     frame.BlackRows = frame.BlackColumns = 1;
                 }
 
-                frame.White = [camera.White];
+                frame.White = [row.White];
+                if (row.Bits > 0 && frame.Sensor.Bits is > 0 and <= 16 && frame.Sensor.Bits != row.Bits)
+                {
+                    // The line was measured on a file of another bit depth; Adobe's levels follow the depth by powers of two.
+                    double scale = Math.Pow(2, frame.Sensor.Bits - row.Bits);
+                    frame.Black = [.. frame.Black.Select(v => v * scale)];
+                    frame.White = [row.White * scale];
+                }
+
                 if (frame.Sensor.CodecData is PanasonicTags { Ifd: RawIfd p } && p.Int(0x002D, 0) is 3 or 4 && frame.Cfa is { Rows: 2, Columns: 2 } cfa
                     && p.Has(0x001C) && p.Has(0x001D) && p.Has(0x001E))
                 {
@@ -414,11 +428,27 @@ internal static class MakerParser
         int compression = (int)raw.Int(RawTags.Compression, 1);
         RawCodec codec = RawCodec.Tiff;
         object? data = null;
+        bool small = false;
         if (compression == 34713)
         {
             bool uncompressedSize = count == (long)width * height * bits / 8 || (count > (long)width * height * bits / 8 && (count - ((long)width * height * bits / 8)) < 16L * height);
-            byte[] meta = note is null ? [] : note.Ifd.Bytes(0x0096).ToArray() is { Length: > 0 } m96 ? m96 : note.Ifd.Bytes(0x008C).ToArray();
-            if (!uncompressedSize && meta.Length > 0)
+            byte[] table = note is null ? [] : note.Ifd.Bytes(0x0096).ToArray();
+            byte[] meta = table.Length > 0 || note is null ? table : note.Ifd.Bytes(0x008C).ToArray();
+            int strips = raw.Ints(RawTags.StripByteCounts)?.Length ?? 0;
+            if (table.Length == 0 && strips == 1 && count == (long)width * height * 3 && width % 2 == 0)
+            {
+                // Small raw (sNEF): 4:2:2 YCbCr as 12-bit samples, three bytes per pixel, in place of the mosaic.
+                codec = RawCodec.NikonSmall;
+                small = true;
+                bits = 12;
+            }
+            else if (table.Length == 0 && strips == 1 && PackedLayout(width, height, bits, count, (int)(note?.Ifd.Int(0x0093, 0) ?? 0)) is NikonPacking packing)
+            {
+                codec = RawCodec.NikonPacked;
+                data = packing;
+                bits = packing.Bits;
+            }
+            else if (!uncompressedSize && meta.Length > 0)
             {
                 codec = RawCodec.Nikon;
                 data = new NikonMeta(meta, note!.Ifd.File.BigEndian);
@@ -433,6 +463,11 @@ internal static class MakerParser
             codec = RawCodec.Unpacked16;
         }
 
+        if (small)
+        {
+            return NikonSmall(raw, note, width, height);
+        }
+
         RawFrame frame = new() { Sensor = Sensor(raw, codec, width, height, bits, data) };
         frame.Cfa = TiffEpCfa(raw) ?? Bayer("RGGB");
         if (note is not null && note.Ifd.Doubles(0x000C, 4) is { Length: >= 2 } wb && wb[0] > 0 && wb[1] > 0)
@@ -442,6 +477,87 @@ internal static class MakerParser
 
         frame.White = [Math.Pow(2, bits) - 1];
         _ = tiff;
+        return frame;
+    }
+
+    /// <summary>
+    /// Finds the packed layout of a strip labelled compression 34713 that has no linearization table: samples of 12 or 14 bits
+    /// stored LSB-first, row after row, each row <c>ceil(width × bits / 8)</c> bytes or that rounded up to 16 (the Z series pads).
+    /// The strip must fit one layout exactly (its bytes divide into the rows as a stride), so a compressed strip is never taken
+    /// for one. When both depths fit, maker-note tag 0x0093 (6: 12 bits, 10: 14 bits) decides, then the IFD's depth.
+    /// </summary>
+    /// <param name="width">The raw width.</param>
+    /// <param name="height">The raw height.</param>
+    /// <param name="bits">The IFD's BitsPerSample.</param>
+    /// <param name="count">The strip's byte count.</param>
+    /// <param name="mode">Maker-note tag 0x0093, or 0.</param>
+    internal static NikonPacking? PackedLayout(int width, int height, int bits, long count, int mode)
+    {
+        if (width <= 0 || height <= 0 || count <= 0 || count % height != 0)
+        {
+            return null;
+        }
+
+        long stride = count / height;
+        List<int> fitting = [];
+        foreach (int depth in new[] { 12, 14 })
+        {
+            long tight = ((long)width * depth + 7) / 8;
+            if (stride == tight || stride == (tight + 15) / 16 * 16)
+            {
+                fitting.Add(depth);
+            }
+        }
+
+        if (fitting.Count == 0)
+        {
+            return null;
+        }
+
+        int chosen = fitting.Count == 1 ? fitting[0] : mode == 6 && fitting.Contains(12) ? 12 : mode == 10 && fitting.Contains(14) ? 14 : fitting.Contains(bits) ? bits : fitting[0];
+        return new NikonPacking((int)stride, chosen);
+    }
+
+    /// <summary>
+    /// A Nikon small raw (sNEF): three samples per pixel, as LinearRaw. The data is the camera's own white-balanced colour, so the
+    /// as-shot neutral is 1 and the camera's white balance multipliers are the analog balance in front of the sensor's matrices,
+    /// and the samples are tone-mapped, linearized by the one table (<see cref="NikonSmallCurve"/>), as Adobe DNG Converter's DNG
+    /// of these files says.
+    /// </summary>
+    private static RawFrame NikonSmall(RawIfd raw, MakerNote? note, int width, int height)
+    {
+        RawSensor strip = Sensor(raw, RawCodec.NikonSmall, width, height, 12);
+        RawFrame frame = new()
+        {
+            Sensor = new RawSensor
+            {
+                Ifd = raw,
+                Width = width,
+                Height = height,
+                Samples = 3,
+                Bits = 16,
+                Photometric = DngParser.PhotometricLinearRaw,
+                UnitWidth = width,
+                UnitHeight = height,
+                Offsets = strip.Offsets,
+                Counts = strip.Counts,
+                BigEndian = strip.BigEndian,
+                Codec = RawCodec.NikonSmall,
+            },
+        };
+        frame.Linearization = NikonSmallCurve.Table;
+        frame.Black = [0, 0, 0];
+        frame.White = [65535, 65535, 65535];
+        frame.AsShotNeutral = [1, 1, 1];
+        if (note is not null && note.Ifd.Doubles(0x000C, 4) is { Length: >= 2 } wb && wb[0] > 0 && wb[1] > 0)
+        {
+            frame.AnalogBalance = [wb[0], 1, wb[1]];
+        }
+
+        frame.HasOwnLevels = true;
+        frame.HasOwnCrop = true;
+        frame.Active = new Rect(0, 0, width, height);
+        frame.Crop = (0, 0, width, height);
         return frame;
     }
 
@@ -1111,6 +1227,9 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
 
 /// <summary>Nikon's metadata block (maker-note tag 0x0096): versions, initial predictors, curve and split row (NEF spec, section 3).</summary>
 internal sealed record NikonMeta(byte[] Bytes, bool BigEndian);
+
+/// <summary>The layout of a packed uncompressed NEF strip: the bytes of a row and the bits of a sample.</summary>
+internal sealed record NikonPacking(int Stride, int Bits);
 
 /// <summary>Pentax's Huffman table (maker-note tag 0x0220, PEF spec, section 2).</summary>
 internal sealed record PentaxTable(byte[] Bytes, bool BigEndian);
