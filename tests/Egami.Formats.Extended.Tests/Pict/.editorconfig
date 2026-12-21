@@ -1,0 +1,6 @@
+# These tests were written for ClassicMac, which names a test Subject_does_something and passes no cancellation token to its
+# synchronous decoders, so the three rules that ask otherwise are off for this folder.
+[*.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.xUnit1051.severity = none

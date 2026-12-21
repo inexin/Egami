@@ -10,6 +10,7 @@ using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Extended.OpenRaster;
 using Egami.Formats.Extended.PaintNet;
 using Egami.Formats.Extended.Pcx;
+using Egami.Formats.Extended.Pict;
 using Egami.Formats.Extended.Raw;
 using Egami.Formats.Extended.Sgi;
 using Egami.Formats.Extended.Sixel;
@@ -32,7 +33,7 @@ public static class ExtendedContextExtensions
 {
     /// <summary>
     /// Returns a copy of <paramref name="context"/> with every stable format of this package registered: PCX, SGI, Sun raster,
-    /// XBM, XPM, WBMP, Farbfeld, DDS, KTX, KTX 2, JPEG-LS, camera RAW, DPX, Cineon, FITS, DjVu, Sixel, OpenRaster, XCF, Krita and Paint.NET. Formats in preview are never included; each has its own method. Call it once, for example
+    /// XBM, XPM, WBMP, Farbfeld, DDS, KTX, KTX 2, JPEG-LS, camera RAW, DPX, Cineon, FITS, DjVu, Sixel, OpenRaster, XCF, Krita, Paint.NET and PICT. Formats in preview are never included; each has its own method. Call it once, for example
     /// <c>EgamiContext.SetDefault(new EgamiContext().WithExtendedFormats())</c> at startup.
     /// </summary>
     /// <param name="context">The context to add the formats to.</param>
@@ -44,7 +45,7 @@ public static class ExtendedContextExtensions
     public static EgamiContext WithExtendedFormats(this EgamiContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits().WithDjVu().WithSixel().WithOpenRaster().WithXcf().WithKrita().WithPaintNet();
+        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits().WithDjVu().WithSixel().WithOpenRaster().WithXcf().WithKrita().WithPaintNet().WithPict();
     }
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads and writes PCX (<see cref="PcxFormat"/>).</summary>
@@ -139,6 +140,15 @@ public static class ExtendedContextExtensions
     /// <code language="csharp" source="../../tests/Egami.DocSamples/FormatsExtended.cs" region="krita"/>
     /// </example>
     public static EgamiContext WithKrita(this EgamiContext context) => Add(context, KritaFormat.Info);
+
+    /// <summary>Returns a copy of <paramref name="context"/> that reads Macintosh PICT pictures (<see cref="PictFormat"/>).</summary>
+    /// <param name="context">The context to add the format to.</param>
+    /// <returns>The new context.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-load"/>
+    /// </example>
+    public static EgamiContext WithPict(this EgamiContext context) => Add(context, PictFormat.Info);
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads Paint.NET's .pdn files (<see cref="PdnFormat"/>).</summary>
     /// <param name="context">The context to add the format to.</param>
