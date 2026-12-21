@@ -145,7 +145,10 @@ public class WriterOptions
     /// is encoded once, as usual, and the signed file is what reaches the stream or the path. Several images saved to one file
     /// (<see cref="Raster.SaveAll(IEnumerable{Raster}, Stream, FormatInfo, WriterOptions?)"/>) are signed together as one file with
     /// one hard binding, and the claim thumbnail is of the first. A format that cannot hold the store throws
-    /// <see cref="UnsupportedFormatException"/> rather than writing an unsigned file. Defaults to <see langword="null"/>.
+    /// <see cref="UnsupportedFormatException"/> rather than writing an unsigned file. A signed save to a path is written beside it
+    /// and replaces the file only when it is whole, so the path may be the file the new one is signed from
+    /// (<see cref="Egami.ContentCredentials.C2paSaveSigning.ParentPath"/>) and a failure leaves that file as it was.
+    /// Defaults to <see langword="null"/>.
     /// </summary>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-on-save"/>

@@ -246,7 +246,7 @@ public abstract partial class YuvRaster
     {
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         options = FormatPipeline.OptionsForPath(format, path, options);
-        Raster.WriteFile(path, stream => Save(stream, format, options));
+        Raster.WriteFile(path, stream => Save(stream, format, options), options);
     }
 
     private static IYuvFormatReader Reader(FormatInfo format)

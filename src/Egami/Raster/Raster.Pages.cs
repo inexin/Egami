@@ -303,7 +303,7 @@ public abstract partial class Raster
         EgamiContext context = list.Length > 0 ? list[0].Context : EgamiContext.Default;
         FormatInfo format = FormatPipeline.FormatForPath(context, path);
         options = FormatPipeline.OptionsForPath(format, path, options);
-        WriteFile(path, stream => FormatPipeline.SaveAll(list, stream, format, options ?? WriterOptions.Default));
+        WriteFile(path, stream => FormatPipeline.SaveAll(list, stream, format, options ?? WriterOptions.Default), options);
     }
 
     /// <summary>
@@ -416,6 +416,6 @@ public abstract partial class Raster
         EgamiContext context = list.Length > 0 ? list[0].Context : EgamiContext.Default;
         FormatInfo format = FormatPipeline.FormatForPath(context, path);
         options = FormatPipeline.OptionsForPath(format, path, options);
-        WriteFile(path, stream => SaveAll(list, stream, format, options, progress, cancellationToken));
+        WriteFile(path, stream => SaveAll(list, stream, format, options, progress, cancellationToken), options);
     }
 }

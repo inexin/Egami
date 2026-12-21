@@ -363,7 +363,7 @@ public abstract partial class Raster
         EgamiContext? context, bool sync, SigningFormat? format, CancellationToken cancellationToken)
     {
         string full = Path.GetFullPath(destinationPath);
-        string temporary = Path.Combine(Path.GetDirectoryName(full)!, Path.GetFileName(full) + "." + Guid.NewGuid().ToString("N")[..8] + ".tmp");
+        string temporary = TemporaryBeside(full);
         C2paSigningResult result;
         try
         {
@@ -384,15 +384,7 @@ public abstract partial class Raster
         }
 
         // The source is closed: the destination may be the source itself.
-        if (File.Exists(full))
-        {
-            File.Replace(temporary, full, null);
-        }
-        else
-        {
-            File.Move(temporary, full);
-        }
-
+        ReplaceWithTemporary(temporary, full);
         return options?.Sidecar == true ? result.WithSidecar(full) : result;
     }
 

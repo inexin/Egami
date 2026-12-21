@@ -108,7 +108,7 @@ public sealed partial class IndexedImage
     {
         FormatInfo format = FormatPipeline.FormatForPath(_context, path);
         options = FormatPipeline.OptionsForPath(format, path, options);
-        Raster.WriteFile(path, stream => Save(stream, format, options));
+        Raster.WriteFile(path, stream => Save(stream, format, options), options);
     }
 
     /// <summary>Returns the highest index in the image, 0 for an image without pixels.</summary>
