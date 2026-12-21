@@ -321,6 +321,9 @@ internal sealed class DngFile
 
     public bool LinearRaw { get; set; }
 
+    /// <summary>Gets or sets the VC-5 stream a compression-9 file holds as its one strip (GoPro's GPR).</summary>
+    public byte[]? Vc5 { get; set; }
+
     public int Compression { get; set; } = 1;
 
     public int Predictor { get; set; } = 1;
@@ -584,6 +587,11 @@ internal sealed class DngFile
                     floats[(((y * w) + x) * spp) + s] = FloatSamples?[from] ?? 0;
                 }
             }
+        }
+
+        if (Compression == 9 && Vc5 is not null)
+        {
+            return Vc5;
         }
 
         if (Compression == 7)

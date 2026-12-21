@@ -3,8 +3,8 @@
 Camera RAW files hold the sensor data a camera recorded, before any processing. Egami reads DNG (.dng), the open RAW format
 Adobe publishes, which phones, Leica, Pentax, Ricoh, Hasselblad and Adobe DNG Converter write, and the makers' own formats:
 Canon CR2 and CR3, Nikon NEF and NRW, Pentax PEF, Sony ARW and SR2, Olympus ORF, Panasonic RW2 and RAW, Leica RWL,
-Fujifilm RAF and Samsung SRW. It develops them into an image on load ([Canon CR3](#canon-cr3) and [Samsung SRW](#samsung-srw)
-have what is particular to those).
+Fujifilm RAF, Samsung SRW and GoPro GPR. It develops them into an image on load ([Canon CR3](#canon-cr3), [Samsung SRW](#samsung-srw)
+and [GoPro GPR](#gopro-gpr) have what is particular to those).
 [Developing camera RAW](../guides/camera-raw.md) is about choosing the develop. It reads through the Egami.Formats.Extended
 package: register it with `WithRaw()` or `WithExtendedFormats()`
 ([Extended formats](extended.md)). RAW is detected ahead of TIFF, since a DNG file (like most maker formats) is a TIFF file;
@@ -15,7 +15,7 @@ without it, a DNG opens as TIFF and only its preview pages load.
 | Reads | DNG 1.0 to 1.7: colour filter arrays of any pattern and LinearRaw, uncompressed 1 to 32-bit integers and 16, 24 or 32-bit floats, lossless JPEG, Deflate with the integer and floating-point predictors, lossy JPEG and JPEG XL, in strips or tiles, rows and columns in order or in fields (RowInterleaveFactor and ColumnInterleaveFactor, as Adobe DNG Converter stores JPEG XL); linearization tables, black level patterns and deltas, white levels, active area and default crop; opcode lists 1 to 3; camera profiles (dual-illuminant colour matrices, ForwardMatrix, HueSatMap, LookTable, tone curve); embedded previews. The maker formats of [Maker formats](#maker-formats) |
 | Writes | DNG: any RAW file Egami reads, with its sensor data unchanged (`RawFormat.ConvertToDng`), and any raster (`Save` with `RawFormat.Info`): a RAW mosaic as a colour filter array DNG, anything else as LinearRaw |
 | Natural pixel type | `Rgb16` in sRGB for a develop, or in the RGB space `ConvertColorTo` names; for `RawOutput.Mosaic`, `Gray16` (CFA) or `Rgb16` (LinearRaw), `GrayF32` or `RgbF32` for float data; for a preview, the JPEG's `Rgb8` |
-| `FormatInfo` | `RawFormat.Info`: name `RAW`, extensions `.dng`, `.cr2`, `.nef`, `.nrw`, `.pef`, `.arw`, `.sr2`, `.orf`, `.rw2`, `.rwl`, `.raf`, `.cr3` and `.srw`, with each format's MIME type. Panasonic's older `.raw` files are found by their header, not their extension |
+| `FormatInfo` | `RawFormat.Info`: name `RAW`, extensions `.dng`, `.cr2`, `.nef`, `.nrw`, `.pef`, `.arw`, `.sr2`, `.orf`, `.rw2`, `.rwl`, `.raf`, `.cr3`, `.srw` and `.gpr`, with each format's MIME type. Panasonic's older `.raw` files are found by their header, not their extension |
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#raw-load)]
 
@@ -85,6 +85,17 @@ balance come from the maker note, the white level, active area, crop and colour 
 data under compression 32769, which no sample is known to have, throws `NotSupportedException`. The three codecs predict
 from the rows above, so they decode on one thread. The Pentax-made GX-10, GX-20 and GX-1 (make SAMSUNG TECHWIN) are PEF
 files.
+
+## GoPro GPR
+
+GoPro's GPR files (the HERO5 to HERO11 Black and the Fusion) are DNG files whose raw data is one VC-5 (SMPTE ST 2073) stream,
+compression 9: four channels (green sum and difference, red and blue minus green) of three wavelet levels, run-length and
+quantised. Egami decodes it and gets the mosaic back bit for bit as GoPro's own decoder writes it, and as Adobe DNG Converter
+stores it, over all 17 CC0 sample files (14-bit red-green-green-blue for the HERO5 to HERO9 and the Fusion, 12-bit
+green-blue-red-green for the HERO10 and HERO11). The channels decode in parallel, and peak memory stays under twice the mosaic.
+GoPro writes the HERO8's colour matrices into every GPR; Adobe measured its own for the HERO7 and HERO10, so those two
+cameras develop with the camera table's matrices, and a zero AsShotNeutral (the HERO10's) counts as none. A stream that is
+not a four-channel Bayer image throws `NotSupportedException`; a damaged one leaves its tile black and adds a warning.
 
 ## The develop
 
