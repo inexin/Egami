@@ -35,7 +35,7 @@ internal static class ImageDescriptionReader
         RgbaColor[]? table = StandardColorTables.ForId(clutId);
         if (clutId == 0 && idSize > 86 && reader.Position + 8 <= block.Length)
         {
-            table = ReadColorTable(block, reader.Position, idStart + idSize);
+            table = ReadColorTable(block, reader.Position, (int)Math.Min((long)idStart + idSize, int.MaxValue));
         }
 
         table ??= StandardColorTables.ForDepth(depth);

@@ -228,12 +228,13 @@ internal static class PictReader
 
             long matteSize = b.ReadUInt32();
             PictRect.Read(b);                     // matte rect
-            if (matteSize > block.Length - b.Position)
+            long afterMatte = (b.Position + matteSize + 1) & ~1L;      // word-aligned; can be one past the end
+            if (matteSize > block.Length - b.Position || afterMatte > block.Length)
             {
                 return null;
             }
 
-            b.Position = (int)((b.Position + matteSize + 1) & ~1L);
+            b.Position = (int)afterMatte;
             int op = b.ReadUInt16();
             if (op < 0x0090 || op > 0x009B || (op > 0x0093 && op < 0x0098))
             {

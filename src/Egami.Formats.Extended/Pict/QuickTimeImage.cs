@@ -63,13 +63,13 @@ internal sealed class QuickTimeImage
         }
 
         q.Description = description;
-        int dataStart = p + Math.Max(idSize, 86);
+        long dataStart = p + (long)Math.Max(idSize, 86);                  // idSize is from the file: p + idSize can wrap
         if (dataStart > block.Length)
         {
             return null;
         }
 
-        q.Data = block.AsSpan(dataStart).ToArray();
+        q.Data = block.AsSpan((int)dataStart).ToArray();
         return q;
     }
 

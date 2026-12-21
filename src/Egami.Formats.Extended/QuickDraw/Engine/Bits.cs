@@ -645,11 +645,14 @@ internal static class Bits
                 }
                 return result;
         }
-        // General shrink: source column i lands on destination column ((fraction / 2) + i * fraction) >> 16. Bounded by the
-        // source width: a width over 32767 wraps negative in the (short) cast above and can make the fraction 0, which
-        // never reaches the next destination column.
+        // General shrink: source column i lands on destination column ((fraction / 2) + i * fraction) >> 16. The last
+        // group ends at the column that reaches the destination width, which the ROM's fraction (rounded down) can put a
+        // little past the source width. A fraction of 0 (a width over 32767 wraps negative in the (short) casts above)
+        // never reaches the next destination column, and a fraction of f needs at most about 2 * srcWidth steps when the
+        // true ratio is under f + 1, so the loop is bounded by that and the open group is closed at the source width.
         int current = 0, start = 0;
-        for (int i = 0; current < dstWidth && i < srcWidth; i++)
+        long limit = 2L * srcWidth + 2;
+        for (int i = 0; current < dstWidth && i <= limit; i++)
         {
             int d = (int)(((fraction >> 1) + (long)i * fraction) >> 16);
             if (d == current)
@@ -660,6 +663,11 @@ internal static class Bits
             result[current] = (start, i);
             current = d;
             start = i;
+        }
+
+        if (current < dstWidth && start < srcWidth)
+        {
+            result[current] = (start, srcWidth);
         }
         return result;
     }

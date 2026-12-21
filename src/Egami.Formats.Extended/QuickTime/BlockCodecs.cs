@@ -247,6 +247,11 @@ internal static class GraphicsCodec
 {
     public static RgbaBitmap? Decode(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
+        if (data.Length < 4)
+        {
+            return null;
+        }
+
         int blocksWide = (d.Width + 3) / 4, total = blocksWide * ((d.Height + 3) / 4);
         budget.Charge(total, 16);
         var indices = new byte[total * 16];

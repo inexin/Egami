@@ -41,13 +41,17 @@ internal sealed class BigEndianReader
     /// <summary>The total number of bytes in the source.</summary>
     public int Length => source.Length;
 
-    /// <summary>The current read position; setting it outside the source throws.</summary>
+    /// <summary>The current read position; setting it outside the source throws <see cref="EndOfStreamException"/>.</summary>
     public int Position
     {
         get => position;
         set
         {
-            ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)value, (uint)source.Length, nameof(value));
+            if ((uint)value > (uint)source.Length)
+            {
+                throw new EndOfStreamException("The position is outside the data.");
+            }
+
             position = value;
         }
     }
