@@ -136,7 +136,7 @@ For C2PA Content Credentials, the C2PA Technical Specification 2.5 (CC BY 4.0; 1
 (CBOR) are the references. Signature checking follows RFC 9052, 9053, 9360, 9864 and 9964 (COSE), RFC 5280, 5480, 4055, 8410
 and 9881 (certificates), RFC 3161, 5652 and 5816 (time stamps), RFC 6960 (OCSP), RFC 8017 (RSA), RFC 8032 (Ed25519, with its
 test vectors), NIST FIPS 204 (ML-DSA) and FIPS 202 (SHAKE); NIST's ACVP vectors check ML-DSA where they are downloaded. [c2pa-rs](https://github.com/contentauth/c2pa-rs) (MIT or Apache 2.0) is a behaviour reference; its
-c2patool 0.27.23 also runs as a black box, to sign test files and as the oracle of egami-compare's gates.
+c2patool 0.27.23 also runs as a black box, to sign test files and as the oracle of egami-compare's gates. Signing follows clause 11.7 (placeholder and hard binding), 12.1 to 12.3 (claims and signatures), 16.3.1, 16.4.1, 16.5 and appendix A.3 (JPEG APP11 and PNG `caBX`) of the specification, and RFC 9052 (COSE_Sign1) and RFC 8949 (deterministic CBOR) for the encodings; its tests check the CBOR writer against the examples of RFC 8949 appendix A.
 
 For Zstandard (TIFF ZSTD), IETF RFC 8878 and the xxHash specification (XXH64, for the content checksum) are the references,
 with zstd and ruzstd as the listed libraries. zstd is dual-licensed and is read under its BSD-3 licence only; its CLI runs in

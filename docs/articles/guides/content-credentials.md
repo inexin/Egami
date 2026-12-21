@@ -132,8 +132,66 @@ One exception: `strip` without `--keep` drops a JPEG's application segments that
 egami metadata strip photo.jpg --keep icc,resolution --remove-credentials -o clean.jpg
 ```
 
-Saving a decoded image writes a new file without the store. Egami does not sign, so it cannot add an update manifest that
-says what changed.
+Saving a decoded image writes a new file without the store. To keep the history of an edited file, [sign it
+afterwards](#signing).
+
+## Signing
+
+`Raster.SignContentCredentials` adds a signed manifest to a finished JPEG or PNG file, or writes one as a `.c2pa` sidecar
+for any format. It changes no pixel: the manifest goes in beside the image data and a hard binding (the C2PA data hash)
+covers every other byte of the file. Egami builds and checks the manifest; you bring the key and its certificates.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign)]
+
+- **The key.** `C2paSigner.Create` takes a .NET `ECDsa` (ES256, ES384, ES512, or the fully specified ESP256, ESP384 and ESP512
+  with `fullySpecified: true`), an `RSA` key (PS256, PS384, PS512, 2048 bits or more) or an `MLDsa` key where the operating
+  system has ML-DSA. Anything else, such as Ed25519, a hardware module or a key vault, goes through
+  `C2paSigner.FromCallback`: Egami hands it the bytes to sign and uses what comes back. Egami does no private key arithmetic.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-callback)]
+
+- **The chain.** The signing certificate first, then the intermediates. A self-signed root at the end is left out, as the
+  specification asks. Egami checks the certificate against the claim signing profile and the key against the certificate;
+  it warns (`Signing.CredentialInvalid`) when the credential would not verify, and signs anyway, so that a test certificate
+  can be used. A key that is not the certificate's throws.
+- **No time stamp.** The signature carries the time you sign at, as a claimed time (`C2paSigningOptions.ClaimedTime`). Egami
+  does not fetch RFC 3161 time stamps or OCSP responses yet, and says so with a `Signing.NoTimeStamp` warning that names the
+  date the certificate expires: after that, the signature cannot be told from one made later.
+- **What the manifest says.** `C2paManifestBuilder` has the title, the generator (Egami's by default), the actions you took
+  and your own assertions. Egami writes the first action itself: `c2pa.opened` for a file, `c2pa.created` when you set
+  `DigitalSourceType` on a file that has no credentials. It also sets `allActionsIncluded`, which is false unless you say
+  your list is complete.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-created)]
+
+- **History.** When the file already has credentials, its active manifest is checked first and becomes the parent
+  ingredient of the new one, with the result of the check. Other files that went into the picture are added to
+  `C2paManifestBuilder.Ingredients`; their manifests are kept in the store. An edited parent is kept too, with what the
+  check found, so the new manifest tells the truth about it: `Signing.ParentInvalid` warns of it, and
+  `C2paSigningOptions.RequireValidParent` makes it an error instead.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-ingredient)]
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-after-edit)]
+
+- **Sidecars.** `C2paSigningOptions.Sidecar` writes the manifest to `<file>.c2pa` and leaves the file alone. It works for
+  every format and holds for exactly these bytes.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-sidecar)]
+
+The overloads take a path (the file is replaced when the new one is complete), a source and a destination path, or two
+streams, and have `...Async` twins that await the signer and nothing else. An ingredient's `C2paRelationship` is
+`ComponentOf` (placed in the picture; Egami adds a `c2pa.placed` action for it) or `InputTo` (used, not placed).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-streams)]
+ `C2paSigningResult` has the manifest's label,
+the state of the parent's credentials, the warnings (also given to the context's diagnostics) and the store's length.
+Signing a file in a format other than JPEG or PNG without `Sidecar` throws `UnsupportedFormatException`. Signing holds the
+file's bytes only as they pass through, so its memory does not grow with the picture.
+
+The signature is checked against the certificate before the file is written, so a signer that returns something that is not
+a signature, or that returns it in the wrong form (a DER sequence for ECDSA, where C2PA wants `r` and `s` side by side),
+throws `InvalidOperationException` and leaves the file as it was.
 
 ## The command line
 
