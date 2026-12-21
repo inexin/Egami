@@ -1,5 +1,7 @@
 ## What this changes
 
+The pull request title becomes the release note: one line that says what users get. Do not edit CHANGELOG.md.
+
 <!-- What a user or reviewer would see, in a few sentences. -->
 
 ## Provenance (required)
