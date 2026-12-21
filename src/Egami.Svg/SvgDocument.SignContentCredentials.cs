@@ -36,7 +36,7 @@ public sealed partial class SvgDocument
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(signer);
-        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: true, null, SvgSigning.Format, CancellationToken.None)
+        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: true, SvgSigning.Format, CancellationToken.None)
             .GetAwaiter().GetResult();
     }
 
@@ -61,7 +61,7 @@ public sealed partial class SvgDocument
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(signer);
-        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: false, null, SvgSigning.Format, cancellationToken);
+        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: false, SvgSigning.Format, cancellationToken);
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public sealed partial class SvgDocument
         ArgumentNullException.ThrowIfNull(destinationPath);
         ArgumentNullException.ThrowIfNull(signer);
         return Raster.SignToPathAsync(
-            sourcePath, destinationPath, signer, manifest, options, context, sync: true, null, SvgSigning.Format, CancellationToken.None)
+            sourcePath, destinationPath, signer, manifest, options, context, sync: true, SvgSigning.Format, CancellationToken.None)
             .GetAwaiter().GetResult();
     }
 
@@ -117,7 +117,7 @@ public sealed partial class SvgDocument
         ArgumentNullException.ThrowIfNull(destinationPath);
         ArgumentNullException.ThrowIfNull(signer);
         return Raster.SignToPathAsync(
-            sourcePath, destinationPath, signer, manifest, options, context, sync: false, null, SvgSigning.Format, cancellationToken);
+            sourcePath, destinationPath, signer, manifest, options, context, sync: false, SvgSigning.Format, cancellationToken);
     }
 
     /// <summary>

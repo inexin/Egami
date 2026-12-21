@@ -358,4 +358,52 @@ public class C2paNetworkSigningTests
         Assert.NotNull(SigningNetwork.Check(token, "2.16.840.1.101.3.4.2.1", SHA256.HashData([4]), 1, null));
         Assert.NotNull(Verify(file, Trusting()).Signatures[0].TimeStamp);
     }
+
+    [Fact]
+    public void AnIntermediateWhoseIssuerIsNotInTheChainCannotBeAskedAbout()
+    {
+        TestCertificate middle = Pki.Issue("Middle CA", Root, CertificateShape.Ca with { OcspUrl = OcspUrl });
+        TestCertificate leaf = Pki.Issue("Signer under Middle", middle, new CertificateShape());
+        using HttpClient client = new(new Authorities(), disposeHandler: false);
+        C2paSigner signer = C2paSigner.Create((ECDsa)leaf.Key.Native!, [leaf.Data, middle.Data]);
+        C2paSigningOptions options = new() { Time = Pki.Now, Http = client, StapleOcsp = true };
+        using MemoryStream output = new();
+        C2paSigningResult result = Raster.SignContentCredentials(new MemoryStream(Image(true), false), output, signer, null, options);
+
+        // The root is left out of a chain, so the responder of the intermediate cannot be told whose certificate it is asked of.
+        Assert.Contains(result.Warnings, w => w.Id == "Signing.OcspSkipped");
+        Assert.Empty(Failures(Verify(output.ToArray(), Trusting())));
+    }
+
+    [Fact]
+    [Trait("Category", "Allocation")]
+    public void StampingAllocatesNothingThatGrowsWithTheFile()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+        using HttpClient client = new(new Authorities(), disposeHandler: false);
+        C2paSigner signer = EcSigner();
+        C2paSigningOptions options = new() { Time = Pki.Now, Http = client, TimeStampUrl = TsaUrl };
+        long Allocated(int side)
+        {
+            byte[] file = Image(false, side, side);
+            using MemoryStream source = new(file, false);
+            using MemoryStream destination = new(file.Length + 65536);
+            long fewest = long.MaxValue;
+            for (int i = 0; i < 10; i++)
+            {
+                source.Position = 0;
+                destination.SetLength(0);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                Raster.SignContentCredentials(source, destination, signer, null, options);
+                fewest = Math.Min(fewest, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+
+            return fewest;
+        }
+
+        long small = Allocated(24);
+        long large = Allocated(1500);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{small:N0} bytes; with a file {1500 * 1500 / (24 * 24)} times the pixels: {large:N0} bytes");
+        Assert.True(large < small + 4_000, $"{large:N0} bytes for the large file, {small:N0} for the small one.");
+    }
 }

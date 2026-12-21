@@ -5,6 +5,13 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
+- Egami: signing Content Credentials goes further (C2PA 2.5). `C2paSigningOptions.TimeStampUrl` and `Http` add an RFC 3161
+  time stamp (`sigTst2`) so that the signature outlives the certificate; `StapleOcsp` staples OCSP responses of the chain
+  (`rVals`); both are off by default and fetch nothing without the client you pass (`RequireTimeStamp` refuses to sign without
+  one). `Thumbnails` adds the claim and parent thumbnails (`c2pa.thumbnail.claim`, `c2pa.thumbnail.ingredient`).
+  `Raster.UpdateContentCredentials` (and `...Async`) adds an update manifest, with `UpdateRoom` leaving padding in the store for
+  it. `WriterOptions.ContentCredentials` (`C2paSaveSigning`) signs a file as it is saved from a raster. `AddAiDisclosure`,
+  `AddTrainingMining` and `AddMetadata` build those assertions, with `C2paOversightLevel` and `C2paTrainingUse`.
 - Egami.Formats.Extended: Nikon Z 6 and Z 7 raws of the larger sizes (the full-size 3:2 and the DX crop) are cropped as Adobe
   DNG Converter crops them, not 16 to 32 pixels too big, and the camera table keeps a line for each raw size of a body, with
   the bit depth its levels were measured on, so 14-bit NEFs of bodies whose line came from a 12-bit file (D4S, Z 6 and Z 7)

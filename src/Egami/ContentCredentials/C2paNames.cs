@@ -167,6 +167,9 @@ public static class C2paDigitalSourceType
 }
 
 /// <summary>The human oversight levels of an AI disclosure assertion (C2PA 16.8.2.4), for <see cref="C2paManifestBuilder.AddAiDisclosure"/>.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
+/// </example>
 public static class C2paOversightLevel
 {
     /// <summary>No person reviewed the model's output.</summary>
@@ -180,6 +183,9 @@ public static class C2paOversightLevel
 }
 
 /// <summary>The uses of an asset a training and data mining assertion talks about, and what it says of them, for <see cref="C2paManifestBuilder.AddTrainingMining"/>.</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
+/// </example>
 public static class C2paTrainingUse
 {
     /// <summary>The use is allowed.</summary>

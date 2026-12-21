@@ -154,9 +154,9 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   specification asks. Egami checks the certificate against the claim signing profile and the key against the certificate;
   it warns (`Signing.CredentialInvalid`) when the credential would not verify, and signs anyway, so that a test certificate
   can be used. A key that is not the certificate's throws.
-- **No time stamp.** The signature carries the time you sign at, as a claimed time (`C2paSigningOptions.ClaimedTime`). Egami
-  does not fetch RFC 3161 time stamps or OCSP responses yet, and says so with a `Signing.NoTimeStamp` warning that names the
-  date the certificate expires: after that, the signature cannot be told from one made later.
+- **No time stamp, by default.** The signature carries the time you sign at, as a claimed time (`C2paSigningOptions.ClaimedTime`).
+  Egami fetches nothing unless you pass a client, and says so with a `Signing.NoTimeStamp` warning that names the date the
+  certificate expires: after that, the signature cannot be told from one made later. See *Time stamps and OCSP* below.
 - **What the manifest says.** `C2paManifestBuilder` has the title, the generator (Egami's by default), the actions you took
   and your own assertions. Egami writes the first action itself: `c2pa.opened` for a file, `c2pa.created` when you set
   `DigitalSourceType` on a file that has no credentials. It also sets `allActionsIncluded`, which is false unless you say
@@ -193,6 +193,51 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   the file, even to its white space, breaks the hash. `SvgDocument.VerifyContentCredentials` checks such a file.
 
   [!code-csharp[](../../../tests/Egami.DocSamples/SvgContentCredentials.cs#sign)]
+
+- **Time stamps and OCSP.** `C2paSigningOptions.Http` is the `HttpClient` Egami uses for these two, and nothing else is
+  fetched. With `TimeStampUrl`, the signature is sent to an RFC 3161 authority and the token comes back in the signature's
+  `sigTst2` header (C2PA 10.3.2.5.4): a manifest with a time stamp stays valid after the signing certificate expires, one without
+  stops verifying then. The token is checked before it is kept: its signature, the hash and the nonce it echoes, and, when
+  `ContentCredentialsOptions.TimeStampTrustAnchors` is set in `C2paSigningOptions.Validation`, the authority's chain. An authority
+  that fails or answers wrongly gives a `Signing.TimeStampFailed` warning and a file without a time stamp, or with
+  `RequireTimeStamp`, an `InvalidOperationException`. With `StapleOcsp`, each certificate of the chain that names an OCSP
+  responder is asked, and the answers go in the signature as `rVals` (13.5.2); a certificate the responder says is revoked
+  gives a `Signing.CertificateRevoked` warning (the answer is stapled all the same) and one that cannot be asked a
+  `Signing.OcspFailed` or `Signing.OcspSkipped` one. CRLs are never used. Every request takes the cancellation token.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#time-stamp)]
+
+- **Thumbnails.** `C2paSigningOptions.Thumbnails` adds a JPEG thumbnail of the file (`c2pa.thumbnail.claim`) and one of the
+  parent it was made from (`c2pa.thumbnail.ingredient`, referenced by the ingredient and listed in its `relatedAssertions`),
+  at most 1024 pixels on the long side, at quality 80. They are off by default: a thumbnail costs a decode. When the file is
+  signed as it is saved from a raster, the raster is the picture and nothing is decoded again. These labels are the current
+  ones of C2PA 2.5 (16.6.1); the labels ending in `.jpeg` are deprecated.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#thumbnails)]
+
+- **Update manifests.** `Raster.UpdateContentCredentials` adds an update manifest (C2PA 11.3.3) when what you want to say changes
+  no byte that the file's hard binding covers: that the file was published (`c2pa.published`), that its metadata was edited, or
+  that something was redacted. It has no hard binding and no thumbnail, and the file's credentials as its one parent. The store
+  stays where it is and keeps its length, so no covered byte moves: sign with `C2paSigningOptions.UpdateRoom` to leave
+  padding in the store for updates. An update that does not fit, or that would change a covered byte, throws
+  `InvalidOperationException` and leaves the file as it was (the result is checked before the file is replaced). To say
+  more, sign a new standard manifest.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#update)]
+
+- **While saving.** `WriterOptions.ContentCredentials` (a `C2paSaveSigning` with your signer and the file the raster was loaded
+  from) signs the file a `Raster.Save` writes, with the same manifest as signing afterwards: the parent is opened
+  (`c2pa.opened`) and your actions follow. The raster is encoded once. A new creation, which has no parent, says so with the
+  manifest's `DigitalSourceType`. The format has to be one that holds the store.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-on-save)]
+
+- **Assertions that Egami writes for you.** `C2paManifestBuilder.AddAiDisclosure` (`c2pa.ai-disclosure`, with
+  `C2paOversightLevel`), `AddTrainingMining` (`cawg.training-mining`, or the older `c2pa.training-mining`, with
+  `C2paTrainingUse`) and `AddMetadata` (`c2pa.metadata`, as JSON-LD with the `@context` written from the XMP prefixes) check
+  what the specification says of their fields. The IPTC digital source types are in `C2paDigitalSourceType`.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#assertion-builders)]
 
 - **While editing metadata.** `MetadataEditOptions.Sign` (a `MetadataEditSigning` with your signer, and optionally a manifest and options) writes the edit and the signature in one pass. The file's credentials
   are checked first and become the parent of a new, standard manifest with the actions `c2pa.opened` and

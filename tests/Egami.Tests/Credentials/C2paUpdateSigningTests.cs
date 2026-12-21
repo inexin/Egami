@@ -169,4 +169,36 @@ public class C2paUpdateSigningTests
             new MemoryStream(signed, false), new MemoryStream(), EcSigner(), Published(), new C2paSigningOptions { Time = Pki.Now },
             cancellationToken: cancel.Token));
     }
+
+    [Fact]
+    [Trait("Category", "Allocation")]
+    public void AnUpdateHoldsTheFileOnceAndAllocatesNothingElseThatGrows()
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+        C2paSigner signer = EcSigner();
+        (long Length, long Allocated) Measure(int side)
+        {
+            byte[] file = SignedWithRoom(Image(false, side, side));
+            using MemoryStream source = new(file, false);
+            using MemoryStream destination = new(file.Length + 65536);
+            long fewest = long.MaxValue;
+            for (int i = 0; i < 10; i++)
+            {
+                source.Position = 0;
+                destination.SetLength(0);
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                Raster.UpdateContentCredentials(source, destination, signer, Published(), new C2paSigningOptions { Time = Pki.Now });
+                fewest = Math.Min(fewest, GC.GetAllocatedBytesForCurrentThread() - before);
+            }
+
+            return (file.Length, fewest);
+        }
+
+        (long smallLength, long small) = Measure(24);
+        (long largeLength, long large) = Measure(1500);
+        TestContext.Current.TestOutputHelper?.WriteLine($"{small:N0} bytes for {smallLength:N0}; {large:N0} bytes for {largeLength:N0}");
+
+        // The updated file is made in memory to be checked before it is written: once, and a little for the check.
+        Assert.True(large - small < 3 * (largeLength - smallLength) + 4_000, $"{large:N0} bytes for {largeLength:N0}, {small:N0} for {smallLength:N0}.");
+    }
 }

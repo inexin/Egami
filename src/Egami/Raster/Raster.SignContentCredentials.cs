@@ -249,6 +249,9 @@ public abstract partial class Raster
     /// <exception cref="InvalidOperationException">The file holds no Content Credentials, or the update would change bytes that the hard binding covers.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     /// <exception cref="IOException">The file cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="update"/>
+    /// </example>
     public static Task<C2paSigningResult> UpdateContentCredentialsAsync(
         string path, C2paSigner signer, C2paManifestBuilder? manifest = null, C2paSigningOptions? options = null,
         EgamiContext? context = null, CancellationToken cancellationToken = default)
@@ -272,6 +275,9 @@ public abstract partial class Raster
     /// <exception cref="ArgumentException">The manifest holds what an update manifest may not, or the options ask for a sidecar.</exception>
     /// <exception cref="InvalidOperationException">The file holds no Content Credentials, or the update would change bytes that the hard binding covers.</exception>
     /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="update"/>
+    /// </example>
     public static C2paSigningResult UpdateContentCredentials(
         Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
         C2paSigningOptions? options = null, EgamiContext? context = null)
@@ -299,6 +305,9 @@ public abstract partial class Raster
     /// <exception cref="InvalidOperationException">The file holds no Content Credentials, or the update would change bytes that the hard binding covers.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="update"/>
+    /// </example>
     public static async Task<C2paSigningResult> UpdateContentCredentialsAsync(
         Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
         C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)
