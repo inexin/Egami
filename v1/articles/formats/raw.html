@@ -90,8 +90,8 @@
 <p>Camera RAW files hold the sensor data a camera recorded, before any processing. Egami reads DNG (.dng), the open RAW format
 Adobe publishes, which phones, Leica, Pentax, Ricoh, Hasselblad and Adobe DNG Converter write, and the makers' own formats:
 Canon CR2 and CR3, Nikon NEF and NRW, Pentax PEF, Sony ARW and SR2, Olympus ORF, Panasonic RW2 and RAW, Leica RWL,
-Fujifilm RAF and Samsung SRW. It develops them into an image on load (<a href="#canon-cr3">Canon CR3</a> and <a href="#samsung-srw">Samsung SRW</a>
-have what is particular to those).
+Fujifilm RAF, Samsung SRW and GoPro GPR. It develops them into an image on load (<a href="#canon-cr3">Canon CR3</a>, <a href="#samsung-srw">Samsung SRW</a>
+and <a href="#gopro-gpr">GoPro GPR</a> have what is particular to those).
 <a href="../guides/camera-raw.html">Developing camera RAW</a> is about choosing the develop. It reads through the Egami.Formats.Extended
 package: register it with <code>WithRaw()</code> or <code>WithExtendedFormats()</code>
 (<a href="extended.html">Extended formats</a>). RAW is detected ahead of TIFF, since a DNG file (like most maker formats) is a TIFF file;
@@ -118,7 +118,7 @@ without it, a DNG opens as TIFF and only its preview pages load.</p>
 </tr>
 <tr>
 <td><code>FormatInfo</code></td>
-<td><code>RawFormat.Info</code>: name <code>RAW</code>, extensions <code>.dng</code>, <code>.cr2</code>, <code>.nef</code>, <code>.nrw</code>, <code>.pef</code>, <code>.arw</code>, <code>.sr2</code>, <code>.orf</code>, <code>.rw2</code>, <code>.rwl</code>, <code>.raf</code>, <code>.cr3</code> and <code>.srw</code>, with each format's MIME type. Panasonic's older <code>.raw</code> files are found by their header, not their extension</td>
+<td><code>RawFormat.Info</code>: name <code>RAW</code>, extensions <code>.dng</code>, <code>.cr2</code>, <code>.nef</code>, <code>.nrw</code>, <code>.pef</code>, <code>.arw</code>, <code>.sr2</code>, <code>.orf</code>, <code>.rw2</code>, <code>.rwl</code>, <code>.raf</code>, <code>.cr3</code>, <code>.srw</code> and <code>.gpr</code>, with each format's MIME type. Panasonic's older <code>.raw</code> files are found by their header, not their extension</td>
 </tr>
 </tbody>
 </table>
@@ -198,6 +198,15 @@ balance come from the maker note, the white level, active area, crop and colour 
 data under compression 32769, which no sample is known to have, throws <code>NotSupportedException</code>. The three codecs predict
 from the rows above, so they decode on one thread. The Pentax-made GX-10, GX-20 and GX-1 (make SAMSUNG TECHWIN) are PEF
 files.</p>
+<h2 id="gopro-gpr">GoPro GPR</h2>
+<p>GoPro's GPR files (the HERO5 to HERO11 Black and the Fusion) are DNG files whose raw data is one VC-5 (SMPTE ST 2073) stream,
+compression 9: four channels (green sum and difference, red and blue minus green) of three wavelet levels, run-length and
+quantised. Egami decodes it and gets the mosaic back bit for bit as GoPro's own decoder writes it, and as Adobe DNG Converter
+stores it, over all 17 CC0 sample files (14-bit red-green-green-blue for the HERO5 to HERO9 and the Fusion, 12-bit
+green-blue-red-green for the HERO10 and HERO11). The channels decode in parallel, and peak memory stays under twice the mosaic.
+GoPro writes the HERO8's colour matrices into every GPR; Adobe measured its own for the HERO7 and HERO10, so those two
+cameras develop with the camera table's matrices, and a zero AsShotNeutral (the HERO10's) counts as none. A stream that is
+not a four-channel Bayer image throws <code>NotSupportedException</code>; a damaged one leaves its tile black and adds a warning.</p>
 <h2 id="the-develop">The develop</h2>
 <p>The develop follows the DNG specification's processing order:</p>
 <ol>
