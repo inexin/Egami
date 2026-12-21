@@ -89,7 +89,10 @@
 
 <p>PICT is the Macintosh's picture format: a list of QuickDraw drawing commands (shapes, patterns, text, bitmaps and QuickTime
 images), not a grid of pixels. Egami reads it through the Egami.Formats.Extended package by drawing the commands the way a
-Macintosh does: register it with <code>WithPict()</code> or <code>WithExtendedFormats()</code> (<a href="extended.html">Extended formats</a>). PICT is read only.</p>
+Macintosh does, writes a raster as a version 2 picture, and gives applications the QuickDraw calls themselves (<code>QuickDrawPort</code>) with
+a recorder that turns them into a picture. Register it with <code>WithPict()</code> or <code>WithExtendedFormats()</code> (<a href="extended.html">Extended formats</a>).
+<code>WithExtendedFormats()</code> also registers MacPaint documents (<code>MacPaintFormat</code>) and QuickTime image files (<code>QuickTimeImageFormat</code>),
+both read only.</p>
 <table>
 <thead>
 <tr>
@@ -104,7 +107,7 @@ Macintosh does: register it with <code>WithPict()</code> or <code>WithExtendedFo
 </tr>
 <tr>
 <td>Writes</td>
-<td>—</td>
+<td>Version 2 pictures with an extended header and a pixel map: 1, 2, 4 and 8-bit indexed, 16-bit, 24-bit and 32-bit with an alpha plane</td>
 </tr>
 <tr>
 <td>Natural pixel type</td>
@@ -124,8 +127,90 @@ RasterInfo info = Raster.Probe(&quot;shapes.pict&quot;, context);
 using Raster&lt;Rgba8&gt; picture = Raster.Load&lt;Rgba8&gt;(&quot;shapes.pict&quot;, context);
 Console.WriteLine($&quot;{info.Width}×{info.Height}, {picture.Metadata.Resolution}&quot;);
 
-// PICT is read only: save the drawing in a format Egami writes.
+// Save the drawing in a format any viewer opens.
 picture.Save(&quot;shapes.png&quot;);
+</code></pre><h2 id="writing">Writing</h2>
+<p><code>Save</code> to <code>.pict</code> or <code>.pct</code> writes a version 2 picture of the raster: an extended header with the raster's resolution (72 dpi when
+it has none), the clip, the ICC profile as picture comments when the raster has one, and the pixels as <code>PackBitsRect</code> or
+<code>DirectBitsRect</code> opcodes, packed the way QuickDraw's reader expects. An image wider than one opcode holds is split into vertical
+strips. Rows are taken from the raster one at a time, so the writer needs a few buffers, not a copy of the image.</p>
+<p><code>PictWriterOptions.PixelFormat</code> picks what is stored. <code>Auto</code> (the default) follows the pixels: a white and black image is a plain
+1-bit BitMap, an image with up to 256 colours is indexed at the depth that holds them (2, 4 or 8 bits), and anything else is 24-bit
+color, or 32-bit with an alpha plane when any pixel is not opaque. The other values force a format: <code>Rgb555</code> is lossy (5 bits per
+component), and the indexed ones take the image's colours or a <code>Palette</code> and map each pixel to the nearest entry.</p>
+<p>PICT has no alpha channel. An alpha plane is stored as a fourth component, which QuickDraw ignores and Egami's reader drops unless
+<code>PictReaderOptions.PreserveAlpha</code> is set; <code>PictWriterOptions.FlattenOnto</code> composites transparent pixels onto a color instead, so a
+plain picture stays opaque. Reading a picture written at a resolution other than 72 dpi gives its frame size (the image scaled to
+72 dpi) unless <code>PictReaderOptions.Resolution</code> is <code>PictResolution.Native</code>. Images over 32,767 pixels on a side cannot be stored
+(<code>NotSupportedException</code>), and a palette that does not fit the depth, or an image with more colours than the chosen indexed
+format holds, is an <code>ArgumentException</code>.</p>
+<pre><code class="lang-csharp">EgamiContext context = EgamiContext.Default.WithPict();
+using Raster&lt;Rgba8&gt; duck = Raster.Load&lt;Rgba8&gt;(&quot;duck.png&quot;, context);
+
+// The extension picks PICT. The pixel format follows the pixels: 1, 2, 4 or 8-bit indexed when the colors fit,
+// else 24-bit color, or 32-bit with an alpha plane when some pixel is transparent.
+duck.Save(&quot;duck.pict&quot;);
+
+// Choose the format, and put transparent pixels on white so the file is a plain opaque picture.
+using (FileStream output = File.Create(&quot;duck-flat.pict&quot;))
+{
+    duck.Save(output, PictFormat.Info, new PictWriterOptions
+    {
+        PixelFormat = PictPixelFormat.Rgb555,
+        FlattenOnto = new Rgba8(255, 255, 255, 255),
+    });
+}
+
+// The picture reads back as it was written (ask for PreserveAlpha to get an alpha plane back).
+using Raster&lt;Rgba8&gt; back = Raster.Load&lt;Rgba8&gt;(&quot;duck.pict&quot;, context);
+</code></pre><h2 id="drawing-with-quickdraw-calls">Drawing with QuickDraw calls</h2>
+<p><code>QuickDrawPort</code> is a canvas you draw on with the Macintosh's QuickDraw calls, pixel for pixel as the chosen QuickDraw draws them:
+a pen (location, size, pattern, transfer mode), <code>MoveTo</code> and <code>LineTo</code>, and <code>DrawRect</code>, <code>DrawOval</code>, <code>DrawRoundRect</code>, <code>DrawArc</code>,
+<code>DrawPolygon</code> and <code>DrawRegion</code>, each with a <code>QuickDrawVerb</code> (<code>Frame</code>, <code>Paint</code>, <code>Erase</code>, <code>Invert</code> or <code>Fill</code> with a pattern).
+Transfer modes are <code>TransferMode</code>, text styles <code>QuickDrawStyle</code>, and <code>GetFontInfo</code> gives a <code>QuickDrawFontInfo</code>. Colors are <code>Rgba8</code> and rectangles <code>Rect</code>; coordinates are QuickDraw's 16 bits, and a value outside them is an
+<code>ArgumentOutOfRangeException</code>. Patterns are <code>QuickDrawPattern</code> (the 8 by 8 bit patterns, and <code>Gray</code>, <code>LightGray</code>, <code>DarkGray</code>),
+clipping and fills take a <code>QuickDrawRegion</code> (shapes combined with <code>Union</code>, <code>Intersect</code>, <code>Difference</code> and <code>Xor</code>), text uses the
+bitmap fonts of <code>QuickDrawOptions.Fonts</code> as above, and <code>CopyBits</code> draws a raster, scaled, through any transfer mode and a mask. A
+new port is transparent: erase it first for the white of a Macintosh window. <code>ToRaster</code> gives the canvas as a raster of any pixel
+type.</p>
+<pre><code class="lang-csharp">// A port draws with QuickDraw's calls, pixel for pixel as the Macintosh's QuickDraw draws them.
+QuickDrawPort port = new(160, 100);
+port.DrawRect(QuickDrawVerb.Erase, port.PortRect);                    // white background pattern
+
+port.ForeColor = new Rgba8(200, 30, 30, 255);
+port.DrawRoundRect(QuickDrawVerb.Paint, new Rect(10, 10, 80, 50), 16, 16);
+
+port.ForeColor = new Rgba8(0, 0, 0, 255);
+port.PenSize = new Size(2, 2);
+port.DrawOval(QuickDrawVerb.Frame, new Rect(60, 30, 90, 60));
+port.DrawRect(QuickDrawVerb.Fill, new Rect(100, 10, 40, 20), QuickDrawPattern.Gray);
+
+// Regions combine like sets, and clip or fill like any shape.
+QuickDrawRegion ring = QuickDrawRegion.FromOval(new Rect(10, 60, 40, 30)).Difference(QuickDrawRegion.FromOval(new Rect(20, 66, 20, 18)));
+port.DrawRegion(QuickDrawVerb.Paint, ring);
+
+using Raster&lt;Rgba8&gt; drawing = port.ToRaster();
+</code></pre><h3 id="recording-a-picture">Recording a picture</h3>
+<p><code>PictureRecorder.Open</code> (a frame) or <code>OpenWithResolution</code> (a rectangle at a resolution) starts a picture on a port, as <code>OpenPicture</code>
+and <code>OpenCPicture</code> do; every drawing call made until <code>Close</code> becomes the opcodes QuickDraw writes for it, with the state they need,
+and <code>Close</code> returns the picture's bytes, with the 512-byte file header on request. The pen is hidden while a picture is open, so
+the canvas is not drawn on. <code>DrawPicture</code> (in <code>PictPortExtensions</code>, an extension of <code>QuickDrawPort</code>) plays a picture into a port; played into a recording
+port, it is recorded again. A recording grows in memory up to the canvas budget (256 MiB): past it a drawing call throws
+<code>LimitExceededException</code>. A picture cannot hold a region or polygon whose data is over 64 KB, or a pixel row over 16,382 bytes
+(<code>NotSupportedException</code>).</p>
+<pre><code class="lang-csharp">QuickDrawPort port = new(160, 100);
+
+// Recording hides the pen, so the canvas is left alone and the calls become the picture's opcodes.
+using PictureRecorder recorder = PictureRecorder.Open(port, port.PortRect);
+port.ForeColor = new Rgba8(0, 0, 200, 255);
+port.DrawOval(QuickDrawVerb.Paint, new Rect(20, 20, 100, 60));
+port.MoveTo(10, 90);
+port.LineTo(150, 10);
+byte[] pict = recorder.Close();
+
+// Play the picture back into a raster, or keep the bytes as a .pict file.
+using Raster&lt;Rgba8&gt; played = Raster.Load&lt;Rgba8&gt;(pict, PictFormat.Info);
+File.WriteAllBytes(&quot;oval.pict&quot;, [.. new byte[512], .. pict]);
 </code></pre><h2 id="reading">Reading</h2>
 <p>Load draws the picture into a raster the size of its frame, at 72 dpi, as <code>DrawPicture</code> draws it into its own frame. A picture
 that carries a higher resolution (extended version 2) is scaled into the frame; <code>PictReaderOptions.Resolution</code> set to
@@ -166,6 +251,11 @@ another codec is not drawn; the picture's own fallback drawing shows, as on a Ma
 <p>Truncated or invalid data is <code>CorruptDataException</code>, and a pixel format or codec the reader does not draw is
 <code>NotSupportedException</code>. The size is checked against the context's <a href="../guides/untrusted-input.md">safety limits</a> before anything
 is drawn, so a picture cannot ask for a canvas the limits forbid. The buffers its data sizes before it supplies the bytes (a pixel map's rows from <code>rowBytes</code> and the bounds, the bitmap of a QuickTime image from its description) are checked as well: each is refused with <code>LimitExceededException</code> when it is over <code>MaxTotalBytes</code>, <code>MaxPixels</code> or what is left of the memory budget, and rows the data cannot hold are <code>CorruptDataException</code>, before anything is allocated. The renderer allocates per picture, not per pixel.</p>
+<h3 id="macpaint-and-quicktime-image-files">MacPaint and QuickTime image files</h3>
+<p><code>MacPaintFormat</code> reads MacPaint documents (<code>.mac</code>, <code>.pntg</code>, <code>.pnt</code>), 576 by 720 black and white, with or without a MacBinary
+wrapper; a document with rows missing is white there. MacPaint has no magic number, so detection checks the header and the first
+packed row. <code>QuickTimeImageFormat</code> reads QuickTime image files (<code>.qtif</code>, <code>.qti</code>) with the codecs listed above and the file's ICC
+profile. Both are registered by <code>WithMacPaint()</code> and <code>WithQuickTimeImage()</code>, and by <code>WithExtendedFormats()</code>.</p>
 <h3 id="detection">Detection</h3>
 <p>PICT has no magic number. Detection finds a <code>.pict</code> file (the picture's version and header opcodes follow the 512-byte header,
 zero or not) and a bare version 2 picture, whose frame, version opcode and header opcode are a signature. A bare version 1

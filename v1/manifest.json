@@ -10269,6 +10269,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.MacPaintFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.MacPaintFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.MacPaintFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.MacPaintFormat.yml\" sourcestartlinenumber=\"1\">MacPaint documents: 576 × 720 pixels, black on white, with or without a MacBinary wrapper. MacPaint has no magic number;\ndetection checks the header and the first packed row. Rows a truncated document lacks stay white. Read only; registered\nwith <xref href=\"Egami.Formats.Extended.ExtendedContextExtensions.WithMacPaint(Egami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.Pict.PictFormat.yml",
       "output": {
         ".html": {
@@ -10279,7 +10293,35 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Pict.PictFormat",
-      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictFormat.yml\" sourcestartlinenumber=\"1\">QuickDraw pictures, the Macintosh's PICT format: a <code>.pict</code> file (the 512-byte application header, then the picture) or\na bare picture as a <code>PICT</code> resource holds it, version 1, version 2 and extended version 2. Load draws the picture the\nway QuickDraw's <code>DrawPicture</code> does, into a <xref href=\"Egami.Pixels.Rgba8\" data-throw-if-not-resolved=\"false\"></xref> raster the size of the picture's frame at 72 dpi\n(<xref href=\"Egami.Formats.Extended.Pict.PictReaderOptions.Resolution\" data-throw-if-not-resolved=\"false\"></xref> asks for the picture's own resolution instead). Shapes are scan-converted as\nQuickDraw's regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed\nimages are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package's own\ncode, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. PICT is read only. Registered with\n<xref href=\"Egami.Formats.Extended.ExtendedContextExtensions.WithPict(Egami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictFormat.yml\" sourcestartlinenumber=\"1\">QuickDraw pictures, the Macintosh's PICT format: a <code>.pict</code> file (the 512-byte application header, then the picture) or\na bare picture as a <code>PICT</code> resource holds it, version 1, version 2 and extended version 2. Load draws the picture the\nway QuickDraw's <code>DrawPicture</code> does, into a <xref href=\"Egami.Pixels.Rgba8\" data-throw-if-not-resolved=\"false\"></xref> raster the size of the picture's frame at 72 dpi\n(<xref href=\"Egami.Formats.Extended.Pict.PictReaderOptions.Resolution\" data-throw-if-not-resolved=\"false\"></xref> asks for the picture's own resolution instead). Shapes are scan-converted as\nQuickDraw's regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed\nimages are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package's own\ncode, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. Save writes a raster as a version 2 picture with a pixel map (<xref href=\"Egami.Formats.Extended.Pict.PictWriterOptions\" data-throw-if-not-resolved=\"false\"></xref>). Registered with\n<xref href=\"Egami.Formats.Extended.ExtendedContextExtensions.WithPict(Egami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.PictPixelFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.PictPixelFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.PictPixelFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictPixelFormat.yml\" sourcestartlinenumber=\"1\">The pixel format <xref href=\"Egami.Formats.Extended.Pict.PictFormat\" data-throw-if-not-resolved=\"false\"></xref> stores a raster in.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.PictPortExtensions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.PictPortExtensions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.PictPortExtensions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictPortExtensions.yml\" sourcestartlinenumber=\"1\">Playing pictures into a <xref href=\"Egami.Formats.Extended.QuickDraw.QuickDrawPort\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -10308,6 +10350,48 @@
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.Pict.PictResolution",
       "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictResolution.yml\" sourcestartlinenumber=\"1\">The size a picture is drawn at.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.PictWriterOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.PictWriterOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.PictWriterOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictWriterOptions.yml\" sourcestartlinenumber=\"1\">Options for writing PICT with <xref href=\"Egami.Formats.Extended.Pict.PictFormat\" data-throw-if-not-resolved=\"false\"></xref>: the stored pixel format, the palette of an indexed one, how transparency\nis handled, and whether the file starts with the 512-byte application header.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.PictureRecorder.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.PictureRecorder.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.PictureRecorder",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.PictureRecorder.yml\" sourcestartlinenumber=\"1\">Records the drawing calls made on a <xref href=\"Egami.Formats.Extended.QuickDraw.QuickDrawPort\" data-throw-if-not-resolved=\"false\"></xref> as a PICT version 2 picture (<code>OpenPicture</code> …\n<code>ClosePicture</code>), the opcodes the chosen QuickDraw writes. The pen is hidden while a picture is open, so\nnothing reaches the canvas unless <xref href=\"Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen\" data-throw-if-not-resolved=\"false\"></xref> is called; a pen hidden once more (an open region\nrecording) records nothing but comments. A port records one picture at a time.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.Pict.QuickTimeImageFormat.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.Pict.QuickTimeImageFormat.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.Pict.QuickTimeImageFormat",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.Pict.QuickTimeImageFormat.yml\" sourcestartlinenumber=\"1\">QuickTime image files (QTIF): the codecs built into the package (Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV,\nTGA and MacPaint) and, for images in other formats, Egami's own decoders (JPEG, PNG, GIF, TIFF, WebP, Windows BMP). Read\nonly; registered with <xref href=\"Egami.Formats.Extended.ExtendedContextExtensions.WithQuickTimeImage(Egami.EgamiContext)\" data-throw-if-not-resolved=\"false\"></xref>. The ICC profile of the file, when it has\none, is in the raster's metadata.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -10353,6 +10437,104 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.yml\" sourcestartlinenumber=\"1\">A font's metrics as <code>GetFontInfo</code> gives them, in pixels.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Egami.Formats.Extended.QuickDraw.QuickDrawPort\" data-throw-if-not-resolved=\"false\"></xref> draws: which QuickDraw, on what screen, with which fonts.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawPattern",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.yml\" sourcestartlinenumber=\"1\">A QuickDraw pattern: the classic 8×8 1-bit <code>Pattern</code> (one byte per row, the most significant bit leftmost; a 1\ndraws the foreground colour, a 0 the background colour), or a colour <code>PixPat</code> read from a picture.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawPort",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.yml\" sourcestartlinenumber=\"1\">A QuickDraw graphics port: an image drawn with the Macintosh's QuickDraw calls (pen, lines, shapes, patterns, transfer\nmodes, bitmap-font text, CopyBits, regions), pixel for pixel as the chosen QuickDraw draws them. Coordinates are\npixels with (0, 0) the top-left, and QuickDraw's range of −32,768 to 32,767. A new port is a transparent canvas with a\nblack pen and a white background pattern. A port is not thread-safe.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawRegion",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.yml\" sourcestartlinenumber=\"1\">A QuickDraw region: an arbitrary set of pixels, built from shapes and combined with set operations. Regions are\nimmutable; every operation returns a new one. Coordinates are 16-bit like QuickDraw's.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawStyle",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.yml\" sourcestartlinenumber=\"1\">QuickDraw's text styles (<code>Style</code>), combinable.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.QuickDrawVerb",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.yml\" sourcestartlinenumber=\"1\">What a shape routine does with a shape.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.yml",
       "output": {
         ".html": {
@@ -10392,6 +10574,20 @@
       "IsMRef": true,
       "Title": "Egami.Formats.Extended.QuickDraw.TextFallbackStyle",
       "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.TextFallbackStyle.yml\" sourcestartlinenumber=\"1\">The QuickDraw text state a run of text is drawn with.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Formats.Extended.QuickDraw.TransferMode.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Formats.Extended.QuickDraw.TransferMode.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Formats.Extended.QuickDraw.TransferMode",
+      "Summary": "<p sourcefile=\"api/Egami.Formats.Extended.QuickDraw.TransferMode.yml\" sourcestartlinenumber=\"1\">QuickDraw's transfer modes (<i>Inside Macintosh: Imaging With QuickDraw</i>, &quot;Boolean Transfer Modes&quot;, &quot;Arithmetic\nTransfer Modes&quot;, &quot;Highlighting&quot;). Any other value may be cast to it too: the renderer draws each mode value as the\nchosen QuickDraw does, including the undocumented ones.</p>\n"
     },
     {
       "type": "ManagedReference",

@@ -63557,6 +63557,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithKtx2
   nameWithType: ExtendedContextExtensions.WithKtx2
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithMacPaint(Egami.EgamiContext)
+  name: WithMacPaint(EgamiContext)
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithMacPaint_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Extended.ExtendedContextExtensions.WithMacPaint(Egami.EgamiContext)
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithMacPaint(Egami.EgamiContext)
+  nameWithType: ExtendedContextExtensions.WithMacPaint(EgamiContext)
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithMacPaint*
+  name: WithMacPaint
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithMacPaint_
+  commentId: Overload:Egami.Formats.Extended.ExtendedContextExtensions.WithMacPaint
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithMacPaint
+  nameWithType: ExtendedContextExtensions.WithMacPaint
 - uid: Egami.Formats.Extended.ExtendedContextExtensions.WithOpenRaster(Egami.EgamiContext)
   name: WithOpenRaster(EgamiContext)
   href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithOpenRaster_Egami_EgamiContext_
@@ -63609,6 +63622,19 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithPict
   nameWithType: ExtendedContextExtensions.WithPict
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithQuickTimeImage(Egami.EgamiContext)
+  name: WithQuickTimeImage(EgamiContext)
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithQuickTimeImage_Egami_EgamiContext_
+  commentId: M:Egami.Formats.Extended.ExtendedContextExtensions.WithQuickTimeImage(Egami.EgamiContext)
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithQuickTimeImage(Egami.EgamiContext)
+  nameWithType: ExtendedContextExtensions.WithQuickTimeImage(EgamiContext)
+- uid: Egami.Formats.Extended.ExtendedContextExtensions.WithQuickTimeImage*
+  name: WithQuickTimeImage
+  href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithQuickTimeImage_
+  commentId: Overload:Egami.Formats.Extended.ExtendedContextExtensions.WithQuickTimeImage
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.ExtendedContextExtensions.WithQuickTimeImage
+  nameWithType: ExtendedContextExtensions.WithQuickTimeImage
 - uid: Egami.Formats.Extended.ExtendedContextExtensions.WithRaw(Egami.EgamiContext)
   name: WithRaw(EgamiContext)
   href: api/Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithRaw_Egami_EgamiContext_
@@ -66642,6 +66668,25 @@ references:
   commentId: N:Egami.Formats.Extended.Pict
   fullName: Egami.Formats.Extended.Pict
   nameWithType: Egami.Formats.Extended.Pict
+- uid: Egami.Formats.Extended.Pict.MacPaintFormat
+  name: MacPaintFormat
+  href: api/Egami.Formats.Extended.Pict.MacPaintFormat.html
+  commentId: T:Egami.Formats.Extended.Pict.MacPaintFormat
+  fullName: Egami.Formats.Extended.Pict.MacPaintFormat
+  nameWithType: MacPaintFormat
+- uid: Egami.Formats.Extended.Pict.MacPaintFormat.Info
+  name: Info
+  href: api/Egami.Formats.Extended.Pict.MacPaintFormat.html#Egami_Formats_Extended_Pict_MacPaintFormat_Info
+  commentId: P:Egami.Formats.Extended.Pict.MacPaintFormat.Info
+  fullName: Egami.Formats.Extended.Pict.MacPaintFormat.Info
+  nameWithType: MacPaintFormat.Info
+- uid: Egami.Formats.Extended.Pict.MacPaintFormat.Info*
+  name: Info
+  href: api/Egami.Formats.Extended.Pict.MacPaintFormat.html#Egami_Formats_Extended_Pict_MacPaintFormat_Info_
+  commentId: Overload:Egami.Formats.Extended.Pict.MacPaintFormat.Info
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.MacPaintFormat.Info
+  nameWithType: MacPaintFormat.Info
 - uid: Egami.Formats.Extended.Pict.PictFormat
   name: PictFormat
   href: api/Egami.Formats.Extended.Pict.PictFormat.html
@@ -66661,6 +66706,82 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.Pict.PictFormat.Info
   nameWithType: PictFormat.Info
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat
+  name: PictPixelFormat
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html
+  commentId: T:Egami.Formats.Extended.Pict.PictPixelFormat
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat
+  nameWithType: PictPixelFormat
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Argb8888
+  name: Argb8888
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Argb8888
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Argb8888
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Argb8888
+  nameWithType: PictPixelFormat.Argb8888
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Auto
+  name: Auto
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Auto
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Auto
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Auto
+  nameWithType: PictPixelFormat.Auto
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed1
+  name: Indexed1
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Indexed1
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Indexed1
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed1
+  nameWithType: PictPixelFormat.Indexed1
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed2
+  name: Indexed2
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Indexed2
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Indexed2
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed2
+  nameWithType: PictPixelFormat.Indexed2
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed4
+  name: Indexed4
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Indexed4
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Indexed4
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed4
+  nameWithType: PictPixelFormat.Indexed4
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed8
+  name: Indexed8
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Indexed8
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Indexed8
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Indexed8
+  nameWithType: PictPixelFormat.Indexed8
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Rgb555
+  name: Rgb555
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Rgb555
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Rgb555
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Rgb555
+  nameWithType: PictPixelFormat.Rgb555
+- uid: Egami.Formats.Extended.Pict.PictPixelFormat.Rgb888
+  name: Rgb888
+  href: api/Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Rgb888
+  commentId: F:Egami.Formats.Extended.Pict.PictPixelFormat.Rgb888
+  fullName: Egami.Formats.Extended.Pict.PictPixelFormat.Rgb888
+  nameWithType: PictPixelFormat.Rgb888
+- uid: Egami.Formats.Extended.Pict.PictPortExtensions
+  name: PictPortExtensions
+  href: api/Egami.Formats.Extended.Pict.PictPortExtensions.html
+  commentId: T:Egami.Formats.Extended.Pict.PictPortExtensions
+  fullName: Egami.Formats.Extended.Pict.PictPortExtensions
+  nameWithType: PictPortExtensions
+- uid: Egami.Formats.Extended.Pict.PictPortExtensions.DrawPicture(Egami.Formats.Extended.QuickDraw.QuickDrawPort,System.ReadOnlyMemory{System.Byte},System.Nullable{Egami.Rect},System.Threading.CancellationToken)
+  name: DrawPicture(QuickDrawPort, ReadOnlyMemory<byte>, Rect?, CancellationToken)
+  href: api/Egami.Formats.Extended.Pict.PictPortExtensions.html#Egami_Formats_Extended_Pict_PictPortExtensions_DrawPicture_Egami_Formats_Extended_QuickDraw_QuickDrawPort_System_ReadOnlyMemory_System_Byte__System_Nullable_Egami_Rect__System_Threading_CancellationToken_
+  commentId: M:Egami.Formats.Extended.Pict.PictPortExtensions.DrawPicture(Egami.Formats.Extended.QuickDraw.QuickDrawPort,System.ReadOnlyMemory{System.Byte},System.Nullable{Egami.Rect},System.Threading.CancellationToken)
+  name.vb: DrawPicture(QuickDrawPort, ReadOnlyMemory(Of Byte), Rect?, CancellationToken)
+  fullName: Egami.Formats.Extended.Pict.PictPortExtensions.DrawPicture(Egami.Formats.Extended.QuickDraw.QuickDrawPort, System.ReadOnlyMemory<byte>, Egami.Rect?, System.Threading.CancellationToken)
+  fullName.vb: Egami.Formats.Extended.Pict.PictPortExtensions.DrawPicture(Egami.Formats.Extended.QuickDraw.QuickDrawPort, System.ReadOnlyMemory(Of Byte), Egami.Rect?, System.Threading.CancellationToken)
+  nameWithType: PictPortExtensions.DrawPicture(QuickDrawPort, ReadOnlyMemory<byte>, Rect?, CancellationToken)
+  nameWithType.vb: PictPortExtensions.DrawPicture(QuickDrawPort, ReadOnlyMemory(Of Byte), Rect?, CancellationToken)
+- uid: Egami.Formats.Extended.Pict.PictPortExtensions.DrawPicture*
+  name: DrawPicture
+  href: api/Egami.Formats.Extended.Pict.PictPortExtensions.html#Egami_Formats_Extended_Pict_PictPortExtensions_DrawPicture_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictPortExtensions.DrawPicture
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictPortExtensions.DrawPicture
+  nameWithType: PictPortExtensions.DrawPicture
 - uid: Egami.Formats.Extended.Pict.PictReaderOptions
   name: PictReaderOptions
   href: api/Egami.Formats.Extended.Pict.PictReaderOptions.html
@@ -66776,6 +66897,182 @@ references:
   commentId: F:Egami.Formats.Extended.Pict.PictResolution.PictureFrame
   fullName: Egami.Formats.Extended.Pict.PictResolution.PictureFrame
   nameWithType: PictResolution.PictureFrame
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions
+  name: PictWriterOptions
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html
+  commentId: T:Egami.Formats.Extended.Pict.PictWriterOptions
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions
+  nameWithType: PictWriterOptions
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.Default
+  name: Default
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_Default
+  commentId: P:Egami.Formats.Extended.Pict.PictWriterOptions.Default
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.Default
+  nameWithType: PictWriterOptions.Default
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.Default*
+  name: Default
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_Default_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictWriterOptions.Default
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.Default
+  nameWithType: PictWriterOptions.Default
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.FileHeader
+  name: FileHeader
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_FileHeader
+  commentId: P:Egami.Formats.Extended.Pict.PictWriterOptions.FileHeader
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.FileHeader
+  nameWithType: PictWriterOptions.FileHeader
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.FileHeader*
+  name: FileHeader
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_FileHeader_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictWriterOptions.FileHeader
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.FileHeader
+  nameWithType: PictWriterOptions.FileHeader
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.FlattenOnto
+  name: FlattenOnto
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_FlattenOnto
+  commentId: P:Egami.Formats.Extended.Pict.PictWriterOptions.FlattenOnto
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.FlattenOnto
+  nameWithType: PictWriterOptions.FlattenOnto
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.FlattenOnto*
+  name: FlattenOnto
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_FlattenOnto_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictWriterOptions.FlattenOnto
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.FlattenOnto
+  nameWithType: PictWriterOptions.FlattenOnto
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.Palette
+  name: Palette
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_Palette
+  commentId: P:Egami.Formats.Extended.Pict.PictWriterOptions.Palette
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.Palette
+  nameWithType: PictWriterOptions.Palette
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.Palette*
+  name: Palette
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_Palette_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictWriterOptions.Palette
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.Palette
+  nameWithType: PictWriterOptions.Palette
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.PixelFormat
+  name: PixelFormat
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_PixelFormat
+  commentId: P:Egami.Formats.Extended.Pict.PictWriterOptions.PixelFormat
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.PixelFormat
+  nameWithType: PictWriterOptions.PixelFormat
+- uid: Egami.Formats.Extended.Pict.PictWriterOptions.PixelFormat*
+  name: PixelFormat
+  href: api/Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_PixelFormat_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictWriterOptions.PixelFormat
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictWriterOptions.PixelFormat
+  nameWithType: PictWriterOptions.PixelFormat
+- uid: Egami.Formats.Extended.Pict.PictureRecorder
+  name: PictureRecorder
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html
+  commentId: T:Egami.Formats.Extended.Pict.PictureRecorder
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder
+  nameWithType: PictureRecorder
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.Close(System.Boolean)
+  name: Close(bool)
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_Close_System_Boolean_
+  commentId: M:Egami.Formats.Extended.Pict.PictureRecorder.Close(System.Boolean)
+  name.vb: Close(Boolean)
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.Close(bool)
+  fullName.vb: Egami.Formats.Extended.Pict.PictureRecorder.Close(Boolean)
+  nameWithType: PictureRecorder.Close(bool)
+  nameWithType.vb: PictureRecorder.Close(Boolean)
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.Close(System.IO.Stream,System.Boolean)
+  name: Close(Stream, bool)
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_Close_System_IO_Stream_System_Boolean_
+  commentId: M:Egami.Formats.Extended.Pict.PictureRecorder.Close(System.IO.Stream,System.Boolean)
+  name.vb: Close(Stream, Boolean)
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.Close(System.IO.Stream, bool)
+  fullName.vb: Egami.Formats.Extended.Pict.PictureRecorder.Close(System.IO.Stream, Boolean)
+  nameWithType: PictureRecorder.Close(Stream, bool)
+  nameWithType.vb: PictureRecorder.Close(Stream, Boolean)
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.Close*
+  name: Close
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_Close_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictureRecorder.Close
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.Close
+  nameWithType: PictureRecorder.Close
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.Dispose
+  name: Dispose()
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_Dispose
+  commentId: M:Egami.Formats.Extended.Pict.PictureRecorder.Dispose
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.Dispose()
+  nameWithType: PictureRecorder.Dispose()
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.Dispose*
+  name: Dispose
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_Dispose_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictureRecorder.Dispose
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.Dispose
+  nameWithType: PictureRecorder.Dispose
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.IsOpen
+  name: IsOpen
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_IsOpen
+  commentId: P:Egami.Formats.Extended.Pict.PictureRecorder.IsOpen
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.IsOpen
+  nameWithType: PictureRecorder.IsOpen
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.IsOpen*
+  name: IsOpen
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_IsOpen_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictureRecorder.IsOpen
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.IsOpen
+  nameWithType: PictureRecorder.IsOpen
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.Open(Egami.Formats.Extended.QuickDraw.QuickDrawPort,Egami.Rect)
+  name: Open(QuickDrawPort, Rect)
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_Open_Egami_Formats_Extended_QuickDraw_QuickDrawPort_Egami_Rect_
+  commentId: M:Egami.Formats.Extended.Pict.PictureRecorder.Open(Egami.Formats.Extended.QuickDraw.QuickDrawPort,Egami.Rect)
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.Open(Egami.Formats.Extended.QuickDraw.QuickDrawPort, Egami.Rect)
+  nameWithType: PictureRecorder.Open(QuickDrawPort, Rect)
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.Open*
+  name: Open
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_Open_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictureRecorder.Open
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.Open
+  nameWithType: PictureRecorder.Open
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.OpenWithResolution(Egami.Formats.Extended.QuickDraw.QuickDrawPort,Egami.Rect,System.Double,System.Double)
+  name: OpenWithResolution(QuickDrawPort, Rect, double, double)
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_OpenWithResolution_Egami_Formats_Extended_QuickDraw_QuickDrawPort_Egami_Rect_System_Double_System_Double_
+  commentId: M:Egami.Formats.Extended.Pict.PictureRecorder.OpenWithResolution(Egami.Formats.Extended.QuickDraw.QuickDrawPort,Egami.Rect,System.Double,System.Double)
+  name.vb: OpenWithResolution(QuickDrawPort, Rect, Double, Double)
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.OpenWithResolution(Egami.Formats.Extended.QuickDraw.QuickDrawPort, Egami.Rect, double, double)
+  fullName.vb: Egami.Formats.Extended.Pict.PictureRecorder.OpenWithResolution(Egami.Formats.Extended.QuickDraw.QuickDrawPort, Egami.Rect, Double, Double)
+  nameWithType: PictureRecorder.OpenWithResolution(QuickDrawPort, Rect, double, double)
+  nameWithType.vb: PictureRecorder.OpenWithResolution(QuickDrawPort, Rect, Double, Double)
+- uid: Egami.Formats.Extended.Pict.PictureRecorder.OpenWithResolution*
+  name: OpenWithResolution
+  href: api/Egami.Formats.Extended.Pict.PictureRecorder.html#Egami_Formats_Extended_Pict_PictureRecorder_OpenWithResolution_
+  commentId: Overload:Egami.Formats.Extended.Pict.PictureRecorder.OpenWithResolution
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.PictureRecorder.OpenWithResolution
+  nameWithType: PictureRecorder.OpenWithResolution
+- uid: Egami.Formats.Extended.Pict.QuickTimeImageFormat
+  name: QuickTimeImageFormat
+  href: api/Egami.Formats.Extended.Pict.QuickTimeImageFormat.html
+  commentId: T:Egami.Formats.Extended.Pict.QuickTimeImageFormat
+  fullName: Egami.Formats.Extended.Pict.QuickTimeImageFormat
+  nameWithType: QuickTimeImageFormat
+- uid: Egami.Formats.Extended.Pict.QuickTimeImageFormat.Info
+  name: Info
+  href: api/Egami.Formats.Extended.Pict.QuickTimeImageFormat.html#Egami_Formats_Extended_Pict_QuickTimeImageFormat_Info
+  commentId: P:Egami.Formats.Extended.Pict.QuickTimeImageFormat.Info
+  fullName: Egami.Formats.Extended.Pict.QuickTimeImageFormat.Info
+  nameWithType: QuickTimeImageFormat.Info
+- uid: Egami.Formats.Extended.Pict.QuickTimeImageFormat.Info*
+  name: Info
+  href: api/Egami.Formats.Extended.Pict.QuickTimeImageFormat.html#Egami_Formats_Extended_Pict_QuickTimeImageFormat_Info_
+  commentId: Overload:Egami.Formats.Extended.Pict.QuickTimeImageFormat.Info
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.Pict.QuickTimeImageFormat.Info
+  nameWithType: QuickTimeImageFormat.Info
 - uid: Egami.Formats.Extended.QuickDraw
   name: Egami.Formats.Extended.QuickDraw
   href: api/Egami.Formats.Extended.QuickDraw.html
@@ -66916,6 +67213,1175 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.QuickDraw.ITextFallback.Render
   nameWithType: ITextFallback.Render
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo
+  name: QuickDrawFontInfo
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo
+  nameWithType: QuickDrawFontInfo
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)
+  name: QuickDrawFontInfo(int, int, int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo__ctor_System_Int32_System_Int32_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.#ctor(System.Int32,System.Int32,System.Int32,System.Int32)
+  name.vb: New(Integer, Integer, Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.QuickDrawFontInfo(int, int, int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.New(Integer, Integer, Integer, Integer)
+  nameWithType: QuickDrawFontInfo.QuickDrawFontInfo(int, int, int, int)
+  nameWithType.vb: QuickDrawFontInfo.New(Integer, Integer, Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.#ctor*
+  name: QuickDrawFontInfo
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo__ctor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.QuickDrawFontInfo
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.New
+  nameWithType: QuickDrawFontInfo.QuickDrawFontInfo
+  nameWithType.vb: QuickDrawFontInfo.New
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Ascent
+  name: Ascent
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_Ascent
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Ascent
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Ascent
+  nameWithType: QuickDrawFontInfo.Ascent
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Ascent*
+  name: Ascent
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_Ascent_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Ascent
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Ascent
+  nameWithType: QuickDrawFontInfo.Ascent
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Descent
+  name: Descent
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_Descent
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Descent
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Descent
+  nameWithType: QuickDrawFontInfo.Descent
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Descent*
+  name: Descent
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_Descent_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Descent
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Descent
+  nameWithType: QuickDrawFontInfo.Descent
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Leading
+  name: Leading
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_Leading
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Leading
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Leading
+  nameWithType: QuickDrawFontInfo.Leading
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Leading*
+  name: Leading
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_Leading_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Leading
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.Leading
+  nameWithType: QuickDrawFontInfo.Leading
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.WidMax
+  name: WidMax
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_WidMax
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.WidMax
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.WidMax
+  nameWithType: QuickDrawFontInfo.WidMax
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.WidMax*
+  name: WidMax
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html#Egami_Formats_Extended_QuickDraw_QuickDrawFontInfo_WidMax_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.WidMax
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.WidMax
+  nameWithType: QuickDrawFontInfo.WidMax
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions
+  name: QuickDrawOptions
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawOptions
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions
+  nameWithType: QuickDrawOptions
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Default
+  name: Default
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_Default
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Default
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Default
+  nameWithType: QuickDrawOptions.Default
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Default*
+  name: Default
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_Default_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Default
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Default
+  nameWithType: QuickDrawOptions.Default
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Fonts
+  name: Fonts
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_Fonts
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Fonts
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Fonts
+  nameWithType: QuickDrawOptions.Fonts
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Fonts*
+  name: Fonts
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_Fonts_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Fonts
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Fonts
+  nameWithType: QuickDrawOptions.Fonts
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.HiliteColor
+  name: HiliteColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_HiliteColor
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.HiliteColor
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.HiliteColor
+  nameWithType: QuickDrawOptions.HiliteColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.HiliteColor*
+  name: HiliteColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_HiliteColor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.HiliteColor
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.HiliteColor
+  nameWithType: QuickDrawOptions.HiliteColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.PreserveAlpha
+  name: PreserveAlpha
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_PreserveAlpha
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.PreserveAlpha
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.PreserveAlpha
+  nameWithType: QuickDrawOptions.PreserveAlpha
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.PreserveAlpha*
+  name: PreserveAlpha
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_PreserveAlpha_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.PreserveAlpha
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.PreserveAlpha
+  nameWithType: QuickDrawOptions.PreserveAlpha
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.ScreenDepth
+  name: ScreenDepth
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_ScreenDepth
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.ScreenDepth
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.ScreenDepth
+  nameWithType: QuickDrawOptions.ScreenDepth
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.ScreenDepth*
+  name: ScreenDepth
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_ScreenDepth_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.ScreenDepth
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.ScreenDepth
+  nameWithType: QuickDrawOptions.ScreenDepth
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.TextFallback
+  name: TextFallback
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_TextFallback
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.TextFallback
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.TextFallback
+  nameWithType: QuickDrawOptions.TextFallback
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.TextFallback*
+  name: TextFallback
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_TextFallback_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.TextFallback
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.TextFallback
+  nameWithType: QuickDrawOptions.TextFallback
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Version
+  name: Version
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_Version
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Version
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Version
+  nameWithType: QuickDrawOptions.Version
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Version*
+  name: Version
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html#Egami_Formats_Extended_QuickDraw_QuickDrawOptions_Version_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Version
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawOptions.Version
+  nameWithType: QuickDrawOptions.Version
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern
+  name: QuickDrawPattern
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawPattern
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern
+  nameWithType: QuickDrawPattern
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Bits
+  name: Bits
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_Bits
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Bits
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Bits
+  nameWithType: QuickDrawPattern.Bits
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Bits*
+  name: Bits
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_Bits_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Bits
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Bits
+  nameWithType: QuickDrawPattern.Bits
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Black
+  name: Black
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_Black
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Black
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Black
+  nameWithType: QuickDrawPattern.Black
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Black*
+  name: Black
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_Black_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Black
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Black
+  nameWithType: QuickDrawPattern.Black
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.DarkGray
+  name: DarkGray
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_DarkGray
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.DarkGray
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.DarkGray
+  nameWithType: QuickDrawPattern.DarkGray
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.DarkGray*
+  name: DarkGray
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_DarkGray_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.DarkGray
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.DarkGray
+  nameWithType: QuickDrawPattern.DarkGray
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.FromBits(System.ReadOnlySpan{System.Byte})
+  name: FromBits(ReadOnlySpan<byte>)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_FromBits_System_ReadOnlySpan_System_Byte__
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.FromBits(System.ReadOnlySpan{System.Byte})
+  name.vb: FromBits(ReadOnlySpan(Of Byte))
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.FromBits(System.ReadOnlySpan<byte>)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.FromBits(System.ReadOnlySpan(Of Byte))
+  nameWithType: QuickDrawPattern.FromBits(ReadOnlySpan<byte>)
+  nameWithType.vb: QuickDrawPattern.FromBits(ReadOnlySpan(Of Byte))
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.FromBits*
+  name: FromBits
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_FromBits_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.FromBits
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.FromBits
+  nameWithType: QuickDrawPattern.FromBits
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Gray
+  name: Gray
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_Gray
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Gray
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Gray
+  nameWithType: QuickDrawPattern.Gray
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Gray*
+  name: Gray
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_Gray_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Gray
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.Gray
+  nameWithType: QuickDrawPattern.Gray
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.LightGray
+  name: LightGray
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_LightGray
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.LightGray
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.LightGray
+  nameWithType: QuickDrawPattern.LightGray
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.LightGray*
+  name: LightGray
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_LightGray_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.LightGray
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.LightGray
+  nameWithType: QuickDrawPattern.LightGray
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.White
+  name: White
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_White
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.White
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.White
+  nameWithType: QuickDrawPattern.White
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.White*
+  name: White
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html#Egami_Formats_Extended_QuickDraw_QuickDrawPattern_White_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPattern.White
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPattern.White
+  nameWithType: QuickDrawPattern.White
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort
+  name: QuickDrawPort
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawPort
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort
+  nameWithType: QuickDrawPort
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.#ctor(System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawOptions)
+  name: QuickDrawPort(int, int, QuickDrawOptions?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort__ctor_System_Int32_System_Int32_Egami_Formats_Extended_QuickDraw_QuickDrawOptions_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.#ctor(System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawOptions)
+  name.vb: New(Integer, Integer, QuickDrawOptions)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.QuickDrawPort(int, int, Egami.Formats.Extended.QuickDraw.QuickDrawOptions?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.New(Integer, Integer, Egami.Formats.Extended.QuickDraw.QuickDrawOptions)
+  nameWithType: QuickDrawPort.QuickDrawPort(int, int, QuickDrawOptions?)
+  nameWithType.vb: QuickDrawPort.New(Integer, Integer, QuickDrawOptions)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.#ctor*
+  name: QuickDrawPort
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort__ctor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.QuickDrawPort
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.New
+  nameWithType: QuickDrawPort.QuickDrawPort
+  nameWithType.vb: QuickDrawPort.New
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor
+  name: BackColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackColor
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor
+  nameWithType: QuickDrawPort.BackColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor*
+  name: BackColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackColor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor
+  nameWithType: QuickDrawPort.BackColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern
+  name: BackPattern
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackPattern
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern
+  nameWithType: QuickDrawPort.BackPattern
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern*
+  name: BackPattern
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackPattern_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern
+  nameWithType: QuickDrawPort.BackPattern
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip
+  name: Clip
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Clip
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip
+  nameWithType: QuickDrawPort.Clip
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip*
+  name: Clip
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Clip_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip
+  nameWithType: QuickDrawPort.Clip
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Rect,Egami.Rect,Egami.Rect,Egami.Formats.Extended.QuickDraw.TransferMode,Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name: CopyBitMap(ReadOnlySpan<byte>, int, Rect, Rect, Rect, TransferMode, QuickDrawRegion?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBitMap_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Rect_Egami_Rect_Egami_Rect_Egami_Formats_Extended_QuickDraw_TransferMode_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Rect,Egami.Rect,Egami.Rect,Egami.Formats.Extended.QuickDraw.TransferMode,Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name.vb: CopyBitMap(ReadOnlySpan(Of Byte), Integer, Rect, Rect, Rect, TransferMode, QuickDrawRegion)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap(System.ReadOnlySpan<byte>, int, Egami.Rect, Egami.Rect, Egami.Rect, Egami.Formats.Extended.QuickDraw.TransferMode, Egami.Formats.Extended.QuickDraw.QuickDrawRegion?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap(System.ReadOnlySpan(Of Byte), Integer, Egami.Rect, Egami.Rect, Egami.Rect, Egami.Formats.Extended.QuickDraw.TransferMode, Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  nameWithType: QuickDrawPort.CopyBitMap(ReadOnlySpan<byte>, int, Rect, Rect, Rect, TransferMode, QuickDrawRegion?)
+  nameWithType.vb: QuickDrawPort.CopyBitMap(ReadOnlySpan(Of Byte), Integer, Rect, Rect, Rect, TransferMode, QuickDrawRegion)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap*
+  name: CopyBitMap
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBitMap_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap
+  nameWithType: QuickDrawPort.CopyBitMap
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits(Egami.Raster,Egami.Rect,Egami.Rect,Egami.Formats.Extended.QuickDraw.TransferMode,Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name: CopyBits(Raster, Rect, Rect, TransferMode, QuickDrawRegion?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBits_Egami_Raster_Egami_Rect_Egami_Rect_Egami_Formats_Extended_QuickDraw_TransferMode_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits(Egami.Raster,Egami.Rect,Egami.Rect,Egami.Formats.Extended.QuickDraw.TransferMode,Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name.vb: CopyBits(Raster, Rect, Rect, TransferMode, QuickDrawRegion)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits(Egami.Raster, Egami.Rect, Egami.Rect, Egami.Formats.Extended.QuickDraw.TransferMode, Egami.Formats.Extended.QuickDraw.QuickDrawRegion?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits(Egami.Raster, Egami.Rect, Egami.Rect, Egami.Formats.Extended.QuickDraw.TransferMode, Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  nameWithType: QuickDrawPort.CopyBits(Raster, Rect, Rect, TransferMode, QuickDrawRegion?)
+  nameWithType.vb: QuickDrawPort.CopyBits(Raster, Rect, Rect, TransferMode, QuickDrawRegion)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits*
+  name: CopyBits
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBits_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits
+  nameWithType: QuickDrawPort.CopyBits
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name: DrawArc(QuickDrawVerb, Rect, int, int, QuickDrawPattern?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawArc_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_System_Int32_System_Int32_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name.vb: DrawArc(QuickDrawVerb, Rect, Integer, Integer, QuickDrawPattern)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, int, int, Egami.Formats.Extended.QuickDraw.QuickDrawPattern?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, Integer, Integer, Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  nameWithType: QuickDrawPort.DrawArc(QuickDrawVerb, Rect, int, int, QuickDrawPattern?)
+  nameWithType.vb: QuickDrawPort.DrawArc(QuickDrawVerb, Rect, Integer, Integer, QuickDrawPattern)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc*
+  name: DrawArc
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawArc_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc
+  nameWithType: QuickDrawPort.DrawArc
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name: DrawOval(QuickDrawVerb, Rect, QuickDrawPattern?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawOval_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name.vb: DrawOval(QuickDrawVerb, Rect, QuickDrawPattern)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, Egami.Formats.Extended.QuickDraw.QuickDrawPattern?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  nameWithType: QuickDrawPort.DrawOval(QuickDrawVerb, Rect, QuickDrawPattern?)
+  nameWithType.vb: QuickDrawPort.DrawOval(QuickDrawVerb, Rect, QuickDrawPattern)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval*
+  name: DrawOval
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawOval_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval
+  nameWithType: QuickDrawPort.DrawOval
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,System.Collections.Generic.IReadOnlyList{Egami.Point},Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name: DrawPolygon(QuickDrawVerb, IReadOnlyList<Point>, QuickDrawPattern?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawPolygon_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_System_Collections_Generic_IReadOnlyList_Egami_Point__Egami_Formats_Extended_QuickDraw_QuickDrawPattern_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,System.Collections.Generic.IReadOnlyList{Egami.Point},Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name.vb: DrawPolygon(QuickDrawVerb, IReadOnlyList(Of Point), QuickDrawPattern)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, System.Collections.Generic.IReadOnlyList<Egami.Point>, Egami.Formats.Extended.QuickDraw.QuickDrawPattern?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, System.Collections.Generic.IReadOnlyList(Of Egami.Point), Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  nameWithType: QuickDrawPort.DrawPolygon(QuickDrawVerb, IReadOnlyList<Point>, QuickDrawPattern?)
+  nameWithType.vb: QuickDrawPort.DrawPolygon(QuickDrawVerb, IReadOnlyList(Of Point), QuickDrawPattern)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon*
+  name: DrawPolygon
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawPolygon_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon
+  nameWithType: QuickDrawPort.DrawPolygon
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name: DrawRect(QuickDrawVerb, Rect, QuickDrawPattern?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRect_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name.vb: DrawRect(QuickDrawVerb, Rect, QuickDrawPattern)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, Egami.Formats.Extended.QuickDraw.QuickDrawPattern?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  nameWithType: QuickDrawPort.DrawRect(QuickDrawVerb, Rect, QuickDrawPattern?)
+  nameWithType.vb: QuickDrawPort.DrawRect(QuickDrawVerb, Rect, QuickDrawPattern)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect*
+  name: DrawRect
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRect_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect
+  nameWithType: QuickDrawPort.DrawRect
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Formats.Extended.QuickDraw.QuickDrawRegion,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name: DrawRegion(QuickDrawVerb, QuickDrawRegion, QuickDrawPattern?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRegion_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Formats.Extended.QuickDraw.QuickDrawRegion,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name.vb: DrawRegion(QuickDrawVerb, QuickDrawRegion, QuickDrawPattern)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Formats.Extended.QuickDraw.QuickDrawRegion, Egami.Formats.Extended.QuickDraw.QuickDrawPattern?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Formats.Extended.QuickDraw.QuickDrawRegion, Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  nameWithType: QuickDrawPort.DrawRegion(QuickDrawVerb, QuickDrawRegion, QuickDrawPattern?)
+  nameWithType.vb: QuickDrawPort.DrawRegion(QuickDrawVerb, QuickDrawRegion, QuickDrawPattern)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion*
+  name: DrawRegion
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRegion_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion
+  nameWithType: QuickDrawPort.DrawRegion
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name: DrawRoundRect(QuickDrawVerb, Rect, int, int, QuickDrawPattern?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRoundRect_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_System_Int32_System_Int32_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  name.vb: DrawRoundRect(QuickDrawVerb, Rect, Integer, Integer, QuickDrawPattern)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, int, int, Egami.Formats.Extended.QuickDraw.QuickDrawPattern?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb, Egami.Rect, Integer, Integer, Egami.Formats.Extended.QuickDraw.QuickDrawPattern)
+  nameWithType: QuickDrawPort.DrawRoundRect(QuickDrawVerb, Rect, int, int, QuickDrawPattern?)
+  nameWithType.vb: QuickDrawPort.DrawRoundRect(QuickDrawVerb, Rect, Integer, Integer, QuickDrawPattern)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect*
+  name: DrawRoundRect
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRoundRect_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect
+  nameWithType: QuickDrawPort.DrawRoundRect
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString(System.String)
+  name: DrawString(string)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawString_System_String_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString(System.String)
+  name.vb: DrawString(String)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString(string)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString(String)
+  nameWithType: QuickDrawPort.DrawString(string)
+  nameWithType.vb: QuickDrawPort.DrawString(String)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString*
+  name: DrawString
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawString_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString
+  nameWithType: QuickDrawPort.DrawString
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText(System.ReadOnlySpan{System.Byte})
+  name: DrawText(ReadOnlySpan<byte>)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawText_System_ReadOnlySpan_System_Byte__
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText(System.ReadOnlySpan{System.Byte})
+  name.vb: DrawText(ReadOnlySpan(Of Byte))
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText(System.ReadOnlySpan<byte>)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText(System.ReadOnlySpan(Of Byte))
+  nameWithType: QuickDrawPort.DrawText(ReadOnlySpan<byte>)
+  nameWithType.vb: QuickDrawPort.DrawText(ReadOnlySpan(Of Byte))
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText*
+  name: DrawText
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawText_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText
+  nameWithType: QuickDrawPort.DrawText
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor
+  name: ForeColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ForeColor
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor
+  nameWithType: QuickDrawPort.ForeColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor*
+  name: ForeColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ForeColor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor
+  nameWithType: QuickDrawPort.ForeColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster(Egami.Raster,Egami.Formats.Extended.QuickDraw.QuickDrawOptions)
+  name: FromRaster(Raster, QuickDrawOptions?)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_FromRaster_Egami_Raster_Egami_Formats_Extended_QuickDraw_QuickDrawOptions_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster(Egami.Raster,Egami.Formats.Extended.QuickDraw.QuickDrawOptions)
+  name.vb: FromRaster(Raster, QuickDrawOptions)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster(Egami.Raster, Egami.Formats.Extended.QuickDraw.QuickDrawOptions?)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster(Egami.Raster, Egami.Formats.Extended.QuickDraw.QuickDrawOptions)
+  nameWithType: QuickDrawPort.FromRaster(Raster, QuickDrawOptions?)
+  nameWithType.vb: QuickDrawPort.FromRaster(Raster, QuickDrawOptions)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster*
+  name: FromRaster
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_FromRaster_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster
+  nameWithType: QuickDrawPort.FromRaster
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo
+  name: GetFontInfo()
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_GetFontInfo
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo()
+  nameWithType: QuickDrawPort.GetFontInfo()
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo*
+  name: GetFontInfo
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_GetFontInfo_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo
+  nameWithType: QuickDrawPort.GetFontInfo
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height
+  name: Height
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Height
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height
+  nameWithType: QuickDrawPort.Height
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height*
+  name: Height
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Height_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height
+  nameWithType: QuickDrawPort.Height
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen
+  name: HidePen()
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_HidePen
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen()
+  nameWithType: QuickDrawPort.HidePen()
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen*
+  name: HidePen
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_HidePen_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen
+  nameWithType: QuickDrawPort.HidePen
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor
+  name: HiliteColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_HiliteColor
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor
+  nameWithType: QuickDrawPort.HiliteColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor*
+  name: HiliteColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_HiliteColor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor
+  nameWithType: QuickDrawPort.HiliteColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line(System.Int32,System.Int32)
+  name: Line(int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Line_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line(System.Int32,System.Int32)
+  name.vb: Line(Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line(int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line(Integer, Integer)
+  nameWithType: QuickDrawPort.Line(int, int)
+  nameWithType.vb: QuickDrawPort.Line(Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line*
+  name: Line
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Line_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line
+  nameWithType: QuickDrawPort.Line
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo(System.Int32,System.Int32)
+  name: LineTo(int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_LineTo_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo(System.Int32,System.Int32)
+  name.vb: LineTo(Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo(int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo(Integer, Integer)
+  nameWithType: QuickDrawPort.LineTo(int, int)
+  nameWithType.vb: QuickDrawPort.LineTo(Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo*
+  name: LineTo
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_LineTo_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo
+  nameWithType: QuickDrawPort.LineTo
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move(System.Int32,System.Int32)
+  name: Move(int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Move_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move(System.Int32,System.Int32)
+  name.vb: Move(Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move(int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move(Integer, Integer)
+  nameWithType: QuickDrawPort.Move(int, int)
+  nameWithType.vb: QuickDrawPort.Move(Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move*
+  name: Move
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Move_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move
+  nameWithType: QuickDrawPort.Move
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo(System.Int32,System.Int32)
+  name: MoveTo(int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_MoveTo_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo(System.Int32,System.Int32)
+  name.vb: MoveTo(Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo(int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo(Integer, Integer)
+  nameWithType: QuickDrawPort.MoveTo(int, int)
+  nameWithType.vb: QuickDrawPort.MoveTo(Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo*
+  name: MoveTo
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_MoveTo_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo
+  nameWithType: QuickDrawPort.MoveTo
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor
+  name: OpColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_OpColor
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor
+  nameWithType: QuickDrawPort.OpColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor*
+  name: OpColor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_OpColor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor
+  nameWithType: QuickDrawPort.OpColor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options
+  name: Options
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Options
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options
+  nameWithType: QuickDrawPort.Options
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options*
+  name: Options
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Options_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options
+  nameWithType: QuickDrawPort.Options
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation
+  name: PenLocation
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenLocation
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation
+  nameWithType: QuickDrawPort.PenLocation
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation*
+  name: PenLocation
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenLocation_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation
+  nameWithType: QuickDrawPort.PenLocation
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode
+  name: PenMode
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenMode
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode
+  nameWithType: QuickDrawPort.PenMode
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode*
+  name: PenMode
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenMode_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode
+  nameWithType: QuickDrawPort.PenMode
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal
+  name: PenNormal()
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenNormal
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal()
+  nameWithType: QuickDrawPort.PenNormal()
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal*
+  name: PenNormal
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenNormal_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal
+  nameWithType: QuickDrawPort.PenNormal
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern
+  name: PenPattern
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenPattern
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern
+  nameWithType: QuickDrawPort.PenPattern
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern*
+  name: PenPattern
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenPattern_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern
+  nameWithType: QuickDrawPort.PenPattern
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize
+  name: PenSize
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenSize
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize
+  nameWithType: QuickDrawPort.PenSize
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize*
+  name: PenSize
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenSize_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize
+  nameWithType: QuickDrawPort.PenSize
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment(System.Int32,System.ReadOnlySpan{System.Byte})
+  name: PicComment(int, ReadOnlySpan<byte>)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PicComment_System_Int32_System_ReadOnlySpan_System_Byte__
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment(System.Int32,System.ReadOnlySpan{System.Byte})
+  name.vb: PicComment(Integer, ReadOnlySpan(Of Byte))
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment(int, System.ReadOnlySpan<byte>)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment(Integer, System.ReadOnlySpan(Of Byte))
+  nameWithType: QuickDrawPort.PicComment(int, ReadOnlySpan<byte>)
+  nameWithType.vb: QuickDrawPort.PicComment(Integer, ReadOnlySpan(Of Byte))
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment*
+  name: PicComment
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PicComment_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment
+  nameWithType: QuickDrawPort.PicComment
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect
+  name: PortRect
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PortRect
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect
+  nameWithType: QuickDrawPort.PortRect
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect*
+  name: PortRect
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_PortRect_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect
+  nameWithType: QuickDrawPort.PortRect
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin(System.Int32,System.Int32)
+  name: SetOrigin(int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_SetOrigin_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin(System.Int32,System.Int32)
+  name.vb: SetOrigin(Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin(int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin(Integer, Integer)
+  nameWithType: QuickDrawPort.SetOrigin(int, int)
+  nameWithType.vb: QuickDrawPort.SetOrigin(Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin*
+  name: SetOrigin
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_SetOrigin_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin
+  nameWithType: QuickDrawPort.SetOrigin
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen
+  name: ShowPen()
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ShowPen
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen()
+  nameWithType: QuickDrawPort.ShowPen()
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen*
+  name: ShowPen
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ShowPen_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen
+  nameWithType: QuickDrawPort.ShowPen
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth(System.String)
+  name: StringWidth(string)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_StringWidth_System_String_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth(System.String)
+  name.vb: StringWidth(String)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth(string)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth(String)
+  nameWithType: QuickDrawPort.StringWidth(string)
+  nameWithType.vb: QuickDrawPort.StringWidth(String)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth*
+  name: StringWidth
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_StringWidth_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth
+  nameWithType: QuickDrawPort.StringWidth
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace
+  name: TextFace
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFace
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace
+  nameWithType: QuickDrawPort.TextFace
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace*
+  name: TextFace
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFace_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace
+  nameWithType: QuickDrawPort.TextFace
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont
+  name: TextFont
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFont
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont
+  nameWithType: QuickDrawPort.TextFont
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont*
+  name: TextFont
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFont_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont
+  nameWithType: QuickDrawPort.TextFont
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode
+  name: TextMode
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextMode
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode
+  nameWithType: QuickDrawPort.TextMode
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode*
+  name: TextMode
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextMode_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode
+  nameWithType: QuickDrawPort.TextMode
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize
+  name: TextSize
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextSize
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize
+  nameWithType: QuickDrawPort.TextSize
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize*
+  name: TextSize
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextSize_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize
+  nameWithType: QuickDrawPort.TextSize
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster
+  name: ToRaster()
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster()
+  nameWithType: QuickDrawPort.ToRaster()
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster*
+  name: ToRaster
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster
+  nameWithType: QuickDrawPort.ToRaster
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster``1
+  name: ToRaster<TPixel>()
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster__1
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster``1
+  name.vb: ToRaster(Of TPixel)()
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster<TPixel>()
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster(Of TPixel)()
+  nameWithType: QuickDrawPort.ToRaster<TPixel>()
+  nameWithType.vb: QuickDrawPort.ToRaster(Of TPixel)()
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width
+  name: Width
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Width
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width
+  nameWithType: QuickDrawPort.Width
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width*
+  name: Width
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_Width_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width
+  nameWithType: QuickDrawPort.Width
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion
+  name: QuickDrawRegion
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawRegion
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion
+  nameWithType: QuickDrawRegion
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Bounds
+  name: Bounds
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Bounds
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Bounds
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Bounds
+  nameWithType: QuickDrawRegion.Bounds
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Bounds*
+  name: Bounds
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Bounds_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Bounds
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Bounds
+  nameWithType: QuickDrawRegion.Bounds
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Contains(Egami.Point)
+  name: Contains(Point)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Contains_Egami_Point_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Contains(Egami.Point)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Contains(Egami.Point)
+  nameWithType: QuickDrawRegion.Contains(Point)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Contains*
+  name: Contains
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Contains_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Contains
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Contains
+  nameWithType: QuickDrawRegion.Contains
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Difference(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name: Difference(QuickDrawRegion)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Difference_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Difference(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Difference(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  nameWithType: QuickDrawRegion.Difference(QuickDrawRegion)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Difference*
+  name: Difference
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Difference_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Difference
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Difference
+  nameWithType: QuickDrawRegion.Difference
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Empty
+  name: Empty
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Empty
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Empty
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Empty
+  nameWithType: QuickDrawRegion.Empty
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Empty*
+  name: Empty
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Empty_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Empty
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Empty
+  nameWithType: QuickDrawRegion.Empty
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromOval(Egami.Rect)
+  name: FromOval(Rect)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_FromOval_Egami_Rect_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromOval(Egami.Rect)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromOval(Egami.Rect)
+  nameWithType: QuickDrawRegion.FromOval(Rect)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromOval*
+  name: FromOval
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_FromOval_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromOval
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromOval
+  nameWithType: QuickDrawRegion.FromOval
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromPolygon(System.Collections.Generic.IReadOnlyList{Egami.Point})
+  name: FromPolygon(IReadOnlyList<Point>)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_FromPolygon_System_Collections_Generic_IReadOnlyList_Egami_Point__
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromPolygon(System.Collections.Generic.IReadOnlyList{Egami.Point})
+  name.vb: FromPolygon(IReadOnlyList(Of Point))
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromPolygon(System.Collections.Generic.IReadOnlyList<Egami.Point>)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromPolygon(System.Collections.Generic.IReadOnlyList(Of Egami.Point))
+  nameWithType: QuickDrawRegion.FromPolygon(IReadOnlyList<Point>)
+  nameWithType.vb: QuickDrawRegion.FromPolygon(IReadOnlyList(Of Point))
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromPolygon*
+  name: FromPolygon
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_FromPolygon_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromPolygon
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromPolygon
+  nameWithType: QuickDrawRegion.FromPolygon
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromRect(Egami.Rect)
+  name: FromRect(Rect)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_FromRect_Egami_Rect_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromRect(Egami.Rect)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromRect(Egami.Rect)
+  nameWithType: QuickDrawRegion.FromRect(Rect)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromRect*
+  name: FromRect
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_FromRect_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromRect
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.FromRect
+  nameWithType: QuickDrawRegion.FromRect
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Inset(System.Int32,System.Int32)
+  name: Inset(int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Inset_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Inset(System.Int32,System.Int32)
+  name.vb: Inset(Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Inset(int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Inset(Integer, Integer)
+  nameWithType: QuickDrawRegion.Inset(int, int)
+  nameWithType.vb: QuickDrawRegion.Inset(Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Inset*
+  name: Inset
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Inset_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Inset
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Inset
+  nameWithType: QuickDrawRegion.Inset
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Intersect(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name: Intersect(QuickDrawRegion)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Intersect_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Intersect(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Intersect(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  nameWithType: QuickDrawRegion.Intersect(QuickDrawRegion)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Intersect*
+  name: Intersect
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Intersect_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Intersect
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Intersect
+  nameWithType: QuickDrawRegion.Intersect
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.IsEmpty
+  name: IsEmpty
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_IsEmpty
+  commentId: P:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.IsEmpty
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.IsEmpty
+  nameWithType: QuickDrawRegion.IsEmpty
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.IsEmpty*
+  name: IsEmpty
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_IsEmpty_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.IsEmpty
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.IsEmpty
+  nameWithType: QuickDrawRegion.IsEmpty
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Offset(System.Int32,System.Int32)
+  name: Offset(int, int)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Offset_System_Int32_System_Int32_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Offset(System.Int32,System.Int32)
+  name.vb: Offset(Integer, Integer)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Offset(int, int)
+  fullName.vb: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Offset(Integer, Integer)
+  nameWithType: QuickDrawRegion.Offset(int, int)
+  nameWithType.vb: QuickDrawRegion.Offset(Integer, Integer)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Offset*
+  name: Offset
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Offset_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Offset
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Offset
+  nameWithType: QuickDrawRegion.Offset
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Union(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name: Union(QuickDrawRegion)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Union_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Union(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Union(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  nameWithType: QuickDrawRegion.Union(QuickDrawRegion)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Union*
+  name: Union
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Union_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Union
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Union
+  nameWithType: QuickDrawRegion.Union
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Xor(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  name: Xor(QuickDrawRegion)
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Xor_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_
+  commentId: M:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Xor(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Xor(Egami.Formats.Extended.QuickDraw.QuickDrawRegion)
+  nameWithType: QuickDrawRegion.Xor(QuickDrawRegion)
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Xor*
+  name: Xor
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html#Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Xor_
+  commentId: Overload:Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Xor
+  isSpec: "True"
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawRegion.Xor
+  nameWithType: QuickDrawRegion.Xor
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle
+  name: QuickDrawStyle
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawStyle
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle
+  nameWithType: QuickDrawStyle
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Bold
+  name: Bold
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Bold
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Bold
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Bold
+  nameWithType: QuickDrawStyle.Bold
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Condense
+  name: Condense
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Condense
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Condense
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Condense
+  nameWithType: QuickDrawStyle.Condense
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Extend
+  name: Extend
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Extend
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Extend
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Extend
+  nameWithType: QuickDrawStyle.Extend
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Italic
+  name: Italic
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Italic
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Italic
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Italic
+  nameWithType: QuickDrawStyle.Italic
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Outline
+  name: Outline
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Outline
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Outline
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Outline
+  nameWithType: QuickDrawStyle.Outline
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Plain
+  name: Plain
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Plain
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Plain
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Plain
+  nameWithType: QuickDrawStyle.Plain
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Shadow
+  name: Shadow
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Shadow
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Shadow
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Shadow
+  nameWithType: QuickDrawStyle.Shadow
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Underline
+  name: Underline
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html#Egami_Formats_Extended_QuickDraw_QuickDrawStyle_Underline
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Underline
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawStyle.Underline
+  nameWithType: QuickDrawStyle.Underline
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVerb
+  name: QuickDrawVerb
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.QuickDrawVerb
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVerb
+  nameWithType: QuickDrawVerb
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Erase
+  name: Erase
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Erase
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Erase
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Erase
+  nameWithType: QuickDrawVerb.Erase
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Fill
+  name: Fill
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Fill
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Fill
+  nameWithType: QuickDrawVerb.Fill
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Frame
+  name: Frame
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Frame
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Frame
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Frame
+  nameWithType: QuickDrawVerb.Frame
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Invert
+  name: Invert
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Invert
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Invert
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Invert
+  nameWithType: QuickDrawVerb.Invert
+- uid: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Paint
+  name: Paint
+  href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Paint
+  commentId: F:Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Paint
+  fullName: Egami.Formats.Extended.QuickDraw.QuickDrawVerb.Paint
+  nameWithType: QuickDrawVerb.Paint
 - uid: Egami.Formats.Extended.QuickDraw.QuickDrawVersion
   name: QuickDrawVersion
   href: api/Egami.Formats.Extended.QuickDraw.QuickDrawVersion.html
@@ -67114,6 +68580,174 @@ references:
   isSpec: "True"
   fullName: Egami.Formats.Extended.QuickDraw.TextFallbackStyle.Size
   nameWithType: TextFallbackStyle.Size
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode
+  name: TransferMode
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html
+  commentId: T:Egami.Formats.Extended.QuickDraw.TransferMode
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode
+  nameWithType: TransferMode
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.AdMin
+  name: AdMin
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_AdMin
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.AdMin
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.AdMin
+  nameWithType: TransferMode.AdMin
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.AddMax
+  name: AddMax
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_AddMax
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.AddMax
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.AddMax
+  nameWithType: TransferMode.AddMax
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.AddOver
+  name: AddOver
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_AddOver
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.AddOver
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.AddOver
+  nameWithType: TransferMode.AddOver
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.AddPin
+  name: AddPin
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_AddPin
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.AddPin
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.AddPin
+  nameWithType: TransferMode.AddPin
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.Blend
+  name: Blend
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_Blend
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.Blend
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.Blend
+  nameWithType: TransferMode.Blend
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.DitherCopy
+  name: DitherCopy
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_DitherCopy
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.DitherCopy
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.DitherCopy
+  nameWithType: TransferMode.DitherCopy
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.GrayishTextOr
+  name: GrayishTextOr
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_GrayishTextOr
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.GrayishTextOr
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.GrayishTextOr
+  nameWithType: TransferMode.GrayishTextOr
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.Hilite
+  name: Hilite
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_Hilite
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.Hilite
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.Hilite
+  nameWithType: TransferMode.Hilite
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatBic
+  name: NotPatBic
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotPatBic
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotPatBic
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatBic
+  nameWithType: TransferMode.NotPatBic
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatCopy
+  name: NotPatCopy
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotPatCopy
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotPatCopy
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatCopy
+  nameWithType: TransferMode.NotPatCopy
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatOr
+  name: NotPatOr
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotPatOr
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotPatOr
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatOr
+  nameWithType: TransferMode.NotPatOr
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatXor
+  name: NotPatXor
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotPatXor
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotPatXor
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotPatXor
+  nameWithType: TransferMode.NotPatXor
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcBic
+  name: NotSrcBic
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcBic
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcBic
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcBic
+  nameWithType: TransferMode.NotSrcBic
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcCopy
+  name: NotSrcCopy
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcCopy
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcCopy
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcCopy
+  nameWithType: TransferMode.NotSrcCopy
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcOr
+  name: NotSrcOr
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcOr
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcOr
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcOr
+  nameWithType: TransferMode.NotSrcOr
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcXor
+  name: NotSrcXor
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcXor
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcXor
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.NotSrcXor
+  nameWithType: TransferMode.NotSrcXor
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.PatBic
+  name: PatBic
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_PatBic
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.PatBic
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.PatBic
+  nameWithType: TransferMode.PatBic
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.PatCopy
+  name: PatCopy
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_PatCopy
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.PatCopy
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.PatCopy
+  nameWithType: TransferMode.PatCopy
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.PatOr
+  name: PatOr
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_PatOr
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.PatOr
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.PatOr
+  nameWithType: TransferMode.PatOr
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.PatXor
+  name: PatXor
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_PatXor
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.PatXor
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.PatXor
+  nameWithType: TransferMode.PatXor
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.SrcBic
+  name: SrcBic
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_SrcBic
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.SrcBic
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.SrcBic
+  nameWithType: TransferMode.SrcBic
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.SrcCopy
+  name: SrcCopy
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_SrcCopy
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.SrcCopy
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.SrcCopy
+  nameWithType: TransferMode.SrcCopy
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.SrcOr
+  name: SrcOr
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_SrcOr
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.SrcOr
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.SrcOr
+  nameWithType: TransferMode.SrcOr
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.SrcXor
+  name: SrcXor
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_SrcXor
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.SrcXor
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.SrcXor
+  nameWithType: TransferMode.SrcXor
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.SubOver
+  name: SubOver
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_SubOver
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.SubOver
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.SubOver
+  nameWithType: TransferMode.SubOver
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.SubPin
+  name: SubPin
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_SubPin
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.SubPin
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.SubPin
+  nameWithType: TransferMode.SubPin
+- uid: Egami.Formats.Extended.QuickDraw.TransferMode.Transparent
+  name: Transparent
+  href: api/Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_Transparent
+  commentId: F:Egami.Formats.Extended.QuickDraw.TransferMode.Transparent
+  fullName: Egami.Formats.Extended.QuickDraw.TransferMode.Transparent
+  nameWithType: TransferMode.Transparent
 - uid: Egami.Formats.Extended.Raw
   name: Egami.Formats.Extended.Raw
   href: api/Egami.Formats.Extended.Raw.html

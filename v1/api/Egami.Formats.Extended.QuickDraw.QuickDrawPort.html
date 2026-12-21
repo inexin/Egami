@@ -1,0 +1,1935 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class QuickDrawPort | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class QuickDrawPort | Egami ">
+      
+      <meta name="description" content="A QuickDraw graphics port: an image drawn with the Macintosh&#39;s QuickDraw calls (pen, lines, shapes, patterns, transfer modes, bitmap-font text, CopyBits, regions), pixel for pixel as the chosen QuickDraw draws them. Coordinates are pixels with (0, 0) the top-left, and QuickDraw&#39;s range of −32,768 to 32,767. A new port is a transparent canvas with a black pen and a white background pattern. A port is not thread-safe.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Formats_Extended_QuickDraw_QuickDrawPort.md&amp;value=---%0Auid%3A%20Egami.Formats.Extended.QuickDraw.QuickDrawPort%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort">
+
+
+
+  <h1 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort" class="text-break">
+Class QuickDrawPort  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Formats.html">Formats</a>.<a class="xref" href="Egami.Formats.Extended.html">Extended</a>.<a class="xref" href="Egami.Formats.Extended.QuickDraw.html">QuickDraw</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Formats.Extended.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>A QuickDraw graphics port: an image drawn with the Macintosh's QuickDraw calls (pen, lines, shapes, patterns, transfer
+modes, bitmap-font text, CopyBits, regions), pixel for pixel as the chosen QuickDraw draws them. Coordinates are
+pixels with (0, 0) the top-left, and QuickDraw's range of −32,768 to 32,767. A new port is a transparent canvas with a
+black pen and a white background pattern. A port is not thread-safe.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class QuickDrawPort</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">QuickDrawPort</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+  <dl class="typelist extensionMethods">
+    <dt>Extension Methods</dt>
+    <dd>
+  <div>
+      <a class="xref" href="Egami.Formats.Extended.Pict.PictPortExtensions.html#Egami_Formats_Extended_Pict_PictPortExtensions_DrawPicture_Egami_Formats_Extended_QuickDraw_QuickDrawPort_System_ReadOnlyMemory_System_Byte__System_Nullable_Egami_Rect__System_Threading_CancellationToken_">PictPortExtensions.DrawPicture(QuickDrawPort, ReadOnlyMemory&lt;byte&gt;, Rect?, CancellationToken)</a>
+  </div>
+  </dd></dl>
+
+
+  <h2 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A port draws with QuickDraw's calls, pixel for pixel as the Macintosh's QuickDraw draws them.
+QuickDrawPort port = new(160, 100);
+port.DrawRect(QuickDrawVerb.Erase, port.PortRect);                    // white background pattern
+
+port.ForeColor = new Rgba8(200, 30, 30, 255);
+port.DrawRoundRect(QuickDrawVerb.Paint, new Rect(10, 10, 80, 50), 16, 16);
+
+port.ForeColor = new Rgba8(0, 0, 0, 255);
+port.PenSize = new Size(2, 2);
+port.DrawOval(QuickDrawVerb.Frame, new Rect(60, 30, 90, 60));
+port.DrawRect(QuickDrawVerb.Fill, new Rect(100, 10, 40, 20), QuickDrawPattern.Gray);
+
+// Regions combine like sets, and clip or fill like any shape.
+QuickDrawRegion ring = QuickDrawRegion.FromOval(new Rect(10, 60, 40, 30)).Difference(QuickDrawRegion.FromOval(new Rect(20, 66, 20, 18)));
+port.DrawRegion(QuickDrawVerb.Paint, ring);
+
+using Raster&lt;Rgba8&gt; drawing = port.ToRaster();</code></pre>
+
+
+  <h2 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+Open a picture with <a class="xref" href="Egami.Formats.Extended.Pict.PictureRecorder.html">PictureRecorder</a> to record the calls as a PICT; <a class="xref" href="Egami.Formats.Extended.Pict.PictPortExtensions.html#Egami_Formats_Extended_Pict_PictPortExtensions_DrawPicture_Egami_Formats_Extended_QuickDraw_QuickDrawPort_System_ReadOnlyMemory_System_Byte__System_Nullable_Egami_Rect__System_Threading_CancellationToken_">DrawPicture(QuickDrawPort, ReadOnlyMemory&lt;byte&gt;, Rect?, CancellationToken)</a>
+plays one back. <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster__1">ToRaster&lt;TPixel&gt;()</a> gives the result as a raster.
+</p>
+</div>
+
+
+  <h2 class="section" id="constructors">Constructors
+</h2>
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort__ctor_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.#ctor*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort__ctor_System_Int32_System_Int32_Egami_Formats_Extended_QuickDraw_QuickDrawOptions_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.#ctor(System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawOptions)">
+  QuickDrawPort(int, int, QuickDrawOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L63"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Initializes a new instance of the <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html">QuickDrawPort</a> class with a transparent canvas.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public QuickDrawPort(int width, int height, QuickDrawOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>width</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The canvas width in pixels, 1 to 32,767.</p>
+</dd>
+    <dt><code>height</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The canvas height in pixels, 1 to 32,767.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html">QuickDrawOptions</a></dt>
+    <dd><p>How the port draws; null for the defaults.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_QuickDraw_QuickDrawPort__ctor_System_Int32_System_Int32_Egami_Formats_Extended_QuickDraw_QuickDrawOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A port draws with QuickDraw's calls, pixel for pixel as the Macintosh's QuickDraw draws them.
+QuickDrawPort port = new(160, 100);
+port.DrawRect(QuickDrawVerb.Erase, port.PortRect);                    // white background pattern
+
+port.ForeColor = new Rgba8(200, 30, 30, 255);
+port.DrawRoundRect(QuickDrawVerb.Paint, new Rect(10, 10, 80, 50), 16, 16);
+
+port.ForeColor = new Rgba8(0, 0, 0, 255);
+port.PenSize = new Size(2, 2);
+port.DrawOval(QuickDrawVerb.Frame, new Rect(60, 30, 90, 60));
+port.DrawRect(QuickDrawVerb.Fill, new Rect(100, 10, 40, 20), QuickDrawPattern.Gray);
+
+// Regions combine like sets, and clip or fill like any shape.
+QuickDrawRegion ring = QuickDrawRegion.FromOval(new Rect(10, 60, 40, 30)).Difference(QuickDrawRegion.FromOval(new Rect(20, 66, 20, 18)));
+port.DrawRegion(QuickDrawVerb.Paint, ring);
+
+using Raster&lt;Rgba8&gt; drawing = port.ToRaster();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A side is outside 1 to 32,767.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>The canvas would be over 256 MiB.</p>
+</dd>
+  </dl>
+
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackColor_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackColor" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackColor">
+  BackColor
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L143"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the background color (<code>RGBBackColor</code>): what erasing paints and the 0 bits of a bitmap. Alpha is ignored.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Rgba8 BackColor { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackPattern" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.BackPattern">
+  BackPattern
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L157"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the background pattern (<code>BackPat</code>), which <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Erase">Erase</a> paints.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public QuickDrawPattern BackPattern { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>The value is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Clip_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Clip" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Clip">
+  Clip
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L235"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the clip region, in local coordinates; null draws everywhere on the canvas (<code>SetClip</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public QuickDrawRegion? Clip { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html">QuickDrawRegion</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ForeColor_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ForeColor" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ForeColor">
+  ForeColor
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L140"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the foreground color (<code>RGBForeColor</code>): the pen's ink and the 1 bits of a bitmap. Alpha is ignored.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Rgba8 ForeColor { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Height_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Height" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Height">
+  Height
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L108"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the canvas height in pixels.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Height { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_HiliteColor_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_HiliteColor" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.HiliteColor">
+  HiliteColor
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L149"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the highlight color (<code>HiliteColor</code>). Alpha is ignored.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Rgba8 HiliteColor { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_OpColor_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_OpColor" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.OpColor">
+  OpColor
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L146"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the color that weights the arithmetic transfer modes (<code>OpColor</code>). Alpha is ignored.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Rgba8 OpColor { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Options_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Options" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Options">
+  Options
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L111"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets how the port draws.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public QuickDrawOptions Options { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html">QuickDrawOptions</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenLocation_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenLocation" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenLocation">
+  PenLocation
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L176"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets where the pen is (<code>GetPen</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Point PenLocation { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Point.html">Point</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenMode_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenMode" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenMode">
+  PenMode
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L160"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the pen's transfer mode (<code>PenMode</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TransferMode PenMode { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.TransferMode.html">TransferMode</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenPattern" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenPattern">
+  PenPattern
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L153"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the pen's pattern (<code>PenPat</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public QuickDrawPattern PenPattern { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>The value is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenSize_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenSize" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenSize">
+  PenSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L164"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the pen's size (<code>PenSize</code>): its width and height, each 0 to 32,767.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Size PenSize { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Size.html">Size</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A side is outside 0 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PortRect_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PortRect" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PortRect">
+  PortRect
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the port's rectangle in its own coordinates: the canvas, its top-left at the origin (<a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_SetOrigin_System_Int32_System_Int32_">SetOrigin(int, int)</a>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Rect PortRect { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFace_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFace" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFace">
+  TextFace
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L433"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the text style (<code>TextFace</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public QuickDrawStyle TextFace { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html">QuickDrawStyle</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFont_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextFont" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextFont">
+  TextFont
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L422"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the font family number (<code>TextFont</code>), 0 to 32,767: 0 the system font, 1 the application font.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int TextFont { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is outside 0 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextMode_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextMode" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextMode">
+  TextMode
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L448"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the text's transfer mode (<code>TextMode</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public TransferMode TextMode { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.TransferMode.html">TransferMode</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextSize_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_TextSize" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.TextSize">
+  TextSize
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L437"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets or sets the point size (<code>TextSize</code>), 0 to 32,767; 0 is the font's default, 12.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int TextSize { get; set; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value is outside 0 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Width_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Width" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Width">
+  Width
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L105"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the canvas width in pixels.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int Width { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBitMap_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBitMap_System_ReadOnlySpan_System_Byte__System_Int32_Egami_Rect_Egami_Rect_Egami_Rect_Egami_Formats_Extended_QuickDraw_TransferMode_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBitMap(System.ReadOnlySpan{System.Byte},System.Int32,Egami.Rect,Egami.Rect,Egami.Rect,Egami.Formats.Extended.QuickDraw.TransferMode,Egami.Formats.Extended.QuickDraw.QuickDrawRegion)">
+  CopyBitMap(ReadOnlySpan&lt;byte&gt;, int, Rect, Rect, Rect, TransferMode, QuickDrawRegion?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L407"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Copies part of a 1-bit image onto the canvas (<code>CopyBits</code> from a <code>BitMap</code>): its 1 bits draw in
+<a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ForeColor">ForeColor</a> and its 0 bits in <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_BackColor">BackColor</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CopyBitMap(ReadOnlySpan&lt;byte&gt; bits, int rowBytes, Rect bounds, Rect sourceRect, Rect destinationRect, TransferMode mode, QuickDrawRegion? mask = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>bits</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The rows, each <code class="paramref">rowBytes</code> long, the most significant bit leftmost.</p>
+</dd>
+    <dt><code>rowBytes</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The length of a row in bytes; even, and at least the bounds' width in bits.</p>
+</dd>
+    <dt><code>bounds</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>The bitmap's coordinate system.</p>
+</dd>
+    <dt><code>sourceRect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>The part to copy, in the bitmap's coordinates.</p>
+</dd>
+    <dt><code>destinationRect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>Where it goes, in local coordinates.</p>
+</dd>
+    <dt><code>mode</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.TransferMode.html">TransferMode</a></dt>
+    <dd><p>The transfer mode.</p>
+</dd>
+    <dt><code>mask</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html">QuickDrawRegion</a></dt>
+    <dd><p>Limits the copy to these pixels of the destination; null for none.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">bits</code> is shorter than <code class="paramref">rowBytes</code> times the height.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767, or <code class="paramref">rowBytes</code> is not positive.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBits_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_CopyBits_Egami_Raster_Egami_Rect_Egami_Rect_Egami_Formats_Extended_QuickDraw_TransferMode_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.CopyBits(Egami.Raster,Egami.Rect,Egami.Rect,Egami.Formats.Extended.QuickDraw.TransferMode,Egami.Formats.Extended.QuickDraw.QuickDrawRegion)">
+  CopyBits(Raster, Rect, Rect, TransferMode, QuickDrawRegion?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L385"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Copies part of an image onto the canvas, scaling it to fit (<code>CopyBits</code>), through a transfer mode, an optional
+mask and the clip region.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void CopyBits(Raster source, Rect sourceRect, Rect destinationRect, TransferMode mode, QuickDrawRegion? mask = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>source</code> <a class="xref" href="Egami.Raster.html">Raster</a></dt>
+    <dd><p>The image to copy from.</p>
+</dd>
+    <dt><code>sourceRect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>The part of the source, in its own pixels (its top-left is (0, 0)).</p>
+</dd>
+    <dt><code>destinationRect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>Where it goes, in local coordinates.</p>
+</dd>
+    <dt><code>mode</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.TransferMode.html">TransferMode</a></dt>
+    <dd><p>The transfer mode; <a class="xref" href="Egami.Formats.Extended.QuickDraw.TransferMode.html#Egami_Formats_Extended_QuickDraw_TransferMode_SrcCopy">SrcCopy</a> replaces.</p>
+</dd>
+    <dt><code>mask</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html">QuickDrawRegion</a></dt>
+    <dd><p>Limits the copy to these pixels of the destination; null for none.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">source</code> is null.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767, or the source is wider or taller than 32,767 pixels.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawArc_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawArc_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_System_Int32_System_Int32_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawArc(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)">
+  DrawArc(QuickDrawVerb, Rect, int, int, QuickDrawPattern?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L315"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws an arc of the oval inscribed in a rectangle: an outline for <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Frame">Frame</a>, a wedge otherwise (<code>FrameArc</code> and the others).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawArc(QuickDrawVerb verb, Rect rect, int startAngle, int arcAngle, QuickDrawPattern? pattern = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>verb</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html">QuickDrawVerb</a></dt>
+    <dd><p>What to do with it.</p>
+</dd>
+    <dt><code>rect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>The rectangle, in local coordinates.</p>
+</dd>
+    <dt><code>startAngle</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The start in degrees clockwise from 12 o'clock, −32,768 to 32,767.</p>
+</dd>
+    <dt><code>arcAngle</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The extent in degrees, clockwise when positive, −32,768 to 32,767.</p>
+</dd>
+    <dt><code>pattern</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd><p>The pattern for <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a>; ignored otherwise.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate or angle is outside −32,768 to 32,767, or the verb is unknown.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>The verb is <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a> and <code class="paramref">pattern</code> is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawOval_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawOval_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawOval(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)">
+  DrawOval(QuickDrawVerb, Rect, QuickDrawPattern?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L269"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws the oval inscribed in a rectangle (<code>FrameOval</code> and the others).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawOval(QuickDrawVerb verb, Rect rect, QuickDrawPattern? pattern = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>verb</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html">QuickDrawVerb</a></dt>
+    <dd><p>What to do with it.</p>
+</dd>
+    <dt><code>rect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>The rectangle, in local coordinates.</p>
+</dd>
+    <dt><code>pattern</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd><p>The pattern for <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a>; ignored otherwise.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767, or the verb is unknown.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>The verb is <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a> and <code class="paramref">pattern</code> is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawPolygon_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawPolygon_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_System_Collections_Generic_IReadOnlyList_Egami_Point__Egami_Formats_Extended_QuickDraw_QuickDrawPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawPolygon(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,System.Collections.Generic.IReadOnlyList{Egami.Point},Egami.Formats.Extended.QuickDraw.QuickDrawPattern)">
+  DrawPolygon(QuickDrawVerb, IReadOnlyList&lt;Point&gt;, QuickDrawPattern?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L337"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a polygon: <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Frame">Frame</a> joins each point to the next without closing it, the other verbs fill the closed polygon (<code>FramePoly</code> and the others).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawPolygon(QuickDrawVerb verb, IReadOnlyList&lt;Point&gt; points, QuickDrawPattern? pattern = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>verb</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html">QuickDrawVerb</a></dt>
+    <dd><p>What to do with it.</p>
+</dd>
+    <dt><code>points</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Point.html">Point</a>&gt;</dt>
+    <dd><p>The corners, in local coordinates, at most 16,000.</p>
+</dd>
+    <dt><code>pattern</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd><p>The pattern for <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a>; ignored otherwise.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">points</code> is null, or the verb is <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a> and <code class="paramref">pattern</code> is null.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767, there are too many points, or the verb is unknown.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRect_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRect_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)">
+  DrawRect(QuickDrawVerb, Rect, QuickDrawPattern?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L249"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a rectangle (<code>FrameRect</code>, <code>PaintRect</code>, <code>EraseRect</code>, <code>InvertRect</code>, <code>FillRect</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawRect(QuickDrawVerb verb, Rect rect, QuickDrawPattern? pattern = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>verb</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html">QuickDrawVerb</a></dt>
+    <dd><p>What to do with it.</p>
+</dd>
+    <dt><code>rect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>The rectangle, in local coordinates.</p>
+</dd>
+    <dt><code>pattern</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd><p>The pattern for <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a>; ignored otherwise.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767, or the verb is unknown.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>The verb is <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a> and <code class="paramref">pattern</code> is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRegion_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRegion_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Formats_Extended_QuickDraw_QuickDrawRegion_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRegion(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Formats.Extended.QuickDraw.QuickDrawRegion,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)">
+  DrawRegion(QuickDrawVerb, QuickDrawRegion, QuickDrawPattern?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L357"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a region (<code>FrameRgn</code> and the others).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawRegion(QuickDrawVerb verb, QuickDrawRegion region, QuickDrawPattern? pattern = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>verb</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html">QuickDrawVerb</a></dt>
+    <dd><p>What to do with it.</p>
+</dd>
+    <dt><code>region</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html">QuickDrawRegion</a></dt>
+    <dd><p>The region, in local coordinates.</p>
+</dd>
+    <dt><code>pattern</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd><p>The pattern for <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a>; ignored otherwise.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">region</code> is null, or the verb is <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a> and <code class="paramref">pattern</code> is null.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The verb is unknown.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRoundRect_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawRoundRect_Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Egami_Rect_System_Int32_System_Int32_Egami_Formats_Extended_QuickDraw_QuickDrawPattern_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawRoundRect(Egami.Formats.Extended.QuickDraw.QuickDrawVerb,Egami.Rect,System.Int32,System.Int32,Egami.Formats.Extended.QuickDraw.QuickDrawPattern)">
+  DrawRoundRect(QuickDrawVerb, Rect, int, int, QuickDrawPattern?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L291"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a rectangle with rounded corners (<code>FrameRoundRect</code> and the others).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawRoundRect(QuickDrawVerb verb, Rect rect, int cornerWidth, int cornerHeight, QuickDrawPattern? pattern = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>verb</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html">QuickDrawVerb</a></dt>
+    <dd><p>What to do with it.</p>
+</dd>
+    <dt><code>rect</code> <a class="xref" href="Egami.Rect.html">Rect</a></dt>
+    <dd><p>The rectangle, in local coordinates.</p>
+</dd>
+    <dt><code>cornerWidth</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The width of the oval that rounds each corner, 0 to 32,767.</p>
+</dd>
+    <dt><code>cornerHeight</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The height of that oval, 0 to 32,767.</p>
+</dd>
+    <dt><code>pattern</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+    <dd><p>The pattern for <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a>; ignored otherwise.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767, a corner size is outside 0 to 32,767, or the verb is unknown.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p>The verb is <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html#Egami_Formats_Extended_QuickDraw_QuickDrawVerb_Fill">Fill</a> and <code class="paramref">pattern</code> is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawString_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawString_System_String_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawString(System.String)">
+  DrawString(string)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L453"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a string at the pen in the port's font and moves the pen past it (<code>DrawString</code>). Characters outside Mac OS Roman draw as '?'.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawString(string text)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">text</code> is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawText_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_DrawText_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.DrawText(System.ReadOnlySpan{System.Byte})">
+  DrawText(ReadOnlySpan&lt;byte&gt;)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L457"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws Mac OS Roman text at the pen and moves the pen past it (<code>DrawText</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void DrawText(ReadOnlySpan&lt;byte&gt; text)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The text's bytes.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_FromRaster_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_FromRaster_Egami_Raster_Egami_Formats_Extended_QuickDraw_QuickDrawOptions_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.FromRaster(Egami.Raster,Egami.Formats.Extended.QuickDraw.QuickDrawOptions)">
+  FromRaster(Raster, QuickDrawOptions?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L79"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a port whose canvas starts as a copy of a raster.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static QuickDrawPort FromRaster(Raster raster, QuickDrawOptions? options = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>raster</code> <a class="xref" href="Egami.Raster.html">Raster</a></dt>
+    <dd><p>The image to draw on; it is copied, not changed.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html">QuickDrawOptions</a></dt>
+    <dd><p>How the port draws; null for the defaults.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html">QuickDrawPort</a></dt>
+    <dd><p>The port.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_FromRaster_Egami_Raster_Egami_Formats_Extended_QuickDraw_QuickDrawOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A port draws with QuickDraw's calls, pixel for pixel as the Macintosh's QuickDraw draws them.
+QuickDrawPort port = new(160, 100);
+port.DrawRect(QuickDrawVerb.Erase, port.PortRect);                    // white background pattern
+
+port.ForeColor = new Rgba8(200, 30, 30, 255);
+port.DrawRoundRect(QuickDrawVerb.Paint, new Rect(10, 10, 80, 50), 16, 16);
+
+port.ForeColor = new Rgba8(0, 0, 0, 255);
+port.PenSize = new Size(2, 2);
+port.DrawOval(QuickDrawVerb.Frame, new Rect(60, 30, 90, 60));
+port.DrawRect(QuickDrawVerb.Fill, new Rect(100, 10, 40, 20), QuickDrawPattern.Gray);
+
+// Regions combine like sets, and clip or fill like any shape.
+QuickDrawRegion ring = QuickDrawRegion.FromOval(new Rect(10, 60, 40, 30)).Difference(QuickDrawRegion.FromOval(new Rect(20, 66, 20, 18)));
+port.DrawRegion(QuickDrawVerb.Paint, ring);
+
+using Raster&lt;Rgba8&gt; drawing = port.ToRaster();</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">raster</code> is null.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The raster is wider or taller than 32,767 pixels.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_GetFontInfo_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_GetFontInfo" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.GetFontInfo">
+  GetFontInfo()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L467"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the port font's metrics (<code>GetFontInfo</code>); zeros when no bitmap font draws the port's font.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public QuickDrawFontInfo GetFontInfo()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html">QuickDrawFontInfo</a></dt>
+    <dd><p>The metrics.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_HidePen_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_HidePen" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.HidePen">
+  HidePen()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L179"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Hides the pen (<code>HidePen</code>): until as many <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ShowPen">ShowPen()</a> calls, drawing does nothing, though the pen still moves.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void HidePen()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Line_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Line_System_Int32_System_Int32_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Line(System.Int32,System.Int32)">
+  Line(int, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L219"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a line from the pen by an offset and moves the pen to its end (<code>Line</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Line(int dx, int dy)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>dx</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>Columns to the right.</p>
+</dd>
+    <dt><code>dy</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>Rows down.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The pen would leave −32,768 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_LineTo_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_LineTo_System_Int32_System_Int32_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.LineTo(System.Int32,System.Int32)">
+  LineTo(int, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L208"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a line from the pen to a point with the pen and moves the pen there (<code>LineTo</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void LineTo(int x, int y)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>x</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The column.</p>
+</dd>
+    <dt><code>y</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The row.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Move_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_Move_System_Int32_System_Int32_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.Move(System.Int32,System.Int32)">
+  Move(int, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L202"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Moves the pen by an offset without drawing (<code>Move</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void Move(int dx, int dy)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>dx</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>Columns to the right.</p>
+</dd>
+    <dt><code>dy</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>Rows down.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The pen would leave −32,768 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_MoveTo_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_MoveTo_System_Int32_System_Int32_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.MoveTo(System.Int32,System.Int32)">
+  MoveTo(int, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L191"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Moves the pen without drawing (<code>MoveTo</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void MoveTo(int x, int y)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>x</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The column.</p>
+</dd>
+    <dt><code>y</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The row.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenNormal_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PenNormal" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PenNormal">
+  PenNormal()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L185"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Resets the pen to a 1 × 1 black pen in patCopy (<code>PenNormal</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void PenNormal()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PicComment_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_PicComment_System_Int32_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.PicComment(System.Int32,System.ReadOnlySpan{System.Byte})">
+  PicComment(int, ReadOnlySpan&lt;byte&gt;)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L475"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Records a picture comment in an open picture (<code>PicComment</code>); nothing is drawn, and nothing happens without a picture.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void PicComment(int kind, ReadOnlySpan&lt;byte&gt; data)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>kind</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The comment's kind, −32,768 to 32,767.</p>
+</dd>
+    <dt><code>data</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.readonlyspan-1">ReadOnlySpan</a>&lt;<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.byte">byte</a>&gt;</dt>
+    <dd><p>The comment's data, up to 32,000 bytes.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">kind</code> is outside −32,768 to 32,767, or the data is longer than 32,000 bytes.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_SetOrigin_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_SetOrigin_System_Int32_System_Int32_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.SetOrigin(System.Int32,System.Int32)">
+  SetOrigin(int, int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L227"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Sets the local coordinates of the canvas's top-left pixel (<code>SetOrigin</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void SetOrigin(int x, int y)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>x</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The column.</p>
+</dd>
+    <dt><code>y</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The row.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>A coordinate is outside −32,768 to 32,767.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ShowPen_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ShowPen" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ShowPen">
+  ShowPen()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L182"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Shows the pen once more (<code>ShowPen</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public void ShowPen()</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_StringWidth_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_StringWidth_System_String_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.StringWidth(System.String)">
+  StringWidth(string)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L463"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the width in pixels of a string in the port's font (<code>StringWidth</code>).</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public int StringWidth(string text)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>text</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The text.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>The width.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">text</code> is null.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster">
+  ToRaster()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L135"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the canvas as an 8-bit RGBA raster: a copy, so later drawing does not change it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Raster&lt;Rgba8&gt; ToRaster()</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;<a class="xref" href="Egami.Pixels.Rgba8.html">Rgba8</a>&gt;</dt>
+    <dd><p>The raster.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+  <a id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster_" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster*"></a>
+
+  <h3 id="Egami_Formats_Extended_QuickDraw_QuickDrawPort_ToRaster__1" data-uid="Egami.Formats.Extended.QuickDraw.QuickDrawPort.ToRaster``1">
+  ToRaster&lt;TPixel&gt;()
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L119"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Returns the canvas as a raster: a copy, so later drawing does not change it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Raster&lt;TPixel&gt; ToRaster&lt;TPixel&gt;() where TPixel : unmanaged, IPixelType&lt;TPixel&gt;</code></pre>
+  </div>
+
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Raster-1.html">Raster</a>&lt;TPixel&gt;</dt>
+    <dd><p>The raster.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Type Parameters</h4>
+  <dl class="parameters">
+    <dt><code>TPixel</code></dt>
+    <dd><p>The raster's pixel type.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/QuickDrawPort.cs/#L47" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

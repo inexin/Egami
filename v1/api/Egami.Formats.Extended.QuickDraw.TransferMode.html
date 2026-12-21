@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Enum TransferMode | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Enum TransferMode | Egami ">
+      
+      <meta name="description" content="QuickDraw&#39;s transfer modes (Inside Macintosh: Imaging With QuickDraw, &amp;quot;Boolean Transfer Modes&amp;quot;, &amp;quot;Arithmetic Transfer Modes&amp;quot;, &amp;quot;Highlighting&amp;quot;). Any other value may be cast to it too: the renderer draws each mode value as the chosen QuickDraw does, including the undocumented ones.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Formats_Extended_QuickDraw_TransferMode.md&amp;value=---%0Auid%3A%20Egami.Formats.Extended.QuickDraw.TransferMode%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Formats.Extended.QuickDraw.TransferMode">
+
+
+
+
+  <h1 id="Egami_Formats_Extended_QuickDraw_TransferMode" data-uid="Egami.Formats.Extended.QuickDraw.TransferMode" class="text-break">
+Enum TransferMode  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/TransferMode.cs/#L13"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Formats.html">Formats</a>.<a class="xref" href="Egami.Formats.Extended.html">Extended</a>.<a class="xref" href="Egami.Formats.Extended.QuickDraw.html">QuickDraw</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Formats.Extended.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>QuickDraw's transfer modes (<i>Inside Macintosh: Imaging With QuickDraw</i>, &quot;Boolean Transfer Modes&quot;, &quot;Arithmetic
+Transfer Modes&quot;, &quot;Highlighting&quot;). Any other value may be cast to it too: the renderer draws each mode value as the
+chosen QuickDraw does, including the undocumented ones.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public enum TransferMode</code></pre>
+  </div>
+
+
+
+
+
+
+
+
+
+  <h2 id="fields">Fields
+</h2>
+  <dl class="parameters">
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_AdMin"><code>AdMin = 39</code></dt>
+  
+  <dd><p>The smaller of source and destination, per component.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_AddMax"><code>AddMax = 37</code></dt>
+  
+  <dd><p>The larger of source and destination, per component.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_AddOver"><code>AddOver = 34</code></dt>
+  
+  <dd><p>Source plus destination, wrapping.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_AddPin"><code>AddPin = 33</code></dt>
+  
+  <dd><p>Source plus destination, pinned at <code>OpColor</code>.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_Blend"><code>Blend = 32</code></dt>
+  
+  <dd><p>A weighted average of source and destination (the weight is the port's <code>OpColor</code>).</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_DitherCopy"><code>DitherCopy = 64</code></dt>
+  
+  <dd><p>Added to a CopyBits mode: dither when copying to a shallower screen.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_GrayishTextOr"><code>GrayishTextOr = 49</code></dt>
+  
+  <dd><p>Text drawn dimmed (a colour between foreground and background, or a grey pattern).</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_Hilite"><code>Hilite = 50</code></dt>
+  
+  <dd><p>Highlighting: the background colour and the highlight colour swap.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotPatBic"><code>NotPatBic = 15</code></dt>
+  
+  <dd><p>Inverted pattern ink erases to the background colour.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotPatCopy"><code>NotPatCopy = 12</code></dt>
+  
+  <dd><p>The inverted pattern replaces the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotPatOr"><code>NotPatOr = 13</code></dt>
+  
+  <dd><p>Inverted pattern ink over the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotPatXor"><code>NotPatXor = 14</code></dt>
+  
+  <dd><p>Inverted pattern ink inverts the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcBic"><code>NotSrcBic = 7</code></dt>
+  
+  <dd><p>Inverted source ink erases to the background colour.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcCopy"><code>NotSrcCopy = 4</code></dt>
+  
+  <dd><p>The inverted source replaces the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcOr"><code>NotSrcOr = 5</code></dt>
+  
+  <dd><p>Inverted source ink over the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_NotSrcXor"><code>NotSrcXor = 6</code></dt>
+  
+  <dd><p>Inverted source ink inverts the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_PatBic"><code>PatBic = 11</code></dt>
+  
+  <dd><p>Pattern ink erases to the background colour.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_PatCopy"><code>PatCopy = 8</code></dt>
+  
+  <dd><p>The pattern replaces the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_PatOr"><code>PatOr = 9</code></dt>
+  
+  <dd><p>Pattern ink over the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_PatXor"><code>PatXor = 10</code></dt>
+  
+  <dd><p>Pattern ink inverts the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_SrcBic"><code>SrcBic = 3</code></dt>
+  
+  <dd><p>Source ink erases to the background colour.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_SrcCopy"><code>SrcCopy = 0</code></dt>
+  
+  <dd><p>The source replaces the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_SrcOr"><code>SrcOr = 1</code></dt>
+  
+  <dd><p>Source ink (the foreground colour) over the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_SrcXor"><code>SrcXor = 2</code></dt>
+  
+  <dd><p>Source ink inverts the destination.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_SubOver"><code>SubOver = 38</code></dt>
+  
+  <dd><p>Destination minus source, wrapping.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_SubPin"><code>SubPin = 35</code></dt>
+  
+  <dd><p>Destination minus source, pinned at <code>OpColor</code>.</p>
+</dd>
+    <dt id="Egami_Formats_Extended_QuickDraw_TransferMode_Transparent"><code>Transparent = 36</code></dt>
+  
+  <dd><p>The source except where it is the background colour.</p>
+</dd>
+  </dl>
+
+  <h2 id="Egami_Formats_Extended_QuickDraw_TransferMode_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A port draws with QuickDraw's calls, pixel for pixel as the Macintosh's QuickDraw draws them.
+QuickDrawPort port = new(160, 100);
+port.DrawRect(QuickDrawVerb.Erase, port.PortRect);                    // white background pattern
+
+port.ForeColor = new Rgba8(200, 30, 30, 255);
+port.DrawRoundRect(QuickDrawVerb.Paint, new Rect(10, 10, 80, 50), 16, 16);
+
+port.ForeColor = new Rgba8(0, 0, 0, 255);
+port.PenSize = new Size(2, 2);
+port.DrawOval(QuickDrawVerb.Frame, new Rect(60, 30, 90, 60));
+port.DrawRect(QuickDrawVerb.Fill, new Rect(100, 10, 40, 20), QuickDrawPattern.Gray);
+
+// Regions combine like sets, and clip or fill like any shape.
+QuickDrawRegion ring = QuickDrawRegion.FromOval(new Rect(10, 60, 40, 30)).Difference(QuickDrawRegion.FromOval(new Rect(20, 66, 20, 18)));
+port.DrawRegion(QuickDrawVerb.Paint, ring);
+
+using Raster&lt;Rgba8&gt; drawing = port.ToRaster();</code></pre>
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/QuickDraw/TransferMode.cs/#L13" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

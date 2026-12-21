@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class PictFormat | Egami ">
       
-      <meta name="description" content="QuickDraw pictures, the Macintosh&#39;s PICT format: a .pict file (the 512-byte application header, then the picture) or a bare picture as a PICT resource holds it, version 1, version 2 and extended version 2. Load draws the picture the way QuickDraw&#39;s DrawPicture does, into a  raster the size of the picture&#39;s frame at 72 dpi ( asks for the picture&#39;s own resolution instead). Shapes are scan-converted as QuickDraw&#39;s regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed images are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package&#39;s own code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami&#39;s. PICT is read only. Registered with .">
+      <meta name="description" content="QuickDraw pictures, the Macintosh&#39;s PICT format: a .pict file (the 512-byte application header, then the picture) or a bare picture as a PICT resource holds it, version 1, version 2 and extended version 2. Load draws the picture the way QuickDraw&#39;s DrawPicture does, into a  raster the size of the picture&#39;s frame at 72 dpi ( asks for the picture&#39;s own resolution instead). Shapes are scan-converted as QuickDraw&#39;s regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed images are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package&#39;s own code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami&#39;s. Save writes a raster as a version 2 picture with a pixel map (). Registered with .">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -103,7 +103,7 @@ way QuickDraw's <code>DrawPicture</code> does, into a <a class="xref" href="Egam
 (<a class="xref" href="Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Resolution">Resolution</a> asks for the picture's own resolution instead). Shapes are scan-converted as
 QuickDraw's regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed
 images are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package's own
-code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. PICT is read only. Registered with
+code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. Save writes a raster as a version 2 picture with a pixel map (<a class="xref" href="Egami.Formats.Extended.Pict.PictWriterOptions.html">PictWriterOptions</a>). Registered with
 <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithPict_Egami_EgamiContext_">WithPict(EgamiContext)</a>.</p>
 </div>
   <div class="markdown conceptual"></div>
@@ -162,7 +162,7 @@ RasterInfo info = Raster.Probe("shapes.pict", context);
 using Raster&lt;Rgba8&gt; picture = Raster.Load&lt;Rgba8&gt;("shapes.pict", context);
 Console.WriteLine($"{info.Width}×{info.Height}, {picture.Metadata.Resolution}");
 
-// PICT is read only: save the drawing in a format Egami writes.
+// Save the drawing in a format any viewer opens.
 picture.Save("shapes.png");</code></pre>
 
 
@@ -184,7 +184,7 @@ version opcode, is read when its format is named or its extension is <code>.pict
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictFormat.cs/#L30"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the format's registration: name, MIME type, extensions, signature and reader. PICT is read only.</p>
+  <div class="markdown level1 summary"><p>Gets the format's registration: name, MIME type, extensions, signature, reader and writer.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

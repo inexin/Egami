@@ -95,6 +95,13 @@
 Classes
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Pict.MacPaintFormat.html">MacPaintFormat</a></dt>
+      <dd><p>MacPaint documents: 576 × 720 pixels, black on white, with or without a MacBinary wrapper. MacPaint has no magic number;
+detection checks the header and the first packed row. Rows a truncated document lacks stay white. Read only; registered
+with <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithMacPaint_Egami_EgamiContext_">WithMacPaint(EgamiContext)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.Pict.PictFormat.html">PictFormat</a></dt>
       <dd><p>QuickDraw pictures, the Macintosh's PICT format: a <code>.pict</code> file (the 512-byte application header, then the picture) or
 a bare picture as a <code>PICT</code> resource holds it, version 1, version 2 and extended version 2. Load draws the picture the
@@ -102,8 +109,13 @@ way QuickDraw's <code>DrawPicture</code> does, into a <a class="xref" href="Egam
 (<a class="xref" href="Egami.Formats.Extended.Pict.PictReaderOptions.html#Egami_Formats_Extended_Pict_PictReaderOptions_Resolution">Resolution</a> asks for the picture's own resolution instead). Shapes are scan-converted as
 QuickDraw's regions, patterns and transfer modes are applied, pixel maps of every depth are decoded, and QuickTime-compressed
 images are decoded: Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV, TGA and MacPaint codecs with the package's own
-code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. PICT is read only. Registered with
+code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. Save writes a raster as a version 2 picture with a pixel map (<a class="xref" href="Egami.Formats.Extended.Pict.PictWriterOptions.html">PictWriterOptions</a>). Registered with
 <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithPict_Egami_EgamiContext_">WithPict(EgamiContext)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Pict.PictPortExtensions.html">PictPortExtensions</a></dt>
+      <dd><p>Playing pictures into a <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html">QuickDrawPort</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -112,9 +124,36 @@ code, JPEG, PNG, GIF, TIFF, WebP and Windows BMP with Egami's. PICT is read only
 its text uses and the size of the result.</p>
 </dd>
     </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Pict.PictWriterOptions.html">PictWriterOptions</a></dt>
+      <dd><p>Options for writing PICT with <a class="xref" href="Egami.Formats.Extended.Pict.PictFormat.html">PictFormat</a>: the stored pixel format, the palette of an indexed one, how transparency
+is handled, and whether the file starts with the 512-byte application header.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Pict.PictureRecorder.html">PictureRecorder</a></dt>
+      <dd><p>Records the drawing calls made on a <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html">QuickDrawPort</a> as a PICT version 2 picture (<code>OpenPicture</code> …
+<code>ClosePicture</code>), the opcodes the chosen QuickDraw writes. The pen is hidden while a picture is open, so
+nothing reaches the canvas unless <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html#Egami_Formats_Extended_QuickDraw_QuickDrawPort_ShowPen">ShowPen()</a> is called; a pen hidden once more (an open region
+recording) records nothing but comments. A port records one picture at a time.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Pict.QuickTimeImageFormat.html">QuickTimeImageFormat</a></dt>
+      <dd><p>QuickTime image files (QTIF): the codecs built into the package (Animation, Cinepak, Apple Video, Graphics, Planar RGB, YUV,
+TGA and MacPaint) and, for images in other formats, Egami's own decoders (JPEG, PNG, GIF, TIFF, WebP, Windows BMP). Read
+only; registered with <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithQuickTimeImage_Egami_EgamiContext_">WithQuickTimeImage(EgamiContext)</a>. The ICC profile of the file, when it has
+one, is in the raster's metadata.</p>
+</dd>
+    </dl>
     <h3 id="enums">
 Enums
 </h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.Pict.PictPixelFormat.html">PictPixelFormat</a></dt>
+      <dd><p>The pixel format <a class="xref" href="Egami.Formats.Extended.Pict.PictFormat.html">PictFormat</a> stores a raster in.</p>
+</dd>
+    </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.Pict.PictResolution.html">PictResolution</a></dt>
       <dd><p>The size a picture is drawn at.</p>

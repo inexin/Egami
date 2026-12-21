@@ -102,6 +102,31 @@ resource forks of font suitcases, the System file or an application. No fonts ar
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawOptions.html">QuickDrawOptions</a></dt>
+      <dd><p>How a <a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html">QuickDrawPort</a> draws: which QuickDraw, on what screen, with which fonts.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPattern.html">QuickDrawPattern</a></dt>
+      <dd><p>A QuickDraw pattern: the classic 8×8 1-bit <code>Pattern</code> (one byte per row, the most significant bit leftmost; a 1
+draws the foreground colour, a 0 the background colour), or a colour <code>PixPat</code> read from a picture.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawPort.html">QuickDrawPort</a></dt>
+      <dd><p>A QuickDraw graphics port: an image drawn with the Macintosh's QuickDraw calls (pen, lines, shapes, patterns, transfer
+modes, bitmap-font text, CopyBits, regions), pixel for pixel as the chosen QuickDraw draws them. Coordinates are
+pixels with (0, 0) the top-left, and QuickDraw's range of −32,768 to 32,767. A new port is a transparent canvas with a
+black pen and a white background pattern. A port is not thread-safe.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawRegion.html">QuickDrawRegion</a></dt>
+      <dd><p>A QuickDraw region: an arbitrary set of pixels, built from shapes and combined with set operations. Regions are
+immutable; every operation returns a new one. Coordinates are 16-bit like QuickDraw's.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.TextFallbackMask.html">TextFallbackMask</a></dt>
       <dd><p>A rasterized text run: ink bits plus where the pen (on the baseline) sits inside the mask.</p>
 </dd>
@@ -109,6 +134,11 @@ resource forks of font suitcases, the System file or an application. No fonts ar
     <h3 id="structs">
 Structs
 </h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawFontInfo.html">QuickDrawFontInfo</a></dt>
+      <dd><p>A font's metrics as <code>GetFontInfo</code> gives them, in pixels.</p>
+</dd>
+    </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.TextFallbackStyle.html">TextFallbackStyle</a></dt>
       <dd><p>The QuickDraw text state a run of text is drawn with.</p>
@@ -127,8 +157,25 @@ and foreground color, like QuickDraw's own text drawing.</p>
 Enums
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawStyle.html">QuickDrawStyle</a></dt>
+      <dd><p>QuickDraw's text styles (<code>Style</code>), combinable.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVerb.html">QuickDrawVerb</a></dt>
+      <dd><p>What a shape routine does with a shape.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.QuickDrawVersion.html">QuickDrawVersion</a></dt>
       <dd><p>The QuickDraw implementation to draw as. The two differ in a few rounding and edge rules.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Formats.Extended.QuickDraw.TransferMode.html">TransferMode</a></dt>
+      <dd><p>QuickDraw's transfer modes (<i>Inside Macintosh: Imaging With QuickDraw</i>, &quot;Boolean Transfer Modes&quot;, &quot;Arithmetic
+Transfer Modes&quot;, &quot;Highlighting&quot;). Any other value may be cast to it too: the renderer draws each mode value as the
+chosen QuickDraw does, including the undocumented ones.</p>
 </dd>
     </dl>
 
