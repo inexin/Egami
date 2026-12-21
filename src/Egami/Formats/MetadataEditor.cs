@@ -250,7 +250,7 @@ internal static class MetadataEditor
         }
 
         C2paSigningResult signed = Raster.SignFileAsync(
-            edited, original, null, counter ?? destination, signing.Signer, manifest, signing.Options, context, sync: true, null, CancellationToken.None)
+            edited, original, null, counter ?? destination, signing.Signer, manifest, signing.Options, context, sync: true, null, null, CancellationToken.None)
             .GetAwaiter().GetResult().Result;
         List<EgamiDiagnostic> warnings = [.. result.Warnings.Where(w => w.Id != "Metadata.ContentCredentialsInvalid")];
         warnings.AddRange(signed.Warnings);

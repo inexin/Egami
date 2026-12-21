@@ -43,6 +43,12 @@ internal sealed class SigningRequest
     internal required WarningList Warnings { get; init; }
 
     internal required DateTimeOffset Time { get; init; }
+
+    /// <summary>Gets a JPEG of the signed file for the claim thumbnail, or <see langword="null"/> for none.</summary>
+    internal byte[]? ClaimThumbnail { get; init; }
+
+    /// <summary>Gets a JPEG of the parent for the ingredient thumbnail, or <see langword="null"/> for none.</summary>
+    internal byte[]? ParentThumbnail { get; init; }
 }
 
 /// <summary>
@@ -56,6 +62,8 @@ internal sealed class ManifestSigner
     private const string ActionsLabel = "c2pa.actions.v2";
     private const string IngredientLabel = "c2pa.ingredient.v3";
     private const int PlaceholderStore = 64; // any store is longer; only the number of ranges matters
+    private const string ThumbnailClaimLabel = "c2pa.thumbnail.claim";
+    private const string ThumbnailIngredientLabel = "c2pa.thumbnail.ingredient";
     private const string DataHashLabel = "c2pa.hash.data";
     private const string BmffHashLabel = "c2pa.hash.bmff.v3";
     private const int PlaceholderPad = 16;
@@ -490,10 +498,16 @@ internal sealed class ManifestSigner
         string NextIngredientLabel() => count++ == 0 ? IngredientLabel : IngredientLabel + "__" + (count - 1);
 
         (string Label, byte[] Box)? parentIngredient = null;
+        (string Label, byte[] Box)? parentThumbnail = null;
         if (!created)
         {
             string label = NextIngredientLabel();
-            byte[] cbor = IngredientCbor(builder.ParentTitle ?? request.ParentName, request.ParentFormat, "parentOf", request.Parent);
+            if (request.ParentThumbnail is { } picture)
+            {
+                parentThumbnail = (ThumbnailIngredientLabel, JumbfWriter.EmbeddedAssertion(ThumbnailIngredientLabel, "image/jpeg", picture));
+            }
+
+            byte[] cbor = IngredientCbor(builder.ParentTitle ?? request.ParentName, request.ParentFormat, "parentOf", request.Parent, parentThumbnail);
             parentIngredient = (label, JumbfWriter.CborAssertion(label, cbor));
             ingredients.Add(parentIngredient.Value);
         }
@@ -503,7 +517,7 @@ internal sealed class ManifestSigner
         {
             string label = NextIngredientLabel();
             string relationship = input.Source.Relationship == C2paRelationship.InputTo ? "inputTo" : "componentOf";
-            byte[] cbor = IngredientCbor(input.Source.Title, input.MediaType, relationship, input.Verification);
+            byte[] cbor = IngredientCbor(input.Source.Title, input.MediaType, relationship, input.Verification, null);
             byte[] box = JumbfWriter.CborAssertion(label, cbor);
             ingredients.Add((label, box));
             labels[input.Source] = label;
@@ -562,6 +576,15 @@ internal sealed class ManifestSigner
         assertion.Add("allActionsIncluded", builder.AllActionsIncluded || builder.Actions.Count == 0);
         _assertions.Add((ActionsLabel, JumbfWriter.CborAssertion(ActionsLabel, CborWriter.Encode(assertion))));
         _assertions.AddRange(ingredients);
+        if (parentThumbnail is { } thumbnail)
+        {
+            _assertions.Add(thumbnail);
+        }
+
+        if (request.ClaimThumbnail is { } claimPicture)
+        {
+            _assertions.Add((ThumbnailClaimLabel, JumbfWriter.EmbeddedAssertion(ThumbnailClaimLabel, "image/jpeg", claimPicture)));
+        }
 
         HashSet<string> used = [.. _assertions.Select(a => a.Label), DataHashLabel, BmffHashLabel];
         foreach ((string label, bool isJson, byte[] data) in builder.CustomAssertions)
@@ -631,7 +654,8 @@ internal sealed class ManifestSigner
 
     // An ingredient assertion (16.5.13): the file, how it relates to the new asset and, when it holds Content Credentials, what
     // checking them found, with its manifests copied into the new store.
-    private byte[] IngredientCbor(string? title, string? format, string relationship, C2paVerification? verification)
+    private byte[] IngredientCbor(
+        string? title, string? format, string relationship, C2paVerification? verification, (string Label, byte[] Box)? thumbnail)
     {
         CborMap map = new();
         if (title is not null)
@@ -645,6 +669,15 @@ internal sealed class ManifestSigner
         }
 
         map.Add("relationship", relationship);
+
+        // 16.5.13 and 16.6.1.1.2: the thumbnail is referenced by the ingredient and is one of its related assertions.
+        if (thumbnail is { } picture)
+        {
+            CborMap reference = HashedUri("self#jumbf=c2pa.assertions/" + picture.Label, JumbfWriter.Content(picture.Box).Span);
+            map.Add("thumbnail", reference);
+            map.Add("relatedAssertions", new object[] { reference });
+        }
+
         if (verification is null)
         {
             return CborWriter.Encode(map);

@@ -68,6 +68,15 @@ public sealed class C2paSigningOptions
     /// (<c>Signing.OcspFailed</c>). Needs <see cref="Http"/>.
     /// </summary>
     public bool StapleOcsp { get; init; }
+
+    /// <summary>
+    /// Gets whether to add thumbnails to the manifest (C2PA 16.6.1): a JPEG of the signed file, at most 1024 pixels on its long
+    /// side at quality 80, as <c>c2pa.thumbnail.claim</c>, and one of the file it was made from as the thumbnail of the parent
+    /// ingredient, <c>c2pa.thumbnail.ingredient</c>. Off by default: the file is decoded once for each thumbnail (when signing
+    /// as part of saving a raster, the raster is used and the signed file is not decoded). A file that cannot be decoded gets no
+    /// thumbnail and the result says so (<c>Signing.ThumbnailFailed</c>).
+    /// </summary>
+    public bool Thumbnails { get; init; }
 }
 
 /// <summary>What signing a file did.</summary>
@@ -102,7 +111,7 @@ public sealed class C2paSigningResult
     /// <summary>
     /// Gets what the signing noticed: <c>Signing.NoTimeStamp</c> when the signature has no time stamp and stops verifying when the signing
     /// certificate expires (with <see cref="C2paSigningOptions.TimeStampUrl"/> only when the authority gave none, and then
-    /// <c>Signing.TimeStampFailed</c> says why), <c>Signing.OcspFailed</c>, <c>Signing.OcspSkipped</c> and <c>Signing.CertificateRevoked</c>
+    /// <c>Signing.TimeStampFailed</c> says why), <c>Signing.ThumbnailFailed</c>, <c>Signing.OcspFailed</c>, <c>Signing.OcspSkipped</c> and <c>Signing.CertificateRevoked</c>
     /// for <see cref="C2paSigningOptions.StapleOcsp"/>, <c>Signing.CredentialInvalid</c> when the certificate would not verify (C2PA 12.3.5), and
     /// <c>Signing.ParentInvalid</c> when the file's own Content Credentials did not verify.
     /// </summary>

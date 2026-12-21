@@ -218,7 +218,7 @@ public abstract partial class Raster
             using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
             {
                 (result, _) = await SignFileAsync(
-                    source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, format, cancellationToken)
+                    source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, null, format, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -264,17 +264,18 @@ public abstract partial class Raster
     private static async Task<(C2paSigningResult Result, long Written)> SignStreamsAsync(
         Stream stream, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest, C2paSigningOptions? options,
         EgamiContext? context, bool sync, CancellationToken cancellationToken)
-        => await SignFileAsync(stream, null, name, destination, signer, manifest, options, context, sync, null, cancellationToken)
+        => await SignFileAsync(stream, null, name, destination, signer, manifest, options, context, sync, null, null, cancellationToken)
             .ConfigureAwait(false);
 
     /// <summary>
     /// Signs the file in <paramref name="stream"/>. <paramref name="parent"/>, when given, is the file the credentials come from
     /// (the file before an edit that <paramref name="stream"/> holds the result of); <paramref name="format"/> replaces the core's
-    /// own formats.
+    /// own formats. <paramref name="pixels"/>, when given, is the raster <paramref name="stream"/> was encoded from: the claim
+    /// thumbnail is made of it rather than of a decode of the file.
     /// </summary>
     internal static async Task<(C2paSigningResult Result, long Written)> SignFileAsync(
         Stream stream, Stream? parent, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest,
-        C2paSigningOptions? options, EgamiContext? context, bool sync, SigningFormat? format, CancellationToken cancellationToken)
+        C2paSigningOptions? options, EgamiContext? context, bool sync, Raster? pixels, SigningFormat? format, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(signer);
         EgamiContext used = context ?? EgamiContext.Default;
@@ -342,6 +343,23 @@ public abstract partial class Raster
 
         source.Position = start;
         WarningList warnings = new();
+        byte[]? claimThumbnail = null;
+        byte[]? parentThumbnail = null;
+        if (options.Thumbnails)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            claimThumbnail = pixels is not null
+                ? SigningThumbnails.FromRaster(pixels)
+                : SigningThumbnails.FromStream(source, used, warnings, "the signed file");
+            if (manifest.DigitalSourceType is null)
+            {
+                parentThumbnail = ReferenceEquals(parentStream, source) && pixels is null
+                    ? claimThumbnail
+                    : SigningThumbnails.FromStream(parentStream, used, warnings, "the parent");
+            }
+        }
+
+        source.Position = start;
         SigningRequest request = new()
         {
             Source = source,
@@ -357,6 +375,8 @@ public abstract partial class Raster
             Options = options,
             Warnings = warnings,
             Time = time,
+            ClaimThumbnail = claimThumbnail,
+            ParentThumbnail = parentThumbnail,
         };
         ManifestSigner engine = new(request);
         if (options.StapleOcsp)

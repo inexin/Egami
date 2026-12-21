@@ -111,6 +111,13 @@ internal static class JumbfWriter
     internal static byte[] JsonAssertion(string label, ReadOnlyMemory<byte> json) =>
         Super(Jumbf.TypeOf("json"), label, Box(Jumbf.Json, json));
 
+    /// <summary>
+    /// Writes an embedded data assertion (16.6.6): an embedded file content type superbox, whose file description box names the
+    /// IANA media type and whose binary data box holds the file.
+    /// </summary>
+    internal static byte[] EmbeddedAssertion(string label, string mediaType, ReadOnlyMemory<byte> data) =>
+        Super(Jumbf.TypeOf("bfdb"), label, Box(Jumbf.FileDescription, (byte[])[0, .. Encoding.UTF8.GetBytes(mediaType), 0]), Box(Jumbf.BinaryData, data));
+
     /// <summary>Returns the content of a superbox: everything after its header, which a hashed URI hashes (9.4.2.3).</summary>
     internal static ReadOnlyMemory<byte> Content(byte[] box) => box.AsMemory(8);
 }

@@ -36,7 +36,7 @@ public sealed partial class SvgDocument
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(signer);
-        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: true, SvgSigning.Format, CancellationToken.None)
+        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: true, null, SvgSigning.Format, CancellationToken.None)
             .GetAwaiter().GetResult();
     }
 
@@ -61,7 +61,7 @@ public sealed partial class SvgDocument
     {
         ArgumentNullException.ThrowIfNull(path);
         ArgumentNullException.ThrowIfNull(signer);
-        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: false, SvgSigning.Format, cancellationToken);
+        return Raster.SignInPlaceAsync(path, signer, manifest, options, context, sync: false, null, SvgSigning.Format, cancellationToken);
     }
 
     /// <summary>
@@ -90,7 +90,7 @@ public sealed partial class SvgDocument
         ArgumentNullException.ThrowIfNull(destinationPath);
         ArgumentNullException.ThrowIfNull(signer);
         return Raster.SignToPathAsync(
-            sourcePath, destinationPath, signer, manifest, options, context, sync: true, SvgSigning.Format, CancellationToken.None)
+            sourcePath, destinationPath, signer, manifest, options, context, sync: true, null, SvgSigning.Format, CancellationToken.None)
             .GetAwaiter().GetResult();
     }
 
@@ -117,7 +117,7 @@ public sealed partial class SvgDocument
         ArgumentNullException.ThrowIfNull(destinationPath);
         ArgumentNullException.ThrowIfNull(signer);
         return Raster.SignToPathAsync(
-            sourcePath, destinationPath, signer, manifest, options, context, sync: false, SvgSigning.Format, cancellationToken);
+            sourcePath, destinationPath, signer, manifest, options, context, sync: false, null, SvgSigning.Format, cancellationToken);
     }
 
     /// <summary>
@@ -147,7 +147,7 @@ public sealed partial class SvgDocument
         EgamiContext used = context ?? EgamiContext.Default;
         using MemoryStream? held = Raster.BufferedIfNeeded(source, used);
         return Raster.SignFileAsync(
-            held ?? source, null, null, destination, signer, manifest, options, used, sync: true, SvgSigning.Format, CancellationToken.None)
+            held ?? source, null, null, destination, signer, manifest, options, used, sync: true, null, SvgSigning.Format, CancellationToken.None)
             .GetAwaiter().GetResult().Result;
     }
 
@@ -175,7 +175,7 @@ public sealed partial class SvgDocument
         EgamiContext used = context ?? EgamiContext.Default;
         using MemoryStream? held = Raster.BufferedIfNeeded(source, used);
         return (await Raster.SignFileAsync(
-            held ?? source, null, null, destination, signer, manifest, options, used, sync: false, SvgSigning.Format, cancellationToken)
+            held ?? source, null, null, destination, signer, manifest, options, used, sync: false, null, SvgSigning.Format, cancellationToken)
             .ConfigureAwait(false)).Result;
     }
 

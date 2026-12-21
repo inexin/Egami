@@ -327,6 +327,8 @@ Egami.ContentCredentials.C2paSigningOptions.Sidecar.get -> bool
 Egami.ContentCredentials.C2paSigningOptions.Sidecar.init -> void
 Egami.ContentCredentials.C2paSigningOptions.StapleOcsp.get -> bool
 Egami.ContentCredentials.C2paSigningOptions.StapleOcsp.init -> void
+Egami.ContentCredentials.C2paSigningOptions.Thumbnails.get -> bool
+Egami.ContentCredentials.C2paSigningOptions.Thumbnails.init -> void
 Egami.ContentCredentials.C2paSigningOptions.Time.get -> System.DateTimeOffset?
 Egami.ContentCredentials.C2paSigningOptions.Time.init -> void
 Egami.ContentCredentials.C2paSigningOptions.TimeStampUrl.get -> System.Uri?
