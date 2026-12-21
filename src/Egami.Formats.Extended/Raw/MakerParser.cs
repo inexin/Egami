@@ -18,6 +18,15 @@ internal enum RawKind
     Raf,
     Cr3,
     Srw,
+
+    /// <summary>Epson's R-D1 family (ERF).</summary>
+    Erf,
+
+    /// <summary>Mamiya's ZD (MEF).</summary>
+    Mef,
+
+    /// <summary>Hasselblad's 3FR and FFF, which are TIFF with DNG's tags in a SubIFD.</summary>
+    Hasselblad,
 }
 
 /// <summary>The codecs of maker sensor data, decoded by <see cref="MakerDecoders"/>; <see cref="Tiff"/> is TIFF's own compressions.</summary>
@@ -50,6 +59,9 @@ internal enum RawCodec
     SamsungV0,
     SamsungV1,
     SamsungV2,
+
+    /// <summary>Epson's 12-bit blocks: 16 bytes hold ten samples, most significant bit first, then a pad byte.</summary>
+    EpsonBlocks,
 }
 
 /// <summary>
@@ -98,6 +110,13 @@ internal static class MakerParser
             return RawKind.Cr2;
         }
 
+        if (first + 2L > header.Length && header.IndexOf("Hasselblad"u8) >= 0)
+        {
+            // Some big-endian FFF files put IFD0 after their thumbnail, far past the bytes a match reads; the maker's name, which
+            // the thumbnail's own tags spell out near the start, is what tells them.
+            return RawKind.Hasselblad;
+        }
+
         string? make = Ascii(header, bigEndian, first, RawTags.Make);
         if (make is null)
         {
@@ -109,6 +128,9 @@ internal static class MakerParser
             : upper.StartsWith("PENTAX", StringComparison.Ordinal) || upper.StartsWith("RICOH IMAGING", StringComparison.Ordinal) || upper.StartsWith("SAMSUNG TECHWIN", StringComparison.Ordinal) ? RawKind.Pef
             : upper.StartsWith("SONY", StringComparison.Ordinal) ? RawKind.Arw
             : upper.StartsWith("SAMSUNG", StringComparison.Ordinal) ? RawKind.Srw
+            : upper.Contains("EPSON", StringComparison.Ordinal) ? RawKind.Erf
+            : upper.StartsWith("MAMIYA", StringComparison.Ordinal) ? RawKind.Mef
+            : upper.StartsWith("HASSELBLAD", StringComparison.Ordinal) ? RawKind.Hasselblad
             : null;
     }
 
@@ -171,6 +193,11 @@ internal static class MakerParser
 
         RawIfd? exif = ifd0.Sub(RawTags.ExifIfd);
         MakerNote? note = MakerNote.Read(tiff, exif, kind);
+        if (kind == RawKind.Hasselblad)
+        {
+            return Hasselblad(tiff, firstIfd, ifd0);
+        }
+
         RawFrame frame = kind switch
         {
             RawKind.Cr2 => Cr2(tiff, chain, all, note),
@@ -180,9 +207,17 @@ internal static class MakerParser
             RawKind.Orf => Orf(tiff, ifd0, note),
             RawKind.Rw2 => Rw2(tiff, ifd0),
             RawKind.Srw => Srw(ifd0, all, note),
+            RawKind.Erf => Erf(tiff, all, note),
+            RawKind.Mef => Mef(all),
             _ => throw new InvalidDataException("The RAW file is not a format Egami reads."),
         };
         Common(frame, ifd0, exif, all, note);
+        if (kind == RawKind.Mef)
+        {
+            // The raw IFD's own orientation counts: IFD0 holds the thumbnail's.
+            frame.Orientation = (int)frame.Sensor.Ifd.Int(RawTags.Orientation, frame.Orientation);
+        }
+
         if (kind == RawKind.Rw2 && RecordedByPanasonic(ifd0) is Rect borders)
         {
             RawInCameraLens.Panasonic(frame, ifd0, borders);
@@ -872,6 +907,163 @@ internal static class MakerParser
     }
 
     /// <summary>
+    /// Epson's ERF (R-D1, R-D1s, R-D1x): a big-endian TIFF whose raw IFD (compression 32769) holds 12-bit samples in 16-byte
+    /// blocks. The maker note (tags as ExifTool's Epson page names them) gives the four black levels (0x0401, in the order of the
+    /// 2 × 2 pattern) and the picture's size (0x020B, 0x020C: 3008 × 2000); the picture starts at column 20, row 12, as the
+    /// embedded preview (maker-note tag 0x0280, a JPEG whose first byte is stored as 0xEE) registers against it. The files give
+    /// no white balance: <see cref="RawFrame.EstimateWhite"/> asks for one measured from the preview.
+    /// </summary>
+    private static RawFrame Erf(RawTiff tiff, List<RawIfd> all, MakerNote? note)
+    {
+        RawIfd raw = all.FirstOrDefault(i => i.Int(RawTags.Compression) == 32769 && i.Int(RawTags.Photometric) == DngParser.PhotometricCfa && i.Has(RawTags.StripOffsets))
+            ?? throw new InvalidDataException("The ERF has no raw IFD.");
+        int width = (int)raw.Int(RawTags.ImageWidth), height = (int)raw.Int(RawTags.ImageLength), bits = (int)raw.Int(RawTags.BitsPerSample, 12);
+        if (raw.Ints(RawTags.StripOffsets) is not { Length: 1 } || raw.Ints(RawTags.StripByteCounts) is not { Length: 1 })
+        {
+            throw new NotSupportedException("Egami reads ERF raw data in one strip.");
+        }
+
+        if (width <= 0 || height <= 0 || bits != 12)
+        {
+            throw new InvalidDataException("The ERF raw IFD has no valid size or depth.");
+        }
+
+        RawFrame frame = new() { Sensor = Sensor(raw, RawCodec.EpsonBlocks, width, height, 12) };
+        frame.Cfa = TiffEpCfa(raw) ?? Bayer("RGGB");
+        frame.White = [4095];
+        frame.EstimateWhite = true;
+        if (note?.Ifd.Ints(0x0401, 4) is { Length: 4 } black && black.All(v => v is >= 0 and < 4096))
+        {
+            frame.Black = [.. black.Select(v => (double)v)];
+            frame.BlackRows = frame.BlackColumns = 2;
+            frame.HasOwnLevels = true;
+        }
+
+        const int left = 20, top = 12;
+        long pictureWidth = note?.Ifd.Int(0x020B) ?? 0, pictureHeight = note?.Ifd.Int(0x020C) ?? 0;
+        frame.Active = new Rect(0, 0, width, height);
+        if (pictureWidth > 0 && pictureHeight > 0 && left + pictureWidth <= width && top + pictureHeight <= height)
+        {
+            frame.Crop = (left, top, pictureWidth, pictureHeight);
+            frame.HasOwnCrop = true;
+        }
+
+        if (note is not null && note.Ifd.TryGet(0x0280, out RawEntry preview) && preview.Type is 1 or 7 && preview.Count > 4 && preview.ValueAt > 0 && preview.ValueAt + preview.Count <= int.MaxValue)
+        {
+            frame.Previews.Add(EpsonPreview(tiff.Source, (int)preview.ValueAt, (int)preview.Count));
+        }
+
+        return frame;
+    }
+
+    /// <summary>The ERF's preview, whose JPEG starts with a damaged first byte (<see cref="RawJpeg.Repair"/> restores it), sized from its frame header.</summary>
+    private static RawPreviewSource EpsonPreview(RawSource source, int offset, int length)
+    {
+        int width = 0, height = 0;
+        if (source.Ensure(offset + Math.Min(length, 1 << 16)))
+        {
+            int n = Math.Min(Math.Min(length, 1 << 16), source.Length - offset);
+            byte[] head = source.Data.AsSpan(offset, n).ToArray();
+            RawJpeg.Repair(head);
+            (_, width, height) = RafParser.Jpeg(new RawSource(head, n), 0, n);
+        }
+
+        return new RawPreviewSource(width, height, true, offset, length, null);
+    }
+
+    /// <summary>
+    /// Mamiya's MEF (ZD): a big-endian TIFF whose raw IFD is uncompressed 12-bit samples in TIFF's own packing, beside previews in
+    /// uncompressed 8-bit RGB. The recorded picture is the largest preview's size times its ratio to the sensor, centred, as the
+    /// camera's own crop of the sensor. The files give no levels or white balance (the white level is the depth's full scale;
+    /// <see cref="RawFrame.EstimateWhite"/> asks for a balance measured from the preview).
+    /// </summary>
+    private static RawFrame Mef(List<RawIfd> all)
+    {
+        RawIfd raw = Largest(all, i => i.Int(RawTags.Photometric) == DngParser.PhotometricCfa && i.Int(RawTags.Compression, 1) == 1)
+            ?? throw new InvalidDataException("The MEF has no raw IFD.");
+        RawFrame frame = new() { Sensor = DngParser.Sensor(raw) };
+        RawSensor sensor = frame.Sensor;
+        if (sensor.Samples != 1 || sensor.Bits is < 8 or > 16 || sensor.Width <= 0 || sensor.Height <= 0)
+        {
+            throw new InvalidDataException("The MEF raw IFD has no valid size or depth.");
+        }
+
+        frame.Cfa = TiffEpCfa(raw) ?? Bayer("RGGB");
+        frame.White = [(1 << sensor.Bits) - 1];
+        frame.EstimateWhite = true;
+        frame.Active = new Rect(0, 0, sensor.Width, sensor.Height);
+        RawPreviewSource? biggest = null;
+        foreach (RawIfd ifd in all)
+        {
+            if (ifd != raw && DngParser.Preview(ifd) is RawPreviewSource preview)
+            {
+                frame.Previews.Add(preview);
+                if (biggest is null || (long)preview.Width * preview.Height > (long)biggest.Width * biggest.Height)
+                {
+                    biggest = preview;
+                }
+            }
+        }
+
+        if (biggest is not null && biggest.Width > 0 && biggest.Height > 0)
+        {
+            int scale = Math.Min(sensor.Width / biggest.Width, sensor.Height / biggest.Height);
+            long cropWidth = (long)biggest.Width * scale, cropHeight = (long)biggest.Height * scale;
+            if (scale >= 2 && cropWidth <= sensor.Width && cropHeight <= sensor.Height)
+            {
+                // Centred, on a whole pattern cell.
+                frame.Crop = (((sensor.Width - cropWidth) / 2) & ~1L, ((sensor.Height - cropHeight) / 2) & ~1L, cropWidth, cropHeight);
+                frame.HasOwnCrop = true;
+            }
+        }
+
+        return frame;
+    }
+
+    /// <summary>
+    /// Hasselblad's 3FR and FFF: TIFF files that keep DNG's tags (black and white levels, default crop, AsShotNeutral) without a
+    /// DNGVersion, in a full-resolution SubIFD that has no CFAPattern: the pattern is RGGB from the sensor's origin. The data are
+    /// uncompressed or lossless JPEG with Hasselblad's selection value 8 (<see cref="LosslessJpeg"/>). The camera table's colour
+    /// is Adobe's two-illuminant profile where it has the camera; an FFF, which carries the original 3FR's header whole in IFD0's
+    /// private tag 0xC51B, takes the colour from that header for a camera the table does not have.
+    /// </summary>
+    private static RawFrame Hasselblad(RawTiff tiff, uint firstIfd, RawIfd ifd0)
+    {
+        RawFrame frame = DngParser.Parse(tiff, firstIfd, Bayer("RGGB"), preferTable: true);
+        RawIfd raw = frame.Sensor.Ifd;
+        frame.HasOwnLevels = raw.Has(RawTags.WhiteLevel);
+        if (frame.White is [65535.0] && frame.Sensor.Bits == 16)
+        {
+            // The 16-bit bodies clip at 96% of full scale whatever their WhiteLevel tag says: Adobe DNG Converter writes 62914 (or
+            // rescales the data so that this is 65535) for each of the 14 sample files whose tag says 65535.
+            frame.White = [62914];
+        }
+
+        frame.HasOwnCrop = frame.Crop != (0, 0, frame.Active.Width, frame.Active.Height);
+        if (frame.Profile.ColorMatrix1 is null && ifd0.TryGet(0xC51B, out RawEntry entry) && entry.Type == 7 && entry.ByteCount is > 16 and <= 1 << 20)
+        {
+            byte[] header = ifd0.Bytes(entry).ToArray();
+            if (RawTiff.TryHeader(header, out bool bigEndian, out ushort magic, out uint first) && magic == 42
+                && new RawTiff(new RawSource(header, header.Length), bigEndian).ReadIfd(first) is RawIfd original)
+            {
+                RawProfile profile = frame.Profile;
+                profile.ColorMatrix1 = original.Doubles(RawTags.ColorMatrix1, 12);
+                profile.ColorMatrix2 = original.Doubles(RawTags.ColorMatrix2, 12);
+                profile.ForwardMatrix1 = original.Doubles(RawTags.ForwardMatrix1, 12);
+                profile.ForwardMatrix2 = original.Doubles(RawTags.ForwardMatrix2, 12);
+                profile.CameraCalibration1 = original.Doubles(RawTags.CameraCalibration1, 16);
+                profile.CameraCalibration2 = original.Doubles(RawTags.CameraCalibration2, 16);
+                profile.Illuminant1 = (int)original.Int(RawTags.CalibrationIlluminant1);
+                profile.Illuminant2 = (int)original.Int(RawTags.CalibrationIlluminant2);
+                frame.AsShotNeutral ??= original.Doubles(RawTags.AsShotNeutral, 4);
+            }
+        }
+
+        CameraTable(frame);
+        return frame;
+    }
+
+    /// <summary>
     /// The colour pattern at the raw array's top-left by body (SRW spec, section 8, confirmed against Adobe DNG Converter): the
     /// V0 and V1 bodies' CFAPattern tags do not describe the decoded array.
     /// </summary>
@@ -1185,6 +1377,12 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
                 RawTiff inner = new(tiff.Source, be, at + 10);
                 uint first = be ? BinaryPrimitives.ReadUInt32BigEndian(b[14..]) : BinaryPrimitives.ReadUInt32LittleEndian(b[14..]);
                 return inner.ReadIfd(first) is RawIfd ifd ? new MakerNote(ifd, bytes) : null;
+            }
+
+            if (b.StartsWith("EPSON\0"u8) && b.Length > 10)
+            {
+                // Epson: an 8-byte header, then a plain IFD whose offsets count from the file's start.
+                return tiff.ReadIfd(at + 8 - tiff.Origin) is RawIfd epson ? new MakerNote(epson, bytes) : null;
             }
 
             if (b.StartsWith("PENTAX \0"u8) && b.Length > 12)

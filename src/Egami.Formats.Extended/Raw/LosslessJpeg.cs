@@ -23,6 +23,9 @@ internal sealed class LosslessJpeg
     private int _scanAt;
     private int _restartInterval;
     private int _predictor;
+
+    /// <summary>The selection value Hasselblad's 3FR and FFF files give their lossless JPEG scans (T.81 defines 1 to 7).</summary>
+    private const int HasselbladPredictor = 8;
     private int _pointTransform;
     private int[] _componentIds = [];
     private int[] _h = [];
@@ -253,7 +256,15 @@ internal sealed class LosslessJpeg
         int q = p + 1 + (n * 2);
         _predictor = _data[q];
         _pointTransform = _data[q + 2] & 15;
-        if (_predictor is < 1 or > 7)
+        if (_predictor == HasselbladPredictor)
+        {
+            // Hasselblad's selection value 8 (3FR and FFF): one 16-bit component of an even width, nothing else seen.
+            if (Components != 1 || Precision != 16 || _pointTransform != 0 || _restartInterval != 0 || (Width & 1) != 0)
+            {
+                throw new NotSupportedException("Egami reads Hasselblad's lossless JPEG (selection value 8) as one 16-bit component of even width without restarts.");
+            }
+        }
+        else if (_predictor is < 1 or > 7)
         {
             throw new InvalidDataException($"The lossless JPEG predictor {_predictor} is not one T.81 defines.");
         }
@@ -268,6 +279,11 @@ internal sealed class LosslessJpeg
         if (output.Length < SampleCount)
         {
             throw new ArgumentException("The output is too small for the frame.", nameof(output));
+        }
+
+        if (_predictor == HasselbladPredictor)
+        {
+            return DecodeHasselblad(output);
         }
 
         int perMcu = SamplesPerMcu;
@@ -470,6 +486,43 @@ internal sealed class LosslessJpeg
             _maxCode[17] = int.MaxValue;
         }
 
+        /// <summary>Decodes a Huffman code from Hasselblad's word-ordered bits and returns the category it names.</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public int Category(ref WordReader bits)
+        {
+            bits.Fill();
+            int entry = _fast[(int)bits.Peek(FastBits)];
+            if (entry != 0)
+            {
+                bits.Skip(entry >> 8);
+                return entry & 0xFF;
+            }
+
+            int length = FastBits + 1;
+            int code = (int)bits.Peek(length);
+            while (length <= 16 && code > _maxCode[length])
+            {
+                length++;
+                code = (int)bits.Peek(length);
+            }
+
+            if (length > 16)
+            {
+                bits.Fail();
+                return 0;
+            }
+
+            bits.Skip(length);
+            int index = _valPtr[length] + code;
+            if ((uint)index >= (uint)_count)
+            {
+                bits.Fail();
+                return 0;
+            }
+
+            return _values[index];
+        }
+
         /// <summary>Decodes one difference value: its category, then its extra bits.</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Decode(ref BitReader bits)
@@ -525,6 +578,46 @@ internal sealed class LosslessJpeg
             bits.Skip(category);
             return extra < 1 << (category - 1) ? extra - (1 << category) + 1 : extra;
         }
+    }
+
+    /// <summary>
+    /// Decodes Hasselblad's selection value 8 (3FR and FFF), a rule measured on sample files: the entropy data are 32-bit
+    /// little-endian words read from their most significant bit, without byte stuffing; each row is coded in pairs of samples
+    /// (both Huffman categories, then both differences); a difference has its category's number of extra bits, extended as T.81
+    /// Table H.2 has it, and category 16 is followed by 16 bits that count for nothing and means -32768; a sample is the previous
+    /// sample of its column parity in the row plus the difference, modulo 2^16, from 32768 at the start of every row.
+    /// </summary>
+    private bool DecodeHasselblad(Span<ushort> output)
+    {
+        HuffmanTable table = _tables[_tableOf[0]]!;
+        WordReader bits = new(_data, _scanAt, _end);
+        int width = Width;
+        for (int y = 0; y < Height; y++)
+        {
+            Span<ushort> row = output.Slice(y * width, width);
+            int left0 = 32768, left1 = 32768;
+            for (int x = 0; x < width; x += 2)
+            {
+                int c0 = table.Category(ref bits);
+                int c1 = table.Category(ref bits);
+                if (c0 > 16 || c1 > 16 || bits.Ended)
+                {
+                    return false;
+                }
+
+                left0 = (left0 + bits.Difference(c0)) & 0xFFFF;
+                left1 = (left1 + bits.Difference(c1)) & 0xFFFF;
+                row[x] = (ushort)left0;
+                row[x + 1] = (ushort)left1;
+            }
+
+            if (bits.Ended)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>The entropy-coded bits, with stuffed zero bytes removed; a marker ends them until <see cref="Restart"/>.</summary>
@@ -604,6 +697,73 @@ internal sealed class LosslessJpeg
             }
 
             _pos = Math.Min(_end, _pos + 2);
+        }
+    }
+
+    /// <summary>Hasselblad's entropy data: 32-bit little-endian words, each read from its most significant bit, with no byte stuffing.</summary>
+    internal struct WordReader(byte[] data, int start, int end)
+    {
+        private readonly byte[] _data = data;
+        private readonly int _end = end;
+        private int _pos = start;
+        private ulong _buffer;
+        private int _count;
+        private int _zeros;
+
+        /// <summary>Gets whether a read went past the data: more than 64 zero bits were fed after its end.</summary>
+        public readonly bool Ended => _zeros > 64;
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Fill()
+        {
+            while (_count <= 32)
+            {
+                uint word = 0;
+                if (_pos + 4 <= _end)
+                {
+                    word = (uint)(_data[_pos] | (_data[_pos + 1] << 8) | (_data[_pos + 2] << 16) | (_data[_pos + 3] << 24));
+                    _pos += 4;
+                }
+                else
+                {
+                    _zeros += 32;
+                }
+
+                _buffer |= (ulong)word << (32 - _count);
+                _count += 32;
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public readonly uint Peek(int n) => (uint)(_buffer >> (64 - n));
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public void Skip(int n)
+        {
+            _buffer <<= n;
+            _count -= n;
+        }
+
+        public void Fail() => _zeros = int.MaxValue / 2;
+
+        /// <summary>Reads the difference of a category: its extra bits extended by T.81 Table H.2, or -32768 (and 16 unused bits) for 16.</summary>
+        public int Difference(int category)
+        {
+            if (category == 0)
+            {
+                return 0;
+            }
+
+            Fill();
+            if (category == 16)
+            {
+                Skip(16);
+                return -32768;
+            }
+
+            int extra = (int)Peek(category);
+            Skip(category);
+            return extra < 1 << (category - 1) ? extra - (1 << category) + 1 : extra;
         }
     }
 }

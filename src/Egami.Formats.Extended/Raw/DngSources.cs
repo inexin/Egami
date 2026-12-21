@@ -35,6 +35,7 @@ internal static class DngSources
         try
         {
             RawReader.MeasureBlack(frame, pixels);
+            RawWhiteEstimate.Apply(file, frame, pixels, input, warnings);
             bool dngSource = RawDetect.IsDng(file.Source.Data.AsSpan(0, Math.Min(file.Source.Length, RawDetect.SignatureLength)));
             if (!dngSource && frame.Cfa is { Rows: not 2 } or { Columns: not 2 })
             {

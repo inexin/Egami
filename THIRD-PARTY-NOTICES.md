@@ -2023,8 +2023,10 @@ governing permissions and limitations under the License.
 
 `src/Egami.Formats.Extended/Raw/SonyArw6.cs`, `SonyLlvc.cs` and `RawInCameraLens.cs` hold code translated from craft-raw (`crates/raw` of
 <https://github.com/storytold/craft-libs>, commit 2c189086), which came there from LightCraft
-(<https://github.com/storytold/lightcraft>). craft-libs is licensed MIT OR Apache-2.0; Egami takes it under the MIT
-license:
+(<https://github.com/storytold/lightcraft>). The Hasselblad selection value 8 path of `LosslessJpeg.cs`, the Epson block decoder
+in `MakerDecoders.cs`, the ERF, MEF, 3FR and FFF layouts in `MakerParser.cs` and the white balance estimate of
+`RawWhiteEstimate.cs` follow its `ljpeg.rs`, `erf.rs`, `mef.rs` and `hasselblad.rs` (commit f3256fd). craft-libs is licensed
+MIT OR Apache-2.0; Egami takes it under the MIT license:
 
 ```text
 MIT License

@@ -5,6 +5,10 @@ changes that break code come only in a new major version.
 
 ## Unreleased
 
+- Egami.Formats.Extended: reads Epson ERF (R-D1, R-D1s, R-D1x), Mamiya MEF (ZD, from the layout only: no camera file was
+  tested) and Hasselblad 3FR and FFF, including the lossless JPEG with selection value 8. ERF and MEF files record no white
+  balance, so a develop measures it from the embedded preview, or uses daylight with a `Raw.WhiteBalanceDaylight` warning.
+  `RawFormat.Info.Extensions` gains `erf`, `mef`, `3fr` and `fff`, and the camera table 16 Epson and Hasselblad rows.
 - Egami.Formats.Extended: reads GoPro GPR raw files (the HERO5 to HERO11 Black and the Fusion), a DNG whose raw data is VC-5
   (compression 9). Mosaics are bit for bit those GoPro's decoder writes. A zero AsShotNeutral counts as none, and the HERO7 and
   HERO10 develop with Adobe's measured colour matrices.

@@ -188,6 +188,7 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
                 {
                     using RawPixels pixels = Pixels(file, frame.Sensor, input, strict, warnings);
                     MeasureBlack(frame, pixels);
+                    RawWhiteEstimate.Apply(file, frame, pixels, input, warnings);
                     ColorProfile space = RenderSpace(options) ?? ColorProfile.Srgb;
                     RawDeveloper developer = new(frame, Raw(options), plan.Output == RawOutput.HalfSize, space, warnings);
                     raster = input.CreateRaster<TPixel>(plan.Width, plan.Height);
@@ -369,6 +370,10 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
         }
     }
 
+    /// <summary>Decodes a preview as 8-bit RGB, leniently; the estimate of a missing white balance reads it.</summary>
+    internal static Raster<Rgb8> PreviewRgb8(RawFile file, RawPreviewSource preview, EgamiInput input) =>
+        Preview<Rgb8>(file, preview, input, false, new RawWarnings());
+
     private static Raster<TPixel> Preview<TPixel>(RawFile file, RawPreviewSource preview, EgamiInput input, bool strict, RawWarnings warnings)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
@@ -379,7 +384,7 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
                 throw input.Corrupt(preview.Offset, "The preview runs past the end of the file.");
             }
 
-            ReadOnlyMemory<byte> bytes = file.Source.Data.AsMemory((int)preview.Offset, (int)preview.Length);
+            ReadOnlyMemory<byte> bytes = RawJpeg.Repaired(file.Source.Data.AsMemory((int)preview.Offset, (int)preview.Length));
             EgamiContext context = input.Context with { Formats = [JpegFormat.Info] };
             Raster<TPixel> jpeg = Raster.Load<TPixel>(bytes, JpegFormat.Info, context, new ReaderOptions { Recovery = strict ? RecoveryMode.Strict : RecoveryMode.Lenient });
             jpeg.Metadata.Exif = null;
@@ -550,7 +555,7 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
                     }
                     else if (p.Jpeg && file.Source.Ensure(p.Offset + p.Length))
                     {
-                        ReadOnlyMemory<byte> bytes = file.Source.Data.AsMemory((int)p.Offset, (int)Math.Min(p.Length, 64 * 1024));
+                        ReadOnlyMemory<byte> bytes = RawJpeg.Repaired(file.Source.Data.AsMemory((int)p.Offset, (int)Math.Min(p.Length, 64 * 1024)));
                         try
                         {
                             // The JPEG's own size and layout are what a load gives, whatever the IFD says.
