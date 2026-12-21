@@ -67,6 +67,7 @@ settings, safety limits and registered formats a call uses.
 - [OpenEXR](https://inexin.github.io/Egami/v1/articles/formats/openexr.html): `ExrFormat` reads scanline and tiled files, single and multi-part (`ExrPartKind`), with every compression of OpenEXR 3 (`ExrCompression`.
 - [OpenRaster](https://inexin.github.io/Egami/v1/articles/formats/openraster.html): `OpenRasterFormat` in Egami.Formats.Extended reads OpenRaster (`.ora`), the layered format MyPaint, Krita and GIMP write.
 - [PCX](https://inexin.github.io/Egami/v1/articles/formats/pcx.html): PCX is ZSoft's PC Paintbrush format.
+- [PICT](https://inexin.github.io/Egami/v1/articles/formats/pict.html): PICT is the Macintosh's picture format.
 - [PNG and APNG](https://inexin.github.io/Egami/v1/articles/formats/png.html): Egami reads and writes PNG and its animated form, APNG.
 - [PSD and PSB](https://inexin.github.io/Egami/v1/articles/formats/psd.html): Egami reads Adobe Photoshop documents (.psd) and large documents (.psb), written from Adobe's Photoshop File Format Specification.
 - [QOI](https://inexin.github.io/Egami/v1/articles/formats/qoi.html): Egami reads and writes the whole Quite OK Image format, with 3 or 4 channels and both colorspaces.

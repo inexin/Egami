@@ -1,7 +1,7 @@
 # Extended formats
 
 Egami.Formats.Extended reads and writes image formats that most apps never meet but some still need: PCX, SGI, Sun raster,
-XBM, XPM, WBMP, Farbfeld, Sixel, JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF), DjVu documents, OpenRaster, GIMP XCF and Paint.NET images and Krita files and writes DNG, and has DICOM as a
+XBM, XPM, WBMP, Farbfeld, Sixel, Macintosh PICT pictures (read), JPEG-LS, FITS, DDS and KTX 2 textures and DPX and Cineon film frames, reads KTX 1.1 textures, camera RAW files (DNG, CR2, NEF, PEF, ARW, ORF, RW2 and RAF), DjVu documents, OpenRaster, GIMP XCF and Paint.NET images and Krita files and writes DNG, and has DICOM as a
 preview. They are plugins on core Egami's public format API, the one [your own format](custom.md) uses,
 so they load, probe, stream and save as the core formats do, inside the same safety limits. The package depends on core
 Egami only and ships with every Egami release.
@@ -29,6 +29,7 @@ Each format also has its own method and its own `FormatInfo`, for an app that wa
 | [XPM](xpm.md) | `XpmFormat` | version 3, any number of characters a pixel, None, hex colors and X11 color names | every color of the raster, None below half alpha |
 | [WBMP](wbmp.md) | `WbmpFormat` | type 0, extension headers skipped | type 0, white where gray is at least half |
 | [Farbfeld](farbfeld.md) | `FarbfeldFormat` | 16-bit RGBA | 16-bit RGBA |
+| [PICT](pict.md) | `PictFormat` | Macintosh QuickDraw pictures, version 1, 2 and extended 2, as `.pict` files or bare: shapes, patterns, transfer modes, pixel maps, bitmap-font text and QuickTime still images, drawn exactly as Mac OS 9 or the 68k ROM draws them, through `PictReaderOptions` | — |
 | [Sixel](sixel.md) | `SixelFormat` | DEC terminal graphics, with repeats, raster attributes and RGB or HLS registers; several strings as frames | up to 256 color registers, run-length coded, transparent pixels left undrawn |
 | [JPEG-LS](jpegls.md) | `JpegLsFormat` | T.87 lossless and near-lossless, 2 to 16 bits, every interleave mode, restart markers, mapping tables, subsampled components and HP colour transforms; detected ahead of JPEG | lossless or near-lossless, 2 to 16 bits, 1 to 4 components, with `JpegLsWriterOptions` |
 | [DDS](dds.md) | `DdsFormat` | Legacy and DX10 headers, BC1 to BC7, every DXGI format DirectXTex reads; every surface and mip through `DdsReaderOptions` | Uncompressed formats and BC1 to BC7 with mips, arrays and cube maps |
