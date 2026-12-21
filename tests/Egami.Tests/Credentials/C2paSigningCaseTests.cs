@@ -44,7 +44,7 @@ public class C2paSigningCaseTests
 {
     private static readonly TestCertificate Weak = Pki.Issue("No purpose", Root, new CertificateShape { Purposes = [] });
 
-    private static (C2paSigner Signer, TestCertificate Certificate) SignerFor(string name)
+    internal static (C2paSigner Signer, TestCertificate Certificate) SignerFor(string name)
     {
         switch (name)
         {

@@ -55,7 +55,9 @@ internal sealed class ManifestSigner
     private const string SpecVersion = "2.5.0";
     private const string ActionsLabel = "c2pa.actions.v2";
     private const string IngredientLabel = "c2pa.ingredient.v3";
+    private const int PlaceholderStore = 64; // any store is longer; only the number of ranges matters
     private const string DataHashLabel = "c2pa.hash.data";
+    private const string BmffHashLabel = "c2pa.hash.bmff.v3";
     private const int PlaceholderPad = 16;
     private const int DefaultSlack = 1024;
 
@@ -64,7 +66,9 @@ internal sealed class ManifestSigner
     private readonly List<byte[]> _copied = [];
     private readonly Dictionary<string, byte[]> _copiedByLabel = new(StringComparer.Ordinal);
     private readonly Dictionary<C2paManifest, (string Label, byte[] Box)> _placed = [];
-    private readonly byte[] _fileHash;
+    private byte[]? _wholeHash;
+    private byte[]? _layoutHash;
+    private int _layoutHashFor = -1;
     private readonly long? _issuedAt;
     private readonly byte[] _protected;
     private int _relabelled;
@@ -77,7 +81,6 @@ internal sealed class ManifestSigner
         _protected = CoseWriter.Protected(request.Signer.CoseNumber, request.Signer.Chain, _issuedAt);
         BuildAssertions();
         WarnOfCredential();
-        _fileHash = HashFile();
     }
 
     /// <summary>Gets the label of the new manifest.</summary>
@@ -99,22 +102,31 @@ internal sealed class ManifestSigner
         int signatureSize = unpadded + extra;
 
         // The hard binding is the one thing whose size depends on the store's: its length goes in as a number, so its box is
-        // laid out with the longest form of the numbers and filled up again with padding (11.7.4).
-        byte[] cborWide = DataHashCbor(request.Layout, request.Layout?.BeforeLength ?? 0, 0, wide: true, target: 0);
-        byte[] hashBox0 = JumbfWriter.CborAssertion(DataHashLabel, cborWide);
+        // laid out with the longest form of the numbers and filled up again with padding (11.7.4). A BMFF hash has the same size
+        // whatever the store's length is, and only its value depends on it.
+        StoreEmbedding? layout = request.Layout;
+        string label = layout is { IsBmff: true } ? BmffHashLabel : DataHashLabel;
+        byte[] placeholderHash = new byte[32];
+        byte[] cborWide = layout is { IsBmff: true }
+            ? BmffHashCbor(placeholderHash)
+            : DataHashCbor(layout?.Exclusions(PlaceholderStore), layout is null ? WholeHash() : placeholderHash, wide: true, target: 0, layout?.SourceLength ?? 0);
+        byte[] hashBox0 = JumbfWriter.CborAssertion(label, cborWide);
         int target = cborWide.Length;
 
         byte[] zeroSignature = JumbfWriter.Super(Jumbf.Signature, "c2pa.signature", JumbfWriter.CborBox(new byte[signatureSize]));
-        List<(string Label, byte[] Box)> placeholder = [.. _assertions, (DataHashLabel, hashBox0)];
+        List<(string Label, byte[] Box)> placeholder = [.. _assertions, (label, hashBox0)];
         byte[] claim0 = ClaimBox(placeholder);
         byte[] store0 = Store(placeholder, claim0, zeroSignature);
         int storeLength = store0.Length;
 
         byte[] hashBox;
-        if (request.Layout is { } layout)
+        if (layout is not null)
         {
-            long length = layout.ExclusionLength(storeLength);
-            hashBox = JumbfWriter.CborAssertion(DataHashLabel, DataHashCbor(layout, layout.BeforeLength, length, wide: false, target));
+            byte[] hash = FileHash(layout, storeLength);
+            byte[] cbor = layout.IsBmff
+                ? BmffHashCbor(hash)
+                : DataHashCbor(layout.Exclusions(storeLength), hash, wide: false, target, layout.SourceLength);
+            hashBox = JumbfWriter.CborAssertion(label, cbor);
             if (hashBox.Length != hashBox0.Length)
             {
                 throw new InvalidOperationException("The hard binding could not be fitted to the room reserved for it.");
@@ -125,7 +137,7 @@ internal sealed class ManifestSigner
             hashBox = hashBox0;
         }
 
-        List<(string Label, byte[] Box)> final = [.. _assertions, (DataHashLabel, hashBox)];
+        List<(string Label, byte[] Box)> final = [.. _assertions, (label, hashBox)];
         byte[] claim = ClaimBox(final);
         StoreLength = storeLength;
         return new Attempt(this, final, claim, storeLength, signatureSize, extra, unpadded);
@@ -194,9 +206,6 @@ internal sealed class ManifestSigner
         }
     }
 
-    /// <summary>Returns the hash of the file's data that the hard binding holds.</summary>
-    internal ReadOnlySpan<byte> FileHash => _fileHash;
-
     private static int ClaimPayloadStart(byte[] claimBox)
     {
         // The claim's CBOR is the payload of the one cbor box after the description box.
@@ -204,55 +213,92 @@ internal sealed class ManifestSigner
         return 8 + description + 8;
     }
 
-    private byte[] HashFile()
+    // The hash of the signed file less what the hard binding leaves out.
+    private byte[] FileHash(StoreEmbedding layout, int storeLength)
     {
-        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        if (_request.Layout is { } layout)
+        if (_layoutHash is not null && (!layout.HashDependsOnStoreLength || _layoutHashFor == storeLength))
         {
-            layout.Hash(_request.Source, _request.Start, hash);
-        }
-        else
-        {
-            byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
-            try
-            {
-                _request.Source.Position = _request.Start;
-                long left = _request.Length;
-                while (left > 0)
-                {
-                    int read = _request.Source.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
-                    if (read <= 0)
-                    {
-                        throw new EndOfStreamException("The file ended while it was being signed.");
-                    }
-
-                    hash.AppendData(buffer.AsSpan(0, read));
-                    left -= read;
-                }
-            }
-            finally
-            {
-                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
-            }
+            return _layoutHash;
         }
 
-        return hash.GetHashAndReset();
+        _layoutHashFor = storeLength;
+        return _layoutHash = layout.Hash(_request.Source, _request.Start, storeLength);
     }
 
-    // The hard binding as CBOR. With wide numbers it is as long as it can get; filled up to a target length it is as long as that.
-    private byte[] DataHashCbor(StoreEmbedding? layout, long start, long length, bool wide, int target)
+    // The hash of the whole file, for a sidecar.
+    private byte[] WholeHash()
     {
-        CborMap map = new();
-        if (layout is not null)
+        if (_wholeHash is not null)
         {
-            CborMap range = new();
-            range.Add("start", wide ? new WideNumber((ulong)start, start > uint.MaxValue ? 8 : 4) : (object)start);
-            range.Add("length", wide ? new WideNumber((ulong)length, 4) : (object)length);
-            map.Add("exclusions", new object[] { range });
+            return _wholeHash;
         }
 
-        map.Add("hash", _fileHash);
-        if (layout is null)
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        byte[] buffer = System.Buffers.ArrayPool<byte>.Shared.Rent(81920);
+        try
+        {
+            _request.Source.Position = _request.Start;
+            long left = _request.Length;
+            while (left > 0)
+            {
+                int read = _request.Source.Read(buffer, 0, (int)Math.Min(buffer.Length, left));
+                if (read <= 0)
+                {
+                    throw new EndOfStreamException("The file ended while it was being signed.");
+                }
+
+                hash.AppendData(buffer.AsSpan(0, read));
+                left -= read;
+            }
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+        }
+
+        return _wholeHash = hash.GetHashAndReset();
+    }
+
+    // The BMFF hash (16.3.2, A.5.5): the c2pa box, which is left out whole, and the boxes of a fragmented file's index.
+    private static byte[] BmffHashCbor(byte[] hash)
+    {
+        CborMap box = new();
+        box.Add("xpath", "/uuid");
+        CborMap type = new();
+        type.Add("offset", 8);
+        type.Add("value", C2paUserType);
+        box.Add("data", new object[] { type });
+        CborMap index = new();
+        index.Add("xpath", "/mfra");
+        CborMap map = new();
+        map.Add("exclusions", new object[] { box, index });
+        map.Add("hash", hash);
+        return CborWriter.Encode(map);
+    }
+
+    internal static readonly byte[] C2paUserType = [0xD8, 0xFE, 0xC3, 0xD6, 0x1B, 0x0E, 0x48, 0x3C, 0x92, 0x97, 0x58, 0x28, 0x87, 0x7E, 0xC4, 0x81];
+
+    // The hard binding as CBOR. With wide numbers it is as long as it can get; filled up to a target length it is as long as that.
+    private static byte[] DataHashCbor(List<(long Start, long Length)>? exclusions, byte[] hash, bool wide, int target, long sourceLength)
+    {
+        CborMap map = new();
+        if (exclusions is not null)
+        {
+            int startWidth = sourceLength > 0xF000_0000L ? 8 : 4;
+            List<object> ranges = [];
+            foreach ((long start, long length) in exclusions)
+            {
+                CborMap range = new();
+                range.Add("start", wide ? new WideNumber((ulong)start, startWidth) : (object)start);
+                range.Add("length", wide ? new WideNumber((ulong)length, 4) : (object)length);
+                ranges.Add(range);
+            }
+
+            map.Add("exclusions", ranges.ToArray());
+        }
+
+        map.Add("hash", hash);
+        if (exclusions is null)
         {
             map.Add("pad", Array.Empty<byte>());
             return CborWriter.Encode(map);
@@ -468,7 +514,7 @@ internal sealed class ManifestSigner
         _assertions.Add((ActionsLabel, JumbfWriter.CborAssertion(ActionsLabel, CborWriter.Encode(assertion))));
         _assertions.AddRange(ingredients);
 
-        HashSet<string> used = [.. _assertions.Select(a => a.Label), DataHashLabel];
+        HashSet<string> used = [.. _assertions.Select(a => a.Label), DataHashLabel, BmffHashLabel];
         foreach ((string label, bool isJson, byte[] data) in builder.CustomAssertions)
         {
             string unique = label;

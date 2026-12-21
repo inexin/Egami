@@ -217,4 +217,52 @@ public class ContentCredentialsSigning
         Assert.True(Raster.VerifyContentCredentials("signed.jpg")!.IsContentValid);
         key.Dispose();
     }
+
+    [Fact]
+    public void SignWhileEditingMetadata()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+
+        #region edit-sign
+        // The metadata is written once and the manifest once, from the same pass: no pixel is decoded. The file's own credentials are
+        // checked first and kept as the parent, and the new manifest records the edit as c2pa.edited.metadata.
+        MetadataEditOptions options = new() { Sign = new MetadataEditSigning(signer) };
+        MetadataEditResult result = Raster.EditMetadata(
+            "signed.jpg", m => m.XmpData = new XmpData { Rights = "Ada Lovelace" }, options);
+        Console.WriteLine($"{result.Signing!.ManifestLabel}: the file's own credentials were {result.Signing.ParentState}.");
+        #endregion
+
+        C2paVerification verified = Raster.VerifyContentCredentials("signed.jpg")!;
+        Assert.True(verified.IsContentValid);
+        Assert.True(verified.Store.Manifests.Count >= 2);
+        Assert.DoesNotContain(result.Warnings, w => w.Id == "Metadata.ContentCredentialsInvalid");
+        Assert.Equal(["c2pa.opened", "c2pa.edited.metadata"], verified.Store.ActiveManifest!.Assertions.OfType<C2paActionsAssertion>().Single().Actions.Select(a => a.Action));
+        key.Dispose();
+    }
+
+    [Fact]
+    public void SignAHeifFile()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+
+        #region sign-formats
+        // The same call for every format that can hold a store: JPEG (also with Ultra HDR and other extra pictures), PNG, TIFF
+        // and DNG, GIF, WebP, JPEG XL, HEIF, HEIC and AVIF. A bare JPEG XL codestream is put in a container first.
+        foreach (string path in new[] { "photo.heic", "duck.avif", "duck.jxl", "pan.gif", "scan.tif" })
+        {
+            Raster.SignContentCredentials(path, signer);
+        }
+        #endregion
+
+        foreach (string path in new[] { "photo.heic", "duck.avif", "duck.jxl", "pan.gif", "scan.tif" })
+        {
+            Assert.True(Raster.VerifyContentCredentials(path)!.IsContentValid, path);
+        }
+
+        key.Dispose();
+    }
 }
