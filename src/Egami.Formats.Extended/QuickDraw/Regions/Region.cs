@@ -52,6 +52,11 @@ internal sealed class Region
     public byte[] ToRgnData()
     {
         var rows = ToQuickDrawData();
+        if (10L + 2 * rows.Length > ushort.MaxValue)
+        {
+            throw new NotSupportedException("The region is too complex to store: a region's data is at most 65,535 bytes.");
+        }
+
         var writer = new BigEndianWriter(10 + 2 * rows.Length);
         writer.WriteUInt16(10 + 2 * rows.Length);
         BoundingBox.Write(writer);

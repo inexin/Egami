@@ -2,16 +2,66 @@
 
 PICT is the Macintosh's picture format: a list of QuickDraw drawing commands (shapes, patterns, text, bitmaps and QuickTime
 images), not a grid of pixels. Egami reads it through the Egami.Formats.Extended package by drawing the commands the way a
-Macintosh does: register it with `WithPict()` or `WithExtendedFormats()` ([Extended formats](extended.md)). PICT is read only.
+Macintosh does, writes a raster as a version 2 picture, and gives applications the QuickDraw calls themselves (`QuickDrawPort`) with
+a recorder that turns them into a picture. Register it with `WithPict()` or `WithExtendedFormats()` ([Extended formats](extended.md)).
+`WithExtendedFormats()` also registers MacPaint documents (`MacPaintFormat`) and QuickTime image files (`QuickTimeImageFormat`),
+both read only.
 
 | | |
 | --- | --- |
 | Reads | Version 1, version 2 and extended version 2 pictures, as `.pict` files (512-byte header first) or bare as a `PICT` resource holds them |
-| Writes | — |
+| Writes | Version 2 pictures with an extended header and a pixel map: 1, 2, 4 and 8-bit indexed, 16-bit, 24-bit and 32-bit with an alpha plane |
 | Natural pixel type | `Rgba8` |
 | `FormatInfo` | `PictFormat.Info`: name `PICT`, extensions `.pict`, `.pct` and `.pic`, MIME type `image/x-pict` |
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#pict-load)]
+
+## Writing
+
+`Save` to `.pict` or `.pct` writes a version 2 picture of the raster: an extended header with the raster's resolution (72 dpi when
+it has none), the clip, the ICC profile as picture comments when the raster has one, and the pixels as `PackBitsRect` or
+`DirectBitsRect` opcodes, packed the way QuickDraw's reader expects. An image wider than one opcode holds is split into vertical
+strips. Rows are taken from the raster one at a time, so the writer needs a few buffers, not a copy of the image.
+
+`PictWriterOptions.PixelFormat` picks what is stored. `Auto` (the default) follows the pixels: a white and black image is a plain
+1-bit BitMap, an image with up to 256 colours is indexed at the depth that holds them (2, 4 or 8 bits), and anything else is 24-bit
+color, or 32-bit with an alpha plane when any pixel is not opaque. The other values force a format: `Rgb555` is lossy (5 bits per
+component), and the indexed ones take the image's colours or a `Palette` and map each pixel to the nearest entry.
+
+PICT has no alpha channel. An alpha plane is stored as a fourth component, which QuickDraw ignores and Egami's reader drops unless
+`PictReaderOptions.PreserveAlpha` is set; `PictWriterOptions.FlattenOnto` composites transparent pixels onto a color instead, so a
+plain picture stays opaque. Reading a picture written at a resolution other than 72 dpi gives its frame size (the image scaled to
+72 dpi) unless `PictReaderOptions.Resolution` is `PictResolution.Native`. Images over 32,767 pixels on a side cannot be stored
+(`NotSupportedException`), and a palette that does not fit the depth, or an image with more colours than the chosen indexed
+format holds, is an `ArgumentException`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#pict-save)]
+
+## Drawing with QuickDraw calls
+
+`QuickDrawPort` is a canvas you draw on with the Macintosh's QuickDraw calls, pixel for pixel as the chosen QuickDraw draws them:
+a pen (location, size, pattern, transfer mode), `MoveTo` and `LineTo`, and `DrawRect`, `DrawOval`, `DrawRoundRect`, `DrawArc`,
+`DrawPolygon` and `DrawRegion`, each with a `QuickDrawVerb` (`Frame`, `Paint`, `Erase`, `Invert` or `Fill` with a pattern).
+Transfer modes are `TransferMode`, text styles `QuickDrawStyle`, and `GetFontInfo` gives a `QuickDrawFontInfo`. Colors are `Rgba8` and rectangles `Rect`; coordinates are QuickDraw's 16 bits, and a value outside them is an
+`ArgumentOutOfRangeException`. Patterns are `QuickDrawPattern` (the 8 by 8 bit patterns, and `Gray`, `LightGray`, `DarkGray`),
+clipping and fills take a `QuickDrawRegion` (shapes combined with `Union`, `Intersect`, `Difference` and `Xor`), text uses the
+bitmap fonts of `QuickDrawOptions.Fonts` as above, and `CopyBits` draws a raster, scaled, through any transfer mode and a mask. A
+new port is transparent: erase it first for the white of a Macintosh window. `ToRaster` gives the canvas as a raster of any pixel
+type.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#quickdraw-port)]
+
+### Recording a picture
+
+`PictureRecorder.Open` (a frame) or `OpenWithResolution` (a rectangle at a resolution) starts a picture on a port, as `OpenPicture`
+and `OpenCPicture` do; every drawing call made until `Close` becomes the opcodes QuickDraw writes for it, with the state they need,
+and `Close` returns the picture's bytes, with the 512-byte file header on request. The pen is hidden while a picture is open, so
+the canvas is not drawn on. `DrawPicture` (in `PictPortExtensions`, an extension of `QuickDrawPort`) plays a picture into a port; played into a recording
+port, it is recorded again. A recording grows in memory up to the canvas budget (256 MiB): past it a drawing call throws
+`LimitExceededException`. A picture cannot hold a region or polygon whose data is over 64 KB, or a pixel row over 16,382 bytes
+(`NotSupportedException`).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#pict-record)]
 
 ## Reading
 
@@ -52,6 +102,13 @@ another codec is not drawn; the picture's own fallback drawing shows, as on a Ma
 Truncated or invalid data is `CorruptDataException`, and a pixel format or codec the reader does not draw is
 `NotSupportedException`. The size is checked against the context's [safety limits](../guides/untrusted-input.md) before anything
 is drawn, so a picture cannot ask for a canvas the limits forbid. The buffers its data sizes before it supplies the bytes (a pixel map's rows from `rowBytes` and the bounds, the bitmap of a QuickTime image from its description) are checked as well: each is refused with `LimitExceededException` when it is over `MaxTotalBytes`, `MaxPixels` or what is left of the memory budget, and rows the data cannot hold are `CorruptDataException`, before anything is allocated. The renderer allocates per picture, not per pixel.
+
+### MacPaint and QuickTime image files
+
+`MacPaintFormat` reads MacPaint documents (`.mac`, `.pntg`, `.pnt`), 576 by 720 black and white, with or without a MacBinary
+wrapper; a document with rows missing is white there. MacPaint has no magic number, so detection checks the header and the first
+packed row. `QuickTimeImageFormat` reads QuickTime image files (`.qtif`, `.qti`) with the codecs listed above and the file's ICC
+profile. Both are registered by `WithMacPaint()` and `WithQuickTimeImage()`, and by `WithExtendedFormats()`.
 
 ### Detection
 

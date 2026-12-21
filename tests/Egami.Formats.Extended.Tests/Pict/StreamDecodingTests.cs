@@ -171,7 +171,7 @@ public class StreamDecodingTests
     public static TheoryData<string> QuickTimeFiles() =>
         new() { "plain", "unknown atoms and idat first", "extended sizes", "profile cut at the end", "size 0 runs to the end" };
 
-    private static byte[] QuickTimeFile(string name) => name switch
+    internal static byte[] QuickTimeFile(string name) => name switch
     {
         "plain" => [.. Atom("idsc", Description(2, 1)), .. Atom("idat", Pixels), .. Atom("iicc", [1, 2, 3])],
         "unknown atoms and idat first" => [.. Atom("free", new byte[5]), .. Atom("idat", Pixels), .. Atom("skip", [9]),
@@ -215,7 +215,7 @@ public class StreamDecodingTests
     // ---- MacPaint ----
 
     // Version 2 header; row 0 = 8 black bytes + 64 white; the other rows white, or `fill` for every row after `rows`.
-    private static byte[] MacPaint(int rows = 720)
+    internal static byte[] MacPaint(int rows = 720)
     {
         var b = new List<byte>(new byte[512]);
         b[3] = 2;

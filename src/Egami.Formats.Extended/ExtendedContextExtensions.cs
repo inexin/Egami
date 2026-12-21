@@ -45,7 +45,7 @@ public static class ExtendedContextExtensions
     public static EgamiContext WithExtendedFormats(this EgamiContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
-        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits().WithDjVu().WithSixel().WithOpenRaster().WithXcf().WithKrita().WithPaintNet().WithPict();
+        return context.WithPcx().WithSgi().WithSunRaster().WithXbm().WithXpm().WithWbmp().WithFarbfeld().WithDds().WithKtx().WithKtx2().WithJpegLs().WithRaw().WithDpx().WithCineon().WithFits().WithDjVu().WithSixel().WithOpenRaster().WithXcf().WithKrita().WithPaintNet().WithPict().WithMacPaint().WithQuickTimeImage();
     }
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads and writes PCX (<see cref="PcxFormat"/>).</summary>
@@ -149,6 +149,18 @@ public static class ExtendedContextExtensions
     /// <code language="csharp" source="../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-load"/>
     /// </example>
     public static EgamiContext WithPict(this EgamiContext context) => Add(context, PictFormat.Info);
+
+    /// <summary>Returns a copy of <paramref name="context"/> that reads MacPaint documents (<see cref="MacPaintFormat"/>).</summary>
+    /// <param name="context">The context to add the format to.</param>
+    /// <returns>The new context.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    public static EgamiContext WithMacPaint(this EgamiContext context) => Add(context, MacPaintFormat.Info);
+
+    /// <summary>Returns a copy of <paramref name="context"/> that reads QuickTime image files (<see cref="QuickTimeImageFormat"/>).</summary>
+    /// <param name="context">The context to add the format to.</param>
+    /// <returns>The new context.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="context"/> is <see langword="null"/>.</exception>
+    public static EgamiContext WithQuickTimeImage(this EgamiContext context) => Add(context, QuickTimeImageFormat.Info);
 
     /// <summary>Returns a copy of <paramref name="context"/> that reads Paint.NET's .pdn files (<see cref="PdnFormat"/>).</summary>
     /// <param name="context">The context to add the format to.</param>

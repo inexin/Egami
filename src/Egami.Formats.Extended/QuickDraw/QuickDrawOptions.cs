@@ -1,11 +1,15 @@
 using System;
 
 using Egami.Formats.Extended.MacGraphics;
+using Egami.Pixels;
 
 namespace Egami.Formats.Extended.QuickDraw;
 
 /// <summary>How a <see cref="QuickDrawPort"/> draws: which QuickDraw, on what screen, with which fonts.</summary>
-internal sealed class QuickDrawOptions
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="quickdraw-port"/>
+/// </example>
+public sealed class QuickDrawOptions
 {
     /// <summary>Default options: Mac OS 9's QuickDraw on a 32-bit screen, no fonts.</summary>
     public static QuickDrawOptions Default { get; } = new();
@@ -41,7 +45,10 @@ internal sealed class QuickDrawOptions
     /// The system highlight colour a new port starts with. Null uses the chosen QuickDraw's default: Mac OS 9's
     /// lavender ($CCCC, $CCCC, $FFFF), or light cyan ($9999, $CCCC, $CCCC) for the ROM.
     /// </summary>
-    public RgbColor? HiliteColor { get; init; }
+    public Rgba8? HiliteColor { get; init; }
+
+    // The highlight colour widened to QuickDraw's 16 bits per component.
+    internal RgbColor? HiliteRgb => HiliteColor is { } c ? RgbColor.FromRgba(new RgbaColor(c.R, c.G, c.B)) : null;
 
     /// <summary>
     /// Keeps the alpha channel of 32-bit sources that carry one when they are copied with srcCopy. QuickDraw ignores

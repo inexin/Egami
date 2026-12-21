@@ -13,9 +13,9 @@ public class ScrollRectTests
     private static MacRect R(int top, int left, int bottom, int right) => new((short)top, (short)left, (short)bottom, (short)right);
 
     // Ten columns 2 pixels wide, each its own grey, so a move shows.
-    private static QuickDrawPort Striped(QuickDrawVersion version)
+    private static QuickDrawEngine Striped(QuickDrawVersion version)
     {
-        var port = new QuickDrawPort(new RgbaBitmap(Width, Height), new QuickDrawOptions { Version = version });
+        var port = new QuickDrawEngine(new RgbaBitmap(Width, Height), new QuickDrawOptions { Version = version });
         for (var i = 0; i < 10; i++)
         {
             var grey = (ushort)(i * 0x1111);
@@ -27,7 +27,7 @@ public class ScrollRectTests
         return port;
     }
 
-    private static byte Grey(QuickDrawPort port, int x, int y) => port.Canvas[x, y].R;
+    private static byte Grey(QuickDrawEngine port, int x, int y) => port.Canvas[x, y].R;
 
     public static TheoryData<QuickDrawVersion> Versions => [QuickDrawVersion.MacOS9, QuickDrawVersion.MacRom];
 

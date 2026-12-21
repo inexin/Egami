@@ -89,7 +89,7 @@ internal sealed class PictDecodeOptions
         ScreenDepth = ScreenDepth,
         Fonts = Fonts,
         TextFallback = TextFallback,
-        HiliteColor = HiliteColor is { } hilite ? RgbColor.FromRgba(hilite) : null,
+        HiliteColor = HiliteColor is { } hilite ? new Egami.Pixels.Rgba8(hilite.R, hilite.G, hilite.B, 255) : null,
         PreserveAlpha = PreserveAlpha,
     };
 }

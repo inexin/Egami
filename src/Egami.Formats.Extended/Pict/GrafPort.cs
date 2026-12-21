@@ -7,20 +7,20 @@ using Egami.Formats.Extended.QuickTime;
 
 namespace Egami.Formats.Extended.Pict;
 
-// DrawPicture's play state on top of a QuickDrawPort. As DrawPicture does, it keeps picture-space coordinates (pen
+// DrawPicture's play state on top of a QuickDrawEngine. As DrawPicture does, it keeps picture-space coordinates (pen
 // and text locations, the "same shape" rect/poly/region, the clip) and maps them to the canvas when drawing: from
 // fromRect (the picture's frame, moved by the Origin opcode) to toRect (the canvas), scaling when the two differ in
 // size. The port draws. verb: 0 frame, 1 paint, 2 erase, 3 invert, 4 fill.
 internal sealed class GrafPort
 {
-    private readonly QuickDrawPort port;
+    private readonly QuickDrawEngine port;
     private readonly PictDecodeOptions options;
     private PictRect fromRect;
     private readonly PictRect toRect;
     private readonly bool macOS9;
 
     // Port state as DrawPicture initializes it: black on white, pen 1x1 patCopy with a black pen and fill pattern
-    // and a white background pattern, text mode srcOr, OpColor black (a new QuickDrawPort's state). The opcodes
+    // and a white background pattern, text mode srcOr, OpColor black (a new QuickDrawEngine's state). The opcodes
     // set it through these.
     public RgbaColor ForeColor { get => port.Fore; set => port.Fore = value; }
     public RgbaColor BackColor { get => port.Back; set => port.Back = value; }
@@ -59,7 +59,7 @@ internal sealed class GrafPort
     // version 2 picture, else picFrame) mapped to the whole canvas. Unlike DrawPicture, which starts with an empty
     // clip until the picture's ClipRgn, a picture without one still draws [ClassicMac].
     public GrafPort(RgbaBitmap canvas, PictRect pictureFrame, PictRect drawingRect, PictDecodeOptions options)
-        : this(new QuickDrawPort(canvas, options.ToQuickDrawOptions()), pictureFrame, drawingRect,
+        : this(new QuickDrawEngine(canvas, options.ToQuickDrawOptions()), pictureFrame, drawingRect,
             new PictRect(0, 0, canvas.Height, canvas.Width), options, intoPort: false)
     {
     }
@@ -67,12 +67,12 @@ internal sealed class GrafPort
     // DrawPicture into a caller's port: its state reset as DrawPicture resets it (the caller saves and restores it),
     // the picture mapped to destination (canvas pixels), drawing clipped to nothing until the picture's ClipRgn,
     // then to that region within the port's own clip.
-    public GrafPort(QuickDrawPort port, PictRect pictureFrame, PictRect drawingRect, PictRect destination, PictDecodeOptions options)
+    public GrafPort(QuickDrawEngine port, PictRect pictureFrame, PictRect drawingRect, PictRect destination, PictDecodeOptions options)
         : this(port, pictureFrame, drawingRect, destination, options, intoPort: true)
     {
     }
 
-    private GrafPort(QuickDrawPort port, PictRect pictureFrame, PictRect drawingRect, PictRect destination,
+    private GrafPort(QuickDrawEngine port, PictRect pictureFrame, PictRect drawingRect, PictRect destination,
         PictDecodeOptions options, bool intoPort)
     {
         this.options = options;
