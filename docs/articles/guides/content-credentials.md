@@ -180,7 +180,11 @@ covers every other byte of the file. Egami builds and checks the manifest; you b
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-sidecar)]
 
 The overloads take a path (the file is replaced when the new one is complete), a source and a destination path, or two
-streams, and have `...Async` twins that await the signer and nothing else. `C2paSigningResult` has the manifest's label,
+streams, and have `...Async` twins that await the signer and nothing else. An ingredient's `C2paRelationship` is
+`ComponentOf` (placed in the picture; Egami adds a `c2pa.placed` action for it) or `InputTo` (used, not placed).
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-streams)]
+ `C2paSigningResult` has the manifest's label,
 the state of the parent's credentials, the warnings (also given to the context's diagnostics) and the store's length.
 Signing a file in a format other than JPEG or PNG without `Sidecar` throws `UnsupportedFormatException`. Signing holds the
 file's bytes only as they pass through, so its memory does not grow with the picture.

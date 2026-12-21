@@ -4,6 +4,9 @@ using System.Text.Json;
 namespace Egami.ContentCredentials;
 
 /// <summary>How an ingredient relates to the asset that uses it (C2PA 16.5.3).</summary>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-ingredient"/>
+/// </example>
 public enum C2paRelationship
 {
     /// <summary>The asset is a component of the new asset: it was placed into it.</summary>

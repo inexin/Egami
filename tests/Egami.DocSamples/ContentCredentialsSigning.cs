@@ -174,6 +174,30 @@ public class ContentCredentialsSigning
     }
 
     [Fact]
+    public void SignToAnotherFileOrAStream()
+    {
+        using SampleFiles files = new();
+        (ECDsa key, byte[] leaf, byte[] authority) = Credential();
+        C2paSigner signer = C2paSigner.Create(key, [leaf, authority]);
+
+        #region sign-streams
+        // The source stays as it is. Put a relationship on an ingredient to say it was placed into the picture (componentOf, the
+        // default) or only used as input (inputTo).
+        C2paManifestBuilder manifest = new();
+        manifest.Ingredients.Add(C2paIngredient.FromFile("egret.png", C2paRelationship.InputTo));
+        C2paSigningResult toFile = Raster.SignContentCredentials("duck.jpg", "duck-signed.jpg", signer, manifest);
+
+        using FileStream source = File.OpenRead("duck.png");
+        using FileStream destination = File.Create("duck-signed.png");
+        C2paSigningResult toStream = Raster.SignContentCredentials(source, destination, signer);
+        #endregion
+
+        Assert.True(Raster.VerifyContentCredentials("duck-signed.jpg")!.IsContentValid);
+        Assert.NotEqual(toFile.ManifestLabel, toStream.ManifestLabel);
+        key.Dispose();
+    }
+
+    [Fact]
     public void SignAfterAnEdit()
     {
         using SampleFiles files = new();

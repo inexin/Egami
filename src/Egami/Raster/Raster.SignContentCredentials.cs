@@ -96,6 +96,9 @@ public abstract partial class Raster
     /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
     /// <exception cref="FileNotFoundException">The file does not exist.</exception>
     /// <exception cref="IOException">A file cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-streams"/>
+    /// </example>
     public static C2paSigningResult SignContentCredentials(
         string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest = null,
         C2paSigningOptions? options = null, EgamiContext? context = null)
@@ -121,6 +124,9 @@ public abstract partial class Raster
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     /// <exception cref="IOException">A file cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-streams"/>
+    /// </example>
     public static Task<C2paSigningResult> SignContentCredentialsAsync(
         string sourcePath, string destinationPath, C2paSigner signer, C2paManifestBuilder? manifest = null,
         C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)
@@ -147,6 +153,9 @@ public abstract partial class Raster
     /// <exception cref="CorruptDataException">The file's Content Credentials cannot be read so as to keep them.</exception>
     /// <exception cref="LimitExceededException">The file breaks a limit of the context.</exception>
     /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-streams"/>
+    /// </example>
     public static C2paSigningResult SignContentCredentials(
         Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
         C2paSigningOptions? options = null, EgamiContext? context = null)
@@ -172,6 +181,9 @@ public abstract partial class Raster
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.</exception>
     /// <exception cref="IOException">A stream cannot be read or written.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-streams"/>
+    /// </example>
     public static async Task<C2paSigningResult> SignContentCredentialsAsync(
         Stream source, Stream destination, C2paSigner signer, C2paManifestBuilder? manifest = null,
         C2paSigningOptions? options = null, EgamiContext? context = null, CancellationToken cancellationToken = default)
