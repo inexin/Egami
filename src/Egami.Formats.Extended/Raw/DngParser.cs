@@ -112,7 +112,8 @@ internal static class DngParser
         frame.DngVersion = ifd0.Bytes(RawTags.DngVersion) is { Length: 4 } version ? version.ToArray() : null;
         frame.Orientation = (int)ifd0.Int(RawTags.Orientation, 1);
         RawIfd Pick(int tag) => raw.Has(tag) ? raw : ifd0;
-        frame.AsShotNeutral = Pick(RawTags.AsShotNeutral).Doubles(RawTags.AsShotNeutral, 4);
+        // GoPro's HERO10 GPR writes an AsShotNeutral of zeros, which names no white: it counts as absent.
+        frame.AsShotNeutral = Pick(RawTags.AsShotNeutral).Doubles(RawTags.AsShotNeutral, 4) is { Length: > 0 } neutral && neutral.All(v => v > 0 && double.IsFinite(v)) ? neutral : null;
         if (Pick(RawTags.AsShotWhiteXY).Doubles(RawTags.AsShotWhiteXY, 2) is { Length: 2 } white)
         {
             frame.AsShotWhite = (white[0], white[1]);
@@ -130,14 +131,17 @@ internal static class DngParser
         profile.Illuminant1 = (int)Pick(RawTags.CalibrationIlluminant1).Int(RawTags.CalibrationIlluminant1);
         profile.Illuminant2 = (int)Pick(RawTags.CalibrationIlluminant2).Int(RawTags.CalibrationIlluminant2);
         profile.Name = ifd0.Ascii(RawTags.ProfileName);
-        if ((profile.ColorMatrix1 is null || preferTable) && RawCameraTable.Find(frame.Make, frame.Model)?.Profile is RawProfile known)
+        // GoPro writes one set of matrices into the GPR of every camera (the HERO8's, on a HERO7 and a HERO10 too), where Adobe
+        // measured the two; a GPR (VC-5, compression 9) takes the camera table's matrices for the camera when the table has them.
+        bool gopro = frame.Make.Equals("GoPro", StringComparison.OrdinalIgnoreCase) && raw.Int(RawTags.Compression, 1) == 9;
+        if ((profile.ColorMatrix1 is null || gopro || preferTable) && RawCameraTable.Find(frame.Make, frame.Model)?.Profile is RawProfile known)
         {
             // A DNG without colour data (some converters write none), or a file whose own matrix is a single one with no
             // illuminant (Hasselblad's): the camera table's matrices.
             profile.ColorMatrix1 = known.ColorMatrix1;
             profile.ColorMatrix2 = known.ColorMatrix2;
-            profile.ForwardMatrix1 = preferTable ? known.ForwardMatrix1 : profile.ForwardMatrix1 ?? known.ForwardMatrix1;
-            profile.ForwardMatrix2 = preferTable ? known.ForwardMatrix2 : profile.ForwardMatrix2 ?? known.ForwardMatrix2;
+            profile.ForwardMatrix1 = gopro || preferTable ? known.ForwardMatrix1 : profile.ForwardMatrix1 ?? known.ForwardMatrix1;
+            profile.ForwardMatrix2 = gopro || preferTable ? known.ForwardMatrix2 : profile.ForwardMatrix2 ?? known.ForwardMatrix2;
             profile.Illuminant1 = known.Illuminant1;
             profile.Illuminant2 = known.Illuminant2;
         }

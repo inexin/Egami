@@ -9,6 +9,9 @@ changes that break code come only in a new major version.
   tested) and Hasselblad 3FR and FFF, including the lossless JPEG with selection value 8. ERF and MEF files record no white
   balance, so a develop measures it from the embedded preview, or uses daylight with a `Raw.WhiteBalanceDaylight` warning.
   `RawFormat.Info.Extensions` gains `erf`, `mef`, `3fr` and `fff`, and the camera table 16 Epson and Hasselblad rows.
+- Egami.Formats.Extended: reads GoPro GPR raw files (the HERO5 to HERO11 Black and the Fusion), a DNG whose raw data is VC-5
+  (compression 9). Mosaics are bit for bit those GoPro's decoder writes. A zero AsShotNeutral counts as none, and the HERO7 and
+  HERO10 develop with Adobe's measured colour matrices.
 - Egami.Formats.Extended: Nikon Z 6 and Z 7 raws of the larger sizes (the full-size 3:2 and the DX crop) are cropped as Adobe
   DNG Converter crops them, not 16 to 32 pixels too big, and the camera table keeps a line for each raw size of a body, with
   the bit depth its levels were measured on, so 14-bit NEFs of bodies whose line came from a 12-bit file (D4S, Z 6 and Z 7)
