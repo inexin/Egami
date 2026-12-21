@@ -494,6 +494,14 @@ internal static class FormatPipeline
         {
             raster.ThrowIfDisposed();
             span.Tag(raster, format.Name);
+            if (options.ContentCredentials is { } signing)
+            {
+                await raster.SaveSignedAsync(
+                    stream, signing, encoded => SaveAsyncCore(raster, encoded, format, options, reporter, cancellationToken), sync: false,
+                    cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             await SaveAsyncCore(raster, stream, format, options, reporter, cancellationToken).ConfigureAwait(false);
         }
         catch (Exception e) when (span.Fail(e))

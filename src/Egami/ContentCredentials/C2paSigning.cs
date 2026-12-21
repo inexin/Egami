@@ -131,3 +131,78 @@ public sealed class C2paSigningResult
     /// <summary>Gets the path of the sidecar file written, when signing a path with <see cref="C2paSigningOptions.Sidecar"/>.</summary>
     public string? SidecarPath { get; }
 }
+
+/// <summary>
+/// Signs a file with Content Credentials as it is saved: a raster that was edited is written already signed, with a manifest
+/// that opens the file it came from (<c>c2pa.opened</c>, the parent ingredient) and records what you say you did. See
+/// <see cref="Formats.WriterOptions.ContentCredentials"/>.
+/// </summary>
+/// <remarks>
+/// The raster is encoded once, as it would be without signing, and the credentials are added to the encoded file without
+/// decoding it again; with <see cref="C2paSigningOptions.Thumbnails"/>, the raster itself is the picture the claim thumbnail is
+/// made of. The format has to be one that holds the store (JPEG, PNG, TIFF, GIF, WebP, JPEG XL, HEIF, HEIC and AVIF).
+/// </remarks>
+/// <example>
+/// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-on-save"/>
+/// </example>
+public sealed class C2paSaveSigning
+{
+    /// <summary>
+    /// Initializes a new instance of the <see cref="C2paSaveSigning"/> class for a file made from <paramref name="parentPath"/>.
+    /// </summary>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="parentPath">The file the raster was loaded from, whose Content Credentials, if it has any, are checked and kept.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public C2paSaveSigning(C2paSigner signer, string parentPath)
+    {
+        ArgumentNullException.ThrowIfNull(signer);
+        ArgumentNullException.ThrowIfNull(parentPath);
+        Signer = signer;
+        ParentPath = parentPath;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="C2paSaveSigning"/> class for a file made from the file in
+    /// <paramref name="parent"/>.
+    /// </summary>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <param name="parent">The file the raster was loaded from, read from its current position and left open. A stream that cannot seek is buffered.</param>
+    /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
+    public C2paSaveSigning(C2paSigner signer, Stream parent)
+    {
+        ArgumentNullException.ThrowIfNull(signer);
+        ArgumentNullException.ThrowIfNull(parent);
+        Signer = signer;
+        ParentStream = parent;
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="C2paSaveSigning"/> class for a new creation, which has no parent: set
+    /// <see cref="C2paManifestBuilder.DigitalSourceType"/> in <see cref="Manifest"/>.
+    /// </summary>
+    /// <param name="signer">The key and certificates to sign with.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="signer"/> is <see langword="null"/>.</exception>
+    public C2paSaveSigning(C2paSigner signer)
+    {
+        ArgumentNullException.ThrowIfNull(signer);
+        Signer = signer;
+    }
+
+    /// <summary>Gets the key and certificates to sign with.</summary>
+    public C2paSigner Signer { get; }
+
+    /// <summary>Gets the path of the file the raster was made from, or <see langword="null"/>.</summary>
+    public string? ParentPath { get; }
+
+    /// <summary>Gets the stream of the file the raster was made from, or <see langword="null"/>.</summary>
+    public Stream? ParentStream { get; }
+
+    /// <summary>
+    /// Gets what to record: the actions you took, a title, assertions of your own. The file's opening is added for you; a new
+    /// creation (no parent) needs <see cref="C2paManifestBuilder.DigitalSourceType"/>.
+    /// </summary>
+    public C2paManifestBuilder? Manifest { get; init; }
+
+    /// <summary>Gets how to sign, or <see langword="null"/> for the defaults. A sidecar is not written: the store goes in the file.</summary>
+    public C2paSigningOptions? Options { get; init; }
+}

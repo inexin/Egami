@@ -475,7 +475,20 @@ public abstract partial class Raster
         span.Tag(this, format.Name);
         try
         {
-            FormatPipeline.Save(stream, format, options ?? WriterOptions.Default, WriteWith);
+            WriterOptions used = options ?? WriterOptions.Default;
+            if (used.ContentCredentials is { } signing)
+            {
+                SaveSignedAsync(
+                    stream, signing, e =>
+                    {
+                        FormatPipeline.Save(e, format, used, WriteWith);
+                        return Task.CompletedTask;
+                    },
+                    sync: true, CancellationToken.None).GetAwaiter().GetResult();
+                return;
+            }
+
+            FormatPipeline.Save(stream, format, used, WriteWith);
         }
         catch (Exception e) when (span.Fail(e))
         {

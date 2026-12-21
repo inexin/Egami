@@ -265,6 +265,258 @@ public sealed class C2paManifestBuilder
         return this;
     }
 
+    /// <summary>
+    /// Adds an AI disclosure assertion (<c>c2pa.ai-disclosure</c>, C2PA 16.8.2): which model was used and how much a person
+    /// oversaw its output.
+    /// </summary>
+    /// <param name="modelType">The type of model, a value of C2PA table 8 such as <c>c2pa.types.model.pytorch</c>.</param>
+    /// <param name="modelName">The model's human-readable name, or <see langword="null"/>.</param>
+    /// <param name="modelIdentifier">The model's unique identifier, such as a package URL, or <see langword="null"/>.</param>
+    /// <param name="humanOversightLevel">One of <see cref="C2paOversightLevel"/>, or <see langword="null"/> to leave it out.</param>
+    /// <param name="scientificDomains">arXiv categories such as <c>cs.AI</c> or <c>physics.optics</c>, or <see langword="null"/>.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentException">A value is empty or is not one the specification allows.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="modelType"/> is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
+    /// </example>
+    public C2paManifestBuilder AddAiDisclosure(
+        string modelType, string? modelName = null, string? modelIdentifier = null, string? humanOversightLevel = null,
+        IEnumerable<string>? scientificDomains = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(modelType);
+        CborMap map = new();
+        map.Add("modelType", modelType);
+        if (modelName is not null)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(modelName);
+            map.Add("modelName", modelName);
+        }
+
+        if (modelIdentifier is not null)
+        {
+            ArgumentException.ThrowIfNullOrEmpty(modelIdentifier);
+            map.Add("modelIdentifier", modelIdentifier);
+        }
+
+        if (humanOversightLevel is not null)
+        {
+            if (humanOversightLevel is not (C2paOversightLevel.FullyAutonomous or C2paOversightLevel.PromptGuided or C2paOversightLevel.HumanValidated))
+            {
+                throw new ArgumentException($"\"{humanOversightLevel}\" is not a human oversight level of C2PA 16.8.2.4: use one of C2paOversightLevel.", nameof(humanOversightLevel));
+            }
+
+            CborMap profile = new();
+            profile.Add("humanOversightLevel", humanOversightLevel);
+            map.Add("contentProfile", profile);
+        }
+
+        if (scientificDomains is not null)
+        {
+            string[] domains = [.. scientificDomains];
+            foreach (string domain in domains)
+            {
+                if (!ScientificDomain.IsMatch(domain))
+                {
+                    throw new ArgumentException($"\"{domain}\" is not an arXiv category such as \"cs.AI\".", nameof(scientificDomains));
+                }
+            }
+
+            if (domains.Length > 0)
+            {
+                map.Add("scientificDomain", domains.Select(d => (object)d).ToArray());
+            }
+        }
+
+        _assertions.Add(("c2pa.ai-disclosure", false, CborWriter.Encode(map)));
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a training and data mining assertion (<c>cawg.training-mining</c>, which took over from C2PA's
+    /// <c>c2pa.training-mining</c>): what the owner allows done with the asset. Readers, Egami's included, understand both labels.
+    /// </summary>
+    /// <param name="entries">One entry for each use you say something about: its <see cref="C2paTrainingMiningEntry.Name"/> (see <see cref="C2paTrainingUse"/>), whether it is allowed, and for <see cref="C2paTrainingUse.Constrained"/> what the constraint is.</param>
+    /// <param name="legacyLabel">Whether to use the label <c>c2pa.training-mining</c> of C2PA 1.x and 2.0 to 2.2, for readers that know only that.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentException">There are no entries, a name is empty or repeated, or a use is not one of <see cref="C2paTrainingUse"/>, or a constraint goes with a use that is not constrained.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="entries"/> is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
+    /// </example>
+    public C2paManifestBuilder AddTrainingMining(IEnumerable<C2paTrainingMiningEntry> entries, bool legacyLabel = false)
+    {
+        ArgumentNullException.ThrowIfNull(entries);
+        CborMap all = new();
+        HashSet<string> names = new(StringComparer.Ordinal);
+        foreach (C2paTrainingMiningEntry entry in entries)
+        {
+            ArgumentNullException.ThrowIfNull(entry, nameof(entries));
+            ArgumentException.ThrowIfNullOrEmpty(entry.Name);
+            if (!names.Add(entry.Name))
+            {
+                throw new ArgumentException($"\"{entry.Name}\" is named twice.", nameof(entries));
+            }
+
+            if (entry.Use is not (C2paTrainingUse.Allowed or C2paTrainingUse.NotAllowed or C2paTrainingUse.Constrained))
+            {
+                throw new ArgumentException($"The use of \"{entry.Name}\" is \"{entry.Use}\": say allowed, notAllowed or constrained (C2paTrainingUse).", nameof(entries));
+            }
+
+            if (entry.ConstraintInfo is not null && entry.Use != C2paTrainingUse.Constrained)
+            {
+                throw new ArgumentException($"A constraint on \"{entry.Name}\" goes with the use \"constrained\".", nameof(entries));
+            }
+
+            CborMap value = new();
+            value.Add("use", entry.Use);
+            if (entry.ConstraintInfo is not null)
+            {
+                value.Add("constraint_info", entry.ConstraintInfo);
+            }
+
+            all.Add(entry.Name, value);
+        }
+
+        if (names.Count == 0)
+        {
+            throw new ArgumentException("A training and data mining assertion has an entry for at least one use.", nameof(entries));
+        }
+
+        CborMap map = new();
+        map.Add("entries", all);
+        _assertions.Add((legacyLabel ? "c2pa.training-mining" : "cawg.training-mining", false, CborWriter.Encode(map)));
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a metadata assertion (<c>c2pa.metadata</c>, C2PA 16.6.8.3), in the JSON-LD form of XMP that Appendix C describes:
+    /// values of the common XMP, Dublin Core, IPTC, Exif and Photoshop schemas that the signer vouches for.
+    /// </summary>
+    /// <param name="fields">The values by their prefixed XMP names, such as <c>dc:creator</c> or <c>exif:ExposureTime</c>, with text, numbers, <see cref="bool"/>, or lists of those. The <c>@context</c> is written from the prefixes used.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentException">There are no fields, a name has no prefix or one outside the schemas of Appendix C, or a value has no JSON form.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="fields"/> is <see langword="null"/>.</exception>
+    /// <remarks>Which fields of each schema Appendix C allows is not checked: a field it leaves out is accepted here.</remarks>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="assertion-builders"/>
+    /// </example>
+    public C2paManifestBuilder AddMetadata(IReadOnlyDictionary<string, object?> fields)
+    {
+        ArgumentNullException.ThrowIfNull(fields);
+        if (fields.Count == 0)
+        {
+            throw new ArgumentException("A metadata assertion has at least one field.", nameof(fields));
+        }
+
+        SortedDictionary<string, string> context = new(StringComparer.Ordinal);
+        using MemoryStream buffer = new();
+        using (Utf8JsonWriter writer = new(buffer))
+        {
+            writer.WriteStartObject();
+            foreach ((string name, object? value) in fields)
+            {
+                int colon = name.IndexOf(':', StringComparison.Ordinal);
+                if (colon <= 0 || colon == name.Length - 1 || !MetadataSchemas.TryGetValue(name[..colon], out string? ns))
+                {
+                    throw new ArgumentException($"\"{name}\" is not a field of a schema of C2PA Appendix C, written prefix:Name (such as dc:title).", nameof(fields));
+                }
+
+                context[name[..colon]] = ns;
+                writer.WritePropertyName(name);
+                WriteJson(writer, value, name);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        using MemoryStream document = new();
+        using (Utf8JsonWriter writer = new(document))
+        {
+            writer.WriteStartObject();
+            writer.WriteStartObject("@context");
+            foreach ((string prefix, string ns) in context)
+            {
+                writer.WriteString(prefix, ns);
+            }
+
+            writer.WriteEndObject();
+            using JsonDocument body = JsonDocument.Parse(buffer.ToArray());
+            foreach (JsonProperty property in body.RootElement.EnumerateObject())
+            {
+                property.WriteTo(writer);
+            }
+
+            writer.WriteEndObject();
+        }
+
+        _assertions.Add(("c2pa.metadata", true, document.ToArray()));
+        return this;
+    }
+
+    private static void WriteJson(Utf8JsonWriter writer, object? value, string name)
+    {
+        switch (value)
+        {
+            case null:
+                writer.WriteNullValue();
+                break;
+            case string text:
+                writer.WriteStringValue(text);
+                break;
+            case bool flag:
+                writer.WriteBooleanValue(flag);
+                break;
+            case int or long or short or byte or sbyte or ushort or uint:
+                writer.WriteNumberValue(Convert.ToInt64(value, System.Globalization.CultureInfo.InvariantCulture));
+                break;
+            case ulong big:
+                writer.WriteNumberValue(big);
+                break;
+            case float or double or decimal:
+                writer.WriteNumberValue(Convert.ToDouble(value, System.Globalization.CultureInfo.InvariantCulture));
+                break;
+            case DateTimeOffset moment:
+                writer.WriteStringValue(moment.ToString("yyyy-MM-dd'T'HH:mm:sszzz", System.Globalization.CultureInfo.InvariantCulture));
+                break;
+            case System.Collections.IEnumerable list:
+                writer.WriteStartObject();
+                writer.WriteStartArray("@list");
+                foreach (object? item in list)
+                {
+                    WriteJson(writer, item, name);
+                }
+
+                writer.WriteEndArray();
+                writer.WriteEndObject();
+                break;
+            default:
+                throw new ArgumentException($"The value of \"{name}\" is a {value.GetType().Name}, which has no JSON form here.", nameof(value));
+        }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ScientificDomain =
+        new("^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+    // The schemas of C2PA Appendix C tables 14 and 15, by the prefix XMP gives them.
+    private static readonly Dictionary<string, string> MetadataSchemas = new(StringComparer.Ordinal)
+    {
+        ["xmp"] = "http://ns.adobe.com/xap/1.0/",
+        ["xmpMM"] = "http://ns.adobe.com/xap/1.0/mm/",
+        ["xmpTPg"] = "http://ns.adobe.com/xap/1.0/t/pg/",
+        ["crs"] = "http://ns.adobe.com/camera-raw-settings/1.0/",
+        ["pdf"] = "http://ns.adobe.com/pdf/1.3/",
+        ["dc"] = "http://purl.org/dc/elements/1.1/",
+        ["Iptc4xmpCore"] = "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/",
+        ["Iptc4xmpExt"] = "http://iptc.org/std/Iptc4xmpExt/2008-02-29/",
+        ["exif"] = "http://ns.adobe.com/exif/1.0/",
+        ["exifEX"] = "http://cipa.jp/exif/1.0/",
+        ["photoshop"] = "http://ns.adobe.com/photoshop/1.0/",
+        ["tiff"] = "http://ns.adobe.com/tiff/1.0/",
+        ["xmpDM"] = "http://ns.adobe.com/xmp/1.0/DynamicMedia/",
+        ["plus"] = "http://ns.useplus.org/ldf/xmp/1.0/",
+    };
+
     private static void CheckLabel(string label)
     {
         ArgumentNullException.ThrowIfNull(label);

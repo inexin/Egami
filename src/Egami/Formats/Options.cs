@@ -140,6 +140,16 @@ public class WriterOptions
     /// <summary>Gets the default options.</summary>
     public static WriterOptions Default { get; } = new();
 
+    /// <summary>
+    /// Gets how to sign the saved file with Content Credentials (C2PA), or <see langword="null"/> to write it unsigned. The raster
+    /// is encoded once, as usual, and the signed file is what reaches the stream or the path. Saving more than one image to one
+    /// file, and formats that cannot hold the store, are refused. Defaults to <see langword="null"/>.
+    /// </summary>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs" region="sign-on-save"/>
+    /// </example>
+    public Egami.ContentCredentials.C2paSaveSigning? ContentCredentials { get; init; }
+
     /// <summary>Gets whether to leave out all metadata. Defaults to <see langword="false"/>: writers keep whatever their format supports.</summary>
     public bool StripMetadata { get; init; }
 

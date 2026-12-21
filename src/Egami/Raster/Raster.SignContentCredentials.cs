@@ -611,6 +611,45 @@ public abstract partial class Raster
         return (result, store.Length);
     }
 
+    /// <summary>Encodes with <paramref name="encode"/> into memory, then signs the file as <paramref name="signing"/> says and writes it to <paramref name="destination"/>.</summary>
+    internal async Task SaveSignedAsync(
+        Stream destination, C2paSaveSigning signing, Func<Stream, Task> encode, bool sync, CancellationToken cancellationToken)
+    {
+        C2paSigningOptions options = signing.Options ?? new C2paSigningOptions();
+        if (options.Sidecar)
+        {
+            throw new ArgumentException("The store of a file that is signed as it is saved goes in the file: a sidecar is not written.", nameof(signing));
+        }
+
+        if (signing.ParentPath is null && signing.ParentStream is null && signing.Manifest?.DigitalSourceType is null)
+        {
+            throw new ArgumentException("A file that is signed as it is saved either names the file it was made from, or declares a new creation with the manifest's DigitalSourceType.", nameof(signing));
+        }
+
+        using MemoryStream encoded = new();
+        await encode(encoded).ConfigureAwait(false);
+        encoded.Position = 0;
+        FileStream? parentFile = signing.ParentPath is { } path ? OpenRead(path) : null;
+        using MemoryStream? held = signing.ParentStream is { } given ? BufferedIfNeeded(given, Context) : null;
+        try
+        {
+            Stream? parent = parentFile ?? held ?? signing.ParentStream;
+            long parentPosition = parent?.Position ?? 0;
+            string? name = signing.ParentPath is { } named ? Path.GetFileName(named) : null;
+            await SignFileAsync(
+                encoded, parent, name, destination, signing.Signer, signing.Manifest, options, Context, sync, this, null, cancellationToken)
+                .ConfigureAwait(false);
+            if (parent is not null && parent.CanSeek)
+            {
+                parent.Position = parentPosition;
+            }
+        }
+        finally
+        {
+            parentFile?.Dispose();
+        }
+    }
+
     // 11.3.3: an update leaves every byte that the hard binding covers as it was. The file is made, and checked, before it is written.
     private static async Task WriteUpdateAsync(
         StoreEmbedding layout, Stream source, long start, Stream destination, byte[] store, C2paVerification before,
