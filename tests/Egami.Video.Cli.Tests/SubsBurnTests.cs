@@ -134,6 +134,56 @@ public sealed class SubsBurnTests : IDisposable
     }
 
     [Fact]
+    public void BurnDrawsPictureSubtitles()
+    {
+        // The .sup file's canvas is 720x576 with one subtitle near the bottom from 1 to 3 seconds; dvd-pal's first starts at 0.4.
+        _tool.Copy("subtitles/pictures/pgs-sd.sup");
+        _tool.Copy("subtitles/pictures/dvd-pal.idx");
+        _tool.Copy("subtitles/pictures/dvd-pal.sub");
+        foreach (string subtitles in (string[])["pgs-sd.sup", "dvd-pal.idx", "dvd-pal.sub"])
+        {
+            File.Delete(_tool.PathOf("out.mkv"));
+            ToolRun run = _tool.Run("subs", "burn", "a.avi", subtitles, "-o", "out.mkv", "--codec", "ffv1");
+            Assert.True(run.Code == ExitCodes.Success, run.Error);
+            int frame = subtitles.EndsWith(".sup", StringComparison.Ordinal) ? 30 : 10;
+            using Raster<Rgba8> before = Frame("a.avi", frame), after = Frame("out.mkv", frame);
+            int changed = 0;
+            for (int y = after.Height / 2; y < after.Height; y++)
+            {
+                for (int x = 0; x < after.Width; x++)
+                {
+                    changed += Math.Abs(before.Row(y)[x].G - after.Row(y)[x].G) > 40 ? 1 : 0;
+                }
+            }
+
+            Assert.True(changed > 50, $"{subtitles}: {changed} pixels changed");
+        }
+    }
+
+    [Fact]
+    public void PictureOptionsAreReadByTheCommandAndTheEffect()
+    {
+        _tool.Copy("subtitles/pictures/pgs-sd.sup");
+        ToolRun run = _tool.Run("subs", "burn", "a.avi", "pgs-sd.sup", "-o", "out.mkv", "--codec", "ffv1", "--forced-only", "--picture-fit", "squeeze");
+        Assert.True(run.Code == ExitCodes.Success, run.Error);
+
+        File.WriteAllText(_tool.PathOf("burn.json"), """{"track":[{"clip":{"open":"a.avi"}}],"effects":[{"name":"subtitles pgs-sd.sup --picture-fit keep --forced-only"}]}""");
+        ToolRun edit = _tool.Run("edit", "burn.json", "--codec", "raw", "-o", "edit.mkv");
+        Assert.True(edit.Code == ExitCodes.Success, edit.Error);
+
+        ToolRun bad = _tool.Run("subs", "burn", "a.avi", "pgs-sd.sup", "-o", "bad.mkv", "--picture-fit", "stretch");
+        Assert.Equal(ExitCodes.Usage, bad.Code);
+        Assert.Contains("inside, keep or squeeze", bad.Error, StringComparison.Ordinal);
+
+        ToolRun text = _tool.Run("subs", "burn", "a.avi", "subs.srt", "-o", "bad.mkv", "--forced-only");
+        Assert.Equal(ExitCodes.Usage, text.Code);
+        Assert.Contains("text", text.Error, StringComparison.Ordinal);
+
+        ToolRun track = _tool.Run("subs", "burn", "a.avi", "pgs-sd.sup", "-o", "bad.mkv", "--subtitle-track", "1");
+        Assert.Equal(ExitCodes.Usage, track.Code);
+    }
+
+    [Fact]
     public void ForceStyleReadsAssFields()
     {
         Func<SubtitleStyle, SubtitleStyle> force = ForceStyle.Parse("fontname=Noto Sans, FontSize=30,PrimaryColour=&H800000FF,Bold=-1,Alignment=8,MarginV=40,Top.Italic=1");

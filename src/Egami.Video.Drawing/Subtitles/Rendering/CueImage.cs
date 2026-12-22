@@ -39,6 +39,9 @@ internal sealed class CueImage
     /// <summary>One past the last visible pixel of each row.</summary>
     public int[] RowEnd { get; }
 
+    /// <summary>Returns the same picture at another place.</summary>
+    public CueImage MovedTo(int x, int y) => x == X && y == Y ? this : new CueImage(x, y, Width, Height, Pixels, RowStart, RowEnd);
+
     /// <summary>Keeps the visible part of a drawn raster placed at (x, y), or returns <see langword="null"/> when nothing shows.</summary>
     public static CueImage? From(Raster<Rgba8> raster, int x, int y)
     {

@@ -9,12 +9,18 @@ using Egami.Video.Editing;
 namespace Egami.Video.Subtitles.Rendering;
 
 /// <summary>
-/// Draws the cues of a <see cref="SubtitleDocument"/> into video frames, as FFmpeg's <c>subtitles</c> filter does: into a
+/// Draws the cues of a <see cref="SubtitleDocument"/> or of <see cref="PictureSubtitles"/> into video frames, as FFmpeg's
+/// <c>subtitles</c> and <c>overlay</c> filters do: into a
 /// <see cref="YuvVideoFrame"/>'s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with
 /// Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept
 /// while it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.
 /// </summary>
 /// <remarks>
+/// <para>
+/// Picture subtitles (Blu-ray and DVD) are drawn from their own pixels: each is decoded when it first shows, scaled when the
+/// video is not the size of the disc's frame (<see cref="SubtitleRenderOptions.PictureFit"/> says where it goes) and kept
+/// while it stays on screen. The font and style options do not apply to them.
+/// </para>
 /// <para>
 /// The renderer draws ASS and SSA styles (font, size, bold, italic, underline, strikeout, colors with alpha, outline and shadow,
 /// the opaque box of <c>BorderStyle</c> 3, <c>ScaleX</c>, <c>ScaleY</c>, spacing, the nine alignments and the margins),
@@ -69,6 +75,23 @@ public sealed class SubtitleRenderer : IDisposable
     private long _frame;
     private int _width, _height;
     private bool _disposed;
+    private readonly PictureTrack? _pictures;
+
+    /// <summary>Creates a renderer for picture subtitles.</summary>
+    /// <param name="pictures">The subtitles, from a Blu-ray or DVD track or file.</param>
+    /// <param name="options">Which of them to draw and where, or <see langword="null"/> for the defaults.</param>
+    /// <param name="context">Where warnings go, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="pictures"/> is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../../tests/Egami.DocSamples/SubtitleBurnIn.cs" region="burnin-pictures"/>
+    /// </example>
+    public SubtitleRenderer(PictureSubtitles pictures, SubtitleRenderOptions? options = null, MediaContext? context = null)
+        : this(new SubtitleDocument(), options, context)
+    {
+        ArgumentNullException.ThrowIfNull(pictures);
+        Pictures = pictures;
+        _pictures = new PictureTrack(pictures, Options, _context);
+    }
 
     /// <summary>Creates a renderer for a document's cues.</summary>
     /// <param name="document">The subtitles, read from SRT, WebVTT, ASS or SSA.</param>
@@ -155,24 +178,30 @@ public sealed class SubtitleRenderer : IDisposable
         }
     }
 
-    /// <summary>Gets the document the cues come from.</summary>
+    /// <summary>Gets the document the cues come from; an empty one for picture subtitles.</summary>
     public SubtitleDocument Document { get; }
+
+    /// <summary>Gets the picture subtitles the renderer draws, or <see langword="null"/> when it draws text.</summary>
+    public PictureSubtitles? Pictures { get; }
 
     /// <summary>Gets the options the renderer was made with.</summary>
     public SubtitleRenderOptions Options { get; }
 
     /// <summary>
-    /// Creates a renderer for a text subtitle track of a media file, with the fonts the file has attached, as FFmpeg's
-    /// <c>subtitles=file:si=track</c> does.
+    /// Creates a renderer for a subtitle track of a media file: a text track, with the fonts the file has attached, as
+    /// FFmpeg's <c>subtitles=file:si=track</c> does, or a picture track (<see cref="PictureSubtitles.IsPictureCodec"/>).
     /// </summary>
-    /// <param name="path">The file: Matroska, WebM, MP4 or another container with text subtitle tracks.</param>
+    /// <param name="path">The file: Matroska, WebM, MP4 or another container with subtitle tracks.</param>
     /// <param name="track">Which of the file's subtitle tracks, from 0, in container order.</param>
     /// <param name="options">Where fonts come from and how styles change, or <see langword="null"/> for the defaults.</param>
     /// <param name="context">The context to read with and where warnings go, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
-    /// <returns>The renderer. Its <see cref="Document"/> holds the track's cues, with the attached fonts in its attachments.</returns>
+    /// <returns>
+    /// The renderer. For a text track its <see cref="Document"/> holds the cues, with the attached fonts in its attachments;
+    /// for a picture track, <see cref="Pictures"/> holds the subtitles.
+    /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The file has no subtitle track <paramref name="track"/>.</exception>
-    /// <exception cref="NotSupportedException">The track holds picture subtitles, not text.</exception>
+    /// <exception cref="NotSupportedException">The track holds subtitles Egami.Video does not read, such as DVB's.</exception>
     /// <exception cref="UnsupportedFormatException">No registered container matches the file.</exception>
     /// <exception cref="CorruptDataException">The file's headers break the format's rules.</exception>
     /// <example>
@@ -197,6 +226,11 @@ public sealed class SubtitleRenderer : IDisposable
         if (chosen is null)
         {
             throw new ArgumentOutOfRangeException(nameof(track), track, $"The file has {count} subtitle track{(count == 1 ? "" : "s")}.");
+        }
+
+        if (PictureSubtitles.IsPictureCodec(chosen.CodecId))
+        {
+            return new SubtitleRenderer(PictureSubtitles.ReadTrack(demuxer, chosen, context), options, context);
         }
 
         SubtitleDocument document = SubtitleDocument.ReadTrack(demuxer, chosen, null, context);
@@ -224,13 +258,24 @@ public sealed class SubtitleRenderer : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         YuvRaster raster = frame.Raster;
         long time = Nanoseconds(frame.Timestamp);
+        if (_pictures is not null)
+        {
+            CueImage[] images = _pictures.Select(time, raster.Width, raster.Height, _context.Egami);
+            for (int i = 0; i < images.Length; i++)
+            {
+                images[i].BlendInto(raster, KeyOf(frame));
+            }
+
+            return;
+        }
+
         if (!Select(time))
         {
             return;
         }
 
         Prepare(raster.Width, raster.Height, _context.Egami, time);
-        var key = new YuvFormatKey(raster.Color.Matrix, raster.Color.Range, raster.BitDepth, raster.ChromaFormat, Transfer(frame.Color), frame.Color?.Primaries == 9);
+        YuvFormatKey key = KeyOf(frame);
         if (_script.Colors is (YuvMatrix matrix, YuvRange range) && key.Transfer == HdrTransfer.Sdr && !key.Bt2020Primaries
             && key.Matrix is YuvMatrix.Bt601 or YuvMatrix.Bt709)
         {
@@ -257,6 +302,16 @@ public sealed class SubtitleRenderer : IDisposable
         ArgumentNullException.ThrowIfNull(raster);
         ObjectDisposedException.ThrowIf(_disposed, this);
         long at = Nanoseconds(time);
+        if (_pictures is not null)
+        {
+            foreach (CueImage image in _pictures.Select(at, raster.Width, raster.Height, raster.Context))
+            {
+                image.BlendInto(raster);
+            }
+
+            return;
+        }
+
         if (!Select(at))
         {
             return;
@@ -280,6 +335,7 @@ public sealed class SubtitleRenderer : IDisposable
     public void Dispose()
     {
         _disposed = true;
+        _pictures?.Release();
         foreach (CueEntry entry in _entries)
         {
             entry.Release();
@@ -287,6 +343,12 @@ public sealed class SubtitleRenderer : IDisposable
 
         _active.Clear();
         _previous.Clear();
+    }
+
+    private static YuvFormatKey KeyOf(YuvVideoFrame frame)
+    {
+        YuvRaster raster = frame.Raster;
+        return new YuvFormatKey(raster.Color.Matrix, raster.Color.Range, raster.BitDepth, raster.ChromaFormat, Transfer(frame.Color), frame.Color?.Primaries == 9);
     }
 
     /// <summary>Finds the cues showing at a time, drops the drawings of those that went, and orders them by layer.</summary>
@@ -675,7 +737,7 @@ public sealed class SubtitleRenderer : IDisposable
     /// A time in nanoseconds, held within about 73 years either way so that times far outside any video (a damaged file's)
     /// neither overflow nor make the differences between them overflow.
     /// </summary>
-    private static long Nanoseconds(MediaTime time)
+    internal static long Nanoseconds(MediaTime time)
     {
         const long Limit = 1L << 61;
         long ticks;

@@ -48,4 +48,16 @@ public sealed record SubtitleRenderOptions
     /// proportions they had at this size, as FFmpeg's <c>original_size</c> does; without it they are never stretched.
     /// </summary>
     public Size? AuthoredSize { get; init; }
+
+    /// <summary>
+    /// Gets whether only the subtitles a disc shows even when subtitles are off are drawn, such as those that translate a
+    /// sign. Only picture subtitles carry that mark; text subtitles are drawn whatever this says.
+    /// </summary>
+    public bool ForcedOnly { get; init; }
+
+    /// <summary>
+    /// Gets where picture subtitles go on a video that is not the size of the disc's frame, as after cropping or resizing.
+    /// Defaults to <see cref="PictureFit.Inside"/>. Text subtitles are laid out for the video's size and do not use it.
+    /// </summary>
+    public PictureFit PictureFit { get; init; }
 }

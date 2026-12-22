@@ -225,6 +225,23 @@ public class SubtitleBurnInSamples
     }
 
     [Fact]
+    public void Pictures()
+    {
+        using SampleFiles files = new();
+
+        #region burnin-pictures
+        // Blu-ray and DVD subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
+        // Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
+        PictureSubtitles pictures = PictureSubtitles.Load("movie.idx");
+        using SubtitleRenderer renderer = new(pictures, new SubtitleRenderOptions { PictureFit = PictureFit.Inside });
+        using Raster<Rgba8> still = Raster.Create(720, 300, new Rgba8(0, 0, 0, 255));
+        renderer.Draw(still, pictures.Cues[0].Start);
+        #endregion
+
+        Assert.Contains(Enumerable.Range(0, still.Height), y => still.Row(y).ToArray().Any(p => p.R > 200));
+    }
+
+    [Fact]
     public void Placement()
     {
         string fonts = Fonts;

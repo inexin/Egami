@@ -1,7 +1,8 @@
 # Burning in subtitles
 
 Egami.Video.Drawing draws subtitles into video frames: the cues of a `SubtitleDocument` (SRT, WebVTT, ASS or SSA, see
-[Subtitles](subtitles.md)) become pixels of the picture, as FFmpeg's `subtitles` filter burns them in. It is fully managed:
+[Subtitles](subtitles.md)) become pixels of the picture, as FFmpeg's `subtitles` filter burns them in, and so do
+[Blu-ray and DVD picture subtitles](#picture-subtitles). It is fully managed:
 the text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) and drawn with
 Egami.Drawing. The package ships with Egami.Video, at its version; `egami-video subs burn` does the same from a shell.
 
@@ -99,6 +100,34 @@ with them:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-track)]
 
+## Picture subtitles
+
+Blu-ray (PGS) and DVD (VobSub) subtitles are pictures, read by Egami.Video's `PictureSubtitles` (see
+[Subtitles](subtitles.md#picture-subtitles)). `SubtitleRenderer` takes them in place of a document, and
+`FromTrack` takes a picture track, so `SubtitleBurnIn`, `AsEffect` and `subs burn` work with them unchanged. A picture is
+decoded when it first shows, blended in the frame's own matrix, range and bit depth (HDR white at 203 cd/m²) and kept while
+it stays on screen. The font and style options do not apply.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-pictures)]
+
+The disc placed each subtitle on its own frame (`PictureSubtitles.Canvas`). A video of another size, cropped or resized
+since, gets that frame scaled to the video's width and centred, and `PictureFit` says what happens to a subtitle that then
+falls outside:
+
+| `PictureFit` | `--picture-fit` | What it does |
+|---|---|---|
+| `Inside` (default) | `inside` | Moves it back into the video |
+| `Keep` | `keep` | Leaves it where the disc put it; what falls outside is cut off |
+| `Squeeze` | `squeeze` | Scales the disc's frame to the video's height too: letters change shape, nothing falls outside |
+
+`ForcedOnly` (`--forced-only`) draws only what the disc shows even when subtitles are off, such as translations of signs.
+
+```sh
+egami-video subs burn film.mkv film.sup burned.mkv
+egami-video subs burn film.mkv -o burned.mkv --subtitle-track 2 --forced-only
+egami-video subs burn cropped.mkv movie.idx burned.mkv --picture-fit keep
+```
+
 ## Frames
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-frames)]
@@ -138,6 +167,8 @@ In an edit file, the effect `subtitles film.srt` draws them over the edit; it ta
 | `force_style='FontSize=24'` | `ForceStyle = s => s with { FontSize = 24 }` | `--force-style FontSize=24` |
 | `original_size=1280x720` | `AuthoredSize = new Size(1280, 720)` | `--original-size 1280x720` |
 | `charenc=windows-1250` | `SubtitleReaderOptions.Encoding` | `--encoding windows-1250` |
+| `-filter_complex "[0:v][0:s]overlay"` | `SubtitleRenderer.FromTrack("in.mkv")` | `subs burn in.mkv -o out.mkv` |
+| `-forced_subs_only 1` | `ForcedOnly = true` | `--forced-only` |
 | `-vf scale=1280:-2,subtitles=…` | `VideoEdit` with `EditEffect.Of(renderer.AsEffect())` | an edit with the `subtitles` effect |
 
 `alpha=1` (drawing into a picture with transparency) is not taken: video frames carry no alpha. libass's `shaping=simple` and

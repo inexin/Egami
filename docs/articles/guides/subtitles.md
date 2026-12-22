@@ -136,6 +136,8 @@ preferences and are not applied. Damaged subtitles are reported through `MediaCo
 
 [!code-csharp[](../../../tests/Egami.DocSamples/PictureSubtitles.cs#picture-subtitles-track)]
 
+To draw them onto video, see [Burning in subtitles](subtitle-burn-in.md#picture-subtitles).
+
 ## Encodings and diagnostics
 
 Files are read by their byte order mark (UTF-8, UTF-16 little or big-endian), then as UTF-8 when the bytes are valid UTF-8,
