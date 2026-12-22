@@ -34,4 +34,9 @@
     <Compile Include="..\Shared\Tracing\*.cs" Link="Shared\Tracing\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- Frame planning and drawing shared with the other animated vector formats. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\Animation\*.cs" Link="Shared\Animation\%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

@@ -1,0 +1,547 @@
+using System.Numerics;
+
+using Egami.Drawing;
+using Egami.Pixels;
+
+namespace Egami.VectorFormats.Lottie;
+
+/// <summary>Draws one frame of a document onto a canvas. One is made for each frame, so frames can draw at once.</summary>
+internal sealed class Renderer(Document document)
+{
+    /// <summary>How many points of outlines, layers and parents one frame may work through.</summary>
+    private const long MaxWork = 50_000_000;
+
+    private static readonly LayerOptions IntersectLayer = new() { BlendMode = Operations.BlendMode.DestinationIn };
+    private static readonly SolidPaint White = new(new RgbaF32(1, 1, 1, 1));
+
+    private long _work;
+
+    public void Draw(Canvas canvas, double frame) => DrawComposition(canvas, document.Root, frame);
+
+    private void Count(long work)
+    {
+        if ((_work += work) > MaxWork)
+        {
+            throw new LimitExceededException("MaxDrawingWork", MaxWork, _work);
+        }
+    }
+
+    private static bool InTime(Layer layer, double frame) => frame >= layer.InPoint && frame < layer.OutPoint;
+
+    // The first layer of the list is on top, so they are drawn from the last.
+    private void DrawComposition(Canvas canvas, Composition composition, double frame)
+    {
+        for (int i = composition.Layers.Length - 1; i >= 0; i--)
+        {
+            Layer layer = composition.Layers[i];
+            Count(1);
+            if (!layer.Hidden && !layer.IsMatteSource && InTime(layer, frame))
+            {
+                DrawLayer(canvas, layer, frame);
+            }
+        }
+    }
+
+    private void DrawLayer(Canvas canvas, Layer layer, double frame)
+    {
+        Count(1);
+        float opacity = layer.Transform.OpacityAt(frame);
+        if (opacity <= 0 || layer.Kind is LayerKind.Null or LayerKind.Other)
+        {
+            return;
+        }
+
+        if (layer.Matte is not Layer source)
+        {
+            DrawContent(canvas, layer, frame, opacity);
+            return;
+        }
+
+        SoftMaskKind kind = layer.MatteMode is MatteMode.Alpha or MatteMode.InvertedAlpha ? SoftMaskKind.Alpha : SoftMaskKind.Luminosity;
+        Func<float, float>? transfer = layer.MatteMode is MatteMode.InvertedAlpha or MatteMode.InvertedLuma ? static v => 1 - v : null;
+        SoftMask mask = new(
+            to =>
+            {
+                // A hidden layer still shapes a matte.
+                if (InTime(source, frame))
+                {
+                    DrawLayer(to, source, frame);
+                }
+            },
+            kind,
+            transfer: transfer);
+        int count = canvas.SaveLayer(new LayerOptions { Mask = mask });
+        DrawContent(canvas, layer, frame, opacity);
+        canvas.RestoreToCount(count);
+    }
+
+    private Matrix3x2 World(Layer layer, double frame)
+    {
+        Matrix3x2 matrix = layer.Transform.MatrixAt(frame, layer.AutoOrient);
+        for (Layer? parent = layer.Parent; parent is not null; parent = parent.Parent)
+        {
+            Count(1);
+            matrix *= parent.Transform.MatrixAt(frame, parent.AutoOrient);
+        }
+
+        return matrix;
+    }
+
+    private static bool IsFinite(Matrix3x2 m)
+        => float.IsFinite(m.M11) && float.IsFinite(m.M12) && float.IsFinite(m.M21) && float.IsFinite(m.M22) && float.IsFinite(m.M31) && float.IsFinite(m.M32);
+
+    private void DrawContent(Canvas canvas, Layer layer, double frame, float opacity)
+    {
+        Matrix3x2 world = World(layer, frame);
+        if (!IsFinite(world))
+        {
+            return;
+        }
+
+        int count = canvas.Save();
+        canvas.Concat(world);
+        bool direct = layer.Kind is LayerKind.Solid or LayerKind.Image;
+        if (opacity < 1 && !direct)
+        {
+            canvas.SaveLayer(opacity);
+        }
+
+        ApplyMasks(canvas, layer, frame);
+        switch (layer.Kind)
+        {
+            case LayerKind.Solid:
+                canvas.FillRect(new RectF(0, 0, layer.Width, layer.Height), new SolidPaint(layer.Color with { A = opacity }));
+                break;
+            case LayerKind.Image when layer.Image is Raster<Rgba8> image && layer.Width > 0 && layer.Height > 0:
+                {
+                    // The picture covers its box, as far over the edges as its proportions ask.
+                    float scale = MathF.Max(layer.Width / image.Width, layer.Height / image.Height);
+                    float w = image.Width * scale, h = image.Height * scale;
+
+                    // A picture of its box's size needs no clip, which would thin its edges a second time where it is turned.
+                    if (w > layer.Width + 0.01f || h > layer.Height + 0.01f)
+                    {
+                        canvas.ClipRect(new RectF(0, 0, layer.Width, layer.Height));
+                    }
+
+                    canvas.DrawImage(image, new RectF((layer.Width - w) / 2, (layer.Height - h) / 2, w, h), paint: opacity < 1 ? White with { Opacity = opacity } : null);
+                    break;
+                }
+
+            case LayerKind.Precomposition when layer.Content is Composition content:
+                {
+                    double inner = layer.TimeRemap is Animatable remap
+                        ? remap.Scalar(frame) * (double)document.FrameRate
+                        : (frame - layer.StartTime) / layer.Stretch;
+                    canvas.ClipRect(new RectF(0, 0, layer.Width, layer.Height));
+                    DrawComposition(canvas, content, inner);
+                    break;
+                }
+
+            case LayerKind.Shape:
+                DrawGroup(canvas, layer.Shapes, frame, null);
+                break;
+        }
+
+        canvas.RestoreToCount(count);
+    }
+
+    private void ApplyMasks(Canvas canvas, Layer layer, double frame)
+    {
+        if (layer.Masks.Length == 0)
+        {
+            return;
+        }
+
+        // Masks at full opacity with no add after the first are clips; others need the coverage drawn out.
+        bool clips = true;
+        for (int i = 0; i < layer.Masks.Length; i++)
+        {
+            clips &= layer.Masks[i].Opacity.Scalar(frame, 100) >= 100 && (i == 0 || layer.Masks[i].Mode != MaskMode.Add);
+        }
+
+        if (clips)
+        {
+            foreach (Mask mask in layer.Masks)
+            {
+                bool outside = (mask.Mode == MaskMode.Subtract) != mask.Inverted;
+                canvas.ClipPath(MaskPath(mask, frame), outside ? ClipOp.Difference : ClipOp.Intersect);
+            }
+
+            return;
+        }
+
+        canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(to => DrawMasks(to, layer.Masks, frame), SoftMaskKind.Alpha) });
+    }
+
+    private Path MaskPath(Mask mask, double frame)
+    {
+        BezierShape shape = mask.Path.Evaluate(frame);
+        Count(shape.Vertices.Length);
+        PathBuilder builder = new();
+
+        // A mask is an area: its outline closes whether the file says so or not.
+        Contour.From(shape with { Closed = true })?.AddTo(builder);
+        return builder.ToPath();
+    }
+
+    private void DrawMasks(Canvas canvas, Mask[] masks, double frame)
+    {
+        // Masks start from nothing when the first adds, else from everything.
+        if (masks[0].Mode != MaskMode.Add)
+        {
+            canvas.DrawPaint(White);
+        }
+
+        foreach (Mask mask in masks)
+        {
+            float opacity = Math.Clamp(mask.Opacity.Scalar(frame, 100) / 100, 0, 1);
+            Path path = MaskPath(mask, frame);
+            if (mask.Inverted)
+            {
+                // The outline as a hole in everything the canvas shows.
+                RectF all = canvas.LocalClipBounds.Inflate(2, 2);
+                path = new PathBuilder().AddRect(all.Union(path.Bounds)).AddPath(path).ToPath(FillRule.EvenOdd);
+            }
+
+            SolidPaint paint = new(new RgbaF32(1, 1, 1, opacity));
+            if (mask.Mode == MaskMode.Add)
+            {
+                canvas.FillPath(path, paint);
+            }
+            else if (mask.Mode == MaskMode.Subtract)
+            {
+                canvas.FillPath(path, paint with { BlendMode = Operations.BlendMode.DestinationOut });
+            }
+            else
+            {
+                int count = canvas.SaveLayer(IntersectLayer);
+                canvas.FillPath(path, paint);
+                canvas.RestoreToCount(count);
+            }
+        }
+    }
+
+    // A style paints the shapes before it in its group, those of groups among them included; what stands first is on top.
+    private void DrawGroup(Canvas canvas, ShapeItem[] items, double frame, List<ShapeItem>? trims)
+    {
+        for (int i = items.Length - 1; i >= 0; i--)
+        {
+            ShapeItem item = items[i];
+            Count(1);
+            switch (item.Kind)
+            {
+                case ShapeKind.Group:
+                    {
+                        float opacity = item.Transform.OpacityAt(frame);
+                        Matrix3x2 matrix = item.Transform.MatrixAt(frame);
+                        if (opacity <= 0 || !IsFinite(matrix))
+                        {
+                            continue;
+                        }
+
+                        // The group's own trims come first, then those of the groups around it.
+                        List<ShapeItem>? inherited = trims;
+                        if (items.AsSpan(i + 1).ToArray().Where(x => x.Kind == ShapeKind.Trim).ToList() is { Count: > 0 } own)
+                        {
+                            if (trims is not null)
+                            {
+                                own.AddRange(trims);
+                            }
+
+                            inherited = own;
+                        }
+
+                        int count = canvas.Save();
+                        canvas.Concat(matrix);
+                        if (opacity < 1)
+                        {
+                            canvas.SaveLayer(opacity);
+                        }
+
+                        DrawGroup(canvas, item.Items, frame, inherited);
+                        canvas.RestoreToCount(count);
+                        break;
+                    }
+
+                case ShapeKind.Fill or ShapeKind.Stroke or ShapeKind.GradientFill or ShapeKind.GradientStroke:
+                    {
+                        float opacity = Math.Clamp(item.Opacity.Scalar(frame, 100) / 100, 0, 1);
+                        if (opacity <= 0)
+                        {
+                            continue;
+                        }
+
+                        List<Contour> contours = Collect(items, i, frame);
+                        if (trims is not null)
+                        {
+                            foreach (ShapeItem trim in trims)
+                            {
+                                contours = Trim(contours, trim, frame);
+                            }
+                        }
+
+                        if (contours.Count > 0)
+                        {
+                            Paint(canvas, item, contours, opacity, frame);
+                        }
+
+                        break;
+                    }
+            }
+        }
+    }
+
+    // The outlines of the shapes before position limit, trimmed by the trims that follow each.
+    private List<Contour> Collect(ShapeItem[] items, int limit, double frame)
+    {
+        List<Contour> result = [];
+        for (int i = 0; i < items.Length; i++)
+        {
+            ShapeItem item = items[i];
+            Count(1);
+            if (item.Kind == ShapeKind.Trim)
+            {
+                result = Trim(result, item, frame);
+                continue;
+            }
+
+            if (i >= limit)
+            {
+                continue;
+            }
+
+            if (item.Kind == ShapeKind.Group)
+            {
+                Matrix3x2 matrix = item.Transform.MatrixAt(frame);
+                if (!IsFinite(matrix))
+                {
+                    continue;
+                }
+
+                foreach (Contour contour in Collect(item.Items, item.Items.Length, frame))
+                {
+                    Count(contour.Points.Count);
+                    result.Add(contour.Transform(matrix));
+                }
+
+                continue;
+            }
+
+            BezierShape? shape = item.Kind switch
+            {
+                ShapeKind.Ellipse => ShapeGeometry.Ellipse(item.Position.Vector(frame), item.Size.Vector(frame)),
+                ShapeKind.Rectangle => ShapeGeometry.Rectangle(item.Position.Vector(frame), item.Size.Vector(frame), item.Roundness.Scalar(frame)),
+                ShapeKind.Path => item.Path!.Evaluate(frame),
+                ShapeKind.PolyStar => ShapeGeometry.PolyStar(
+                    item.Position.Vector(frame),
+                    (int)Math.Clamp(MathF.Round(item.Points.Scalar(frame)), 0, ShapeGeometry.MaxPoints),
+                    item.Rotation.Scalar(frame),
+                    item.OuterRadius.Scalar(frame),
+                    item.OuterRoundness.Scalar(frame),
+                    item.InnerRadius.Scalar(frame),
+                    item.InnerRoundness.Scalar(frame),
+                    item.Star),
+                _ => null,
+            };
+            if (shape is not null && Contour.From(shape) is Contour made)
+            {
+                Count(made.Points.Count);
+                result.Add(item.Reversed ? made.Reverse() : made);
+            }
+        }
+
+        return result;
+    }
+
+    private List<Contour> Trim(List<Contour> contours, ShapeItem trim, double frame)
+    {
+        foreach (Contour contour in contours)
+        {
+            // Measuring samples each segment many times.
+            Count(contour.Segments * 32L);
+        }
+
+        return Trimmer.Trim(contours, trim.TrimStart.Scalar(frame), trim.TrimEnd.Scalar(frame, 100), trim.TrimOffset.Scalar(frame), trim.Sequential);
+    }
+
+    private static void Paint(Canvas canvas, ShapeItem style, List<Contour> contours, float opacity, double frame)
+    {
+        PathBuilder builder = new();
+        foreach (Contour contour in contours)
+        {
+            contour.AddTo(builder);
+        }
+
+        bool stroke = style.Kind is ShapeKind.Stroke or ShapeKind.GradientStroke;
+        Path path = builder.ToPath(stroke ? FillRule.NonZero : style.FillRule);
+        if (!path.Bounds.IsFinite)
+        {
+            return;
+        }
+
+        Paint? paint;
+        if (style.Kind is ShapeKind.Fill or ShapeKind.Stroke)
+        {
+            Span<float> color = [0, 0, 0];
+            style.Color.Evaluate(frame, color);
+            paint = new SolidPaint(new RgbaF32(Unit(color[0]), Unit(color[1]), Unit(color[2]), opacity));
+        }
+        else
+        {
+            paint = Gradient(style, frame) is Gradient gradient ? gradient with { Opacity = opacity } : null;
+        }
+
+        if (paint is null)
+        {
+            return;
+        }
+
+        if (!stroke)
+        {
+            canvas.FillPath(path, paint);
+            return;
+        }
+
+        float width = style.Width.Scalar(frame);
+        if (!(width > 0))
+        {
+            return;
+        }
+
+        canvas.StrokePath(
+            path,
+            new Stroke(width)
+            {
+                Cap = style.Cap,
+                Join = style.Join,
+                MiterLimit = Math.Max(1, style.MiterLimit.Scalar(frame, 4)),
+                Dash = Dashes(style, frame),
+            },
+            paint);
+    }
+
+    private static DashPattern? Dashes(ShapeItem style, double frame)
+    {
+        int n = style.Dashes.Length;
+        if (n == 0)
+        {
+            return null;
+        }
+
+        // An odd count repeats with dashes and gaps changed about.
+        float[] intervals = new float[n % 2 == 0 ? n : n * 2];
+        float total = 0;
+        for (int i = 0; i < intervals.Length; i++)
+        {
+            intervals[i] = Math.Max(0, style.Dashes[i % n].Scalar(frame));
+            total += intervals[i];
+        }
+
+        return total > 0 ? new DashPattern(intervals, style.DashOffset?.Scalar(frame) ?? 0) : null;
+    }
+
+    private static float Unit(float value) => Math.Clamp(value, 0, 1);
+
+    private static Gradient? Gradient(ShapeItem style, double frame)
+    {
+        float[] values = new float[style.Gradient.Size];
+        style.Gradient.Evaluate(frame, values);
+        GradientStop[] stops = Stops(values, style.ColorStops);
+        if (stops.Length == 0)
+        {
+            return null;
+        }
+
+        Vector2 start = style.Start.Vector(frame), end = style.End.Vector(frame);
+        if (!style.Radial)
+        {
+            return new LinearGradient(start, end, stops) { Premultiplied = false };
+        }
+
+        float radius = Vector2.Distance(start, end);
+        float length = Math.Clamp(style.HighlightLength.Scalar(frame) / 100, -0.99f, 0.99f);
+        if (length == 0 || radius == 0)
+        {
+            return new RadialGradient(start, radius, stops) { Premultiplied = false };
+        }
+
+        // The highlight lies from the center toward the end point, turned by its angle.
+        (float sin, float cos) = MathF.SinCos(MathF.Atan2(end.Y - start.Y, end.X - start.X) + (style.HighlightAngle.Scalar(frame) * (MathF.PI / 180)));
+        return new ConicalGradient(start + (new Vector2(cos, sin) * (radius * length)), 0, start, radius, stops) { Premultiplied = false };
+    }
+
+    // The colour stops (offset, red, green, blue), then the opacity stops (offset, alpha); each set is read at the other's offsets.
+    private static GradientStop[] Stops(float[] values, int count)
+    {
+        int colors = Math.Min(count <= 0 ? values.Length / 4 : count, values.Length / 4);
+        if (colors == 0)
+        {
+            return [];
+        }
+
+        int alphas = (values.Length - (colors * 4)) / 2;
+        SortedSet<float> offsets = [];
+        float last = 0;
+        float[] colorAt = new float[colors];
+        for (int i = 0; i < colors; i++)
+        {
+            colorAt[i] = last = Math.Clamp(values[i * 4], last, 1);
+            offsets.Add(last);
+        }
+
+        float[] alphaAt = new float[alphas];
+        last = 0;
+        for (int i = 0; i < alphas; i++)
+        {
+            alphaAt[i] = last = Math.Clamp(values[(colors * 4) + (i * 2)], last, 1);
+            offsets.Add(last);
+        }
+
+        if (alphas == 0)
+        {
+            // Without opacity stops the colour stops stand as they are, two at one offset included.
+            GradientStop[] plain = new GradientStop[colors];
+            for (int i = 0; i < colors; i++)
+            {
+                plain[i] = new GradientStop(colorAt[i], new RgbaF32(Unit(values[(i * 4) + 1]), Unit(values[(i * 4) + 2]), Unit(values[(i * 4) + 3]), 1));
+            }
+
+            return plain;
+        }
+
+        List<GradientStop> stops = [];
+        foreach (float offset in offsets)
+        {
+            (int a, int b, float f) = Between(colorAt, offset);
+            float Channel(int c) => Unit(float.Lerp(values[(a * 4) + c], values[(b * 4) + c], f));
+            (int x, int y, float g) = Between(alphaAt, offset);
+            float alpha = Unit(float.Lerp(values[(colors * 4) + (x * 2) + 1], values[(colors * 4) + (y * 2) + 1], g));
+            stops.Add(new GradientStop(offset, new RgbaF32(Channel(1), Channel(2), Channel(3), alpha)));
+        }
+
+        return [.. stops];
+    }
+
+    private static (int Before, int After, float Factor) Between(float[] offsets, float at)
+    {
+        int after = 0;
+        while (after < offsets.Length && offsets[after] < at)
+        {
+            after++;
+        }
+
+        if (after == 0)
+        {
+            return (0, 0, 0);
+        }
+
+        if (after == offsets.Length)
+        {
+            return (after - 1, after - 1, 0);
+        }
+
+        float span = offsets[after] - offsets[after - 1];
+        return (after - 1, after, span > 0 ? (at - offsets[after - 1]) / span : 1);
+    }
+}

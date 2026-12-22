@@ -108,6 +108,7 @@ Operations that run on a raster through `Apply` and `Derive`.
 
 - [CSS](css.md): parse style sheets, match selectors and run the cascade.
 - [SVG](svg.md): read, edit, save and draw SVG.
+- [Lottie animations](lottie.md): load, draw and convert Lottie animations.
 
 ## Egami.Metafiles
 

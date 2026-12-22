@@ -1,0 +1,263 @@
+using System.Numerics;
+
+using Egami.Drawing;
+using Egami.Pixels;
+
+namespace Egami.VectorFormats.Lottie;
+
+/// <summary>A layer's or a group's transform.</summary>
+internal sealed class Transform
+{
+    public static Transform Identity { get; } = new();
+
+    public Animatable Anchor { get; init; } = new(0, 0);
+
+    /// <summary>Gets the position, or <see langword="null"/> when it is split into <see cref="PositionX"/> and <see cref="PositionY"/>.</summary>
+    public Animatable? Position { get; init; } = new(0, 0);
+
+    public Animatable? PositionX { get; init; }
+
+    public Animatable? PositionY { get; init; }
+
+    public Animatable Scale { get; init; } = new(100, 100);
+
+    public Animatable Rotation { get; init; } = new(0f);
+
+    public Animatable Opacity { get; init; } = new(100f);
+
+    public Animatable Skew { get; init; } = new(0f);
+
+    public Animatable SkewAxis { get; init; } = new(0f);
+
+    public Vector2 PositionAt(double frame)
+        => Position is not null ? Position.Vector(frame) : new Vector2(PositionX?.Scalar(frame) ?? 0, PositionY?.Scalar(frame) ?? 0);
+
+    public float OpacityAt(double frame) => Math.Clamp(Opacity.Scalar(frame, 100) / 100, 0, 1);
+
+    /// <summary>
+    /// The matrix at <paramref name="frame"/>: the anchor taken away, then scale, skew along its axis, rotation and position.
+    /// With <paramref name="autoOrient"/> the rotation also turns to where the position is heading.
+    /// </summary>
+    public Matrix3x2 MatrixAt(double frame, bool autoOrient = false)
+    {
+        Vector2 anchor = Anchor.Vector(frame);
+        Vector2 scale = Scale.Vector(frame, new Vector2(100, 100)) / 100;
+        float rotation = Rotation.Scalar(frame) * (MathF.PI / 180);
+        float skew = Skew.Scalar(frame) * (MathF.PI / 180);
+        if (autoOrient)
+        {
+            rotation += Heading(frame);
+        }
+
+        Matrix3x2 m = Matrix3x2.CreateTranslation(-anchor) * Matrix3x2.CreateScale(scale);
+        if (skew != 0)
+        {
+            float axis = SkewAxis.Scalar(frame) * (MathF.PI / 180);
+
+            // Within a degree of a right angle the tangent runs off to infinity.
+            float slant = MathF.Tan(-Math.Clamp(skew, -1.5533f, 1.5533f));
+            m *= Matrix3x2.CreateRotation(axis) * new Matrix3x2(1, 0, slant, 1, 0, 0) * Matrix3x2.CreateRotation(-axis);
+        }
+
+        return m * Matrix3x2.CreateRotation(rotation) * Matrix3x2.CreateTranslation(PositionAt(frame));
+    }
+
+    // The direction of travel, taken over a hundredth of a frame inside the keyframes' range.
+    private float Heading(double frame)
+    {
+        IReadOnlyList<Keyframe> x = (Position ?? PositionX)?.Keys ?? [];
+        IReadOnlyList<Keyframe> y = (Position ?? PositionY)?.Keys ?? [];
+        if (x.Count < 2 && y.Count < 2)
+        {
+            return 0;
+        }
+
+        double first = Math.Min(x.Count > 0 ? x[0].Time : float.MaxValue, y.Count > 0 ? y[0].Time : float.MaxValue);
+        double last = Math.Max(x.Count > 0 ? x[^1].Time : float.MinValue, y.Count > 0 ? y[^1].Time : float.MinValue);
+        double at = Math.Max(first, Math.Min(frame, last - 0.01));
+        Vector2 step = PositionAt(at + 0.01) - PositionAt(at);
+        return step == Vector2.Zero ? 0 : MathF.Atan2(step.Y, step.X);
+    }
+}
+
+internal enum ShapeKind
+{
+    Group,
+    Ellipse,
+    Rectangle,
+    Path,
+    PolyStar,
+    Fill,
+    Stroke,
+    GradientFill,
+    GradientStroke,
+    Trim,
+}
+
+/// <summary>One item of a shape layer.</summary>
+internal sealed class ShapeItem
+{
+    public ShapeKind Kind { get; init; }
+
+    public ShapeItem[] Items { get; init; } = [];
+
+    /// <summary>Gets a group's transform, its "tr" item.</summary>
+    public Transform Transform { get; init; } = Transform.Identity;
+
+    /// <summary>Gets a shape's path direction: true for 3, which runs backwards.</summary>
+    public bool Reversed { get; init; }
+
+    public Animatable Position { get; init; } = new(0, 0);
+
+    public Animatable Size { get; init; } = new(0, 0);
+
+    public Animatable Roundness { get; init; } = new(0f);
+
+    public AnimatablePath? Path { get; init; }
+
+    public bool Star { get; init; }
+
+    public Animatable Points { get; init; } = new(5f);
+
+    public Animatable Rotation { get; init; } = new(0f);
+
+    public Animatable OuterRadius { get; init; } = new(0f);
+
+    public Animatable OuterRoundness { get; init; } = new(0f);
+
+    public Animatable InnerRadius { get; init; } = new(0f);
+
+    public Animatable InnerRoundness { get; init; } = new(0f);
+
+    public Animatable Color { get; init; } = new(0, 0, 0);
+
+    public Animatable Opacity { get; init; } = new(100f);
+
+    public FillRule FillRule { get; init; }
+
+    public Animatable Width { get; init; } = new(0f);
+
+    public LineCap Cap { get; init; } = LineCap.Round;
+
+    public LineJoin Join { get; init; } = LineJoin.Round;
+
+    public Animatable MiterLimit { get; init; } = new(4f);
+
+    /// <summary>Gets the dash and gap lengths in turn.</summary>
+    public Animatable[] Dashes { get; init; } = [];
+
+    public Animatable? DashOffset { get; init; }
+
+    public int ColorStops { get; init; }
+
+    public Animatable Gradient { get; init; } = new();
+
+    public bool Radial { get; init; }
+
+    public Animatable Start { get; init; } = new(0, 0);
+
+    public Animatable End { get; init; } = new(0, 0);
+
+    public Animatable HighlightLength { get; init; } = new(0f);
+
+    public Animatable HighlightAngle { get; init; } = new(0f);
+
+    public Animatable TrimStart { get; init; } = new(0f);
+
+    public Animatable TrimEnd { get; init; } = new(100f);
+
+    public Animatable TrimOffset { get; init; } = new(0f);
+
+    /// <summary>Gets whether the trim runs along all shapes as one (2) rather than along each.</summary>
+    public bool Sequential { get; init; }
+}
+
+internal enum LayerKind
+{
+    Precomposition = 0,
+    Solid = 1,
+    Image = 2,
+    Null = 3,
+    Shape = 4,
+    Other,
+}
+
+internal enum MaskMode
+{
+    None,
+    Add,
+    Subtract,
+    Intersect,
+}
+
+internal sealed record Mask(MaskMode Mode, AnimatablePath Path, Animatable Opacity, bool Inverted);
+
+internal enum MatteMode
+{
+    None = 0,
+    Alpha = 1,
+    InvertedAlpha = 2,
+    Luma = 3,
+    InvertedLuma = 4,
+}
+
+internal sealed class Layer
+{
+    public LayerKind Kind { get; init; }
+
+    public string Name { get; init; } = "";
+
+    public int? Index { get; init; }
+
+    public int? ParentIndex { get; init; }
+
+    public Layer? Parent { get; set; }
+
+    public float InPoint { get; init; }
+
+    public float OutPoint { get; init; }
+
+    public float StartTime { get; init; }
+
+    public float Stretch { get; init; } = 1;
+
+    public bool Hidden { get; init; }
+
+    public bool AutoOrient { get; init; }
+
+    public Transform Transform { get; init; } = Transform.Identity;
+
+    public MatteMode MatteMode { get; init; }
+
+    public int? MatteIndex { get; init; }
+
+    public Layer? Matte { get; set; }
+
+    /// <summary>Gets or sets whether the layer only shapes another's matte, and is not drawn by itself.</summary>
+    public bool IsMatteSource { get; set; }
+
+    public Mask[] Masks { get; init; } = [];
+
+    public string? RefId { get; init; }
+
+    public Composition? Content { get; set; }
+
+    public Raster<Rgba8>? Image { get; set; }
+
+    /// <summary>Gets the width of a solid, a precomposition's clip or an image asset.</summary>
+    public float Width { get; set; }
+
+    public float Height { get; set; }
+
+    public RgbaF32 Color { get; init; }
+
+    public ShapeItem[] Shapes { get; init; } = [];
+
+    public Animatable? TimeRemap { get; init; }
+}
+
+/// <summary>The layers of the animation or of one precomposition.</summary>
+internal sealed class Composition
+{
+    public required Layer[] Layers { get; init; }
+}

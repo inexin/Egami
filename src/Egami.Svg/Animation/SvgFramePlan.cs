@@ -1,15 +1,13 @@
 using System.Globalization;
 
+using Egami.AnimationFrameDrawing;
+
 namespace Egami.Svg.Animation;
 
-/// <summary>
-/// Which moments of a document become frames: from the start, one every 1/rate seconds, for the length the options or the
-/// document give: one loop period, else up to the end of the last animation, else the maximum length.
-/// </summary>
-internal readonly record struct SvgFramePlan(TimeSpan Start, long LengthTicks, long Count, double Rate, bool Loops, string? Warning)
+/// <summary>When the frames of an animated SVG document are drawn.</summary>
+internal static class SvgFramePlan
 {
-    /// <summary>Plans the frames of a document with the given options.</summary>
-    public static SvgFramePlan Of(SvgAnimationInfo info, SvgAnimationOptions options)
+    public static FramePlan Of(SvgAnimationInfo info, SvgAnimationOptions options)
     {
         double rate = options.FrameRate;
         string? warning = null;
@@ -54,27 +52,6 @@ internal readonly record struct SvgFramePlan(TimeSpan Start, long LengthTicks, l
             length = options.MaxLength.Ticks;
         }
 
-        // In double first: a long length at a high rate must not wrap round in long.
-        double frames = length / (double)TimeSpan.TicksPerSecond * rate;
-        double count = endInclusive ? Math.Floor(frames + 1e-6) + 1 : Math.Max(1, Math.Ceiling(frames - 1e-6));
-        return new SvgFramePlan(options.Start, length, (long)Math.Min(count, long.MaxValue / 2), rate, loops, warning);
-    }
-
-    /// <summary>The offset of frame <paramref name="index"/> from the start, in ticks.</summary>
-    public long Offset(long index) => (long)Math.Round(index * (TimeSpan.TicksPerSecond / Rate));
-
-    /// <summary>The moment frame <paramref name="index"/> shows.</summary>
-    public TimeSpan TimeOf(long index) => Start + TimeSpan.FromTicks(Offset(index));
-
-    /// <summary>How long frame <paramref name="index"/> lasts: to the next frame, the last one cut at the length when the length ends between frames.</summary>
-    public TimeSpan DurationOf(long index)
-    {
-        long next = Offset(index + 1);
-        if (index == Count - 1 && LengthTicks > Offset(index) && next > LengthTicks)
-        {
-            next = LengthTicks;
-        }
-
-        return TimeSpan.FromTicks(next - Offset(index));
+        return FramePlan.Of(options.Start, length, rate, endInclusive, loops, warning);
     }
 }

@@ -5,7 +5,7 @@ vector on a PDF page or in SVG output and rasterizes the same on any OS. This pr
 LibreOffice Draw writes: `.odg` packages, `.otg` templates and flat `.fodg` XML files (ODF 1.3 Part 3), and CorelDRAW drawings
 from CorelDRAW 3 to 2024 and Corel Presentation Exchange (CMX) files (see [CorelDRAW drawings](#coreldraw-drawings) and
 [CMX drawings](#cmx-drawings)). It only reads and draws:
-it does not write drawings. It is fully managed.
+it does not write drawings. It is fully managed. The package also plays [Lottie animations](lottie.md).
 
 ## Loading
 

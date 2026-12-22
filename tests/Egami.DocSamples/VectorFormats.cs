@@ -1,6 +1,7 @@
 using Egami.Drawing;
 using Egami.Formats;
 using Egami.Pixels;
+using Egami.Svg;
 using Egami.VectorFormats;
 
 namespace Egami.DocSamples;
@@ -13,6 +14,113 @@ public class VectorFormats
     private static string Corel => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "drawing.cdr");
 
     private static string Locked => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "locked.odg");
+
+    private static string Bounce => System.IO.Path.Combine(AppContext.BaseDirectory, "images", "bounce.json");
+
+    [Fact]
+    public void LoadALottieAnimation()
+    {
+        string path = Bounce;
+        #region lottie
+        LottieAnimation animation = LottieAnimation.Load(path);
+        Console.WriteLine($"{animation.Name}: {animation.Size.X} by {animation.Size.Y}, {animation.Duration.TotalSeconds} s at {animation.FrameRate} frames a second");
+        foreach (LottieMarker marker in animation.Markers)
+        {
+            Console.WriteLine($"{marker.Name} at {marker.Time}");
+        }
+
+        // What the load left out, such as an expression or an effect.
+        foreach (EgamiDiagnostic warning in animation.Warnings)
+        {
+            Console.WriteLine($"{warning.Id}: {warning.Message}");
+        }
+
+        // One moment, at twice the animation's size over white.
+        using Raster<Rgba8> still = animation.Rasterize<Rgba8>(
+            TimeSpan.FromSeconds(0.5), new LottieRenderOptions { Width = 400, Background = new RgbaF32(1, 1, 1, 1) });
+        #endregion
+        Assert.Equal((400, 400), (still.Width, still.Height));
+        Assert.Equal("down", Assert.Single(animation.Markers).Name);
+        Assert.Empty(animation.Warnings);
+    }
+
+    [Fact]
+    public void SaveALottieAnimationAsAGif()
+    {
+        string path = Bounce;
+        string output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"egami-doc-{Guid.NewGuid():N}.gif");
+        try
+        {
+            #region lottie-animation
+            // Every frame at the file's rate, 30 a second at most, looping; transparent where nothing is drawn.
+            using Raster<Rgba8> frames = LottieAnimation.Load(path).RasterizeAnimation<Rgba8>(
+                new LottieAnimationOptions { Render = new LottieRenderOptions { Width = 100 } });
+            frames.Save(output);
+            #endregion
+            Assert.True(frames.FrameCount > 30);
+            Assert.Equal(0, frames.Metadata.LoopCount);
+        }
+        finally
+        {
+            File.Delete(output);
+        }
+    }
+
+    [Fact]
+    public void RenderLottieFramesOneAtATime()
+    {
+        ReadOnlyMemory<byte> data = File.ReadAllBytes(Bounce);
+        int count = 0;
+        #region lottie-frames
+        // One frame at a time, so a long animation never holds them all; each raster is yours to dispose.
+        LottieAnimation animation = LottieAnimation.Load(data);
+        foreach (LottieFrame<Rgba8> frame in animation.RenderFrames<Rgba8>(new LottieAnimationOptions { FrameRate = 10 }))
+        {
+            using (frame.Raster)
+            {
+                Console.WriteLine($"{frame.Time}: shown for {frame.Duration}");
+                count++;
+            }
+        }
+        #endregion
+        Assert.Equal(20, count);
+    }
+
+    [Fact]
+    public void DrawALottieFrameOnACanvas()
+    {
+        LottieAnimation animation = LottieAnimation.Load(Bounce);
+        #region lottie-draw
+        // Stretched to the box. The same call draws on a PDF page, where shapes stay vector.
+        using Raster<Rgba8> sheet = Raster.Create<Rgba8>(600, 400);
+        using RasterCanvas<Rgba8> canvas = sheet.CreateCanvas();
+        animation.Draw(canvas, new RectF(20, 20, 200, 200), TimeSpan.FromSeconds(1));
+        #endregion
+        Assert.Equal(0, sheet.GetPixel(400, 300).A);
+        Assert.NotEqual(0, sheet.GetPixel(120, 210).A);
+    }
+
+    [Fact]
+    public void LoadALottieAnimationWithItsPictures()
+    {
+        string path = Bounce;
+        #region lottie-resolver
+        // Nothing outside the file is opened unless a resolver allows it; this one allows the files of one folder.
+        string folder = System.IO.Path.GetDirectoryName(path)!;
+        using FileStream stream = File.OpenRead(path);
+        LottieAnimation animation = LottieAnimation.Load(stream, new LottieLoadOptions
+        {
+            Resolver = SvgResolvers.SameDirectory(folder),
+            BaseUri = new Uri(System.IO.Path.GetFullPath(path)),
+        });
+
+        // Or as an image format, so Raster.Load reads .json animations.
+        EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Lottie);
+        using Raster loaded = Raster.Load(path, context);
+        #endregion
+        Assert.Equal(200, (int)animation.Size.X);
+        Assert.True(loaded.FrameCount > 30);
+    }
 
     [Fact]
     public void LoadADrawing()

@@ -1,24 +1,87 @@
 #nullable enable
+Egami.VectorFormats.LottieAnimation
+Egami.VectorFormats.LottieAnimation.Draw(Egami.Drawing.Canvas! canvas, Egami.Drawing.RectF destination, System.TimeSpan time = default(System.TimeSpan)) -> void
+Egami.VectorFormats.LottieAnimation.Duration.get -> System.TimeSpan
+Egami.VectorFormats.LottieAnimation.FrameRate.get -> double
+Egami.VectorFormats.LottieAnimation.Markers.get -> System.Collections.Generic.IReadOnlyList<Egami.VectorFormats.LottieMarker>!
+Egami.VectorFormats.LottieAnimation.Name.get -> string!
+Egami.VectorFormats.LottieAnimation.Rasterize<TPixel>(System.TimeSpan time = default(System.TimeSpan), Egami.VectorFormats.LottieRenderOptions? options = null) -> Egami.Raster<TPixel>!
+Egami.VectorFormats.LottieAnimation.RasterizeAnimation<TPixel>(Egami.VectorFormats.LottieAnimationOptions? options = null) -> Egami.Raster<TPixel>!
+Egami.VectorFormats.LottieAnimation.RenderFrames<TPixel>(Egami.VectorFormats.LottieAnimationOptions? options = null) -> System.Collections.Generic.IEnumerable<Egami.VectorFormats.LottieFrame<TPixel>>!
+Egami.VectorFormats.LottieAnimation.Size.get -> System.Numerics.Vector2
+Egami.VectorFormats.LottieAnimation.SlotIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.VectorFormats.LottieAnimation.SpecVersion.get -> int?
+Egami.VectorFormats.LottieAnimation.Warnings.get -> System.Collections.Generic.IReadOnlyList<Egami.EgamiDiagnostic>!
+Egami.VectorFormats.LottieAnimationOptions
+Egami.VectorFormats.LottieAnimationOptions.<Clone>$() -> Egami.VectorFormats.LottieAnimationOptions!
+Egami.VectorFormats.LottieAnimationOptions.Equals(Egami.VectorFormats.LottieAnimationOptions? other) -> bool
+Egami.VectorFormats.LottieAnimationOptions.FrameRate.get -> double?
+Egami.VectorFormats.LottieAnimationOptions.FrameRate.init -> void
+Egami.VectorFormats.LottieAnimationOptions.Length.get -> System.TimeSpan?
+Egami.VectorFormats.LottieAnimationOptions.Length.init -> void
+Egami.VectorFormats.LottieAnimationOptions.LottieAnimationOptions() -> void
+Egami.VectorFormats.LottieAnimationOptions.MergeDuplicates.get -> bool
+Egami.VectorFormats.LottieAnimationOptions.MergeDuplicates.init -> void
+Egami.VectorFormats.LottieAnimationOptions.Render.get -> Egami.VectorFormats.LottieRenderOptions?
+Egami.VectorFormats.LottieAnimationOptions.Render.init -> void
+Egami.VectorFormats.LottieAnimationOptions.Start.get -> System.TimeSpan
+Egami.VectorFormats.LottieAnimationOptions.Start.init -> void
+Egami.VectorFormats.LottieFrame<TPixel>
+Egami.VectorFormats.LottieFrame<TPixel>.Deconstruct(out Egami.Raster<TPixel>! Raster, out System.TimeSpan Time, out System.TimeSpan Duration) -> void
+Egami.VectorFormats.LottieFrame<TPixel>.Duration.get -> System.TimeSpan
+Egami.VectorFormats.LottieFrame<TPixel>.Duration.init -> void
+Egami.VectorFormats.LottieFrame<TPixel>.Equals(Egami.VectorFormats.LottieFrame<TPixel> other) -> bool
+Egami.VectorFormats.LottieFrame<TPixel>.LottieFrame() -> void
+Egami.VectorFormats.LottieFrame<TPixel>.LottieFrame(Egami.Raster<TPixel>! Raster, System.TimeSpan Time, System.TimeSpan Duration) -> void
+Egami.VectorFormats.LottieFrame<TPixel>.Raster.get -> Egami.Raster<TPixel>!
+Egami.VectorFormats.LottieFrame<TPixel>.Raster.init -> void
+Egami.VectorFormats.LottieFrame<TPixel>.Time.get -> System.TimeSpan
+Egami.VectorFormats.LottieFrame<TPixel>.Time.init -> void
+Egami.VectorFormats.LottieLoadOptions
+Egami.VectorFormats.LottieLoadOptions.<Clone>$() -> Egami.VectorFormats.LottieLoadOptions!
+Egami.VectorFormats.LottieLoadOptions.BaseUri.get -> System.Uri?
+Egami.VectorFormats.LottieLoadOptions.BaseUri.init -> void
+Egami.VectorFormats.LottieLoadOptions.Context.get -> Egami.EgamiContext?
+Egami.VectorFormats.LottieLoadOptions.Context.init -> void
+Egami.VectorFormats.LottieLoadOptions.Equals(Egami.VectorFormats.LottieLoadOptions? other) -> bool
+Egami.VectorFormats.LottieLoadOptions.LottieLoadOptions() -> void
+Egami.VectorFormats.LottieLoadOptions.Resolver.get -> System.Func<System.Uri!, System.IO.Stream?>?
+Egami.VectorFormats.LottieLoadOptions.Resolver.init -> void
+Egami.VectorFormats.LottieMarker
+Egami.VectorFormats.LottieMarker.Deconstruct(out string! Name, out System.TimeSpan Time, out System.TimeSpan Duration) -> void
+Egami.VectorFormats.LottieMarker.Duration.get -> System.TimeSpan
+Egami.VectorFormats.LottieMarker.Duration.init -> void
+Egami.VectorFormats.LottieMarker.Equals(Egami.VectorFormats.LottieMarker other) -> bool
+Egami.VectorFormats.LottieMarker.LottieMarker() -> void
+Egami.VectorFormats.LottieMarker.LottieMarker(string! Name, System.TimeSpan Time, System.TimeSpan Duration) -> void
+Egami.VectorFormats.LottieMarker.Name.get -> string!
+Egami.VectorFormats.LottieMarker.Name.init -> void
+Egami.VectorFormats.LottieMarker.Time.get -> System.TimeSpan
+Egami.VectorFormats.LottieMarker.Time.init -> void
+Egami.VectorFormats.LottieRenderOptions
+Egami.VectorFormats.LottieRenderOptions.<Clone>$() -> Egami.VectorFormats.LottieRenderOptions!
+Egami.VectorFormats.LottieRenderOptions.Background.get -> Egami.Pixels.RgbaF32
+Egami.VectorFormats.LottieRenderOptions.Background.init -> void
+Egami.VectorFormats.LottieRenderOptions.CanvasOptions.get -> Egami.Drawing.CanvasOptions?
+Egami.VectorFormats.LottieRenderOptions.CanvasOptions.init -> void
+Egami.VectorFormats.LottieRenderOptions.Context.get -> Egami.EgamiContext?
+Egami.VectorFormats.LottieRenderOptions.Context.init -> void
+Egami.VectorFormats.LottieRenderOptions.Equals(Egami.VectorFormats.LottieRenderOptions? other) -> bool
+Egami.VectorFormats.LottieRenderOptions.Height.get -> int?
+Egami.VectorFormats.LottieRenderOptions.Height.init -> void
+Egami.VectorFormats.LottieRenderOptions.LottieRenderOptions() -> void
+Egami.VectorFormats.LottieRenderOptions.Width.get -> int?
+Egami.VectorFormats.LottieRenderOptions.Width.init -> void
 Egami.VectorFormats.VectorDecodeOptions
-override Egami.VectorFormats.VectorDecodeOptions.<Clone>$() -> Egami.VectorFormats.VectorDecodeOptions!
 Egami.VectorFormats.VectorDecodeOptions.Dpi.get -> float
 Egami.VectorFormats.VectorDecodeOptions.Dpi.init -> void
-override sealed Egami.VectorFormats.VectorDecodeOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
 Egami.VectorFormats.VectorDecodeOptions.Equals(Egami.VectorFormats.VectorDecodeOptions? other) -> bool
-override Egami.VectorFormats.VectorDecodeOptions.Equals(object? obj) -> bool
-override Egami.VectorFormats.VectorDecodeOptions.GetHashCode() -> int
 Egami.VectorFormats.VectorDecodeOptions.Password.get -> string?
 Egami.VectorFormats.VectorDecodeOptions.Password.init -> void
-override Egami.VectorFormats.VectorDecodeOptions.ToString() -> string!
 Egami.VectorFormats.VectorDecodeOptions.VectorDecodeOptions() -> void
-static Egami.VectorFormats.VectorDecodeOptions.operator !=(Egami.VectorFormats.VectorDecodeOptions? left, Egami.VectorFormats.VectorDecodeOptions? right) -> bool
-static Egami.VectorFormats.VectorDecodeOptions.operator ==(Egami.VectorFormats.VectorDecodeOptions? left, Egami.VectorFormats.VectorDecodeOptions? right) -> bool
 Egami.VectorFormats.VectorDrawing
 Egami.VectorFormats.VectorDrawing.Kind.get -> Egami.VectorFormats.VectorDrawingKind
 Egami.VectorFormats.VectorDrawing.Layers.get -> System.Collections.Generic.IReadOnlyList<Egami.VectorFormats.VectorLayer!>!
-static Egami.VectorFormats.VectorDrawing.Load(System.IO.Stream! stream, Egami.VectorFormats.VectorLoadOptions? options = null) -> Egami.VectorFormats.VectorDrawing!
-static Egami.VectorFormats.VectorDrawing.Load(System.ReadOnlyMemory<byte> data, Egami.VectorFormats.VectorLoadOptions? options = null) -> Egami.VectorFormats.VectorDrawing!
-static Egami.VectorFormats.VectorDrawing.Load(string! path, Egami.VectorFormats.VectorLoadOptions? options = null) -> Egami.VectorFormats.VectorDrawing!
 Egami.VectorFormats.VectorDrawing.Pages.get -> System.Collections.Generic.IReadOnlyList<Egami.VectorFormats.VectorPage!>!
 Egami.VectorFormats.VectorDrawing.Thumbnail.get -> Egami.Raster<Egami.Pixels.Rgba8>?
 Egami.VectorFormats.VectorDrawing.Warnings.get -> System.Collections.Generic.IReadOnlyList<Egami.EgamiDiagnostic>!
@@ -29,41 +92,27 @@ Egami.VectorFormats.VectorDrawingKind.Fodg = 2 -> Egami.VectorFormats.VectorDraw
 Egami.VectorFormats.VectorDrawingKind.Odg = 0 -> Egami.VectorFormats.VectorDrawingKind
 Egami.VectorFormats.VectorDrawingKind.Otg = 1 -> Egami.VectorFormats.VectorDrawingKind
 Egami.VectorFormats.VectorFormat
-static Egami.VectorFormats.VectorFormat.Cdr.get -> Egami.Formats.FormatInfo!
-static Egami.VectorFormats.VectorFormat.Cmx.get -> Egami.Formats.FormatInfo!
-static Egami.VectorFormats.VectorFormat.Odg.get -> Egami.Formats.FormatInfo!
 Egami.VectorFormats.VectorLayer
 Egami.VectorFormats.VectorLayer.<Clone>$() -> Egami.VectorFormats.VectorLayer!
 Egami.VectorFormats.VectorLayer.Deconstruct(out string! Name, out bool Visible, out bool Printable, out bool Locked) -> void
 Egami.VectorFormats.VectorLayer.Equals(Egami.VectorFormats.VectorLayer? other) -> bool
-override Egami.VectorFormats.VectorLayer.Equals(object? obj) -> bool
-override Egami.VectorFormats.VectorLayer.GetHashCode() -> int
 Egami.VectorFormats.VectorLayer.Locked.get -> bool
 Egami.VectorFormats.VectorLayer.Locked.init -> void
 Egami.VectorFormats.VectorLayer.Name.get -> string!
 Egami.VectorFormats.VectorLayer.Name.init -> void
 Egami.VectorFormats.VectorLayer.Printable.get -> bool
 Egami.VectorFormats.VectorLayer.Printable.init -> void
-override Egami.VectorFormats.VectorLayer.ToString() -> string!
 Egami.VectorFormats.VectorLayer.VectorLayer(string! Name, bool Visible, bool Printable, bool Locked) -> void
 Egami.VectorFormats.VectorLayer.Visible.get -> bool
 Egami.VectorFormats.VectorLayer.Visible.init -> void
-static Egami.VectorFormats.VectorLayer.operator !=(Egami.VectorFormats.VectorLayer? left, Egami.VectorFormats.VectorLayer? right) -> bool
-static Egami.VectorFormats.VectorLayer.operator ==(Egami.VectorFormats.VectorLayer? left, Egami.VectorFormats.VectorLayer? right) -> bool
 Egami.VectorFormats.VectorLoadOptions
 Egami.VectorFormats.VectorLoadOptions.<Clone>$() -> Egami.VectorFormats.VectorLoadOptions!
 Egami.VectorFormats.VectorLoadOptions.Context.get -> Egami.EgamiContext?
 Egami.VectorFormats.VectorLoadOptions.Context.init -> void
-static Egami.VectorFormats.VectorLoadOptions.Default.get -> Egami.VectorFormats.VectorLoadOptions!
 Egami.VectorFormats.VectorLoadOptions.Equals(Egami.VectorFormats.VectorLoadOptions? other) -> bool
-override Egami.VectorFormats.VectorLoadOptions.Equals(object? obj) -> bool
-override Egami.VectorFormats.VectorLoadOptions.GetHashCode() -> int
 Egami.VectorFormats.VectorLoadOptions.Password.get -> string?
 Egami.VectorFormats.VectorLoadOptions.Password.init -> void
-override Egami.VectorFormats.VectorLoadOptions.ToString() -> string!
 Egami.VectorFormats.VectorLoadOptions.VectorLoadOptions() -> void
-static Egami.VectorFormats.VectorLoadOptions.operator !=(Egami.VectorFormats.VectorLoadOptions? left, Egami.VectorFormats.VectorLoadOptions? right) -> bool
-static Egami.VectorFormats.VectorLoadOptions.operator ==(Egami.VectorFormats.VectorLoadOptions? left, Egami.VectorFormats.VectorLoadOptions? right) -> bool
 Egami.VectorFormats.VectorPage
 Egami.VectorFormats.VectorPage.Draw(Egami.Drawing.Canvas! canvas, Egami.Drawing.RectF? box = null, Egami.VectorFormats.VectorRenderOptions? options = null) -> void
 Egami.VectorFormats.VectorPage.Drawing.get -> Egami.VectorFormats.VectorDrawing!
@@ -83,23 +132,79 @@ Egami.VectorFormats.VectorRenderOptions.CanvasOptions.get -> Egami.Drawing.Canva
 Egami.VectorFormats.VectorRenderOptions.CanvasOptions.init -> void
 Egami.VectorFormats.VectorRenderOptions.Context.get -> Egami.EgamiContext?
 Egami.VectorFormats.VectorRenderOptions.Context.init -> void
-static Egami.VectorFormats.VectorRenderOptions.Default.get -> Egami.VectorFormats.VectorRenderOptions!
 Egami.VectorFormats.VectorRenderOptions.Dpi.get -> float
 Egami.VectorFormats.VectorRenderOptions.Dpi.init -> void
 Egami.VectorFormats.VectorRenderOptions.Equals(Egami.VectorFormats.VectorRenderOptions? other) -> bool
-override Egami.VectorFormats.VectorRenderOptions.Equals(object? obj) -> bool
-Egami.VectorFormats.VectorRenderOptions.FontSubstitutions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
-Egami.VectorFormats.VectorRenderOptions.FontSubstitutions.init -> void
 Egami.VectorFormats.VectorRenderOptions.Fonts.get -> Egami.Fonts.FontCollection?
 Egami.VectorFormats.VectorRenderOptions.Fonts.init -> void
-override Egami.VectorFormats.VectorRenderOptions.GetHashCode() -> int
+Egami.VectorFormats.VectorRenderOptions.FontSubstitutions.get -> System.Collections.Generic.IReadOnlyDictionary<string!, string!>?
+Egami.VectorFormats.VectorRenderOptions.FontSubstitutions.init -> void
 Egami.VectorFormats.VectorRenderOptions.Height.get -> int?
 Egami.VectorFormats.VectorRenderOptions.Height.init -> void
 Egami.VectorFormats.VectorRenderOptions.LayerVisibility.get -> System.Collections.Generic.IReadOnlyDictionary<string!, bool>?
 Egami.VectorFormats.VectorRenderOptions.LayerVisibility.init -> void
-override Egami.VectorFormats.VectorRenderOptions.ToString() -> string!
 Egami.VectorFormats.VectorRenderOptions.VectorRenderOptions() -> void
 Egami.VectorFormats.VectorRenderOptions.Width.get -> int?
 Egami.VectorFormats.VectorRenderOptions.Width.init -> void
+override Egami.VectorFormats.LottieAnimationOptions.Equals(object? obj) -> bool
+override Egami.VectorFormats.LottieAnimationOptions.GetHashCode() -> int
+override Egami.VectorFormats.LottieAnimationOptions.ToString() -> string!
+override Egami.VectorFormats.LottieFrame<TPixel>.GetHashCode() -> int
+override Egami.VectorFormats.LottieLoadOptions.Equals(object? obj) -> bool
+override Egami.VectorFormats.LottieLoadOptions.GetHashCode() -> int
+override Egami.VectorFormats.LottieLoadOptions.ToString() -> string!
+override Egami.VectorFormats.LottieMarker.GetHashCode() -> int
+override Egami.VectorFormats.LottieRenderOptions.Equals(object? obj) -> bool
+override Egami.VectorFormats.LottieRenderOptions.GetHashCode() -> int
+override Egami.VectorFormats.LottieRenderOptions.ToString() -> string!
+override Egami.VectorFormats.VectorDecodeOptions.<Clone>$() -> Egami.VectorFormats.VectorDecodeOptions!
+override Egami.VectorFormats.VectorDecodeOptions.Equals(object? obj) -> bool
+override Egami.VectorFormats.VectorDecodeOptions.GetHashCode() -> int
+override Egami.VectorFormats.VectorDecodeOptions.ToString() -> string!
+override Egami.VectorFormats.VectorLayer.Equals(object? obj) -> bool
+override Egami.VectorFormats.VectorLayer.GetHashCode() -> int
+override Egami.VectorFormats.VectorLayer.ToString() -> string!
+override Egami.VectorFormats.VectorLoadOptions.Equals(object? obj) -> bool
+override Egami.VectorFormats.VectorLoadOptions.GetHashCode() -> int
+override Egami.VectorFormats.VectorLoadOptions.ToString() -> string!
+override Egami.VectorFormats.VectorRenderOptions.Equals(object? obj) -> bool
+override Egami.VectorFormats.VectorRenderOptions.GetHashCode() -> int
+override Egami.VectorFormats.VectorRenderOptions.ToString() -> string!
+override sealed Egami.VectorFormats.VectorDecodeOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
+static Egami.VectorFormats.LottieAnimation.Load(string! path, Egami.VectorFormats.LottieLoadOptions? options = null) -> Egami.VectorFormats.LottieAnimation!
+static Egami.VectorFormats.LottieAnimation.Load(System.IO.Stream! stream, Egami.VectorFormats.LottieLoadOptions? options = null) -> Egami.VectorFormats.LottieAnimation!
+static Egami.VectorFormats.LottieAnimation.Load(System.ReadOnlyMemory<byte> data, Egami.VectorFormats.LottieLoadOptions? options = null) -> Egami.VectorFormats.LottieAnimation!
+static Egami.VectorFormats.LottieAnimationOptions.Default.get -> Egami.VectorFormats.LottieAnimationOptions!
+static Egami.VectorFormats.LottieAnimationOptions.operator !=(Egami.VectorFormats.LottieAnimationOptions? left, Egami.VectorFormats.LottieAnimationOptions? right) -> bool
+static Egami.VectorFormats.LottieAnimationOptions.operator ==(Egami.VectorFormats.LottieAnimationOptions? left, Egami.VectorFormats.LottieAnimationOptions? right) -> bool
+static Egami.VectorFormats.LottieFrame<TPixel>.operator !=(Egami.VectorFormats.LottieFrame<TPixel> left, Egami.VectorFormats.LottieFrame<TPixel> right) -> bool
+static Egami.VectorFormats.LottieFrame<TPixel>.operator ==(Egami.VectorFormats.LottieFrame<TPixel> left, Egami.VectorFormats.LottieFrame<TPixel> right) -> bool
+static Egami.VectorFormats.LottieLoadOptions.Default.get -> Egami.VectorFormats.LottieLoadOptions!
+static Egami.VectorFormats.LottieLoadOptions.operator !=(Egami.VectorFormats.LottieLoadOptions? left, Egami.VectorFormats.LottieLoadOptions? right) -> bool
+static Egami.VectorFormats.LottieLoadOptions.operator ==(Egami.VectorFormats.LottieLoadOptions? left, Egami.VectorFormats.LottieLoadOptions? right) -> bool
+static Egami.VectorFormats.LottieMarker.operator !=(Egami.VectorFormats.LottieMarker left, Egami.VectorFormats.LottieMarker right) -> bool
+static Egami.VectorFormats.LottieMarker.operator ==(Egami.VectorFormats.LottieMarker left, Egami.VectorFormats.LottieMarker right) -> bool
+static Egami.VectorFormats.LottieRenderOptions.Default.get -> Egami.VectorFormats.LottieRenderOptions!
+static Egami.VectorFormats.LottieRenderOptions.operator !=(Egami.VectorFormats.LottieRenderOptions? left, Egami.VectorFormats.LottieRenderOptions? right) -> bool
+static Egami.VectorFormats.LottieRenderOptions.operator ==(Egami.VectorFormats.LottieRenderOptions? left, Egami.VectorFormats.LottieRenderOptions? right) -> bool
+static Egami.VectorFormats.VectorDecodeOptions.operator !=(Egami.VectorFormats.VectorDecodeOptions? left, Egami.VectorFormats.VectorDecodeOptions? right) -> bool
+static Egami.VectorFormats.VectorDecodeOptions.operator ==(Egami.VectorFormats.VectorDecodeOptions? left, Egami.VectorFormats.VectorDecodeOptions? right) -> bool
+static Egami.VectorFormats.VectorDrawing.Load(string! path, Egami.VectorFormats.VectorLoadOptions? options = null) -> Egami.VectorFormats.VectorDrawing!
+static Egami.VectorFormats.VectorDrawing.Load(System.IO.Stream! stream, Egami.VectorFormats.VectorLoadOptions? options = null) -> Egami.VectorFormats.VectorDrawing!
+static Egami.VectorFormats.VectorDrawing.Load(System.ReadOnlyMemory<byte> data, Egami.VectorFormats.VectorLoadOptions? options = null) -> Egami.VectorFormats.VectorDrawing!
+static Egami.VectorFormats.VectorFormat.Cdr.get -> Egami.Formats.FormatInfo!
+static Egami.VectorFormats.VectorFormat.Cmx.get -> Egami.Formats.FormatInfo!
+static Egami.VectorFormats.VectorFormat.Lottie.get -> Egami.Formats.FormatInfo!
+static Egami.VectorFormats.VectorFormat.Odg.get -> Egami.Formats.FormatInfo!
+static Egami.VectorFormats.VectorLayer.operator !=(Egami.VectorFormats.VectorLayer? left, Egami.VectorFormats.VectorLayer? right) -> bool
+static Egami.VectorFormats.VectorLayer.operator ==(Egami.VectorFormats.VectorLayer? left, Egami.VectorFormats.VectorLayer? right) -> bool
+static Egami.VectorFormats.VectorLoadOptions.Default.get -> Egami.VectorFormats.VectorLoadOptions!
+static Egami.VectorFormats.VectorLoadOptions.operator !=(Egami.VectorFormats.VectorLoadOptions? left, Egami.VectorFormats.VectorLoadOptions? right) -> bool
+static Egami.VectorFormats.VectorLoadOptions.operator ==(Egami.VectorFormats.VectorLoadOptions? left, Egami.VectorFormats.VectorLoadOptions? right) -> bool
+static Egami.VectorFormats.VectorRenderOptions.Default.get -> Egami.VectorFormats.VectorRenderOptions!
 static Egami.VectorFormats.VectorRenderOptions.operator !=(Egami.VectorFormats.VectorRenderOptions? left, Egami.VectorFormats.VectorRenderOptions? right) -> bool
 static Egami.VectorFormats.VectorRenderOptions.operator ==(Egami.VectorFormats.VectorRenderOptions? left, Egami.VectorFormats.VectorRenderOptions? right) -> bool
+~override Egami.VectorFormats.LottieFrame<TPixel>.Equals(object obj) -> bool
+~override Egami.VectorFormats.LottieFrame<TPixel>.ToString() -> string
+~override Egami.VectorFormats.LottieMarker.Equals(object obj) -> bool
+~override Egami.VectorFormats.LottieMarker.ToString() -> string

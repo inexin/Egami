@@ -1,0 +1,392 @@
+using System.Numerics;
+using System.Text.Json;
+
+using Egami.AnimationFrameDrawing;
+using Egami.Drawing;
+using Egami.Pixels;
+using Egami.VectorFormats.Lottie;
+
+namespace Egami.VectorFormats;
+
+/// <summary>
+/// A Lottie animation (specification 1.0.1), loaded once and drawn at any moment and size. It does not change once loaded, so
+/// threads may draw from one at the same time. Expressions are not run, and nothing outside the file is opened unless
+/// <see cref="LottieLoadOptions.Resolver"/> allows it; what is skipped is in <see cref="Warnings"/>.
+/// </summary>
+/// <example>
+/// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie"/>
+/// </example>
+public sealed class LottieAnimation
+{
+    /// <summary>The frame rate frames are drawn at when the file's is higher and none is asked for.</summary>
+    private const double MaxDefaultRate = 30;
+
+    private readonly Document _document;
+    private readonly EgamiContext _context;
+
+    private LottieAnimation(Document document, IReadOnlyList<EgamiDiagnostic> warnings, EgamiContext context)
+    {
+        _document = document;
+        _context = context;
+        Warnings = warnings;
+        Markers = Array.AsReadOnly(document.Markers);
+        SlotIds = Array.AsReadOnly(document.Slots);
+    }
+
+    /// <summary>Gets the animation's width and height in pixels.</summary>
+    public Vector2 Size => new(_document.Width, _document.Height);
+
+    /// <summary>Gets the frames a second the animation was made at.</summary>
+    public double FrameRate => _document.FrameRate;
+
+    /// <summary>Gets how long one run of the animation lasts.</summary>
+    public TimeSpan Duration => TimeSpan.FromSeconds(Math.Clamp(((double)_document.OutPoint - _document.InPoint) / _document.FrameRate, 0, 1e9));
+
+    /// <summary>Gets the animation's name, empty when the file gives none.</summary>
+    public string Name => _document.Name;
+
+    /// <summary>Gets the specification version the file states, as 10001 for 1.0.1, or <see langword="null"/>.</summary>
+    public int? SpecVersion => _document.SpecVersion;
+
+    /// <summary>Gets the named moments of the animation.</summary>
+    public IReadOnlyList<LottieMarker> Markers { get; }
+
+    /// <summary>Gets the names of the file's slots, the values it lets a theme replace.</summary>
+    public IReadOnlyList<string> SlotIds { get; }
+
+    /// <summary>Gets what the load left out or changed.</summary>
+    public IReadOnlyList<EgamiDiagnostic> Warnings { get; }
+
+    /// <summary>Loads an animation from a file; relative picture names are resolved against its folder.</summary>
+    /// <param name="path">The file.</param>
+    /// <param name="options">How to load, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The animation.</returns>
+    /// <exception cref="CorruptDataException">The file is not a Lottie animation.</exception>
+    /// <exception cref="LimitExceededException">The file passes a safety limit.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie"/>
+    /// </example>
+    public static LottieAnimation Load(string path, LottieLoadOptions? options = null)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        options ??= LottieLoadOptions.Default;
+        options = options with { BaseUri = options.BaseUri ?? new Uri(System.IO.Path.GetFullPath(path)) };
+        using FileStream stream = File.OpenRead(path);
+        return Load(stream, options);
+    }
+
+    /// <summary>Loads an animation from a stream.</summary>
+    /// <param name="stream">The stream, read to its end.</param>
+    /// <param name="options">How to load, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The animation.</returns>
+    /// <exception cref="CorruptDataException">The data is not a Lottie animation.</exception>
+    /// <exception cref="LimitExceededException">The data passes a safety limit.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie-resolver"/>
+    /// </example>
+    public static LottieAnimation Load(Stream stream, LottieLoadOptions? options = null)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        options ??= LottieLoadOptions.Default;
+        return Read(VectorDrawing.ReadAll(stream, options.EffectiveContext.Limits), options);
+    }
+
+    /// <summary>Loads an animation from memory.</summary>
+    /// <param name="data">The file's bytes.</param>
+    /// <param name="options">How to load, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The animation.</returns>
+    /// <exception cref="CorruptDataException">The data is not a Lottie animation.</exception>
+    /// <exception cref="LimitExceededException">The data passes a safety limit.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie-frames"/>
+    /// </example>
+    public static LottieAnimation Load(ReadOnlyMemory<byte> data, LottieLoadOptions? options = null)
+    {
+        options ??= LottieLoadOptions.Default;
+        SafetyLimits limits = options.EffectiveContext.Limits;
+        if (data.Length > limits.MaxTotalBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, data.Length);
+        }
+
+        return Read(data, options);
+    }
+
+    /// <summary>Draws the moment <paramref name="time"/> of the animation into a rectangle of a canvas.</summary>
+    /// <param name="canvas">The canvas, which keeps the drawing as vectors where it can.</param>
+    /// <param name="destination">Where the animation's frame goes.</param>
+    /// <param name="time">The moment; past the end, the last one.</param>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie-draw"/>
+    /// </example>
+    public void Draw(Canvas canvas, RectF destination, TimeSpan time = default)
+    {
+        ArgumentNullException.ThrowIfNull(canvas);
+        ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero);
+        if (destination.IsEmpty)
+        {
+            return;
+        }
+
+        int count = canvas.Save();
+        try
+        {
+            canvas.Translate(destination.X, destination.Y);
+            canvas.Scale(destination.Width / _document.Width, destination.Height / _document.Height);
+            canvas.ClipRect(new RectF(0, 0, _document.Width, _document.Height));
+            new Renderer(_document).Draw(canvas, FrameAt(time));
+        }
+        finally
+        {
+            canvas.RestoreToCount(count);
+        }
+    }
+
+    /// <summary>Rasterizes one moment of the animation.</summary>
+    /// <typeparam name="TPixel">The pixel type.</typeparam>
+    /// <param name="time">The moment; past the end, the last one.</param>
+    /// <param name="options">How to rasterize, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The picture.</returns>
+    /// <exception cref="LimitExceededException">The picture passes a safety limit.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie"/>
+    /// </example>
+    public Raster<TPixel> Rasterize<TPixel>(TimeSpan time = default, LottieRenderOptions? options = null)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(time, TimeSpan.Zero);
+        options ??= LottieRenderOptions.Default;
+        EgamiContext context = options.Context ?? _context;
+        (int width, int height) = PixelSize(options, context.Limits);
+        return RasterizeAt<TPixel>(width, height, context, options, time);
+    }
+
+    /// <summary>Rasterizes the animation: a raster with a frame for each drawn moment, its delays and loop count set.</summary>
+    /// <typeparam name="TPixel">The pixel type.</typeparam>
+    /// <param name="options">Which frames and how, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The animation.</returns>
+    /// <exception cref="LimitExceededException">The frames pass a safety limit.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie-animation"/>
+    /// </example>
+    public Raster<TPixel> RasterizeAnimation<TPixel>(LottieAnimationOptions? options = null)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        options ??= LottieAnimationOptions.Default;
+        LottieRenderOptions render = options.Render ?? LottieRenderOptions.Default;
+        EgamiContext context = render.Context ?? _context;
+        (int width, int height) = PixelSize(render, context.Limits);
+        FramePlan plan = Plan(options);
+        AnimationFrames.Check<TPixel>(plan.Count, plan.Count, width, height, context.Limits);
+        return AnimationFrames.Collect(Frames<TPixel>(plan, width, height, context, render, options.MergeDuplicates), plan.Loops);
+    }
+
+    /// <summary>The frames of the animation one at a time, drawn as they are asked for; dispose each raster.</summary>
+    /// <typeparam name="TPixel">The pixel type.</typeparam>
+    /// <param name="options">Which frames and how, or <see langword="null"/> for the defaults.</param>
+    /// <returns>The frames.</returns>
+    /// <exception cref="LimitExceededException">The frames pass a safety limit.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../tests/Egami.DocSamples/VectorFormats.cs" region="lottie-frames"/>
+    /// </example>
+    public IEnumerable<LottieFrame<TPixel>> RenderFrames<TPixel>(LottieAnimationOptions? options = null)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        options ??= LottieAnimationOptions.Default;
+        LottieRenderOptions render = options.Render ?? LottieRenderOptions.Default;
+        EgamiContext context = render.Context ?? _context;
+        (int width, int height) = PixelSize(render, context.Limits);
+        FramePlan plan = Plan(options);
+        AnimationFrames.Check<TPixel>(plan.Count, Math.Min(plan.Count, AnimationFrames.Threads(plan.Count, context.MaxParallelism) + 1), width, height, context.Limits);
+        return Wrap(Frames<TPixel>(plan, width, height, context, render, options.MergeDuplicates));
+    }
+
+    internal static LottieAnimation Read(ReadOnlyMemory<byte> data, LottieLoadOptions options, bool deliver = true)
+    {
+        EgamiContext context = options.EffectiveContext;
+        LottieReport report = new();
+        Document document = Reader.Read(data, options, context, report);
+        if (deliver)
+        {
+            report.Deliver(context);
+        }
+
+        return new LottieAnimation(document, report.Warnings, context);
+    }
+
+    /// <summary>
+    /// Whether leading bytes are those of a Lottie file: a JSON object whose keys within them are Lottie's. That is the frame
+    /// rate "fr" with two more top-level keys, or, where keys stand in alphabetical order and "fr" comes late, a layer with a
+    /// transform "ks" or "ddd", or an asset with an "id" and a picture or layers.
+    /// </summary>
+    internal static bool Matches(ReadOnlySpan<byte> header)
+    {
+        if (header.StartsWith("\uFEFF"u8))
+        {
+            header = header[3..];
+        }
+
+        ReadOnlySpan<byte> text = header.TrimStart(" \t\r\n"u8);
+        if (text.IsEmpty || text[0] != (byte)'{')
+        {
+            return false;
+        }
+
+        // The header may stop anywhere; a reader told more is coming stops there without an error.
+        Utf8JsonReader reader = new(text, isFinalBlock: false, new JsonReaderState(new JsonReaderOptions { MaxDepth = 256, AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip }));
+        bool rate = false, assetId = false, assetWidth = false;
+        int others = 0;
+        Section section = Section.Other;
+        try
+        {
+            while (reader.Read())
+            {
+                if (reader.TokenType != JsonTokenType.PropertyName)
+                {
+                    continue;
+                }
+
+                if (reader.CurrentDepth == 1)
+                {
+                    section = reader.ValueTextEquals("layers"u8) ? Section.Layers : reader.ValueTextEquals("assets"u8) ? Section.Assets : Section.Other;
+                    if (reader.ValueTextEquals("fr"u8))
+                    {
+                        rate = true;
+                    }
+                    else if (section == Section.Layers || reader.ValueTextEquals("w"u8) || reader.ValueTextEquals("h"u8) || reader.ValueTextEquals("ip"u8) || reader.ValueTextEquals("op"u8) || reader.ValueTextEquals("v"u8))
+                    {
+                        others++;
+                    }
+
+                    if (rate && others >= 2)
+                    {
+                        return true;
+                    }
+                }
+                else if (reader.CurrentDepth == 3 && section == Section.Layers)
+                {
+                    if (reader.ValueTextEquals("ks"u8) || reader.ValueTextEquals("ddd"u8))
+                    {
+                        return true;
+                    }
+                }
+                else if (reader.CurrentDepth == 3 && section == Section.Assets)
+                {
+                    assetId |= reader.ValueTextEquals("id"u8);
+                    assetWidth |= reader.ValueTextEquals("w"u8);
+                    if (assetId && (reader.ValueTextEquals("layers"u8) || (assetWidth && reader.ValueTextEquals("p"u8))))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
+        {
+        }
+
+        return false;
+    }
+
+    private enum Section
+    {
+        Other,
+        Layers,
+        Assets,
+    }
+
+    internal FramePlan Plan(LottieAnimationOptions options)
+    {
+        double rate = options.FrameRate ?? Math.Min(FrameRate, MaxDefaultRate);
+        TimeSpan rest = Duration - options.Start;
+        TimeSpan length = options.Length ?? (rest > TimeSpan.Zero ? rest : TimeSpan.Zero);
+        return FramePlan.Of(options.Start, length.Ticks, rate, endInclusive: false, loops: true, warning: null);
+    }
+
+    internal (int Width, int Height) PixelSize(LottieRenderOptions options, SafetyLimits limits, double scale = 1)
+    {
+        double w = _document.Width, h = _document.Height;
+        double width, height;
+        if (options.Width is int given)
+        {
+            width = given;
+            height = options.Height ?? Math.Max(1, Math.Round(h * given / w));
+        }
+        else if (options.Height is int tall)
+        {
+            height = tall;
+            width = Math.Max(1, Math.Round(w * tall / h));
+        }
+        else
+        {
+            width = Math.Max(1, Math.Ceiling(w * scale));
+            height = Math.Max(1, Math.Ceiling(h * scale));
+        }
+
+        if (width > limits.MaxWidth)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxWidth), limits.MaxWidth, (long)width);
+        }
+
+        if (height > limits.MaxHeight)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxHeight), limits.MaxHeight, (long)height);
+        }
+
+        if (width * height > limits.MaxPixels)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limits.MaxPixels, (long)Math.Min(width * height, long.MaxValue));
+        }
+
+        return ((int)width, (int)height);
+    }
+
+    internal IEnumerable<DrawnFrame<TPixel>> Frames<TPixel>(FramePlan plan, int width, int height, EgamiContext context, LottieRenderOptions render, bool merge)
+        where TPixel : unmanaged, IPixelType<TPixel> =>
+        AnimationFrames.Draw(plan, context.MaxParallelism, time => RasterizeAt<TPixel>(width, height, context, render, time), merge);
+
+    private static IEnumerable<LottieFrame<TPixel>> Wrap<TPixel>(IEnumerable<DrawnFrame<TPixel>> frames)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        foreach (DrawnFrame<TPixel> frame in frames)
+        {
+            yield return new LottieFrame<TPixel>(frame.Raster, frame.Time, frame.Duration);
+        }
+    }
+
+    // The frame number a moment shows: times that a frame rate cuts fall on whole frames, and the end shows the last moment.
+    private double FrameAt(TimeSpan time)
+    {
+        double frame = _document.InPoint + (time.TotalSeconds * _document.FrameRate);
+        double whole = Math.Round(frame);
+        if (Math.Abs(frame - whole) < 1e-3)
+        {
+            frame = whole;
+        }
+
+        return frame < _document.OutPoint ? frame : Math.Max(_document.InPoint, _document.OutPoint - 1e-3);
+    }
+
+    private Raster<TPixel> RasterizeAt<TPixel>(int width, int height, EgamiContext context, LottieRenderOptions options, TimeSpan time)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> raster = Raster.Create<TPixel>(width, height, context);
+        try
+        {
+            using RasterCanvas<TPixel> canvas = new(raster, options.CanvasOptions);
+            if (options.Background.A > 0)
+            {
+                canvas.Clear(options.Background);
+            }
+
+            canvas.Scale(width / _document.Width, height / _document.Height);
+            new Renderer(_document).Draw(canvas, FrameAt(time));
+            return raster;
+        }
+        catch
+        {
+            raster.Dispose();
+            throw;
+        }
+    }
+}
