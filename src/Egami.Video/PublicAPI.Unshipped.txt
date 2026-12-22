@@ -1,8 +1,30 @@
 #nullable enable
+const Egami.Video.CodecIds.VobSub = "S_VOBSUB" -> string!
 Egami.Video.Containers.IDemuxer.ReadPacketAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask<Egami.Video.EncodedPacket?>
 Egami.Video.Containers.IDemuxer.SeekAsync(Egami.Video.MediaTime time, int? trackNumber = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Egami.Video.MediaContext.ReadAheadBytes.get -> int
 Egami.Video.MediaContext.ReadAheadBytes.init -> void
+Egami.Video.Subtitles.PictureSubtitleCue
+Egami.Video.Subtitles.PictureSubtitleCue.Deconstruct(out Egami.Video.MediaTime Start, out Egami.Video.MediaTime End, out bool Forced) -> void
+Egami.Video.Subtitles.PictureSubtitleCue.End.get -> Egami.Video.MediaTime
+Egami.Video.Subtitles.PictureSubtitleCue.End.init -> void
+Egami.Video.Subtitles.PictureSubtitleCue.Equals(Egami.Video.Subtitles.PictureSubtitleCue other) -> bool
+Egami.Video.Subtitles.PictureSubtitleCue.Forced.get -> bool
+Egami.Video.Subtitles.PictureSubtitleCue.Forced.init -> void
+Egami.Video.Subtitles.PictureSubtitleCue.PictureSubtitleCue() -> void
+Egami.Video.Subtitles.PictureSubtitleCue.PictureSubtitleCue(Egami.Video.MediaTime Start, Egami.Video.MediaTime End, bool Forced) -> void
+Egami.Video.Subtitles.PictureSubtitleCue.Start.get -> Egami.Video.MediaTime
+Egami.Video.Subtitles.PictureSubtitleCue.Start.init -> void
+Egami.Video.Subtitles.PictureSubtitles
+Egami.Video.Subtitles.PictureSubtitles.Canvas.get -> Egami.Size
+Egami.Video.Subtitles.PictureSubtitles.CodecId.get -> string!
+Egami.Video.Subtitles.PictureSubtitles.Cues.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.Subtitles.PictureSubtitleCue>!
+Egami.Video.Subtitles.PictureSubtitles.Decode(int index) -> System.Collections.Generic.IReadOnlyList<Egami.Video.Subtitles.SubtitlePicture!>!
+Egami.Video.Subtitles.PictureSubtitles.Language.get -> string?
+Egami.Video.Subtitles.SubtitlePicture
+Egami.Video.Subtitles.SubtitlePicture.Dispose() -> void
+Egami.Video.Subtitles.SubtitlePicture.Pixels.get -> Egami.Raster<Egami.Pixels.Rgba8>!
+Egami.Video.Subtitles.SubtitlePicture.Position.get -> Egami.Point
 Egami.Video.Containers.IMuxer.FinishAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Egami.Video.Containers.IMuxer.WritePacketAsync(Egami.Video.EncodedPacket! packet, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Egami.Video.Containers.HlsPackager.DisposeAsync() -> System.Threading.Tasks.ValueTask
@@ -30,10 +52,19 @@ Egami.Video.VideoWriter.WriteFrameAsync(Egami.YuvRaster! planes, System.Threadin
 Egami.Video.VideoWriter.WriteFrameAsync<TPixel>(Egami.Raster<TPixel>! image, Egami.Video.MediaTime timestamp, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Egami.Video.VideoWriter.WriteFrameAsync<TPixel>(Egami.Raster<TPixel>! image, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Egami.Video.VideoWriter.WritePacketAsync(Egami.Video.EncodedPacket! packet, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
+override Egami.Video.Subtitles.PictureSubtitleCue.GetHashCode() -> int
 Egami.Video.AudioWriter.DisposeAsync() -> System.Threading.Tasks.ValueTask
 Egami.Video.AudioWriter.FinishAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 Egami.Video.AudioWriter.WriteAsync(Egami.Video.Audio.AudioFrame! frame, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.ValueTask
 static Egami.Video.MediaFile.RemuxAsync(System.IO.Stream! input, System.IO.Stream! output, string! outputFormat, System.Func<Egami.Video.TrackInfo!, bool>? tracks = null, Egami.Video.MediaContext? context = null, bool leaveOpen = false, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
+static Egami.Video.Subtitles.PictureSubtitleCue.operator !=(Egami.Video.Subtitles.PictureSubtitleCue left, Egami.Video.Subtitles.PictureSubtitleCue right) -> bool
+static Egami.Video.Subtitles.PictureSubtitleCue.operator ==(Egami.Video.Subtitles.PictureSubtitleCue left, Egami.Video.Subtitles.PictureSubtitleCue right) -> bool
+static Egami.Video.Subtitles.PictureSubtitles.FromPackets(Egami.Video.TrackInfo! track, System.Collections.Generic.IEnumerable<Egami.Video.EncodedPacket!>! packets, Egami.Video.MediaContext? context = null) -> Egami.Video.Subtitles.PictureSubtitles!
+static Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec(string! codecId) -> bool
+static Egami.Video.Subtitles.PictureSubtitles.Load(string! path, int track = 0, Egami.Video.MediaContext? context = null) -> Egami.Video.Subtitles.PictureSubtitles!
+static Egami.Video.Subtitles.PictureSubtitles.ReadTrack(Egami.Video.Containers.IDemuxer! demuxer, Egami.Video.TrackInfo! track, Egami.Video.MediaContext? context = null) -> Egami.Video.Subtitles.PictureSubtitles!
+~override Egami.Video.Subtitles.PictureSubtitleCue.Equals(object obj) -> bool
+~override Egami.Video.Subtitles.PictureSubtitleCue.ToString() -> string
 static Egami.Video.MediaFile.RemuxAsync(string! inputPath, string! outputPath, System.Func<Egami.Video.TrackInfo!, bool>? tracks = null, Egami.Video.MediaContext? context = null, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
 Egami.Video.Containers.HlsLadder.WriteAsync(string! inputPath, System.Func<string!, System.IO.Stream!>! open, Egami.Video.Containers.HlsLadderOptions? options = null, Egami.Video.MediaContext? context = null, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
 Egami.Video.Containers.HlsLadder.WriteAsync(string! inputPath, string! folder, Egami.Video.Containers.HlsLadderOptions? options = null, Egami.Video.MediaContext? context = null, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!

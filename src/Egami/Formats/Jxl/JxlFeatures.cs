@@ -174,12 +174,12 @@ internal static class JxlFeatures
 
             foreach (JxlPatchTarget target in patch.Targets)
             {
-                // Clip the target to the frame.
-                int left = Math.Max(0, -target.X);
-                int top = Math.Max(0, -target.Y);
-                int width = (int)Math.Min(patch.Width, (long)frame.Width - target.X) - left;
-                int height = (int)Math.Min(patch.Height, (long)frame.Height - target.Y) - top;
-                for (int dy = 0; dy < height && width > 0; dy++)
+                if (!ClipPatch(patch, target, frame.Width, frame.Height, out int left, out int top, out int width, out int height))
+                {
+                    continue;
+                }
+
+                for (int dy = 0; dy < height; dy++)
                 {
                     int bi = ((target.Y + top + dy) * frame.Width) + target.X + left;
                     int ni = ((patch.Y0 + top + dy) * source.Width) + patch.X0 + left;
@@ -187,6 +187,21 @@ internal static class JxlFeatures
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Clips a patch's target to the frame: the first column and row of the patch that show, and how many do. A position
+    /// reaches down to <see cref="int.MinValue"/> in a damaged stream, so this counts in longs.
+    /// </summary>
+    internal static bool ClipPatch(JxlPatch patch, JxlPatchTarget target, int frameWidth, int frameHeight, out int left, out int top, out int width, out int height)
+    {
+        long l = Math.Max(0, -(long)target.X);
+        long t = Math.Max(0, -(long)target.Y);
+        long w = Math.Min(patch.Width, (long)frameWidth - target.X) - l;
+        long h = Math.Min(patch.Height, (long)frameHeight - target.Y) - t;
+        bool shows = w > 0 && h > 0;
+        (left, top, width, height) = shows ? ((int)l, (int)t, (int)w, (int)h) : default;
+        return shows;
     }
 
     /// <summary>Reads the splines (K.4).</summary>

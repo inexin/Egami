@@ -84,6 +84,22 @@ internal static class Seeds
     }
 
     /// <summary>
+    /// DVD subtitle seeds: an .idx file's settings and the first packs of its .sub file (tests/video/corpus/subtitles/pictures),
+    /// as the vobsub target takes them.
+    /// </summary>
+    public static void WriteVobSub(string directory)
+    {
+        string corpus = Path.Combine("tests", "video", "corpus", "subtitles", "pictures");
+        string seeds = Directory.CreateDirectory(Path.Combine(directory, "vobsub")).FullName;
+        foreach (string name in (string[])["dvd-colcon", "dvd-ntsc"])
+        {
+            byte[] settings = File.ReadAllBytes(Path.Combine(corpus, name + ".idx"));
+            byte[] data = File.ReadAllBytes(Path.Combine(corpus, name + ".sub"));
+            File.WriteAllBytes(Path.Combine(seeds, name), [(byte)(settings.Length >> 8), (byte)settings.Length, .. settings, .. data]);
+        }
+    }
+
+    /// <summary>
     /// Burn-in seeds: an ASS script with \pos, \move, \fad, \fade, layers and cues that collide; a WebVTT file with cue
     /// settings, a scrolling region, cues that overlap and ::cue style sheets; an SRT file with cues shown together; a full-ASS script
     /// with \t, karaoke, clips, 3D turns, shears, blurs, drawings, wrap styles and resets.
@@ -419,6 +435,7 @@ internal static class Seeds
         WriteAc3(directory);
         WriteSubtitles(directory);
         WriteBurnIn(directory);
+        WriteVobSub(directory);
         WriteTrim(directory);
         WriteFfv1(directory);
         WriteQuickTime(directory);
