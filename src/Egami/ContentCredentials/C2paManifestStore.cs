@@ -93,6 +93,9 @@ public sealed class C2paManifestStore
     /// </summary>
     public string? RemoteUri { get; internal set; }
 
+    /// <summary>Gets the superboxes of the store that are not manifests and have both the Requestable and Label Present toggles set (11.5.3.4), which a store made from this one keeps.</summary>
+    internal IReadOnlyList<ReadOnlyMemory<byte>> KeptBoxes { get; set; } = [];
+
     /// <summary>Gets the statuses about the store as a whole. Each manifest has its own <see cref="C2paManifest.Status"/>.</summary>
     public IReadOnlyList<C2paStatus> Status { get; internal set; }
 

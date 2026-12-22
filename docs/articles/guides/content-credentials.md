@@ -212,7 +212,10 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   `RequireTimeStamp`, an `InvalidOperationException`. With `StapleOcsp`, each certificate of the chain that names an OCSP
   responder is asked, and the answers go in the signature as `rVals` (13.5.2); a certificate the responder says is revoked
   gives a `Signing.CertificateRevoked` warning (the answer is stapled all the same) and one that cannot be asked a
-  `Signing.OcspFailed` or `Signing.OcspSkipped` one. CRLs are never used. Every request takes the cancellation token.
+  `Signing.OcspFailed` or `Signing.OcspSkipped` one. The values are kept only with a time stamp (10.3.2.6): without a
+  `TimeStampUrl` nothing is asked (`Signing.OcspNeedsTimeStamp`), and they are left out again when the time stamp cannot be
+  had (`Signing.OcspDropped`). A signing certificate with an OCSP address and no values gives `Signing.NoRevocationValues`
+  (13.5.2). CRLs are never used. Every request takes the cancellation token.
 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#time-stamp)]
 
@@ -228,7 +231,8 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   no byte that the file's hard binding covers: that the file was published (`c2pa.published`), that its metadata was edited, or
   that something was redacted. It has no hard binding and no thumbnail, and the file's credentials as its one parent. The store
   stays where it is and keeps its length, so no covered byte moves: sign with `C2paSigningOptions.UpdateRoom` to leave
-  padding in the store for updates. An update that does not fit, or that would change a covered byte, throws
+  padding in the store for updates. In an ISO base media file (AVIF, HEIC) the update manifest goes in a box of its own at
+  the end of the file instead, with the purpose `update` (A.5.2), so no room is needed there. An update that does not fit, or that would change a covered byte, throws
   `InvalidOperationException` and leaves the file as it was (the result is checked before the file is replaced). To say
   more, sign a new standard manifest.
 

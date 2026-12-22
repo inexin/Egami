@@ -78,6 +78,7 @@ internal sealed class ContentCredentialsParser
 
         data = data[..store.End];
         List<C2paManifest> manifests = [];
+        List<ReadOnlyMemory<byte>> kept = [];
         while (position < store.End)
         {
             if (!TryNext(bytes, ref position, store.End, out Box box))
@@ -98,6 +99,12 @@ internal sealed class ContentCredentialsParser
 
             if (!IsManifest(manifest.Type))
             {
+                // 11.5.3.4: a box that is Requestable and has a label is kept in a store that is updated.
+                if ((manifest.Toggles & 0x03) == 0x03)
+                {
+                    kept.Add(data[box.Start..box.End]);
+                }
+
                 continue;
             }
 
@@ -128,7 +135,7 @@ internal sealed class ContentCredentialsParser
             return Broken(data, location, "The manifest store holds no manifest.");
         }
 
-        C2paManifestStore result = new(data, manifests, [], location);
+        C2paManifestStore result = new(data, manifests, [], location) { KeptBoxes = kept };
         Link(result);
         return result;
     }

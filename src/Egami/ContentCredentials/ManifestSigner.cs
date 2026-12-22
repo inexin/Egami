@@ -11,6 +11,9 @@ internal sealed class IngredientInput
     internal required C2paVerification? Verification { get; init; }
 
     internal string? MediaType { get; init; }
+
+    /// <summary>Gets the identifier the ingredient's XMP gives it (9.3), when it has no manifest.</summary>
+    internal string? InstanceId { get; init; }
 }
 
 /// <summary>What the signing of a file needs, gathered before the engine starts.</summary>
@@ -32,6 +35,12 @@ internal sealed class SigningRequest
 
     internal string? ParentName { get; init; }
 
+    /// <summary>Gets the identifier of the parent, from its XMP (9.3), when it holds no manifest.</summary>
+    internal string? ParentInstanceId { get; init; }
+
+    /// <summary>Gets the identifier of the signed asset, from its XMP (10.2.2), when it is not one that holds Content Credentials.</summary>
+    internal string? InstanceId { get; init; }
+
     internal required IReadOnlyList<IngredientInput> Ingredients { get; init; }
 
     internal required C2paManifestBuilder Builder { get; init; }
@@ -49,6 +58,15 @@ internal sealed class SigningRequest
 
     /// <summary>Gets the length the store of an update has to have so that the file's bytes stay where they are, or 0 for any.</summary>
     internal int TargetLength { get; init; }
+
+    /// <summary>
+    /// Gets whether the store of an update is written as a box of its own after the file's (A.5.2), so that it holds the update manifest
+    /// and the manifests of an earlier update box (<see cref="UpdateLabels"/>), and not the manifests of the store it adds to.
+    /// </summary>
+    internal bool UpdateBox { get; init; }
+
+    /// <summary>Gets the labels of the manifests an update box the file has holds, which the new update box holds again.</summary>
+    internal IReadOnlyCollection<string> UpdateLabels { get; init; } = [];
 
     /// <summary>Gets a JPEG of the signed file for the claim thumbnail, or <see langword="null"/> for none.</summary>
     internal byte[]? ClaimThumbnail { get; init; }
@@ -81,6 +99,8 @@ internal sealed class ManifestSigner
     private readonly List<byte[]> _copied = [];
     private readonly Dictionary<string, byte[]> _copiedByLabel = new(StringComparer.Ordinal);
     private readonly Dictionary<C2paManifest, (string Label, byte[] Box)> _placed = [];
+    private readonly Dictionary<string, List<C2paManifest>> _owners = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, HashSet<string>> _redactions = new(StringComparer.Ordinal);
     private byte[]? _wholeHash;
     private byte[]? _layoutHash;
     private int _layoutHashFor = -1;
@@ -111,9 +131,12 @@ internal sealed class ManifestSigner
     /// <summary>Gets the end of the signing certificate's validity, which a signature without a time stamp stops verifying at.</summary>
     internal DateTimeOffset SignerExpires => Certificate.TryRead(_request.Signer.Chain[0].ToArray())!.NotAfter;
 
+    /// <summary>Gets whether the signature carries revocation values (<c>rVals</c>).</summary>
+    internal bool HasRevocation => _entryCount > 0;
+
     /// <summary>
     /// Sets the OCSP responses to staple in the unprotected header <c>rVals</c> (13.5.2), known before the claim is signed. They
-    /// take room in the signature structure, so this is called before the first layout.
+    /// take room in the signature structure, so this is called before the first layout; an empty list takes them out again.
     /// </summary>
     internal void SetRevocation(IReadOnlyList<byte[]> responses)
     {
@@ -462,7 +485,7 @@ internal sealed class ManifestSigner
     {
         C2paManifestBuilder builder = _request.Builder;
         CborMap map = new();
-        map.Add("instanceID", "xmp:iid:" + Guid.NewGuid().ToString("D"));
+        map.Add("instanceID", _request.InstanceId ?? "xmp:iid:" + Guid.NewGuid().ToString("D"));
         map.Add("claim_generator_info", GeneratorInfo(builder.Generator ?? EgamiGenerator(), required: true));
         map.Add("signature", "self#jumbf=c2pa.signature");
         map.Add("created_assertions", assertions.Select(a => HashedUri("self#jumbf=c2pa.assertions/" + a.Label, JumbfWriter.Content(a.Box).Span)).ToArray());
@@ -479,9 +502,12 @@ internal sealed class ManifestSigner
     {
         byte[] assertionStore = JumbfWriter.Super(Jumbf.AssertionStore, "c2pa.assertions", [.. assertions.Select(a => (ReadOnlyMemory<byte>)a.Box)]);
         byte[] manifest = JumbfWriter.Super(_request.Update ? Jumbf.UpdateManifest : Jumbf.StandardManifest, ManifestLabel, assertionStore, claim, signature);
+        // 11.5.3.4: the boxes of the file's own store that have to be maintained go with the manifests copied from it.
+        IEnumerable<ReadOnlyMemory<byte>> before = _copied.Select(c => (ReadOnlyMemory<byte>)c)
+            .Concat(_request.UpdateBox ? [] : _request.Parent?.Store.KeptBoxes ?? []);
         ReadOnlyMemory<byte>[] parts = _room >= 8
-            ? [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest, JumbfWriter.Box(Jumbf.Free, new byte[_room - 8])]
-            : [.. _copied.Select(c => (ReadOnlyMemory<byte>)c), manifest];
+            ? [.. before, manifest, JumbfWriter.Box(Jumbf.Free, new byte[_room - 8])]
+            : [.. before, manifest];
         return JumbfWriter.Super(Jumbf.Store, "c2pa", parts);
     }
 
@@ -558,6 +584,21 @@ internal sealed class ManifestSigner
 
         string NextIngredientLabel() => count++ == 0 ? IngredientLabel : IngredientLabel + "__" + (count - 1);
 
+        // The manifests of every ingredient are copied first: which of two that differ by redaction is kept is settled by then, and
+        // the ingredient assertions hash what the store finally holds.
+        if (!created && request.Parent is { Store.Manifests.Count: > 0 } parentCheck)
+        {
+            Place(parentCheck.Store);
+        }
+
+        foreach (IngredientInput input in request.Ingredients)
+        {
+            if (input.Verification is { Store.Manifests.Count: > 0 } check)
+            {
+                Place(check.Store);
+            }
+        }
+
         (string Label, byte[] Box)? parentIngredient = null;
         (string Label, byte[] Box)? parentThumbnail = null;
         if (!created)
@@ -568,7 +609,8 @@ internal sealed class ManifestSigner
                 parentThumbnail = (ThumbnailIngredientLabel, JumbfWriter.EmbeddedAssertion(ThumbnailIngredientLabel, "image/jpeg", picture));
             }
 
-            byte[] cbor = IngredientCbor(builder.ParentTitle ?? request.ParentName, request.ParentFormat, "parentOf", request.Parent, parentThumbnail);
+            byte[] cbor = IngredientCbor(
+                builder.ParentTitle ?? request.ParentName, request.ParentFormat, "parentOf", request.Parent, parentThumbnail, request.ParentInstanceId);
             parentIngredient = (label, JumbfWriter.CborAssertion(label, cbor));
             ingredients.Add(parentIngredient.Value);
         }
@@ -578,7 +620,7 @@ internal sealed class ManifestSigner
         {
             string label = NextIngredientLabel();
             string relationship = input.Source.Relationship == C2paRelationship.InputTo ? "inputTo" : "componentOf";
-            byte[] cbor = IngredientCbor(input.Source.Title, input.MediaType, relationship, input.Verification, null);
+            byte[] cbor = IngredientCbor(input.Source.Title, input.MediaType, relationship, input.Verification, null, input.InstanceId);
             byte[] box = JumbfWriter.CborAssertion(label, cbor);
             ingredients.Add((label, box));
             labels[input.Source] = label;
@@ -604,7 +646,10 @@ internal sealed class ManifestSigner
             actions.Add(first);
         }
 
-        HashSet<C2paIngredient> placed = [];
+        // 16.5.3: a component is placed by a c2pa.placed action, and no other action stands for that. 16.4.1.4.8: a c2pa.placed
+        // action names the ingredients it places, so one the caller left bare places the components no other placed action names.
+        HashSet<C2paIngredient> placed = [.. builder.Actions.Where(a => a.Action == C2paActionName.Placed).SelectMany(a => a.Ingredients)];
+        List<C2paIngredient> unplaced = [.. components.Select(c => c.Source!).Where(s => s.Relationship == C2paRelationship.ComponentOf && !placed.Contains(s))];
         foreach (C2paActionEntry action in builder.Actions)
         {
             if (action.Action is C2paActionName.Created or C2paActionName.Opened)
@@ -612,16 +657,25 @@ internal sealed class ManifestSigner
                 throw new ArgumentException($"\"{action.Action}\" is added by Egami: say what the file is with the digital source type or its Content Credentials.");
             }
 
-            actions.Add(ActionMap(action, action.Ingredients.Select(i => (i, labels[i], components.First(c => c.Source == i).Box)).ToList()));
-            foreach (C2paIngredient ingredient in action.Ingredients)
+            IList<C2paIngredient> listed = action.Ingredients;
+            if (action.Action == C2paActionName.Placed && listed.Count == 0
+                && action.Parameters?.ContainsKey("ingredients") != true && action.Parameters?.ContainsKey("ingredient") != true)
             {
-                placed.Add(ingredient);
+                if (unplaced.Count == 0)
+                {
+                    throw new ArgumentException("A \"c2pa.placed\" action names the ingredients it places (C2paActionEntry.Ingredients), and there are no component ingredients left for it.");
+                }
+
+                listed = [.. unplaced];
+                unplaced.Clear();
             }
+
+            actions.Add(ActionMap(action, listed.Select(i => (i, labels[i], components.First(c => c.Source == i).Box)).ToList()));
         }
 
         foreach ((string label, byte[] box, C2paIngredient? source) in components)
         {
-            if (source!.Relationship == C2paRelationship.ComponentOf && !placed.Contains(source))
+            if (source!.Relationship == C2paRelationship.ComponentOf && unplaced.Contains(source))
             {
                 CborMap place = new();
                 place.Add("action", C2paActionName.Placed);
@@ -716,7 +770,8 @@ internal sealed class ManifestSigner
     // An ingredient assertion (16.5.13): the file, how it relates to the new asset and, when it holds Content Credentials, what
     // checking them found, with its manifests copied into the new store.
     private byte[] IngredientCbor(
-        string? title, string? format, string relationship, C2paVerification? verification, (string Label, byte[] Box)? thumbnail)
+        string? title, string? format, string relationship, C2paVerification? verification, (string Label, byte[] Box)? thumbnail,
+        string? instanceId)
     {
         CborMap map = new();
         if (title is not null)
@@ -730,6 +785,10 @@ internal sealed class ManifestSigner
         }
 
         map.Add("relationship", relationship);
+        if (instanceId is not null)
+        {
+            map.Add("instanceID", instanceId);
+        }
 
         // 16.5.13 and 16.6.1.1.2: the thumbnail is referenced by the ingredient and is one of its related assertions.
         if (thumbnail is { } picture)
@@ -744,15 +803,25 @@ internal sealed class ManifestSigner
             return CborWriter.Encode(map);
         }
 
+        // A manifest that took another label in the new store is named by it in what is recorded about it.
+        Dictionary<string, string> renamed = [];
+        foreach (C2paManifest manifest in verification.Store.Manifests)
+        {
+            if (_placed.TryGetValue(manifest, out (string Label, byte[] Box) placed) && placed.Label != manifest.Label)
+            {
+                renamed[manifest.Label] = placed.Label;
+            }
+        }
+
         CborMap results = new();
-        results.Add("activeManifest", StatusMap(verification.Status));
+        results.Add("activeManifest", StatusMap(verification.Status, renamed));
         if (verification.IngredientDeltas.Count > 0)
         {
             results.Add("ingredientDeltas", verification.IngredientDeltas.Select(d =>
             {
                 CborMap delta = new();
-                delta.Add("ingredientAssertionURI", d.AssertionUri);
-                delta.Add("validationDeltas", StatusMap(d.Status));
+                delta.Add("ingredientAssertionURI", Renamed(d.AssertionUri, renamed)!);
+                delta.Add("validationDeltas", StatusMap(d.Status, renamed));
                 return (object)delta;
             }).ToArray());
         }
@@ -774,7 +843,21 @@ internal sealed class ManifestSigner
         return CborWriter.Encode(map);
     }
 
-    private static CborMap StatusMap(IEnumerable<C2paStatus> statuses)
+    // The URI with the label of a manifest that was relabeled replaced by its new one.
+    private static string? Renamed(string? uri, Dictionary<string, string> renamed)
+    {
+        const string prefix = "self#jumbf=/c2pa/";
+        if (renamed.Count == 0 || uri is null || !uri.StartsWith(prefix, StringComparison.Ordinal))
+        {
+            return uri;
+        }
+
+        int end = uri.IndexOf('/', prefix.Length);
+        string label = end < 0 ? uri[prefix.Length..] : uri[prefix.Length..end];
+        return renamed.TryGetValue(label, out string? changed) ? prefix + changed + (end < 0 ? "" : uri[end..]) : uri;
+    }
+
+    private static CborMap StatusMap(IEnumerable<C2paStatus> statuses, Dictionary<string, string> renamed)
     {
         List<object> success = [];
         List<object> informational = [];
@@ -782,16 +865,17 @@ internal sealed class ManifestSigner
         HashSet<(string, string?)> seen = [];
         foreach (C2paStatus status in statuses)
         {
-            if (!seen.Add((status.Code, status.Uri)))
+            string? uri = Renamed(status.Uri, renamed);
+            if (!seen.Add((status.Code, uri)))
             {
                 continue;
             }
 
             CborMap item = new();
             item.Add("code", status.Code);
-            if (status.Uri is not null)
+            if (uri is not null)
             {
-                item.Add("url", status.Uri);
+                item.Add("url", uri);
             }
 
             if (status.Explanation.Length > 0)
@@ -848,9 +932,12 @@ internal sealed class ManifestSigner
 
     // ---- manifests copied ----------------------------------------------------------------------------------------------------
 
-    // Copies the manifests of a store into the new one. A label already taken by a different manifest gets a new one (9.2).
+    // Copies the manifests of a store into the new one (16.5.13.1). A manifest the new store holds already is not copied again; one
+    // that differs only by redaction is kept, replaced or cut down to the union of the redactions; a label already taken by a
+    // different manifest gets a new one (9.2).
     private void Place(C2paManifestStore store)
     {
+        HashSet<string>? redactions = null;
         foreach (C2paManifest manifest in store.Manifests)
         {
             if (_placed.ContainsKey(manifest))
@@ -858,13 +945,41 @@ internal sealed class ManifestSigner
                 continue;
             }
 
+            redactions ??= RedactionsOf(store);
             byte[] box = JumbfWriter.Box(Jumbf.Superbox, manifest.Data);
+            if (_request.UpdateBox)
+            {
+                // The manifests of the file's own store stay where they are; those of its update box are written again.
+                _placed[manifest] = (manifest.Label, box);
+                if (_request.UpdateLabels.Contains(manifest.Label))
+                {
+                    _copiedByLabel[manifest.Label] = box;
+                    _copied.Add(box);
+                }
+
+                Own(manifest.Label, manifest, redactions);
+                continue;
+            }
+
             string label = manifest.Label;
             if (_copiedByLabel.TryGetValue(label, out byte[]? existing))
             {
-                if (existing.AsSpan().SequenceEqual(box))
+                byte[]? kept = existing.AsSpan().SequenceEqual(box) ? existing
+                    : manifest.IsCompressed ? null : Reconcile(label, existing, box, redactions);
+                if (kept is not null)
                 {
-                    _placed[manifest] = (label, existing);
+                    if (!ReferenceEquals(kept, existing))
+                    {
+                        _copied[_copied.IndexOf(existing)] = kept;
+                        _copiedByLabel[label] = kept;
+                        foreach (C2paManifest owner in _owners[label])
+                        {
+                            _placed[owner] = (label, kept);
+                        }
+                    }
+
+                    _placed[manifest] = (label, kept);
+                    Own(label, manifest, redactions);
                     continue;
                 }
 
@@ -884,7 +999,167 @@ internal sealed class ManifestSigner
             _copiedByLabel[label] = box;
             _copied.Add(box);
             _placed[manifest] = (label, box);
+            Own(label, manifest, redactions);
         }
+    }
+
+    private void Own(string label, C2paManifest manifest, HashSet<string> redactions)
+    {
+        if (!_owners.TryGetValue(label, out List<C2paManifest>? owners))
+        {
+            _owners[label] = owners = [];
+            _redactions[label] = [];
+        }
+
+        owners.Add(manifest);
+        _redactions[label].UnionWith(redactions);
+    }
+
+    // The URIs of the assertions the manifests of a store redact.
+    private static HashSet<string> RedactionsOf(C2paManifestStore store)
+    {
+        HashSet<string> urls = new(StringComparer.Ordinal);
+        foreach (C2paManifest manifest in store.Manifests)
+        {
+            foreach (string redacted in manifest.Claim?.RedactedAssertions ?? [])
+            {
+                urls.Add(ManifestValidator.Absolute(manifest, redacted));
+            }
+        }
+
+        return urls;
+    }
+
+    private sealed record BoxPart(byte[] Bytes, byte[]? Description, List<(string Label, byte[] Box)>? Assertions);
+
+    // The boxes inside a manifest box, with the assertions of the assertion store told apart; null when it cannot be read.
+    private static List<BoxPart>? Split(byte[] box)
+    {
+        ReadOnlySpan<byte> all = box;
+        List<BoxPart> parts = [];
+        int position = 8;
+        while (position < box.Length)
+        {
+            if (!Jumbf.TryReadBox(all, position, box.Length, out Box child))
+            {
+                return null;
+            }
+
+            byte[] bytes = box[child.Start..child.End];
+            if (child.Type == Jumbf.Superbox && Jumbf.TryReadSuperbox(all, child, out JumbfDescription description, out int content)
+                && description.Type == Jumbf.AssertionStore)
+            {
+                List<(string Label, byte[] Box)> assertions = [];
+                for (int at = content; at < child.End;)
+                {
+                    if (!Jumbf.TryReadBox(all, at, child.End, out Box assertion)
+                        || !Jumbf.TryReadSuperbox(all, assertion, out JumbfDescription named, out _) || named.Label is null)
+                    {
+                        return null;
+                    }
+
+                    assertions.Add((named.Label, box[assertion.Start..assertion.End]));
+                    at = assertion.End;
+                }
+
+                parts.Add(new BoxPart(bytes, box[child.PayloadStart..content], assertions));
+            }
+            else
+            {
+                parts.Add(new BoxPart(bytes, null, null));
+            }
+
+            position = child.End;
+        }
+
+        return parts;
+    }
+
+    // 16.5.13.1 step 2.1.2.1: when two manifests of one label differ only by assertions that were redacted, returns the manifest to
+    // keep under the label: the one already there when the redactions were applied to it, the incoming one when they were applied
+    // to that, and when each has redactions the other lacks, the one there cut down to the union of both. Returns null when the
+    // difference is not redaction (the incoming manifest then gets a label of its own).
+    private byte[]? Reconcile(string label, byte[] existing, byte[] incoming, HashSet<string> incomingRedactions)
+    {
+        if (Split(existing) is not { } have || Split(incoming) is not { } added || have.Count != added.Count)
+        {
+            return null;
+        }
+
+        int store = -1;
+        for (int i = 0; i < have.Count; i++)
+        {
+            if ((have[i].Assertions is null) != (added[i].Assertions is null))
+            {
+                return null;
+            }
+
+            if (have[i].Assertions is null)
+            {
+                if (!have[i].Bytes.AsSpan().SequenceEqual(added[i].Bytes))
+                {
+                    return null;
+                }
+            }
+            else if (store >= 0 || !have[i].Description.AsSpan().SequenceEqual(added[i].Description))
+            {
+                return null;
+            }
+            else
+            {
+                store = i;
+            }
+        }
+
+        if (store < 0)
+        {
+            return null;
+        }
+
+        Dictionary<string, byte[]> there = [];
+        Dictionary<string, byte[]> coming = [];
+        foreach ((string name, byte[] bytes) in have[store].Assertions!)
+        {
+            if (!there.TryAdd(name, bytes))
+            {
+                return null;
+            }
+        }
+
+        foreach ((string name, byte[] bytes) in added[store].Assertions!)
+        {
+            if (!coming.TryAdd(name, bytes) || (there.TryGetValue(name, out byte[]? other) && !other.AsSpan().SequenceEqual(bytes)))
+            {
+                return null;
+            }
+        }
+
+        List<string> redactedThere = [.. coming.Keys.Where(k => !there.ContainsKey(k))];
+        List<string> redactedComing = [.. there.Keys.Where(k => !coming.ContainsKey(k))];
+        string Uri(string name) => "self#jumbf=/c2pa/" + label + "/c2pa.assertions/" + name;
+        if (redactedThere.Count + redactedComing.Count == 0
+            || !redactedThere.All(n => _redactions[label].Contains(Uri(n))) || !redactedComing.All(n => incomingRedactions.Contains(Uri(n))))
+        {
+            return null;
+        }
+
+        if (redactedComing.Count == 0)
+        {
+            return existing;
+        }
+
+        if (redactedThere.Count == 0)
+        {
+            return incoming;
+        }
+
+        ReadOnlyMemory<byte>[] remaining =
+        [
+            have[store].Description!,
+            .. have[store].Assertions!.Where(a => !redactedComing.Contains(a.Label)).Select(a => (ReadOnlyMemory<byte>)a.Box),
+        ];
+        ReadOnlyMemory<byte>[] parts = [.. have.Select((p, i) => (ReadOnlyMemory<byte>)(i == store ? JumbfWriter.Box(Jumbf.Superbox, remaining) : p.Bytes))];
+        return JumbfWriter.Box(Jumbf.Superbox, parts);
     }
 
     // 9.2: the generator part is kept (or made empty), then ":", the count and "_1" for a conflict.

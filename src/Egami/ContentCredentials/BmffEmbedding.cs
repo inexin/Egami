@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace Egami.ContentCredentials;
 
@@ -13,38 +14,70 @@ namespace Egami.ContentCredentials;
 internal sealed class BmffEmbedding : StoreEmbedding
 {
     private const int StoreBoxOverhead = 8 + 16 + 4 + 9 + 8; // header, user type, version and flags, "manifest\0", first Merkle offset
+    private const int UpdateBoxOverhead = 8 + 16 + 4 + 7; // header, user type, version and flags, "update\0"
     private const int MaxOffsets = 4_000_000;
 
     private readonly List<BmffBox> _roots;
     private readonly List<BmffBox> _removed;
-    private readonly long _insertAt;
     private readonly List<OffsetField> _fields;
+    private readonly List<(BmffBox Box, string Purpose)> _boxes;
+    private long _insertAt;
+    private BmffBox? _kept;
 
-    private BmffEmbedding(long length, List<BmffBox> roots, List<BmffBox> removed, long insertAt, List<OffsetField> fields)
+    private BmffEmbedding(
+        long length, List<BmffBox> roots, List<BmffBox> removed, long insertAt, List<OffsetField> fields, List<(BmffBox, string)> boxes)
         : base(length)
     {
         _roots = roots;
         _removed = removed;
         _insertAt = insertAt;
         _fields = fields;
+        _boxes = boxes;
+    }
+
+    /// <summary>Gets whether the store is written as an update box after the file's own (A.5.2).</summary>
+    internal bool AppendsUpdate { get; private set; }
+
+    /// <summary>
+    /// Makes the store an update: the box that holds the file's store is kept, with its purpose changed from <c>manifest</c> to
+    /// <c>original</c>, and the new store goes in a box with the purpose <c>update</c> at the end of the file, where it replaces an
+    /// update box the file has (A.5.2). Nothing the hash covers moves, and nothing else is rewritten.
+    /// </summary>
+    internal void UseUpdateBox()
+    {
+        List<(BmffBox Box, string Purpose)> held = [.. _boxes.Where(b => b.Purpose is "manifest" or "original")];
+        if (held.Count != 1)
+        {
+            throw new InvalidOperationException("The file does not hold exactly one box with a manifest store to add an update to.");
+        }
+
+        _kept = held[0].Box;
+        _removed.Clear();
+        _removed.AddRange(_boxes.Where(b => b.Purpose == "update").Select(b => b.Box));
+        _insertAt = SourceLength;
+        AppendsUpdate = true;
     }
 
     internal override bool IsBmff => true;
 
     internal override bool HashDependsOnStoreLength => true;
 
-    internal override long WrappedLength(int storeLength) => StoreBoxOverhead + (long)storeLength;
+    internal override long WrappedLength(int storeLength) => (AppendsUpdate ? UpdateBoxOverhead : StoreBoxOverhead) + (long)storeLength;
 
     internal override IReadOnlyList<Part> Parts(int storeLength) => [.. Boxes(storeLength).SelectMany(b => b.Parts)];
 
     private protected override void WriteWrapped(Stream destination, ReadOnlySpan<byte> store)
     {
+        int overhead = AppendsUpdate ? UpdateBoxOverhead : StoreBoxOverhead;
         Span<byte> head = stackalloc byte[StoreBoxOverhead];
         head.Clear();
-        BinaryPrimitives.WriteUInt32BigEndian(head, (uint)(StoreBoxOverhead + store.Length));
+        head = head[..overhead];
+        BinaryPrimitives.WriteUInt32BigEndian(head, (uint)(overhead + store.Length));
         "uuid"u8.CopyTo(head[4..]);
         SigningUserType.CopyTo(head[8..]);
-        "manifest"u8.CopyTo(head[28..]); // after the version and flags, which are zero; its terminating zero and the offset follow
+
+        // After the version and flags, which are zero; the terminating zero follows, and for a manifest the offset.
+        (AppendsUpdate ? "update"u8 : "manifest"u8).CopyTo(head[28..]);
         destination.Write(head);
         destination.Write(store);
     }
@@ -116,6 +149,11 @@ internal sealed class BmffEmbedding : StoreEmbedding
             }
         }
 
+        if (_kept is { } kept && _boxes.First(b => b.Box == kept).Purpose == "manifest")
+        {
+            patches.Add(new Patch(kept.Offset + kept.Header + 20, "original"u8.ToArray()));
+        }
+
         patches.Sort((a, b) => a.Offset.CompareTo(b.Offset));
         List<(long, bool, List<Part>)> boxes = [];
         long position = 0;
@@ -146,7 +184,7 @@ internal sealed class BmffEmbedding : StoreEmbedding
 
             List<Part> parts = [];
             AddRange(parts, root.Offset, root.Size, patches);
-            bool excluded = root.Type == "mfra";
+            bool excluded = root.Type == "mfra" || (_kept is not null && root == _kept);
             if (excluded)
             {
                 parts = [.. parts.Select(p => p with { Excluded = true })];
@@ -181,6 +219,7 @@ internal sealed class BmffEmbedding : StoreEmbedding
         }
 
         List<BmffBox> removed = [];
+        List<(BmffBox, string)> boxes = [];
         foreach (BmffBox root in roots)
         {
             if (root.Type is "moof" or "sidx")
@@ -198,6 +237,8 @@ internal sealed class BmffEmbedding : StoreEmbedding
                 }
 
                 removed.Add(root);
+                int end = purpose.IndexOf((byte)0);
+                boxes.Add((root, Encoding.ASCII.GetString(purpose[..(end < 0 ? purpose.Length : end)])));
             }
         }
 
@@ -234,7 +275,7 @@ internal sealed class BmffEmbedding : StoreEmbedding
         }
 
         long insertAt = roots[0].End;
-        return new BmffEmbedding(length, roots, removed, insertAt, fields);
+        return new BmffEmbedding(length, roots, removed, insertAt, fields, boxes);
     }
 
     private static IEnumerable<BmffBox> Descend(BmffBox box, params string[] path)

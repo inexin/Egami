@@ -45,18 +45,40 @@ internal sealed class ContentValidator
         status.AddRange(Check(active));
         List<C2paIngredientDelta> deltas = [];
         bool structure = false;
+
+        // 16.5.13.4.3: an ingredient assertion records, for each ingredient assertion of the history it covers, the results that
+        // differ from what that assertion recorded itself. Whoever signed over the history has acknowledged those (16.5.13.4.1),
+        // so they are not new findings here.
+        Dictionary<string, HashSet<(string, string?)>> acknowledged = new(StringComparer.Ordinal);
+        foreach (Ingredient ingredient in _ingredients)
+        {
+            foreach ((string uri, List<C2paStatus> results) in RecordedDeltas(ingredient.Assertion.Value))
+            {
+                if (!acknowledged.TryGetValue(uri, out HashSet<(string, string?)>? set))
+                {
+                    acknowledged[uri] = set = [];
+                }
+
+                set.UnionWith(results.Select(Key));
+            }
+        }
+
         foreach (Ingredient ingredient in _ingredients)
         {
             (List<C2paStatus> computed, List<C2paStatus> recorded) = CheckIngredient(ingredient, status);
             HashSet<(string, string?)> known = [.. recorded.Select(Key)];
-            HashSet<(string, string?)> found = [.. computed.Select(Key)];
             List<C2paStatus> added = [.. computed.Where(s => !known.Contains(Key(s)))];
-            structure |= added.Any(IsStructureFailure);
-            added.AddRange(recorded.Where(s => !found.Contains(Key(s))));
-            if (added.Count > 0)
+            string uri = UriOf(ingredient);
+            if (acknowledged.TryGetValue(uri, out HashSet<(string, string?)>? told))
             {
-                deltas.Add(new C2paIngredientDelta(UriOf(ingredient), added));
+                structure |= added.Any(s => !told.Contains(Key(s)) && IsStructureFailure(s));
             }
+            else
+            {
+                structure |= added.Any(IsStructureFailure);
+            }
+
+            deltas.Add(new C2paIngredientDelta(uri, added));
         }
 
         return new Manifests(status, deltas, _checked, structure);
@@ -243,6 +265,39 @@ internal sealed class ContentValidator
         return ManifestValidator.Matches(algorithm, box, reference.Hash);
     }
 
+    // The delta results an ingredient assertion records for the ingredient assertions of the history it covers, by their URIs.
+    private static List<(string Uri, List<C2paStatus> Results)> RecordedDeltas(JsonElement value)
+    {
+        List<(string, List<C2paStatus>)> recorded = [];
+        if (value.TryGetProperty("validationResults", out JsonElement results) && results.ValueKind == JsonValueKind.Object)
+        {
+            foreach (JsonElement delta in AssertionDecoder.Array(results, "ingredientDeltas"))
+            {
+                if (delta.ValueKind != JsonValueKind.Object || AssertionDecoder.Text(delta, "ingredientAssertionURI") is not string uri
+                    || !delta.TryGetProperty("validationDeltas", out JsonElement deltas) || deltas.ValueKind != JsonValueKind.Object)
+                {
+                    continue;
+                }
+
+                List<C2paStatus> statuses = [];
+                foreach (JsonProperty list in deltas.EnumerateObject().Where(l => l.Value.ValueKind == JsonValueKind.Array))
+                {
+                    foreach (JsonElement item in list.Value.EnumerateArray())
+                    {
+                        if (AssertionDecoder.Text(item, "code") is string code)
+                        {
+                            statuses.Add(new C2paStatus(code, AssertionDecoder.Text(item, "url"), code));
+                        }
+                    }
+                }
+
+                recorded.Add((uri, statuses));
+            }
+        }
+
+        return recorded;
+    }
+
     // What the ingredient assertion says was found when the ingredient was added: validationResults, or the older list.
     private static List<C2paStatus> Recorded(JsonElement value)
     {
@@ -277,20 +332,10 @@ internal sealed class ContentValidator
             }
         }
 
-        if (value.TryGetProperty("validationResults", out JsonElement results) && results.ValueKind == JsonValueKind.Object)
+        if (value.TryGetProperty("validationResults", out JsonElement results) && results.ValueKind == JsonValueKind.Object
+            && results.TryGetProperty("activeManifest", out JsonElement manifest))
         {
-            if (results.TryGetProperty("activeManifest", out JsonElement manifest))
-            {
-                AddMap(manifest);
-            }
-
-            foreach (JsonElement delta in AssertionDecoder.Array(results, "ingredientDeltas"))
-            {
-                if (delta.ValueKind == JsonValueKind.Object && delta.TryGetProperty("validationDeltas", out JsonElement deltas))
-                {
-                    AddMap(deltas);
-                }
-            }
+            AddMap(manifest);
         }
 
         if (value.TryGetProperty("validationStatus", out JsonElement old))
