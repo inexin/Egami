@@ -52,7 +52,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
                 ? demuxer.Tracks.FirstOrDefault(t => t.Number == n) as VideoTrackInfo
                     ?? throw new ArgumentException($"Track {n} is not a video track.", nameof(options))
                 : demuxer.Info.VideoTrack)
-            ?? throw new UnsupportedFormatException("The file has no video track.");
+            ?? throw ReferenceFollower.NoTrack(demuxer.Info, "The file has no video track.");
         _decoder = VideoCodecs.CreateDecoder(Track, (_options.Decoder ?? VideoDecoderOptions.Default) with { Errors = _options.Errors }, context);
         _trace = trace;
         if (trace?.Recorded is { } activity)
@@ -141,11 +141,14 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Opens a video file on the thread pool. See <see cref="Open(string, VideoReaderOptions?, MediaContext?)"/>.</summary>
+    /// <summary>
+    /// Opens a video file on the thread pool. See <see cref="Open(string, VideoReaderOptions?, MediaContext?)"/>. A reference
+    /// movie's <see cref="MovFormat.OpenReference"/> is awaited, holding no thread while it runs.
+    /// </summary>
     /// <param name="path">The file path.</param>
     /// <param name="options">Which track and how to decode.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
-    /// <param name="cancellationToken">Cancels before the open starts.</param>
+    /// <param name="cancellationToken">Cancels before the open starts, and goes to <see cref="MovFormat.OpenReference"/>.</param>
     /// <returns>The reader. The caller must dispose it.</returns>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-open-async"/>
@@ -153,7 +156,10 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     public static Task<VideoReader> OpenAsync(string path, VideoReaderOptions? options = null, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Task.Run(() => Open(path, options, context), cancellationToken);
+        context ??= MediaContext.Default;
+        return Task.Run(
+            () => OpenTracedAsync(() => MediaFile.OpenFileAsync(path, context, FileOptions.SequentialScan, keepToken: false, cancellationToken), options, context),
+            cancellationToken);
     }
 
     /// <summary>
@@ -190,7 +196,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <param name="options">Which track and how to decode.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
     /// <param name="leaveOpen">Whether disposing the reader leaves the stream open; otherwise an open that fails closes it too.</param>
-    /// <param name="cancellationToken">Cancels the header reads.</param>
+    /// <param name="cancellationToken">Cancels the header reads, and goes to <see cref="MovFormat.OpenReference"/>, which is awaited.</param>
     /// <returns>The reader. The caller must dispose it.</returns>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-open-async-stream"/>
@@ -201,9 +207,12 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
         if (stream is FileStream or MemoryStream)
         {
             // As the prefetching open below does, a stream the reader would own is closed when it cannot be opened.
+            MediaContext used = context ?? MediaContext.Default;
             try
             {
-                return await Task.Run(() => Open(stream, options, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+                return await Task.Run(
+                    () => OpenTracedAsync(() => MediaFile.OpenThenFollowAsync(stream, used, leaveOpen, keepToken: false, cancellationToken), options, used),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch when (!leaveOpen)
             {
@@ -214,6 +223,22 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
 
         context ??= MediaContext.Default;
         return Traced(await MediaFile.OpenStreamAsync(stream, leaveOpen, context, cancellationToken).ConfigureAwait(false), options, context);
+    }
+
+    /// <summary>Opens as <see cref="Open(Stream, VideoReaderOptions?, MediaContext?, bool)"/> does, recording the open, with a demuxer that is awaited.</summary>
+    private static async Task<VideoReader> OpenTracedAsync(Func<Task<IDemuxer>> open, VideoReaderOptions? options, MediaContext context)
+    {
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            return Create(await open().ConfigureAwait(false), options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Makes a reader over a demuxer opened asynchronously, recording the open as <see cref="Open(Stream, VideoReaderOptions?, MediaContext?, bool)"/> does.</summary>

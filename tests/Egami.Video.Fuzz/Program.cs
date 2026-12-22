@@ -608,8 +608,9 @@ static void EncodeHevc(Stream stream)
 // non-seekable stream.
 static void Demux(Stream stream)
 {
-    MediaContext context = Context();
     byte[] data = ReadAll(stream);
+    // A reference movie is followed back into the same bytes, so the follower's bounds run too.
+    MediaContext context = Context().WithContainer(new MovFormat { OpenReference = (_, _) => Task.FromResult<Stream?>(new MemoryStream(data)) });
     try
     {
         using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(data), context);

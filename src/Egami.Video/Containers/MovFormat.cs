@@ -7,6 +7,8 @@ namespace Egami.Video.Containers;
 /// exactly as it does there. Writing makes a QuickTime movie rather than ISO MP4: the qt brand, QuickTime's handler, sound and
 /// video descriptions, and the uncompressed layouts editing applications use. Registered ahead of <see cref="Mp4Format"/> in
 /// <see cref="MediaContext.Default"/>, so a .mov output is QuickTime; <see cref="Mp4Format"/> chosen by name still writes MP4.
+/// A movie with a compressed header (cmov) reads as any other. A reference movie, which only points to other movies, lists them
+/// in <see cref="MediaInfo.ReferenceMovies"/>, or opens one through <see cref="OpenReference"/>.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Video.cs" region="video-mov"/>
@@ -55,6 +57,32 @@ public sealed class MovFormat : ContainerFormat
         }
     }
 
+    /// <summary>
+    /// Gets the callback that opens a movie a reference movie points to, or <see langword="null"/> (the default) to list the
+    /// alternatives in <see cref="MediaInfo.ReferenceMovies"/> and open none. It is asked for one alternative after another,
+    /// best first, until it returns a stream that opens as media with at least one track; that movie is then what was opened,
+    /// its packets and <see cref="MediaInfo"/>. Return <see langword="null"/> to pass an alternative over. The reader disposes
+    /// the stream. A reference movie may point to another: at most 8 deep and 64 calls in one open. When none opens, the
+    /// reference movie itself is what was opened, with no tracks and a "mov-reference-unresolved" <see cref="MediaWarning"/>.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The URL comes from the file: check it before opening anything, so a file cannot name a path or a server of its choice.
+    /// </para>
+    /// <para>
+    /// The synchronous calls wait for the returned task. <see cref="MediaFile.OpenDemuxerAsync(string, MediaContext?, CancellationToken)"/>
+    /// and the other asynchronous calls, on a path, a stream or a URI, await it, with their token.
+    /// </para>
+    /// <para>
+    /// Only this format follows references. An <see cref="Mp4Format"/> registered ahead of it, for
+    /// <see cref="Mp4Format.IgnoreEditLists"/> say, reads .mov files in its place and only lists the alternatives.
+    /// </para>
+    /// </remarks>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Video.cs" region="video-reference-movie"/>
+    /// </example>
+    public Func<ReferenceMovie, CancellationToken, Task<Stream?>>? OpenReference { get; init; }
+
     /// <inheritdoc/>
     public override bool CanMux => true;
 
@@ -62,7 +90,24 @@ public sealed class MovFormat : ContainerFormat
     public override bool IsMatch(ReadOnlySpan<byte> header) => Mp4Format.Instance.IsMatch(header);
 
     /// <inheritdoc/>
-    public override IDemuxer OpenDemuxer(Stream stream, MediaContext context, bool leaveOpen) => Mp4Format.Instance.OpenDemuxer(stream, context, leaveOpen);
+    public override IDemuxer OpenDemuxer(Stream stream, MediaContext context, bool leaveOpen)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        ArgumentNullException.ThrowIfNull(context);
+        CancellationToken cancellation = MediaSource.CancellationOf(stream);
+        IDemuxer movie = Mp4Format.Instance.OpenDemuxer(stream, context, leaveOpen);
+        ValueTask<IDemuxer> followed = FollowAsync(movie, context, async: false, keepToken: false, cancellation);
+        return followed.IsCompleted ? followed.Result : followed.AsTask().GetAwaiter().GetResult();
+    }
+
+    /// <summary>
+    /// Returns <paramref name="movie"/>, or, when it is a reference movie and <see cref="OpenReference"/> is set, the movie it
+    /// leads to, having disposed it. A failure disposes it too.
+    /// </summary>
+    internal ValueTask<IDemuxer> FollowAsync(IDemuxer movie, MediaContext context, bool async, bool keepToken, CancellationToken cancellationToken) =>
+        OpenReference is { } resolver && movie.Info.ReferenceMovies.Count > 0
+            ? new ReferenceFollower(resolver, context, async, keepToken, cancellationToken).FollowAsync(movie)
+            : new(movie);
 
     /// <summary>
     /// Creates a muxer that writes a QuickTime movie: ftyp with the qt brand, moov, a wide atom and one mdat; QuickTime media and
