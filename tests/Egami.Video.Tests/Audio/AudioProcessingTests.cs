@@ -308,6 +308,8 @@ public class AudioAllocationTests
     [InlineData("mp3/mp2-stereo.mp2")]
     [InlineData("ac3/ac3-51-48k.ac3")]
     [InlineData("ac3-decode/stereo-96k-cpl.ac3")]
+    [InlineData("../quicktime/ima4-classic-stereo-v1.mov")]
+    [InlineData("../quicktime/mace6-stereo-v0.mov")]
     public void DecodeLoopAllocatesNoSampleMemory(string name)
     {
         List<EncodedPacket> packets = [];
