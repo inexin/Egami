@@ -292,6 +292,9 @@ public sealed class LottieAnimation
     /// </summary>
     internal static bool Matches(ReadOnlySpan<byte> header)
     {
+        // A caller may pass a whole file; only its start is searched.
+        header = header[..Math.Min(header.Length, VectorFormat.Lottie.SignatureLength)];
+
         // A .tgs is gzipped Lottie, a .lottie package a ZIP.
         if (LottiePackage.IsGzip(header))
         {

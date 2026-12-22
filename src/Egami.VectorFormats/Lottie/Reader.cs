@@ -463,7 +463,7 @@ internal sealed partial class Reader
         ReadOnlyMemory<byte>? picture = null;
         if (Text(asset, "sid") is string sid)
         {
-            if (_slots.TryGetValue(sid, out JsonElement slot) && slot.ValueKind == JsonValueKind.Object)
+            if (_slots.TryGetValue(sid, out JsonElement slot) && KindOf(slot) == SlotKind.Picture)
             {
                 source = slot;
                 _taken.Add(sid);
@@ -813,6 +813,12 @@ internal sealed partial class Reader
             float[] value = new float[3];
             color.Evaluate(0, value);
             return new Animatable(value[0] / 255, value[1] / 255, value[2] / 255);
+        }
+
+        // Properties that share a slot share its keyframes, which are scaled once.
+        if (!_scaled.Add(color.Keys))
+        {
+            return color;
         }
 
         foreach (Keyframe key in color.Keys)
