@@ -24685,7 +24685,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Video.Subtitles.PictureSubtitles",
-      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.PictureSubtitles.yml\" sourcestartlinenumber=\"1\">Subtitles that are pictures, not text: DVD subpictures (VobSub), from a media file's track or an <code>.idx</code> and\n<code>.sub</code> pair. The times are read at once; each picture stays compressed until <xref href=\"Egami.Video.Subtitles.PictureSubtitles.Decode(System.Int32)\" data-throw-if-not-resolved=\"false\"></xref> draws it.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.PictureSubtitles.yml\" sourcestartlinenumber=\"1\">Subtitles that are pictures, not text: Blu-ray presentation graphics (PGS) and DVD subpictures (VobSub), from a media\nfile's track, a <code>.sup</code> file or an <code>.idx</code> and <code>.sub</code> pair. The times are read at once; each picture stays\ncompressed until <xref href=\"Egami.Video.Subtitles.PictureSubtitles.Decode(System.Int32)\" data-throw-if-not-resolved=\"false\"></xref> draws it.</p>\n"
     },
     {
       "type": "ManagedReference",

@@ -90,7 +90,7 @@
 <p>Egami.Video reads and writes text subtitle files in the <code>Egami.Video.Subtitles</code> namespace: SubRip (.srt), WebVTT (.vtt),
 Advanced SubStation Alpha (.ass) and SubStation Alpha v4 (.ssa, read only). It is fully managed, with no rendering: cues are
 text with styling and placement, ready to edit, retime, convert or show.</p>
-<p>DVD subtitles, which are pictures, have their own class: see <a href="#picture-subtitles">Picture subtitles</a>.</p>
+<p>Blu-ray and DVD subtitles, which are pictures, have their own class: see <a href="#picture-subtitles">Picture subtitles</a>.</p>
 <ul>
 <li>Reading is lenient, as players are. A malformed line is repaired and reported as <code>Subtitle.Repaired</code>; a
 <code>SubtitleReaderOptions</code> with <code>Strict</code> set throws a <code>CorruptDataException</code> instead.</li>
@@ -307,11 +307,17 @@ using (IMuxer output = MediaFile.CreateMuxer(&quot;captioned.webm&quot;, [.. inp
     }
 }
 </code></pre><h2 id="picture-subtitles">Picture subtitles</h2>
-<p>DVD subtitles are pictures, not text. <code>PictureSubtitles</code> reads them from a media file's track (<code>CodecIds.VobSub</code>, as Matroska
-stores them) with <code>ReadTrack</code> or <code>FromPackets</code>, or from the <code>.idx</code> and <code>.sub</code> pair ripping tools write with <code>Load</code>, which
-takes the number of the language when the pair holds several. <code>IsPictureCodec</code> tells which tracks it reads.</p>
-<p><code>Cues</code> gives each subtitle's start, end and forced flag. <code>Decode</code> draws one when you ask for it, as RGBA pixels with straight
-alpha and their position on <code>Canvas</code>, the disc's frame. The colours come from the palette in the <code>.idx</code> file or the track's
+<p>Blu-ray and DVD subtitles are pictures, not text. <code>PictureSubtitles</code> reads them from a media file's track (<code>CodecIds.Pgs</code> or
+<code>CodecIds.VobSub</code>, as Matroska stores them) with <code>ReadTrack</code> or <code>FromPackets</code>, or with <code>Load</code> from the files ripping tools
+write: a Blu-ray <code>.sup</code> file, or a DVD's <code>.idx</code> and <code>.sub</code> pair, where <code>Load</code> takes the number of the language when the pair
+holds several. <code>IsPictureCodec</code> tells which tracks it reads.</p>
+<p><code>Cues</code> gives each subtitle's start, end and forced flag. <code>Decode</code> draws one when you ask for it: one <code>SubtitlePicture</code> for a
+DVD subtitle, one for each object a Blu-ray subtitle shows, each with RGBA pixels of straight alpha, its own forced flag and
+its position on <code>Canvas</code>, the disc's frame.</p>
+<p>For Blu-ray subtitles (PGS), windows, cropped objects, objects sent in pieces and palette-only changes (the usual fade) are
+followed; the colours are read as limited-range BT.709 for video above 576 lines and BT.601 below. A subtitle that is never
+cleared lasts as long as its packet or 10 seconds.</p>
+<p>For DVD subtitles, the colours come from the palette in the <code>.idx</code> file or the track's
 header, with <code>custom colors</code> applied; a track without a palette is drawn in greys. A subtitle that changes while it shows,
 such as a fade, gives a cue for each look, and colour changes inside a picture are drawn. A subtitle that never says when it
 goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds. The <code>.idx</code> file's <code>delay</code> and

@@ -170054,6 +170054,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Subtitles.SubtitlePicture.Dispose
   nameWithType: SubtitlePicture.Dispose
+- uid: Egami.Video.Subtitles.SubtitlePicture.Forced
+  name: Forced
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Forced
+  commentId: P:Egami.Video.Subtitles.SubtitlePicture.Forced
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Forced
+  nameWithType: SubtitlePicture.Forced
+- uid: Egami.Video.Subtitles.SubtitlePicture.Forced*
+  name: Forced
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Forced_
+  commentId: Overload:Egami.Video.Subtitles.SubtitlePicture.Forced
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Forced
+  nameWithType: SubtitlePicture.Forced
 - uid: Egami.Video.Subtitles.SubtitlePicture.Pixels
   name: Pixels
   href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Pixels
