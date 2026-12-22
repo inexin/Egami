@@ -23,6 +23,9 @@
   </ItemGroup>
 
   <ItemGroup>
+    <None Include="../video/corpus/subtitles/pictures/dvd-pal.idx" Link="images/movie.idx" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/subtitles/pictures/dvd-pal.sub" Link="images/movie.sub" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/subtitles/pictures/dvd-pal.mkv" Link="images/disc.mkv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/ops/duck.png" Link="images/duck.png" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/c2pa/signed.jpg" Link="images/signed.jpg" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/gif/loop-3.gif" Link="images/loop.gif" CopyToOutputDirectory="PreserveNewest" />

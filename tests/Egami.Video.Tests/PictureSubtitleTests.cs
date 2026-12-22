@@ -1,0 +1,265 @@
+using System.Runtime.InteropServices;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
+
+using Egami.Pixels;
+using Egami.Video.Containers;
+using Egami.Video.Subtitles;
+
+namespace Egami.Video.Tests;
+
+public class PictureSubtitleTests
+{
+    private const string Palette = "palette: 000000, ffffff, 808080, ff0000, 00ff00, 0000ff, ffff00, 00ffff, ff00ff, 401020, 104020, 102040, c0c0c0, eb8010, 2060e0, 101010\n";
+    private static string Folder => Path.Combine(Corpus.Directory, "subtitles", "pictures");
+
+    private static JsonElement Expected(string name) =>
+        JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, name + ".json"))).RootElement;
+
+    /// <summary>Checks every cue against the fixture script's picture: times, forced, place and pixels.</summary>
+    private static void Check(PictureSubtitles subtitles, JsonElement expected, int track, long tolerance = 0)
+    {
+        JsonElement[] wanted = [.. expected.GetProperty("tracks")[track].GetProperty("subtitles").EnumerateArray()];
+        Assert.Equal(wanted.Length, subtitles.Cues.Count);
+        Assert.Equal(expected.GetProperty("width").GetInt32(), subtitles.Canvas.Width);
+        Assert.Equal(expected.GetProperty("height").GetInt32(), subtitles.Canvas.Height);
+        Rational clock = new(1, 90_000);
+        for (int i = 0; i < wanted.Length; i++)
+        {
+            PictureSubtitleCue cue = subtitles.Cues[i];
+            JsonElement want = wanted[i];
+            Assert.InRange(cue.Start.Rescale(clock).Ticks - want.GetProperty("start").GetInt64(), -tolerance, tolerance);
+            long end = want.GetProperty("end").ValueKind == JsonValueKind.Null
+                ? wanted[i + 1].GetProperty("start").GetInt64()
+                : want.GetProperty("end").GetInt64();
+            Assert.InRange(cue.End.Rescale(clock).Ticks - end, -tolerance, tolerance);
+            Assert.Equal(want.GetProperty("forced").GetBoolean(), cue.Forced);
+
+            SubtitlePicture picture = Assert.Single(subtitles.Decode(i));
+            using (picture)
+            {
+                Assert.Equal((want.GetProperty("x").GetInt32(), want.GetProperty("y").GetInt32()), (picture.Position.X, picture.Position.Y));
+                Assert.Equal((want.GetProperty("width").GetInt32(), want.GetProperty("height").GetInt32()), (picture.Pixels.Width, picture.Pixels.Height));
+                Assert.Equal(want.GetProperty("sha256").GetString(), Hash(picture.Pixels));
+            }
+        }
+    }
+
+    private static string Hash(Raster<Rgba8> raster)
+    {
+        using IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+        for (int y = 0; y < raster.Height; y++)
+        {
+            hash.AppendData(MemoryMarshal.AsBytes(raster.Row(y)));
+        }
+
+        return Convert.ToHexStringLower(hash.GetHashAndReset());
+    }
+
+    [Theory]
+    [InlineData("dvd-pal", 0)]
+    [InlineData("dvd-pal", 1)]
+    [InlineData("dvd-colcon", 0)]
+    [InlineData("dvd-ntsc", 0)]
+    public void VobSubPairMatchesTheFixture(string name, int track)
+    {
+        List<MediaWarning> warnings = [];
+        PictureSubtitles subtitles = PictureSubtitles.Load(
+            Path.Combine(Folder, name + ".idx"), track, MediaContext.Default with { Warnings = warnings.Add });
+
+        Check(subtitles, Expected(name), track);
+        Assert.Equal(track == 0 ? "en" : "de", subtitles.Language);
+        Assert.Equal(CodecIds.VobSub, subtitles.CodecId);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void SubPathAlsoLoads() =>
+        Assert.Equal(8, PictureSubtitles.Load(Path.Combine(Folder, "dvd-pal.sub")).Cues.Count);
+
+    [Theory]
+    [InlineData("dvd-pal", 0)]
+    [InlineData("dvd-pal", 1)]
+    [InlineData("dvd-colcon", 0)]
+    public void MatroskaTrackMatchesTheFixture(string name, int track)
+    {
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, name + ".mkv"));
+        TrackInfo info = demuxer.Tracks.Where(t => PictureSubtitles.IsPictureCodec(t.CodecId)).ElementAt(track);
+        List<MediaWarning> warnings = [];
+
+        PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, info, MediaContext.Default with { Warnings = warnings.Add });
+
+        Check(subtitles, Expected(name), track);
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void TextTracksAreRefused()
+    {
+        TrackInfo track = Track(CodecIds.SubRip, "");
+        Assert.False(PictureSubtitles.IsPictureCodec(track.CodecId));
+        Assert.Throws<NotSupportedException>(() => PictureSubtitles.FromPackets(track, []));
+    }
+
+    [Fact]
+    public void MissingTrackAndEmptyIndexThrow()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => PictureSubtitles.Load(Path.Combine(Folder, "dvd-pal.idx"), 2));
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".idx");
+        File.WriteAllText(path, "# VobSub index file, v7\n");
+        try
+        {
+            Assert.Throws<CorruptDataException>(() => PictureSubtitles.Load(path));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void DelaysAddUpAndCustomColorsReplaceThePalette()
+    {
+        string folder = Directory.CreateTempSubdirectory("egami-vobsub-").FullName;
+        try
+        {
+            string index = File.ReadAllText(Path.Combine(Folder, "dvd-ntsc.idx"))
+                .Replace("custom colors: OFF, tridx: 0000, colors: 000000, 000000, 000000, 000000",
+                    "custom colors: ON, tridx: 1000, colors: 000000, 112233, 445566, 778899")
+                .Replace("timestamp:", "delay: +00:00:01:000\ndelay: -00:00:00:250\ntimestamp:");
+            File.WriteAllText(Path.Combine(folder, "a.idx"), index);
+            File.Copy(Path.Combine(Folder, "dvd-ntsc.sub"), Path.Combine(folder, "a.sub"));
+
+            PictureSubtitles subtitles = PictureSubtitles.Load(Path.Combine(folder, "a.idx"));
+
+            Assert.Equal(TimeSpan.FromMilliseconds(1150), subtitles.Cues[0].Start.ToTimeSpan());
+            using SubtitlePicture picture = subtitles.Decode(0)[0];
+            Assert.Equal(default, picture.Pixels.Row(0)[0]); // Background: clear by tridx.
+            Assert.Equal(new Rgba8(0x44, 0x55, 0x66, 255), picture.Pixels.Row(2)[2]); // Emphasis 1.
+            Assert.Equal(new Rgba8(0x11, 0x22, 0x33, 255), picture.Pixels.Row(10)[10]); // Pattern.
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void LaterSequencesGiveOneCueForEachLook()
+    {
+        // A 4x2 picture of pattern pixels that fades from opaque to half, hides and comes back.
+        byte[] unit = Unit(
+            (0, [0x03, 0x32, 0x10, 0x04, 0x00, 0xF0, 0x05, 0x00, 0x00, 0x03, 0x00, 0x00, 0x01, 0x06, 0x00, 0x04, 0x00, 0x06, 0x01]),
+            (10, [0x04, 0x00, 0x80]),
+            (20, [0x02]),
+            (30, [0x01]),
+            (40, [0x02]));
+
+        PictureSubtitles subtitles = PictureSubtitles.FromPackets(Track(CodecIds.VobSub, "size: 720x480\n" + Palette), [Packet(unit, 1000)]);
+
+        long[] starts = [.. subtitles.Cues.Select(c => c.Start.Rescale(new Rational(1, 90_000)).Ticks - 90_000)];
+        long[] ends = [.. subtitles.Cues.Select(c => c.End.Rescale(new Rational(1, 90_000)).Ticks - 90_000)];
+        Assert.Equal([0L, 10 * 1024, 30 * 1024], starts);
+        Assert.Equal([10L * 1024, 20 * 1024, 40 * 1024], ends);
+        using SubtitlePicture first = subtitles.Decode(0)[0];
+        using SubtitlePicture second = subtitles.Decode(1)[0];
+        Assert.Equal(new Rgba8(255, 255, 255, 255), first.Pixels.Row(1)[3]);
+        Assert.Equal(new Rgba8(255, 255, 255, 136), second.Pixels.Row(1)[3]);
+    }
+
+    [Fact]
+    public void ASequencePointingBackwardsStopsWithAWarning()
+    {
+        byte[] unit = Unit((0, [0x01]), (5, [0x02]));
+        int second = (unit[2] << 8 | unit[3]) + 6;
+        (unit[second + 2], unit[second + 3]) = (0, 6); // The last sequence points before itself.
+        List<MediaWarning> warnings = [];
+
+        PictureSubtitles subtitles = PictureSubtitles.FromPackets(
+            Track(CodecIds.VobSub, Palette), [Packet(unit, 0)], MediaContext.Default with { Warnings = warnings.Add });
+
+        Assert.Single(subtitles.Cues);
+        Assert.Equal("subtitle-corrupt", Assert.Single(warnings).Code);
+        Assert.Empty(subtitles.Decode(0)); // No display area was set.
+    }
+
+    [Fact]
+    public void DamagedUnitsDoNotThrow()
+    {
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, "dvd-colcon.mkv"));
+        TrackInfo track = demuxer.Tracks[0];
+        List<byte[]> units = [];
+        while (demuxer.ReadPacket() is { } packet)
+        {
+            units.Add(packet.Data.ToArray());
+            packet.Dispose();
+        }
+
+        Random random = new(7);
+        foreach (byte[] original in units)
+        {
+            for (int length = 0; length <= original.Length; length += 3)
+            {
+                DecodeAll(track, original[..length]);
+            }
+
+            for (int round = 0; round < 400; round++)
+            {
+                byte[] unit = [.. original];
+                for (int change = random.Next(1, 8); change > 0; change--)
+                {
+                    // Most changes go to the header and the control sequences at the end.
+                    int at = random.Next(2) == 0 ? random.Next(unit.Length) : unit.Length - 1 - random.Next(Math.Min(120, unit.Length));
+                    unit[at] = (byte)random.Next(256);
+                }
+
+                DecodeAll(track, unit);
+            }
+        }
+    }
+
+    private static void DecodeAll(TrackInfo track, byte[] unit)
+    {
+        PictureSubtitles subtitles = PictureSubtitles.FromPackets(track, [Packet(unit, 0)]);
+        for (int i = 0; i < Math.Min(subtitles.Cues.Count, 4); i++)
+        {
+            foreach (SubtitlePicture picture in subtitles.Decode(i))
+            {
+                Assert.InRange(picture.Position.X + picture.Pixels.Width, 1, subtitles.Canvas.Width);
+                Assert.InRange(picture.Position.Y + picture.Pixels.Height, 1, subtitles.Canvas.Height);
+                picture.Dispose();
+            }
+        }
+    }
+
+    /// <summary>A unit whose two fields are one byte pair each (a fill of pattern to the line's end), with the given sequences.</summary>
+    private static byte[] Unit(params (int Date, byte[] Commands)[] sequences)
+    {
+        List<byte> unit = [0, 0, 0, 8, 0x00, 0x01, 0x00, 0x01];
+        for (int i = 0; i < sequences.Length; i++)
+        {
+            int offset = unit.Count;
+            int next = i + 1 < sequences.Length ? offset + 4 + sequences[i].Commands.Length + 1 : offset;
+            unit.AddRange([(byte)(sequences[i].Date >> 8), (byte)sequences[i].Date, (byte)(next >> 8), (byte)next]);
+            unit.AddRange(sequences[i].Commands);
+            unit.Add(0xFF);
+        }
+
+        unit[0] = (byte)(unit.Count >> 8);
+        unit[1] = (byte)unit.Count;
+        return [.. unit];
+    }
+
+    private static TrackInfo Track(string codec, string settings) => new()
+    {
+        Number = 1,
+        Kind = TrackKind.Subtitle,
+        CodecId = codec,
+        CodecPrivate = Encoding.UTF8.GetBytes(settings),
+        TimeBase = new Rational(1, 1000),
+    };
+
+    private static EncodedPacket Packet(byte[] data, long milliseconds) =>
+        new(1, data, new MediaTime(milliseconds, new Rational(1, 1000)));
+}
