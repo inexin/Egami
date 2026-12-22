@@ -76,6 +76,20 @@ internal static class JxlTransforms
         channels.RemoveAt(0);
         JxlChannel index = channels[p.Begin];
         int count = p.Count;
+
+        // One channel's own palette, every index in it and none a difference: the indices become the samples where they lie.
+        if (count == 1 && !index.Data.AsSpan().ContainsAnyExceptInRange(Math.Max(p.Deltas, 0), p.Colours - 1))
+        {
+            int[] values = palette.Data;
+            int[] samples = index.Data;
+            for (int i = 0; i < samples.Length; i++)
+            {
+                samples[i] = values[samples[i]];
+            }
+
+            return;
+        }
+
         JxlChannel[] outputs = new JxlChannel[count];
         for (int c = 0; c < count; c++)
         {
