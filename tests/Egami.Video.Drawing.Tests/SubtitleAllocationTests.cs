@@ -148,7 +148,7 @@ public class SubtitleAllocationTests
     /// The fewest bytes the test thread allocates in three runs of <paramref name="action"/>: the runtime itself can allocate
     /// on the thread now and then (tiering up a method the runs call), which the renderer does not.
     /// </summary>
-    private static long Fewest(Action action)
+    internal static long Fewest(Action action)
     {
         long fewest = long.MaxValue;
         for (int run = 0; run < 3; run++)

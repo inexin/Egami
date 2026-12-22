@@ -1,1 +1,11 @@
 #nullable enable
+Egami.Video.Subtitles.Rendering.PictureFit
+Egami.Video.Subtitles.Rendering.PictureFit.Inside = 0 -> Egami.Video.Subtitles.Rendering.PictureFit
+Egami.Video.Subtitles.Rendering.PictureFit.Keep = 1 -> Egami.Video.Subtitles.Rendering.PictureFit
+Egami.Video.Subtitles.Rendering.PictureFit.Squeeze = 2 -> Egami.Video.Subtitles.Rendering.PictureFit
+Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures.get -> Egami.Video.Subtitles.PictureSubtitles?
+Egami.Video.Subtitles.Rendering.SubtitleRenderer.SubtitleRenderer(Egami.Video.Subtitles.PictureSubtitles! pictures, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions? options = null, Egami.Video.MediaContext? context = null) -> void
+Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly.get -> bool
+Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly.init -> void
+Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit.get -> Egami.Video.Subtitles.Rendering.PictureFit
+Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit.init -> void

@@ -24,6 +24,7 @@
     <None Include="../fonts/Roboto-Regular.ttf" Link="fonts/Roboto-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../fonts/shaping/NotoSansHebrew-Regular.ttf" Link="hebrew/NotoSansHebrew-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/subtitles/*.*" LinkBase="subtitles" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/subtitles/pictures/*.*" LinkBase="pictures" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>
