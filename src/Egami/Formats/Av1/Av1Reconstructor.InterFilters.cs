@@ -15,10 +15,10 @@ namespace Egami.Formats.Av1;
 /// </summary>
 internal sealed partial class Av1Reconstructor<T>
 {
-    private readonly T[] _edge = new T[((128 + 7) * (128 + 7)) + Av1Samples.Padding];
-    private readonly short[] _inter16 = new short[(128 + 7) * 128];
-    private readonly short[] _scaledInter = new short[MaxIntermediate * 128];
-    private readonly short[] _scaledRow = new short[(2 * 128) + 16];
+    private T[] _edge = null!;
+    private short[] _inter16 = null!;
+    private short[] _scaledInter = null!;
+    private short[] _scaledRow = null!;
 
     /// <summary>
     /// Predicts a block from an unscaled reference at (<paramref name="x"/>, <paramref name="y"/>) in 1/1024 samples, as

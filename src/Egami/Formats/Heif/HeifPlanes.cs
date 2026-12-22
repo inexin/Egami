@@ -28,41 +28,94 @@ internal sealed record HeifPlanes(int Width, int Height, int BitDepth, int Subsa
 
     /// <summary>Gets the luma plane alone, as an alpha image is used.</summary>
     internal HeifPlanes LumaOnly() => Monochrome ? this : this with { Monochrome = true, Samples = [Samples[0]], Strides = [Strides[0]] };
+}
+
+/// <summary>
+/// Assembles a grid image (HEIF 6.6.2.3.2) from its cells as they decode, so no cell is held once it is copied: every cell the
+/// same size and format, together covering the output size, the last row and column reaching into it, and even sizes where
+/// chroma is subsampled (MIAF 7.3.11.4.2), as libavif checks them. A cell never added (outside a Region) is left zero.
+/// </summary>
+internal sealed class HeifGrid(int rows, int columns, int width, int height)
+{
+    private readonly Lock _lock = new();
+
+    // Cells that decoded before cell 0, whose size and format the others are held to.
+    private List<(int Index, HeifPlanes Cell)>? _early;
+    private HeifPlanes? _first;
+    private HeifPlanes? _full;
+    private bool _differ;
 
     /// <summary>
-    /// Builds a grid image (HEIF 6.6.2.3.2) from its cells, row by row: every cell the same size and format, together covering
-    /// the output size, the last row and column reaching into it, and even sizes where chroma is subsampled (MIAF 7.3.11.4.2), as
-    /// libavif checks them. A null cell was not needed (outside a Region) and is left zero.
+    /// Copies cell <paramref name="index"/> (row by row) into the output. Cells may arrive from several threads; all but those
+    /// that arrive before cell 0 are done with their planes when this returns.
     /// </summary>
-    internal static HeifPlanes Grid(IReadOnlyList<HeifPlanes?> cells, int rows, int columns, int width, int height, EgamiInput input)
+    internal void Add(int index, HeifPlanes cell)
     {
-        HeifPlanes first = cells.First(c => c is not null)!;
-        int cw = first.Width, ch = first.Height;
-        foreach (HeifPlanes? cell in cells)
+        lock (_lock)
         {
-            if (cell is not null && (cell.Width != cw || cell.Height != ch || cell.BitDepth != first.BitDepth || cell.Monochrome != first.Monochrome
-                || cell.SubsamplingX != first.SubsamplingX || cell.SubsamplingY != first.SubsamplingY))
+            if (_first is null)
             {
-                throw input.Corrupt(-1, "The grid's cells differ in size, depth or chroma format.");
+                if (index != 0)
+                {
+                    (_early ??= []).Add((index, cell));
+                    return;
+                }
+
+                // The shape alone, so the grid does not keep the cell's planes.
+                _first = cell with { Samples = [], Strides = [] };
+                if (LayoutError() is null)
+                {
+                    _full = Blank(cell);
+                }
+
+                Place(0, cell);
+                foreach ((int i, HeifPlanes early) in _early ?? [])
+                {
+                    Place(i, early);
+                }
+
+                _early = null;
+                return;
             }
         }
 
+        Place(index, cell);
+    }
+
+    /// <summary>Gets the assembled image, once every cell has been added.</summary>
+    internal HeifPlanes Finish(EgamiInput input)
+    {
+        if (_differ)
+        {
+            throw input.Corrupt(-1, "The grid's cells differ in size, depth or chroma format.");
+        }
+
+        return LayoutError() is string error ? throw input.Corrupt(-1, error) : _full!;
+    }
+
+    private string? LayoutError()
+    {
+        HeifPlanes first = _first!;
+        int cw = first.Width, ch = first.Height;
         if ((long)cw * columns < width || (long)ch * rows < height)
         {
-            throw input.Corrupt(-1, $"The grid's {columns} x {rows} cells of {cw} x {ch} do not cover its {width} x {height} output.");
+            return $"The grid's {columns} x {rows} cells of {cw} x {ch} do not cover its {width} x {height} output.";
         }
 
         if ((long)cw * (columns - 1) >= width || (long)ch * (rows - 1) >= height)
         {
-            throw input.Corrupt(-1, $"The grid's last column or row of {cw} x {ch} cells lies outside its {width} x {height} output.");
+            return $"The grid's last column or row of {cw} x {ch} cells lies outside its {width} x {height} output.";
         }
 
         int ssx = first.Monochrome ? 0 : first.SubsamplingX, ssy = first.Monochrome ? 0 : first.SubsamplingY;
-        if ((ssx != 0 && ((width | cw) & 1) != 0) || (ssy != 0 && ((height | ch) & 1) != 0))
-        {
-            throw input.Corrupt(-1, "The grid's output or cell size is odd where its chroma is subsampled.");
-        }
+        return (ssx != 0 && ((width | cw) & 1) != 0) || (ssy != 0 && ((height | ch) & 1) != 0)
+            ? "The grid's output or cell size is odd where its chroma is subsampled."
+            : null;
+    }
 
+    private HeifPlanes Blank(HeifPlanes first)
+    {
+        int ssx = first.Monochrome ? 0 : first.SubsamplingX, ssy = first.Monochrome ? 0 : first.SubsamplingY;
         int planes = first.Samples.Length;
         ushort[][] samples = new ushort[planes][];
         int[] strides = new int[planes];
@@ -72,27 +125,37 @@ internal sealed record HeifPlanes(int Width, int Height, int BitDepth, int Subsa
             samples[p] = new ushort[strides[p] * (p == 0 ? height : (height + ssy) >> ssy)];
         }
 
-        for (int t = 0; t < cells.Count; t++)
-        {
-            if (cells[t] is not HeifPlanes cell)
-            {
-                continue;
-            }
+        return first with { Width = width, Height = height, Samples = samples, Strides = strides };
+    }
 
-            int x0 = cw * (t % columns), y0 = ch * (t / columns);
-            int w = Math.Min(cw, width - x0), h = Math.Min(ch, height - y0);
-            for (int p = 0; p < planes; p++)
-            {
-                int sx = p == 0 ? 0 : ssx, sy = p == 0 ? 0 : ssy;
-                int px = x0 >> sx, py = y0 >> sy, pw = (w + sx) >> sx, ph = (h + sy) >> sy;
-                for (int y = 0; y < ph; y++)
-                {
-                    cell.Samples[p].AsSpan(y * cell.Strides[p], pw).CopyTo(samples[p].AsSpan(((py + y) * strides[p]) + px));
-                }
-            }
+    private void Place(int index, HeifPlanes cell)
+    {
+        HeifPlanes first = _first!;
+        int cw = first.Width, ch = first.Height;
+        if (cell.Width != cw || cell.Height != ch || cell.BitDepth != first.BitDepth || cell.Monochrome != first.Monochrome
+            || cell.SubsamplingX != first.SubsamplingX || cell.SubsamplingY != first.SubsamplingY)
+        {
+            _differ = true;
+            return;
         }
 
-        return first with { Width = width, Height = height, Samples = samples, Strides = strides };
+        if (_full is not HeifPlanes full)
+        {
+            return;
+        }
+
+        int ssx = first.Monochrome ? 0 : first.SubsamplingX, ssy = first.Monochrome ? 0 : first.SubsamplingY;
+        int x0 = cw * (index % columns), y0 = ch * (index / columns);
+        int w = Math.Min(cw, width - x0), h = Math.Min(ch, height - y0);
+        for (int p = 0; p < full.Samples.Length; p++)
+        {
+            int sx = p == 0 ? 0 : ssx, sy = p == 0 ? 0 : ssy;
+            int px = x0 >> sx, py = y0 >> sy, pw = (w + sx) >> sx, ph = (h + sy) >> sy;
+            for (int y = 0; y < ph; y++)
+            {
+                cell.Samples[p].AsSpan(y * cell.Strides[p], pw).CopyTo(full.Samples[p].AsSpan(((py + y) * full.Strides[p]) + px));
+            }
+        }
     }
 }
 
@@ -117,4 +180,12 @@ internal interface IHeifCodec
     /// applied, on up to <paramref name="parallelism"/> threads.
     /// </summary>
     HeifPlanes Decode(HeifImage file, HeifItem item, EgamiInput input, int parallelism);
+
+    /// <summary>
+    /// Decodes a grid's cell as <see cref="Decode"/> does, but the planes it gives may be buffers the codec keeps in
+    /// <paramref name="scratch"/> (null at first), which the next call with the same scratch overwrites: the caller copies what it
+    /// needs before then.
+    /// </summary>
+    HeifPlanes DecodeCell(HeifImage file, HeifItem item, EgamiInput input, int parallelism, ref object? scratch) =>
+        Decode(file, item, input, parallelism);
 }

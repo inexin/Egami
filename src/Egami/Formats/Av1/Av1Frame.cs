@@ -79,6 +79,21 @@ internal sealed partial class Av1Frame
         Init(header, formatName, reconstruct, _compactWanted);
     }
 
+    /// <summary>
+    /// <see cref="Reuse"/> for a still picture decoded after another, as a grid's cells are: the frame-sized arrays and blocks are
+    /// kept, but every sample is cleared and the tiles get new reconstructors, so nothing of the last picture can show in this one.
+    /// </summary>
+    internal void ReuseStill(Av1FrameHeader header, string formatName, bool reconstruct)
+    {
+        Reuse(header, formatName, reconstruct);
+        _reconstructors = null;
+        _spare = null;
+        foreach (Array plane in Planes ?? [])
+        {
+            Array.Clear(plane);
+        }
+    }
+
     private void Init(Av1FrameHeader header, string formatName, bool reconstruct, bool compact)
     {
         // Whether bytes are wanted, not whether the last frame had them: a recycled 10-bit frame in a later 8-bit sequence

@@ -42,6 +42,20 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
             : Decode(data, input, parallelism);
     }
 
+    public HeifPlanes DecodeCell(HeifImage file, HeifItem item, EgamiInput input, int parallelism, ref object? scratch)
+    {
+        // A layered cell keeps a frame per layer, so it decodes as any item does.
+        if (file.Heif.Property(item, AvifProperties.A1lx) is not null)
+        {
+            return Decode(file, item, input, parallelism);
+        }
+
+        byte[] data = file.Heif.ItemData(item, input.Limits).ToArray();
+        Av1Frame frame = StillFrame(data, input, parallelism, scratch as Av1Frame);
+        scratch = frame;
+        return Planes(frame);
+    }
+
     /// <summary>Decodes an AV1 item's or sample's data.</summary>
     internal HeifPlanes Decode(byte[] data, EgamiInput input) => Decode(data, input, input.Context.MaxParallelism);
 
@@ -179,16 +193,18 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
         return planes with { Width = width, Height = height, Samples = samples, Strides = strides };
     }
 
-    private HeifPlanes Decode(byte[] data, EgamiInput input, int parallelism)
+    private HeifPlanes Decode(byte[] data, EgamiInput input, int parallelism) => Planes(StillFrame(data, input, parallelism, null));
+
+    private static Av1Frame StillFrame(byte[] data, EgamiInput input, int parallelism, Av1Frame? reuse)
     {
         Av1Frame frame = Av1Decoder.DecodeFirstFrame(data, input.FormatName, parallelism: parallelism,
-            limits: input.Limits, memory: input.Context.Memory, cancellationToken: input.CancellationToken);
+            limits: input.Limits, memory: input.Context.Memory, cancellationToken: input.CancellationToken, reuse: reuse);
         if (!frame.Header.ShowFrame && !frame.Header.ShowableFrame)
         {
             throw new CorruptDataException(input.FormatName, -1, "The AV1 item's first frame is never shown.");
         }
 
-        return Planes(frame);
+        return frame;
     }
 
     /// <summary>

@@ -229,7 +229,6 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         EgamiInput input, Rect? needed, bool lumaOnly)
     {
         (int cellWidth, int cellHeight) = file.Extents(cells[0]);
-        HeifPlanes?[] decoded = new HeifPlanes?[cells.Count];
         List<int> wanted = [];
         for (int t = 0; t < cells.Count; t++)
         {
@@ -242,10 +241,11 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             }
         }
 
-        void DecodeCell(int t, int parallelism)
+        HeifGrid grid = new(layout.Rows, layout.Columns, layout.Width, layout.Height);
+        void DecodeCell(int t, int parallelism, ref object? scratch)
         {
-            HeifPlanes planes = codec.Decode(file, cells[t], input, parallelism);
-            decoded[t] = lumaOnly ? planes.LumaOnly() : planes;
+            HeifPlanes planes = codec.DecodeCell(file, cells[t], input, parallelism, ref scratch);
+            grid.Add(t, lumaOnly ? planes.LumaOnly() : planes);
         }
 
         int threads = input.Context.MaxParallelism;
@@ -254,7 +254,12 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             try
             {
                 Parallel.For(0, wanted.Count, new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = input.CancellationToken },
-                    i => DecodeCell(wanted[i], 1));
+                    i =>
+                    {
+                        // Cells on their own threads share no buffers.
+                        object? scratch = null;
+                        DecodeCell(wanted[i], 1, ref scratch);
+                    });
             }
             catch (AggregateException e) when (e.InnerExceptions.Count > 0)
             {
@@ -264,14 +269,16 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         }
         else
         {
+            // One after another, cells decode into the same buffers.
+            object? scratch = null;
             foreach (int t in wanted)
             {
                 input.CancellationToken.ThrowIfCancellationRequested();
-                DecodeCell(t, threads);
+                DecodeCell(t, threads, ref scratch);
             }
         }
 
-        return HeifPlanes.Grid(decoded, layout.Rows, layout.Columns, layout.Width, layout.Height, input);
+        return grid.Finish(input);
     }
 
     /// <summary>

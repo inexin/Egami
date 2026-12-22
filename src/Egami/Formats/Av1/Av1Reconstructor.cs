@@ -79,6 +79,7 @@ internal sealed partial class Av1Reconstructor<T> : IAv1Reconstructor
     /// <inheritdoc/>
     public void InterPrediction(Av1TileState tile)
     {
+        EnsureInterBuffers();
         Av1BlockInfo b = tile.Block;
         if (!b.UseIntrabc)
         {
