@@ -755,6 +755,12 @@ public class Video
             writer.WriteFrame(duck);
         }
 
+        // Lossless, for editing applications: QuickTime Animation (run lengths of what changed; alpha is kept), or PNG.
+        using (VideoWriter writer = VideoWriter.Create("duck-animation.mov", new VideoWriterOptions { Codec = VideoCodecs.QuickTimeAnimation }))
+        {
+            writer.WriteFrame(duck);
+        }
+
         // A codec QuickTime cannot hold is refused, and the message names the format to use instead.
         try
         {

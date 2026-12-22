@@ -16,6 +16,7 @@ reads both. `MediaContext.Default` lists `MovFormat` ahead of `Mp4Format`, so th
 | Video | Uncompressed 8-bit 4:2:2 | 2vuy, from UYVY, YUY2 or planar 4:2:2 packets |
 | Video | Uncompressed 10-bit 4:2:2 | v210, from v210 or planar 10-bit 4:2:2 packets |
 | Video | Uncompressed RGB | raw (24-bit, top-down), from raw, AVI's BI_RGB or planar G, B and R |
+| Video | Animation, PNG | rle and png, lossless: `VideoCodecs.QuickTimeAnimation` and `VideoCodecs.QuickTimePng`, in 8-bit gray, RGB or RGB with alpha, as the first frame is |
 | Audio | AAC, MP3 | mp4a with the esds in a wave atom |
 | Audio | ALAC | alac with its config in a wave atom |
 | Audio | AC-3, E-AC-3 | ac-3 with dac3, ec-3 with dec3, from the first frame |

@@ -6,7 +6,7 @@ Egami rasters, so resizing, color conversion and drawing from Egami work on vide
 - Containers: MP4 and QuickTime (fragmented MP4 too), Matroska and WebM, AVI (OpenDML over 1 GB), IVF, YUV4MPEG2, Ogg, MPEG
   transport streams (.ts, .m2ts; read), HLS playlists (.m3u8 and their segments, from files or over HTTP(S), live ones too; read), and the audio files WAV, FLAC, MP3, AIFF and CAF.
 - Video codecs: AV1, VP9 and VP8 decode and encode (AV1 decodes equal to libaom, VP9 to libvpx), FFV1 for lossless
-  archives and Motion JPEG. Classic QuickTime's Animation, Apple Video, Graphics, Cinepak, Planar RGB, PNG, Component Video, Intel Raw and raw RGB decode. H.264 decodes and encodes through the opt-in package Egami.Video.H264, and HEVC decodes through
+  archives and Motion JPEG. Classic QuickTime's Animation, Apple Video, Graphics, Cinepak, Planar RGB, PNG, Component Video, Intel Raw and raw RGB decode, and Animation and PNG encode. H.264 decodes and encodes through the opt-in package Egami.Video.H264, and HEVC decodes through
   Egami.Video.Hevc.
 - Audio codecs: PCM, FLAC, Opus, ALAC and AAC LC decode and encode; Vorbis, MP3, AC-3 and G.711 decode; audio filters.
 - Remuxing, trimming with smart cut and seeking without decoding what need not be; SRT, WebVTT and ASS subtitles.
