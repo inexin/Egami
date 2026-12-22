@@ -26,6 +26,27 @@ public class GifEncodeTests(ITestOutputHelper output)
         }
     }
 
+    [Theory]
+    [InlineData(30, 100)]
+    [InlineData(24, 100)]
+    [InlineData(60, 50)]
+    public void DelaysDoNotDrift(int rate, int hundredthsInAll)
+    {
+        // A second (or half) of frames at a rate hundredths cannot hold exactly lasts as long as its delays add up to.
+        int count = rate * hundredthsInAll / 100;
+        using Raster<Rgba8> anim = Raster.Create<Rgba8>(4, 4);
+        for (int i = 0; i < count; i++)
+        {
+            Frame<Rgba8> frame = i == 0 ? anim.Frames[0] : anim.Frames.Add(anim.Frames[0]);
+            frame.Row(0)[0] = new Rgba8((byte)i, 0, 0, 255);
+            frame.Metadata.Delay = TimeSpan.FromTicks((long)Math.Round((double)TimeSpan.TicksPerSecond / rate));
+        }
+
+        using Raster<Rgba8> again = Raster.Load<Rgba8>(Save(anim, GifWriterOptions.Default));
+        Assert.Equal(count, again.FrameCount);
+        Assert.Equal(hundredthsInAll * 10, again.Frames.Sum(f => f.Metadata.Delay.TotalMilliseconds), 0.001);
+    }
+
     [Fact]
     public void OptimizedFramesAreSmaller()
     {

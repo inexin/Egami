@@ -122,6 +122,8 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
         private Frame? _current;
         private Rect _bounds;
         private int _index;
+        private long _delayTicks;
+        private long _delayWritten;
         private Rgba8[]? _canvas;
         private Rgba8[]? _after;
 
@@ -694,6 +696,18 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
             }
         }
 
+        // A GIF counts in hundredths of a second. What rounding takes from one frame goes to the next, so a run of frames lasts
+        // as long as its delays add up to (30 frames a second are written as 3, 4, 3).
+        private int Hundredths(TimeSpan delay)
+        {
+            const long Hundredth = TimeSpan.TicksPerSecond / 100;
+            _delayTicks += Math.Clamp(delay.Ticks, 0, ushort.MaxValue * Hundredth);
+            long total = (_delayTicks + (Hundredth / 2)) / Hundredth;
+            int hundredths = (int)Math.Min(ushort.MaxValue, total - _delayWritten);
+            _delayWritten += hundredths;
+            return hundredths;
+        }
+
         private void WriteColorTable(BuiltPalette palette, int bits)
         {
             int entries = 1 << bits;
@@ -821,7 +835,7 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
                     }
                 }
 
-                int hundredths = (int)Math.Min(ushort.MaxValue, Math.Round(frame.Delay.TotalMilliseconds / 10, MidpointRounding.AwayFromZero));
+                int hundredths = Hundredths(frame.Delay);
                 if (_animated || usesTransparent)
                 {
                     int method = disposal == FrameDisposal.ClearToBackground ? 2 : 1;

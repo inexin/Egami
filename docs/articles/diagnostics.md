@@ -455,6 +455,15 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jxl.RegionGroups` | Debug | How many of a JPEG XL frame's pass groups ReaderOptions.Region needed; the others were not decoded |
 | `Jxl.TrailingData` | Warning | A JPEG XL file ends with bytes after its last box that do not make a whole box; they were ignored |
 | `Limits.Exceeded` | Debug | A safety limit is about to fail the load: its name, the limit and the value found |
+| `Lottie.Cycle` | Warning | Layers, mattes or precompositions of a Lottie animation hold each other; the cycle was cut (Egami.VectorFormats) |
+| `Lottie.Expression` | Warning | A Lottie property has an expression; scripts are never run, so the property keeps its keyframes (Egami.VectorFormats) |
+| `Lottie.Image` | Warning | A picture of a Lottie animation cannot be read, or is outside the file with no resolver allowing it; it was left out (Egami.VectorFormats) |
+| `Lottie.MissingAsset` | Warning | A Lottie layer names a precomposition or image asset that is not there (Egami.VectorFormats) |
+| `Lottie.MissingLayer` | Warning | A Lottie layer names a parent or matte source that is not there (Egami.VectorFormats) |
+| `Lottie.ThreeD` | Warning | A Lottie animation has 3D layers; they are drawn flat (Egami.VectorFormats) |
+| `Lottie.TooDeep` | Warning | Lottie precompositions or shape groups nest more than 32 deep; the deeper ones were left out (Egami.VectorFormats) |
+| `Lottie.Unsupported` | Warning | A feature of a Lottie animation is not drawn (the message says which) (Egami.VectorFormats) |
+| `Lottie.Version` | Warning | A Lottie file states a newer specification version than 1.0.1 (Egami.VectorFormats) |
 | `Metafile.BadBitmap` | Warning | A bitmap in a record or a pattern brush cannot be decoded; it is not drawn, or the brush draws black (Egami.Metafiles) |
 | `Metafile.BadChecksum` | Warning | A placeable WMF header's checksum does not match; the header is used anyway, as Windows does (Egami.Metafiles) |
 | `Metafile.BadHeader` | Warning | A header field cannot be used (0 units per inch, a description outside the header); a default is used or the field ignored (Egami.Metafiles) |

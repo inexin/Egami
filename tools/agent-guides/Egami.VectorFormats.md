@@ -3,7 +3,7 @@
 Egami.VectorFormats reads vector drawings from other programs and draws them onto Egami.Drawing's canvas. This preview reads
 OpenDocument drawings (LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too) and
 CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 3 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
-stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size.
+stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size. It also plays Lottie animations (.json).
 
 Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing` and `Egami.Fonts`.
 
@@ -19,6 +19,11 @@ Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing`
 - `VectorLoadOptions.Password`: opens an encrypted drawing; without it `Load` throws `VectorPasswordException`.
 - `EgamiContext.WithFormat(VectorFormat.Odg)`, `WithFormat(VectorFormat.Cdr)` and `WithFormat(VectorFormat.Cmx)`: drawings load through `Raster.Load`, a page picked with `Frames` and drawn at
   `VectorDecodeOptions.Dpi`.
+
+- `LottieAnimation.Load(path)` (also streams and bytes): `Size`, `FrameRate`, `Duration`, `Markers`, `SlotIds` and `Warnings`.
+- `animation.Rasterize<TPixel>(time)`, `RasterizeAnimation<TPixel>()`, `RenderFrames<TPixel>()` and `Draw(canvas, box, time)`.
+- `LottieLoadOptions.Resolver`: opens pictures outside the file (`Egami.Svg.SvgResolvers.SameDirectory`).
+- `EgamiContext.WithFormat(VectorFormat.Lottie)`: `.json` animations load through `Raster.Load`, every frame.
 
 ## Samples
 
@@ -46,6 +51,18 @@ An encrypted drawing:
 
 {{sample VectorFormats.cs#password}}
 
+A Lottie animation:
+
+{{sample VectorFormats.cs#lottie}}
+
+As an animated GIF:
+
+{{sample VectorFormats.cs#lottie-animation}}
+
+With pictures beside it, and through `Raster.Load`:
+
+{{sample VectorFormats.cs#lottie-resolver}}
+
 ## Common mistakes
 
 - Expecting LibreOffice's fonts on Windows or a server. Drawings name Liberation and DejaVu faces; metric-compatible faces are
@@ -58,10 +75,12 @@ An encrypted drawing:
 - Expecting Pantone and other palette colours from a CorelDRAW file that stores no value for them: they are drawn black, with
   a `Cdr.PaletteColor` warning.
 - Expecting text in CMX files: it is not drawn, with a `Cdr.TextSkipped` warning.
+- Expecting Lottie expressions or text to draw: they are left out with a `Lottie.*` warning.
 - Ignoring `Warnings`. Linked pictures, charts without a replacement picture, 3D scenes and form controls are left out there.
 
 ## More
 
 - Vector drawings guide: https://inexin.github.io/Egami/v1/articles/guides/vector-formats.html
+- Lottie guide: https://inexin.github.io/Egami/v1/articles/guides/lottie.html
 - Every page in one list: https://inexin.github.io/Egami/v1/llms.txt
 - API reference: https://inexin.github.io/Egami/v1/api/Egami.VectorFormats.html

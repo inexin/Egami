@@ -1,3 +1,4 @@
+using Egami.AnimationFrameDrawing;
 using Egami.Formats;
 using Egami.Pixels;
 using Egami.VectorFormats.Odg;
@@ -64,6 +65,77 @@ public static class VectorFormat
         Matches = Egami.VectorFormats.Cdr.CmxReader.Matches,
         Reader = new DrawingReader(() => Cmx!),
     };
+
+    /// <summary>
+    /// Gets the Lottie animation format: a .json file whose first keys are Lottie's. <c>Raster.Load</c> draws every frame at
+    /// the file's frame rate, 30 a second at most, at the animation's size (times <see cref="VectorDecodeOptions.Dpi"/> over
+    /// 96), on a transparent background, looping; <see cref="ReaderOptions.Frames"/> picks some. Nothing outside the file is
+    /// opened: load a <see cref="LottieAnimation"/> with a resolver for that.
+    /// </summary>
+    public static FormatInfo Lottie { get; } = new()
+    {
+        Name = "Lottie",
+        MimeTypes = ["video/lottie+json"],
+        Extensions = ["json", "lottie.json"],
+        SignatureLength = HeaderLength,
+        Matches = LottieAnimation.Matches,
+        Reader = new LottieReader(),
+    };
+
+    /// <summary>Reads Lottie animations: the file is loaded from the input and its frames drawn.</summary>
+    private sealed class LottieReader : IFormatReader
+    {
+        public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
+        {
+            LottieAnimation animation = Load(input);
+            (int width, int height) = animation.PixelSize(LottieRenderOptions.Default, input.Context.Limits, Scale(options));
+            long frames = animation.Plan(LottieAnimationOptions.Default).Count;
+            return new RasterInfo
+            {
+                Format = Lottie,
+                Width = width,
+                Height = height,
+                Layout = Rgba8.Layout,
+                FrameCount = (int)Math.Min(frames, int.MaxValue),
+                ImageCount = 1,
+                EstimatedBytes = (long)Math.Min(4.0 * width * height * frames, long.MaxValue),
+            };
+        }
+
+        public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            LottieAnimation animation = Load(input);
+            (int width, int height) = animation.PixelSize(LottieRenderOptions.Default, input.Context.Limits, Scale(options));
+            FramePlan plan = animation.Plan(LottieAnimationOptions.Default);
+            input.CheckFrameCount(plan.Count);
+            input.CheckMemory((long)Math.Min((double)System.Runtime.CompilerServices.Unsafe.SizeOf<TPixel>() * width * height * plan.Count, long.MaxValue));
+            IEnumerable<DrawnFrame<TPixel>> frames = animation.Frames<TPixel>(plan, width, height, input.Context, LottieRenderOptions.Default, merge: true);
+            if (!options.Frames.Equals(Range.All))
+            {
+                frames = AnimationFrames.Select(frames, options.Frames);
+            }
+
+            Raster<TPixel> raster = AnimationFrames.Collect(frames, plan.Loops);
+            foreach (EgamiDiagnostic warning in animation.Warnings)
+            {
+                input.Warn(raster, warning.Id, warning.Message, warning.Offset);
+            }
+
+            return raster;
+        }
+
+        public Raster Read(EgamiInput input, ReaderOptions options) => Read<Rgba8>(input, options);
+
+        private static double Scale(ReaderOptions options) => options is VectorDecodeOptions vector ? vector.Dpi / 96.0 : 1;
+
+        private static LottieAnimation Load(EgamiInput input)
+        {
+            using InputStream stream = new(input);
+            LottieLoadOptions load = new() { Context = input.Context with { Diagnostics = null } };
+            return LottieAnimation.Read(VectorDrawing.ReadAll(stream, input.Context.Limits), load, deliver: false);
+        }
+    }
 
     /// <summary>Reads drawings through Egami.VectorFormats: the file is loaded from the input and a page drawn at its size.</summary>
     private sealed class DrawingReader(Func<FormatInfo> format) : IFormatReader

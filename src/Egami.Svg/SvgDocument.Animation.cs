@@ -1,11 +1,9 @@
 using System.Globalization;
 using System.Numerics;
-using System.Runtime.CompilerServices;
-using System.Runtime.ExceptionServices;
-using System.Runtime.InteropServices;
 using System.Text;
 using System.Xml;
 
+using Egami.AnimationFrameDrawing;
 using Egami.Pixels;
 using Egami.Svg.Animation;
 using Egami.Svg.Reading;
@@ -48,12 +46,12 @@ public sealed partial class SvgDocument
     }
 
     /// <summary>Draws planned frames into one animated raster, after checking the size and frame limits.</summary>
-    internal Raster<TPixel> RasterizePlanned<TPixel>(SvgFramePlan plan, SvgRenderOptions render, EgamiContext context, bool merge)
+    internal Raster<TPixel> RasterizePlanned<TPixel>(FramePlan plan, SvgRenderOptions render, EgamiContext context, bool merge)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         (int w, int h) = RasterSize(render, context.Limits);
-        CheckFrames<TPixel>(plan.Count, plan.Count, w, h, context.Limits);
-        return Collect(Frames<TPixel>(plan, w, h, context, render, merge), plan.Loops);
+        AnimationFrames.Check<TPixel>(plan.Count, plan.Count, w, h, context.Limits);
+        return AnimationFrames.Collect(Frames<TPixel>(plan, w, h, context, render, merge), plan.Loops);
     }
 
     /// <summary>
@@ -83,12 +81,12 @@ public sealed partial class SvgDocument
     }
 
     /// <summary>Streams planned frames, after checking the size, the frame count and the frames held at once.</summary>
-    internal IEnumerable<SvgFrame<TPixel>> RenderPlanned<TPixel>(SvgFramePlan plan, SvgRenderOptions render, EgamiContext context, bool merge)
+    internal IEnumerable<SvgFrame<TPixel>> RenderPlanned<TPixel>(FramePlan plan, SvgRenderOptions render, EgamiContext context, bool merge)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         (int w, int h) = RasterSize(render, context.Limits);
-        CheckFrames<TPixel>(plan.Count, Math.Min(plan.Count, Threads(plan.Count, context) + 1), w, h, context.Limits);
-        return Frames<TPixel>(plan, w, h, context, render, merge);
+        AnimationFrames.Check<TPixel>(plan.Count, Math.Min(plan.Count, AnimationFrames.Threads(plan.Count, context.MaxParallelism) + 1), w, h, context.Limits);
+        return Wrap(Frames<TPixel>(plan, w, h, context, render, merge));
     }
 
     /// <summary>
@@ -268,41 +266,9 @@ public sealed partial class SvgDocument
     /// Gathers frames into one animated raster: the first frame's raster becomes the result, the others are copied in and
     /// disposed; each frame's delay is how long it lasts, and the raster loops forever when the document loops.
     /// </summary>
-    internal static Raster<TPixel> Collect<TPixel>(IEnumerable<SvgFrame<TPixel>> frames, bool loops)
-        where TPixel : unmanaged, IPixelType<TPixel>
+    internal FramePlan Plan(SvgAnimationOptions options, EgamiContext context)
     {
-        Raster<TPixel>? result = null;
-        try
-        {
-            foreach (SvgFrame<TPixel> frame in frames)
-            {
-                if (result is null)
-                {
-                    result = frame.Raster;
-                    result.Frames[0].Metadata.Delay = frame.Duration;
-                    continue;
-                }
-
-                using (frame.Raster)
-                {
-                    result.Frames.Add(frame.Raster.Frames[0]).Metadata.Delay = frame.Duration;
-                }
-            }
-
-            result!.Metadata.LoopCount = loops ? 0 : 1;
-            return result;
-        }
-        catch
-        {
-            result?.Dispose();
-            throw;
-        }
-    }
-
-    /// <summary>Plans the frames, and reports to the document's diagnostics when the length was cut at the maximum.</summary>
-    internal SvgFramePlan Plan(SvgAnimationOptions options, EgamiContext context)
-    {
-        SvgFramePlan plan = SvgFramePlan.Of(Animation, options);
+        FramePlan plan = SvgFramePlan.Of(Animation, options);
         if (plan.Warning is string warning)
         {
             SvgReport report = new(strict: false);
@@ -313,113 +279,24 @@ public sealed partial class SvgDocument
         return plan;
     }
 
-    /// <summary>Checks the frame count against MaxFrames, and the frames held at once against MaxTotalBytes.</summary>
-    private static void CheckFrames<TPixel>(long count, long held, int width, int height, SafetyLimits limits)
+    private IEnumerable<DrawnFrame<TPixel>> Frames<TPixel>(FramePlan plan, int w, int h, EgamiContext context, SvgRenderOptions render, bool merge)
+        where TPixel : unmanaged, IPixelType<TPixel> =>
+        AnimationFrames.Draw(plan, context.MaxParallelism, time => RasterizeAt<TPixel>(w, h, context, render, time), merge);
+
+    private static IEnumerable<SvgFrame<TPixel>> Wrap<TPixel>(IEnumerable<DrawnFrame<TPixel>> frames)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        if (count > limits.MaxFrames)
+        foreach (DrawnFrame<TPixel> frame in frames)
         {
-            throw new LimitExceededException(nameof(SafetyLimits.MaxFrames), limits.MaxFrames, count);
-        }
-
-        long frameBytes = (long)width * height * Unsafe.SizeOf<TPixel>();
-        if (held > limits.MaxTotalBytes / frameBytes)
-        {
-            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, held > long.MaxValue / frameBytes ? long.MaxValue : held * frameBytes);
+            yield return new SvgFrame<TPixel>(frame.Raster, frame.Time, frame.Duration);
         }
     }
 
-    /// <summary>How many frames are drawn at once: one per thread the context allows, no more than there are frames after the first.</summary>
-    private static int Threads(long count, EgamiContext context) => (int)Math.Max(1, Math.Min(context.MaxParallelism, count - 1));
-
-    /// <summary>
-    /// Draws the planned frames in order. The first is drawn alone, which builds the timeline and the caches the others share;
-    /// the rest in batches, one frame per thread. A frame equal to the one before merges into it when <paramref name="merge"/>
-    /// is set, so a frame is handed over only once the next different one is drawn.
-    /// </summary>
-    private IEnumerable<SvgFrame<TPixel>> Frames<TPixel>(SvgFramePlan plan, int w, int h, EgamiContext context, SvgRenderOptions render, bool merge)
+    internal IEnumerable<DrawnFrame<TPixel>> DrawPlanned<TPixel>(FramePlan plan, SvgRenderOptions render, EgamiContext context)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        int count = (int)plan.Count;
-        int threads = Threads(count, context);
-        Raster<TPixel>?[] batch = new Raster<TPixel>?[threads];
-        SvgFrame<TPixel> pending = default;
-        bool owned = false;
-        try
-        {
-            pending = new SvgFrame<TPixel>(RasterizeAt<TPixel>(w, h, context, render, plan.TimeOf(0)), plan.TimeOf(0), plan.DurationOf(0));
-            owned = true;
-            for (int next = 1; next < count; next += threads)
-            {
-                int n = Math.Min(threads, count - next);
-                DrawBatch(batch, n, next, plan, w, h, context, render);
-                for (int k = 0; k < n; k++)
-                {
-                    Raster<TPixel> raster = batch[k]!;
-                    batch[k] = null;
-                    TimeSpan duration = plan.DurationOf(next + k);
-                    if (merge && SamePixels(pending.Raster, raster))
-                    {
-                        raster.Dispose();
-                        pending = pending with { Duration = pending.Duration + duration };
-                        continue;
-                    }
-
-                    SvgFrame<TPixel> done = pending;
-                    pending = new SvgFrame<TPixel>(raster, plan.TimeOf(next + k), duration);
-                    yield return done;
-                }
-            }
-
-            owned = false;
-            yield return pending;
-        }
-        finally
-        {
-            if (owned)
-            {
-                pending.Raster.Dispose();
-            }
-
-            foreach (Raster<TPixel>? raster in batch)
-            {
-                raster?.Dispose();
-            }
-        }
-    }
-
-    /// <summary>Draws frames <paramref name="first"/> to <paramref name="first"/> + <paramref name="n"/> − 1 into the batch, on up to n threads.</summary>
-    private void DrawBatch<TPixel>(Raster<TPixel>?[] batch, int n, int first, SvgFramePlan plan, int w, int h, EgamiContext context, SvgRenderOptions render)
-        where TPixel : unmanaged, IPixelType<TPixel>
-    {
-        if (n == 1)
-        {
-            batch[0] = RasterizeAt<TPixel>(w, h, context, render, plan.TimeOf(first));
-            return;
-        }
-
-        try
-        {
-            Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = n }, k => batch[k] = RasterizeAt<TPixel>(w, h, context, render, plan.TimeOf(first + k)));
-        }
-        catch (AggregateException e) when (e.InnerExceptions.Count == 1)
-        {
-            ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
-        }
-    }
-
-    /// <summary>Returns whether two rasters of one size hold the same pixels.</summary>
-    private static bool SamePixels<TPixel>(Raster<TPixel> a, Raster<TPixel> b)
-        where TPixel : unmanaged, IPixelType<TPixel>
-    {
-        for (int y = 0; y < a.Height; y++)
-        {
-            if (!MemoryMarshal.AsBytes(a.Row(y)).SequenceEqual(MemoryMarshal.AsBytes(b.Row(y))))
-            {
-                return false;
-            }
-        }
-
-        return true;
+        (int w, int h) = RasterSize(render, context.Limits);
+        AnimationFrames.Check<TPixel>(plan.Count, Math.Min(plan.Count, AnimationFrames.Threads(plan.Count, context.MaxParallelism) + 1), w, h, context.Limits);
+        return Frames<TPixel>(plan, w, h, context, render, merge: true);
     }
 }

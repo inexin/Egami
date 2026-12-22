@@ -32,6 +32,29 @@ public class FuzzTargetTests
         }
     }
 
+    [Theory]
+    [InlineData("shapes.json")]
+    [InlineData("layers.json")]
+    public void TheTargetRunsOnLottieSeedsAndBrokenCopies(string name)
+    {
+        byte[] seed = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "images", "fuzz", "lottie-seeds", name));
+        Assert.Empty(LottieAnimation.Load(seed).Warnings);
+
+        Random random = new(7);
+        VectorFormatsFuzzTarget.Run(new MemoryStream(seed), EgamiContext.Default);
+        for (int i = 0; i < 300; i++)
+        {
+            byte[] broken = (byte[])seed.Clone();
+            for (int k = 0; k < 1 + (i % 4); k++)
+            {
+                // A digit or a bracket most of the time, so much of it still reads.
+                broken[1 + random.Next(broken.Length - 1)] = (byte)"0123456789-.e[]{},:\"x"[random.Next(21)];
+            }
+
+            VectorFormatsFuzzTarget.Run(new MemoryStream(broken), EgamiContext.Default);
+        }
+    }
+
     [Fact]
     public void FuzzSeedsLoad()
     {

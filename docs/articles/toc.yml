@@ -210,6 +210,8 @@
   items:
     - name: Vector drawings (ODG, CDR)
       href: guides/vector-formats.md
+    - name: Lottie animations
+      href: guides/lottie.md
 - name: Egami.Formats.Extended
   items:
     - name: Developing camera RAW
