@@ -130,6 +130,36 @@ public class LottieEffectTests
         Assert.Equal(down, raster.GetPixel(50, 73).A > 10);
     }
 
+    // A layer with effects is only as large as what they can change, which must cut nothing away.
+    [Fact]
+    public void ABlurReachesInFromContentOutsideThePicture()
+    {
+        using Raster<Rgba8> raster = Draw(Solid("#ff0000", Effect("ADBE Gaussian Blur 2", "40", "1", "0"), -42, 30, 40, 40));
+
+        Assert.True(raster.GetPixel(1, 50).A > 5);
+    }
+
+    [Fact]
+    public void LevelsOnTheAlphaChannelFillTheWholePicture()
+    {
+        using Raster<Rgba8> raster = Draw(Solid("#ff0000", Effect("ADBE Easy Levels2", "5", null, "0", "1", "1", "0.5", "1"), 30, 30, 40, 40));
+
+        Near(raster, 5, 5, 0, 0, 0, 128);
+        Near(raster, 50, 50, 255, 0, 0);
+    }
+
+    [Fact]
+    public void ABlurOfContentAnEarlierEffectMovedIsNotCut()
+    {
+        string moved = Effect("ADBE Geometry2", "[0,0]", "[50,0]", "0", "100", "100", "0", "0", "0", "100");
+
+        using Raster<Rgba8> raster = Draw(Solid("#ff0000", moved + "," + Effect("ADBE Gaussian Blur 2", "20", "1", "0"), 10, 30, 20, 40));
+
+        Near(raster, 5, 50, 0, 0, 0, 0);
+        Assert.True(raster.GetPixel(70, 50).A > 200);
+        Assert.True(raster.GetPixel(84, 50).A > 5);
+    }
+
     [Theory]
     [InlineData(25, 1, true, false, false, false)]
     [InlineData(25, 2, false, false, false, true)]

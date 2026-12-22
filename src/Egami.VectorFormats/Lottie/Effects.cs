@@ -78,6 +78,11 @@ internal static class EffectFilters
         _ => null,
     };
 
+    /// <summary>Whether the effect gives pixels with nothing in them some opacity: Levels on the alpha channel can.</summary>
+    public static bool FillsEmptyPixels(Effect effect, double frame)
+        => effect.Kind == EffectKind.Levels && (int)MathF.Round(effect.Number(0, frame, 1)) == 5
+            && Curve(effect, frame, 2, effect.Number(7, frame, 1) == 1, effect.Number(8, frame, 1) == 1).Evaluate(0) > 0;
+
     private static float Scale(Matrix3x2 space) => MathF.Sqrt(MathF.Abs(space.GetDeterminant()));
 
     private static Action<RasterOps>? Apply(ColorFilter? filter)
