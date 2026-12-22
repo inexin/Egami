@@ -12,14 +12,14 @@ namespace Egami.QuickTime;
 // B = Y + 2U.
 //
 // Each strip number keeps its codebooks from frame to frame. With bit 0 of the frame flags clear, a strip after the
-// first starts from the codebooks of the strip before it.
-internal sealed class CinepakDecoder
+// first starts from the codebooks of the strip before it. Strips past the last book share it, so a damaged strip count
+// cannot take much memory; with one book every strip reads and writes the same, as a still picture is read.
+internal sealed class CinepakDecoder(int books)
 {
-    // Strips past this share the last one's codebooks, so a damaged strip count cannot take much memory.
-    private const int MaxStrips = 32;
+    public const int MaxBooks = 32;
 
-    private readonly Entry[]?[] _v4 = new Entry[]?[MaxStrips];
-    private readonly Entry[]?[] _v1 = new Entry[]?[MaxStrips];
+    private readonly Entry[]?[] _v4 = new Entry[]?[books];
+    private readonly Entry[]?[] _v1 = new Entry[]?[books];
 
     private struct Entry
     {
@@ -29,27 +29,26 @@ internal sealed class CinepakDecoder
 
     public void Reset()
     {
-        for (int i = 0; i < MaxStrips; i++)
+        for (int i = 0; i < _v4.Length; i++)
         {
             _v4[i]?.AsSpan().Clear();
             _v1[i]?.AsSpan().Clear();
         }
     }
 
-    // data is at least 10 bytes. palette is for depths up to 8; gray makes a value a level. carryBooks starts every strip
-    // from the one before it whatever the flags say, as a still picture is read.
-    public void Decode<TCanvas>(ReadOnlySpan<byte> data, RgbaColor[]? palette, bool gray, bool carryBooks, TCanvas canvas)
+    // data is at least 10 bytes. palette is for depths up to 8; gray makes a value a level.
+    public void Decode<TCanvas>(ReadOnlySpan<byte> data, RgbaColor[]? palette, bool gray, TCanvas canvas)
         where TCanvas : struct, IQuickTimeCanvas
     {
-        bool carry = carryBooks || (data[0] & 1) == 0;
+        bool carry = (data[0] & 1) == 0;
         int strips = Word(data, 8);
         int p = 10, top = 0;
         for (int s = 0; s < strips && p + 12 <= data.Length; s++)
         {
-            int slot = Math.Min(s, MaxStrips - 1);
+            int slot = Math.Min(s, _v4.Length - 1);
             Entry[] v4 = _v4[slot] ??= new Entry[256];
             Entry[] v1 = _v1[slot] ??= new Entry[256];
-            if (carry && s > 0 && s < MaxStrips)
+            if (carry && s > 0 && s < _v4.Length)
             {
                 _v4[slot - 1].CopyTo(v4.AsSpan());
                 _v1[slot - 1].CopyTo(v1.AsSpan());

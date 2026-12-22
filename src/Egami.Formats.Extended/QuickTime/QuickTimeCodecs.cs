@@ -143,7 +143,7 @@ internal static class QuickTimeCodecs
 
         var palette = d.Depth <= 8 ? Palette(d) : null;
         var img = budget.CreateBitmap(d.Width, d.Height);
-        new CinepakDecoder().Decode(data, palette, gray: d.Depth > 32, carryBooks: true, new BitmapCanvas(img));
+        new CinepakDecoder(books: 1).Decode(data, palette, gray: d.Depth > 32, new BitmapCanvas(img));
         return img;
     }
 

@@ -214,7 +214,7 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                 _planar = new byte[checked(size * PlanarDecoder.Planes(description.Depth))];
             }
 
-            _cinepak = description.Type == "cvid" ? new CinepakDecoder() : null;
+            _cinepak = description.Type == "cvid" ? new CinepakDecoder(CinepakDecoder.MaxBooks) : null;
             (int cw, int ch) = ChromaSize;
             _b = new byte[checked(cw * ch)];
             _r = new byte[_b.Length];
@@ -256,7 +256,7 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                         throw Corrupt("The sample is too short for a Cinepak frame.");
                     }
 
-                    _cinepak!.Decode(data, description.Depth <= 8 ? description.Palette : null, gray: description.Depth > 32, carryBooks: false, canvas);
+                    _cinepak!.Decode(data, description.Depth <= 8 ? description.Palette : null, gray: description.Depth > 32, canvas);
                     break;
                 case "8BPS":
                     if (!PlanarDecoder.Unpack(data, track.Width, track.Height, _planar))
