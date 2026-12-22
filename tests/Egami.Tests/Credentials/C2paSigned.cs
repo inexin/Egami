@@ -22,6 +22,8 @@ internal static class C2paSigned
         Time = Pki.Now,
     };
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, byte[]> Signatures = new();
+
     internal static Dictionary<string, object> Map(params (string Key, object Value)[] entries) =>
         entries.ToDictionary(e => e.Key, e => e.Value);
 
@@ -36,9 +38,13 @@ internal static class C2paSigned
     internal static (string Label, byte[] Box) Created() =>
         ("c2pa.actions.v2", C2paBuilder.Assertion("c2pa.actions.v2", C2paBuilder.Actions("c2pa.created")));
 
-    /// <summary>A signed manifest whose claim refers to every assertion; <paramref name="claim"/> may change the claim.</summary>
+    /// <summary>
+    /// A signed manifest whose claim refers to every assertion; <paramref name="claim"/> may change the claim. The assertions named in
+    /// <paramref name="redacted"/> are left out of the store, as a redaction does, and the claim still lists them.
+    /// </summary>
     internal static byte[] Manifest(
-        string label, (string Label, byte[] Box)[] assertions, Action<Dictionary<string, object>>? claim = null, bool update = false)
+        string label, (string Label, byte[] Box)[] assertions, Action<Dictionary<string, object>>? claim = null, bool update = false,
+        string[]? redacted = null)
     {
         Dictionary<string, object> map = Map(
             ("instanceID", "xmp:iid:1"),
@@ -48,11 +54,18 @@ internal static class C2paSigned
             ("created_assertions", assertions.Select(a => (object)Reference("self#jumbf=c2pa.assertions/" + a.Label, a.Box)).ToArray()));
         claim?.Invoke(map);
         byte[] payload = C2paBuilder.Cbor(map);
-        byte[] signature = Pki.Sign(payload, Leaf.Key, [(1, Leaf.Key.CoseAlgorithm), (33, Pki.Chain(Leaf))], _ => []);
+
+        // The same claim is signed once, so that a manifest with assertions redacted keeps the signature of the whole one.
+        string key = Convert.ToHexString(payload);
+        if (!Signatures.TryGetValue(key, out byte[]? signature))
+        {
+            Signatures[key] = signature = Pki.Sign(payload, Leaf.Key, [(1, Leaf.Key.CoseAlgorithm), (33, Pki.Chain(Leaf))], _ => []);
+        }
+
         return C2paBuilder.Super(
             update ? "c2um" : "c2ma",
             label,
-            C2paBuilder.Assertions([.. assertions.Select(a => a.Box)]),
+            C2paBuilder.Assertions([.. assertions.Where(a => redacted?.Contains(a.Label) != true).Select(a => a.Box)]),
             C2paBuilder.Claim(map),
             C2paBuilder.Super("c2cs", "c2pa.signature", C2paBuilder.Box("cbor", signature)));
     }

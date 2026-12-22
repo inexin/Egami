@@ -510,6 +510,45 @@ public class C2paNetworkSigningTests
         Assert.Equal<string>([], Failures(Verify(file, Trusting())));
     }
 
+    // 10.3.2.6: revocation values are stored only with a time stamp.
+    [Fact]
+    public void OcspResponsesAreNotStapledWithoutATimeStampAuthority()
+    {
+        Authorities authorities = new();
+        using HttpClient client = new(authorities, disposeHandler: false);
+        C2paSigner signer = C2paSigner.Create((ECDsa)Revocable.Key.Native!, [Revocable.Data, Authority.Data]);
+        using MemoryStream output = new();
+        C2paSigningResult result = Raster.SignContentCredentials(
+            new MemoryStream(Image(true), false), output, signer, null, new C2paSigningOptions { Time = Pki.Now, Http = client, StapleOcsp = true });
+
+        Assert.Equal(0, authorities.OcspRequests);
+        Assert.Contains(result.Warnings, w => w.Id == "Signing.OcspNeedsTimeStamp");
+        Assert.DoesNotContain(Codes(Verify(output.ToArray(), Trusting())), c => c is "signingCredential.ocsp.notRevoked" or "signingCredential.ocsp.revoked");
+    }
+
+    [Fact]
+    public void OcspResponsesAreLeftOutWhenTheTimeStampCannotBeHad()
+    {
+        Authorities authorities = new() { Stamping = Mode.ServerError };
+        (byte[] file, C2paSigningResult result) = Stamped(authorities, ocsp: true, leaf: Revocable);
+
+        Assert.Equal(1, authorities.OcspRequests);
+        Assert.Contains(result.Warnings, w => w.Id == "Signing.OcspDropped");
+        Assert.DoesNotContain(Codes(Verify(file, Trusting())), c => c is "signingCredential.ocsp.notRevoked" or "signingCredential.ocsp.revoked");
+        Assert.Empty(Failures(Verify(file, Trusting())));
+    }
+
+    // 13.5.2: a certificate with an AIA extension has revocation information in the signature, or the signing says it has none.
+    [Fact]
+    public void ACertificateWithAnOcspAddressThatGetsNoRevocationValuesIsReported()
+    {
+        C2paSigner signer = C2paSigner.Create((ECDsa)Revocable.Key.Native!, [Revocable.Data, Authority.Data]);
+        C2paSigningResult result = Sign(Image(true), signer).Result;
+        EgamiDiagnostic warning = Assert.Single(result.Warnings, w => w.Id == "Signing.NoRevocationValues");
+        Assert.Contains("StapleOcsp", warning.Message);
+        Assert.DoesNotContain(Sign(Image(true)).Result.Warnings, w => w.Id == "Signing.NoRevocationValues");
+    }
+
     [Fact]
     public void ACertificateWithoutAnOcspAddressAsksNobody()
     {
@@ -557,7 +596,7 @@ public class C2paNetworkSigningTests
         TestCertificate leaf = Pki.Issue("Signer under Middle", middle, new CertificateShape());
         using HttpClient client = new(new Authorities(), disposeHandler: false);
         C2paSigner signer = C2paSigner.Create((ECDsa)leaf.Key.Native!, [leaf.Data, middle.Data]);
-        C2paSigningOptions options = new() { Time = Pki.Now, Http = client, StapleOcsp = true };
+        C2paSigningOptions options = new() { Time = Pki.Now, Http = client, TimeStampUrl = TsaUrl, StapleOcsp = true };
         using MemoryStream output = new();
         C2paSigningResult result = Raster.SignContentCredentials(new MemoryStream(Image(true), false), output, signer, null, options);
 

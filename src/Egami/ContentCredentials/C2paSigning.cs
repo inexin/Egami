@@ -68,7 +68,9 @@ public sealed class C2paSigningOptions
     /// Gets whether to ask the OCSP responder of the signing certificate, and of each intermediate authority in the chain, that
     /// names one, and store the responses in the signature (C2PA 13.5.2, <c>rVals</c>), so that a validator can check
     /// revocation offline. Certificate revocation lists are never used. A responder that fails is reported
-    /// (<c>Signing.OcspFailed</c>). Needs <see cref="Http"/>.
+    /// (<c>Signing.OcspFailed</c>). Needs <see cref="Http"/> and <see cref="TimeStampUrl"/>: revocation values are kept only with a
+    /// time stamp (C2PA 10.3.2.6), so without one nothing is asked (<c>Signing.OcspNeedsTimeStamp</c>), and when the time stamp
+    /// cannot be had the responses are left out again (<c>Signing.OcspDropped</c>).
     /// </summary>
     public bool StapleOcsp { get; init; }
 
@@ -84,7 +86,8 @@ public sealed class C2paSigningOptions
     /// <summary>
     /// Gets how many bytes of padding to leave inside the store, so that <see cref="Raster.UpdateContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>
     /// can later add an update manifest without changing the length of the store (and so without moving a byte that the hard
-    /// binding covers). Defaults to 0: the store is as small as it can be. About 10000 bytes hold an update manifest that
+    /// binding covers). It does not apply to an ISO base media file (AVIF, HEIC): its update manifest goes in a box of its own at
+    /// the end of the file (C2PA A.5.2). Defaults to 0: the store is as small as it can be. About 10000 bytes hold an update manifest that
     /// records one action, signed with an ES256 key and a one-certificate chain (it takes about 9000); a longer chain, a bigger
     /// key or a time stamp need more.
     /// </summary>
@@ -123,8 +126,9 @@ public sealed class C2paSigningResult
     /// <summary>
     /// Gets what the signing noticed: <c>Signing.NoTimeStamp</c> when the signature has no time stamp and stops verifying when the signing
     /// certificate expires (with <see cref="C2paSigningOptions.TimeStampUrl"/> only when the authority gave none, and then
-    /// <c>Signing.TimeStampFailed</c> says why), <c>Signing.ThumbnailFailed</c>, <c>Signing.OcspFailed</c>, <c>Signing.OcspSkipped</c> and <c>Signing.CertificateRevoked</c>
-    /// for <see cref="C2paSigningOptions.StapleOcsp"/>, <c>Signing.CredentialInvalid</c> when the certificate would not verify (C2PA 12.3.5), and
+    /// <c>Signing.TimeStampFailed</c> says why), <c>Signing.ThumbnailFailed</c>, <c>Signing.OcspFailed</c>, <c>Signing.OcspSkipped</c>, <c>Signing.OcspNeedsTimeStamp</c>, <c>Signing.OcspDropped</c> and <c>Signing.CertificateRevoked</c>
+    /// for <see cref="C2paSigningOptions.StapleOcsp"/>, <c>Signing.NoRevocationValues</c> when a certificate with an OCSP address was signed
+    /// without revocation values (C2PA 13.5.2), <c>Signing.CredentialInvalid</c> when the certificate would not verify (C2PA 12.3.5), and
     /// <c>Signing.ParentInvalid</c> when the file's own Content Credentials did not verify.
     /// </summary>
     public IReadOnlyList<EgamiDiagnostic> Warnings { get; }

@@ -1,5 +1,6 @@
 using Egami.ContentCredentials;
 using Egami.Formats;
+using Egami.Metadata;
 
 namespace Egami;
 
@@ -473,6 +474,15 @@ public abstract partial class Raster
                     "Content Credentials are not written into this format. Sign it with a sidecar (C2paSigningOptions.Sidecar).");
         }
 
+        // A.5.2: an update of a BMFF file adds a box with the update manifest and keeps the file's own store as it is.
+        bool updateBox = update && layout is BmffEmbedding;
+        string[] updateLabels = [];
+        if (updateBox)
+        {
+            ((BmffEmbedding)layout!).UseUpdateBox();
+            updateLabels = found?.Update is { } earlier ? [.. C2paManifestStore.Parse(earlier, used).Manifests.Select(m => m.Label)] : [];
+        }
+
         if (options.RequireValidParent && parentCheck is { IsAssetValid: false })
         {
             throw new CorruptDataException("C2PA", 0, "The file's Content Credentials do not verify, and the options refuse to sign a file like that.");
@@ -485,6 +495,12 @@ public abstract partial class Raster
 
         parentStream.Position = parentStart;
         string? parentFormat = format?.MediaType ?? MediaTypeOf(parentStream, used);
+
+        // 9.3: the identifiers the XMP of a file without Content Credentials gives it.
+        string? parentXmpId = format is null && parentCheck is not { Store.Manifests.Count: > 0 } ? XmpIdOf(parentStream, used) : null;
+        string? sourceXmpId = format is null && parentCheck is not { Store.Manifests.Count: > 0 } ? XmpIdOf(source, used) : null;
+        parentStream.Position = parentStart;
+        source.Position = start;
         List<IngredientInput> ingredients = [];
         foreach (C2paIngredient ingredient in manifest.AllIngredients())
         {
@@ -494,7 +510,15 @@ public abstract partial class Raster
             using MemoryStream memory = new(data, writable: false);
             (C2paVerification? check, _) = await CheckAsync(memory, validation, used, sync, cancellationToken).ConfigureAwait(false);
             memory.Position = 0;
-            ingredients.Add(new IngredientInput { Source = ingredient, Verification = check, MediaType = MediaTypeOf(memory, used) });
+            string? mediaType = MediaTypeOf(memory, used);
+            memory.Position = 0;
+            ingredients.Add(new IngredientInput
+            {
+                Source = ingredient,
+                Verification = check,
+                MediaType = mediaType,
+                InstanceId = check is { Store.Manifests.Count: > 0 } ? null : XmpIdOf(memory, used),
+            });
         }
 
         source.Position = start;
@@ -524,6 +548,8 @@ public abstract partial class Raster
             Layout = layout,
             Parent = parentCheck,
             ParentFormat = parentFormat,
+            ParentInstanceId = parentCheck is { Store.Manifests.Count: > 0 } || format is not null ? null : parentXmpId,
+            InstanceId = parentCheck is { Store.Manifests.Count: > 0 } || format is not null ? null : sourceXmpId,
             ParentName = name,
             Ingredients = ingredients,
             Builder = manifest,
@@ -534,12 +560,26 @@ public abstract partial class Raster
             ClaimThumbnail = claimThumbnail,
             ParentThumbnail = parentThumbnail,
             Update = update,
-            TargetLength = update ? parentCheck!.Store.Data.Length : 0,
+            TargetLength = update && !updateBox ? parentCheck!.Store.Data.Length : 0,
+            UpdateBox = updateBox,
+            UpdateLabels = updateLabels,
         };
         ManifestSigner engine = new(request);
-        if (options.StapleOcsp)
+        if (options.StapleOcsp && options.TimeStampUrl is null)
+        {
+            // 10.3.2.6: revocation values go with a trusted time stamp, so without an authority to ask none are stored.
+            warnings.Add("Signing.OcspNeedsTimeStamp", "No OCSP response was stapled: revocation values are stored only with a time stamp (C2PA 10.3.2.6), and the options name no time stamp authority.");
+        }
+        else if (options.StapleOcsp)
         {
             engine.SetRevocation(await SigningNetwork.StapleAsync(signer.Chain, options.Http!, warnings, sync, cancellationToken).ConfigureAwait(false));
+        }
+
+        // 13.5.2: a certificate with an AIA extension has its revocation information stored, which only the OCSP stapling does.
+        if (!engine.HasRevocation && Certificate.TryRead(signer.Chain[0].ToArray()) is { OcspUrls.Count: > 0 } named
+            && !options.StapleOcsp)
+        {
+            warnings.Add("Signing.NoRevocationValues", $"The certificate of {named.Subject} names an OCSP responder, but no revocation values are stored in the signature (C2PA 13.5.2): set StapleOcsp, with a time stamp authority.");
         }
 
         bool stampFailed = false;
@@ -581,6 +621,12 @@ public abstract partial class Raster
                     stampFailed = true;
                     warnings.Add("Signing.TimeStampFailed", "No time stamp was added to the signature. " + problem);
                     engine.WarnOfNoTimeStamp();
+                    if (engine.HasRevocation)
+                    {
+                        // 10.3.2.6: stapled revocation values need a trusted time stamp after them; without one they are left out.
+                        engine.SetRevocation([]);
+                        warnings.Add("Signing.OcspDropped", "The OCSP responses are not stored: they need the time stamp that could not be had (C2PA 10.3.2.6).");
+                    }
                 }
             }
 
@@ -717,7 +763,7 @@ public abstract partial class Raster
             }
 
             stream.Position = start;
-            return Probe(stream, context).Format.MimeTypes is [string first, ..] ? first : null;
+            return RegisteredMediaType(Probe(stream, context).Format.MimeTypes);
         }
         catch (Exception e) when (e is EgamiException or NotSupportedException)
         {
@@ -728,6 +774,55 @@ public abstract partial class Raster
         {
             stream.Position = start;
         }
+    }
+
+    // 9.3: xmpMM:InstanceID of the file's XMP, or failing that xmpMM:DocumentID; null when it has no XMP or is not read without decoding.
+    private static string? XmpIdOf(Stream stream, EgamiContext context)
+    {
+        long start = stream.Position;
+        try
+        {
+            XmpData? xmp = ReadMetadata(stream, context, ReaderOptions.Default, CancellationToken.None).XmpData;
+            string? id = xmp?.GetText(new XmpName(XmpNamespaces.XmpMediaManagement, "InstanceID"));
+            id ??= xmp?.GetText(new XmpName(XmpNamespaces.XmpMediaManagement, "DocumentID"));
+            return string.IsNullOrWhiteSpace(id) ? null : id;
+        }
+        catch (Exception e) when (e is EgamiException or NotSupportedException or InvalidOperationException or ArgumentException)
+        {
+            return null;
+        }
+        finally
+        {
+            stream.Position = start;
+        }
+    }
+
+    // The media types of the formats Egami reads that the IANA registry lists (16.5.5 wants the IANA media type, not an x- name).
+    private static readonly HashSet<string> RegisteredTypes = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "application/dicom", "application/fits", "application/postscript",
+        "application/vnd.oasis.opendocument.graphics", "application/vnd.oasis.opendocument.graphics-template",
+        "image/avif", "image/bmp", "image/cgm", "image/emf", "image/fits", "image/g3fax", "image/gif", "image/heic",
+        "image/heic-sequence", "image/heif", "image/heif-sequence", "image/j2c", "image/jls", "image/jp2", "image/jpeg",
+        "image/jph", "image/jphc", "image/jpx", "image/jxl", "image/jxr", "image/ktx", "image/ktx2", "image/png",
+        "image/svg+xml", "image/tiff", "image/vnd.adobe.photoshop", "image/vnd.djvu", "image/vnd.microsoft.icon",
+        "image/vnd.radiance", "image/vnd.wap.wbmp", "image/vnd.zbrush.pcx", "image/webp", "image/wmf", "image/x-emf",
+        "image/x-wmf", "video/lottie+json",
+    };
+
+    // The first of a format's media types that is registered, or null for a format that has none (EXR, TGA, PNM, QOI, DDS,
+    // raw camera files and others): an ingredient with no registered type records none rather than an invented one.
+    internal static string? RegisteredMediaType(IReadOnlyList<string> types)
+    {
+        foreach (string type in types)
+        {
+            if (RegisteredTypes.Contains(type))
+            {
+                return type;
+            }
+        }
+
+        return null;
     }
 
     private static byte[] ReadIngredient(string path, EgamiContext context)

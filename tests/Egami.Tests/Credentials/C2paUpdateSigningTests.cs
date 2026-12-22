@@ -142,6 +142,55 @@ public class C2paUpdateSigningTests
         Assert.Equal(C2paManifestKind.Update, verification.Store.ActiveManifest!.Kind);
     }
 
+    // A.5.2: the box that holds the store is kept as the original, and the update manifest is in a box of its own at the end.
+    [Theory]
+    [InlineData("avif/duck-420-q60.avif")]
+    public void AnUpdateOfAnIsoBaseMediaFileAddsAnUpdateBox(string name)
+    {
+        byte[] source = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", name));
+        byte[] signed = Sign(source).File;
+        Assert.Equal(["manifest"], Purposes(signed));
+
+        (byte[] updated, C2paSigningResult result) = Update(signed);
+        Assert.Equal(["original", "update"], Purposes(updated));
+        Assert.True(updated.Length > signed.Length);
+        C2paVerification verification = Verify(updated);
+        Assert.Empty(Failures(verification));
+        Assert.Equal(C2paValidationState.Trusted, verification.State);
+        Assert.Equal(2, verification.Store.Manifests.Count);
+        Assert.Equal(result.ManifestLabel, verification.Store.ActiveManifest!.Label);
+        Assert.Contains(verification.Status, s => s.Code == "assertion.bmffHash.match");
+
+        // Another update replaces the update box, which stays the last of the file, and holds both update manifests.
+        (byte[] twice, C2paSigningResult second) = Update(updated);
+        Assert.Equal(["original", "update"], Purposes(twice));
+        C2paVerification again = Verify(twice);
+        Assert.Empty(Failures(again));
+        Assert.Equal(3, again.Store.Manifests.Count);
+        Assert.Equal(second.ManifestLabel, again.Store.ActiveManifest!.Label);
+        Assert.Equal(result.ManifestLabel, again.Store.Manifests[1].Label);
+    }
+
+    // The purposes of the top-level C2PA boxes of an ISO base media file, in order.
+    private static string[] Purposes(byte[] file)
+    {
+        List<string> purposes = [];
+        for (int position = 0; position + 8 <= file.Length;)
+        {
+            uint size = System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(file.AsSpan(position));
+            if (System.Text.Encoding.ASCII.GetString(file, position + 4, 4) == "uuid"
+                && file.AsSpan(position + 8, 16).SequenceEqual(ManifestSigner.C2paUserType))
+            {
+                ReadOnlySpan<byte> purpose = file.AsSpan(position + 28, 9);
+                purposes.Add(System.Text.Encoding.ASCII.GetString(purpose[..purpose.IndexOf((byte)0)]));
+            }
+
+            position += (int)size;
+        }
+
+        return [.. purposes];
+    }
+
     [Fact]
     public void ThePngAndTheFileOnDiskAreUpdatedInPlace()
     {
