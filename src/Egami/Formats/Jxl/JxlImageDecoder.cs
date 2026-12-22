@@ -416,6 +416,11 @@ internal static class JxlImageDecoder
         int lfFrameCount = sequence.Count - regular.Count;
         lfOnly = lfOnly && !layers && regular.Count == 1 && regular[0] is { Modular: false, YCbCr: false, HaveCrop: false, Upsampling: 1 } only
             && (only.Flags & 0x13) == 0 && h.ExtraChannels.Count == 0;
+
+        // A lossless frame whose patches are only added stays whole numbers: the reference frames before it keep their
+        // integers, and are turned into floats only if a frame after them needs that.
+        bool referencesFirst = !layers && sequence.Count > 1 && sequence.Take(sequence.Count - 1).All(s => s.Header.Type == JxlFrameType.ReferenceOnly);
+        (JxlFrameHeader Header, JxlFrameChannels Frame)?[] integers = new (JxlFrameHeader, JxlFrameChannels)?[4];
         for (int i = 0; i < sequence.Count; i++)
         {
             input.CancellationToken.ThrowIfCancellationRequested();
@@ -467,12 +472,19 @@ internal static class JxlImageDecoder
                 (int decoded, int total) = decoder.PassGroups;
                 input.Emit(DiagnosticLevel.Debug, "Jxl.RegionGroups", $"ReaderOptions.Region needed {decoded} of {total} pass groups; the others were not decoded.");
             }
-            if (sequence.Count == 1 && frame.ColorPlanes is null && !h.XybEncoded && !f.YCbCr && file.Output!.Transform is null && !f.Gaborish && f.EpfIterations == 0 && (f.Flags & 0x13) == 0
-                && f.Upsampling == 1 && f.ExtraChannelUpsampling.All(u => u == 1) && !f.HaveCrop && FullSize(frame, f.Width, f.Height, h.ExtraChannels.Count)
-                && !h.ExtraChannels.Any(e => e.Type is JxlExtraChannelType.SpotColor or JxlExtraChannelType.Black || e.AlphaAssociated))
+            if (referencesFirst && referenced && f.Type == JxlFrameType.ReferenceOnly && f.SaveBeforeColorTransform
+                && IsInteger(f, frame, h, file) && (f.Flags & 0x13) == 0 && frame.Width == f.Width && frame.Height == f.Height)
             {
-                // Lossless Modular: keep the integers, so 8 and 16-bit output is exact. A channel coded smaller than the frame
-                // (chroma subsampling, or a damaged stream; found by fuzzing) takes the float path, which reports it.
+                integers[f.SaveAsReference] = (f, frame);
+                references[f.SaveAsReference] = null;
+                continue;
+            }
+
+            if ((sequence.Count == 1 || (referencesFirst && i == sequence.Count - 1 && f.IsNormal && f.IsKeyFrame && ReplacesAll(f))) && IsInteger(f, frame, h, file)
+                && (f.Flags & 0x11) == 0 && !f.HaveCrop && !h.ExtraChannels.Any(e => e.Type is JxlExtraChannelType.SpotColor or JxlExtraChannelType.Black || e.AlphaAssociated)
+                && ((f.Flags & 0x02) == 0 || TryAddPatches(frame, integers, h)))
+            {
+                // Lossless Modular: keep the integers, so 8 and 16-bit output is exact.
                 emit(new JxlDecoded(file, f.Width, f.Height, frame), f);
                 return;
             }
@@ -481,6 +493,15 @@ internal static class JxlImageDecoder
             {
                 emit(new JxlDecoded(file, frame.Width, frame.Height, jpeg), f);
                 return;
+            }
+
+            for (int slot = 0; slot < integers.Length; slot++)
+            {
+                if (integers[slot] is (JxlFrameHeader header, JxlFrameChannels kept))
+                {
+                    references[slot] = new JxlReference(Render(header, kept, h, references, visible, invisible, file.Parallel), true, header.X0, header.Y0);
+                    integers[slot] = null;
+                }
             }
 
             JxlPlanes planes = Render(f, frame, h, references, visible, invisible, file.Parallel);
@@ -516,8 +537,7 @@ internal static class JxlImageDecoder
                     return;
                 }
 
-                bool replaceAll = f.Blending.Mode == JxlBlendMode.Replace && f.ExtraChannelBlending.All(b => b.Mode == JxlBlendMode.Replace);
-                if (f.HaveCrop || !replaceAll)
+                if (f.HaveCrop || !ReplacesAll(f))
                 {
                     canvas = JxlBlend.Frame(f, planes, references, h);
                 }
@@ -538,6 +558,92 @@ internal static class JxlImageDecoder
         {
             throw new CorruptDataException(JxlFormat.Info.Name, -1, "The codestream has no frame to show.");
         }
+    }
+
+    private static bool ReplacesAll(JxlFrameHeader f) =>
+        f.Blending.Mode == JxlBlendMode.Replace && f.ExtraChannelBlending.All(b => b.Mode == JxlBlendMode.Replace);
+
+    /// <summary>
+    /// Gets whether a decoded frame's integers are its samples: a Modular frame in the image's own colors with no restoration
+    /// filter or upsampling, each channel whole. A channel coded smaller than the frame (chroma subsampling, or a damaged
+    /// stream; found by fuzzing) takes the float path, which reports it.
+    /// </summary>
+    private static bool IsInteger(JxlFrameHeader f, JxlFrameChannels frame, JxlImageHeader h, JxlFile file) =>
+        frame.ColorPlanes is null && !h.XybEncoded && !f.YCbCr && file.Output!.Transform is null && !f.Gaborish && f.EpfIterations == 0
+        && f.Upsampling == 1 && f.ExtraChannelUpsampling.All(u => u == 1) && FullSize(frame, f.Width, f.Height, h.ExtraChannels.Count);
+
+    /// <summary>
+    /// Adds a lossless frame's patches in integers, as the float path would add them, when every patch comes from a reference
+    /// frame kept in integers and blends each channel by adding or not at all (what lossless encoders write). Returns
+    /// <see langword="false"/>, leaving the frame as it was, for anything else, which the float path draws or reports.
+    /// </summary>
+    internal static bool TryAddPatches(JxlFrameChannels frame, (JxlFrameHeader Header, JxlFrameChannels Frame)?[] references, JxlImageHeader h)
+    {
+        if (frame.Patches is not JxlPatch[] patches)
+        {
+            return false;
+        }
+
+        foreach (JxlPatch patch in patches)
+        {
+            if (references[patch.Reference] is not (_, JxlFrameChannels source) || source.ColorChannels != frame.ColorChannels
+                || (long)patch.X0 + patch.Width > source.Width || (long)patch.Y0 + patch.Height > source.Height)
+            {
+                return false;
+            }
+
+            foreach (JxlPatchTarget target in patch.Targets)
+            {
+                for (int b = 0; b < target.Blending.Length; b++)
+                {
+                    JxlPatchBlendMode mode = target.Blending[b].Mode;
+                    bool isFloat = b == 0 ? h.BitDepth.IsFloat : h.ExtraChannels[b - 1].BitDepth.IsFloat;
+                    if (mode != JxlPatchBlendMode.None && (mode != JxlPatchBlendMode.Add || isFloat))
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+
+        foreach (JxlPatch patch in patches)
+        {
+            JxlFrameChannels source = references[patch.Reference]!.Value.Frame;
+            foreach (JxlPatchTarget target in patch.Targets)
+            {
+                if (!JxlFeatures.ClipPatch(patch, target, frame.Width, frame.Height, out int left, out int top, out int width, out int height))
+                {
+                    continue;
+                }
+
+                for (int b = 0; b < target.Blending.Length; b++)
+                {
+                    if (target.Blending[b].Mode == JxlPatchBlendMode.None)
+                    {
+                        continue;
+                    }
+
+                    int channels = b == 0 ? frame.ColorChannels : 1;
+                    for (int c = 0; c < channels; c++)
+                    {
+                        int[] to = frame.Channels[b == 0 ? c : frame.ExtraStart + b - 1].Data;
+                        int[] from = source.Channels[b == 0 ? c : source.ExtraStart + b - 1].Data;
+                        for (int dy = 0; dy < height; dy++)
+                        {
+                            Span<int> row = to.AsSpan(((target.Y + top + dy) * frame.Width) + target.X + left, width);
+                            ReadOnlySpan<int> add = from.AsSpan(((patch.Y0 + top + dy) * source.Width) + patch.X0 + left, width);
+                            for (int x = 0; x < row.Length; x++)
+                            {
+                                // Held to an int's range: only a damaged stream reaches its ends.
+                                row[x] = (int)Math.Clamp((long)row[x] + add[x], int.MinValue, int.MaxValue);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>
