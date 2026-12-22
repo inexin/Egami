@@ -52,14 +52,18 @@ internal sealed class Transform
         Matrix3x2 m = Matrix3x2.CreateTranslation(-anchor) * Matrix3x2.CreateScale(scale);
         if (skew != 0)
         {
-            float axis = SkewAxis.Scalar(frame) * (MathF.PI / 180);
-
-            // Within a degree of a right angle the tangent runs off to infinity.
-            float slant = MathF.Tan(-Math.Clamp(skew, -1.5533f, 1.5533f));
-            m *= Matrix3x2.CreateRotation(axis) * new Matrix3x2(1, 0, slant, 1, 0, 0) * Matrix3x2.CreateRotation(-axis);
+            m *= Skewing(skew, SkewAxis.Scalar(frame) * (MathF.PI / 180));
         }
 
         return m * Matrix3x2.CreateRotation(rotation) * Matrix3x2.CreateTranslation(PositionAt(frame));
+    }
+
+    /// <summary>The slant by <paramref name="skew"/> radians along an axis turned by <paramref name="axis"/> radians.</summary>
+    public static Matrix3x2 Skewing(float skew, float axis)
+    {
+        // Within a degree of a right angle the tangent runs off to infinity.
+        float slant = MathF.Tan(-Math.Clamp(skew, -1.5533f, 1.5533f));
+        return Matrix3x2.CreateRotation(axis) * new Matrix3x2(1, 0, slant, 1, 0, 0) * Matrix3x2.CreateRotation(-axis);
     }
 
     // The direction of travel, taken over a hundredth of a frame inside the keyframes' range.
@@ -92,6 +96,12 @@ internal enum ShapeKind
     GradientFill,
     GradientStroke,
     Trim,
+    Repeater,
+    MergePaths,
+    OffsetPaths,
+    ZigZag,
+    RoundCorners,
+    PuckerBloat,
 }
 
 /// <summary>One item of a shape layer.</summary>
@@ -100,6 +110,9 @@ internal sealed class ShapeItem
     public ShapeKind Kind { get; init; }
 
     public ShapeItem[] Items { get; init; } = [];
+
+    /// <summary>Gets how a group or a style mixes with what lies under it.</summary>
+    public Operations.BlendMode Blend { get; init; }
 
     /// <summary>Gets a group's transform, its "tr" item.</summary>
     public Transform Transform { get; init; } = Transform.Identity;
@@ -170,6 +183,29 @@ internal sealed class ShapeItem
 
     /// <summary>Gets whether the trim runs along all shapes as one (2) rather than along each.</summary>
     public bool Sequential { get; init; }
+
+    /// <summary>Gets how far an offset path grows or a zigzag swings, a corner's radius or how much to pucker.</summary>
+    public Animatable Amount { get; init; } = new(0f);
+
+    /// <summary>Gets a repeater's number of copies and the number its first copy counts as.</summary>
+    public Animatable Copies { get; init; } = new(0f);
+
+    public Animatable Offset { get; init; } = new(0f);
+
+    public Animatable StartOpacity { get; init; } = new(100f);
+
+    public Animatable EndOpacity { get; init; } = new(100f);
+
+    /// <summary>Gets whether a repeater's later copies lie on top of the earlier (2) rather than under them.</summary>
+    public bool Above { get; init; }
+
+    /// <summary>Gets a zigzag's ridges between two corners, and whether its points are rounded (2).</summary>
+    public Animatable Ridges { get; init; } = new(0f);
+
+    public Animatable PointType { get; init; } = new(1f);
+
+    /// <summary>Gets how merge paths joins the shapes, 1 to 5.</summary>
+    public int Mode { get; init; }
 }
 
 internal enum LayerKind
@@ -179,6 +215,7 @@ internal enum LayerKind
     Image = 2,
     Null = 3,
     Shape = 4,
+    Text = 5,
     Other,
 }
 
@@ -188,9 +225,11 @@ internal enum MaskMode
     Add,
     Subtract,
     Intersect,
+    Difference,
 }
 
-internal sealed record Mask(MaskMode Mode, AnimatablePath Path, Animatable Opacity, bool Inverted);
+/// <summary>A mask of a layer; <paramref name="Expansion"/> grows its area and <paramref name="Feather"/> softens its edge.</summary>
+internal sealed record Mask(MaskMode Mode, AnimatablePath Path, Animatable Opacity, bool Inverted, Animatable Expansion, Animatable Feather);
 
 internal enum MatteMode
 {
@@ -223,6 +262,9 @@ internal sealed class Layer
 
     public bool Hidden { get; init; }
 
+    /// <summary>Gets how the layer mixes with what lies under it.</summary>
+    public Operations.BlendMode Blend { get; init; }
+
     public bool AutoOrient { get; init; }
 
     public Transform Transform { get; init; } = Transform.Identity;
@@ -254,6 +296,8 @@ internal sealed class Layer
     public ShapeItem[] Shapes { get; init; } = [];
 
     public Animatable? TimeRemap { get; init; }
+
+    public TextData? Text { get; init; }
 }
 
 /// <summary>The layers of the animation or of one precomposition.</summary>

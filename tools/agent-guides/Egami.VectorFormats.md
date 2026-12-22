@@ -22,6 +22,7 @@ Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing`
 
 - `LottieAnimation.Load(path)` (also streams and bytes): `Size`, `FrameRate`, `Duration`, `Markers`, `SlotIds` and `Warnings`.
 - `animation.Rasterize<TPixel>(time)`, `RasterizeAnimation<TPixel>()`, `RenderFrames<TPixel>()` and `Draw(canvas, box, time)`.
+- `LottieLoadOptions.Fonts`: a `FontCollection` for text whose outlines the file does not carry (default: installed fonts).
 - `LottieLoadOptions.Resolver`: opens pictures outside the file (`Egami.Svg.SvgResolvers.SameDirectory`).
 - `EgamiContext.WithFormat(VectorFormat.Lottie)`: `.json` animations load through `Raster.Load`, every frame.
 
@@ -75,7 +76,7 @@ With pictures beside it, and through `Raster.Load`:
 - Expecting Pantone and other palette colours from a CorelDRAW file that stores no value for them: they are drawn black, with
   a `Cdr.PaletteColor` warning.
 - Expecting text in CMX files: it is not drawn, with a `Cdr.TextSkipped` warning.
-- Expecting Lottie expressions or text to draw: they are left out with a `Lottie.*` warning.
+- Expecting Lottie expressions or effects to draw: they are left out with a `Lottie.*` warning.
 - Ignoring `Warnings`. Linked pictures, charts without a replacement picture, 3D scenes and form controls are left out there.
 
 ## More

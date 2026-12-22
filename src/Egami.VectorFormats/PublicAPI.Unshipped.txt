@@ -44,6 +44,8 @@ Egami.VectorFormats.LottieLoadOptions.BaseUri.init -> void
 Egami.VectorFormats.LottieLoadOptions.Context.get -> Egami.EgamiContext?
 Egami.VectorFormats.LottieLoadOptions.Context.init -> void
 Egami.VectorFormats.LottieLoadOptions.Equals(Egami.VectorFormats.LottieLoadOptions? other) -> bool
+Egami.VectorFormats.LottieLoadOptions.Fonts.get -> Egami.Fonts.FontCollection?
+Egami.VectorFormats.LottieLoadOptions.Fonts.init -> void
 Egami.VectorFormats.LottieLoadOptions.LottieLoadOptions() -> void
 Egami.VectorFormats.LottieLoadOptions.Resolver.get -> System.Func<System.Uri!, System.IO.Stream?>?
 Egami.VectorFormats.LottieLoadOptions.Resolver.init -> void

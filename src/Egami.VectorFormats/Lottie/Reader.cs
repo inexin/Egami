@@ -33,7 +33,7 @@ internal sealed class Document
 }
 
 /// <summary>Reads Lottie JSON (specification 1.0.1) into the model, noting what it leaves out.</summary>
-internal sealed class Reader
+internal sealed partial class Reader
 {
     /// <summary>How deep precompositions and shape groups may nest.</summary>
     public const int MaxDepth = 32;
@@ -58,12 +58,15 @@ internal sealed class Reader
     private float _inPoint;
     private float _outPoint;
     private bool _byteColors;
+    private bool _absoluteTangents;
+    private readonly TextSources _text;
 
     private Reader(LottieLoadOptions options, EgamiContext context, LottieReport report)
     {
         _options = options;
         _context = context;
         _report = report;
+        _text = new TextSources { Collection = options.Fonts };
     }
 
     public static Document Read(ReadOnlyMemory<byte> data, LottieLoadOptions options, EgamiContext context, LottieReport report)
@@ -140,10 +143,7 @@ internal sealed class Reader
             }
         }
 
-        if (root.TryGetProperty("chars", out _) || root.TryGetProperty("fonts", out _))
-        {
-            _report.Warn("Lottie.Unsupported", "Text is not drawn yet.");
-        }
+        ReadTextSources(root);
 
         Composition composition = ReadComposition(layers, 0);
         if (Expanded(composition, []) > MaxExpandedLayers)
@@ -310,21 +310,16 @@ internal sealed class Reader
     private Layer ReadLayer(JsonElement item, int depth)
     {
         int type = (int)Number(item, "ty", -1);
-        LayerKind kind = type is >= 0 and <= 4 ? (LayerKind)type : LayerKind.Other;
+        LayerKind kind = type is >= 0 and <= 5 ? (LayerKind)type : LayerKind.Other;
         string name = Text(item, "nm") ?? "";
         if (kind == LayerKind.Other)
         {
-            _report.Warn("Lottie.Unsupported", type == 5 ? "Text is not drawn yet." : "A layer of a kind that is not drawn was left out.");
+            _report.Warn("Lottie.Unsupported", "A layer of a kind that is not drawn was left out.");
         }
 
         if (Flag(item, "ddd"))
         {
             _report.Warn("Lottie.ThreeD", "3D layers are drawn flat.");
-        }
-
-        if (Number(item, "bm") != 0)
-        {
-            _report.Warn("Lottie.Unsupported", "Blend modes are not applied yet.");
         }
 
         if (Items(item, "ef").Any() || Items(item, "sy").Any())
@@ -346,6 +341,7 @@ internal sealed class Reader
             StartTime = Number(item, "st"),
             Stretch = stretch > 0 ? stretch : 1,
             Hidden = Flag(item, "hd"),
+            Blend = Blend(item),
             AutoOrient = Flag(item, "ao"),
             Transform = transform,
             MatteMode = matte is >= 1 and <= 4 ? (MatteMode)matte : MatteMode.None,
@@ -356,6 +352,7 @@ internal sealed class Reader
             Color = kind == LayerKind.Solid ? HexColor(Text(item, "sc")) : default,
             Shapes = kind == LayerKind.Shape && item.TryGetProperty("shapes", out JsonElement shapes) ? ReadShapes(shapes, 0) : [],
             TimeRemap = item.TryGetProperty("tm", out JsonElement tm) ? ReadProperty(tm, 0f) : null,
+            Text = kind == LayerKind.Text ? ReadText(item) : null,
         };
 
         switch (kind)
@@ -505,37 +502,59 @@ internal sealed class Reader
         return VectorDrawing.ReadAll(stream, _context.Limits);
     }
 
+    // The "bm" numbers of the specification, in its order.
+    private Operations.BlendMode Blend(JsonElement item)
+    {
+        switch ((int)Number(item, "bm"))
+        {
+            case 0: return Operations.BlendMode.SourceOver;
+            case 1: return Operations.BlendMode.Multiply;
+            case 2: return Operations.BlendMode.Screen;
+            case 3: return Operations.BlendMode.Overlay;
+            case 4: return Operations.BlendMode.Darken;
+            case 5: return Operations.BlendMode.Lighten;
+            case 6: return Operations.BlendMode.ColorDodge;
+            case 7: return Operations.BlendMode.ColorBurn;
+            case 8: return Operations.BlendMode.HardLight;
+            case 9: return Operations.BlendMode.SoftLight;
+            case 10: return Operations.BlendMode.Difference;
+            case 11: return Operations.BlendMode.Exclusion;
+            case 12: return Operations.BlendMode.Hue;
+            case 13: return Operations.BlendMode.Saturation;
+            case 14: return Operations.BlendMode.Color;
+            case 15: return Operations.BlendMode.Luminosity;
+            case 16: return Operations.BlendMode.Plus;
+            case 17: return Operations.BlendMode.HardMix;
+            default:
+                _report.Warn("Lottie.Unsupported", "A blend mode of an unknown kind is drawn as normal.");
+                return Operations.BlendMode.SourceOver;
+        }
+    }
+
     private Mask[] ReadMasks(JsonElement layer)
     {
         List<Mask> masks = [];
         foreach (JsonElement item in Items(layer, "masksProperties"))
         {
-            MaskMode mode = Text(item, "mode") switch
+            // Lighten and darken add and intersect where the masks are opaque; a partly opaque one is only near.
+            string? kind = Text(item, "mode");
+            MaskMode mode = kind switch
             {
                 "n" => MaskMode.None,
-                "a" => MaskMode.Add,
                 "s" => MaskMode.Subtract,
-                "i" or null => MaskMode.Intersect,
+                "i" or "d" or null => MaskMode.Intersect,
+                "f" => MaskMode.Difference,
                 _ => MaskMode.Add,
             };
-            if (Text(item, "mode") is not (null or "n" or "a" or "s" or "i"))
+            if (kind is not (null or "n" or "a" or "s" or "i" or "f" or "l" or "d"))
             {
-                _report.Warn("Lottie.Unsupported", "Lighten, darken and difference masks are drawn as add masks.");
-            }
-
-            if (item.TryGetProperty("x", out JsonElement expansion) && ReadProperty(expansion, 0f) is Animatable x && (x.IsAnimated || x.Scalar(0) != 0))
-            {
-                _report.Warn("Lottie.Unsupported", "Mask expansion is not applied yet.");
-            }
-
-            if (item.TryGetProperty("f", out JsonElement feather) && ReadProperty(feather, 0, 0) is Animatable f && (f.IsAnimated || f.Vector(0) != default))
-            {
-                _report.Warn("Lottie.Unsupported", "Mask feather is not applied yet.");
+                _report.Warn("Lottie.Unsupported", "A mask of an unknown mode is drawn as an add mask.");
             }
 
             if (mode != MaskMode.None && item.TryGetProperty("pt", out JsonElement shape))
             {
-                masks.Add(new Mask(mode, ReadPath(shape, null), item.TryGetProperty("o", out JsonElement o) ? ReadProperty(o, 100f) : new Animatable(100f), Flag(item, "inv")));
+                Animatable Property(string name, params float[] fallback) => item.TryGetProperty(name, out JsonElement value) ? ReadProperty(value, fallback) : new Animatable(fallback);
+                masks.Add(new Mask(mode, ReadPath(shape, null), Property("o", 100f), Flag(item, "inv"), Property("x", 0f), Property("f", 0, 0)));
             }
         }
 
@@ -621,7 +640,7 @@ internal sealed class Reader
                         }
                     }
 
-                    return new ShapeItem { Kind = ShapeKind.Group, Transform = transform, Items = item.TryGetProperty("it", out JsonElement it) ? ReadShapes(it, depth + 1) : [] };
+                    return new ShapeItem { Kind = ShapeKind.Group, Blend = Blend(item), Transform = transform, Items = item.TryGetProperty("it", out JsonElement it) ? ReadShapes(it, depth + 1) : [] };
                 }
 
             case "tr":
@@ -649,24 +668,57 @@ internal sealed class Reader
                     InnerRoundness = Property("is", 0f),
                 };
             case "fl":
-                return new ShapeItem { Kind = ShapeKind.Fill, Color = Color(item), Opacity = Property("o", 100f), FillRule = Rule(item) };
+                return new ShapeItem { Kind = ShapeKind.Fill, Blend = Blend(item), Color = Color(item), Opacity = Property("o", 100f), FillRule = Rule(item) };
             case "st":
-                return Stroked(item, new ShapeItem { Kind = ShapeKind.Stroke, Color = Color(item), Opacity = Property("o", 100f) });
+                return Stroked(item, new ShapeItem { Kind = ShapeKind.Stroke, Blend = Blend(item), Color = Color(item), Opacity = Property("o", 100f) });
             case "gf":
                 return Gradient(item, ShapeKind.GradientFill, Property("o", 100f), Property);
             case "gs":
                 return Gradient(item, ShapeKind.GradientStroke, Property("o", 100f), Property) is ShapeItem stroke ? Stroked(item, stroke) : null;
             case "tm":
                 return new ShapeItem { Kind = ShapeKind.Trim, TrimStart = Property("s", 0f), TrimEnd = Property("e", 100f), TrimOffset = Property("o", 0f), Sequential = Number(item, "m", 1) == 2 };
+            case "rp":
+                {
+                    Transform transform = Transform.Identity;
+                    Animatable start = new(100f), end = new(100f);
+                    if (item.TryGetProperty("tr", out JsonElement tr) && tr.ValueKind == JsonValueKind.Object)
+                    {
+                        transform = ReadTransform(tr);
+                        start = tr.TryGetProperty("so", out JsonElement so) ? ReadProperty(so, 100f) : start;
+                        end = tr.TryGetProperty("eo", out JsonElement eo) ? ReadProperty(eo, 100f) : end;
+                    }
+
+                    return new ShapeItem
+                    {
+                        Kind = ShapeKind.Repeater,
+                        Transform = transform,
+                        StartOpacity = start,
+                        EndOpacity = end,
+                        Copies = Property("c", 0f),
+                        Offset = Property("o", 0f),
+                        Above = Number(item, "m", 1) == 2,
+                    };
+                }
+
+            case "mm":
+                return new ShapeItem { Kind = ShapeKind.MergePaths, Mode = (int)Number(item, "mm", 1) };
+            case "op":
+                return new ShapeItem
+                {
+                    Kind = ShapeKind.OffsetPaths,
+                    Amount = Property("a", 0f),
+                    Join = Number(item, "lj", 1) switch { 2 => LineJoin.Round, 3 => LineJoin.Bevel, _ => LineJoin.Miter },
+                    MiterLimit = Property("ml", 4f),
+                };
+            case "zz":
+                return new ShapeItem { Kind = ShapeKind.ZigZag, Amount = Property("s", 0f), Ridges = Property("r", 0f), PointType = Property("pt", 1f) };
+            case "rd":
+                return new ShapeItem { Kind = ShapeKind.RoundCorners, Amount = Property("r", 0f) };
+            case "pb":
+                return new ShapeItem { Kind = ShapeKind.PuckerBloat, Amount = Property("a", 0f) };
             default:
                 _report.Warn("Lottie.Unsupported", Text(item, "ty") switch
                 {
-                    "rp" => "Repeaters are not applied yet.",
-                    "mm" => "Merge paths are not applied yet.",
-                    "rd" => "Rounded corners are not applied.",
-                    "op" => "Offset paths are not applied yet.",
-                    "zz" => "Zigzag paths are not applied yet.",
-                    "pb" => "Pucker and bloat is not applied.",
                     "tw" => "Twist is not applied.",
                     "no" => "Shape styles without paint are skipped.",
                     _ => "A shape of an unknown kind was left out.",
@@ -712,6 +764,7 @@ internal sealed class Reader
         return new ShapeItem
         {
             Kind = kind,
+            Blend = Blend(item),
             Opacity = opacity,
             FillRule = Rule(item),
             ColorStops = (int)Math.Clamp(Number(g, "p"), 0, 10_000),
@@ -746,6 +799,7 @@ internal sealed class Reader
         return new ShapeItem
         {
             Kind = paint.Kind,
+            Blend = paint.Blend,
             Color = paint.Color,
             Opacity = paint.Opacity,
             ColorStops = paint.ColorStops,
@@ -960,7 +1014,7 @@ internal sealed class Reader
     }
 
     // A Bézier object, or the array of one a keyframe holds.
-    private static BezierShape Bezier(JsonElement value, bool? closed)
+    private BezierShape Bezier(JsonElement value, bool? closed)
     {
         if (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0)
         {
@@ -981,6 +1035,15 @@ internal sealed class Reader
         if (o.Length != v.Length)
         {
             Array.Resize(ref o, v.Length);
+        }
+
+        if (_absoluteTangents)
+        {
+            for (int k = 0; k < v.Length; k++)
+            {
+                i[k] -= v[k];
+                o[k] -= v[k];
+            }
         }
 
         return new BezierShape(v, i, o, value.TryGetProperty("c", out JsonElement c) ? c.ValueKind == JsonValueKind.True : closed ?? false);

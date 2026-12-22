@@ -11,6 +11,9 @@ internal sealed class Renderer(Document document)
     /// <summary>How many points of outlines, layers and parents one frame may work through.</summary>
     private const long MaxWork = 50_000_000;
 
+    /// <summary>What drawing one style counts, over its points, so that repeaters within repeaters end.</summary>
+    private const long PaintWork = 500;
+
     private static readonly LayerOptions IntersectLayer = new() { BlendMode = Operations.BlendMode.DestinationIn };
     private static readonly SolidPaint White = new(new RgbaF32(1, 1, 1, 1));
 
@@ -53,7 +56,15 @@ internal sealed class Renderer(Document document)
 
         if (layer.Matte is not Layer source)
         {
+            if (layer.Blend == Operations.BlendMode.SourceOver)
+            {
+                DrawContent(canvas, layer, frame, opacity);
+                return;
+            }
+
+            int blended = canvas.SaveLayer(new LayerOptions { BlendMode = layer.Blend });
             DrawContent(canvas, layer, frame, opacity);
+            canvas.RestoreToCount(blended);
             return;
         }
 
@@ -70,7 +81,7 @@ internal sealed class Renderer(Document document)
             },
             kind,
             transfer: transfer);
-        int count = canvas.SaveLayer(new LayerOptions { Mask = mask });
+        int count = canvas.SaveLayer(new LayerOptions { Mask = mask, BlendMode = layer.Blend });
         DrawContent(canvas, layer, frame, opacity);
         canvas.RestoreToCount(count);
     }
@@ -134,16 +145,93 @@ internal sealed class Renderer(Document document)
                         ? remap.Scalar(frame) * (double)document.FrameRate
                         : (frame - layer.StartTime) / layer.Stretch;
                     canvas.ClipRect(new RectF(0, 0, layer.Width, layer.Height));
+
+                    // Blend modes inside a precomposition mix with its own layers only.
+                    if (Array.Exists(content.Layers, l => l.Blend != Operations.BlendMode.SourceOver))
+                    {
+                        canvas.SaveLayer(1f);
+                    }
+
                     DrawComposition(canvas, content, inner);
                     break;
                 }
 
+            case LayerKind.Text when layer.Text is TextData text:
+                DrawText(canvas, text, frame);
+                break;
+
             case LayerKind.Shape:
-                DrawGroup(canvas, layer.Shapes, frame, null);
+                DrawGroup(canvas, layer.Shapes, layer.Shapes.Length, frame, null);
                 break;
         }
 
         canvas.RestoreToCount(count);
+    }
+
+    private void DrawText(Canvas canvas, TextData text, double frame)
+    {
+        if (text.At(frame) is not TextDocument document || document.Text.Length == 0)
+        {
+            return;
+        }
+
+        TextSetting setting = document.Setting ??= TextSetting.Of(document, text.Sources, Outline);
+        Count(setting.Letters.Length * (text.Animators.Length + 1L));
+        LetterLook[] looks = TextAnimation.At(text, document, setting, frame);
+        for (int i = 0; i < looks.Length; i++)
+        {
+            Path outline = setting.Letters[i].Outline;
+            LetterLook look = looks[i];
+            if (outline.IsEmpty || look.Opacity <= 0 || !IsFinite(look.Matrix))
+            {
+                continue;
+            }
+
+            Count(PaintWork + outline.Points.Length);
+            int saved = canvas.Save();
+            canvas.Concat(look.Matrix);
+            if (look.Opacity < 1)
+            {
+                canvas.SaveLayer(look.Opacity);
+            }
+
+            if (!document.StrokeOverFill)
+            {
+                StrokeLetter(canvas, outline, look);
+            }
+
+            if (look.Fill is Vector3 fill)
+            {
+                canvas.FillPath(outline, new SolidPaint(new RgbaF32(fill.X, fill.Y, fill.Z, 1)));
+            }
+
+            if (document.StrokeOverFill)
+            {
+                StrokeLetter(canvas, outline, look);
+            }
+
+            canvas.RestoreToCount(saved);
+        }
+    }
+
+    private static void StrokeLetter(Canvas canvas, Path outline, LetterLook look)
+    {
+        if (look.Stroke is Vector3 color && look.StrokeWidth > 0 && float.IsFinite(look.StrokeWidth))
+        {
+            canvas.StrokePath(outline, new Stroke(look.StrokeWidth) { Join = LineJoin.Round }, new SolidPaint(new RgbaF32(color.X, color.Y, color.Z, 1)));
+        }
+    }
+
+    // A character's outline from the file, its shapes as one, scaled from the size of 100 they are given at.
+    private Path Outline(ShapeItem[] shapes, float scale)
+    {
+        PathBuilder builder = new();
+        foreach (Contour contour in Collect(shapes, shapes.Length, 0))
+        {
+            contour.Transform(Matrix3x2.CreateScale(scale)).AddTo(builder);
+        }
+
+        return builder.ToPath();
     }
 
     private void ApplyMasks(Canvas canvas, Layer layer, double frame)
@@ -157,7 +245,9 @@ internal sealed class Renderer(Document document)
         bool clips = true;
         for (int i = 0; i < layer.Masks.Length; i++)
         {
-            clips &= layer.Masks[i].Opacity.Scalar(frame, 100) >= 100 && (i == 0 || layer.Masks[i].Mode != MaskMode.Add);
+            Mask mask = layer.Masks[i];
+            clips &= mask.Opacity.Scalar(frame, 100) >= 100 && (i == 0 || mask.Mode != MaskMode.Add)
+                && mask.Mode != MaskMode.Difference && mask.Feather.Vector(frame) == default;
         }
 
         if (clips)
@@ -182,13 +272,22 @@ internal sealed class Renderer(Document document)
 
         // A mask is an area: its outline closes whether the file says so or not.
         Contour.From(shape with { Closed = true })?.AddTo(builder);
-        return builder.ToPath();
+        Path path = builder.ToPath();
+        float expansion = mask.Expansion.Scalar(frame);
+        if (expansion == 0 || !float.IsFinite(expansion) || !path.Bounds.IsFinite)
+        {
+            return path;
+        }
+
+        Modifiers.Check(path.Points.Length, Modifiers.MaxBooleanPoints);
+        Count(path.Points.Length * 100L);
+        return path.Inflate(expansion, LineJoin.Round);
     }
 
     private void DrawMasks(Canvas canvas, Mask[] masks, double frame)
     {
-        // Masks start from nothing when the first adds, else from everything.
-        if (masks[0].Mode != MaskMode.Add)
+        // Masks start from nothing when the first adds or differs, else from everything.
+        if (masks[0].Mode is not (MaskMode.Add or MaskMode.Difference))
         {
             canvas.DrawPaint(White);
         }
@@ -197,14 +296,20 @@ internal sealed class Renderer(Document document)
         {
             float opacity = Math.Clamp(mask.Opacity.Scalar(frame, 100) / 100, 0, 1);
             Path path = MaskPath(mask, frame);
+
+            // The feather is given in the layer's units, a blur in the raster's; 0.38 of it is the sigma After Effects shows.
+            Vector2 feather = mask.Feather.Vector(frame);
+            float soft = MathF.Max(0, (feather.X + feather.Y) / 2);
+            float sigma = soft * 0.38f * MathF.Sqrt(MathF.Abs(canvas.Matrix.GetDeterminant()));
+            sigma = float.IsFinite(sigma) ? Math.Min(sigma, MaskBlur.MaxSigma) : 0;
             if (mask.Inverted)
             {
                 // The outline as a hole in everything the canvas shows.
-                RectF all = canvas.LocalClipBounds.Inflate(2, 2);
+                RectF all = canvas.LocalClipBounds.Inflate(2 + (soft * 2), 2 + (soft * 2));
                 path = new PathBuilder().AddRect(all.Union(path.Bounds)).AddPath(path).ToPath(FillRule.EvenOdd);
             }
 
-            SolidPaint paint = new(new RgbaF32(1, 1, 1, opacity));
+            SolidPaint paint = new(new RgbaF32(1, 1, 1, opacity)) { Blur = sigma > 0.05f ? new MaskBlur(sigma) : null };
             if (mask.Mode == MaskMode.Add)
             {
                 canvas.FillPath(path, paint);
@@ -212,6 +317,10 @@ internal sealed class Renderer(Document document)
             else if (mask.Mode == MaskMode.Subtract)
             {
                 canvas.FillPath(path, paint with { BlendMode = Operations.BlendMode.DestinationOut });
+            }
+            else if (mask.Mode == MaskMode.Difference)
+            {
+                canvas.FillPath(path, paint with { BlendMode = Operations.BlendMode.Xor });
             }
             else
             {
@@ -223,9 +332,10 @@ internal sealed class Renderer(Document document)
     }
 
     // A style paints the shapes before it in its group, those of groups among them included; what stands first is on top.
-    private void DrawGroup(Canvas canvas, ShapeItem[] items, double frame, List<ShapeItem>? trims)
+    // Only the items before position count are drawn; the modifiers after them still shape them.
+    private void DrawGroup(Canvas canvas, ShapeItem[] items, int count, double frame, List<ShapeItem>? modifiers)
     {
-        for (int i = items.Length - 1; i >= 0; i--)
+        for (int i = count - 1; i >= 0; i--)
         {
             ShapeItem item = items[i];
             Count(1);
@@ -240,29 +350,38 @@ internal sealed class Renderer(Document document)
                             continue;
                         }
 
-                        // The group's own trims come first, then those of the groups around it.
-                        List<ShapeItem>? inherited = trims;
-                        if (items.AsSpan(i + 1).ToArray().Where(x => x.Kind == ShapeKind.Trim).ToList() is { Count: > 0 } own)
+                        // The group's own modifiers come first, then those of the groups around it.
+                        List<ShapeItem>? inherited = modifiers;
+                        if (items.AsSpan(i + 1).ToArray().Where(x => x.Kind != ShapeKind.Repeater && Modifiers.Is(x.Kind)).ToList() is { Count: > 0 } own)
                         {
-                            if (trims is not null)
+                            if (modifiers is not null)
                             {
-                                own.AddRange(trims);
+                                own.AddRange(modifiers);
                             }
 
                             inherited = own;
                         }
 
-                        int count = canvas.Save();
+                        int saved = canvas.Save();
                         canvas.Concat(matrix);
-                        if (opacity < 1)
+                        if (opacity < 1 || item.Blend != Operations.BlendMode.SourceOver)
                         {
-                            canvas.SaveLayer(opacity);
+                            canvas.SaveLayer(new LayerOptions { Opacity = Math.Min(opacity, 1), BlendMode = item.Blend });
                         }
 
-                        DrawGroup(canvas, item.Items, frame, inherited);
-                        canvas.RestoreToCount(count);
+                        DrawGroup(canvas, item.Items, item.Items.Length, frame, inherited);
+                        canvas.RestoreToCount(saved);
                         break;
                     }
+
+                case ShapeKind.Repeater:
+                    // What stands before the repeater is drawn once for each copy, and not again by itself.
+                    DrawCopies(canvas, items, i, frame, modifiers);
+                    return;
+
+                case ShapeKind.MergePaths:
+                    // After merge paths only the styles that follow it paint the merged area.
+                    return;
 
                 case ShapeKind.Fill or ShapeKind.Stroke or ShapeKind.GradientFill or ShapeKind.GradientStroke:
                     {
@@ -273,16 +392,17 @@ internal sealed class Renderer(Document document)
                         }
 
                         List<Contour> contours = Collect(items, i, frame);
-                        if (trims is not null)
+                        if (modifiers is not null)
                         {
-                            foreach (ShapeItem trim in trims)
+                            foreach (ShapeItem modifier in modifiers)
                             {
-                                contours = Trim(contours, trim, frame);
+                                contours = Modify(contours, modifier, frame);
                             }
                         }
 
                         if (contours.Count > 0)
                         {
+                            Count(PaintWork + Modifiers.Points(contours));
                             Paint(canvas, item, contours, opacity, frame);
                         }
 
@@ -292,7 +412,36 @@ internal sealed class Renderer(Document document)
         }
     }
 
-    // The outlines of the shapes before position limit, trimmed by the trims that follow each.
+    private void DrawCopies(Canvas canvas, ShapeItem[] items, int at, double frame, List<ShapeItem>? modifiers)
+    {
+        ShapeItem repeater = items[at];
+        int copies = Modifiers.Copies(repeater, frame);
+        for (int k = 0; k < copies; k++)
+        {
+            Count(1);
+
+            // Later copies lie under the earlier unless the repeater says above.
+            int copy = repeater.Above ? k : copies - 1 - k;
+            float opacity = Modifiers.CopyOpacity(repeater, frame, copy, copies);
+            Matrix3x2 matrix = Modifiers.CopyMatrix(repeater, frame, copy);
+            if (opacity <= 0 || !IsFinite(matrix))
+            {
+                continue;
+            }
+
+            int saved = canvas.Save();
+            canvas.Concat(matrix);
+            if (opacity < 1)
+            {
+                canvas.SaveLayer(opacity);
+            }
+
+            DrawGroup(canvas, items, at, frame, modifiers);
+            canvas.RestoreToCount(saved);
+        }
+    }
+
+    // The outlines of the shapes before position limit, reshaped by the modifiers that follow each.
     private List<Contour> Collect(ShapeItem[] items, int limit, double frame)
     {
         List<Contour> result = [];
@@ -300,9 +449,14 @@ internal sealed class Renderer(Document document)
         {
             ShapeItem item = items[i];
             Count(1);
-            if (item.Kind == ShapeKind.Trim)
+            if (Modifiers.Is(item.Kind))
             {
-                result = Trim(result, item, frame);
+                // A repeater after the style draws the style again instead.
+                if (item.Kind != ShapeKind.Repeater || i < limit)
+                {
+                    result = Modify(result, item, frame);
+                }
+
                 continue;
             }
 
@@ -325,6 +479,7 @@ internal sealed class Renderer(Document document)
                     result.Add(contour.Transform(matrix));
                 }
 
+                Modifiers.Check(Modifiers.Points(result));
                 continue;
             }
 
@@ -365,6 +520,38 @@ internal sealed class Renderer(Document document)
         return Trimmer.Trim(contours, trim.TrimStart.Scalar(frame), trim.TrimEnd.Scalar(frame, 100), trim.TrimOffset.Scalar(frame), trim.Sequential);
     }
 
+    private List<Contour> Modify(List<Contour> contours, ShapeItem modifier, double frame)
+    {
+        long points = Modifiers.Points(contours);
+        switch (modifier.Kind)
+        {
+            case ShapeKind.Repeater:
+                Count(points * Modifiers.Copies(modifier, frame));
+                return Modifiers.Repeat(contours, modifier, frame);
+            case ShapeKind.MergePaths:
+                Count(points * 100);
+                return Modifiers.Merge(contours, modifier.Mode);
+            case ShapeKind.OffsetPaths:
+                Count(points * 100);
+                return Modifiers.Offset(contours, modifier.Amount.Scalar(frame), modifier.Join, modifier.MiterLimit.Scalar(frame, 4));
+            case ShapeKind.ZigZag:
+                {
+                    int ridges = (int)Math.Clamp(MathF.Round(modifier.Ridges.Scalar(frame)), 0, 1000);
+                    Count(points * (ridges + 1));
+                    return Modifiers.ZigZag(contours, modifier.Amount.Scalar(frame), ridges, modifier.PointType.Scalar(frame, 1) >= 1.5f);
+                }
+
+            case ShapeKind.RoundCorners:
+                Count(points * 3);
+                return Modifiers.RoundCorners(contours, modifier.Amount.Scalar(frame));
+            case ShapeKind.PuckerBloat:
+                Count(points);
+                return Modifiers.PuckerBloat(contours, modifier.Amount.Scalar(frame) / 100);
+            default:
+                return Trim(contours, modifier, frame);
+        }
+    }
+
     private static void Paint(Canvas canvas, ShapeItem style, List<Contour> contours, float opacity, double frame)
     {
         PathBuilder builder = new();
@@ -395,6 +582,11 @@ internal sealed class Renderer(Document document)
         if (paint is null)
         {
             return;
+        }
+
+        if (style.Blend != Operations.BlendMode.SourceOver)
+        {
+            paint = paint with { BlendMode = style.Blend };
         }
 
         if (!stroke)
