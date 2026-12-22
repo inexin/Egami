@@ -24,81 +24,76 @@ internal static partial class Av1LoopFilter
         ushort[] buf = frame.Plane<ushort>(plane);
         int stride = frame.Strides[plane];
         int bitDepth = frame.Sequence.BitDepth;
-        int[] units = System.Buffers.ArrayPool<int>.Shared.Rent(planeMiRows * planeMiCols);
-        try
+        using Av1Buffer<int> units = new(frame.MemorySource, planeMiRows * planeMiCols);
+        // Every edge's structure as a level of 1 gives it; the level itself the search varies.
+        UnitsAtLevel(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units.Memory);
+        int bands = vertical ? (planeMiRows + 15) >> 4 : (planeMiCols + 15) >> 4;
+        long[][] parts = new long[bands][];
+        frame.For(bands, band =>
         {
-            // Every edge's structure as a level of 1 gives it; the level itself the search varies.
-            UnitsAtLevel(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units);
-            int bands = vertical ? (planeMiRows + 15) >> 4 : (planeMiCols + 15) >> 4;
-            long[][] parts = new long[bands][];
-            frame.For(bands, band =>
+            long[] diff = parts[band] = new long[65];
+            ReadOnlySpan<int> map = units.Memory.Span;
+            if (vertical)
             {
-                long[] diff = parts[band] = new long[65];
-                if (vertical)
+                for (int y = band * 16; y < Math.Min(planeMiRows, (band + 1) * 16); y++)
                 {
-                    for (int y = band * 16; y < Math.Min(planeMiRows, (band + 1) * 16); y++)
+                    for (int x = 0; x < planeMiCols;)
                     {
-                        for (int x = 0; x < planeMiCols;)
+                        (int txSize, int length, _) = EdgeParameters(map, planeMiCols, plane, true, x, y, width, height);
+                        if (length != 0)
                         {
-                            (int txSize, int length, _) = EdgeParameters(units, planeMiCols, plane, true, x, y, width, height);
-                            if (length != 0)
-                            {
-                                EdgeErrors(buf, source, (y * 4 * stride) + (x * 4), 1, stride, length, bitDepth, diff);
-                            }
-
-                            x += Av1Tables.TxSizeWideUnit[txSize];
+                            EdgeErrors(buf, source, (y * 4 * stride) + (x * 4), 1, stride, length, bitDepth, diff);
                         }
+
+                        x += Av1Tables.TxSizeWideUnit[txSize];
                     }
                 }
-                else
-                {
-                    for (int x = band * 16; x < Math.Min(planeMiCols, (band + 1) * 16); x++)
-                    {
-                        for (int y = 0; y < planeMiRows;)
-                        {
-                            (int txSize, int length, _) = EdgeParameters(units, planeMiCols, plane, false, x, y, width, height);
-                            if (length != 0)
-                            {
-                                EdgeErrors(buf, source, (y * 4 * stride) + (x * 4), stride, 1, length, bitDepth, diff);
-                            }
-
-                            y += Av1Tables.TxSizeHighUnit[txSize];
-                        }
-                    }
-                }
-            });
-
-            long running = 0;
-            for (int level = 0; level < 64; level++)
-            {
-                foreach (long[] part in parts)
-                {
-                    running += part[level];
-                }
-
-                total[level] = running;
             }
-        }
-        finally
+            else
+            {
+                for (int x = band * 16; x < Math.Min(planeMiCols, (band + 1) * 16); x++)
+                {
+                    for (int y = 0; y < planeMiRows;)
+                    {
+                        (int txSize, int length, _) = EdgeParameters(map, planeMiCols, plane, false, x, y, width, height);
+                        if (length != 0)
+                        {
+                            EdgeErrors(buf, source, (y * 4 * stride) + (x * 4), stride, 1, length, bitDepth, diff);
+                        }
+
+                        y += Av1Tables.TxSizeHighUnit[txSize];
+                    }
+                }
+            }
+        });
+
+        long running = 0;
+        for (int level = 0; level < 64; level++)
         {
-            System.Buffers.ArrayPool<int>.Shared.Return(units);
+            foreach (long[] part in parts)
+            {
+                running += part[level];
+            }
+
+            total[level] = running;
         }
 
         return total;
     }
 
     /// <summary>The units of <see cref="Units"/> with every block's level 1, so every edge the transforms make is found.</summary>
-    private static void UnitsAtLevel(Av1Frame frame, int plane, int ssx, int ssy, int planeMiRows, int planeMiCols, int[] units)
+    private static void UnitsAtLevel(Av1Frame frame, int plane, int ssx, int ssy, int planeMiRows, int planeMiCols, Memory<int> units)
     {
         frame.For(planeMiRows, y =>
         {
             int miRow = ssy | (y << ssy);
+            Span<int> row = units.Span.Slice(y * planeMiCols, planeMiCols);
             for (int x = 0; x < planeMiCols; x++)
             {
                 int miCol = ssx | (x << ssx);
                 if (miRow >= frame.MiRows || miCol >= frame.MiCols)
                 {
-                    units[(y * planeMiCols) + x] = 0;
+                    row[x] = 0;
                     continue;
                 }
 
@@ -106,7 +101,7 @@ internal static partial class Av1LoopFilter
                 int bsize = plane == 0 ? b.Size : Av1Tables.PlaneBlockSize(b.Size, ssx, ssy);
                 int blockBits = (1 << 8) | (1 << 14) | ((b.Skip && b.IsInter ? 1 : 0) << 20)
                     | (System.Numerics.BitOperations.Log2((uint)Av1Tables.BlockSizeWide[bsize]) << 21) | (System.Numerics.BitOperations.Log2((uint)Av1Tables.BlockSizeHigh[bsize]) << 25);
-                units[(y * planeMiCols) + x] = TransformSize(frame, b, miRow, miCol, plane, ssx, ssy) | blockBits;
+                row[x] = TransformSize(frame, b, miRow, miCol, plane, ssx, ssy) | blockBits;
             }
         });
     }

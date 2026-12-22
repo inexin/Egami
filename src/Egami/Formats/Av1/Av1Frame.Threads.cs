@@ -138,10 +138,11 @@ internal sealed partial class Av1Frame
         where T : unmanaged
     {
         private readonly Av1Frame _frame;
-        private readonly int[]?[]? _units;
+        private readonly Av1Buffer<int>?[]? _units;
         private readonly bool _cdef;
         private readonly bool _restore;
         private readonly T[][]? _deblocked;
+        private readonly Memory<T>[]? _cdefSource;
         private readonly T[][]? _scratch;
         private readonly int _height;
         private readonly int _bands;
@@ -162,6 +163,7 @@ internal sealed partial class Av1Frame
             if (_cdef || _restore)
             {
                 _deblocked = frame.DeblockedBuffers<T>();
+                _cdefSource = Array.ConvertAll(_deblocked, plane => (Memory<T>)plane);
             }
 
             if (_restore)
@@ -203,7 +205,7 @@ internal sealed partial class Av1Frame
             {
                 if (_cdef)
                 {
-                    Av1Cdef.FilterRows(_frame, _deblocked!, _cdefDone, cdefRows);
+                    Av1Cdef.FilterRows(_frame, _cdefSource!, _cdefDone, cdefRows);
                 }
 
                 _cdefDone = cdefRows;

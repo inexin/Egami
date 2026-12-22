@@ -104,6 +104,7 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
             OutputAllLayers = true,
             Parallelism = Math.Max(1, parallelism),
             Limits = input.Limits,
+            MemorySource = input.Context.Memory,
         };
         List<Av1Frame> frames = [];
         List<(int Offset, int Length)> parts = LayerRanges(heif, a1lx, data.Length);
@@ -181,7 +182,7 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
     private HeifPlanes Decode(byte[] data, EgamiInput input, int parallelism)
     {
         Av1Frame frame = Av1Decoder.DecodeFirstFrame(data, input.FormatName, parallelism: parallelism,
-            cancellationToken: input.CancellationToken, limits: input.Limits);
+            limits: input.Limits, memory: input.Context.Memory, cancellationToken: input.CancellationToken);
         if (!frame.Header.ShowFrame && !frame.Header.ShowableFrame)
         {
             throw new CorruptDataException(input.FormatName, -1, "The AV1 item's first frame is never shown.");

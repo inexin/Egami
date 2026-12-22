@@ -23,7 +23,7 @@ internal static partial class Av1LoopFilter
     /// <see cref="FilterPlane"/> four units at a time: vertical edges a unit column of four unit rows at once, horizontal edges a
     /// unit row of four unit columns. A run that would read past the plane's rows falls back to <see cref="FilterEdge"/>.
     /// </summary>
-    private static void FilterPlaneRuns(byte[] buf, int stride, int[] units, int yStart, int planeMiRows, int planeMiCols, int plane, int width, int height, int sharpness,
+    private static void FilterPlaneRuns(byte[] buf, int stride, Memory<int> units, int yStart, int planeMiRows, int planeMiCols, int plane, int width, int height, int sharpness,
         bool vertical, Av1Frame frame)
     {
         if (vertical)
@@ -31,6 +31,7 @@ internal static partial class Av1LoopFilter
             frame.For((planeMiRows - yStart + 15) >> 4, band =>
             {
                 Span<int> next = stackalloc int[4], lengths = stackalloc int[4], levels = stackalloc int[4];
+                ReadOnlySpan<int> map = units.Span;
                 for (int y0 = yStart + (band * 16); y0 < Math.Min(planeMiRows, yStart + ((band + 1) * 16)); y0 += 4)
                 {
                     for (int r = 0; r < 4; r++)
@@ -52,7 +53,7 @@ internal static partial class Av1LoopFilter
                             lengths[r] = 0;
                             if (next[r] == x)
                             {
-                                (int txSize, lengths[r], levels[r]) = EdgeParameters(units, planeMiCols, plane, true, x, y0 + r, width, height);
+                                (int txSize, lengths[r], levels[r]) = EdgeParameters(map, planeMiCols, plane, true, x, y0 + r, width, height);
                                 next[r] += Av1Tables.TxSizeWideUnit[txSize];
                                 any |= lengths[r] != 0;
                             }
@@ -88,6 +89,7 @@ internal static partial class Av1LoopFilter
             int first = band * 16, count = Math.Min(planeMiCols - first, 16);
             Span<int> next = stackalloc int[16], lengths = stackalloc int[4], levels = stackalloc int[4];
             next.Fill(yStart);
+            ReadOnlySpan<int> map = units.Span;
             for (int y = yStart; y < planeMiRows; y++)
             {
                 for (int g = 0; g < count; g += 4)
@@ -99,7 +101,7 @@ internal static partial class Av1LoopFilter
                         lengths[j] = 0;
                         if (i < count && next[i] == y)
                         {
-                            (int txSize, lengths[j], levels[j]) = EdgeParameters(units, planeMiCols, plane, false, first + i, y, width, height);
+                            (int txSize, lengths[j], levels[j]) = EdgeParameters(map, planeMiCols, plane, false, first + i, y, width, height);
                             next[i] = y + Av1Tables.TxSizeHighUnit[txSize];
                             any |= lengths[j] != 0;
                         }

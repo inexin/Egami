@@ -36,10 +36,10 @@ internal static class Av1Decoder
     /// and tile groups, reconstructing its samples unless <paramref name="reconstruct"/> is false, and applying the in-loop
     /// filters unless <paramref name="filter"/> is false. Only key and intra-only frames decode; the frame header throws
     /// <see cref="UnsupportedFormatException"/> for others. Tiles, and the filters' rows and units, decode on up to
-    /// <paramref name="parallelism"/> threads. A frame larger than <paramref name="limits"/> allow throws before its planes are made.
+    /// <paramref name="parallelism"/> threads, with their scratch buffers from <paramref name="memory"/> (the shared pool when null). A frame larger than <paramref name="limits"/> allow throws before its planes are made.
     /// </summary>
     internal static Av1Frame DecodeFirstFrame(byte[] data, string formatName, bool reconstruct = true, bool filter = true, int parallelism = 1,
-        SafetyLimits? limits = null, CancellationToken cancellationToken = default)
+        SafetyLimits? limits = null, IPixelMemorySource? memory = null, CancellationToken cancellationToken = default)
     {
         Av1SequenceHeader? sequence = null;
         Av1Frame? frame = null;
@@ -69,7 +69,12 @@ internal static class Av1Decoder
 
                     limits?.CheckFrameSize(header.UpscaledWidth, header.FrameHeight);
                     // 16-bit planes, as the AVIF reader takes them: a still has no reference frames to read faster as bytes.
-                    frame = new Av1Frame(header, formatName, reconstruct, compact: false) { Parallelism = Math.Max(1, parallelism), CancellationToken = cancellationToken };
+                    frame = new Av1Frame(header, formatName, reconstruct, compact: false)
+                    {
+                        Parallelism = Math.Max(1, parallelism),
+                        CancellationToken = cancellationToken,
+                        MemorySource = memory ?? PooledPixelMemorySource.Shared,
+                    };
                     tilesLeft = header.TileCols * header.TileRows;
                     if (obu.Type == Av1ObuType.Frame)
                     {

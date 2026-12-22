@@ -188,7 +188,7 @@ internal sealed class AvifSequence : IHeifSequence
                 start--;
             }
 
-            state.Stream = new Av1Stream(Heif.FormatName) { Parallelism = input.Context.MaxParallelism, Limits = input.Limits };
+            state.Stream = new Av1Stream(Heif.FormatName) { Parallelism = input.Context.MaxParallelism, Limits = input.Limits, MemorySource = input.Context.Memory };
             state.Last = start - 1;
         }
 

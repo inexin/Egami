@@ -39,7 +39,7 @@ internal static class Av1Cdef
     /// Filters rows <paramref name="fbrStart"/> to <paramref name="fbrEnd"/> - 1 of 64x64 units in place, reading
     /// <paramref name="deblocked"/>, a copy of the deblocked planes whose rows the units' taps reach are final.
     /// </summary>
-    internal static void FilterRows<T>(Av1Frame frame, T[][] deblocked, int fbrStart, int fbrEnd)
+    internal static void FilterRows<T>(Av1Frame frame, Memory<T>[] deblocked, int fbrStart, int fbrEnd)
         where T : unmanaged => Filter(frame, deblocked, fbrStart, fbrEnd);
 
     /// <summary>Filters the frame's planes in place.</summary>
@@ -53,29 +53,33 @@ internal static class Av1Cdef
         }
 
         int planes = h.NumPlanes;
-        // The deblocked frame, in pooled buffers: a frame's planes are large, and fresh memory costs more than the copy.
-        T[][] source = new T[planes][];
-        for (int plane = 0; plane < planes; plane++)
-        {
-            T[] deblocked = frame.Plane<T>(plane);
-            source[plane] = System.Buffers.ArrayPool<T>.Shared.Rent(deblocked.Length);
-            deblocked.AsSpan().CopyTo(source[plane]);
-        }
-
+        // The deblocked frame, in buffers of the memory source: a frame's planes are large, and fresh memory costs more than
+        // the copy.
+        Memory<T>[] source = new Memory<T>[planes];
+        IDisposable?[] buffers = new IDisposable?[planes];
         try
         {
+            for (int plane = 0; plane < planes; plane++)
+            {
+                T[] deblocked = frame.Plane<T>(plane);
+                Av1Buffer<T> buffer = new(frame.MemorySource, deblocked.Length);
+                buffers[plane] = buffer;
+                source[plane] = buffer.Memory;
+                deblocked.AsSpan().CopyTo(source[plane].Span);
+            }
+
             Filter(frame, source, 0, (frame.MiRows + 15) >> 4);
         }
         finally
         {
-            foreach (T[] buffer in source)
+            foreach (IDisposable? buffer in buffers)
             {
-                System.Buffers.ArrayPool<T>.Shared.Return(buffer);
+                buffer?.Dispose();
             }
         }
     }
 
-    private static void Filter<T>(Av1Frame frame, T[][] source, int fbrStart, int fbrEnd)
+    private static void Filter<T>(Av1Frame frame, Memory<T>[] source, int fbrStart, int fbrEnd)
         where T : unmanaged
     {
         Av1FrameHeader h = frame.Header;
@@ -133,7 +137,7 @@ internal static class Av1Cdef
                     }
 
                     int xdec = plane > 0 ? ssx : 0, ydec = plane > 0 ? ssy : 0;
-                    FilterUnit(frame, source[plane], plane, fbr, fbc, list[..count], dirs, vars, pri, sec, xdec, ydec, coeffShift, ssx, ssy);
+                    FilterUnit<T>(frame, source[plane].Span, plane, fbr, fbc, list[..count], dirs, vars, pri, sec, xdec, ydec, coeffShift, ssx, ssy);
                 }
             }
         });
@@ -155,7 +159,7 @@ internal static class Av1Cdef
         return true;
     }
 
-    private static void FilterUnit<T>(Av1Frame frame, T[] src, int plane, int fbr, int fbc, ReadOnlySpan<byte> list, Span<int> dirs, Span<int> vars,
+    private static void FilterUnit<T>(Av1Frame frame, ReadOnlySpan<T> src, int plane, int fbr, int fbc, ReadOnlySpan<byte> list, Span<int> dirs, Span<int> vars,
         int level, int secStrength, int xdec, int ydec, int coeffShift, int ssx, int ssy)
         where T : unmanaged
     {
@@ -206,13 +210,13 @@ internal static class Av1Cdef
     private static readonly Vector128<int> Steep2 = Vector128.Create(140, 210, 420, 0);
 
     /// <summary>cdef_find_dir: the direction of an 8x8 luma block, and how much more variance it has across than along.</summary>
-    internal static int FindDirection<T>(T[] img, int at, int stride, int coeffShift, out int variance)
+    internal static int FindDirection<T>(ReadOnlySpan<T> img, int at, int stride, int coeffShift, out int variance)
         where T : unmanaged
     {
         if (Ssse3.IsSupported && Sse41.IsSupported)
         {
             ArgumentOutOfRangeException.ThrowIfGreaterThan((uint)(at + (7 * stride) + 8), (uint)img.Length, nameof(at));
-            return FindDirectionVector(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(img), at), stride, coeffShift, out variance);
+            return FindDirectionVector(ref Unsafe.Add(ref MemoryMarshal.GetReference(img), at), stride, coeffShift, out variance);
         }
 
         return FindDirectionScalar(img, at, stride, coeffShift, out variance);
@@ -330,7 +334,7 @@ internal static class Av1Cdef
     }
 
     /// <summary><see cref="FindDirection"/> one sample at a time, where SSSE3 or SSE4.1 is missing.</summary>
-    internal static int FindDirectionScalar<T>(T[] img, int at, int stride, int coeffShift, out int variance)
+    internal static int FindDirectionScalar<T>(ReadOnlySpan<T> img, int at, int stride, int coeffShift, out int variance)
         where T : unmanaged
     {
         Span<int> cost = stackalloc int[8];
@@ -405,7 +409,7 @@ internal static class Av1Cdef
 
     private static int DampingShift(int threshold, int damping) => threshold == 0 ? 0 : Math.Max(0, damping - (31 - int.LeadingZeroCount(threshold)));
 
-    private static void FilterBlock<T>(T[] src, T[] dst, int stride, int x0, int y0, int bw, int bh, int width, int height, int priStrength,
+    private static void FilterBlock<T>(ReadOnlySpan<T> src, T[] dst, int stride, int x0, int y0, int bw, int bh, int width, int height, int priStrength,
         int secStrength, int dir, int damping, int coeffShift)
         where T : unmanaged
     {
@@ -422,7 +426,7 @@ internal static class Av1Cdef
             ref T output = ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(dst), (y0 * stride) + x0);
             if (inside)
             {
-                FilterVector(ref Unsafe.Add(ref MemoryMarshal.GetArrayDataReference(src), (y0 * stride) + x0), stride, ref output, stride, bw, bh,
+                FilterVector(ref Unsafe.Add(ref MemoryMarshal.GetReference(src), (y0 * stride) + x0), stride, ref output, stride, bw, bh,
                     TapsOf(d, dirP, dirS1, dirS2, stride), strengths, border: false);
                 return;
             }
@@ -677,7 +681,7 @@ internal static class Av1Cdef
         }
     }
 
-    private static int Fetch<T>(T[] src, int stride, int width, int height, int y, int x)
+    private static int Fetch<T>(ReadOnlySpan<T> src, int stride, int width, int height, int y, int x)
         where T : unmanaged =>
         (uint)x < (uint)width && (uint)y < (uint)height ? Av1Samples.Get(src[(y * stride) + x]) : VeryLarge;
 }

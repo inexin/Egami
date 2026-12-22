@@ -66,14 +66,23 @@ internal sealed unsafe class UnmanagedBlock : MemoryManager<byte>
 /// </summary>
 /// <remarks>
 /// Blocks are kept in power-of-two size classes, so a block serves any request between half its size and its size.
-/// At most <c>maxRetainedBytes</c> are kept; anything beyond that is freed at once.
+/// At most <c>maxRetainedBytes</c> are kept; anything beyond that is freed at once. When no block has been rented or returned
+/// for <see cref="IdleLimit"/>, every kept block is freed, so an application that stops working with images gets the memory
+/// back without calling anything. A timer watches for that only while blocks are kept.
 /// </remarks>
-internal sealed class UnmanagedBlockCache(long maxRetainedBytes)
+internal sealed class UnmanagedBlockCache(long maxRetainedBytes, TimeProvider? time = null)
 {
+    /// <summary>How long the cache keeps blocks after the last rent or return.</summary>
+    internal static readonly TimeSpan IdleLimit = TimeSpan.FromSeconds(10);
+
     /// <summary>The largest size class kept, 1 GB. Bigger blocks are always freed after use.</summary>
     private const int LargestClass = 30;
 
     private readonly ConcurrentBag<AlignedMemoryHandle>[] _classes = [.. Enumerable.Range(0, LargestClass + 1).Select(_ => new ConcurrentBag<AlignedMemoryHandle>())];
+    private readonly TimeProvider _time = time ?? TimeProvider.System;
+    private readonly Lock _idleLock = new();
+    private ITimer? _idleTimer;
+    private long _lastUsed;
     private long _retainedBytes;
     private long _liveBytes;
 
@@ -87,6 +96,7 @@ internal sealed class UnmanagedBlockCache(long maxRetainedBytes)
     internal AlignedMemoryHandle Rent(int length)
     {
         int sizeClass = SizeClass(length);
+        Volatile.Write(ref _lastUsed, _time.GetTimestamp());
         if (sizeClass <= LargestClass && _classes[sizeClass].TryTake(out AlignedMemoryHandle? kept))
         {
             Interlocked.Add(ref _retainedBytes, -kept.Capacity);
@@ -105,6 +115,8 @@ internal sealed class UnmanagedBlockCache(long maxRetainedBytes)
         if (sizeClass <= LargestClass && 1L << sizeClass == handle.Capacity && Interlocked.Add(ref _retainedBytes, handle.Capacity) <= maxRetainedBytes)
         {
             _classes[sizeClass].Add(handle);
+            Volatile.Write(ref _lastUsed, _time.GetTimestamp());
+            WatchForIdle();
             return;
         }
 
@@ -119,12 +131,84 @@ internal sealed class UnmanagedBlockCache(long maxRetainedBytes)
     /// <summary>Frees every kept block.</summary>
     internal void Trim()
     {
+        FreeKept();
+        lock (_idleLock)
+        {
+            if (RetainedBytes == 0)
+            {
+                _idleTimer?.Dispose();
+                _idleTimer = null;
+            }
+        }
+    }
+
+    private void FreeKept()
+    {
         foreach (ConcurrentBag<AlignedMemoryHandle> sizeClass in _classes)
         {
             while (sizeClass.TryTake(out AlignedMemoryHandle? handle))
             {
                 Interlocked.Add(ref _retainedBytes, -handle.Capacity);
                 handle.Dispose();
+            }
+        }
+    }
+
+    private void WatchForIdle()
+    {
+        lock (_idleLock)
+        {
+            if (_idleTimer is not null)
+            {
+                return;
+            }
+
+            // The timer holds the cache weakly, so it never keeps one alive, and does not carry the caller's execution context
+            // (its async locals) with it.
+            AsyncFlowControl? flow = ExecutionContext.IsFlowSuppressed() ? null : ExecutionContext.SuppressFlow();
+            try
+            {
+                _idleTimer = _time.CreateTimer(static state =>
+                {
+                    if (((WeakReference<UnmanagedBlockCache>)state!).TryGetTarget(out UnmanagedBlockCache? cache))
+                    {
+                        cache.CheckIdle();
+                    }
+                }, new WeakReference<UnmanagedBlockCache>(this), IdleLimit, Timeout.InfiniteTimeSpan);
+            }
+            finally
+            {
+                flow?.Undo();
+            }
+        }
+    }
+
+    /// <summary>Frees the kept blocks if the cache has been idle long enough, else looks again when it could have been.</summary>
+    private void CheckIdle()
+    {
+        lock (_idleLock)
+        {
+            if (_idleTimer is null)
+            {
+                return;
+            }
+
+            TimeSpan wait = IdleLimit - _time.GetElapsedTime(Volatile.Read(ref _lastUsed));
+            if (wait <= TimeSpan.Zero)
+            {
+                FreeKept();
+                wait = IdleLimit;
+            }
+
+            // A return that has counted its block but not yet added it leaves bytes here: the timer stays for it.
+            if (RetainedBytes > 0)
+            {
+                _idleTimer.Change(wait, Timeout.InfiniteTimeSpan);
+            }
+            else
+            {
+                _idleTimer.Dispose();
+                _idleTimer = null;
             }
         }
     }

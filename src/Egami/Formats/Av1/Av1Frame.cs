@@ -202,6 +202,9 @@ internal sealed partial class Av1Frame
     private Array[]? _deblocked;
     private Array?[]? _spare;
 
+    /// <summary>Gets the source of the filters' frame-sized scratch buffers.</summary>
+    internal IPixelMemorySource MemorySource { get; init; } = PooledPixelMemorySource.Shared;
+
     /// <summary>Gets an array of <paramref name="length"/> cleared, reusing <paramref name="old"/> when it is that long.</summary>
     internal static T[] Fresh<T>(T[]? old, int length)
     {

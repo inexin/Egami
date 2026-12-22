@@ -33,25 +33,18 @@ internal static partial class Av1LoopFilter
 
             int ssx = plane > 0 ? frame.Sequence.SubsamplingX : 0, ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
             int planeMiRows = (frame.MiRows + ssy) >> ssy, planeMiCols = (frame.MiCols + ssx) >> ssx;
-            int[] units = System.Buffers.ArrayPool<int>.Shared.Rent(planeMiRows * planeMiCols);
-            try
-            {
-                Units(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units);
-                FilterPlane<T>(frame, plane, units, vertical: true);
-                FilterPlane<T>(frame, plane, units, vertical: false);
-            }
-            finally
-            {
-                System.Buffers.ArrayPool<int>.Shared.Return(units);
-            }
+            using Av1Buffer<int> units = new(frame.MemorySource, planeMiRows * planeMiCols);
+            Units(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units.Memory);
+            FilterPlane<T>(frame, plane, units.Memory, vertical: true);
+            FilterPlane<T>(frame, plane, units.Memory, vertical: false);
         }
     }
 
     /// <summary>
-    /// Works out each plane's 4x4 units for <see cref="ApplyBand"/>, in arrays from the shared pool that
+    /// Works out each plane's 4x4 units for <see cref="ApplyBand"/>, in buffers of the frame's memory source that
     /// <see cref="ReturnUnits"/> gives back; null when the frame is not filtered. The frame's blocks must all be parsed.
     /// </summary>
-    internal static int[]?[]? PrepareUnits(Av1Frame frame)
+    internal static Av1Buffer<int>?[]? PrepareUnits(Av1Frame frame)
     {
         Av1FrameHeader h = frame.Header;
         if (h.LoopFilterLevel[0] == 0 && h.LoopFilterLevel[1] == 0)
@@ -59,7 +52,7 @@ internal static partial class Av1LoopFilter
             return null;
         }
 
-        int[]?[] all = new int[]?[h.NumPlanes];
+        Av1Buffer<int>?[] all = new Av1Buffer<int>?[h.NumPlanes];
         for (int plane = 0; plane < h.NumPlanes; plane++)
         {
             if ((plane == 1 && h.LoopFilterLevel[2] == 0) || (plane == 2 && h.LoopFilterLevel[3] == 0))
@@ -69,23 +62,20 @@ internal static partial class Av1LoopFilter
 
             int ssx = plane > 0 ? frame.Sequence.SubsamplingX : 0, ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
             int planeMiRows = (frame.MiRows + ssy) >> ssy, planeMiCols = (frame.MiCols + ssx) >> ssx;
-            int[] units = System.Buffers.ArrayPool<int>.Shared.Rent(planeMiRows * planeMiCols);
-            Units(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units);
+            Av1Buffer<int> units = new(frame.MemorySource, planeMiRows * planeMiCols);
             all[plane] = units;
+            Units(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units.Memory);
         }
 
         return all;
     }
 
-    /// <summary>Gives back the arrays of <see cref="PrepareUnits"/>.</summary>
-    internal static void ReturnUnits(int[]?[]? all)
+    /// <summary>Gives back the buffers of <see cref="PrepareUnits"/>.</summary>
+    internal static void ReturnUnits(Av1Buffer<int>?[]? all)
     {
-        foreach (int[]? units in all ?? [])
+        foreach (Av1Buffer<int>? units in all ?? [])
         {
-            if (units is not null)
-            {
-                System.Buffers.ArrayPool<int>.Shared.Return(units);
-            }
+            ((IDisposable?)units)?.Dispose();
         }
     }
 
@@ -94,12 +84,12 @@ internal static partial class Av1LoopFilter
     /// <see cref="Apply"/> filters the frame when bands go top to bottom: the band's horizontal edges also change up to seven
     /// rows above it, and read no row below it, so the band's rows are final once the band below is filtered too.
     /// </summary>
-    internal static void ApplyBand<T>(Av1Frame frame, int[]?[] units, int band)
+    internal static void ApplyBand<T>(Av1Frame frame, Av1Buffer<int>?[] units, int band)
         where T : unmanaged
     {
         for (int plane = 0; plane < units.Length; plane++)
         {
-            if (units[plane] is not { } planeUnits)
+            if (units[plane]?.Memory is not { } planeUnits)
             {
                 continue;
             }
@@ -117,16 +107,9 @@ internal static partial class Av1LoopFilter
     {
         int ssx = plane > 0 ? frame.Sequence.SubsamplingX : 0, ssy = plane > 0 ? frame.Sequence.SubsamplingY : 0;
         int planeMiRows = (frame.MiRows + ssy) >> ssy, planeMiCols = (frame.MiCols + ssx) >> ssx;
-        int[] units = System.Buffers.ArrayPool<int>.Shared.Rent(planeMiRows * planeMiCols);
-        try
-        {
-            Units(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units);
-            FilterPlane<T>(frame, plane, units, vertical);
-        }
-        finally
-        {
-            System.Buffers.ArrayPool<int>.Shared.Return(units);
-        }
+        using Av1Buffer<int> units = new(frame.MemorySource, planeMiRows * planeMiCols);
+        Units(frame, plane, ssx, ssy, planeMiRows, planeMiCols, units.Memory);
+        FilterPlane<T>(frame, plane, units.Memory, vertical);
     }
 
     /// <summary>
@@ -134,7 +117,7 @@ internal static partial class Av1LoopFilter
     /// levels across vertical and horizontal edges (8-13 and 14-19), whether it is a skipped inter block (20) and the log2 of
     /// the plane block's width and height (21-24 and 25-28).
     /// </summary>
-    private static void Units(Av1Frame frame, int plane, int ssx, int ssy, int planeMiRows, int planeMiCols, int[] units)
+    private static void Units(Av1Frame frame, int plane, int ssx, int ssy, int planeMiRows, int planeMiCols, Memory<int> units)
     {
         Av1FrameHeader h = frame.Header;
         frame.For(planeMiRows, y =>
@@ -144,7 +127,7 @@ internal static partial class Av1LoopFilter
             byte[] txSizes = frame.TxSizeMap;
             int miRows = frame.MiRows, miCols = frame.MiCols;
             int miRow = ssy | (y << ssy);
-            Span<int> row = units.AsSpan(y * planeMiCols, planeMiCols);
+            Span<int> row = units.Span.Slice(y * planeMiCols, planeMiCols);
             if (miRow >= miRows)
             {
                 row.Clear();
@@ -179,7 +162,7 @@ internal static partial class Av1LoopFilter
         });
     }
 
-    private static void FilterPlane<T>(Av1Frame frame, int plane, int[] units, bool vertical, int yStart = 0, int yEnd = int.MaxValue)
+    private static void FilterPlane<T>(Av1Frame frame, int plane, Memory<int> units, bool vertical, int yStart = 0, int yEnd = int.MaxValue)
         where T : unmanaged
     {
         Av1FrameHeader h = frame.Header;
@@ -201,11 +184,12 @@ internal static partial class Av1LoopFilter
         {
             frame.For((yEnd - yStart + 15) >> 4, band =>
             {
+                ReadOnlySpan<int> map = units.Span;
                 for (int y = yStart + (band * 16); y < Math.Min(yEnd, yStart + ((band + 1) * 16)); y++)
                 {
                     for (int x = 0; x < planeMiCols;)
                     {
-                        (int txSize, int length, int level) = EdgeParameters(units, planeMiCols, plane, true, x, y, width, height);
+                        (int txSize, int length, int level) = EdgeParameters(map, planeMiCols, plane, true, x, y, width, height);
                         if (length != 0)
                         {
                             FilterEdge(buf, (y * 4 * stride) + (x * 4), 1, stride, length, level, h.LoopFilterSharpness, bitDepth);
@@ -224,6 +208,7 @@ internal static partial class Av1LoopFilter
                 int first = band * 16, count = Math.Min(planeMiCols - first, 16);
                 Span<int> next = stackalloc int[16];
                 next.Fill(yStart);
+                ReadOnlySpan<int> map = units.Span;
                 for (int y = yStart; y < yEnd; y++)
                 {
                     for (int i = 0; i < count; i++)
@@ -234,7 +219,7 @@ internal static partial class Av1LoopFilter
                         }
 
                         int x = first + i;
-                        (int txSize, int length, int level) = EdgeParameters(units, planeMiCols, plane, false, x, y, width, height);
+                        (int txSize, int length, int level) = EdgeParameters(map, planeMiCols, plane, false, x, y, width, height);
                         if (length != 0)
                         {
                             FilterEdge(buf, (y * 4 * stride) + (x * 4), stride, 1, length, level, h.LoopFilterSharpness, bitDepth);
@@ -248,7 +233,7 @@ internal static partial class Av1LoopFilter
     }
 
     /// <summary>set_lpf_parameters: the transform size at 4x4 unit (x, y), and the filter length and level of the edge it starts.</summary>
-    private static (int TxSize, int Length, int Level) EdgeParameters(int[] units, int stride, int plane, bool vertical, int x, int y, int width, int height)
+    private static (int TxSize, int Length, int Level) EdgeParameters(ReadOnlySpan<int> units, int stride, int plane, bool vertical, int x, int y, int width, int height)
     {
         if (x * 4 >= width || y * 4 >= height)
         {
