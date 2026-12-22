@@ -347,6 +347,28 @@ public class QuickTimeVideoTests
         }
     }
 
+    // 1-bit Animation has no lines ended by -1: (skip, code) pairs, the skip's top bit starting the next line. FFmpeg cannot
+    // write it; the pictures are the ones FFmpeg decodes from these two hand-built frames.
+    [Fact]
+    public void OneBitAnimationIsPairsOfSkipAndCode()
+    {
+        byte[][] packets = [Convert.FromHexString("0000002c00008001ffff0001f00f0001800180fd80018001f00f000180010001f00f8003f00ff00fffff0000"), Convert.FromHexString("0000001a000800010000000200008001ffff00ff8201ffff0000")];
+        string[][] pictures =
+        [
+            ["####################........#####..............#", "#..............##..............##..............#",
+             "####........#####..............#####........####", "####........########........####################"],
+            ["####################........#####..............#", "#################..............##..............#",
+             "####........#####..............#################", "####........########........####################"],
+        ];
+        using IVideoDecoder decoder = Decoder("rle ", 48, 4, 1);
+        for (int i = 0; i < packets.Length; i++)
+        {
+            using YuvVideoFrame frame = Frame(decoder, packets[i]);
+            var planes = (YuvRaster<byte>)frame.Raster;
+            Assert.Equal(pictures[i], Enumerable.Range(0, 4).Select(y => string.Concat(planes.Y.Row(y).ToArray().Select(v => v < 128 ? '#' : '.'))));
+        }
+    }
+
     [Fact]
     public void PlanarRgbRowsAreUnpacked()
     {

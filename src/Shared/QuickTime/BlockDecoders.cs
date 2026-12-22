@@ -6,7 +6,8 @@ namespace Egami.QuickTime;
 // a long), then per line a skip byte (0 ends the frame; else skip - 1 units) and RLE codes until -1: 0 = another
 // skip byte, n > 0 = n literal units, n < -1 = the next unit repeated -n times. A unit is 16 pixels at 1 and 2
 // bits, 8 at 4 bits, 4 at 8 bits, else one pixel (RGB 555, RGB, ARGB). Skipped pixels keep what the canvas holds,
-// and data too short for a header changes nothing.
+// and data too short for a header changes nothing. At 1 bit there is no line structure: (skip, code) pairs, where the
+// skip's top bit starts the next line, its low bits skip units, code 0 ends the frame and -1 does nothing.
 internal static class AnimationDecoder
 {
     // The bits of a pixel of an image description depth (33 to 40 is grayscale of 1 to 8 bits).
@@ -41,6 +42,12 @@ internal static class AnimationDecoder
             reader.Skip(2);
             lines = reader.ReadUInt16();
             reader.Skip(2);
+        }
+
+        if (unitBytes == 2 && unitPixels == 16)
+        {
+            DecodeOneBit(reader, y, lines, depth, palette, keepAlpha, canvas);
+            return;
         }
 
         for (; lines > 0 && reader.Remaining > 0; lines--, y++)
@@ -94,6 +101,48 @@ internal static class AnimationDecoder
                         PutUnit(canvas, x, y, unit, unitPixels, depth, palette, keepAlpha);
                     }
                 }
+            }
+        }
+    }
+
+    private static void DecodeOneBit<TCanvas>(QuickTimeReader reader, int first, int lines, int depth,
+        ReadOnlySpan<RgbaColor> palette, bool keepAlpha, TCanvas canvas)
+        where TCanvas : struct, IQuickTimeCanvas
+    {
+        int x = 0, y = first - 1;                                                        // the first pair starts a line
+        while (reader.Remaining >= 2)
+        {
+            int skip = reader.ReadByte(), code = (sbyte)reader.ReadByte();
+            if (code == 0)
+            {
+                return;
+            }
+
+            if ((skip & 0x80) != 0)
+            {
+                x = 0;
+                if (++y >= first + lines)
+                {
+                    return;
+                }
+            }
+
+            // Past the right edge nothing is painted; stopping there keeps x from running away.
+            x = Math.Min(x + ((skip & 0x7F) * 16), canvas.Width);
+            ReadOnlySpan<byte> unit = default;
+            for (int i = 0; i < Math.Abs(code) && code != -1; i++, x += 16)
+            {
+                if (code > 0 || i == 0)
+                {
+                    if (reader.Remaining < 2)
+                    {
+                        return;
+                    }
+
+                    unit = reader.ReadBytes(2);
+                }
+
+                PutUnit(canvas, x, y, unit, 16, depth, palette, keepAlpha);
             }
         }
     }
