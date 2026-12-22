@@ -426,10 +426,11 @@ AAC or any other codec passed through, so a remux keeps them byte for byte. Open
 also takes MPEG-1 and MPEG-2 video (mp4v), AC-3 and E-AC-3, and H.264 and HEVC in Annex B form, which it makes length-prefixed
 with an avcC or hvcC record (see [MPEG transport streams](mpeg-ts.md#copying-into-mp4-quicktime-and-matroska)).
 
-- Classic QuickTime video decodes too: Animation (`rle `), Apple Video (`rpza`), Graphics (`smc `) and raw RGB at 1 to 32
-  bits, gray and indexed included (`VideoCodecs.QuickTime`). Frames are G, B and R planes (the identity matrix), with alpha
-  at 32 bits. The track stays `CodecIds.QuickTimeVideo` with its sample description, so a remux keeps it byte for byte. A
-  delta frame changes the picture before it. A seek decodes from the sync sample before the time, but some files mark
+- Classic QuickTime video decodes too: Animation (`rle `), Apple Video (`rpza`), Graphics (`smc `), Cinepak (`cvid`),
+  Planar RGB (`8BPS`), PNG (`png `), Component Video (`yuv2`), Intel Raw (`YVU9`) and raw RGB at 1 to 32 bits, gray and
+  indexed included (`VideoCodecs.QuickTime`). Frames are G, B and R planes (the identity matrix), with alpha at 32 bits
+  where the codec has it; Component Video and Intel Raw keep their own 4:2:2 and 4:1:0 planes (BT.601, full range). The
+  track stays `CodecIds.QuickTimeVideo` with its sample description, so a remux keeps it byte for byte. A delta frame changes the picture before it. A seek decodes from the sync sample before the time, but some files mark
   sync samples that are not (FFmpeg's Apple Video and Graphics encoders do): an exact seek then starts at an earlier frame
   that repaints the whole picture (Apple Video) or at the first frame (Graphics). `SeekMode.Keyframe` and cuts that copy
   packets trust the file's marks.

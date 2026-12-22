@@ -28,5 +28,6 @@ The files in quicktime/ were generated the same way by tools/video/make-quicktim
 synthetic lavfi sources (testsrc2 and sine tones); each .json holds hashes of what FFmpeg decodes. They too contain no
 third-party content.
 
-The files in subtitles/pictures/ were made by tools/video/make-picture-subtitle-fixtures.py: DVD subpictures of shapes and noise
-computed and encoded by the script itself, two of them remuxed into Matroska by FFmpeg. They contain no third-party content.
+The files in subtitles/pictures/ were made by tools/video/make-picture-subtitle-fixtures.py: DVD subpictures and Blu-ray
+presentation graphics of shapes and noise computed and encoded by the script itself, some of them remuxed into Matroska by
+FFmpeg. They contain no third-party content.

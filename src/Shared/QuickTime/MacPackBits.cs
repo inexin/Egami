@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 
-namespace Egami.Formats.Extended.MacGraphics;
+namespace Egami.QuickTime;
 
 /// <summary>How <see cref="MacPackBits.Unpack"/> reads its input.</summary>
 internal readonly record struct PackBitsOptions
@@ -52,7 +52,7 @@ internal enum PackBitsEnd
 internal readonly record struct PackBitsResult(int Read, int Written, PackBitsEnd End);
 
 /// <summary>
-/// Apple's PackBits run-length code (Technical Note 1023; ClassicMac ClassicMac docs/formats/codecs/packbits.md): a flag byte n, then n + 1
+/// Apple's PackBits run-length code (Technical Note 1023; ClassicMac docs/formats/codecs/packbits.md): a flag byte n, then n + 1
 /// literal units when n ≥ 0, or one unit written 1 − n times when n &lt; 0. Shared by pictures, MacPaint documents,
 /// QuickTime's planar codec and StuffIt's method 6; each caller decides what a stop short of its data means.
 /// </summary>

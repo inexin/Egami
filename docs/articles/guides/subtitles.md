@@ -4,7 +4,7 @@ Egami.Video reads and writes text subtitle files in the `Egami.Video.Subtitles` 
 Advanced SubStation Alpha (.ass) and SubStation Alpha v4 (.ssa, read only). It is fully managed, with no rendering: cues are
 text with styling and placement, ready to edit, retime, convert or show.
 
-DVD subtitles, which are pictures, have their own class: see [Picture subtitles](#picture-subtitles).
+Blu-ray and DVD subtitles, which are pictures, have their own class: see [Picture subtitles](#picture-subtitles).
 
 - Reading is lenient, as players are. A malformed line is repaired and reported as `Subtitle.Repaired`; a
   `SubtitleReaderOptions` with `Strict` set throws a `CorruptDataException` instead.
@@ -112,12 +112,20 @@ The egami-video command keeps subtitle tracks in step when it cuts: `trim` clips
 
 ## Picture subtitles
 
-DVD subtitles are pictures, not text. `PictureSubtitles` reads them from a media file's track (`CodecIds.VobSub`, as Matroska
-stores them) with `ReadTrack` or `FromPackets`, or from the `.idx` and `.sub` pair ripping tools write with `Load`, which
-takes the number of the language when the pair holds several. `IsPictureCodec` tells which tracks it reads.
+Blu-ray and DVD subtitles are pictures, not text. `PictureSubtitles` reads them from a media file's track (`CodecIds.Pgs` or
+`CodecIds.VobSub`, as Matroska stores them) with `ReadTrack` or `FromPackets`, or with `Load` from the files ripping tools
+write: a Blu-ray `.sup` file, or a DVD's `.idx` and `.sub` pair, where `Load` takes the number of the language when the pair
+holds several. `IsPictureCodec` tells which tracks it reads.
 
-`Cues` gives each subtitle's start, end and forced flag. `Decode` draws one when you ask for it, as RGBA pixels with straight
-alpha and their position on `Canvas`, the disc's frame. The colours come from the palette in the `.idx` file or the track's
+`Cues` gives each subtitle's start, end and forced flag. `Decode` draws one when you ask for it: one `SubtitlePicture` for a
+DVD subtitle, one for each object a Blu-ray subtitle shows, each with RGBA pixels of straight alpha, its own forced flag and
+its position on `Canvas`, the disc's frame.
+
+For Blu-ray subtitles (PGS), windows, cropped objects, objects sent in pieces and palette-only changes (the usual fade) are
+followed; the colours are read as limited-range BT.709 for video above 576 lines and BT.601 below. A subtitle that is never
+cleared lasts as long as its packet or 10 seconds.
+
+For DVD subtitles, the colours come from the palette in the `.idx` file or the track's
 header, with `custom colors` applied; a track without a palette is drawn in greys. A subtitle that changes while it shows,
 such as a fade, gives a cue for each look, and colour changes inside a picture are drawn. A subtitle that never says when it
 goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds. The `.idx` file's `delay` and

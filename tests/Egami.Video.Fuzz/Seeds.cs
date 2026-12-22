@@ -100,6 +100,25 @@ internal static class Seeds
     }
 
     /// <summary>
+    /// Blu-ray subtitle seeds: a small .sup file, and its segments without the .sup headers, as a Matroska block holds them.
+    /// </summary>
+    public static void WritePgs(string directory)
+    {
+        string seeds = Directory.CreateDirectory(Path.Combine(directory, "pgs")).FullName;
+        byte[] file = File.ReadAllBytes(Path.Combine("tests", "video", "corpus", "subtitles", "pictures", "pgs-sd.sup"));
+        File.WriteAllBytes(Path.Combine(seeds, "sup"), file);
+        List<byte> block = [];
+        for (int at = 0; at + 13 <= file.Length;)
+        {
+            int length = file[at + 11] << 8 | file[at + 12];
+            block.AddRange(file.AsSpan(at + 10, 3 + length));
+            at += 13 + length;
+        }
+
+        File.WriteAllBytes(Path.Combine(seeds, "block"), [.. block]);
+    }
+
+    /// <summary>
     /// Burn-in seeds: an ASS script with \pos, \move, \fad, \fade, layers and cues that collide; a WebVTT file with cue
     /// settings, a scrolling region, cues that overlap and ::cue style sheets; an SRT file with cues shown together; a full-ASS script
     /// with \t, karaoke, clips, 3D turns, shears, blurs, drawings, wrap styles and resets.
@@ -246,7 +265,7 @@ internal static class Seeds
     public static void WriteQuickTime(string directory)
     {
         string raw = Directory.CreateDirectory(Path.Combine(directory, "qtraw")).FullName;
-        foreach (string clip in (string[])["rle-16", "rle-24-odd", "rle-32", "rle-gray", "rpza", "rpza-odd", "smc", "smc-odd", "raw-1", "raw-8", "raw-16"])
+        foreach (string clip in (string[])["rle-16", "rle-24-odd", "rle-32", "rle-gray", "rpza", "rpza-odd", "smc", "smc-odd", "raw-1", "raw-8", "raw-16", "cvid", "cvid-gray", "png-8", "png-24", "yuv2"])
         {
             using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine("tests", "video", "corpus", "quicktime", clip + ".mov"));
             VideoTrackInfo track = demuxer.Info.VideoTrack!;
@@ -265,6 +284,21 @@ internal static class Seeds
             }
 
             File.WriteAllBytes(Path.Combine(raw, clip + ".bin"), output.ToArray());
+        }
+
+        // FFmpeg writes no Planar RGB or Intel Raw: a 2x1 frame and a 4x4 frame made here.
+        Handmade("8bps", "8BPS", 2, 1, [0, 3, 0, 3, 0, 3, 1, 10, 11, 1, 20, 21, 1, 30, 31]);
+        Handmade("yvu9", "YVU9", 4, 4, [.. Enumerable.Range(0, 18).Select(i => (byte)(i * 14))]);
+
+        void Handmade(string name, string type, byte width, byte height, byte[] sample)
+        {
+            byte[] entry = new byte[86];
+            entry[3] = 86;
+            System.Text.Encoding.Latin1.GetBytes(type, entry.AsSpan(4));
+            entry[83] = 24;
+            entry[84] = entry[85] = 0xFF;
+            File.WriteAllBytes(Path.Combine(raw, name + ".bin"),
+                [(byte)(width - 1), (byte)(height - 1), 86, 0, .. entry, (byte)sample.Length, 0, .. sample]);
         }
     }
 
@@ -436,6 +470,7 @@ internal static class Seeds
         WriteSubtitles(directory);
         WriteBurnIn(directory);
         WriteVobSub(directory);
+        WritePgs(directory);
         WriteTrim(directory);
         WriteFfv1(directory);
         WriteQuickTime(directory);

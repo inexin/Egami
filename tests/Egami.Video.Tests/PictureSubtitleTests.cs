@@ -94,6 +94,121 @@ public class PictureSubtitleTests
         Assert.Empty(warnings);
     }
 
+    /// <summary>Checks every cue of a presentation graphics file against the fixture script's pictures.</summary>
+    private static void CheckPgs(PictureSubtitles subtitles, JsonElement expected)
+    {
+        JsonElement[] wanted = [.. expected.GetProperty("cues").EnumerateArray()];
+        Assert.Equal(CodecIds.Pgs, subtitles.CodecId);
+        Assert.Equal(expected.GetProperty("width").GetInt32(), subtitles.Canvas.Width);
+        Assert.Equal(expected.GetProperty("height").GetInt32(), subtitles.Canvas.Height);
+        Assert.Equal(wanted.Length, subtitles.Cues.Count);
+        Rational clock = new(1, 90_000);
+        for (int i = 0; i < wanted.Length; i++)
+        {
+            PictureSubtitleCue cue = subtitles.Cues[i];
+            JsonElement want = wanted[i];
+            Assert.Equal(want.GetProperty("start").GetInt64(), cue.Start.Rescale(clock).Ticks);
+            Assert.Equal(want.GetProperty("end").GetInt64(), cue.End.Rescale(clock).Ticks);
+            Assert.Equal(want.GetProperty("forced").GetBoolean(), cue.Forced);
+
+            IReadOnlyList<SubtitlePicture> pictures = subtitles.Decode(i);
+            JsonElement[] objects = [.. want.GetProperty("pictures").EnumerateArray()];
+            Assert.Equal(objects.Length, pictures.Count);
+            for (int p = 0; p < objects.Length; p++)
+            {
+                using SubtitlePicture picture = pictures[p];
+                JsonElement o = objects[p];
+                Assert.Equal((o.GetProperty("x").GetInt32(), o.GetProperty("y").GetInt32()), (picture.Position.X, picture.Position.Y));
+                Assert.Equal((o.GetProperty("width").GetInt32(), o.GetProperty("height").GetInt32()), (picture.Pixels.Width, picture.Pixels.Height));
+                Assert.Equal(o.GetProperty("forced").GetBoolean(), picture.Forced);
+                Assert.Equal(o.GetProperty("sha256").GetString(), Hash(picture.Pixels));
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("pgs-1080p")]
+    [InlineData("pgs-sd")]
+    public void SupFileMatchesTheFixture(string name)
+    {
+        List<MediaWarning> warnings = [];
+
+        PictureSubtitles subtitles = PictureSubtitles.Load(
+            Path.Combine(Folder, name + ".sup"), context: MediaContext.Default with { Warnings = warnings.Add });
+
+        CheckPgs(subtitles, Expected(name));
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void PgsMatroskaTrackMatchesTheFixture()
+    {
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, "pgs-1080p.mkv"));
+        TrackInfo info = demuxer.Tracks.Single(t => PictureSubtitles.IsPictureCodec(t.CodecId));
+        List<MediaWarning> warnings = [];
+
+        PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, info, MediaContext.Default with { Warnings = warnings.Add });
+
+        CheckPgs(subtitles, Expected("pgs-1080p"));
+        Assert.Empty(warnings);
+    }
+
+    [Fact]
+    public void ASupFileOfAnotherKindIsRefused()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".sup");
+        File.WriteAllBytes(path, [(byte)'S', (byte)'P', 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 4]);
+        try
+        {
+            CorruptDataException error = Assert.Throws<CorruptDataException>(() => PictureSubtitles.Load(path));
+            Assert.Contains("not a Blu-ray", error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void DamagedSupFilesOnlyThrowCorruptData()
+    {
+        byte[] original = File.ReadAllBytes(Path.Combine(Folder, "pgs-sd.sup"));
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".sup");
+        Random random = new(11);
+        try
+        {
+            for (int round = 0; round < 600; round++)
+            {
+                byte[] file = round < 200 ? original[..(original.Length * round / 200)] : [.. original];
+                for (int change = round < 200 ? 0 : random.Next(1, 8); change > 0; change--)
+                {
+                    file[random.Next(file.Length)] = (byte)random.Next(256);
+                }
+
+                File.WriteAllBytes(path, file);
+                try
+                {
+                    PictureSubtitles subtitles = PictureSubtitles.Load(path);
+                    for (int i = 0; i < Math.Min(subtitles.Cues.Count, 4); i++)
+                    {
+                        foreach (SubtitlePicture picture in subtitles.Decode(i))
+                        {
+                            picture.Dispose();
+                        }
+                    }
+                }
+                catch (CorruptDataException)
+                {
+                    // Nothing left to read.
+                }
+            }
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
     [Fact]
     public void TextTracksAreRefused()
     {

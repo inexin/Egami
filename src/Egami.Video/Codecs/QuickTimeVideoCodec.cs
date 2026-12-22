@@ -2,6 +2,8 @@ using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 
 using Egami.Colors;
+using Egami.Formats;
+using Egami.Formats.Png;
 using Egami.Pixels;
 using Egami.QuickTime;
 
@@ -9,8 +11,10 @@ namespace Egami.Video.Codecs;
 
 /// <summary>
 /// The classic QuickTime codecs of <see cref="CodecIds.QuickTimeVideo"/> tracks, told apart by the FourCC of the stored
-/// sample description: Animation ("rle "), Apple Video ("rpza"), Graphics ("smc ") and raw RGB ("raw "). Frames are G, B
-/// and R planes (the identity matrix), with alpha at 32 bits. A delta frame changes the picture before it.
+/// sample description: Animation ("rle "), Apple Video ("rpza"), Graphics ("smc "), Cinepak ("cvid"), Planar RGB ("8BPS"),
+/// PNG ("png "), raw RGB ("raw "), Component Video ("yuv2") and Intel Raw ("YVU9"). Frames are G, B and R planes (the
+/// identity matrix), with alpha at 32 bits where the codec has it; the last two keep their own Y, U and V planes. A delta
+/// frame changes the picture before it.
 /// </summary>
 internal sealed class QuickTimeVideoCodec : VideoCodec
 {
@@ -49,7 +53,14 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
             string type = System.Text.Encoding.Latin1.GetString(entry.Slice(4, 4));
             int depth = BinaryPrimitives.ReadInt16BigEndian(entry[82..]);
             bool knownDepth = depth is 1 or 2 or 4 or 8 or 16 or 24 or 32 or 33 or 34 or 36 or 40;
-            if (type switch { "rle " or "raw " => !knownDepth, "rpza" or "smc " => false, _ => true })
+            bool supported = type switch
+            {
+                "rle " or "raw " or "cvid" => knownDepth,
+                "8BPS" => PlanarDecoder.Planes(depth) != 0,
+                "rpza" or "smc " or "png " or "yuv2" or "YVU9" => true,
+                _ => false,
+            };
+            if (!supported)
             {
                 return null;
             }
@@ -60,6 +71,8 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
             return new Description(type, depth, palette);
         }
     }
+
+    private static ReadOnlySpan<byte> PngSignature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
     // The picture the frames change: one byte array a plane.
     private readonly struct PlaneCanvas(byte[] g, byte[] b, byte[] r, byte[]? a, int width, int height) : IQuickTimeCanvas
@@ -89,10 +102,15 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
     private sealed class Decoder(VideoTrackInfo track, Description description, VideoDecoderOptions options, MediaContext context) : IVideoDecoder, ISyncChecking
     {
         private readonly Queue<YuvVideoFrame> _ready = new();
-        private readonly bool _alpha = description.Depth == 32 && options.DecodeAlpha;
-        private readonly ColorCodePoints? _color = track.Color is { } c ? c with { MatrixCoefficients = 0, FullRange = true } : null;
+        private readonly bool _alpha = description.Depth == 32 && options.DecodeAlpha && description.Type is "rle " or "raw " or "8BPS" or "png ";
+
+        // The planes are G, B and R, or Y, U and V for the codecs that store those.
+        private readonly ChromaFormat _chroma = description.Type switch { "yuv2" => ChromaFormat.Yuv422, "YVU9" => ChromaFormat.Yuv410, _ => ChromaFormat.Yuv444 };
+        private readonly ColorCodePoints? _color = description.Type is "yuv2" or "YVU9" ? track.Color
+            : track.Color is { } c ? c with { MatrixCoefficients = 0, FullRange = true } : null;
         private byte[]? _g, _b, _r, _a;
-        private byte[]? _indices, _pairs, _quads, _octets;
+        private byte[]? _indices, _pairs, _quads, _octets, _planar;
+        private CinepakDecoder? _cinepak;
 
         // FFmpeg lists Apple Video and Graphics frames that skip blocks as sync samples.
         public bool ChecksSyncSamples => description.Type is "rpza" or "smc ";
@@ -113,9 +131,10 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
             {
                 try
                 {
-                    Decode(data);
+                    Decode(packet.Data);
                 }
-                catch (Exception e) when (e is EndOfStreamException or IndexOutOfRangeException)
+                catch (Exception e) when (e is EndOfStreamException or IndexOutOfRangeException or UnsupportedFormatException
+                    || e is CorruptDataException { FormatName: not "QuickTime video" })
                 {
                     throw Corrupt(e.Message);
                 }
@@ -138,9 +157,10 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
             }
 
             _g?.AsSpan().Clear();
-            _b?.AsSpan().Clear();
-            _r?.AsSpan().Clear();
+            _b?.AsSpan().Fill(BlankChroma);
+            _r?.AsSpan().Fill(BlankChroma);
             _a?.AsSpan().Clear();
+            _cinepak?.Reset();
             _indices?.AsSpan().Clear();
             _pairs?.AsSpan().Clear();
             _quads?.AsSpan().Clear();
@@ -148,6 +168,16 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
         }
 
         public void Dispose() => Reset();
+
+        private byte BlankChroma => _chroma == ChromaFormat.Yuv444 ? (byte)0 : (byte)128;
+
+        // The size of the second and third planes.
+        private (int Width, int Height) ChromaSize => _chroma switch
+        {
+            ChromaFormat.Yuv422 => ((track.Width + 1) / 2, track.Height),
+            ChromaFormat.Yuv410 => ((track.Width + 3) / 4, (track.Height + 3) / 4),
+            _ => (track.Width, track.Height),
+        };
 
         private void Allocate()
         {
@@ -179,14 +209,24 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                 _octets = new byte[GraphicsDecoder.OctetBytes];
             }
 
-            _b = new byte[size];
-            _r = new byte[size];
+            if (description.Type == "8BPS")
+            {
+                _planar = new byte[checked(size * PlanarDecoder.Planes(description.Depth))];
+            }
+
+            _cinepak = description.Type == "cvid" ? new CinepakDecoder(CinepakDecoder.MaxBooks) : null;
+            (int cw, int ch) = ChromaSize;
+            _b = new byte[checked(cw * ch)];
+            _r = new byte[_b.Length];
             _a = _alpha ? new byte[size] : null;
             _g = new byte[size];
+            _b.AsSpan().Fill(BlankChroma);
+            _r.AsSpan().Fill(BlankChroma);
         }
 
-        private void Decode(ReadOnlySpan<byte> data)
+        private void Decode(ReadOnlyMemory<byte> sample)
         {
+            ReadOnlySpan<byte> data = sample.Span;
             PlaneCanvas canvas = new(_g!, _b!, _r!, _a, track.Width, track.Height);
             switch (description.Type)
             {
@@ -210,30 +250,123 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                     GraphicsDecoder.Decode(data, _indices!, _pairs!, _quads!, _octets!);
                     GraphicsDecoder.Paint(_indices, description.Palette, canvas);
                     break;
-                default:
-                    long needed = RawPictureDecoder.MinRowBytes(track.Width, description.Depth) * track.Height;
-                    if (data.Length < needed)
+                case "cvid":
+                    if (data.Length < 10)
                     {
-                        throw Corrupt($"The sample holds {data.Length} bytes; a {track.Width}x{track.Height} frame needs {needed}.");
+                        throw Corrupt("The sample is too short for a Cinepak frame.");
                     }
+
+                    _cinepak!.Decode(data, description.Depth <= 8 ? description.Palette : null, gray: description.Depth > 32, canvas);
+                    break;
+                case "8BPS":
+                    if (!PlanarDecoder.Unpack(data, track.Width, track.Height, _planar))
+                    {
+                        throw Corrupt("The Planar RGB rows are longer than the sample.");
+                    }
+
+                    PlanarDecoder.Paint(_planar, PlanarDecoder.Planes(description.Depth), description.Palette, keepAlpha: true, canvas);
+                    break;
+                case "png ":
+                    Png(sample, canvas);
+                    break;
+                case "yuv2":
+                    Component(data);
+                    break;
+                case "YVU9":
+                    Intel(data);
+                    break;
+                default:
+                    Need(data, RawPictureDecoder.MinRowBytes(track.Width, description.Depth) * track.Height);
 
                     RawPictureDecoder.Decode(data, description.Depth, description.Palette, keepAlpha: true, canvas);
                     break;
             }
         }
 
+        private void Need(ReadOnlySpan<byte> data, long bytes)
+        {
+            if (data.Length < bytes)
+            {
+                throw Corrupt($"The sample holds {data.Length} bytes; a {track.Width}x{track.Height} frame needs {bytes}.");
+            }
+        }
+
+        // One PNG file a frame, of the track's size.
+        private void Png(ReadOnlyMemory<byte> sample, PlaneCanvas canvas)
+        {
+            if (!sample.Span.StartsWith(PngSignature))
+            {
+                throw Corrupt("The sample is not a PNG image.");
+            }
+
+            RasterInfo info = Raster.Probe(sample, PngFormat.Info, context.Egami);
+            if (info.Width != track.Width || info.Height != track.Height)
+            {
+                throw Corrupt($"The PNG image is {info.Width}x{info.Height}; the track is {track.Width}x{track.Height}.");
+            }
+
+            using Raster<Rgba8> image = Raster.Load<Rgba8>(sample, PngFormat.Info, context.Egami, new ReaderOptions { Frames = ..1 });
+            for (int y = 0; y < track.Height; y++)
+            {
+                Span<Rgba8> row = image.Row(y);
+                for (int x = 0; x < row.Length; x++)
+                {
+                    canvas.Set(x, y, new RgbaColor(row[x].R, row[x].G, row[x].B, row[x].A));
+                }
+            }
+        }
+
+        // Y0 U Y1 V for each pair of pixels, the chroma bytes signed.
+        private void Component(ReadOnlySpan<byte> data)
+        {
+            int width = track.Width, pairs = (width + 1) / 2;
+            Need(data, 4L * pairs * track.Height);
+            for (int y = 0; y < track.Height; y++)
+            {
+                ReadOnlySpan<byte> row = data.Slice(y * pairs * 4, pairs * 4);
+                for (int k = 0; k < pairs; k++)
+                {
+                    _g![(y * width) + (2 * k)] = row[4 * k];
+                    if ((2 * k) + 1 < width)
+                    {
+                        _g[(y * width) + (2 * k) + 1] = row[(4 * k) + 2];
+                    }
+
+                    _b![(y * pairs) + k] = (byte)(row[(4 * k) + 1] ^ 0x80);
+                    _r![(y * pairs) + k] = (byte)(row[(4 * k) + 3] ^ 0x80);
+                }
+            }
+        }
+
+        // The Y plane, then V and U planes of a value for every 4x4 block.
+        private void Intel(ReadOnlySpan<byte> data)
+        {
+            Need(data, _g!.Length + (2L * _b!.Length));
+            data[.._g.Length].CopyTo(_g);
+            data.Slice(_g.Length, _r!.Length).CopyTo(_r);
+            data.Slice(_g.Length + _r.Length, _b.Length).CopyTo(_b);
+        }
+
+        private static void CopyPlane(byte[] from, YuvPlane<byte> to)
+        {
+            for (int y = 0; y < to.Height; y++)
+            {
+                from.AsSpan(y * to.Width, to.Width).CopyTo(to.Row(y));
+            }
+        }
+
         private YuvVideoFrame Frame(EncodedPacket packet)
         {
             int width = track.Width, height = track.Height;
-            YuvRaster raster = YuvRaster.Create(width, height, ChromaFormat.Yuv444,
-                new YuvColor(YuvMatrix.Identity, YuvRange.Full, ChromaSiting.Center), _alpha, context.Egami);
+            YuvColor color = _chroma == ChromaFormat.Yuv444 ? new YuvColor(YuvMatrix.Identity, YuvRange.Full, ChromaSiting.Center) : YuvColor.Jpeg;
+            YuvRaster raster = YuvRaster.Create(width, height, _chroma, color, _alpha, context.Egami);
             var planes = (YuvRaster<byte>)raster;
-            for (int y = 0; y < height; y++)
+            CopyPlane(_g!, planes.Y);
+            CopyPlane(_b!, planes.U!);
+            CopyPlane(_r!, planes.V!);
+            if (_a is not null)
             {
-                _g.AsSpan(y * width, width).CopyTo(planes.Y.Row(y));
-                _b.AsSpan(y * width, width).CopyTo(planes.U!.Row(y));
-                _r.AsSpan(y * width, width).CopyTo(planes.V!.Row(y));
-                _a?.AsSpan(y * width, width).CopyTo(planes.A!.Row(y));
+                CopyPlane(_a, planes.A!);
             }
 
             return new YuvVideoFrame(raster, packet.Timestamp, packet.Duration, _color) { Hdr = track.Hdr };

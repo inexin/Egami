@@ -8,10 +8,11 @@ namespace Egami.Video.Subtitles;
 /// </example>
 public sealed class SubtitlePicture : IDisposable
 {
-    internal SubtitlePicture(Point position, Raster<Rgba8> pixels)
+    internal SubtitlePicture(Point position, Raster<Rgba8> pixels, bool forced)
     {
         Position = position;
         Pixels = pixels;
+        Forced = forced;
     }
 
     /// <summary>Gets the canvas position of the picture's top left pixel.</summary>
@@ -19,6 +20,9 @@ public sealed class SubtitlePicture : IDisposable
 
     /// <summary>Gets the pixels, with straight alpha. Fully transparent pixels are zero in every channel.</summary>
     public Raster<Rgba8> Pixels { get; }
+
+    /// <summary>Gets whether the disc shows this picture even when subtitles are off.</summary>
+    public bool Forced { get; }
 
     /// <summary>Frees the pixels.</summary>
     public void Dispose() => Pixels.Dispose();
