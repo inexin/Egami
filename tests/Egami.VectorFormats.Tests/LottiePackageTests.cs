@@ -308,6 +308,66 @@ public class LottiePackageTests
         Assert.Equal("Lottie.Slot", Assert.Single(animation.Warnings).Id);
     }
 
+    [Fact]
+    public void AnAppsValueOfAnotherKindLeavesTheLayerItsOwn()
+    {
+        // A number for a text: the slot declared by the file, then one only the text's own property names.
+        string declared = Letter(Document).Replace("\"fonts\"", "\"slots\":{\"t\":{\"p\":{\"k\":[{\"t\":0,\"s\":" + Document + "}]}}},\"fonts\"", StringComparison.Ordinal);
+        foreach (string json in new[] { declared, Letter(Document) })
+        {
+            LottieAnimation text = Load(Bytes(json), Slots(("t", LottieSlotValue.FromNumber(5))));
+
+            Assert.Equal("Lottie.Slot", Assert.Single(text.Warnings).Id);
+            Assert.Equal(new Rgba8(255, 0, 0, 255), Middle(text));
+        }
+
+        // A number for a picture.
+        string source = "data:image/png;base64," + Convert.ToBase64String(Dot(new Rgba8(0, 255, 0, 255)));
+        string picture = Json(
+            "{\"ty\":2,\"refId\":\"i\",\"ip\":0,\"op\":10,\"ks\":{}}",
+            "\"slots\":{\"pic\":{\"p\":{\"p\":\"" + source + "\",\"w\":100,\"h\":100}}},\"assets\":[{\"id\":\"i\",\"sid\":\"pic\",\"w\":100,\"h\":100}],");
+
+        LottieAnimation image = Load(Bytes(picture), Slots(("pic", LottieSlotValue.FromNumber(5))));
+
+        Assert.Equal("Lottie.Slot", Assert.Single(image.Warnings).Id);
+        Assert.Equal(new Rgba8(0, 255, 0, 255), Middle(image));
+    }
+
+    [Theory]
+    [InlineData("""{"id":"t","type":"Text","value":"blue"}""")]
+    [InlineData("""{"id":"t","type":"Scalar","value":5}""")]
+    public void AThemeRuleThatDoesNotSuitATextIsWarnedOfOrPassedBy(string rule)
+    {
+        string json = Letter(Document).Replace("\"fonts\"", "\"slots\":{\"t\":{\"p\":{\"k\":[{\"t\":0,\"s\":" + Document + "}]}}},\"fonts\"", StringComparison.Ordinal);
+
+        LottieAnimation animation = Load(Themed(rule, json), new LottieLoadOptions { ThemeId = "dark" });
+
+        Assert.Equal("Lottie.Theme", Assert.Single(animation.Warnings).Id);
+        Assert.Equal(new Rgba8(255, 0, 0, 255), Middle(animation));
+    }
+
+    [Fact]
+    public void AnOldFilesAnimatedSlotColourIsScaledOnce()
+    {
+        // Two layers take the slot; the first is transparent, so the second shows.
+        string keys = "{\"a\":1,\"k\":[{\"t\":0,\"s\":[0,255,0],\"h\":1},{\"t\":5,\"s\":[0,255,0]}]}";
+        string json = Json(
+            Square(Fill(Red, "c"), "\"o\":" + Value("0")) + "," + Square(Fill(Red, "c")),
+            "\"slots\":{\"c\":{\"p\":" + keys + "}},").Replace("5.7.0", "4.0.0", StringComparison.Ordinal);
+
+        Assert.Equal(new Rgba8(0, 255, 0, 255), Middle(Load(Bytes(json))));
+    }
+
+    [Fact]
+    public void OnlyTheStartOfAFileIsSearchedForAPackage()
+    {
+        byte[] filler = new byte[8000];
+        new Random(1).NextBytes(filler);
+        byte[] package = Zip(("filler.bin", filler), File("a/one.json", Json("")));
+
+        Assert.False(VectorFormat.Lottie.Matches(package));
+    }
+
     private static LottieLoadOptions Slots(params (string Name, LottieSlotValue Value)[] values)
         => new() { Slots = values.ToDictionary(v => v.Name, v => v.Value) };
 
