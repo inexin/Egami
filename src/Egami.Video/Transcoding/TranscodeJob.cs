@@ -285,6 +285,7 @@ internal sealed class TranscodeJob
         {
             _cancellationToken.ThrowIfCancellationRequested();
             MediaInfo info = _demuxer.Info;
+            ReferenceFollower.ThrowIfUnresolved(info);
             Func<TrackInfo, bool> pass = _job._options.Tracks ?? (_ => true);
             _video = info.Tracks.OfType<VideoTrackInfo>().FirstOrDefault(t => pass(t)) ?? throw new InvalidDataException("The input has no video track to transcode.");
             _audio = _job._options.Audio == TranscodeAudio.Drop ? null : info.Tracks.OfType<AudioTrackInfo>().FirstOrDefault(t => pass(t));

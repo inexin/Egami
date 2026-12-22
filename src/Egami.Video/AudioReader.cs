@@ -114,6 +114,26 @@ public sealed class AudioReader : IDisposable, IAsyncDisposable
     }
 
     /// <summary>
+    /// Opens a file's audio as <see cref="Open(string, AudioReaderOptions?, MediaContext?)"/> does, awaiting a reference movie's
+    /// resolver, with a file that packets are read from asynchronously.
+    /// </summary>
+    internal static async Task<AudioReader> OpenFileAsync(string path, AudioReaderOptions options, MediaContext context, CancellationToken cancellationToken)
+    {
+        PackageSession? trace = VideoTracer.Session(VideoTracer.AudioRead);
+        try
+        {
+            IDemuxer demuxer = await MediaFile.OpenFileAsync(path, context, FileOptions.SequentialScan | FileOptions.Asynchronous, keepToken: false, cancellationToken).ConfigureAwait(false);
+            return Create(demuxer, options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
+    }
+
+    /// <summary>
     /// Opens audio at a URI: a file, or over http or https a media file (read forward) or an HLS playlist, a live one reloaded as
     /// it grows. See <see cref="MediaFile.OpenRead(Uri, MediaContext?, CancellationToken)"/>.
     /// </summary>

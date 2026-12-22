@@ -3,7 +3,10 @@ using System.IO.Compression;
 using System.Text;
 using System.Text.Json;
 
+using Egami.Video.Audio.Filters;
+using Egami.Video.Codecs;
 using Egami.Video.Containers;
+using Egami.Video.Transcoding;
 
 namespace Egami.Video.Tests.Containers;
 
@@ -297,6 +300,138 @@ public class MovHeaderTests
         }
     }
 
+    [Theory]
+    [InlineData("demuxer")]
+    [InlineData("probe")]
+    [InlineData("video of a path")]
+    [InlineData("video of a file")]
+    [InlineData("video of memory")]
+    public async Task AnAsynchronousOpenHoldsNoThreadWhileTheResolverRuns(string open)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(token);
+
+        // What is read from the resolver's stream is read where its task was completed when the open awaited it: a thread
+        // blocked on the task would be woken and read it itself. Retried, in case the task was done before it was awaited.
+        for (int attempt = 1; ; attempt++)
+        {
+            TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+            TaskCompletionSource<Stream?> answer = new();
+            AsyncOnlyStream movie = new(File.ReadAllBytes(Mjpeg), seekable: true);
+            CancellationToken given = default;
+            MediaContext context = MediaContext.Default.WithContainer(new MovFormat
+            {
+                OpenReference = (_, cancellation) =>
+                {
+                    given = cancellation;
+                    asked.SetResult();
+                    return answer.Task;
+                },
+            });
+            Task opening = OpenAsync(open, PathOf("rmra.mov"), context, source.Token);
+            await asked.Task.WaitAsync(token);
+            await Task.Delay(50, token);
+            Assert.False(opening.IsCompleted);
+            Thread completer = new(() => answer.SetResult(movie));
+            completer.Start();
+            completer.Join();
+            await opening;
+            Assert.Equal(source.Token, given);
+            if (movie.FirstReader == completer)
+            {
+                return;
+            }
+
+            Assert.True(attempt < 5, "The open waited for the resolver on a thread of its own.");
+        }
+    }
+
+    [Theory]
+    [InlineData("demuxer")]
+    [InlineData("probe")]
+    [InlineData("video of a path")]
+    [InlineData("video of a file")]
+    [InlineData("video of memory")]
+    public async Task ACancelledResolverEndsTheOpenAndClosesTheFile(string open)
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using TempFolder folder = new();
+        string path = folder.PathOf("rmra.mov");
+        File.Copy(PathOf("rmra.mov"), path);
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(token);
+        TaskCompletionSource asked = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        MediaContext context = MediaContext.Default.WithContainer(new MovFormat
+        {
+            OpenReference = async (_, cancellation) =>
+            {
+                asked.SetResult();
+                await Task.Delay(Timeout.Infinite, cancellation);
+                return null;
+            },
+        });
+        Task opening = OpenAsync(open, path, context, source.Token);
+        await asked.Task.WaitAsync(token);
+        await source.CancelAsync();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => opening);
+        File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None).Dispose();
+    }
+
+    [Fact]
+    public async Task TheAsynchronousPathJobsAwaitTheResolver()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        using CancellationTokenSource source = CancellationTokenSource.CreateLinkedTokenSource(token);
+        List<CancellationToken> tokens = [];
+        string alternative = Mjpeg;
+        MediaContext context = MediaContext.Default.WithContainer(new MovFormat
+        {
+            OpenReference = async (_, cancellation) =>
+            {
+                tokens.Add(cancellation);
+                await Task.Yield();
+                return File.OpenRead(alternative);
+            },
+        });
+        using TempFolder folder = new();
+        await AudioFilters.ApplyAsync(PathOf("rmra.mov"), folder.PathOf("applied.mov"), _ => null, context: context, cancellationToken: source.Token);
+        Assert.Single(tokens);
+
+        // Probed once, then opened once for the audio track and once for the second pass.
+        Assert.Single(await AudioFilters.NormalizeLoudnessAsync(PathOf("rmra.mov"), folder.PathOf("loud.mov"), context: context, cancellationToken: source.Token));
+        Assert.Equal(4, tokens.Count);
+
+        alternative = Corpus.PathOf("mp4/mp4-vp9-opus.mp4");
+        HlsLadder ladder = new([new HlsRung(60, 80_000)]);
+        Assert.NotEqual(0, await ladder.WriteAsync(PathOf("rmra.mov"), folder.PathOf("hls"), new HlsLadderOptions { Codec = VideoCodecs.Vp9, Effort = 0 }, context, cancellationToken: source.Token));
+        Assert.Equal(5, tokens.Count);
+        Assert.All(tokens, t => Assert.Equal(source.Token, t));
+    }
+
+    [Fact]
+    public async Task EveryJobOnAnUnresolvedReferenceMovieSaysWhatItIs()
+    {
+        CancellationToken token = TestContext.Current.CancellationToken;
+        string movie = PathOf("rmra.mov");
+        byte[] file = File.ReadAllBytes(movie);
+        using TempFolder folder = new();
+        HlsLadder ladder = new([new HlsRung(60, 80_000)]);
+        HlsLadderOptions options = new() { Codec = VideoCodecs.Vp9 };
+        static TranscodeOutput[] Outputs() => [TranscodeOutput.Video(new MemoryStream(), "webm", new VideoWriterOptions { Codec = VideoCodecs.Vp9 })];
+        List<Exception> errors =
+        [
+            Assert.Throws<UnsupportedFormatException>(() => MediaFile.Transcode(new MemoryStream(file), Outputs(), cancellationToken: token)),
+            await Assert.ThrowsAsync<UnsupportedFormatException>(() => MediaFile.TranscodeAsync(new MemoryStream(file), Outputs(), cancellationToken: token)),
+            await Assert.ThrowsAsync<UnsupportedFormatException>(() => MediaFile.TranscodeAsync(new AsyncOnlyStream(file, seekable: false), Outputs(), cancellationToken: token)),
+            Assert.Throws<UnsupportedFormatException>(() => ladder.Write(movie, folder.PathOf("a"), options, cancellationToken: token)),
+            await Assert.ThrowsAsync<UnsupportedFormatException>(() => ladder.WriteAsync(movie, folder.PathOf("b"), options, cancellationToken: token)),
+            Assert.Throws<UnsupportedFormatException>(() => MediaFile.Trim(movie, folder.PathOf("c.mov"), MediaTime.Zero, null, cancellationToken: token)),
+            await Assert.ThrowsAsync<UnsupportedFormatException>(() => AudioFilters.ApplyAsync(movie, folder.PathOf("d.mov"), _ => null, cancellationToken: token)),
+            await Assert.ThrowsAsync<UnsupportedFormatException>(() => AudioFilters.NormalizeLoudnessAsync(movie, folder.PathOf("e.mov"), cancellationToken: token)),
+        ];
+        Assert.All(errors, e => Assert.Contains("reference movie", e.Message, StringComparison.Ordinal));
+        Assert.False(File.Exists(folder.PathOf("c.mov")));
+    }
+
     [Fact]
     public void AnAlternativeThatDoesNotOpenGivesWayToTheNext()
     {
@@ -417,6 +552,31 @@ public class MovHeaderTests
         Assert.Equal(!leaveOpen, reference.Disposed);
     }
 
+    private static string Mjpeg => Path.Combine(Corpus.Directory, "mp4", "mov-mjpeg-sowt.mov");
+
+    private static async Task OpenAsync(string open, string path, MediaContext context, CancellationToken cancellationToken)
+    {
+        if (open == "demuxer")
+        {
+            await using IDemuxer demuxer = await MediaFile.OpenDemuxerAsync(path, context, cancellationToken);
+            Assert.NotEmpty(demuxer.Tracks);
+        }
+        else if (open == "probe")
+        {
+            Assert.NotEmpty((await MediaFile.ProbeAsync(path, context, cancellationToken)).Tracks);
+        }
+        else
+        {
+            await using VideoReader reader = await (open switch
+            {
+                "video of a path" => VideoReader.OpenAsync(path, context: context, cancellationToken: cancellationToken),
+                "video of a file" => VideoReader.OpenAsync(File.OpenRead(path), context: context, cancellationToken: cancellationToken),
+                _ => VideoReader.OpenAsync(new MemoryStream(File.ReadAllBytes(path)), context: context, cancellationToken: cancellationToken),
+            });
+            Assert.Equal(CodecIds.MotionJpeg, reader.Track.CodecId);
+        }
+    }
+
     private static MediaContext Following(Func<ReferenceMovie, Stream?> open, List<MediaWarning>? warnings = null) =>
         (MediaContext.Default with { Warnings = warnings is null ? null : warnings.Add })
             .WithContainer(new MovFormat { OpenReference = (movie, _) => Task.FromResult(open(movie)) });
@@ -517,6 +677,8 @@ public class MovHeaderTests
     {
         private readonly MemoryStream _data = new(data);
 
+        public Thread? FirstReader { get; private set; }
+
         public override bool CanRead => true;
 
         public override bool CanSeek => seekable;
@@ -531,9 +693,17 @@ public class MovHeaderTests
             set => _data.Position = seekable ? value : throw new NotSupportedException();
         }
 
-        public override int Read(byte[] buffer, int offset, int count) => _data.Read(buffer, offset, count);
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            FirstReader ??= Thread.CurrentThread;
+            return _data.Read(buffer, offset, count);
+        }
 
-        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default) => _data.ReadAsync(buffer, cancellationToken);
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            FirstReader ??= Thread.CurrentThread;
+            return _data.ReadAsync(buffer, cancellationToken);
+        }
 
         public override long Seek(long offset, SeekOrigin origin) => seekable ? _data.Seek(offset, origin) : throw new NotSupportedException();
 

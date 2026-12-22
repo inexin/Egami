@@ -250,7 +250,7 @@ public sealed class HlsLadder
         VideoCodec codec = PickCodec(options.Codec, ctx);
         TimeSpan segment = SegmentOf(options);
         using IDemuxer demuxer = MediaFile.OpenDemuxer(inputPath, ctx);
-        VideoTrackInfo source = demuxer.Info.VideoTrack ?? throw new UnsupportedFormatException("The file has no video track.");
+        VideoTrackInfo source = demuxer.Info.VideoTrack ?? throw ReferenceFollower.NoTrack(demuxer.Info, "The file has no video track.");
         using Job job = new(this, demuxer, source, codec, options, ctx, segment, create, progress, async: false, cancellationToken);
         ValueTask<long> done = job.Run();
         Debug.Assert(done.IsCompleted, "A synchronous run completes at once.");
@@ -264,9 +264,9 @@ public sealed class HlsLadder
         MediaContext ctx = context ?? MediaContext.Default;
         VideoCodec codec = PickCodec(options.Codec, ctx);
         TimeSpan segment = SegmentOf(options);
-        IDemuxer demuxer = MediaFile.OpenDemuxerAsync(inputPath, ctx);
+        IDemuxer demuxer = await MediaFile.OpenFileAsync(inputPath, ctx, FileOptions.SequentialScan | FileOptions.Asynchronous, keepToken: false, cancellationToken).ConfigureAwait(false);
         await using ConfiguredAsyncDisposable closeDemuxer = demuxer.ConfigureAwait(false);
-        VideoTrackInfo source = demuxer.Info.VideoTrack ?? throw new UnsupportedFormatException("The file has no video track.");
+        VideoTrackInfo source = demuxer.Info.VideoTrack ?? throw ReferenceFollower.NoTrack(demuxer.Info, "The file has no video track.");
         Job job = new(this, demuxer, source, codec, options, ctx, segment, create, progress, async: true, cancellationToken);
         await using ConfiguredAsyncDisposable closeJob = job.ConfigureAwait(false);
         return await job.Run().ConfigureAwait(false);

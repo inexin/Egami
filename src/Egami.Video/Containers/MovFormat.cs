@@ -66,9 +66,17 @@ public sealed class MovFormat : ContainerFormat
     /// reference movie itself is what was opened, with no tracks and a "mov-reference-unresolved" <see cref="MediaWarning"/>.
     /// </summary>
     /// <remarks>
+    /// <para>
     /// The URL comes from the file: check it before opening anything, so a file cannot name a path or a server of its choice.
-    /// The synchronous calls wait for the returned task; <see cref="MediaFile.OpenDemuxerAsync(Stream, MediaContext?, bool, CancellationToken)"/>
-    /// and the other asynchronous opens of a stream or URI await it, with their token.
+    /// </para>
+    /// <para>
+    /// The synchronous calls wait for the returned task. <see cref="MediaFile.OpenDemuxerAsync(string, MediaContext?, CancellationToken)"/>
+    /// and the other asynchronous calls, on a path, a stream or a URI, await it, with their token.
+    /// </para>
+    /// <para>
+    /// Only this format follows references. An <see cref="Mp4Format"/> registered ahead of it, for
+    /// <see cref="Mp4Format.IgnoreEditLists"/> say, reads .mov files in its place and only lists the alternatives.
+    /// </para>
     /// </remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Video.cs" region="video-reference-movie"/>

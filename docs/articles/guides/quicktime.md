@@ -63,7 +63,7 @@ speed. A movie with tracks of its own plays those, whatever else it refers to.
 
 - Egami.Video never opens a path or a server named in a file. Without `OpenReference` the movie opens with no tracks and
   `MediaInfo.ReferenceMovies` lists the alternatives, best first: by quality, then data rate, then CPU speed. `VideoReader`,
-  `AudioReader` and `Remux` throw `UnsupportedFormatException` on it.
+  `AudioReader` and the jobs (remux, transcode, trim, HLS ladder, loudness) throw `UnsupportedFormatException` on it.
 - `OpenReference` is asked for one alternative after another until a stream it returns opens with at least one track. That
   movie is then what you opened: its tracks, packets and `MediaInfo`. Return `null` to pass one over, for example to skip a
   data rate that is too high. An alternative that is broken or not media is passed over with a "mov-reference-skipped"
@@ -76,8 +76,8 @@ speed. A movie with tracks of its own plays those, whatever else it refers to.
 - The system requirements a reference movie can state (QuickTime version and components) are not checked.
 - `OpenReference` belongs to `MovFormat`, which reads .mp4 files too. An `Mp4Format` registered ahead of it (for
   `IgnoreEditLists`, say) only lists the alternatives.
-- `OpenDemuxerAsync`, `ProbeAsync`, `RemuxAsync` and the other asynchronous calls on a stream or a URI await the task, with
-  their cancellation token. The other calls wait for it.
+- The asynchronous calls (`OpenDemuxerAsync`, `ProbeAsync`, `VideoReader.OpenAsync`, `RemuxAsync` and the others, on a path,
+  a stream or a URI) await the task, with their cancellation token. The other calls wait for it.
 
 ## Reading uncompressed video
 
