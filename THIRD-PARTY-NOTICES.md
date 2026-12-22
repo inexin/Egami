@@ -148,6 +148,13 @@ the ImageMagick License (https://imagemagick.org/script/license.php):
     LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
     OF THE POSSIBILITY OF SUCH DAMAGE.
 
+## Skottie
+
+What the settings of the Lottie effects mean, and constants such as a shadow's softness to the standard deviation of its
+blur (`src/Egami.VectorFormats/Lottie/Effects.cs` and `Renderer.Effects.cs`), follow Skottie, Skia's Lottie player
+(<https://skia.org>, `modules/skottie`). Skia is distributed under the BSD 3-clause license given above under "Skia
+magnifier".
+
 ## Unicode Character Database
 
 Egami.Fonts' Unicode tables (`src/Egami.Fonts/Unicode/*.g.cs`) are generated from the Unicode Character Database 17.0, and its
@@ -2190,6 +2197,8 @@ specification offers under the MIT licence:
 ## lottie-web
 
 How much of a text animator's range each letter takes (`src/Egami.VectorFormats/Lottie/TextAnimation.cs`) follows lottie-web too.
+So do the Stroke effect (`src/Egami.VectorFormats/Lottie/Renderer.Effects.cs`) and how `loopOut` and `loopIn` repeat keyframes
+(`src/Egami.VectorFormats/Lottie/Loop.cs`).
 
 The zigzag, rounded corners and pucker and bloat modifiers in `src/Egami.VectorFormats/Lottie/Modifiers.cs` follow the
 code of lottie-web (<https://github.com/airbnb/lottie-web>), under the MIT licence:

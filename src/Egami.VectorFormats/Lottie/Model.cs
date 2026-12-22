@@ -280,6 +280,11 @@ internal sealed class Layer
 
     public Mask[] Masks { get; init; } = [];
 
+    public Effect[] Effects { get; init; } = [];
+
+    /// <summary>Gets the outlines of all the masks, those of mode none too, where the stroke effect follows them.</summary>
+    public AnimatablePath[] MaskShapes { get; init; } = [];
+
     public string? RefId { get; init; }
 
     public Composition? Content { get; set; }

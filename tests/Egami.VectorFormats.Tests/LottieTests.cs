@@ -1064,7 +1064,7 @@ public class LottieTests
     {
         string layers = """
             {"ty":5,"ks":{}},
-            {"ty":4,"ddd":1,"bm":3,"ef":[{"ty":5}],"ks":{"o":{"a":0,"k":100,"x":"loopOut()"}},"shapes":[{"ty":"tw"},{"ty":"qq"}]},
+            {"ty":4,"ddd":1,"bm":3,"ef":[{"ty":5}],"ks":{"o":{"a":0,"k":100,"x":"wiggle(1,5)"}},"shapes":[{"ty":"tw"},{"ty":"qq"}]},
             {"ty":0,"refId":"missing","ks":{}}
             """;
 

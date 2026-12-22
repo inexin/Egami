@@ -183,7 +183,7 @@ using Raster loaded = Raster.Load(path, context);
 - Expecting Pantone and other palette colours from a CorelDRAW file that stores no value for them: they are drawn black, with
   a `Cdr.PaletteColor` warning.
 - Expecting text in CMX files: it is not drawn, with a `Cdr.TextSkipped` warning.
-- Expecting Lottie expressions or effects to draw: they are left out with a `Lottie.*` warning.
+- Expecting every Lottie expression or effect to draw: only `loopIn`, `loopOut` and ten effects do; the rest is left out with a `Lottie.*` warning.
 - Ignoring `Warnings`. Linked pictures, charts without a replacement picture, 3D scenes and form controls are left out there.
 
 ## More

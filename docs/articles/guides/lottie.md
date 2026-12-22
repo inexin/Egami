@@ -51,6 +51,10 @@ Lottie when its first 4 KB hold Lottie's keys, and loading it this way never ope
 - Blend modes on layers and shape groups.
 - Keyframes with easing, holds, curved motion paths and auto-orientation.
 - Slots, with the values the file gives them.
+- Ten effects: Fill, Tint, Tritone, Stroke (along the layer's masks), Drop Shadow, Gaussian Blur, Levels, Levels
+  (Individual Controls), Radial Wipe and Transform.
+- The `loopOut` and `loopIn` expressions (cycle, ping-pong, offset and continue, and their `Duration` forms). Egami repeats
+  the keyframes itself; no script runs.
 
 ## Text
 
@@ -65,7 +69,8 @@ to installed fonts for characters it lacks.
 
 Each of these is a warning with a `Lottie.*` id in `Warnings` (the [diagnostics catalog](../diagnostics.md) lists them):
 
-- Expressions. Egami never runs a script; the property keeps its keyframes.
+- Every other expression, a `loopOut` with more script around it too. Egami never runs a script; the property keeps its
+  keyframes.
 - 3D layers are drawn flat, and the 3D turns of letters are left out.
 - Text on a path is drawn straight. Characters drawn from pictures or compositions are left out.
-- Effects, twist and layer styles are not drawn.
+- Other effects, twist and layer styles are not drawn. A blur ignores its "repeat edge pixels" setting.

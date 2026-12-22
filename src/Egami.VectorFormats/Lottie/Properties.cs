@@ -171,6 +171,9 @@ internal sealed class Animatable
 
     public bool IsAnimated => _keys is not null;
 
+    /// <summary>Gets or sets how the property goes on outside its keyframes, an expression's loop.</summary>
+    public Loop? Loop { get; set; }
+
     public IReadOnlyList<Keyframe> Keys => _keys ?? [];
 
     /// <summary>The number of components the value has.</summary>
@@ -178,6 +181,32 @@ internal sealed class Animatable
 
     /// <summary>Writes the value at <paramref name="frame"/>; components the property lacks are left as they were.</summary>
     public void Evaluate(double frame, Span<float> result)
+    {
+        if (Loop is null || _keys is not { Length: > 1 } keys)
+        {
+            AtFrame(frame, result);
+            return;
+        }
+
+        LoopSample sample = Loop.At(frame, keys.Length, keys, static (all, i) => all[i].Time);
+        AtFrame(sample.At, result);
+        if (sample.Times == 0 || result.Length > 16)
+        {
+            return;
+        }
+
+        Span<float> from = stackalloc float[result.Length], to = stackalloc float[result.Length];
+        result.CopyTo(from);
+        result.CopyTo(to);
+        AtFrame(sample.From, from);
+        AtFrame(sample.To, to);
+        for (int i = 0; i < result.Length; i++)
+        {
+            result[i] += (float)((to[i] - from[i]) * sample.Times);
+        }
+    }
+
+    private void AtFrame(double frame, Span<float> result)
     {
         if (_keys is null)
         {
@@ -303,11 +332,19 @@ internal sealed class AnimatablePath
         _keys = keys;
     }
 
+    /// <summary>Gets or sets how the shape goes on outside its keyframes; a shape only repeats, so adding on is left out.</summary>
+    public Loop? Loop { get; set; }
+
     public BezierShape Evaluate(double frame)
     {
         if (_keys is null)
         {
             return _value;
+        }
+
+        if (Loop is not null && _keys is { Length: > 1 } keys)
+        {
+            frame = Loop.At(frame, keys.Length, keys, static (all, i) => all[i].Time).At;
         }
 
         int low = 0, high = _keys.Length - 1;
