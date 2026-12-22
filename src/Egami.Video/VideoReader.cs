@@ -602,7 +602,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <exception cref="NotSupportedException">The stream is not seekable.</exception>
     public void Seek(MediaTime time, SeekMode mode)
     {
-        _demuxer.Seek(time, Track.Number);
+        _demuxer.Seek(Checking(mode) is { } decoder ? StartFor(time, decoder) : time, Track.Number);
         Restart(time, mode);
     }
 
@@ -623,9 +623,115 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public async ValueTask SeekAsync(MediaTime time, SeekMode mode, CancellationToken cancellationToken = default)
     {
-        await _demuxer.SeekAsync(time, Track.Number, cancellationToken).ConfigureAwait(false);
+        MediaTime from = Checking(mode) is { } decoder ? await StartForAsync(time, decoder, cancellationToken).ConfigureAwait(false) : time;
+        await _demuxer.SeekAsync(from, Track.Number, cancellationToken).ConfigureAwait(false);
         Restart(time, mode);
     }
+
+    // Far enough back that any container starts at its first frame.
+    private static readonly MediaTime Beginning = MediaTime.FromSeconds(-1e9);
+
+    private ISyncChecking? Checking(SeekMode mode) =>
+        mode == SeekMode.Exact && _decoder is ISyncChecking { ChecksSyncSamples: true } decoder ? decoder : null;
+
+    /// <summary>
+    /// Gets where to seek so that decoding up to <paramref name="time"/> gives the frames that reading from the start gives:
+    /// the container's sync sample if a full frame follows it by then, else one further back.
+    /// </summary>
+    private MediaTime StartFor(MediaTime time, ISyncChecking decoder)
+    {
+        if (!decoder.HasFullFrames)
+        {
+            return Beginning;
+        }
+
+        MediaTime from = time;
+        MediaTime? previous = null;
+        for (double back = 1; ; back *= 4)
+        {
+            _demuxer.Seek(from, Track.Number);
+            MediaTime? start = null;
+            while (_demuxer.ReadPacket() is { } packet)
+            {
+                if (Scan(packet, time, decoder, ref start) is { } full)
+                {
+                    if (full)
+                    {
+                        return from;
+                    }
+
+                    break;
+                }
+            }
+
+            // No full frame up to the time: look further back, unless this was the beginning.
+            if (start is not { } first || first >= previous)
+            {
+                return from;
+            }
+
+            previous = first;
+            from = Earlier(first, back);
+        }
+    }
+
+    private async ValueTask<MediaTime> StartForAsync(MediaTime time, ISyncChecking decoder, CancellationToken cancellationToken)
+    {
+        if (!decoder.HasFullFrames)
+        {
+            return Beginning;
+        }
+
+        MediaTime from = time;
+        MediaTime? previous = null;
+        for (double back = 1; ; back *= 4)
+        {
+            await _demuxer.SeekAsync(from, Track.Number, cancellationToken).ConfigureAwait(false);
+            MediaTime? start = null;
+            while (await _demuxer.ReadPacketAsync(cancellationToken).ConfigureAwait(false) is { } packet)
+            {
+                if (Scan(packet, time, decoder, ref start) is { } full)
+                {
+                    if (full)
+                    {
+                        return from;
+                    }
+
+                    break;
+                }
+            }
+
+            if (start is not { } first || first >= previous)
+            {
+                return from;
+            }
+
+            previous = first;
+            from = Earlier(first, back);
+        }
+    }
+
+    // True for a full frame at or before the time, false once past the time, null to read on. Disposes the packet.
+    private bool? Scan(EncodedPacket packet, MediaTime time, ISyncChecking decoder, ref MediaTime? start)
+    {
+        using (packet)
+        {
+            if (packet.TrackNumber != Track.Number)
+            {
+                return null;
+            }
+
+            start ??= packet.Timestamp;
+            if (packet.Timestamp > time)
+            {
+                return false;
+            }
+
+            return decoder.IsFullFrame(packet.Data.Span) ? true : null;
+        }
+    }
+
+    private static MediaTime Earlier(MediaTime time, double seconds) => MediaTime.FromSeconds(Math.Clamp(time.Seconds - seconds, -1e9, 9e9));
 
     private void Restart(MediaTime time, SeekMode mode)
     {
