@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_PooledPixelMemorySource" data-uid="Egami.PooledPixelMemorySource" class="text-break">
-Class PooledPixelMemorySource  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L17"><i class="bi bi-code-slash"></i></a>
+Class PooledPixelMemorySource  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L18"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -165,7 +165,8 @@ Console.WriteLine($"{counting.Blocks} blocks, {counting.Bytes:N0} bytes");</code
 
   <h2 id="Egami_PooledPixelMemorySource_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>Unmanaged blocks are kept after use, up to <a class="xref" href="Egami.PooledPixelMemorySource.html#Egami_PooledPixelMemorySource_MaxRetainedBytes">MaxRetainedBytes</a>, and reused by later allocations of a similar size,
-because memory fresh from the operating system is slow the first time it is written. <a class="xref" href="Egami.PooledPixelMemorySource.html#Egami_PooledPixelMemorySource_Trim">Trim()</a> frees what is kept.</p>
+because memory fresh from the operating system is slow the first time it is written. What is kept is freed once no block has
+been allocated or disposed for about 10 seconds; <a class="xref" href="Egami.PooledPixelMemorySource.html#Egami_PooledPixelMemorySource_Trim">Trim()</a> frees it at once.</p>
 </div>
 
 
@@ -177,7 +178,7 @@ because memory fresh from the operating system is slow the first time it is writ
 
   <h3 id="Egami_PooledPixelMemorySource_MaxBlockBytes" data-uid="Egami.PooledPixelMemorySource.MaxBlockBytes">
   MaxBlockBytes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L38"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L39"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the largest block, in bytes, the source hands out in one piece. Planes bigger than this are split into
@@ -219,11 +220,11 @@ several blocks, each holding whole rows. A single row larger than this still get
 
   <h3 id="Egami_PooledPixelMemorySource_MaxRetainedBytes" data-uid="Egami.PooledPixelMemorySource.MaxRetainedBytes">
   MaxRetainedBytes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L49"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L50"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the most unmanaged memory, in bytes, kept after use for reuse. 0 frees every block as soon as it is disposed.
-Defaults to 128 MB.</p>
+Defaults to 128 MB. Kept memory is also freed after about 10 seconds without use.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -258,7 +259,7 @@ Defaults to 128 MB.</p>
 
   <h3 id="Egami_PooledPixelMemorySource_RetainedBytes" data-uid="Egami.PooledPixelMemorySource.RetainedBytes">
   RetainedBytes
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the bytes currently kept for reuse.</p>
@@ -290,7 +291,7 @@ Defaults to 128 MB.</p>
 
   <h3 id="Egami_PooledPixelMemorySource_Shared" data-uid="Egami.PooledPixelMemorySource.Shared">
   Shared
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L25"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L26"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the shared instance with the default settings.</p>
@@ -322,7 +323,7 @@ Defaults to 128 MB.</p>
 
   <h3 id="Egami_PooledPixelMemorySource_Usage" data-uid="Egami.PooledPixelMemorySource.Usage">
   Usage
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L57"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the counts of blocks handed out and not yet disposed, and the switch for leak tracking.</p>
@@ -358,7 +359,7 @@ Defaults to 128 MB.</p>
 
   <h3 id="Egami_PooledPixelMemorySource_Allocate_System_Int32_Egami_ClearMode_" data-uid="Egami.PooledPixelMemorySource.Allocate(System.Int32,Egami.ClearMode)">
   Allocate(int, ClearMode)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L70"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Allocates one contiguous block of memory.</p>
@@ -406,7 +407,7 @@ Defaults to 128 MB.</p>
 
   <h3 id="Egami_PooledPixelMemorySource_Trim" data-uid="Egami.PooledPixelMemorySource.Trim">
   Trim()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L79"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Frees all unmanaged memory kept for reuse. Memory in use is not affected.</p>
@@ -433,7 +434,7 @@ Defaults to 128 MB.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L17" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PooledPixelMemorySource.cs/#L18" class="edit-link">Edit this page</a>
         </div>
 
 
