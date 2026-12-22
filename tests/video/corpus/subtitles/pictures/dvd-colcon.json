@@ -1,0 +1,31 @@
+{
+ "width": 720,
+ "height": 576,
+ "tracks": [
+  {
+   "language": "en",
+   "subtitles": [
+    {
+     "start": 36000,
+     "end": 128160,
+     "forced": false,
+     "x": 100,
+     "y": 400,
+     "width": 400,
+     "height": 80,
+     "sha256": "f67d2ddf3301becfa7006178052241b7ce60fd67a9fc85bbe4a0e5ac64a6fa63"
+    },
+    {
+     "start": 180000,
+     "end": 272160,
+     "forced": false,
+     "x": 60,
+     "y": 100,
+     "width": 64,
+     "height": 20,
+     "sha256": "938b582d7ebfd432aafef396846d7f594a83a0d51d758858d7859d591eaeb528"
+    }
+   ]
+  }
+ ]
+}
