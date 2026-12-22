@@ -4,7 +4,7 @@ Egami.Video decodes and encodes audio with the same send and receive loop as vid
 
 - Codecs: FLAC (RFC 9639) decode and encode, integer and float PCM, Opus (RFC 6716) decode and encode, Apple Lossless
   (ALAC) decode and encode, Vorbis I decode, MPEG audio (MP3, MP2 and MP1) decode, Dolby AC-3 (ATSC A/52) decode, AAC LC
-  (ISO/IEC 14496-3) decode and encode and G.711 μ-law and A-law decode.
+  (ISO/IEC 14496-3) decode and encode, and G.711 μ-law and A-law, QuickTime's IMA 4:1 and MACE 3:1 and 6:1 decode.
 - Containers: WAV with RF64 and BW64 for files over 4 GB, Sony Wave64, native FLAC, Ogg, MP3, AIFF and AIFF-C, Apple CAF
   and raw AC-3 and E-AC-3, read and written; these codecs in Matroska, WebM and MP4 too.
 - A resampler between any two rates, sample format conversion with dither, and channel layouts with downmix and upmix.
@@ -224,6 +224,13 @@ right and back center for four channels), so a frame with the same number of cha
 ALAC's layout. Extracting an ALAC track with the CLI makes an .m4a file.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Audio.cs#audio-alac)]
+
+`Ima4Codec` decodes QuickTime's IMA 4:1 (`ima4`) to 16-bit samples, and `MaceCodec` decodes Apple's MACE 3:1 and 6:1
+(`MAC3`, `MAC6`) to unsigned 8-bit samples, as the Mac OS Sound Manager does. Both take mono and stereo tracks of MOV and
+MP4 files (and of Matroska's `A_QUICKTIME`) with a sound description of version 0 or 1; the track's codec id stays
+`CodecIds.QuickTimeAudio`, so it is copied unchanged when remuxed. They do not encode. Seeking lands on the sample asked
+for. MACE then sounds exactly as when decoded from the start. IMA 4:1's packets hold only the top of the decoder's state, so
+after a seek its samples may differ by less than 128 (of 32,768).
 
 `OggFormat` reads and writes Ogg (.ogg, .opus, .oga) with Opus, Vorbis and FLAC. Timestamps come from the granule positions,
 seeking from an index built in one pass over the page headers, and pages with a bad CRC are skipped with an `ogg-crc`

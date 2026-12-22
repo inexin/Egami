@@ -111,6 +111,7 @@ static Action<Stream> Target(string name) => name switch
     "mp3raw" => DecodeMp3Packets,
     "ac3raw" => DecodeAc3Packets,
     "alac" => DecodeAlacPackets,
+    "qtaudio" => DecodeQuickTimeAudioPackets,
     "av1" => ReadAv1,
     "av1raw" => DecodeAv1Packets,
     "vp8enc" => EncodeVp8,
@@ -130,7 +131,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, qtaudio, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -1131,6 +1132,77 @@ static void DecodeAlacPackets(Stream stream)
             while (decoder.TryReceive(out Egami.Video.Audio.AudioFrame? frame))
             {
                 frame.Dispose();
+            }
+        }
+    }
+}
+
+// QuickTime's IMA 4:1 and MACE packets: a 36-byte sound description as stored (the codec, the version and, in its low byte,
+// the channel count are the input's), then each packet as a little-endian 32-bit length and its bytes. A description the
+// codecs do not take or a channel count they refuse is fine; a packet must never throw.
+static void DecodeQuickTimeAudioPackets(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    if (data.Length < 36)
+    {
+        return;
+    }
+
+    MediaContext context = Context() with { Egami = Context().Egami with { Diagnostics = _ => { } } };
+    Egami.Video.AudioTrackInfo track = new()
+    {
+        Number = 1,
+        Kind = TrackKind.Audio,
+        CodecId = CodecIds.QuickTimeAudio,
+        CodecPrivate = data.AsMemory(0, 36),
+        TimeBase = new Rational(1, 22050),
+        SampleRate = 22050,
+        Channels = data[25],
+    };
+    if (context.FindAudioCodec(track) is not { } codec)
+    {
+        return;
+    }
+
+    Egami.Video.Audio.IAudioDecoder decoder;
+    try
+    {
+        decoder = codec.CreateDecoder(track, null, context);
+    }
+    catch (UnsupportedFormatException)
+    {
+        return;
+    }
+
+    using (decoder)
+    {
+        int p = 36;
+        int n = 0;
+        while (p + 4 <= data.Length && n < 200)
+        {
+            int length = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(p)), (uint)(data.Length - p - 4));
+            if (length == 0)
+            {
+                decoder.SendLoss(new MediaTime(1024, track.TimeBase));
+            }
+            else
+            {
+                using EncodedPacket packet = EncodedPacket.Rent(1, length, new MediaTime(n * 1024L, track.TimeBase));
+                data.AsSpan(p + 4, length).CopyTo(packet.GetWritableData().Span);
+                packet.Duration = n % 5 == 4 ? new MediaTime(100, track.TimeBase) : null;
+                decoder.Send(packet);
+            }
+
+            p += 4 + length;
+            n++;
+            while (decoder.TryReceive(out Egami.Video.Audio.AudioFrame? frame))
+            {
+                frame.Dispose();
+            }
+
+            if (n % 7 == 0)
+            {
+                decoder.Reset();
             }
         }
     }

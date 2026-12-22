@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+
 using Egami;
 using Egami.Formats.Jpeg;
 using Egami.Pixels;
@@ -339,6 +341,39 @@ internal static class Seeds
         }
     }
 
+    public static void WriteQuickTimeAudio(string directory)
+    {
+        // The classic QuickTime sound files of the corpus: as movies for the mp4 targets, and their sound descriptions and first
+        // packets for qtaudio.
+        string mp4 = Directory.CreateDirectory(Path.Combine(directory, "mp4")).FullName;
+        string qtaudio = Directory.CreateDirectory(Path.Combine(directory, "qtaudio")).FullName;
+        foreach (string name in (ReadOnlySpan<string>)["ima4-mono", "ima4-classic-stereo-v1", "mace3-mono-v0", "mace3-stereo-v1", "mace6-mono-v1", "mace6-stereo-v0"])
+        {
+            string path = Path.Combine("tests", "video", "corpus", "quicktime", name + ".mov");
+            if (name != "ima4-mono")
+            {
+                File.Copy(path, Path.Combine(mp4, $"mov-{name}.mov"), overwrite: true);
+            }
+
+            using IDemuxer demuxer = MediaFile.OpenDemuxer(path);
+            MemoryStream output = new();
+            output.Write(demuxer.Tracks[0].CodecPrivate.Span[..36]);
+            byte[] length = new byte[4];
+            for (int i = 0; i < 4 && demuxer.ReadPacket() is { } packet; i++)
+            {
+                using (packet)
+                {
+                    int size = Math.Min(packet.Data.Length, 204);
+                    BinaryPrimitives.WriteInt32LittleEndian(length, size);
+                    output.Write(length);
+                    output.Write(packet.Data.Span[..size]);
+                }
+            }
+
+            File.WriteAllBytes(Path.Combine(qtaudio, name + ".qta"), output.ToArray());
+        }
+    }
+
     public static void Write(string directory)
     {
         string avi = Directory.CreateDirectory(Path.Combine(directory, "avi")).FullName;
@@ -359,6 +394,7 @@ internal static class Seeds
         WriteFfv1(directory);
         WriteAudioFilters(directory);
         WriteDeinterlace(directory);
+        WriteQuickTimeAudio(directory);
         File.WriteAllBytes(Path.Combine(y4m, "420.y4m"), [.. "YUV4MPEG2 W4 H2 F25:1 Ip A1:1 C420jpeg XCOLORRANGE=FULL\n"u8, .. "FRAME\n"u8, .. new byte[12], .. "FRAME\n"u8, .. new byte[12]]);
         File.WriteAllBytes(Path.Combine(y4m, "444p10.y4m"), [.. "YUV4MPEG2 W2 H2 F30000:1001 It A4:3 C444p10\n"u8, .. "FRAME\n"u8, .. new byte[24]]);
 

@@ -39,3 +39,17 @@ Egami.Video.Containers.HlsLadder.WriteAsync(string! inputPath, System.Func<strin
 Egami.Video.Containers.HlsLadder.WriteAsync(string! inputPath, string! folder, Egami.Video.Containers.HlsLadderOptions? options = null, Egami.Video.MediaContext? context = null, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
 static Egami.Video.MediaFile.OpenReadAsync(System.Uri! uri, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IO.Stream!>!
 static Egami.Video.MediaFile.OpenDemuxerAsync(System.IO.Stream! stream, Egami.Video.MediaContext? context = null, bool leaveOpen = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.Containers.IDemuxer!>!
+Egami.Video.Audio.Codecs.Ima4Codec
+Egami.Video.Audio.Codecs.MaceCodec
+override Egami.Video.Audio.Codecs.Ima4Codec.CanDecode(Egami.Video.TrackInfo! track) -> bool
+override Egami.Video.Audio.Codecs.Ima4Codec.CodecId.get -> string!
+override Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder(Egami.Video.AudioTrackInfo! track, Egami.Video.Audio.AudioDecoderOptions? options, Egami.Video.MediaContext! context) -> Egami.Video.Audio.IAudioDecoder!
+override Egami.Video.Audio.Codecs.Ima4Codec.Name.get -> string!
+override Egami.Video.Audio.Codecs.MaceCodec.CanDecode(Egami.Video.TrackInfo! track) -> bool
+override Egami.Video.Audio.Codecs.MaceCodec.CodecId.get -> string!
+override Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder(Egami.Video.AudioTrackInfo! track, Egami.Video.Audio.AudioDecoderOptions? options, Egami.Video.MediaContext! context) -> Egami.Video.Audio.IAudioDecoder!
+override Egami.Video.Audio.Codecs.MaceCodec.Name.get -> string!
+static Egami.Video.Audio.AudioCodecs.Ima4.get -> Egami.Video.Audio.AudioCodec!
+static Egami.Video.Audio.AudioCodecs.Mace.get -> Egami.Video.Audio.AudioCodec!
+static Egami.Video.Audio.Codecs.Ima4Codec.Instance.get -> Egami.Video.Audio.Codecs.Ima4Codec!
+static Egami.Video.Audio.Codecs.MaceCodec.Instance.get -> Egami.Video.Audio.Codecs.MaceCodec!
