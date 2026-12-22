@@ -42,6 +42,49 @@ public class JxlDecodeAllocationTests
         Assert.True(perPixel <= budget, $"{setting}: {perPixel:F1} bytes per added pixel ({largeBytes:N0} for 512×512, {smallBytes:N0} for 128×128), budget {budget}.");
     }
 
+    /// <summary>32.9 bytes per pixel when set; through the float path it took 45.</summary>
+    [Fact]
+    public void AScreenshotWithPatchesStaysInWholeNumbers()
+    {
+        AllocationMeter.SkipUnlessOnDemand();
+        using Raster<Rgb8> screen = Screen(768, 512);
+        using MemoryStream stream = new();
+        screen.Save(stream, JxlFormat.Info, new JxlWriterOptions { Lossless = true, Effort = 7 });
+        byte[] file = stream.ToArray();
+        long bytes = AllocationMeter.Fewest(() => Raster.Load(file, OneThread).Dispose(), warmUps: 2, tries: 3);
+        double perPixel = bytes / (double)(768 * 512);
+        Assert.True(perPixel <= 39, $"{perPixel:F1} bytes per pixel ({bytes:N0}).");
+    }
+
+    // Lines of text in eight 10 by 14 glyphs of random dots, which the encoder stores once as patches.
+    private static Raster<Rgb8> Screen(int width, int height)
+    {
+        Raster<Rgb8> screen = Raster.Create<Rgb8>(width, height, OneThread);
+        for (int y = 0; y < height; y++)
+        {
+            screen.Row(y).Fill(new Rgb8(250, 250, 250));
+        }
+
+        Random random = new(5);
+        bool[][] glyphs = [.. Enumerable.Range(0, 8).Select(_ => Enumerable.Range(0, 10 * 14).Select(_ => random.Next(2) == 0).ToArray())];
+        for (int top = 8; top + 14 <= height; top += 30)
+        {
+            for (int left = 2; left + 10 <= width; left += 14)
+            {
+                bool[] glyph = glyphs[random.Next(glyphs.Length)];
+                for (int i = 0; i < glyph.Length; i++)
+                {
+                    if (glyph[i])
+                    {
+                        screen.Row(top + (i / 10))[left + (i % 10)] = new Rgb8(20, 30, 40);
+                    }
+                }
+            }
+        }
+
+        return screen;
+    }
+
     private static byte[] Encode(int size, JxlWriterOptions options)
     {
         using Raster<Rgba8> raster = Photo(size, size);
