@@ -765,7 +765,7 @@ internal static class EditCommands
         private readonly Option<string?> _rate = new("--rate") { Description = "The frame rate, such as 30 or 30000/1001. Default the first clip's.", HelpName = "fps" };
         private readonly Option<string?> _fit = new("--fit") { Description = "How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.", HelpName = "mode" };
         private readonly Option<string?> _background = new("--background") { Description = "The colour behind clips that do not cover the canvas. Default black.", HelpName = "color" };
-        private readonly Option<string?> _codec = new("--codec", "-c") { Description = "The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.", HelpName = "codec" };
+        private readonly Option<string?> _codec = new("--codec", "-c") { Description = "The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.", HelpName = "codec" };
         private readonly Option<int?> _quality = new("--quality") { Description = "Quality from 0 to 100.", HelpName = "0-100" };
         private readonly Option<bool> _noAudio = new("--no-audio", "-an") { Description = "Write no audio track." };
         private readonly Option<bool> _smart = new("--smart") { Description = "Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream." };

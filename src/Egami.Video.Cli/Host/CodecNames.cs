@@ -1,3 +1,5 @@
+using Egami.Video.Codecs;
+
 namespace Egami.Video.Cli.Host;
 
 /// <summary>Short names for Matroska codec ids: the name the tool prints, and ffprobe's codec_name for <c>info --format ffprobe</c>.</summary>
@@ -39,6 +41,44 @@ internal static class CodecNames
         ["S_HDMV/PGS"] = ("PGS", "hdmv_pgs_subtitle", "HDMV Presentation Graphic Stream subtitles"),
     };
 
+    // Classic QuickTime tracks share one codec id for video and one for audio; the sample description's FourCC names the codec.
+    private static readonly Dictionary<string, (string Name, string Short, string LongName)> QuickTime = new(StringComparer.Ordinal)
+    {
+        ["rle "] = ("QuickTime Animation", "qtrle", "QuickTime Animation (RLE) video"),
+        ["rpza"] = ("Apple Video", "rpza", "QuickTime video (RPZA)"),
+        ["smc "] = ("QuickTime Graphics", "smc", "QuickTime Graphics (SMC)"),
+        ["cvid"] = ("Cinepak", "cinepak", "Cinepak"),
+        ["8BPS"] = ("Planar RGB", "8bps", "QuickTime 8BPS video"),
+        ["png "] = ("QuickTime PNG", "png", "PNG (Portable Network Graphics) image"),
+        ["yuv2"] = ("Component Video", "rawvideo", "raw video"),
+        ["YVU9"] = ("Intel Raw", "rawvideo", "raw video"),
+        ["raw "] = ("raw video", "rawvideo", "raw video"),
+        ["ima4"] = ("IMA 4:1", "adpcm_ima_qt", "ADPCM IMA QuickTime"),
+        ["MAC3"] = ("MACE 3:1", "mace3", "MACE (Macintosh Audio Compression/Expansion) 3:1"),
+        ["MAC6"] = ("MACE 6:1", "mace6", "MACE (Macintosh Audio Compression/Expansion) 6:1"),
+    };
+
+    /// <summary>The encoder of a name that only picks a codec for writing QuickTime; <see langword="null"/> for others.</summary>
+    public static VideoCodec? QuickTimeEncoder(string name) => name.ToLowerInvariant() switch
+    {
+        "qtrle" or "animation" => VideoCodecs.QuickTimeAnimation,
+        "png" or "qtpng" => VideoCodecs.QuickTimePng,
+        _ => null,
+    };
+
+    /// <summary>The name the tool prints for a track: its codec's, or for a classic QuickTime track its sample description's.</summary>
+    public static string Name(TrackInfo track)
+    {
+        if (FourCC(track) is not { } type)
+        {
+            return Name(track.CodecId);
+        }
+
+        return QuickTime.TryGetValue(type, out var known) ? known.Name
+            : type.All(c => c is >= ' ' and <= '~') ? $"QuickTime '{type}'"
+            : track.CodecId;
+    }
+
     /// <summary>The name the tool prints, such as VP9; the codec id itself when it is not a known one.</summary>
     public static string Name(string codecId) => Known.TryGetValue(codecId, out var known) ? known.Name : codecId;
 
@@ -57,12 +97,21 @@ internal static class CodecNames
                 : $"pcm_s{bits}{order}";
         }
 
-        return Known.TryGetValue(track.CodecId, out var known) ? known.Short : null;
+        return Entry(track)?.Short;
     }
 
     /// <summary>ffprobe's codec_long_name, or <see langword="null"/>.</summary>
     public static string? FfprobeLongName(TrackInfo track)
     {
-        return Known.TryGetValue(track.CodecId, out var known) ? known.LongName : null;
+        return Entry(track)?.LongName;
     }
+
+    private static (string Name, string Short, string LongName)? Entry(TrackInfo track) =>
+        FourCC(track) is { } type ? QuickTime.TryGetValue(type, out var quickTime) ? quickTime : null
+            : Known.TryGetValue(track.CodecId, out var known) ? known : null;
+
+    private static string? FourCC(TrackInfo track) =>
+        track.CodecId is CodecIds.QuickTimeVideo or CodecIds.QuickTimeAudio && track.CodecPrivate.Length >= 8
+            ? System.Text.Encoding.Latin1.GetString(track.CodecPrivate.Span.Slice(4, 4))
+            : null;
 }

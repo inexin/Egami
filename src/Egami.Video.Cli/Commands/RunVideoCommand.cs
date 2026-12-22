@@ -63,7 +63,7 @@ internal static class RunVideoCommand
         command.Arguments.Add(new Argument<string[]>("inputs-and-steps") { Description = "Videos (files, globs, -), then steps separated by +, ending in save out.mkv if -o is not given.", Arity = ArgumentArity.ZeroOrMore });
         command.Options.Add(new Option<string?>("--output", "-o") { Description = "Where the video goes when save has no path: a file, a folder, a template with {name}, or - with --format.", HelpName = "path" });
         command.Options.Add(new Option<string?>("--format", "-f") { Description = "The output container (mkv, avi …), when the output's extension does not say.", HelpName = "container" });
-        command.Options.Add(new Option<string?>("--codec") { Description = "The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1 or raw. The input's codec when Egami.Video can encode it, else mjpeg.", HelpName = "codec" });
+        command.Options.Add(new Option<string?>("--codec") { Description = "The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw. The input's codec when Egami.Video can encode it, else mjpeg.", HelpName = "codec" });
         EncoderExtras.AddTo(command);
         Deinterlacing.AddTo(command);
         command.Options.Add(new Option<int?>("--quality") { Description = "The encoder's quality from 1 to 100.", HelpName = "1-100" });
@@ -421,11 +421,12 @@ internal static class RunVideoCommand
             "vp9" => Vp9Codec.Instance,
             "av1" => Av1Codec.Instance,
             "ffv1" => Ffv1Codec.Instance,
+            _ when CodecNames.QuickTimeEncoder(name) is { } quickTime => quickTime,
             _ => session.Context.Codecs.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)),
         };
-        return codec is null ? throw new UsageException($"--codec '{name}' is not a video codec egami-video knows; give mjpeg, vp8, vp9, av1, ffv1 or raw.")
+        return codec is null ? throw new UsageException($"--codec '{name}' is not a video codec egami-video knows; give mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw.")
             : codec.CanEncode ? codec
-            : throw new UsageException($"egami-video cannot encode {codec.Name} yet; give --codec mjpeg, vp8, vp9, av1, ffv1 or raw.");
+            : throw new UsageException($"egami-video cannot encode {codec.Name} yet; give --codec mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw.");
     }
 
     private static void ListSteps(VideoSession session, string? name)

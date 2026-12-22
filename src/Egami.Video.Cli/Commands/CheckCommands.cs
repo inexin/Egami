@@ -214,7 +214,7 @@ internal static class CheckCommands
             TrackInfo track = tracks.SelectOne(probe.Tracks, TrackKind.Video, display);
             number = session.Context.FindCodec((VideoTrackInfo)track) is not null
                 ? track.Number
-                : throw new UsageException($"{display}: egami-video cannot decode {CodecNames.Name(track.CodecId)} video.");
+                : throw new UsageException($"{display}: egami-video cannot decode {CodecNames.Name(track)} video.");
         }
 
         return VideoReader.Open(open(), new VideoReaderOptions { TrackNumber = number }, session.Context, leaveOpen: false);
@@ -328,7 +328,7 @@ internal static class CheckCommands
             }
             else if (track.Kind is TrackKind.Video or TrackKind.Audio)
             {
-                session.Warn($"{input.Display}: track {track.Number} ({CodecNames.Name(track.CodecId)}) has no decoder, so it is left out; --packets hashes its packets.");
+                session.Warn($"{input.Display}: track {track.Number} ({CodecNames.Name(track)}) has no decoder, so it is left out; --packets hashes its packets.");
             }
             else if (request.Tracks.IsExplicit)
             {

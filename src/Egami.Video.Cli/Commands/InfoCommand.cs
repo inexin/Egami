@@ -382,7 +382,7 @@ internal static class InfoCommand
         report.Add("number", track.Number);
         report.Add("index", index);
         report.Add("kind", Kinds.Name(track.Kind));
-        report.Add("codec", CodecNames.Name(track.CodecId));
+        report.Add("codec", CodecNames.Name(track));
         report.Add("codecId", track.CodecId);
         report.Add("codecPrivateSize", track.CodecPrivate.Length);
         report.Add("timeBase", Ratio(track.TimeBase));
@@ -586,7 +586,7 @@ internal static class InfoCommand
         {
             string fps = video.FrameRate is { } rate ? $" {Fps(rate)} fps" : string.Empty;
             string aspect = video.PixelAspectRatio != new Rational(1, 1) ? $" (pixels {Ratio(video.PixelAspectRatio)})" : string.Empty;
-            parts.Add($"{CodecNames.Name(track.CodecId)} {video.Width}x{video.Height}{fps}{aspect}");
+            parts.Add($"{CodecNames.Name(track)} {video.Width}x{video.Height}{fps}{aspect}");
             List<string> pixels = [];
             if (video.ChromaFormat is { } chroma)
             {
@@ -627,11 +627,11 @@ internal static class InfoCommand
         {
             string bits = audio.BitsPerSample > 0 && IsLossless(track.CodecId) ? $" {audio.BitsPerSample}-bit" : string.Empty;
             int rate = track.CodecId == CodecIds.Opus ? 48000 : audio.SampleRate;
-            parts.Add($"{CodecNames.Name(track.CodecId)} {rate} Hz {AudioLayout(audio)}{bits}");
+            parts.Add($"{CodecNames.Name(track)} {rate} Hz {AudioLayout(audio)}{bits}");
         }
         else
         {
-            parts.Add(CodecNames.Name(track.CodecId));
+            parts.Add(CodecNames.Name(track));
         }
 
         if (track.Language is { } language)

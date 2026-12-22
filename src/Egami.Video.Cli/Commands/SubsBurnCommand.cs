@@ -34,7 +34,7 @@ internal static class SubsBurnCommand
         Option<string?> originalSize = new("--original-size") { Description = "The frame size the subtitles were written for, when the file does not say, as ffmpeg's original_size; letters keep their proportions on frames of another shape.", HelpName = "WxH" };
         Option<bool> noSystemFonts = new("--no-system-fonts") { Description = "Draw only with the fonts of --fonts-dir and those attached to the file, not the system's." };
         Option<bool> noSubstitutes = new("--no-substitutes") { Description = "Leave out Egami.Fonts.Substitutes, which draws files written for Arial, Times New Roman and other common fonts at the same widths where those are not installed." };
-        Option<string?> codec = new("--codec", "-c") { Description = "The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1 or raw. The input's codec when Egami.Video can encode it, else mjpeg.", HelpName = "codec" };
+        Option<string?> codec = new("--codec", "-c") { Description = "The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw. The input's codec when Egami.Video can encode it, else mjpeg.", HelpName = "codec" };
         Option<int?> quality = new("--quality") { Description = "The encoder's quality from 1 to 100.", HelpName = "1-100" };
         Option<string?> encoding = new("--encoding") { Description = "Read a subtitle file without a byte order mark that is not UTF-8 in this code page, such as windows-1250, as ffmpeg's charenc.", HelpName = "name" };
         Option<bool> strict = new("--strict") { Description = "Fail on a malformed subtitle file instead of repairing it with a warning." };
@@ -340,11 +340,12 @@ internal static class SubsBurnCommand
             "vp9" => Vp9Codec.Instance,
             "av1" => Av1Codec.Instance,
             "ffv1" => Ffv1Codec.Instance,
+            _ when CodecNames.QuickTimeEncoder(name) is { } quickTime => quickTime,
             _ => session.Context.Codecs.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase)),
         };
-        return codec is null ? throw new UsageException($"--codec '{name}' is not a video codec egami-video knows; give mjpeg, vp8, vp9, av1, ffv1 or raw.")
+        return codec is null ? throw new UsageException($"--codec '{name}' is not a video codec egami-video knows; give mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw.")
             : codec.CanEncode ? codec
-            : throw new UsageException($"egami-video cannot encode {codec.Name} yet; give --codec mjpeg, vp8, vp9, av1, ffv1 or raw.");
+            : throw new UsageException($"egami-video cannot encode {codec.Name} yet; give --codec mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw.");
     }
 
     /// <summary>The stand-in for the subtitles effect in an edit that is written to a file and read back before it renders.</summary>

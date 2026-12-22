@@ -330,7 +330,7 @@ internal static class AudioCommand
     {
         if (session.Context.FindAudioCodec(track) is not { } decoder)
         {
-            session.Warn($"{display}: egami-video cannot decode track {track.Number} ({CodecNames.Name(track.CodecId)}); it is copied as it is.");
+            session.Warn($"{display}: egami-video cannot decode track {track.Number} ({CodecNames.Name(track)}); it is copied as it is.");
             return null;
         }
 
@@ -469,7 +469,7 @@ internal static class AudioCommand
 
         if (session.Context.FindAudioCodec(track) is null)
         {
-            throw new UsageException($"{input.Display}: egami-video cannot decode {CodecNames.Name(track.CodecId)} audio.");
+            throw new UsageException($"{input.Display}: egami-video cannot decode {CodecNames.Name(track)} audio.");
         }
 
         AudioReaderOptions readerOptions = new()
@@ -587,7 +587,7 @@ internal static class AudioCommand
             HashSet<int> numbers = [.. kept.Select(t => t.Number)];
             foreach (AudioTrackInfo track in kept.OfType<AudioTrackInfo>().Where(t => session.Context.FindAudioCodec(t) is null))
             {
-                session.Warn($"{input.Display}: egami-video cannot decode track {track.Number} ({CodecNames.Name(track.CodecId)}); it is copied as it is.");
+                session.Warn($"{input.Display}: egami-video cannot decode track {track.Number} ({CodecNames.Name(track)}); it is copied as it is.");
             }
 
             AudioCodec audio = codecName switch { "flac" => FlacCodec.Instance, "alac" => AlacCodec.Instance, _ => PcmCodec.Instance };
@@ -619,7 +619,7 @@ internal static class AudioCommand
 
                 if (session.Context.FindAudioCodec(track) is not { } decoderCodec)
                 {
-                    session.Warn($"{input.Display}: egami-video cannot decode track {track.Number} ({CodecNames.Name(track.CodecId)}); it is copied as it is.");
+                    session.Warn($"{input.Display}: egami-video cannot decode track {track.Number} ({CodecNames.Name(track)}); it is copied as it is.");
                     continue;
                 }
 

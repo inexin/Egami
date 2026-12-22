@@ -97,7 +97,7 @@ internal static class MetadataCommand
                     .Add("number", track.Number)
                     .Add("index", i)
                     .Add("kind", Kinds.Name(track.Kind))
-                    .Add("codec", CodecNames.Name(track.CodecId))
+                    .Add("codec", CodecNames.Name(track))
                     .Add("language", track.Language)
                     .Add("name", track.Name)
                     .Add("default", track.IsDefault)

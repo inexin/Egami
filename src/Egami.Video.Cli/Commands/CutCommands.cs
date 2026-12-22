@@ -818,10 +818,10 @@ internal static class CutCommands
         {
             TrackInfo a = first.Tracks[i];
             TrackInfo b = clip.Tracks[i];
-            string name = $"track {b.Number} ({Kinds.Name(b.Kind)} {CodecNames.Name(b.CodecId)})";
+            string name = $"track {b.Number} ({Kinds.Name(b.Kind)} {CodecNames.Name(b)})";
             if (a.Kind != b.Kind || a.CodecId != b.CodecId)
             {
-                return $"{name} is in the place of {Kinds.Name(a.Kind)} {CodecNames.Name(a.CodecId)}";
+                return $"{name} is in the place of {Kinds.Name(a.Kind)} {CodecNames.Name(a)}";
             }
 
             switch (a, b)
