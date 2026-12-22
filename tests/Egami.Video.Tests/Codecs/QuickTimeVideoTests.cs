@@ -369,6 +369,47 @@ public class QuickTimeVideoTests
         }
     }
 
+    // These follow Apple's decompressor where FFmpeg, and a plain reading of the codes, would differ.
+    [Fact]
+    public void OneBitAnimationCodeZeroIsAUnitAndTheFirstPairMovesNoLine()
+    {
+        using IVideoDecoder decoder = Decoder("rle ", 48, 3, 1);
+
+        // Line 0: a first pair without its top bit, then 0x0000 in the middle of the line. Line 1: a run, then its end
+        // at 0x8000, so line 2 is not written.
+        using YuvVideoFrame frame = Frame(decoder, Convert.FromHexString("0000001a0000" + "0001f00f" + "00000ff0" + "80fe00ff" + "8000" + "800100ff"));
+        var planes = (YuvRaster<byte>)frame.Raster;
+        Assert.Equal(
+            ["####........####....########....################", "........########........########################", "################################################"],
+            Enumerable.Range(0, 3).Select(y => string.Concat(planes.Y.Row(y).ToArray().Select(v => v < 128 ? '#' : '.'))));
+    }
+
+    [Fact]
+    public void GrayAnimationSkipsAsAppleDoes()
+    {
+        using IVideoDecoder decoder = Decoder("rle ", 16, 3, 40);
+
+        // Line 0: code 0 first on the line skips one unit more. Line 1: a skip of 0 after code 0 ends the line. Line 2
+        // follows it. A chunk marked with bit 31 comes before the frame.
+        byte[] data = [0x80, 0, 0, 6, 0xAA, 0xBB, 0, 0, 0, 0, 0, 0, 1, 0, 2, 1, 1, 1, 1, 1, 0xFF, 1, 1, 2, 2, 2, 2, 0, 0, 1, 1, 3, 3, 3, 3, 0xFF, 0];
+        using YuvVideoFrame frame = Frame(decoder, data);
+        var planes = (YuvRaster<byte>)frame.Raster;
+        Assert.Equal([0, 0, 0, 0, 0, 0, 0, 0, 254, 254, 254, 254, 0, 0, 0, 0], planes.Y.Row(0).ToArray());
+        Assert.Equal([253, 253, 253, 253, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], planes.Y.Row(1).ToArray());
+        Assert.Equal([252, 252, 252, 252, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], planes.Y.Row(2).ToArray());
+    }
+
+    // The header's s16 counts the bytes before the lines; a line count of 0 is the picture's height.
+    [Fact]
+    public void AnimationHeaderGivesWhereTheLinesStart()
+    {
+        using IVideoDecoder decoder = Decoder("rle ", 2, 3, 24);
+        byte[] data = [0, 0, 0, 0, 0, 10, 0, 1, 0, 0, 0, 0, 0, 0, 9, 9, 1, 1, 10, 20, 30, 0xFF, 1, 1, 40, 50, 60, 0xFF, 0];
+        using YuvVideoFrame frame = Frame(decoder, data);
+        var planes = (YuvRaster<byte>)frame.Raster;
+        Assert.Equal([0, 20, 50], Enumerable.Range(0, 3).Select(y => (int)planes.Y.Row(y)[0]));
+    }
+
     [Fact]
     public void PlanarRgbRowsAreUnpacked()
     {
