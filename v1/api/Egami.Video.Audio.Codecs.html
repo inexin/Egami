@@ -152,6 +152,20 @@ interleaved as <a class="xref" href="Egami.Video.Audio.SampleFormat.html#Egami_V
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Audio.Codecs.Ima4Codec.html">Ima4Codec</a></dt>
+      <dd><p>QuickTime's IMA 4:1 ('ima4'), decode only: mono and stereo <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_QuickTimeAudio">QuickTimeAudio</a> tracks whose sample
+description in <a class="xref" href="Egami.Video.TrackInfo.html#Egami_Video_TrackInfo_CodecPrivate">CodecPrivate</a> is 'ima4', version 0 or 1. Frames come out interleaved as
+<a class="xref" href="Egami.Video.Audio.SampleFormat.html#Egami_Video_Audio_SampleFormat_S16">S16</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Audio.Codecs.MaceCodec.html">MaceCodec</a></dt>
+      <dd><p>Apple's MACE 3:1 and 6:1 ('MAC3', 'MAC6'), decode only: mono and stereo <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_QuickTimeAudio">QuickTimeAudio</a> tracks whose
+sample description in <a class="xref" href="Egami.Video.TrackInfo.html#Egami_Video_TrackInfo_CodecPrivate">CodecPrivate</a> is one of the two, version 0 or 1. It decodes as the Mac OS
+Sound Manager does: MACE is an 8-bit format, so frames come out interleaved as <a class="xref" href="Egami.Video.Audio.SampleFormat.html#Egami_Video_Audio_SampleFormat_U8">U8</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Audio.Codecs.Mp3Codec.html">Mp3Codec</a></dt>
       <dd><p>MPEG audio (ISO/IEC 11172-3 and 13818-3), decode only: Layers I, II and III (MP3) of MPEG-1, MPEG-2 and MPEG-2.5, every
 rate from 8 to 48 kHz, mono, stereo, joint and dual channel, free-format bit rates, and the CRC-16 when frames carry it.

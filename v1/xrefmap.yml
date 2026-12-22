@@ -147313,6 +147313,32 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Audio.AudioCodecs.Get
   nameWithType: AudioCodecs.Get
+- uid: Egami.Video.Audio.AudioCodecs.Ima4
+  name: Ima4
+  href: api/Egami.Video.Audio.AudioCodecs.html#Egami_Video_Audio_AudioCodecs_Ima4
+  commentId: P:Egami.Video.Audio.AudioCodecs.Ima4
+  fullName: Egami.Video.Audio.AudioCodecs.Ima4
+  nameWithType: AudioCodecs.Ima4
+- uid: Egami.Video.Audio.AudioCodecs.Ima4*
+  name: Ima4
+  href: api/Egami.Video.Audio.AudioCodecs.html#Egami_Video_Audio_AudioCodecs_Ima4_
+  commentId: Overload:Egami.Video.Audio.AudioCodecs.Ima4
+  isSpec: "True"
+  fullName: Egami.Video.Audio.AudioCodecs.Ima4
+  nameWithType: AudioCodecs.Ima4
+- uid: Egami.Video.Audio.AudioCodecs.Mace
+  name: Mace
+  href: api/Egami.Video.Audio.AudioCodecs.html#Egami_Video_Audio_AudioCodecs_Mace
+  commentId: P:Egami.Video.Audio.AudioCodecs.Mace
+  fullName: Egami.Video.Audio.AudioCodecs.Mace
+  nameWithType: AudioCodecs.Mace
+- uid: Egami.Video.Audio.AudioCodecs.Mace*
+  name: Mace
+  href: api/Egami.Video.Audio.AudioCodecs.html#Egami_Video_Audio_AudioCodecs_Mace_
+  commentId: Overload:Egami.Video.Audio.AudioCodecs.Mace
+  isSpec: "True"
+  fullName: Egami.Video.Audio.AudioCodecs.Mace
+  nameWithType: AudioCodecs.Mace
 - uid: Egami.Video.Audio.AudioCodecs.Mp3
   name: Mp3
   href: api/Egami.Video.Audio.AudioCodecs.html#Egami_Video_Audio_AudioCodecs_Mp3
@@ -148776,6 +148802,154 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Audio.Codecs.G711Codec.Name
   nameWithType: G711Codec.Name
+- uid: Egami.Video.Audio.Codecs.Ima4Codec
+  name: Ima4Codec
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html
+  commentId: T:Egami.Video.Audio.Codecs.Ima4Codec
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec
+  nameWithType: Ima4Codec
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.CanDecode(Egami.Video.TrackInfo)
+  name: CanDecode(TrackInfo)
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_CanDecode_Egami_Video_TrackInfo_
+  commentId: M:Egami.Video.Audio.Codecs.Ima4Codec.CanDecode(Egami.Video.TrackInfo)
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.CanDecode(Egami.Video.TrackInfo)
+  nameWithType: Ima4Codec.CanDecode(TrackInfo)
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.CanDecode*
+  name: CanDecode
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_CanDecode_
+  commentId: Overload:Egami.Video.Audio.Codecs.Ima4Codec.CanDecode
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.CanDecode
+  nameWithType: Ima4Codec.CanDecode
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.CodecId
+  name: CodecId
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_CodecId
+  commentId: P:Egami.Video.Audio.Codecs.Ima4Codec.CodecId
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.CodecId
+  nameWithType: Ima4Codec.CodecId
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.CodecId*
+  name: CodecId
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_CodecId_
+  commentId: Overload:Egami.Video.Audio.Codecs.Ima4Codec.CodecId
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.CodecId
+  nameWithType: Ima4Codec.CodecId
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder(Egami.Video.AudioTrackInfo,Egami.Video.Audio.AudioDecoderOptions,Egami.Video.MediaContext)
+  name: CreateDecoder(AudioTrackInfo, AudioDecoderOptions?, MediaContext)
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_CreateDecoder_Egami_Video_AudioTrackInfo_Egami_Video_Audio_AudioDecoderOptions_Egami_Video_MediaContext_
+  commentId: M:Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder(Egami.Video.AudioTrackInfo,Egami.Video.Audio.AudioDecoderOptions,Egami.Video.MediaContext)
+  name.vb: CreateDecoder(AudioTrackInfo, AudioDecoderOptions, MediaContext)
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder(Egami.Video.AudioTrackInfo, Egami.Video.Audio.AudioDecoderOptions?, Egami.Video.MediaContext)
+  fullName.vb: Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder(Egami.Video.AudioTrackInfo, Egami.Video.Audio.AudioDecoderOptions, Egami.Video.MediaContext)
+  nameWithType: Ima4Codec.CreateDecoder(AudioTrackInfo, AudioDecoderOptions?, MediaContext)
+  nameWithType.vb: Ima4Codec.CreateDecoder(AudioTrackInfo, AudioDecoderOptions, MediaContext)
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder*
+  name: CreateDecoder
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_CreateDecoder_
+  commentId: Overload:Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.CreateDecoder
+  nameWithType: Ima4Codec.CreateDecoder
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.Instance
+  name: Instance
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_Instance
+  commentId: P:Egami.Video.Audio.Codecs.Ima4Codec.Instance
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.Instance
+  nameWithType: Ima4Codec.Instance
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.Instance*
+  name: Instance
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_Instance_
+  commentId: Overload:Egami.Video.Audio.Codecs.Ima4Codec.Instance
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.Instance
+  nameWithType: Ima4Codec.Instance
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.Name
+  name: Name
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_Name
+  commentId: P:Egami.Video.Audio.Codecs.Ima4Codec.Name
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.Name
+  nameWithType: Ima4Codec.Name
+- uid: Egami.Video.Audio.Codecs.Ima4Codec.Name*
+  name: Name
+  href: api/Egami.Video.Audio.Codecs.Ima4Codec.html#Egami_Video_Audio_Codecs_Ima4Codec_Name_
+  commentId: Overload:Egami.Video.Audio.Codecs.Ima4Codec.Name
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.Ima4Codec.Name
+  nameWithType: Ima4Codec.Name
+- uid: Egami.Video.Audio.Codecs.MaceCodec
+  name: MaceCodec
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html
+  commentId: T:Egami.Video.Audio.Codecs.MaceCodec
+  fullName: Egami.Video.Audio.Codecs.MaceCodec
+  nameWithType: MaceCodec
+- uid: Egami.Video.Audio.Codecs.MaceCodec.CanDecode(Egami.Video.TrackInfo)
+  name: CanDecode(TrackInfo)
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_CanDecode_Egami_Video_TrackInfo_
+  commentId: M:Egami.Video.Audio.Codecs.MaceCodec.CanDecode(Egami.Video.TrackInfo)
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.CanDecode(Egami.Video.TrackInfo)
+  nameWithType: MaceCodec.CanDecode(TrackInfo)
+- uid: Egami.Video.Audio.Codecs.MaceCodec.CanDecode*
+  name: CanDecode
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_CanDecode_
+  commentId: Overload:Egami.Video.Audio.Codecs.MaceCodec.CanDecode
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.CanDecode
+  nameWithType: MaceCodec.CanDecode
+- uid: Egami.Video.Audio.Codecs.MaceCodec.CodecId
+  name: CodecId
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_CodecId
+  commentId: P:Egami.Video.Audio.Codecs.MaceCodec.CodecId
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.CodecId
+  nameWithType: MaceCodec.CodecId
+- uid: Egami.Video.Audio.Codecs.MaceCodec.CodecId*
+  name: CodecId
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_CodecId_
+  commentId: Overload:Egami.Video.Audio.Codecs.MaceCodec.CodecId
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.CodecId
+  nameWithType: MaceCodec.CodecId
+- uid: Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder(Egami.Video.AudioTrackInfo,Egami.Video.Audio.AudioDecoderOptions,Egami.Video.MediaContext)
+  name: CreateDecoder(AudioTrackInfo, AudioDecoderOptions?, MediaContext)
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_CreateDecoder_Egami_Video_AudioTrackInfo_Egami_Video_Audio_AudioDecoderOptions_Egami_Video_MediaContext_
+  commentId: M:Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder(Egami.Video.AudioTrackInfo,Egami.Video.Audio.AudioDecoderOptions,Egami.Video.MediaContext)
+  name.vb: CreateDecoder(AudioTrackInfo, AudioDecoderOptions, MediaContext)
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder(Egami.Video.AudioTrackInfo, Egami.Video.Audio.AudioDecoderOptions?, Egami.Video.MediaContext)
+  fullName.vb: Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder(Egami.Video.AudioTrackInfo, Egami.Video.Audio.AudioDecoderOptions, Egami.Video.MediaContext)
+  nameWithType: MaceCodec.CreateDecoder(AudioTrackInfo, AudioDecoderOptions?, MediaContext)
+  nameWithType.vb: MaceCodec.CreateDecoder(AudioTrackInfo, AudioDecoderOptions, MediaContext)
+- uid: Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder*
+  name: CreateDecoder
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_CreateDecoder_
+  commentId: Overload:Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.CreateDecoder
+  nameWithType: MaceCodec.CreateDecoder
+- uid: Egami.Video.Audio.Codecs.MaceCodec.Instance
+  name: Instance
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_Instance
+  commentId: P:Egami.Video.Audio.Codecs.MaceCodec.Instance
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.Instance
+  nameWithType: MaceCodec.Instance
+- uid: Egami.Video.Audio.Codecs.MaceCodec.Instance*
+  name: Instance
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_Instance_
+  commentId: Overload:Egami.Video.Audio.Codecs.MaceCodec.Instance
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.Instance
+  nameWithType: MaceCodec.Instance
+- uid: Egami.Video.Audio.Codecs.MaceCodec.Name
+  name: Name
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_Name
+  commentId: P:Egami.Video.Audio.Codecs.MaceCodec.Name
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.Name
+  nameWithType: MaceCodec.Name
+- uid: Egami.Video.Audio.Codecs.MaceCodec.Name*
+  name: Name
+  href: api/Egami.Video.Audio.Codecs.MaceCodec.html#Egami_Video_Audio_Codecs_MaceCodec_Name_
+  commentId: Overload:Egami.Video.Audio.Codecs.MaceCodec.Name
+  isSpec: "True"
+  fullName: Egami.Video.Audio.Codecs.MaceCodec.Name
+  nameWithType: MaceCodec.Name
 - uid: Egami.Video.Audio.Codecs.Mp3Codec
   name: Mp3Codec
   href: api/Egami.Video.Audio.Codecs.Mp3Codec.html

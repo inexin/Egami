@@ -21539,6 +21539,34 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Audio.Codecs.Ima4Codec.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Audio.Codecs.Ima4Codec.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Audio.Codecs.Ima4Codec",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Audio.Codecs.Ima4Codec.yml\" sourcestartlinenumber=\"1\">QuickTime's IMA 4:1 ('ima4'), decode only: mono and stereo <xref href=\"Egami.Video.CodecIds.QuickTimeAudio\" data-throw-if-not-resolved=\"false\"></xref> tracks whose sample\ndescription in <xref href=\"Egami.Video.TrackInfo.CodecPrivate\" data-throw-if-not-resolved=\"false\"></xref> is 'ima4', version 0 or 1. Frames come out interleaved as\n<xref href=\"Egami.Video.Audio.SampleFormat.S16\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Audio.Codecs.MaceCodec.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Audio.Codecs.MaceCodec.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Audio.Codecs.MaceCodec",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Audio.Codecs.MaceCodec.yml\" sourcestartlinenumber=\"1\">Apple's MACE 3:1 and 6:1 ('MAC3', 'MAC6'), decode only: mono and stereo <xref href=\"Egami.Video.CodecIds.QuickTimeAudio\" data-throw-if-not-resolved=\"false\"></xref> tracks whose\nsample description in <xref href=\"Egami.Video.TrackInfo.CodecPrivate\" data-throw-if-not-resolved=\"false\"></xref> is one of the two, version 0 or 1. It decodes as the Mac OS\nSound Manager does: MACE is an 8-bit format, so frames come out interleaved as <xref href=\"Egami.Video.Audio.SampleFormat.U8\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Video.Audio.Codecs.Mp3Codec.yml",
       "output": {
         ".html": {
