@@ -658,14 +658,45 @@ internal sealed class Reader
                 return Gradient(item, ShapeKind.GradientStroke, Property("o", 100f), Property) is ShapeItem stroke ? Stroked(item, stroke) : null;
             case "tm":
                 return new ShapeItem { Kind = ShapeKind.Trim, TrimStart = Property("s", 0f), TrimEnd = Property("e", 100f), TrimOffset = Property("o", 0f), Sequential = Number(item, "m", 1) == 2 };
+            case "rp":
+                {
+                    Transform transform = Transform.Identity;
+                    Animatable start = new(100f), end = new(100f);
+                    if (item.TryGetProperty("tr", out JsonElement tr) && tr.ValueKind == JsonValueKind.Object)
+                    {
+                        transform = ReadTransform(tr);
+                        start = tr.TryGetProperty("so", out JsonElement so) ? ReadProperty(so, 100f) : start;
+                        end = tr.TryGetProperty("eo", out JsonElement eo) ? ReadProperty(eo, 100f) : end;
+                    }
+
+                    return new ShapeItem
+                    {
+                        Kind = ShapeKind.Repeater,
+                        Transform = transform,
+                        StartOpacity = start,
+                        EndOpacity = end,
+                        Copies = Property("c", 0f),
+                        Offset = Property("o", 0f),
+                        Above = Number(item, "m", 1) == 2,
+                    };
+                }
+
+            case "mm":
+                return new ShapeItem { Kind = ShapeKind.MergePaths, Mode = (int)Number(item, "mm", 1) };
+            case "op":
+                return new ShapeItem
+                {
+                    Kind = ShapeKind.OffsetPaths,
+                    Amount = Property("a", 0f),
+                    Join = Number(item, "lj", 1) switch { 2 => LineJoin.Round, 3 => LineJoin.Bevel, _ => LineJoin.Miter },
+                    MiterLimit = Property("ml", 4f),
+                };
+            case "zz":
+                return new ShapeItem { Kind = ShapeKind.ZigZag, Amount = Property("s", 0f), Ridges = Property("r", 0f), PointType = Property("pt", 1f) };
             default:
                 _report.Warn("Lottie.Unsupported", Text(item, "ty") switch
                 {
-                    "rp" => "Repeaters are not applied yet.",
-                    "mm" => "Merge paths are not applied yet.",
                     "rd" => "Rounded corners are not applied.",
-                    "op" => "Offset paths are not applied yet.",
-                    "zz" => "Zigzag paths are not applied yet.",
                     "pb" => "Pucker and bloat is not applied.",
                     "tw" => "Twist is not applied.",
                     "no" => "Shape styles without paint are skipped.",

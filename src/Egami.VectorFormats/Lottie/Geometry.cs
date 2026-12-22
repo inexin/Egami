@@ -16,6 +16,12 @@ internal sealed class Contour(List<Vector2> points, bool closed)
 
     public int Segments => (Points.Count - 1) / 3;
 
+    /// <summary>
+    /// Gets or sets what the outlines of one merged or offset area share, so that a later merge takes them, holes and all, as
+    /// one path; <see langword="null"/> for an outline that is a path of its own.
+    /// </summary>
+    public object? Compound { get; set; }
+
     public static Contour? From(BezierShape shape)
     {
         int n = shape.Vertices.Length;
@@ -43,7 +49,7 @@ internal sealed class Contour(List<Vector2> points, bool closed)
     {
         List<Vector2> points = [.. Points];
         points.Reverse();
-        return new Contour(points, Closed);
+        return new Contour(points, Closed) { Compound = Compound };
     }
 
     public Contour Transform(Matrix3x2 matrix)
@@ -54,7 +60,34 @@ internal sealed class Contour(List<Vector2> points, bool closed)
             points.Add(Vector2.Transform(point, matrix));
         }
 
-        return new Contour(points, Closed);
+        return new Contour(points, Closed) { Compound = Compound };
+    }
+
+    /// <summary>The outline as vertices with their tangents; a closed one does not repeat its first vertex.</summary>
+    public BezierShape ToShape()
+    {
+        int n = Closed ? Segments : Segments + 1;
+        Vector2[] vertices = new Vector2[n], inTangents = new Vector2[n], outTangents = new Vector2[n];
+        for (int k = 0; k < n; k++)
+        {
+            vertices[k] = Points[k * 3];
+            if (k < Segments)
+            {
+                outTangents[k] = Points[(k * 3) + 1] - vertices[k];
+            }
+
+            if (k > 0)
+            {
+                inTangents[k] = Points[(k * 3) - 1] - vertices[k];
+            }
+        }
+
+        if (Closed && n > 0)
+        {
+            inTangents[0] = Points[^2] - vertices[0];
+        }
+
+        return new BezierShape(vertices, inTangents, outTangents, Closed);
     }
 
     public void AddTo(PathBuilder builder)
@@ -275,7 +308,7 @@ internal static class Trimmer
 
         if (continueFrom is null && points.Count > 0)
         {
-            result.Add(new Contour(points, false));
+            result.Add(new Contour(points, false) { Compound = contour.Compound });
         }
     }
 

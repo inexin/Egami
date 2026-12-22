@@ -811,12 +811,135 @@ public class LottieTests
         Assert.Equal("Lottie.Image", Assert.Single(animation.Warnings).Id);
     }
 
+    private static string Repeater(double copies, string position, string extra = "", int composite = 1, double offset = 0) =>
+        "{\"ty\":\"rp\",\"c\":" + Fixed($"{copies}") + ",\"o\":" + Fixed($"{offset}") + $",\"m\":{composite},\"tr\":{{\"p\":" + Fixed(position) + (extra.Length > 0 ? "," + extra : "") + "}}";
+
+    private static string Merge(int mode) => $$"""{"ty":"mm","mm":{{mode}}}""";
+
+    [Fact]
+    public void ARepeaterDrawsWhatStandsBeforeItForEachCopy()
+    {
+        using Raster<Rgba8> raster = Draw(ShapeLayer(Rect(15, 50, 20, 20) + "," + Fill(Red) + "," + Repeater(3, "[30,0]")));
+
+        Assert.True(IsRed(raster, 15, 50));
+        Assert.True(IsRed(raster, 45, 50));
+        Assert.True(IsRed(raster, 75, 50));
+        Assert.True(IsClear(raster, 30, 50));
+        Assert.True(IsClear(raster, 95, 50));
+    }
+
+    [Fact]
+    public void AStyleAfterARepeaterPaintsItsCopies()
+    {
+        using Raster<Rgba8> raster = Draw(ShapeLayer(Rect(15, 50, 20, 20) + "," + Repeater(3, "[30,0]") + "," + Fill(Red)));
+
+        Assert.True(IsRed(raster, 15, 50));
+        Assert.True(IsRed(raster, 75, 50));
+        Assert.True(IsClear(raster, 30, 50));
+    }
+
+    [Fact]
+    public void ARepeatersOffsetScaleAndRotationCompound()
+    {
+        // Offset by one, the first copy stands where the second would; each copy twice the one before about its anchor.
+        using Raster<Rgba8> moved = Draw(ShapeLayer(Rect(15, 50, 20, 20) + "," + Fill(Red) + "," + Repeater(1, "[30,0]", offset: 1)));
+        Assert.True(IsClear(moved, 15, 50));
+        Assert.True(IsRed(moved, 45, 50));
+
+        string scale = "\"a\":" + Fixed("[50,50]") + ",\"s\":" + Fixed("[200,200]");
+        using Raster<Rgba8> scaled = Draw(ShapeLayer(Rect(50, 50, 10, 10) + "," + Stroke(Red, 2) + "," + Repeater(3, "[0,0]", scale)));
+        Assert.True(IsRed(scaled, 55, 50));
+        Assert.True(IsRed(scaled, 60, 50));
+        Assert.True(IsRed(scaled, 70, 50));
+
+        string turn = "\"a\":" + Fixed("[50,50]") + ",\"r\":" + Fixed("90");
+        using Raster<Rgba8> turned = Draw(ShapeLayer(Rect(80, 50, 10, 10) + "," + Fill(Red) + "," + Repeater(2, "[0,0]", turn)));
+        Assert.True(IsRed(turned, 80, 50));
+        Assert.True(IsRed(turned, 50, 80));
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void ARepeatersCompositeSaysWhichCopyIsOnTop(int composite, bool firstOnTop)
+    {
+        // Two copies of a red square with a blue rim, overlapping, the second fading to half.
+        string opacity = "\"so\":" + Fixed("100") + ",\"eo\":" + Fixed("0");
+        using Raster<Rgba8> raster = Draw(ShapeLayer(Rect(40, 50, 40, 40) + "," + Stroke(Blue, 4) + "," + Fill(Red) + "," + Repeater(2, "[20,0]", opacity, composite)));
+
+        Assert.Equal(firstOnTop, Is(raster, 60, 40, 0, 0, 255));
+        Assert.Equal(firstOnTop, IsRed(raster, 40, 60));
+        Assert.True(Is(raster, 70, 50, 255, 0, 0, 128));
+    }
+
+    [Theory]
+    [InlineData(1, true, true, true)]
+    [InlineData(2, true, true, true)]
+    [InlineData(3, true, false, false)]
+    [InlineData(4, false, true, false)]
+    [InlineData(5, true, false, true)]
+    public void MergePathsJoinsTheShapesAsItsModeSays(int mode, bool firstOnly, bool both, bool secondOnly)
+    {
+        using Raster<Rgba8> raster = Draw(ShapeLayer(
+            Rect(35, 50, 40, 40) + "," + Rect(65, 50, 40, 40) + "," + Merge(mode) + "," + Fill(Red)));
+
+        Assert.Equal(firstOnly, IsRed(raster, 25, 50));
+        Assert.Equal(both, IsRed(raster, 50, 50));
+        Assert.Equal(secondOnly, IsRed(raster, 75, 50));
+    }
+
+    [Fact]
+    public void AStyleBeforeMergePathsIsNotDrawn()
+    {
+        using Raster<Rgba8> raster = Draw(ShapeLayer(Rect(50, 50, 40, 40) + "," + Fill(Red) + "," + Merge(2)));
+
+        Assert.True(IsClear(raster, 50, 50));
+    }
+
+    [Theory]
+    [InlineData(10, 25, true)]
+    [InlineData(10, 15, false)]
+    [InlineData(-10, 35, false)]
+    [InlineData(-10, 45, true)]
+    public void OffsetPathsGrowsAndShrinksTheShape(int amount, int x, bool painted)
+    {
+        string offset = "{\"ty\":\"op\",\"a\":" + Fixed($"{amount}") + ",\"lj\":1,\"ml\":4}";
+        using Raster<Rgba8> raster = Draw(ShapeLayer(Rect(50, 50, 40, 40) + "," + offset + "," + Fill(Red)));
+
+        Assert.Equal(painted, IsRed(raster, x, 50));
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ZigZagSwingsTheOutlineOneWayAndTheOther(int pointType)
+    {
+        // A line across the middle with three ridges: the points alternate below and above it, starting at its ends.
+        string line = """{"ty":"sh","ks":{"a":0,"k":{"c":false,"v":[[10,50],[90,50]],"i":[[0,0],[0,0]],"o":[[0,0],[0,0]]}}}""";
+        string zigzag = "{\"ty\":\"zz\",\"s\":" + Fixed("20") + ",\"r\":" + Fixed("3") + ",\"pt\":" + Fixed($"{pointType}") + "}";
+        using Raster<Rgba8> raster = Draw(ShapeLayer(line + "," + zigzag + "," + Stroke(Red, 4)));
+
+        Assert.True(IsRed(raster, 30, 30));
+        Assert.True(IsRed(raster, 50, 70));
+        Assert.True(IsRed(raster, 70, 30));
+        Assert.True(IsClear(raster, 50, 50));
+    }
+
+    [Fact]
+    public void RepeatersWithinRepeatersEndAtTheWorkLimit()
+    {
+        string repeat = Repeater(1024, "[0,0]");
+        LottieAnimation animation = Load(Anim(ShapeLayer(Rect(50, 50, 90, 90) + "," + Fill(Red) + "," + repeat + "," + repeat + "," + repeat)));
+
+        Assert.Throws<LimitExceededException>(() => animation.Rasterize<Rgba8>());
+    }
+
     [Fact]
     public void WhatIsNotDrawnIsAWarning()
     {
         string layers = """
             {"ty":5,"ks":{}},
-            {"ty":4,"ddd":1,"bm":3,"ef":[{"ty":5}],"ks":{"o":{"a":0,"k":100,"x":"loopOut()"}},"shapes":[{"ty":"rp"},{"ty":"zz"},{"ty":"qq"}]},
+            {"ty":4,"ddd":1,"bm":3,"ef":[{"ty":5}],"ks":{"o":{"a":0,"k":100,"x":"loopOut()"}},"shapes":[{"ty":"tw"},{"ty":"qq"}]},
             {"ty":0,"refId":"missing","ks":{}}
             """;
 
@@ -824,7 +947,7 @@ public class LottieTests
 
         string[] ids = [.. animation.Warnings.Select(w => w.Id).Distinct().Order()];
         Assert.Equal(["Lottie.Expression", "Lottie.MissingAsset", "Lottie.ThreeD", "Lottie.Unsupported"], ids);
-        Assert.Contains(animation.Warnings, w => w.Message == "Repeaters are not applied yet.");
+        Assert.Contains(animation.Warnings, w => w.Message == "Twist is not applied.");
         using Raster<Rgba8> raster = animation.Rasterize<Rgba8>();
         Assert.True(IsClear(raster, 50, 50));
     }

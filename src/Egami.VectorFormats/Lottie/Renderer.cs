@@ -11,6 +11,9 @@ internal sealed class Renderer(Document document)
     /// <summary>How many points of outlines, layers and parents one frame may work through.</summary>
     private const long MaxWork = 50_000_000;
 
+    /// <summary>What drawing one style counts, over its points, so that repeaters within repeaters end.</summary>
+    private const long PaintWork = 500;
+
     private static readonly LayerOptions IntersectLayer = new() { BlendMode = Operations.BlendMode.DestinationIn };
     private static readonly SolidPaint White = new(new RgbaF32(1, 1, 1, 1));
 
@@ -139,7 +142,7 @@ internal sealed class Renderer(Document document)
                 }
 
             case LayerKind.Shape:
-                DrawGroup(canvas, layer.Shapes, frame, null);
+                DrawGroup(canvas, layer.Shapes, layer.Shapes.Length, frame, null);
                 break;
         }
 
@@ -223,9 +226,10 @@ internal sealed class Renderer(Document document)
     }
 
     // A style paints the shapes before it in its group, those of groups among them included; what stands first is on top.
-    private void DrawGroup(Canvas canvas, ShapeItem[] items, double frame, List<ShapeItem>? trims)
+    // Only the items before position count are drawn; the modifiers after them still shape them.
+    private void DrawGroup(Canvas canvas, ShapeItem[] items, int count, double frame, List<ShapeItem>? modifiers)
     {
-        for (int i = items.Length - 1; i >= 0; i--)
+        for (int i = count - 1; i >= 0; i--)
         {
             ShapeItem item = items[i];
             Count(1);
@@ -240,29 +244,38 @@ internal sealed class Renderer(Document document)
                             continue;
                         }
 
-                        // The group's own trims come first, then those of the groups around it.
-                        List<ShapeItem>? inherited = trims;
-                        if (items.AsSpan(i + 1).ToArray().Where(x => x.Kind == ShapeKind.Trim).ToList() is { Count: > 0 } own)
+                        // The group's own modifiers come first, then those of the groups around it.
+                        List<ShapeItem>? inherited = modifiers;
+                        if (items.AsSpan(i + 1).ToArray().Where(x => x.Kind != ShapeKind.Repeater && Modifiers.Is(x.Kind)).ToList() is { Count: > 0 } own)
                         {
-                            if (trims is not null)
+                            if (modifiers is not null)
                             {
-                                own.AddRange(trims);
+                                own.AddRange(modifiers);
                             }
 
                             inherited = own;
                         }
 
-                        int count = canvas.Save();
+                        int saved = canvas.Save();
                         canvas.Concat(matrix);
                         if (opacity < 1)
                         {
                             canvas.SaveLayer(opacity);
                         }
 
-                        DrawGroup(canvas, item.Items, frame, inherited);
-                        canvas.RestoreToCount(count);
+                        DrawGroup(canvas, item.Items, item.Items.Length, frame, inherited);
+                        canvas.RestoreToCount(saved);
                         break;
                     }
+
+                case ShapeKind.Repeater:
+                    // What stands before the repeater is drawn once for each copy, and not again by itself.
+                    DrawCopies(canvas, items, i, frame, modifiers);
+                    return;
+
+                case ShapeKind.MergePaths:
+                    // After merge paths only the styles that follow it paint the merged area.
+                    return;
 
                 case ShapeKind.Fill or ShapeKind.Stroke or ShapeKind.GradientFill or ShapeKind.GradientStroke:
                     {
@@ -273,16 +286,17 @@ internal sealed class Renderer(Document document)
                         }
 
                         List<Contour> contours = Collect(items, i, frame);
-                        if (trims is not null)
+                        if (modifiers is not null)
                         {
-                            foreach (ShapeItem trim in trims)
+                            foreach (ShapeItem modifier in modifiers)
                             {
-                                contours = Trim(contours, trim, frame);
+                                contours = Modify(contours, modifier, frame);
                             }
                         }
 
                         if (contours.Count > 0)
                         {
+                            Count(PaintWork + Modifiers.Points(contours));
                             Paint(canvas, item, contours, opacity, frame);
                         }
 
@@ -292,7 +306,36 @@ internal sealed class Renderer(Document document)
         }
     }
 
-    // The outlines of the shapes before position limit, trimmed by the trims that follow each.
+    private void DrawCopies(Canvas canvas, ShapeItem[] items, int at, double frame, List<ShapeItem>? modifiers)
+    {
+        ShapeItem repeater = items[at];
+        int copies = Modifiers.Copies(repeater, frame);
+        for (int k = 0; k < copies; k++)
+        {
+            Count(1);
+
+            // Later copies lie under the earlier unless the repeater says above.
+            int copy = repeater.Above ? k : copies - 1 - k;
+            float opacity = Modifiers.CopyOpacity(repeater, frame, copy, copies);
+            Matrix3x2 matrix = Modifiers.CopyMatrix(repeater, frame, copy);
+            if (opacity <= 0 || !IsFinite(matrix))
+            {
+                continue;
+            }
+
+            int saved = canvas.Save();
+            canvas.Concat(matrix);
+            if (opacity < 1)
+            {
+                canvas.SaveLayer(opacity);
+            }
+
+            DrawGroup(canvas, items, at, frame, modifiers);
+            canvas.RestoreToCount(saved);
+        }
+    }
+
+    // The outlines of the shapes before position limit, reshaped by the modifiers that follow each.
     private List<Contour> Collect(ShapeItem[] items, int limit, double frame)
     {
         List<Contour> result = [];
@@ -300,9 +343,14 @@ internal sealed class Renderer(Document document)
         {
             ShapeItem item = items[i];
             Count(1);
-            if (item.Kind == ShapeKind.Trim)
+            if (Modifiers.Is(item.Kind))
             {
-                result = Trim(result, item, frame);
+                // A repeater after the style draws the style again instead.
+                if (item.Kind != ShapeKind.Repeater || i < limit)
+                {
+                    result = Modify(result, item, frame);
+                }
+
                 continue;
             }
 
@@ -325,6 +373,7 @@ internal sealed class Renderer(Document document)
                     result.Add(contour.Transform(matrix));
                 }
 
+                Modifiers.Check(Modifiers.Points(result));
                 continue;
             }
 
@@ -363,6 +412,32 @@ internal sealed class Renderer(Document document)
         }
 
         return Trimmer.Trim(contours, trim.TrimStart.Scalar(frame), trim.TrimEnd.Scalar(frame, 100), trim.TrimOffset.Scalar(frame), trim.Sequential);
+    }
+
+    private List<Contour> Modify(List<Contour> contours, ShapeItem modifier, double frame)
+    {
+        long points = Modifiers.Points(contours);
+        switch (modifier.Kind)
+        {
+            case ShapeKind.Repeater:
+                Count(points * Modifiers.Copies(modifier, frame));
+                return Modifiers.Repeat(contours, modifier, frame);
+            case ShapeKind.MergePaths:
+                Count(points * 100);
+                return Modifiers.Merge(contours, modifier.Mode);
+            case ShapeKind.OffsetPaths:
+                Count(points * 100);
+                return Modifiers.Offset(contours, modifier.Amount.Scalar(frame), modifier.Join, modifier.MiterLimit.Scalar(frame, 4));
+            case ShapeKind.ZigZag:
+                {
+                    int ridges = (int)Math.Clamp(MathF.Round(modifier.Ridges.Scalar(frame)), 0, 1000);
+                    Count(points * (ridges + 1));
+                    return Modifiers.ZigZag(contours, modifier.Amount.Scalar(frame), ridges, modifier.PointType.Scalar(frame, 1) >= 1.5f);
+                }
+
+            default:
+                return Trim(contours, modifier, frame);
+        }
     }
 
     private static void Paint(Canvas canvas, ShapeItem style, List<Contour> contours, float opacity, double frame)

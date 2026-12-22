@@ -92,6 +92,10 @@ internal enum ShapeKind
     GradientFill,
     GradientStroke,
     Trim,
+    Repeater,
+    MergePaths,
+    OffsetPaths,
+    ZigZag,
 }
 
 /// <summary>One item of a shape layer.</summary>
@@ -170,6 +174,29 @@ internal sealed class ShapeItem
 
     /// <summary>Gets whether the trim runs along all shapes as one (2) rather than along each.</summary>
     public bool Sequential { get; init; }
+
+    /// <summary>Gets how far an offset path grows or a zigzag swings.</summary>
+    public Animatable Amount { get; init; } = new(0f);
+
+    /// <summary>Gets a repeater's number of copies and the number its first copy counts as.</summary>
+    public Animatable Copies { get; init; } = new(0f);
+
+    public Animatable Offset { get; init; } = new(0f);
+
+    public Animatable StartOpacity { get; init; } = new(100f);
+
+    public Animatable EndOpacity { get; init; } = new(100f);
+
+    /// <summary>Gets whether a repeater's later copies lie on top of the earlier (2) rather than under them.</summary>
+    public bool Above { get; init; }
+
+    /// <summary>Gets a zigzag's ridges between two corners, and whether its points are rounded (2).</summary>
+    public Animatable Ridges { get; init; } = new(0f);
+
+    public Animatable PointType { get; init; } = new(1f);
+
+    /// <summary>Gets how merge paths joins the shapes, 1 to 5.</summary>
+    public int Mode { get; init; }
 }
 
 internal enum LayerKind
