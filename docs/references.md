@@ -316,6 +316,14 @@ here; where the documents were silent, it follows the behaviour of Mac OS 9's an
 pictures drawn by a Macintosh emulator (the screenshots are not committed; see the PICT guide). Executor (MIT) is the one other
 implementation whose code it follows closely: its notice is in `THIRD-PARTY-NOTICES.md`.
 
+For classic QuickTime in Egami.Video, Apple's *QuickTime File Format Specification* (2001-03-01: image and sound sample
+descriptions, compressed and reference movies), Technical Note TN1081 (IMA 4:1 packets) and *Imaging With QuickDraw* (color
+tables) are the references. FFmpeg runs only as a black box, to make the test files and their reference decodes. Patents
+(checked 2026-12-22): Animation, Apple Video, Graphics, Cinepak, Planar RGB, Component Video, raw RGB, MACE, IMA ADPCM and
+compressed movies were all in use by the late 1990s, so a patent on any of them was filed long enough ago to have passed its
+term. US 5,467,413 (filed 1993-05-20), which is said to describe Cinepak approximately, expired in 2013 at the latest. PNG
+was designed to be free of patents. This rests on patent terms, not on a search of the patent databases.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its

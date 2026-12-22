@@ -1,0 +1,20 @@
+{
+ "ffmpeg": "ffmpeg version 8.1.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+ "alternatives": [
+  {
+   "url": "cvid.mov",
+   "quality": 500,
+   "data_rate": 1500000
+  },
+  {
+   "url": "png-24.mov",
+   "quality": 300,
+   "data_rate": 256000
+  },
+  {
+   "url": "rle-24.mov",
+   "quality": 100,
+   "data_rate": 56000
+  }
+ ]
+}
