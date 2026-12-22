@@ -397,7 +397,8 @@ RAW files other than DNG, and for AVIF and HEIC files with a <code>mini</code> b
 first full-resolution page is edited.</li>
 <li><strong>Content Credentials (C2PA)</strong> are kept but no longer verify once a file changes. The warning
 (<code>Metadata.ContentCredentialsInvalid</code>) says whether they verified before. <code>ContentCredentialsEdit.Remove</code> takes them out;
-see <a href="content-credentials.html#editing-and-content-credentials">Content Credentials</a>.</li>
+see <a href="content-credentials.html#editing-and-content-credentials">Content Credentials</a>. To keep them valid instead, sign the
+edit: <code>MetadataEditOptions.Sign</code>, or <code>--sign</code> on <code>egami metadata set</code>, <code>strip</code> and <code>copy</code>.</li>
 <li><strong>Removing a position</strong> cleans the main image's metadata only. Later images and motion-photo video are copied as they are
 and may still hold it (<code>Metadata.SecondaryImagesKept</code>).</li>
 </ul>

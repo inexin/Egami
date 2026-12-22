@@ -90,7 +90,7 @@
 <p><code>egami mcp</code> serves egami's commands to an AI assistant, such as Claude, GitHub Copilot or Cursor, over the
 <a href="https://modelcontextprotocol.io">Model Context Protocol</a>. The assistant can then look at, convert, resize and edit images on
 your computer when you ask it to, with the same commands, options and results as the shell. It needs nothing besides the
-egami tool: no network, no service and no key.</p>
+egami tool: no network, no service and no key (unless you want it to sign: <a href="#signing-with-content-credentials">see below</a>).</p>
 <pre><code class="lang-sh">dotnet tool install --global Egami.Cli
 egami mcp --allow ~/Pictures
 </code></pre>
@@ -99,7 +99,7 @@ show where each assistant takes the command.</p>
 <h2 id="the-tools">The tools</h2>
 <p>Every command is a tool with the command's name, words joined by <code>_</code>: <code>info</code>, <code>convert</code>, <code>resize</code>, <code>thumbnail</code>, <code>crop</code>,
 <code>rotate</code>, <code>flip</code>, <code>auto_orient</code>, <code>run</code>, <code>compare</code>, <code>stats</code>, <code>frames_split</code>, <code>frames_join</code>, <code>metadata_show</code>, <code>metadata_set</code>,
-<code>metadata_strip</code>, <code>metadata_copy</code>, <code>color</code>, <code>text</code>, <code>overlay</code>, <code>montage</code>, <code>trace</code> and <code>formats</code>. Their arguments are the command's arguments
+<code>metadata_strip</code>, <code>metadata_copy</code>, <code>color</code>, <code>credentials_show</code>, <code>credentials_verify</code>, <code>text</code>, <code>overlay</code>, <code>montage</code>, <code>trace</code> and <code>formats</code>. Their arguments are the command's arguments
 and options in snake case (<code>--bit-depth</code> is <code>bit_depth</code>), with the same descriptions as <code>egami &lt;command&gt; --help</code>, so the
 <a href="commands.html">command reference</a> covers them too. <code>--jobs</code> and <code>--fail-fast</code> are left out: a call works on one
 file per processor and keeps going past a file that fails, reporting each one.</p>
@@ -115,6 +115,18 @@ A usage mistake, a failed file or a safety limit marks the call as failed, so th
 Cloud Optimized GeoTIFF (exit code 1, <code>cloudOptimized: false</code> and the problems in <code>cogErrors</code>).</li>
 <li><code>convert</code> and the other tools that write take <code>cog</code>: write a Cloud Optimized GeoTIFF, as <code>--cog</code> does.</li>
 </ul>
+<h2 id="signing-with-content-credentials">Signing with Content Credentials</h2>
+<p><code>credentials_sign</code> and <code>credentials_update</code> sign images with <a href="../guides/content-credentials.html#signing-on-the-command-line">Content Credentials (C2PA)</a>,
+and the metadata tools take <code>sign</code> to sign what they write. They sign only with a key you give the server when you start it,
+and without one the two tools are not offered and <code>sign</code> is refused:</p>
+<pre><code class="lang-sh">egami mcp --allow ~/Pictures --sign-cert ~/keys/signer.pfx --sign-password-env EGAMI_SIGN_PASSWORD
+</code></pre>
+<p><code>--sign-cert</code> is a <code>.pfx</code> file, or a PEM file with the certificate chain and <code>--sign-key</code> the key; <code>--sign-password-env</code> names the
+environment variable that holds the password (a server has no terminal to ask at), and <code>--sign-tsa</code> an RFC 3161 time stamp
+authority. The key is read once at start. A call cannot give or change a certificate, a key, a password or a time stamp address,
+and none of them appears in a result. Paths follow the folder rules below, and no input is replaced unless the call sets
+<code>in_place</code>. Everything a signature says still comes from the call (the actions, the title, the source type), so an assistant
+that can sign can put your name on any image it can reach: give the server a key only for work you would sign yourself.</p>
 <h2 id="prompts-and-resources">Prompts and resources</h2>
 <p>Besides its tools, egami serves a few documents as MCP resources, which an assistant can read before it calls a tool:</p>
 <table>
