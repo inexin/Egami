@@ -126,11 +126,11 @@ public sealed record class LottieAnimationOptions
     }
 
     /// <summary>Gets how much of the animation is drawn, or <see langword="null"/>, the default, for all that follows <see cref="Start"/>.</summary>
-    /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
     public TimeSpan? Length
     {
         get => _length;
-        init => _length = value is not TimeSpan given || given >= TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The length must not be negative.");
+        init => _length = value is not TimeSpan given || given > TimeSpan.Zero ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The length must be positive.");
     }
 
     /// <summary>Gets whether a frame equal to the one before it lengthens that one instead; on by default.</summary>

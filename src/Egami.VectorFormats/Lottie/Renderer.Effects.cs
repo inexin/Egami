@@ -11,6 +11,9 @@ internal sealed partial class Renderer
     /// <summary>How many pixels of a layer an effect runs on count as one point of work.</summary>
     private const long PixelsPerWork = 16;
 
+    // Set while a BoundsCanvas is drawn on, so that the layers with effects inside are not measured a second time.
+    private bool _measuring;
+
     /// <summary>
     /// Draws a layer through its first <paramref name="count"/> effects: the first of the list works on the layer's own pixels,
     /// each later one on what those before it gave. <paramref name="world"/> is the layer's transform where the effects work in
@@ -102,21 +105,9 @@ internal sealed partial class Renderer
                         }
                     }
 
-                    if (steps.Count > 0)
+                    if (steps.Count > 0 && !SaveFiltered(canvas, layer, first, count, frame, world, steps))
                     {
-                        RectF shown = canvas.LocalClipBounds;
-                        double pixels = shown.Width * shown.Height * Math.Abs(canvas.Matrix.GetDeterminant());
-                        Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
-                        canvas.SaveLayer(new LayerOptions
-                        {
-                            Filter = ops =>
-                            {
-                                foreach (Action<RasterOps> step in steps)
-                                {
-                                    step(ops);
-                                }
-                            },
-                        });
+                        break;
                     }
 
                     DrawEffects(canvas, layer, first, frame, world);
@@ -125,6 +116,74 @@ internal sealed partial class Renderer
         }
 
         canvas.RestoreToCount(saved);
+    }
+
+    // Starts the layer the effects from first to count run on, no larger than what they can change; false where that is nothing.
+    private bool SaveFiltered(Canvas canvas, Layer layer, int first, int count, double frame, Matrix3x2? world, List<Action<RasterOps>> steps)
+    {
+        void Filter(RasterOps ops)
+        {
+            foreach (Action<RasterOps> step in steps)
+            {
+                step(ops);
+            }
+        }
+
+        bool fills = false;
+        for (int i = first; i < count; i++)
+        {
+            fills |= EffectFilters.FillsEmptyPixels(layer.Effects[i], frame);
+        }
+
+        if (_measuring)
+        {
+            if (fills)
+            {
+                ((BoundsCanvas)canvas).Anywhere();
+            }
+
+            canvas.SaveLayer(new LayerOptions { Filter = Filter });
+            return true;
+        }
+
+        Matrix3x2 matrix = canvas.Matrix;
+        RectF shown = canvas.DeviceClipBounds, area = shown;
+        if (!fills && RasterOps.Reach(Filter) is OperationReach reach && Measure(canvas, layer, first, frame, world) is RectF content)
+        {
+            // What the content reaches, grown by the filters' reach: the pixels beyond stay empty whatever the filters do.
+            float x = reach.X + 1, y = reach.Y + 1;
+            RectF grown = content.IsEmpty ? content : content.Inflate(x, y).Intersect(shown.Inflate(x, y));
+            if (!grown.IntersectsWith(shown))
+            {
+                return false;
+            }
+
+            area = RectF.FromEdges(MathF.Floor(grown.X), MathF.Floor(grown.Y), MathF.Ceiling(grown.Right), MathF.Ceiling(grown.Bottom));
+        }
+
+        double pixels = area.Intersect(shown).Width * (double)area.Intersect(shown).Height;
+        Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
+
+        // The bounds are in device pixels, so the layer starts under no transform.
+        canvas.SetMatrix(Matrix3x2.Identity);
+        canvas.SaveLayer(new LayerOptions { Bounds = area, Filter = Filter });
+        canvas.SetMatrix(matrix);
+        return true;
+    }
+
+    // The device rectangle the layer with its first effects draws in, or null where that is not known.
+    private RectF? Measure(Canvas canvas, Layer layer, int count, double frame, Matrix3x2? world)
+    {
+        using BoundsCanvas bounds = new(canvas.Width, canvas.Height);
+        bounds.SetMatrix(canvas.Matrix);
+
+        // The drawing that follows counts the same work, so it is not counted twice.
+        long work = _work;
+        _measuring = true;
+        DrawEffects(bounds, layer, count, frame, world);
+        _measuring = false;
+        _work = work;
+        return bounds.Extent;
     }
 
     private static Matrix3x2 TransformEffect(Effect effect, double frame)

@@ -1129,6 +1129,7 @@ public class LottieTests
     {
         LottieAnimation animation = Load(Moving());
 
+        Assert.Throws<ArgumentOutOfRangeException>(() => new LottieAnimationOptions { Length = TimeSpan.Zero });
         List<LottieFrame<Rgba8>> frames = [.. animation.RenderFrames<Rgba8>(new LottieAnimationOptions { Start = TimeSpan.FromSeconds(0.2), Length = TimeSpan.FromSeconds(0.2), FrameRate = 20 })];
 
         Assert.Equal([0.2, 0.25, 0.3, 0.35], frames.Select(f => f.Time.TotalSeconds));
