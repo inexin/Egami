@@ -9,7 +9,8 @@ namespace Egami.Video.Containers.Mp4;
 /// Reads MP4 and QuickTime files (ISO/IEC 14496-12, 14496-14 and the QuickTime File Format) on Egami's public box walker. The
 /// top-level boxes are walked from the stream, so media data is never read whole; moov is loaded and its sample tables kept as
 /// runs (<see cref="Mp4SampleTable"/>). Packets come in file order across tracks. Fragmented files (moof boxes after an empty or
-/// partial moov) are read one fragment at a time, so opening a long recording reads only its moov.
+/// partial moov) are read one fragment at a time, so opening a long recording reads only its moov. A compressed movie atom is
+/// inflated and read as any other; a reference movie with no track of its own lists its alternatives.
 /// </summary>
 internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
 {
@@ -21,6 +22,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
     private readonly MediaInput _input;
     private readonly MediaContext _context;
     private readonly bool _ignoreEdits;
+    private readonly Uri? _location;
     private readonly List<TrackState> _tracks = [];
     private readonly Dictionary<uint, TrackState> _byId = [];
     private readonly Dictionary<string, string> _tags = [];
@@ -48,6 +50,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
         _input = new MediaInput(stream, leaveOpen, Mp4Format.Instance.Name, context) { Indexed = true };
         _context = context;
         _ignoreEdits = ignoreEdits;
+        _location = MediaSource.UriOf(stream);
         try
         {
             ReadHeaders();
@@ -64,6 +67,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
                 Chapters = _chapters,
                 Attachments = _attachments,
                 Timecode = _timecode,
+                ReferenceMovies = _referenceMovies,
             };
         }
         catch
@@ -470,15 +474,19 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
         }
     }
 
-    private void ReadMoov(byte[] content, long offset)
+    /// <summary>Reads moov's content, or what its compressed movie atom inflates to (<paramref name="inflated"/>).</summary>
+    private void ReadMoov(byte[] content, long offset, bool inflated = false)
     {
         IsoBoxReader moov = new(content, _input.FormatName, offset);
         List<Mp4Track> tracks = [];
+        IsoBox? compressed = null, references = null;
+        bool header = false;
         while (NextInMoov(ref moov, tracks.Count, out IsoBox box))
         {
             switch (box.Type.ToString())
             {
                 case "mvhd":
+                    header = true;
                     BoxFields f = new(moov.Content(box), box);
                     (int version, _) = f.FullBox();
                     f.UVar(version == 1);
@@ -487,6 +495,7 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
                     _movieDuration = f.UVar(version == 1);
                     break;
                 case "trak":
+                    header = true;
                     if (tracks.Count >= _context.Limits.MaxTracks)
                     {
                         throw new LimitExceededException("MaxTracks", _context.Limits.MaxTracks, tracks.Count + 1);
@@ -512,7 +521,31 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
                 case "meta":
                     Mp4Metadata.ReadMeta(moov, box, _tags, _attachments);
                     break;
+                case "cmov":
+                    compressed = box;
+                    break;
+                case "rmra":
+                    references = box;
+                    break;
             }
+        }
+
+        // A compressed movie atom is a moov's only atom; one beside a movie header or tracks is left alone.
+        if (compressed is { } cmov && !header && references is null)
+        {
+            if (inflated)
+            {
+                throw _input.Corrupt(cmov.Start, "A compressed movie atom holds another compressed movie atom.");
+            }
+
+            ReadMoov(Inflate(moov, cmov), cmov.Start, inflated: true);
+            return;
+        }
+
+        // A movie with tracks of its own plays them, whatever it refers to.
+        if (references is { } rmra && tracks.Count == 0)
+        {
+            _referenceMovies = ReadReferenceMovies(moov, rmra);
         }
 
         // trex boxes may come before or after the trak boxes they describe.

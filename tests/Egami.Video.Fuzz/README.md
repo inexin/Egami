@@ -6,7 +6,7 @@ reports hangs. Limits are lowered so a valid but huge file cannot exhaust memory
 
 | Target | Input | Seeds |
 |---|---|---|
-| `avi` | Any container (detected): probed, every packet read and Motion JPEG packets decoded, seeks to 0.5 s and 0, then read again as a non-seekable stream | `tests/video/fuzz-seeds/avi/*` |
+| `avi` | Any container (detected): probed, every packet read and Motion JPEG packets decoded, seeks to 0.5 s and 0, then read again as a non-seekable stream. A QuickTime reference movie is followed back into the same bytes | `tests/video/fuzz-seeds/avi/*` |
 | `mkv` | The same path, seeded with Matroska files (seekable, and live with unknown sizes) | `tests/video/fuzz-seeds/mkv/*` |
 | `y4m` | The same path, seeded with YUV4MPEG2 files; uncompressed frames decoded through RawVideoCodec | `tests/video/fuzz-seeds/y4m/*` |
 | `ivf` | The same path, seeded with VP8 IVF files: packets read, VP8 decoded and headers described | `tests/video/fuzz-seeds/ivf/*` |

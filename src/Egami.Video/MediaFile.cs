@@ -54,15 +54,24 @@ public static partial class MediaFile
         return demuxer.Info;
     }
 
-    /// <summary>Reads a file's headers on the thread pool. See <see cref="Probe(string, MediaContext?)"/>.</summary>
+    /// <summary>
+    /// Reads a file's headers on the thread pool. See <see cref="Probe(string, MediaContext?)"/>. A reference movie's
+    /// <see cref="MovFormat.OpenReference"/> is awaited, holding no thread while it runs.
+    /// </summary>
     /// <param name="path">The file path.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
-    /// <param name="cancellationToken">Cancels before the read starts.</param>
+    /// <param name="cancellationToken">Cancels before the read starts, and goes to <see cref="MovFormat.OpenReference"/>.</param>
     /// <returns>What the file holds.</returns>
     public static Task<MediaInfo> ProbeAsync(string path, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Task.Run(() => Probe(path, context), cancellationToken);
+        return Task.Run(
+            async () =>
+            {
+                using IDemuxer demuxer = await OpenFileAsync(path, context ?? MediaContext.Default, FileOptions.SequentialScan, keepToken: false, cancellationToken).ConfigureAwait(false);
+                return demuxer.Info;
+            },
+            cancellationToken);
     }
 
     /// <summary>
@@ -82,12 +91,9 @@ public static partial class MediaFile
     public static async Task<MediaInfo> ProbeAsync(Stream stream, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        if (stream is FileStream or MemoryStream)
-        {
-            return await Task.Run(() => Probe(stream, context), cancellationToken).ConfigureAwait(false);
-        }
-
-        IDemuxer demuxer = await OpenStreamAsync(stream, leaveOpen: true, context ?? MediaContext.Default, cancellationToken).ConfigureAwait(false);
+        IDemuxer demuxer = stream is FileStream or MemoryStream
+            ? await OpenDemuxerAsync(stream, context, leaveOpen: true, cancellationToken).ConfigureAwait(false)
+            : await OpenStreamAsync(stream, leaveOpen: true, context ?? MediaContext.Default, cancellationToken).ConfigureAwait(false);
         await using ConfiguredAsyncDisposable closing = demuxer.ConfigureAwait(false);
         return demuxer.Info;
     }
@@ -99,6 +105,68 @@ public static partial class MediaFile
     /// </summary>
     /// <remarks>With <paramref name="keepToken"/>, the token also cancels an HLS demuxer's later requests and live reloads.</remarks>
     internal static async Task<IDemuxer> OpenStreamAsync(Stream stream, bool leaveOpen, MediaContext context, CancellationToken cancellationToken, bool keepToken = false)
+    {
+        (ContainerFormat format, IDemuxer demuxer) = await OpenStreamUnfollowedAsync(stream, leaveOpen, context, keepToken, cancellationToken).ConfigureAwait(false);
+        return await FollowAsync(format, demuxer, context, async: true, keepToken, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Opens the movie a reference movie's resolver gave, as the entry points do, but leaves any reference movie in it to the
+    /// caller to follow. Synchronous when not <paramref name="async"/>: the task is then complete. The demuxer owns the stream.
+    /// </summary>
+    internal static async ValueTask<IDemuxer> OpenReferencedAsync(Stream stream, MediaContext context, bool async, bool keepToken, CancellationToken cancellationToken)
+    {
+        if (!async)
+        {
+            (ContainerFormat format, Stream input) = Detect(stream, context);
+            return OpenUnfollowed(format, input, context, leaveOpen: false);
+        }
+
+        if (stream is not (FileStream or MemoryStream))
+        {
+            return (await OpenStreamUnfollowedAsync(stream, leaveOpen: false, context, keepToken, cancellationToken).ConfigureAwait(false)).Demuxer;
+        }
+
+        (ContainerFormat found, Stream from) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
+        return found is HlsFormat hls
+            ? await hls.OpenDemuxerAsync(from, context, leaveOpen: false, cancellationToken, keepToken).ConfigureAwait(false)
+            : await Task.Run(() => OpenUnfollowed(found, from, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Opens with <paramref name="format"/>, without following a reference movie: the asynchronous opens follow it afterwards, awaiting the resolver.</summary>
+    private static IDemuxer OpenUnfollowed(ContainerFormat format, Stream input, MediaContext context, bool leaveOpen) =>
+        format is MovFormat ? Mp4Format.Instance.OpenDemuxer(input, context, leaveOpen) : format.OpenDemuxer(input, context, leaveOpen);
+
+    private static ValueTask<IDemuxer> FollowAsync(ContainerFormat format, IDemuxer demuxer, MediaContext context, bool async, bool keepToken, CancellationToken cancellationToken) =>
+        format is MovFormat mov ? mov.FollowAsync(demuxer, context, async, keepToken, cancellationToken) : new(demuxer);
+
+    /// <summary>
+    /// Opens a file or in-memory stream as <see cref="OpenDemuxer(Stream, MediaContext?, bool)"/> does, on the calling thread,
+    /// but awaits a reference movie's resolver: for the asynchronous opens and jobs.
+    /// </summary>
+    internal static async Task<IDemuxer> OpenThenFollowAsync(Stream stream, MediaContext context, bool leaveOpen, bool keepToken, CancellationToken cancellationToken)
+    {
+        (ContainerFormat format, Stream input) = Detect(stream, context);
+        IDemuxer demuxer = OpenUnfollowed(format, input, context, leaveOpen);
+        return await FollowAsync(format, demuxer, context, async: true, keepToken, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary><see cref="OpenThenFollowAsync"/> for a file, which the demuxer owns and a failed open closes.</summary>
+    internal static async Task<IDemuxer> OpenFileAsync(string path, MediaContext context, FileOptions options, bool keepToken, CancellationToken cancellationToken)
+    {
+        FileStream stream = new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, options);
+        try
+        {
+            return await OpenThenFollowAsync(stream, context, leaveOpen: false, keepToken, cancellationToken).ConfigureAwait(false);
+        }
+        catch
+        {
+            await stream.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private static async Task<(ContainerFormat Format, IDemuxer Demuxer)> OpenStreamUnfollowedAsync(Stream stream, bool leaveOpen, MediaContext context, bool keepToken, CancellationToken cancellationToken)
     {
         ContainerFormat format;
         Stream input;
@@ -114,10 +182,10 @@ public static partial class MediaFile
 
         if (format is HlsFormat hls)
         {
-            return await hls.OpenDemuxerAsync(input, context, leaveOpen, cancellationToken, keepToken).ConfigureAwait(false);
+            return (format, await hls.OpenDemuxerAsync(input, context, leaveOpen, cancellationToken, keepToken).ConfigureAwait(false));
         }
 
-        return await HeaderPrefetchStream.OpenAsync(input, leaveOpen, context, s => format.OpenDemuxer(s, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+        return (format, await HeaderPrefetchStream.OpenAsync(input, leaveOpen, context, s => OpenUnfollowed(format, s, context, leaveOpen: false), cancellationToken).ConfigureAwait(false));
     }
 
     /// <summary>Opens a file for reading packets.</summary>
@@ -161,15 +229,18 @@ public static partial class MediaFile
         return format.OpenDemuxer(input, context, leaveOpen);
     }
 
-    /// <summary>Opens a file for reading packets on the thread pool. See <see cref="OpenDemuxer(string, MediaContext?)"/>.</summary>
+    /// <summary>
+    /// Opens a file for reading packets on the thread pool. See <see cref="OpenDemuxer(string, MediaContext?)"/>. A reference
+    /// movie's <see cref="MovFormat.OpenReference"/> is awaited, holding no thread while it runs.
+    /// </summary>
     /// <param name="path">The file path.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
-    /// <param name="cancellationToken">Cancels before the open starts.</param>
+    /// <param name="cancellationToken">Cancels before the open starts, and goes to <see cref="MovFormat.OpenReference"/>.</param>
     /// <returns>The demuxer. The caller must dispose it.</returns>
     public static Task<IDemuxer> OpenDemuxerAsync(string path, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Task.Run(() => OpenDemuxer(path, context), cancellationToken);
+        return Task.Run(() => OpenFileAsync(path, context ?? MediaContext.Default, FileOptions.SequentialScan, keepToken: true, cancellationToken), cancellationToken);
     }
 
     /// <summary>
@@ -304,9 +375,10 @@ public static partial class MediaFile
         }
 
         ContainerFormat format;
+        Stream input;
         try
         {
-            (format, _) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
+            (format, input) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
         }
         catch when (!leaveOpen)
         {
@@ -322,7 +394,8 @@ public static partial class MediaFile
 
         try
         {
-            return await Task.Run(() => OpenDemuxer(stream, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+            IDemuxer demuxer = await Task.Run(() => OpenUnfollowed(format, input, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+            return await FollowAsync(format, demuxer, context, async: true, keepToken: true, cancellationToken).ConfigureAwait(false);
         }
         catch when (!leaveOpen)
         {
@@ -368,9 +441,13 @@ public static partial class MediaFile
             }
 
             (ContainerFormat format, Stream input) = await DetectAsync(stream, context, cancellationToken).ConfigureAwait(false);
-            return format is HlsFormat hls
-                ? await hls.OpenDemuxerAsync(input, context, leaveOpen: false, cancellationToken, keepToken: true).ConfigureAwait(false)
-                : await Task.Run(() => format.OpenDemuxer(input, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+            if (format is HlsFormat hls)
+            {
+                return await hls.OpenDemuxerAsync(input, context, leaveOpen: false, cancellationToken, keepToken: true).ConfigureAwait(false);
+            }
+
+            IDemuxer demuxer = await Task.Run(() => OpenUnfollowed(format, input, context, leaveOpen: false), cancellationToken).ConfigureAwait(false);
+            return await FollowAsync(format, demuxer, context, async: true, keepToken: true, cancellationToken).ConfigureAwait(false);
         }
         catch
         {
@@ -676,21 +753,6 @@ public static partial class MediaFile
 
     internal static FileStream OpenReadAsync(string path) => new(path, FileMode.Open, FileAccess.Read, FileShare.Read, 1 << 16, FileOptions.SequentialScan | FileOptions.Asynchronous);
 
-    /// <summary>Opens a file for asynchronous packet reads, as <see cref="OpenDemuxer(string, MediaContext?)"/> does: a file it cannot open as media is closed.</summary>
-    internal static IDemuxer OpenDemuxerAsync(string path, MediaContext context)
-    {
-        FileStream stream = OpenReadAsync(path);
-        try
-        {
-            return OpenDemuxer(stream, context, leaveOpen: false);
-        }
-        catch
-        {
-            stream.Dispose();
-            throw;
-        }
-    }
-
     /// <summary>
     /// The remux and transcode loop. Owns <paramref name="input"/> unless <paramref name="leaveInputOpen"/>. Without a handler
     /// and with a token that cannot be cancelled it runs exactly as a plain demux-mux loop: no wrapper, no clock. With
@@ -738,9 +800,10 @@ public static partial class MediaFile
             long inputLength = progress is not null && input.CanSeek ? Math.Max(0, input.Length - input.Position) : 0;
             JobStream? counted = progress is null ? null : new JobStream(input);
             Stream source = counted ?? input;
-            demuxer = !async || input is FileStream or MemoryStream
-                ? OpenDemuxer(source, context, leaveOpen: true)
+            demuxer = !async ? OpenDemuxer(source, context, leaveOpen: true)
+                : input is FileStream or MemoryStream ? await OpenThenFollowAsync(source, context, leaveOpen: true, keepToken: false, cancellationToken).ConfigureAwait(false)
                 : await OpenStreamAsync(source, leaveOpen: true, context, cancellationToken).ConfigureAwait(false);
+            ReferenceFollower.ThrowIfUnresolved(demuxer.Info);
             TrackInfo[] kept = [.. demuxer.Tracks.Where(t => tracks?.Invoke(t) ?? true)];
             Dictionary<int, (IAudioDecoder Decoder, IAudioEncoder Encoder, IAudioFilter? Filter)>? recoded = audio is null && filters is null ? null : [];
             try
