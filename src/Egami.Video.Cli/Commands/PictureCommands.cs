@@ -754,7 +754,7 @@ internal static class PictureCommands
     private static string Describe(FrameSource source, double duration)
     {
         VideoTrackInfo track = source.Track;
-        List<string> parts = [TimeValue.Format(duration), $"{track.Width}x{track.Height}", CodecNames.Name(track.CodecId)];
+        List<string> parts = [TimeValue.Format(duration), $"{track.Width}x{track.Height}", CodecNames.Name(track)];
         if (track.FrameRate is { } rate && rate.ToDouble() > 0)
         {
             parts.Add(string.Create(CultureInfo.InvariantCulture, $"{rate.ToDouble():0.###} fps"));

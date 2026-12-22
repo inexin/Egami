@@ -48,6 +48,32 @@ Matroska, whichever holds the codec. So does uncompressed video in another layou
 
 Packets of 2vuy, v210 and raw tracks are written as they come; planar 4:2:2, YUY2 and BGR packets are repacked frame by frame.
 
+## Classic QuickTime codecs
+
+The codecs of QuickTime's early years read like any other. The track keeps its codec id (`CodecIds.QuickTimeVideo` or
+`CodecIds.QuickTimeAudio`) and its sample description, whose FourCC names the codec, so a remux copies it byte for byte.
+
+| Codec | FourCC | Decodes to | Encodes |
+| --- | --- | --- | --- |
+| Animation | `rle ` | 1 to 32 bits, gray and alpha included | 8-bit gray, 24-bit and 32-bit with alpha |
+| PNG | `png ` | as the PNG is | 8-bit gray, 24-bit and 32-bit with alpha |
+| Apple Video | `rpza` | 16-bit color | no |
+| Graphics | `smc ` | 8-bit indexed color | no |
+| Cinepak | `cvid` | 24-bit color, gray or indexed | no |
+| Planar RGB | `8BPS` | 8, 24 and 32 bits | no |
+| Raw RGB | `raw ` | 1 to 32 bits, gray and indexed included (24-bit reads as uncompressed video, below) | yes, 24-bit |
+| Component Video | `yuv2` | 4:2:2 planes, BT.601 full range | no |
+| Intel Raw | `YVU9` | 4:1:0 planes, BT.601 full range | no |
+| IMA 4:1 | `ima4` | 16-bit sound | no |
+| MACE 3:1 and 6:1 | `MAC3`, `MAC6` | 8-bit sound | no |
+
+`VideoCodecs.QuickTime` decodes the video, with frames as G, B and R planes (the identity matrix) unless the table says
+otherwise; [Audio](audio.md) covers IMA 4:1 and MACE. `VideoCodecs.QuickTimeAnimation` and `VideoCodecs.QuickTimePng`
+write lossless video, the depth set by the first frame. Sorenson Video and ProRes are not decoded.
+
+`egami-video info` names these codecs, `run` and `encode` write the two lossless ones with `--codec qtrle` or
+`--codec png`, and every command that decodes reads all of the table.
+
 ## Compressed movie headers
 
 Some .mov files, mostly older ones made for the web, store the movie header compressed (cmov with zlib). They read, seek and

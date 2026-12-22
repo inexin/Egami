@@ -1588,7 +1588,9 @@ internal static class FfmpegTranslator
         "libaom-av1" or "libsvtav1" or "librav1e" or "av1" => "av1",
         "rawvideo" => "raw",
         "ffv1" => "ffv1",
-        _ => throw FfmpegMode.Unsupported($"-c:v {codec}", why: "egami-video encodes mjpeg, libvpx (VP8), libvpx-vp9, libaom-av1, ffv1 and rawvideo, and copies"),
+        "qtrle" => "qtrle",
+        "png" => "png",
+        _ => throw FfmpegMode.Unsupported($"-c:v {codec}", why: "egami-video encodes mjpeg, libvpx (VP8), libvpx-vp9, libaom-av1, ffv1, qtrle, png and rawvideo, and copies"),
     };
 
     private static string AudioCodec(string codec) => codec switch

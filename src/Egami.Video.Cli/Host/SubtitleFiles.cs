@@ -101,7 +101,7 @@ internal static class SubtitleFiles
     {
         return SubtitleDocument.IsTextCodec(track.CodecId)
             ? SubtitleDocument.ReadTrack(demuxer, track, options, session.Context)
-            : throw new UsageException($"{display}: track {track.Number} is {CodecNames.Name(track.CodecId)}, a picture subtitle; only text subtitles (SRT, WebVTT, ASS, SSA, mov_text) can be read as text.");
+            : throw new UsageException($"{display}: track {track.Number} is {CodecNames.Name(track)}, a picture subtitle; only text subtitles (SRT, WebVTT, ASS, SSA, mov_text) can be read as text.");
     }
 
     /// <summary>The packets of one subtitle track made in memory, read like a file.</summary>

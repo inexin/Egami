@@ -31,7 +31,7 @@ internal static class EncodeCommand
         Option<string?> output = new("--output", "-o") { Description = "The clip to write, or - for standard output (with --format).", HelpName = "path" };
         Option<string?> format = new("--format", "-f") { Description = "The container by name or extension (mkv, avi, mp4, mov, y4m), when -o's extension does not say; always for -o -.", HelpName = "container" };
         Option<string?> rate = new("--rate") { Description = "Frames per second, such as 25, 29.97 or 30000/1001; 25 for images, and a video's own rate for a video.", HelpName = "fps" };
-        Option<string?> codec = new("--codec", "-c") { Description = "The video codec: mjpeg (the default), vp8 or vp9 (for webm, mkv and ivf), av1 (also for mp4 and obu), ffv1 (lossless, for mkv and avi), or raw (uncompressed, the default for y4m).", HelpName = "codec" };
+        Option<string?> codec = new("--codec", "-c") { Description = "The video codec: mjpeg (the default), vp8 or vp9 (for webm, mkv and ivf), av1 (also for mp4 and obu), ffv1 (lossless, for mkv and avi), qtrle or png (lossless QuickTime Animation and PNG, for mov and mkv), or raw (uncompressed, the default for y4m).", HelpName = "codec" };
         Option<int?> quality = new("--quality") { Description = "Quality from 0 to 100: 75 by default for Motion JPEG, 60 for VP8, VP9 and AV1.", HelpName = "0-100" };
         Option<int?> effort = new("--effort") { Description = "VP8, VP9 and AV1: how hard to work, 0 (fastest) to 10 (smallest); 4 by default.", HelpName = "0-10" };
         Option<string?> bitrate = new("--bitrate", "-b") { Description = "VP8, VP9 and AV1: aim at this average bitrate instead of a quality, such as 2000k or 1.5M.", HelpName = "bits/s" };
@@ -285,12 +285,13 @@ internal static class EncodeCommand
         {
             "mjpeg" or "mjpg" or "motion-jpeg" or "motionjpeg" => VideoCodecs.MotionJpeg,
             "raw" or "rawvideo" or "uncompressed" => RawVideoCodec.Instance,
+            _ when CodecNames.QuickTimeEncoder(key) is { } quickTime => quickTime,
             _ => session.Context.Codecs.FirstOrDefault(c => string.Equals(c.Name, key, StringComparison.OrdinalIgnoreCase) || string.Equals(CodecNames.Name(c.CodecId), key, StringComparison.OrdinalIgnoreCase))
-                ?? throw new UsageException($"'{name}' is not a codec egami-video knows; it encodes mjpeg, vp8, vp9, av1, ffv1 and raw."),
+                ?? throw new UsageException($"'{name}' is not a codec egami-video knows; it encodes mjpeg, vp8, vp9, av1, ffv1, qtrle, png and raw."),
         };
         if (!codec.CanEncode)
         {
-            throw new UsageException($"egami-video can decode {codec.Name} but not encode it; it encodes mjpeg, vp8, vp9, av1, ffv1 and raw.");
+            throw new UsageException($"egami-video can decode {codec.Name} but not encode it; it encodes mjpeg, vp8, vp9, av1, ffv1, qtrle, png and raw.");
         }
 
         return container is Y4mFormat && codec != RawVideoCodec.Instance

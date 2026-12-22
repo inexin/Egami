@@ -10,12 +10,12 @@ Egami.Video.Cli`). `egami-video ffmpeg` and `egami-video ffprobe` take a subset 
 - `info`: container, duration, tracks, codecs, tags and chapters. `--json` (or `--format json`) for scripts.
 - Copy packets, never decode, so any codec works (H.264, HEVC and AAC included): `remux`, `trim`, `concat`, `segment`,
   `timestamps`, `extract`, `embed`, `metadata`.
-- Decode, so the codec must be one Egami.Video decodes (Motion JPEG, VP8, VP9, AV1, FFV1, uncompressed; PCM, FLAC, Opus,
+- Decode, so the codec must be one Egami.Video decodes (Motion JPEG, VP8, VP9, AV1, FFV1, uncompressed, classic QuickTime; PCM, FLAC, Opus,
   Vorbis, MP3, AC-3, AAC LC): `frames`, `thumbnail`, `scenes`, `analyze`, `sheet`, `animate`, `waveform`, `spectrum`, `hash`,
   `compare`, `audio`, and the editing commands `join`, `fade`, `overlay`, `pip`, `stack`, `speed`, `reverse`, `loop`, `freeze`,
   `slideshow`, `stabilize`, `edit`.
 - Write video: `encode` (images, an image sequence, an animated SVG or a video) and `run` (egami's steps on every frame) write
-  Motion JPEG, VP8, VP9, AV1, FFV1 or uncompressed video. There is no H.264 or HEVC encoder: those are copied, never written.
+  Motion JPEG, VP8, VP9, AV1, FFV1, QuickTime Animation (`qtrle`) and PNG (`png`) or uncompressed video. There is no H.264 or HEVC encoder: those are copied, never written.
 - `subs convert|shift|sync|extract|embed`: SRT, WebVTT and ASS files and subtitle tracks. `subs burn video subs out` draws
   them into the picture and encodes the video again (`--fonts-dir`, `--force-style`, `--subtitle-track`), as `-vf subtitles`.
 - `formats` lists the containers and codecs; `hwprobe` the GPU video engines; `verify` checks FFV1 files.
@@ -86,7 +86,7 @@ Resources: `egami-video://schema/info` and `egami-video://schema/metadata` (the 
 
 - Expecting `trim` to cut on the exact frame: it starts at the keyframe at or before `--from`. Add `--smart` (VP8, VP9, AV1)
   or `--reencode`.
-- Asking `encode` or `run` for H.264 or HEVC: they write Motion JPEG, VP8, VP9, AV1, FFV1 or uncompressed video. `remux` copies
+- Asking `encode` or `run` for H.264 or HEVC: they write Motion JPEG, VP8, VP9, AV1, FFV1, QuickTime Animation and PNG or uncompressed video. `remux` copies
   an H.264 or HEVC track into another container.
 - Running a decoding command on H.264 or HEVC: the CLI decodes the royalty-free codecs only; the copying commands work on any.
 - Reading frame numbers as 1-based: `#0` is the first frame.

@@ -177,7 +177,7 @@ internal sealed class TrackSelection
     {
         return tracks.Count == 0
             ? "no tracks"
-            : string.Join(", ", tracks.Select(t => $"{t.Number} ({Kinds.Name(t.Kind)} {CodecNames.Name(t.CodecId)}{(t.Language is { } language ? ", " + language : string.Empty)})"));
+            : string.Join(", ", tracks.Select(t => $"{t.Number} ({Kinds.Name(t.Kind)} {CodecNames.Name(t)}{(t.Language is { } language ? ", " + language : string.Empty)})"));
     }
 }
 

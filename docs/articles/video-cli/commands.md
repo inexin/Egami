@@ -584,7 +584,7 @@ Options:
   --original-size <WxH>                 The frame size the subtitles were written for, when the file does not say, as ffmpeg's original_size; letters keep their proportions on frames of another shape.
   --no-system-fonts                     Draw only with the fonts of --fonts-dir and those attached to the file, not the system's.
   --no-substitutes                      Leave out Egami.Fonts.Substitutes, which draws files written for Arial, Times New Roman and other common fonts at the same widths where those are not installed.
-  -c, --codec <codec>                   The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1 or raw. The input's codec when Egami.Video can encode it, else mjpeg.
+  -c, --codec <codec>                   The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw. The input's codec when Egami.Video can encode it, else mjpeg.
   --quality <1-100>                     The encoder's quality from 1 to 100.
   --keyframe-interval <frames>          The most frames from one keyframe to the next; FFV1 makes every frame a keyframe unless this is given.
   --slices <count>                      FFV1: slices a frame is cut into, coded in parallel, 1 to 1024; picked from the frame size by default.
@@ -655,7 +655,7 @@ Options:
   -o, --output <path>                   The clip to write, or - for standard output (with --format).
   -f, --format <container>              The container by name or extension (mkv, avi, mp4, mov, y4m), when -o's extension does not say; always for -o -.
   --rate <fps>                          Frames per second, such as 25, 29.97 or 30000/1001; 25 for images, and a video's own rate for a video.
-  -c, --codec <codec>                   The video codec: mjpeg (the default), vp8 or vp9 (for webm, mkv and ivf), av1 (also for mp4 and obu), ffv1 (lossless, for mkv and avi), or raw (uncompressed, the default for y4m).
+  -c, --codec <codec>                   The video codec: mjpeg (the default), vp8 or vp9 (for webm, mkv and ivf), av1 (also for mp4 and obu), ffv1 (lossless, for mkv and avi), qtrle or png (lossless QuickTime Animation and PNG, for mov and mkv), or raw (uncompressed, the default for y4m).
   --quality <0-100>                     Quality from 0 to 100: 75 by default for Motion JPEG, 60 for VP8, VP9 and AV1.
   --effort <0-10>                       VP8, VP9 and AV1: how hard to work, 0 (fastest) to 10 (smallest); 4 by default.
   -b, --bitrate <bits/s>                VP8, VP9 and AV1: aim at this average bitrate instead of a quality, such as 2000k or 1.5M.
@@ -700,7 +700,7 @@ Arguments:
 Options:
   -o, --output <path>                   Where the video goes when save has no path: a file, a folder, a template with {name}, or - with --format.
   -f, --format <container>              The output container (mkv, avi …), when the output's extension does not say.
-  --codec <codec>                       The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1 or raw. The input's codec when Egami.Video can encode it, else mjpeg.
+  --codec <codec>                       The video codec to encode with: mjpeg, vp8, vp9, av1, ffv1, qtrle, png or raw. The input's codec when Egami.Video can encode it, else mjpeg.
   --keyframe-interval <frames>          The most frames from one keyframe to the next; FFV1 makes every frame a keyframe unless this is given.
   --slices <count>                      FFV1: slices a frame is cut into, coded in parallel, 1 to 1024; picked from the frame size by default.
   --no-slice-crc                        FFV1: leave out the slice CRCs that let verify check the file.
@@ -1162,7 +1162,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1196,7 +1196,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1241,7 +1241,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1283,7 +1283,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1319,7 +1319,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1352,7 +1352,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1383,7 +1383,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1415,7 +1415,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1448,7 +1448,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1483,7 +1483,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1519,7 +1519,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.
@@ -1550,7 +1550,7 @@ Options:
   --rate <fps>                          The frame rate, such as 30 or 30000/1001. Default the first clip's.
   --fit <mode>                          How clips of another size fit the canvas: contain (the default, with bars), cover (cropped), stretch or none.
   --background <color>                  The colour behind clips that do not cover the canvas. Default black.
-  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, mjpeg (the default otherwise) or raw.
+  -c, --codec <codec>                   The video codec: vp9 (the default for webm), vp8, av1, ffv1, qtrle, png, mjpeg (the default otherwise) or raw.
   --quality <0-100>                     Quality from 0 to 100.
   -an, --no-audio                       Write no audio track.
   --smart                               Copy the untouched parts of clips instead of encoding them again (smart render), where the source matches the canvas and the encoder's stream.

@@ -72,7 +72,7 @@ With the `egami` tool installed too, `egami video info clip.mkv` runs `egami-vid
 
 Commands that copy packets (`remux`, `trim`, `concat`, `segment`, `timestamps`, `extract`, `embed`, `metadata`) never decode, so
 they work on any codec, H.264 and AAC included. Commands that decode need a codec Egami.Video decodes: Motion JPEG, VP8, VP9, AV1,
-FFV1 and uncompressed video, and PCM, FLAC, Opus and Vorbis audio. `encode` and `run` write Motion JPEG, VP8, VP9, AV1, FFV1 or uncompressed video; `encode --codec vp8`, `vp9` or `av1` takes
+FFV1, uncompressed video and [classic QuickTime's codecs](../guides/quicktime.md#classic-quicktime-codecs), and PCM, FLAC, Opus and Vorbis audio. `encode` and `run` write Motion JPEG, VP8, VP9, AV1, FFV1, QuickTime Animation and PNG or uncompressed video; `encode --codec vp8`, `vp9` or `av1` takes
 `--effort` and `--bitrate` (see [Encoding video](../guides/video-encoding.md)). `--keyframe-interval` spaces keyframes for any codec.
 
 `--codec ffv1` writes lossless FFV1 version 3 to Matroska or AVI, with the archival defaults: every frame a keyframe, slice CRCs
@@ -178,6 +178,9 @@ for drop-frame timecode at 29.97 or 59.94 frames a second. It replaces a .mov in
 such as TITLE, DATE, LOCATION, MAKE and MODEL are written as QuickTime meta keys too (com.apple.quicktime.make and the like),
 and `--set com.apple.quicktime.rating.user=5` writes that key. QuickTime has no fragmented layout, so `--fragment` to a .mov
 writes fragmented MP4.
+
+`--codec qtrle` (QuickTime Animation) and `--codec png` on `encode` and `run` write lossless video for editing applications,
+with alpha when the frames have it. `info` names a classic QuickTime track by its codec, such as Cinepak or IMA 4:1.
 
 ```sh
 egami-video remux in.avi -o camera.mov --timecode 01:00:00:00
