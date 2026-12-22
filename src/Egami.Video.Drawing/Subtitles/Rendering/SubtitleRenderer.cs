@@ -19,7 +19,8 @@ namespace Egami.Video.Subtitles.Rendering;
 /// <para>
 /// Picture subtitles (Blu-ray, DVD and DVB) are drawn from their own pixels: each is decoded when it first shows, scaled when the
 /// video is not the size of the disc's frame (<see cref="SubtitleRenderOptions.PictureFit"/> says where it goes) and kept
-/// while it stays on screen. The font and style options do not apply to them.
+/// while it stays on screen. The font and style options do not apply to them. A DVB stream may send colours of its own
+/// for PQ or HLG video; those are drawn into such frames as they are, and other colours go in as SDR at 203 cd/m² white.
 /// </para>
 /// <para>
 /// The renderer draws ASS and SSA styles (font, size, bold, italic, underline, strikeout, colors with alpha, outline and shadow,
@@ -260,7 +261,8 @@ public sealed class SubtitleRenderer : IDisposable
         long time = Nanoseconds(frame.Timestamp);
         if (_pictures is not null)
         {
-            CueImage[] images = _pictures.Select(time, raster.Width, raster.Height, _context.Egami);
+            int transfer = frame.Color?.TransferCharacteristics is 16 or 18 ? frame.Color.Value.TransferCharacteristics : 0;
+            CueImage[] images = _pictures.Select(time, raster.Width, raster.Height, transfer, _context.Egami);
             for (int i = 0; i < images.Length; i++)
             {
                 images[i].BlendInto(raster, KeyOf(frame));
@@ -304,7 +306,7 @@ public sealed class SubtitleRenderer : IDisposable
         long at = Nanoseconds(time);
         if (_pictures is not null)
         {
-            foreach (CueImage image in _pictures.Select(at, raster.Width, raster.Height, raster.Context))
+            foreach (CueImage image in _pictures.Select(at, raster.Width, raster.Height, 0, raster.Context))
             {
                 image.BlendInto(raster);
             }

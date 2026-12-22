@@ -124,7 +124,7 @@ internal static class Seeds
     public static void WriteDvbSub(string directory)
     {
         string seeds = Directory.CreateDirectory(Path.Combine(directory, "dvbsub")).FullName;
-        foreach (string name in (string[])["dvb-sd", "dvb-hd"])
+        foreach (string name in (string[])["dvb-sd", "dvb-hd", "dvb-uhd"])
         {
             using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine("tests", "video", "corpus", "subtitles", "pictures", name + ".mkv"));
             List<byte> output = [.. demuxer.Tracks[0].CodecPrivate.Span];

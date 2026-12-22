@@ -16,8 +16,9 @@ namespace Egami.Video.Subtitles;
 /// <para>
 /// A subtitle that changes while it shows (a fade, or colours that move) gives one cue for each of its looks. One that never
 /// says when it goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds; a DVB subtitle also
-/// goes when its page's time-out passes. DVB text objects and 3D depth are not drawn, and its colours are read from the
-/// BT.601 tables every DVB stream has, not from the alternative ones a UHD stream may add.
+/// goes when its page's time-out passes. DVB text objects and 3D depth are not drawn, and <see cref="Decode"/> reads its
+/// colours from the BT.601 tables every DVB stream has. Egami.Video.Drawing takes the PQ or HLG tables a UHD stream may add
+/// when it draws into HDR video.
 /// </para>
 /// <para>
 /// Damaged subtitles are reported through <see cref="MediaContext.Warnings"/> and what can be read of them is kept. Instances
@@ -176,6 +177,12 @@ public sealed class PictureSubtitles
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _entries.Length);
         return _entries[index].Look.Draw(Canvas, _context);
     }
+
+    /// <summary>
+    /// Draws a subtitle with the colours the stream sends for HDR video of a transfer, 16 (PQ) or 18 (HLG), for
+    /// Egami.Video.Drawing; <see langword="null"/> when it sends none.
+    /// </summary>
+    internal IReadOnlyList<HdrSubtitlePicture>? DecodeHdr(int index, int transfer) => _entries[index].Look.DrawHdr(Canvas, _context, transfer);
 
     private static PictureSubtitles LoadSup(string path, int track, MediaContext context)
     {

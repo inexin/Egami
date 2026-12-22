@@ -108,6 +108,9 @@ Blu-ray (PGS), DVD (VobSub) and DVB subtitles are pictures, read by Egami.Video'
 decoded when it first shows, blended in the frame's own matrix, range and bit depth (HDR white at 203 cd/m²) and kept while
 it stays on screen. The font and style options do not apply.
 
+A UHD DVB stream may send its colours for HDR video too (EN 300 743's alternative CLUT). A PQ frame takes the stream's PQ
+colours and an HLG frame its HLG ones, as they are; without them, and in SDR video, the standard colours are used.
+
 [!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-pictures)]
 
 The disc or broadcast placed each subtitle on its own frame (`PictureSubtitles.Canvas`). A video of another size, cropped or resized

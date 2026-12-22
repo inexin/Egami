@@ -2704,7 +2704,7 @@ static void ReadPgs(Stream stream)
 }
 
 // DVB subtitles: five bytes of codec private data (the page ids and the service type), then packets, each two bytes of
-// length and that much data. Every cue's pictures are decoded.
+// length and that much data. Every cue's pictures are decoded, in their SDR and their HDR colours.
 static void ReadDvbSub(Stream stream)
 {
     byte[] data = ReadAll(stream);
@@ -2728,6 +2728,14 @@ static void ReadDvbSub(Stream stream)
         foreach (SubtitlePicture picture in entry.Look.Draw(decoder.Canvas, context))
         {
             picture.Dispose();
+        }
+
+        foreach (int transfer in (int[])[16, 18])
+        {
+            foreach (HdrSubtitlePicture picture in entry.Look.DrawHdr(decoder.Canvas, context, transfer) ?? [])
+            {
+                picture.Dispose();
+            }
         }
     }
 }

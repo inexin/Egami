@@ -133,8 +133,9 @@ goes lasts until the next one, or, for the last one, as long as its packet or 10
 preferences and are not applied. Damaged subtitles are reported through `MediaContext.Warnings`.
 
 For DVB subtitles (ETSI EN 300 743), pages, regions, 2, 4 and 8-bit and progressive objects, the default colour tables,
-the display definition with its window and the page time-out are followed. Colours are read from the BT.601 tables every
-stream has, not from the alternative ones a UHD stream may add; text objects and 3D depth are not drawn. Where several
+the display definition with its window and the page time-out are followed. `Decode` reads colours from the BT.601 tables
+every stream has; a UHD stream may add tables for HDR video, which burn-in uses (see
+[Burning in subtitles](subtitle-burn-in.md#picture-subtitles)). Text objects and 3D depth are not drawn. Where several
 services share one stream, the page ids in the track say which is read.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/PictureSubtitles.cs#picture-subtitles)]

@@ -1,0 +1,21 @@
+{
+ "width": 3840,
+ "height": 2160,
+ "cues": [
+  {
+   "start": 90000,
+   "end": 270000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 100,
+     "y": 200,
+     "width": 64,
+     "height": 32,
+     "forced": false,
+     "sha256": "c275c9b095d0ed0254bde29c70d0a0a39fe10e4ec21d35bdad41e85dc69dcea5"
+    }
+   ]
+  }
+ ]
+}
