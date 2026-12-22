@@ -20,6 +20,7 @@ public class DegenerateGeometryTests
     [
         "stretch-1bit-wrapped-width", "paint-oval-wrapped-height", "frame-oval-wrapped-height",
         "round-rect-wrapped-height", "arc-wrapped-height", "matte-aligns-past-the-end",
+        "source-rect-far-past-bitmap",
     ];
 
     public static TheoryData<string> Names() => [.. AllNames];
@@ -54,6 +55,10 @@ public class DegenerateGeometryTests
                     break;
                 }
 
+            case "source-rect-far-past-bitmap":
+                // An 8 × 1 bitmap whose source rect starts 32768 rows above it and as far to its left.
+                b.U16(0x0090).U16(1).Rect(0, 0, 1, 8).Rect(-32768, -32768, 1, -28161).Rect(0, 0, 4, 10).U16(0).U8(0x91);
+                break;
             default:
                 throw new ArgumentException(name);
         }
@@ -84,6 +89,22 @@ public class DegenerateGeometryTests
                 Assert.True(e is null or InvalidDataException or EndOfStreamException or NotSupportedException, e?.ToString());
             });
         }
+    }
+
+    // The source rows and columns with nothing to read were walked again for every destination pixel: seconds for a
+    // hundred bytes of picture. The bound is far above what drawing it takes and well below what that walk took.
+    [Trait("Category", "Timing")]
+    [Fact]
+    public async Task ASourceRectFarPastItsBitmapIsDrawnInTime()
+    {
+        var b = PictBuilder.V2(0, 0, 500, 500);
+        b.U16(0x0090).U16(1).Rect(0, 0, 1, 8).Rect(-32768, -32768, 1, 32767).Rect(0, 0, 500, 500).U16(0).U8(0x91);
+        byte[] picture = b.Align().U16(0x00FF).ToArray();
+
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await Completes(() => PictReader.Decode(picture));
+
+        Assert.InRange(watch.Elapsed, TimeSpan.Zero, TimeSpan.FromSeconds(1));
     }
 
     [Trait("Category", "Timing")]

@@ -72,6 +72,11 @@ internal static class Bits
         bool ditherCopy = (mode & TransferModes.DitherCopy) != 0;
         mode &= ~TransferModes.DitherCopy;
         bool bilevel = src.PixelSize == 1 && IsBlackAndWhite(src.Palette);
+        if (rows != null)
+        {
+            DropUnreadableRows(rows, src, srcLeft, 32 * ((srcW - 1) / 32 + 1));
+        }
+
         bool keepAlpha = preserveAlpha && src.PixelSize == 32 && src.CmpCount == 4 && mode == TransferModes.SrcCopy;
         int bitCap = 32 * ((srcW - 1) / 32 + 1);          // StretchBits reads whole longs of each source row
 
@@ -256,6 +261,32 @@ internal static class Bits
         palette.Length >= 2 && TransferModes.SameRgb(palette[0], new RgbaColor(255, 255, 255)) &&
         TransferModes.SameRgb(palette[1], new RgbaColor(0, 0, 0));
 
+    // Leaves out of each group the source rows nothing can be read from: a source rect far larger than its bitmap
+    // would otherwise be walked over again for every destination pixel.
+    private static void DropUnreadableRows(int[]?[] groups, PixMap src, int srcLeft, int cap)
+    {
+        long rowBits = src.RowBytes * 8L, totalBits = src.Data.Length * 8L;
+        int[]? previous = null, kept = null;
+        for (int k = 0; k < groups.Length; k++)
+        {
+            int[]? group = groups[k];
+            if (group == null)
+            {
+                continue;
+            }
+
+            if (!ReferenceEquals(group, previous))
+            {
+                previous = group;
+                kept = Array.FindAll(group, src.PixelSize == 1
+                    ? row => totalBits > 0 && (row * rowBits) + srcLeft + cap > 0 && (row * rowBits) + srcLeft - 1 < totalBits
+                    : row => row >= 0 && row < src.Height);
+            }
+
+            groups[k] = kept;
+        }
+    }
+
     // OR of the 1-bit source over the merged rows and columns [first, end) (relative to srcRect's left). Scaled
     // copies read the source's memory linearly the way StretchBits' row buffer does, zero past `cap` columns;
     // unscaled copies only take the bitmap's own pixels. False when no merged pixel was readable.
@@ -266,23 +297,27 @@ internal static class Bits
         long rowBits = src.RowBytes * 8L, totalBits = src.Data.Length * 8L;
         foreach (int row in rows)
         {
-            for (int i = first; i < end && i < cap; i++)
+            if (!scaled && (row < 0 || row >= src.Height))
             {
-                long address = row * rowBits + srcLeft + i;
-                if (!scaled && (srcLeft + i < 0 || srcLeft + i >= src.Width || row < 0 || row >= src.Height))
-                {
-                    continue;
-                }
+                continue;
+            }
 
-                if (address < 0 || address >= totalBits)
-                {
-                    continue;
-                }
+            // Only the columns whose bits are there, so that a huge source rect costs no more than its bitmap.
+            long start = (row * rowBits) + srcLeft;
+            long from = Math.Max(first, -start), to = Math.Min(Math.Min(end, cap), totalBits - start);
+            if (!scaled)
+            {
+                from = Math.Max(from, -(long)srcLeft);
+                to = Math.Min(to, (long)src.Width - srcLeft);
+            }
 
+            for (long address = start + from; address < start + to; address++)
+            {
                 any = true;
                 if (((src.Data[address >> 3] >> (7 - (int)(address & 7))) & 1) != 0)
                 {
                     bit = true;
+                    return true;
                 }
             }
         }
@@ -304,14 +339,8 @@ internal static class Bits
         alpha = 255;
         int maxIndex = -1, columns = 0;
         int sumR = 0, sumG = 0, sumB = 0;
-        for (int i = first; i < end; i++)
+        for (int x = Math.Max(srcLeft + first, 0); x < Math.Min(srcLeft + end, src.Width); x++)
         {
-            int x = srcLeft + i;
-            if (x < 0 || x >= src.Width)
-            {
-                continue;
-            }
-
             int n = 0, r = 0, g = 0, b = 0;
             foreach (int row in rows)
             {
