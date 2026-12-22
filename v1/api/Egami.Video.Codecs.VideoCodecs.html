@@ -255,6 +255,40 @@ while (decoder.TryReceive(out VideoFrame&lt;Rgb8&gt;? frame))
 
 
 
+  <a id="Egami_Video_Codecs_VideoCodecs_QuickTime_" data-uid="Egami.Video.Codecs.VideoCodecs.QuickTime*"></a>
+
+  <h3 id="Egami_Video_Codecs_VideoCodecs_QuickTime" data-uid="Egami.Video.Codecs.VideoCodecs.QuickTime">
+  QuickTime
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodecs.cs/#L38"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the classic QuickTime codecs: Animation, Apple Video, Graphics and raw RGB in a
+<a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_QuickTimeVideo">QuickTimeVideo</a> track. Frames are G, B and R planes (the identity matrix), with alpha at 32 bits.
+Decoding only.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static VideoCodec QuickTime { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.Codecs.VideoCodec.html">VideoCodec</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <a id="Egami_Video_Codecs_VideoCodecs_Vp8_" data-uid="Egami.Video.Codecs.VideoCodecs.Vp8*"></a>
 
   <h3 id="Egami_Video_Codecs_VideoCodecs_Vp8" data-uid="Egami.Video.Codecs.VideoCodecs.Vp8">
@@ -327,7 +361,7 @@ while (decoder.TryReceive(out VideoFrame&lt;Rgb8&gt;? frame))
 
   <h3 id="Egami_Video_Codecs_VideoCodecs_CreateDecoder_Egami_Video_VideoTrackInfo_Egami_Video_Codecs_VideoDecoderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Codecs.VideoCodecs.CreateDecoder(Egami.Video.VideoTrackInfo,Egami.Video.Codecs.VideoDecoderOptions,Egami.Video.MediaContext)">
   CreateDecoder(VideoTrackInfo, VideoDecoderOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodecs.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodecs.cs/#L49"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a decoder for a track, which hands out frames in the codec's own planar YUV layout.</p>
@@ -403,7 +437,7 @@ decoder.Flush();</code></pre>
 
   <h3 id="Egami_Video_Codecs_VideoCodecs_CreateDecoder__1_Egami_Video_VideoTrackInfo_Egami_Video_Codecs_VideoDecoderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Codecs.VideoCodecs.CreateDecoder``1(Egami.Video.VideoTrackInfo,Egami.Video.Codecs.VideoDecoderOptions,Egami.Video.MediaContext)">
   CreateDecoder&lt;TPixel&gt;(VideoTrackInfo, VideoDecoderOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodecs.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodecs.cs/#L68"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a decoder for a track that converts its frames to <code class="typeparamref">TPixel</code> pixels.</p>
@@ -485,7 +519,7 @@ decoder.Flush();</code></pre>
 
   <h3 id="Egami_Video_Codecs_VideoCodecs_Get_System_String_Egami_Video_MediaContext_" data-uid="Egami.Video.Codecs.VideoCodecs.Get(System.String,Egami.Video.MediaContext)">
   Get(string, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodecs.cs/#L73"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Codecs/VideoCodecs.cs/#L80"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Finds the registered codec with a codec id.</p>

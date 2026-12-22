@@ -155883,6 +155883,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Codecs.VideoCodecs.MotionJpeg
   nameWithType: VideoCodecs.MotionJpeg
+- uid: Egami.Video.Codecs.VideoCodecs.QuickTime
+  name: QuickTime
+  href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_QuickTime
+  commentId: P:Egami.Video.Codecs.VideoCodecs.QuickTime
+  fullName: Egami.Video.Codecs.VideoCodecs.QuickTime
+  nameWithType: VideoCodecs.QuickTime
+- uid: Egami.Video.Codecs.VideoCodecs.QuickTime*
+  name: QuickTime
+  href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_QuickTime_
+  commentId: Overload:Egami.Video.Codecs.VideoCodecs.QuickTime
+  isSpec: "True"
+  fullName: Egami.Video.Codecs.VideoCodecs.QuickTime
+  nameWithType: VideoCodecs.QuickTime
 - uid: Egami.Video.Codecs.VideoCodecs.Vp8
   name: Vp8
   href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_Vp8
