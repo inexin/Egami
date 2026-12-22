@@ -17,12 +17,25 @@ internal sealed partial class Reader
     private const long MaxMergedLength = 16 << 20;
 
     private readonly Dictionary<string, Keyframe[]> _slotKeys = new(StringComparer.Ordinal);
+    private readonly HashSet<IReadOnlyList<Keyframe>> _scaled = [];
     private int _merges;
     private long _mergedLength;
 
     // What a theme or the app says about the text of a slot's layers, and pictures the app gives.
     private readonly Dictionary<string, JsonElement> _textValues = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ReadOnlyMemory<byte>> _pictures = new(StringComparer.Ordinal);
+    // The app's slots whose value is of another kind than the file's.
+    private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
+
+    // What a slot's value holds. One of another kind would take away what the layer draws.
+    private enum SlotKind
+    {
+        Numbers,
+        Text,
+        Gradient,
+        Picture,
+    }
+
     // The slots something took: a property's value, a text, a picture.
     private readonly HashSet<string> _taken = new(StringComparer.Ordinal);
     private readonly HashSet<string> _takenText = new(StringComparer.Ordinal);
@@ -58,16 +71,16 @@ internal sealed partial class Reader
             switch (type)
             {
                 case "Color":
-                    _slots[id] = Property(keys, value, _byteColors ? 255 : 1);
+                    GiveByTheme(id, Property(keys, value, _byteColors ? 255 : 1));
                     break;
                 case "Scalar" or "Vector" or "Position":
-                    _slots[id] = Property(keys, value, 1);
+                    GiveByTheme(id, Property(keys, value, 1));
                     break;
                 case "Gradient":
-                    _slots[id] = GradientProperty(keys, value);
+                    GiveByTheme(id, GradientProperty(keys, value));
                     break;
                 case "Image" when value.ValueKind == JsonValueKind.Object && Text(value, "src") is string source:
-                    _slots[id] = Json(writer =>
+                    GiveByTheme(id, Json(writer =>
                     {
                         writer.WriteStartObject();
                         writer.WriteString("p", source);
@@ -81,9 +94,9 @@ internal sealed partial class Reader
                         }
 
                         writer.WriteEndObject();
-                    });
+                    }));
                     break;
-                case "Text":
+                case "Text" when keys.Length > 0 || value.ValueKind == JsonValueKind.Object:
                     // Keyframes hold documents of their own; a single value stands for every document of the file.
                     _textValues[id] = keys.Length > 0 ? rule.GetProperty("keyframes") : value;
                     break;
@@ -101,15 +114,15 @@ internal sealed partial class Reader
             if (value.ColorValue is Pixels.RgbaF32 color)
             {
                 float unit = _byteColors ? 255 : 1;
-                _slots[id] = Fixed([color.R * unit, color.G * unit, color.B * unit]);
+                GiveByApp(id, Fixed([color.R * unit, color.G * unit, color.B * unit]));
             }
             else if (value.NumberValue is float number)
             {
-                _slots[id] = Fixed([number]);
+                GiveByApp(id, Fixed([number]));
             }
             else if (value.VectorValue is System.Numerics.Vector2 pair)
             {
-                _slots[id] = Fixed([pair.X, pair.Y]);
+                GiveByApp(id, Fixed([pair.X, pair.Y]));
             }
             else if (value.TextValue is string text)
             {
@@ -127,6 +140,56 @@ internal sealed partial class Reader
         }
     }
 
+    private static SlotKind KindOf(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.Object)
+        {
+            return SlotKind.Numbers;
+        }
+
+        if (!value.TryGetProperty("k", out JsonElement k))
+        {
+            return Text(value, "p") is null ? SlotKind.Numbers : SlotKind.Picture;
+        }
+
+        if (k.ValueKind == JsonValueKind.Object)
+        {
+            return SlotKind.Gradient;
+        }
+
+        return k.ValueKind == JsonValueKind.Array && k.GetArrayLength() > 0 && k[0].ValueKind == JsonValueKind.Object
+            && k[0].TryGetProperty("s", out JsonElement s) && s.ValueKind == JsonValueKind.Object ? SlotKind.Text : SlotKind.Numbers;
+    }
+
+    // Sets a slot's value unless the file's holds something else: text, a gradient or a picture. A slot of numbers takes a
+    // gradient too, as a gradient's colours are numbers.
+    private bool Give(string id, JsonElement value)
+    {
+        if (_slots.TryGetValue(id, out JsonElement own) && KindOf(own) is SlotKind kind && kind != SlotKind.Numbers && kind != KindOf(value))
+        {
+            return false;
+        }
+
+        _slots[id] = value;
+        return true;
+    }
+
+    private void GiveByTheme(string id, JsonElement value)
+    {
+        if (!Give(id, value))
+        {
+            _report.Warn("Lottie.Theme", "A theme rule of another kind than its slot was left out.");
+        }
+    }
+
+    private void GiveByApp(string id, JsonElement value)
+    {
+        if (!Give(id, value))
+        {
+            _refused.Add(id);
+        }
+    }
+
     // The app's values no property took: a name the file has no slot of, or a value of another kind.
     private void WarnOfUnusedSlots()
     {
@@ -138,7 +201,7 @@ internal sealed partial class Reader
         foreach ((string id, LottieSlotValue value) in _options.Slots.OrderBy(s => s.Key, StringComparer.Ordinal))
         {
             HashSet<string> taken = value.TextValue is not null ? _takenText : value.ImageValue is not null ? _takenPictures : _taken;
-            if (taken.Contains(id))
+            if (taken.Contains(id) && !_refused.Contains(id))
             {
                 continue;
             }
@@ -348,7 +411,9 @@ internal sealed partial class Reader
     {
         string? id = Text(data, "sid");
         List<(float Time, JsonElement Document)> documents = [];
-        foreach (JsonElement key in Items(Resolve(data), "k"))
+        // A slot no file declares may have been given numbers: the text stays the layer's own.
+        bool other = id is not null && _slots.TryGetValue(id, out JsonElement slot) && KindOf(slot) != SlotKind.Text;
+        foreach (JsonElement key in Items(other ? data : Resolve(data), "k"))
         {
             if (key.TryGetProperty("s", out JsonElement s) && s.ValueKind == JsonValueKind.Object)
             {
