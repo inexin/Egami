@@ -17,7 +17,7 @@ namespace Egami.Video.Subtitles.Rendering;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Picture subtitles (Blu-ray and DVD) are drawn from their own pixels: each is decoded when it first shows, scaled when the
+/// Picture subtitles (Blu-ray, DVD and DVB) are drawn from their own pixels: each is decoded when it first shows, scaled when the
 /// video is not the size of the disc's frame (<see cref="SubtitleRenderOptions.PictureFit"/> says where it goes) and kept
 /// while it stays on screen. The font and style options do not apply to them.
 /// </para>
@@ -78,7 +78,7 @@ public sealed class SubtitleRenderer : IDisposable
     private readonly PictureTrack? _pictures;
 
     /// <summary>Creates a renderer for picture subtitles.</summary>
-    /// <param name="pictures">The subtitles, from a Blu-ray or DVD track or file.</param>
+    /// <param name="pictures">The subtitles, from a Blu-ray, DVD or DVB track or a disc subtitle file.</param>
     /// <param name="options">Which of them to draw and where, or <see langword="null"/> for the defaults.</param>
     /// <param name="context">Where warnings go, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="pictures"/> is <see langword="null"/>.</exception>
@@ -201,7 +201,7 @@ public sealed class SubtitleRenderer : IDisposable
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The file has no subtitle track <paramref name="track"/>.</exception>
-    /// <exception cref="NotSupportedException">The track holds subtitles Egami.Video does not read, such as DVB's.</exception>
+    /// <exception cref="NotSupportedException">The track holds subtitles Egami.Video does not read.</exception>
     /// <exception cref="UnsupportedFormatException">No registered container matches the file.</exception>
     /// <exception cref="CorruptDataException">The file's headers break the format's rules.</exception>
     /// <example>

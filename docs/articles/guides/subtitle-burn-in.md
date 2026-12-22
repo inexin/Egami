@@ -2,7 +2,7 @@
 
 Egami.Video.Drawing draws subtitles into video frames: the cues of a `SubtitleDocument` (SRT, WebVTT, ASS or SSA, see
 [Subtitles](subtitles.md)) become pixels of the picture, as FFmpeg's `subtitles` filter burns them in, and so do
-[Blu-ray and DVD picture subtitles](#picture-subtitles). It is fully managed:
+[Blu-ray, DVD and DVB picture subtitles](#picture-subtitles). It is fully managed:
 the text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) and drawn with
 Egami.Drawing. The package ships with Egami.Video, at its version; `egami-video subs burn` does the same from a shell.
 
@@ -102,7 +102,7 @@ with them:
 
 ## Picture subtitles
 
-Blu-ray (PGS) and DVD (VobSub) subtitles are pictures, read by Egami.Video's `PictureSubtitles` (see
+Blu-ray (PGS), DVD (VobSub) and DVB subtitles are pictures, read by Egami.Video's `PictureSubtitles` (see
 [Subtitles](subtitles.md#picture-subtitles)). `SubtitleRenderer` takes them in place of a document, and
 `FromTrack` takes a picture track, so `SubtitleBurnIn`, `AsEffect` and `subs burn` work with them unchanged. A picture is
 decoded when it first shows, blended in the frame's own matrix, range and bit depth (HDR white at 203 cd/m²) and kept while
@@ -110,7 +110,7 @@ it stays on screen. The font and style options do not apply.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SubtitleBurnIn.cs#burnin-pictures)]
 
-The disc placed each subtitle on its own frame (`PictureSubtitles.Canvas`). A video of another size, cropped or resized
+The disc or broadcast placed each subtitle on its own frame (`PictureSubtitles.Canvas`). A video of another size, cropped or resized
 since, gets that frame scaled to the video's width and centred, and `PictureFit` says what happens to a subtitle that then
 falls outside:
 

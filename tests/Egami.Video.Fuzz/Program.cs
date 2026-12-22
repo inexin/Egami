@@ -13,6 +13,7 @@ using Egami.Video.Containers;
 using Egami.Video.Filters;
 using Egami.Video.Hardware;
 using Egami.Video.Subtitles;
+using Egami.Video.Subtitles.Dvb;
 using Egami.Video.Subtitles.Dvd;
 using Egami.Video.Subtitles.Pgs;
 using Egami.Video.Subtitles.Rendering;
@@ -123,6 +124,7 @@ static Action<Stream> Target(string name) => name switch
     "burnin" => BurnIn,
     "vobsub" => ReadVobSub,
     "pgs" => ReadPgs,
+    "dvbsub" => ReadDvbSub,
     "vp9enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Vp9),
     "av1enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Av1),
     "trim" => Trim,
@@ -136,7 +138,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, qtaudio, opusenc, subs, subtrack, burnin, vobsub, pgs, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, qtraw, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, qtaudio, opusenc, subs, subtrack, burnin, vobsub, pgs, dvbsub, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, qtraw, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -2695,6 +2697,35 @@ static void ReadPgs(Stream stream)
     for (int i = 0; i < Math.Min(subtitles.Cues.Count, 16); i++)
     {
         foreach (SubtitlePicture picture in subtitles.Decode(i))
+        {
+            picture.Dispose();
+        }
+    }
+}
+
+// DVB subtitles: five bytes of codec private data (the page ids and the service type), then packets, each two bytes of
+// length and that much data. Every cue's pictures are decoded.
+static void ReadDvbSub(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    if (data.Length < 5)
+    {
+        return;
+    }
+
+    MediaContext context = Context();
+    DvbStream decoder = new(context, null, data.AsSpan(0, 5));
+    Rational clock = new(1, 1000);
+    for (int at = 5, i = 0; at + 2 <= data.Length && i < 256; i++)
+    {
+        int length = Math.Min(BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(at)), data.Length - at - 2);
+        decoder.Read(data.AsSpan(at + 2, length), new MediaTime(i * 1000L, clock));
+        at += 2 + length;
+    }
+
+    foreach (PictureEntry entry in decoder.Finish().Take(16))
+    {
+        foreach (SubtitlePicture picture in entry.Look.Draw(decoder.Canvas, context))
         {
             picture.Dispose();
         }

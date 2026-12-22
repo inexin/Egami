@@ -2,7 +2,7 @@
 # Egami.Video.Drawing: guide for coding agents
 
 Egami.Video.Drawing burns subtitles into video: it draws the cues of an Egami.Video `SubtitleDocument` (SRT, WebVTT, ASS, SSA)
-and Blu-ray and DVD picture subtitles (`PictureSubtitles`), into `YuvVideoFrame` planes in the frame's own matrix and bit depth, HDR included, or onto a `Raster<Rgba8>`, laid out with
+and Blu-ray, DVD and DVB picture subtitles (`PictureSubtitles`), into `YuvVideoFrame` planes in the frame's own matrix and bit depth, HDR included, or onto a `Raster<Rgba8>`, laid out with
 Egami.Fonts as libass lays them out, with ASS `\pos`, `\move`, `\fad` and collision stacking, and WebVTT cue settings,
 regions and `::cue` CSS. Full ASS override tags are drawn as libass draws them: `\t`, karaoke, clips, 3D turns and `\org`,
 shears, blur and drawings. It is in preview: vertical WebVTT cues and ruby come later, and are reported as warnings meanwhile.
@@ -35,7 +35,7 @@ and no `Configuration`.
 - `SubtitleRenderOptions`: `Fonts`, `FontFolders`, `UseSystemFonts` (true), `Fallback`, `ForceStyle`, `AuthoredSize`; for
   pictures `ForcedOnly` and `PictureFit` (`Inside`, `Keep`, `Squeeze`: where they go on a cropped or resized video).
 - `SubtitleRenderer.FromTrack(path, track, options, context)`: a file's subtitle track (text, with the fonts attached to
-  it, or PGS or VobSub pictures).
+  it, or PGS, VobSub or DVB pictures).
 - `new SubtitleBurnIn(...)`: the same as an `IVideoFilter`; it copies the frames sent to it.
 - `renderer.AsEffect()` with `EditEffect.Of`: burn subtitles into a `VideoEdit`.
 - From a shell: `egami-video subs burn in.mkv subs.srt out.mkv` (Egami.Video.Cli), and `-vf subtitles=` in its ffmpeg mode.
@@ -144,10 +144,10 @@ SubtitleRenderOptions options = new() { UseSystemFonts = false, Fallback = Subst
 using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), options, context);
 ```
 
-Blu-ray or DVD picture subtitles:
+Blu-ray, DVD or DVB picture subtitles:
 
 ```csharp
-// Blu-ray and DVD subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
+// Blu-ray, DVD and DVB subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
 // Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
 PictureSubtitles pictures = PictureSubtitles.Load("movie.idx");
 using SubtitleRenderer renderer = new(pictures, new SubtitleRenderOptions { PictureFit = PictureFit.Inside });

@@ -1,0 +1,44 @@
+{
+ "width": 1920,
+ "height": 1080,
+ "cues": [
+  {
+   "start": 90000,
+   "end": 360000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 140,
+     "y": 700,
+     "width": 800,
+     "height": 50,
+     "forced": false,
+     "sha256": "1afd439fd3931413cb82c9bd3d75eaab1efb822d0ff30d54a66acdf2229a410b"
+    },
+    {
+     "x": 140,
+     "y": 800,
+     "width": 600,
+     "height": 40,
+     "forced": false,
+     "sha256": "12a8ead6c87073db8e016c960d68a74dd7abfe338bceb37ea8ba3f9c7e98f83f"
+    }
+   ]
+  },
+  {
+   "start": 360000,
+   "end": 540000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 1700,
+     "y": 1040,
+     "width": 120,
+     "height": 40,
+     "forced": false,
+     "sha256": "05e8bb7b6c404d2e888ede5623c4473651b430b9de59872a0cd00ec839e0d349"
+    }
+   ]
+  }
+ ]
+}

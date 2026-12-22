@@ -148,6 +148,8 @@ public class PictureSubtitleDrawTests
     [Theory]
     [InlineData("pgs-1080p.mkv", 1.5)]
     [InlineData("dvd-pal.mkv", 1.0)]
+    [InlineData("dvb-sd.mkv", 2.0)]
+    [InlineData("dvb-hd.ts", 1.0)]
     public void FromTrackDrawsPictureTracks(string name, double seconds)
     {
         using SubtitleRenderer renderer = SubtitleRenderer.FromTrack(Path.Combine(Folder, name));

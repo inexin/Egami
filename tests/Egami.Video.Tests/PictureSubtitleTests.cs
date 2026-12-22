@@ -95,10 +95,10 @@ public class PictureSubtitleTests
     }
 
     /// <summary>Checks every cue of a presentation graphics file against the fixture script's pictures.</summary>
-    private static void CheckPgs(PictureSubtitles subtitles, JsonElement expected)
+    private static void CheckPgs(PictureSubtitles subtitles, JsonElement expected, string codec = CodecIds.Pgs, long shift = 0)
     {
         JsonElement[] wanted = [.. expected.GetProperty("cues").EnumerateArray()];
-        Assert.Equal(CodecIds.Pgs, subtitles.CodecId);
+        Assert.Equal(codec, subtitles.CodecId);
         Assert.Equal(expected.GetProperty("width").GetInt32(), subtitles.Canvas.Width);
         Assert.Equal(expected.GetProperty("height").GetInt32(), subtitles.Canvas.Height);
         Assert.Equal(wanted.Length, subtitles.Cues.Count);
@@ -107,8 +107,8 @@ public class PictureSubtitleTests
         {
             PictureSubtitleCue cue = subtitles.Cues[i];
             JsonElement want = wanted[i];
-            Assert.Equal(want.GetProperty("start").GetInt64(), cue.Start.Rescale(clock).Ticks);
-            Assert.Equal(want.GetProperty("end").GetInt64(), cue.End.Rescale(clock).Ticks);
+            Assert.Equal(want.GetProperty("start").GetInt64(), cue.Start.Rescale(clock).Ticks + shift);
+            Assert.Equal(want.GetProperty("end").GetInt64(), cue.End.Rescale(clock).Ticks + shift);
             Assert.Equal(want.GetProperty("forced").GetBoolean(), cue.Forced);
 
             IReadOnlyList<SubtitlePicture> pictures = subtitles.Decode(i);
@@ -151,6 +151,95 @@ public class PictureSubtitleTests
 
         CheckPgs(subtitles, Expected("pgs-1080p"));
         Assert.Empty(warnings);
+    }
+
+    [Theory]
+    [InlineData("dvb-sd", ".ts")]
+    [InlineData("dvb-sd", ".mkv")]
+    [InlineData("dvb-hd", ".ts")]
+    [InlineData("dvb-hd", ".mkv")]
+    public void DvbTrackMatchesTheFixture(string name, string extension)
+    {
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, name + extension));
+        TrackInfo info = demuxer.Tracks.Single(t => PictureSubtitles.IsPictureCodec(t.CodecId));
+        List<MediaWarning> warnings = [];
+
+        PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, info, MediaContext.Default with { Warnings = warnings.Add });
+
+        // A transport stream's times count from its first one, which in these files is at 1 s.
+        CheckPgs(subtitles, Expected(name), CodecIds.DvbSubtitle, extension == ".ts" ? 90_000 : 0);
+        Assert.Empty(warnings);
+    }
+
+    private static byte[] DvbSegment(byte kind, params byte[] body) =>
+        [0x0F, kind, 0, 1, (byte)(body.Length >> 8), (byte)body.Length, .. body];
+
+    [Theory]
+    [InlineData(new byte[] { 0, 1, 1 << 2 }, "text objects")] // An object coded as characters.
+    [InlineData(new byte[] { 0, 1, 3 << 2 }, "not known")] // A coding method that is not defined.
+    public void DvbObjectsThatAreNotDrawnWarn(byte[] body, string message)
+    {
+        // One 16x16 region of 4-bit pixels with object 1 at its corner, shown at the page's.
+        byte[] packet =
+        [
+            .. DvbSegment(0x10, 10, 2 << 2, 0, 0, 0, 0, 0, 0),
+            .. DvbSegment(0x11, 0, 0, 0, 16, 0, 16, 2 << 2, 0, 0, 0, 0, 1, 0, 0, 0, 0),
+            .. DvbSegment(0x13, [.. body, 0, 0, 0, 0]),
+            .. DvbSegment(0x80),
+        ];
+        TrackInfo track = new() { Number = 1, Kind = TrackKind.Subtitle, CodecId = CodecIds.DvbSubtitle, TimeBase = new Rational(1, 1000) };
+        List<MediaWarning> warnings = [];
+        using EncodedPacket encoded = Packet(packet, 0);
+
+        PictureSubtitles subtitles = PictureSubtitles.FromPackets(track, [encoded], MediaContext.Default with { Warnings = warnings.Add });
+
+        Assert.Empty(subtitles.Cues);
+        Assert.Contains(message, Assert.Single(warnings).Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void DamagedDvbPacketsDoNotThrow()
+    {
+        foreach (string name in (string[])["dvb-sd", "dvb-hd"])
+        {
+            using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, name + ".mkv"));
+            TrackInfo info = demuxer.Tracks[0];
+            List<byte[]> packets = [];
+            while (demuxer.ReadPacket() is { } read)
+            {
+                using (read)
+                {
+                    packets.Add(read.Data.ToArray());
+                }
+            }
+
+            Random random = new(7);
+            for (int run = 0; run < 300; run++)
+            {
+                List<EncodedPacket> damaged = [];
+                foreach ((byte[] data, int i) in packets.Select((p, i) => (p, i)))
+                {
+                    byte[] copy = data[..(random.Next(4) == 0 ? random.Next(data.Length) : data.Length)];
+                    for (int flips = random.Next(4); flips > 0 && copy.Length > 0; flips--)
+                    {
+                        copy[random.Next(copy.Length)] ^= (byte)(1 << random.Next(8));
+                    }
+
+                    damaged.Add(Packet(copy, i * 1000));
+                }
+
+                PictureSubtitles subtitles = PictureSubtitles.FromPackets(info, damaged, MediaContext.Default);
+                for (int i = 0; i < subtitles.Cues.Count; i++)
+                {
+                    foreach (SubtitlePicture picture in subtitles.Decode(i))
+                    {
+                        picture.Dispose();
+                    }
+                }
+
+                damaged.ForEach(p => p.Dispose());
+            }
+        }
     }
 
     [Fact]
