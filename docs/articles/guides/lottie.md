@@ -42,19 +42,30 @@ Lottie when its first 4 KB hold Lottie's keys, and loading it this way never ope
 
 ## What is drawn
 
-- Shape, solid, image, null and precomposition layers, with parents, time ranges, time stretch and time remap.
+- Shape, solid, image, text, null and precomposition layers, with parents, time ranges, time stretch and time remap.
 - Rectangles, ellipses, stars, polygons and Bézier paths, in groups with their own transforms and opacity.
 - Fills and strokes, solid or with linear and radial gradients; line widths, caps, joins, miter limits and dashes.
-- Trim paths.
-- Masks (add, subtract, intersect, inverted, with opacity) and track mattes (alpha and luma, plain and inverted).
+- Trim paths, repeaters, merge paths, offset paths, zigzags, rounded corners, pucker and bloat.
+- Masks (add, subtract, intersect, lighten, darken, difference; inverted, with opacity, expansion and feather) and track
+  mattes (alpha and luma, plain and inverted).
+- Blend modes on layers and shape groups.
 - Keyframes with easing, holds, curved motion paths and auto-orientation.
 - Slots, with the values the file gives them.
+
+## Text
+
+Text layers draw point and box text, justified, with tracking, line height, baseline shift, fill and stroke, and animators
+that move, turn, scale, skew, fade and recolour it letter by letter, word by word or line by line.
+
+A file that carries the outlines of its characters is drawn with them. Otherwise the text is set in the font the file names,
+from `LottieLoadOptions.Fonts` when you give a `FontCollection` and from the installed fonts when you do not, with fallback
+to installed fonts for characters it lacks.
 
 ## What is left out
 
 Each of these is a warning with a `Lottie.*` id in `Warnings` (the [diagnostics catalog](../diagnostics.md) lists them):
 
 - Expressions. Egami never runs a script; the property keeps its keyframes.
-- 3D layers are drawn flat.
-- Not drawn yet: text, merge paths, repeaters, offset and zigzag paths, blend modes, mask expansion and feather, and effects.
-- Rounded corners, pucker and bloat, twist and layer styles.
+- 3D layers are drawn flat, and the 3D turns of letters are left out.
+- Text on a path is drawn straight. Characters drawn from pictures or compositions are left out.
+- Effects, twist and layer styles are not drawn.
