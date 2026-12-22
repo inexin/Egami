@@ -693,11 +693,13 @@ internal sealed class Reader
                 };
             case "zz":
                 return new ShapeItem { Kind = ShapeKind.ZigZag, Amount = Property("s", 0f), Ridges = Property("r", 0f), PointType = Property("pt", 1f) };
+            case "rd":
+                return new ShapeItem { Kind = ShapeKind.RoundCorners, Amount = Property("r", 0f) };
+            case "pb":
+                return new ShapeItem { Kind = ShapeKind.PuckerBloat, Amount = Property("a", 0f) };
             default:
                 _report.Warn("Lottie.Unsupported", Text(item, "ty") switch
                 {
-                    "rd" => "Rounded corners are not applied.",
-                    "pb" => "Pucker and bloat is not applied.",
                     "tw" => "Twist is not applied.",
                     "no" => "Shape styles without paint are skipped.",
                     _ => "A shape of an unknown kind was left out.",

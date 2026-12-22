@@ -435,6 +435,12 @@ internal sealed class Renderer(Document document)
                     return Modifiers.ZigZag(contours, modifier.Amount.Scalar(frame), ridges, modifier.PointType.Scalar(frame, 1) >= 1.5f);
                 }
 
+            case ShapeKind.RoundCorners:
+                Count(points * 3);
+                return Modifiers.RoundCorners(contours, modifier.Amount.Scalar(frame));
+            case ShapeKind.PuckerBloat:
+                Count(points);
+                return Modifiers.PuckerBloat(contours, modifier.Amount.Scalar(frame) / 100);
             default:
                 return Trim(contours, modifier, frame);
         }

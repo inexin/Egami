@@ -13,13 +13,17 @@ internal static class Modifiers
     /// <summary>How many copies one repeater makes at most.</summary>
     public const int MaxCopies = 1024;
 
+    // How long a corner's handles are, of the way to the corner: near a quarter circle.
+    private const float Kappa = 0.5519f;
+
     /// <summary>How many points the outlines of one style may hold.</summary>
     public const int MaxPoints = 1_000_000;
 
     /// <summary>How many points merging and offsetting take, whose work grows with the square of them.</summary>
     public const int MaxBooleanPoints = 20_000;
 
-    public static bool Is(ShapeKind kind) => kind is ShapeKind.Trim or ShapeKind.Repeater or ShapeKind.MergePaths or ShapeKind.OffsetPaths or ShapeKind.ZigZag;
+    public static bool Is(ShapeKind kind) => kind is ShapeKind.Trim or ShapeKind.Repeater or ShapeKind.MergePaths or ShapeKind.OffsetPaths or ShapeKind.ZigZag
+        or ShapeKind.RoundCorners or ShapeKind.PuckerBloat;
 
     public static long Points(List<Contour> contours)
     {
@@ -231,6 +235,103 @@ internal static class Modifiers
         }
 
         return new Contour(points, contour.Closed) { Compound = contour.Compound };
+    }
+
+    /// <summary>Rounds the sharp corners, those without handles; a corner gives way at most to the middle of its sides.</summary>
+    public static List<Contour> RoundCorners(List<Contour> contours, float radius)
+    {
+        if (!(radius > 0))
+        {
+            return contours;
+        }
+
+        Check(Points(contours) * 3);
+        List<Contour> result = [];
+        foreach (Contour contour in contours)
+        {
+            BezierShape shape = contour.ToShape();
+            Vector2[] v = shape.Vertices;
+            int n = v.Length;
+            List<Vector2> vertices = new(n * 2), inTangents = new(n * 2), outTangents = new(n * 2);
+
+            void Add(Vector2 vertex, Vector2 into, Vector2 from)
+            {
+                vertices.Add(vertex);
+                inTangents.Add(into);
+                outTangents.Add(from);
+            }
+
+            for (int k = 0; k < n; k++)
+            {
+                bool end = !shape.Closed && (k == 0 || k == n - 1);
+                if (end || shape.InTangents[k] != default || shape.OutTangents[k] != default)
+                {
+                    Add(v[k], shape.InTangents[k], shape.OutTangents[k]);
+                    continue;
+                }
+
+                // The corner gives two points, one on each side, with handles toward where it was.
+                Vector2 before = Toward(v[k], v[(k + n - 1) % n], radius), after = Toward(v[k], v[(k + 1) % n], radius);
+                Add(before, default, (v[k] - before) * Kappa);
+                Add(after, (v[k] - after) * Kappa, default);
+            }
+
+            if (Contour.From(new BezierShape([.. vertices], [.. inTangents], [.. outTangents], shape.Closed)) is Contour rounded)
+            {
+                rounded.Compound = contour.Compound;
+                result.Add(rounded);
+            }
+        }
+
+        return result;
+    }
+
+    private static Vector2 Toward(Vector2 from, Vector2 to, float length)
+    {
+        float distance = Vector2.Distance(from, to);
+        return distance > 0 ? Vector2.Lerp(from, to, MathF.Min(distance / 2, length) / distance) : from;
+    }
+
+    /// <summary>
+    /// Draws the vertices toward their middle and pushes the handles away for a positive <paramref name="amount"/> (1 is all the
+    /// way), the other way around for a negative one.
+    /// </summary>
+    public static List<Contour> PuckerBloat(List<Contour> contours, float amount)
+    {
+        if (amount == 0 || !float.IsFinite(amount))
+        {
+            return contours;
+        }
+
+        List<Contour> result = [];
+        foreach (Contour contour in contours)
+        {
+            if (contour.Segments == 0)
+            {
+                result.Add(contour);
+                continue;
+            }
+
+            // The middle of the outline's own box, as Skottie has it and After Effects draws.
+            RectF box = ToPath([contour]).TightBounds;
+            if (!box.IsFinite)
+            {
+                result.Add(contour);
+                continue;
+            }
+
+            Vector2 center = new(box.X + (box.Width / 2), box.Y + (box.Height / 2));
+            List<Vector2> points = new(contour.Points.Count);
+            for (int i = 0; i < contour.Points.Count; i++)
+            {
+                // Every third point is a vertex, the two between are handles.
+                points.Add(Vector2.Lerp(contour.Points[i], center, i % 3 == 0 ? amount : -amount));
+            }
+
+            result.Add(new Contour(points, contour.Closed) { Compound = contour.Compound });
+        }
+
+        return result;
     }
 
     // The unit vector a quarter turn back from a direction; to the right of a flat one where it has none.

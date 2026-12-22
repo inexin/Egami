@@ -96,6 +96,8 @@ internal enum ShapeKind
     MergePaths,
     OffsetPaths,
     ZigZag,
+    RoundCorners,
+    PuckerBloat,
 }
 
 /// <summary>One item of a shape layer.</summary>
@@ -175,7 +177,7 @@ internal sealed class ShapeItem
     /// <summary>Gets whether the trim runs along all shapes as one (2) rather than along each.</summary>
     public bool Sequential { get; init; }
 
-    /// <summary>Gets how far an offset path grows or a zigzag swings.</summary>
+    /// <summary>Gets how far an offset path grows or a zigzag swings, a corner's radius or how much to pucker.</summary>
     public Animatable Amount { get; init; } = new(0f);
 
     /// <summary>Gets a repeater's number of copies and the number its first copy counts as.</summary>

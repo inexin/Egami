@@ -925,6 +925,35 @@ public class LottieTests
         Assert.True(IsClear(raster, 50, 50));
     }
 
+    [Theory]
+    [InlineData(20, false)]
+    [InlineData(0, true)]
+    public void RoundCornersRoundsSharpCorners(int radius, bool corner)
+    {
+        string round = "{\"ty\":\"rd\",\"r\":" + Fixed($"{radius}") + "}";
+        using Raster<Rgba8> raster = Draw(ShapeLayer(Rect(50, 50, 60, 60) + "," + round + "," + Fill(Red)));
+
+        Assert.Equal(corner, IsRed(raster, 22, 22));
+        Assert.True(IsRed(raster, 50, 22));
+        Assert.True(IsRed(raster, 30, 30));
+    }
+
+    [Theory]
+    [InlineData(-50, false, false, true)]
+    [InlineData(0, false, true, false)]
+    [InlineData(50, true, true, false)]
+    public void PuckerAndBloatBendsTheSides(int amount, bool beyondASide, bool insideASide, bool beyondACorner)
+    {
+        // A negative amount pushes the corners of a square out and pulls its sides in; a positive one the other way around.
+        string pucker = "{\"ty\":\"pb\",\"a\":" + Fixed($"{amount}") + "}";
+        using Raster<Rgba8> raster = Draw(ShapeLayer(Rect(50, 50, 40, 40) + "," + pucker + "," + Fill(Red)));
+
+        Assert.Equal(beyondASide, IsRed(raster, 73, 50));
+        Assert.Equal(insideASide, IsRed(raster, 68, 50));
+        Assert.Equal(beyondACorner, IsRed(raster, 71, 71));
+        Assert.True(IsRed(raster, 50, 50));
+    }
+
     [Fact]
     public void RepeatersWithinRepeatersEndAtTheWorkLimit()
     {

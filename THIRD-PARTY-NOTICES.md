@@ -2189,8 +2189,8 @@ specification offers under the MIT licence:
 
 ## lottie-web
 
-The zigzag modifier in `src/Egami.VectorFormats/Lottie/Modifiers.cs` follows the code of lottie-web
-(<https://github.com/airbnb/lottie-web>), under the MIT licence:
+The zigzag, rounded corners and pucker and bloat modifiers in `src/Egami.VectorFormats/Lottie/Modifiers.cs` follow the
+code of lottie-web (<https://github.com/airbnb/lottie-web>), under the MIT licence:
 
     The MIT License (MIT)
 
