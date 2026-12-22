@@ -88,7 +88,8 @@
 <h1 id="burning-in-subtitles">Burning in subtitles</h1>
 
 <p>Egami.Video.Drawing draws subtitles into video frames: the cues of a <code>SubtitleDocument</code> (SRT, WebVTT, ASS or SSA, see
-<a href="subtitles.html">Subtitles</a>) become pixels of the picture, as FFmpeg's <code>subtitles</code> filter burns them in. It is fully managed:
+<a href="subtitles.html">Subtitles</a>) become pixels of the picture, as FFmpeg's <code>subtitles</code> filter burns them in, and so do
+<a href="#picture-subtitles">Blu-ray and DVD picture subtitles</a>. It is fully managed:
 the text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) and drawn with
 Egami.Drawing. The package ships with Egami.Video, at its version; <code>egami-video subs burn</code> does the same from a shell.</p>
 <ul>
@@ -232,7 +233,54 @@ with them:</p>
 using SubtitleRenderer renderer = SubtitleRenderer.FromTrack(&quot;movie.mkv&quot;, track: 0, new SubtitleRenderOptions { UseSystemFonts = false }, context);
 using Raster&lt;Rgba8&gt; still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
 renderer.Draw(still, MediaTime.FromSeconds(1));
-</code></pre><h2 id="frames">Frames</h2>
+</code></pre><h2 id="picture-subtitles">Picture subtitles</h2>
+<p>Blu-ray (PGS) and DVD (VobSub) subtitles are pictures, read by Egami.Video's <code>PictureSubtitles</code> (see
+<a href="subtitles.html#picture-subtitles">Subtitles</a>). <code>SubtitleRenderer</code> takes them in place of a document, and
+<code>FromTrack</code> takes a picture track, so <code>SubtitleBurnIn</code>, <code>AsEffect</code> and <code>subs burn</code> work with them unchanged. A picture is
+decoded when it first shows, blended in the frame's own matrix, range and bit depth (HDR white at 203 cd/m²) and kept while
+it stays on screen. The font and style options do not apply.</p>
+<pre><code class="lang-csharp">// Blu-ray and DVD subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
+// Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
+PictureSubtitles pictures = PictureSubtitles.Load(&quot;movie.idx&quot;);
+using SubtitleRenderer renderer = new(pictures, new SubtitleRenderOptions { PictureFit = PictureFit.Inside });
+using Raster&lt;Rgba8&gt; still = Raster.Create(720, 300, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, pictures.Cues[0].Start);
+</code></pre>
+<p>The disc placed each subtitle on its own frame (<code>PictureSubtitles.Canvas</code>). A video of another size, cropped or resized
+since, gets that frame scaled to the video's width and centred, and <code>PictureFit</code> says what happens to a subtitle that then
+falls outside:</p>
+<table>
+<thead>
+<tr>
+<th><code>PictureFit</code></th>
+<th><code>--picture-fit</code></th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Inside</code> (default)</td>
+<td><code>inside</code></td>
+<td>Moves it back into the video</td>
+</tr>
+<tr>
+<td><code>Keep</code></td>
+<td><code>keep</code></td>
+<td>Leaves it where the disc put it; what falls outside is cut off</td>
+</tr>
+<tr>
+<td><code>Squeeze</code></td>
+<td><code>squeeze</code></td>
+<td>Scales the disc's frame to the video's height too: letters change shape, nothing falls outside</td>
+</tr>
+</tbody>
+</table>
+<p><code>ForcedOnly</code> (<code>--forced-only</code>) draws only what the disc shows even when subtitles are off, such as translations of signs.</p>
+<pre><code class="lang-sh">egami-video subs burn film.mkv film.sup burned.mkv
+egami-video subs burn film.mkv -o burned.mkv --subtitle-track 2 --forced-only
+egami-video subs burn cropped.mkv movie.idx burned.mkv --picture-fit keep
+</code></pre>
+<h2 id="frames">Frames</h2>
 <pre><code class="lang-csharp">// Burn subtitles into a file's frames: each frame is drawn into in its own matrix, range and bit depth.
 using VideoReader reader = VideoReader.Open(&quot;movie.webm&quot;);
 using SubtitleRenderer renderer = new(SubtitleDocument.Load(&quot;movie.srt&quot;), new SubtitleRenderOptions { FontFolders = [fonts] });
@@ -343,6 +391,16 @@ egami-video ffmpeg -i film.mkv -vf &quot;subtitles=film.ass:fontsdir=fonts:force
 <td><code>charenc=windows-1250</code></td>
 <td><code>SubtitleReaderOptions.Encoding</code></td>
 <td><code>--encoding windows-1250</code></td>
+</tr>
+<tr>
+<td><code>-filter_complex &quot;[0:v][0:s]overlay&quot;</code></td>
+<td><code>SubtitleRenderer.FromTrack(&quot;in.mkv&quot;)</code></td>
+<td><code>subs burn in.mkv -o out.mkv</code></td>
+</tr>
+<tr>
+<td><code>-forced_subs_only 1</code></td>
+<td><code>ForcedOnly = true</code></td>
+<td><code>--forced-only</code></td>
 </tr>
 <tr>
 <td><code>-vf scale=1280:-2,subtitles=…</code></td>

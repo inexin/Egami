@@ -343,7 +343,9 @@ for (int i = 0; i &lt; subtitles.Cues.Count; i++)
 TrackInfo track = demuxer.Tracks.First(t =&gt; PictureSubtitles.IsPictureCodec(t.CodecId));
 PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, track);
 int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);
-</code></pre><h2 id="encodings-and-diagnostics">Encodings and diagnostics</h2>
+</code></pre>
+<p>To draw them onto video, see <a href="subtitle-burn-in.html#picture-subtitles">Burning in subtitles</a>.</p>
+<h2 id="encodings-and-diagnostics">Encodings and diagnostics</h2>
 <p>Files are read by their byte order mark (UTF-8, UTF-16 little or big-endian), then as UTF-8 when the bytes are valid UTF-8,
 then in <code>SubtitleReaderOptions.Encoding</code> when it is set. Without one, WebVTT is UTF-8 (as its spec says), and other files
 are read as UTF-16 when they look like it, or else as Windows-1252, with a <code>Subtitle.Encoding</code> warning. Bytes that are not

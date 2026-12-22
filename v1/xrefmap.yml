@@ -169098,6 +169098,30 @@ references:
   commentId: N:Egami.Video.Subtitles.Rendering
   fullName: Egami.Video.Subtitles.Rendering
   nameWithType: Egami.Video.Subtitles.Rendering
+- uid: Egami.Video.Subtitles.Rendering.PictureFit
+  name: PictureFit
+  href: api/Egami.Video.Subtitles.Rendering.PictureFit.html
+  commentId: T:Egami.Video.Subtitles.Rendering.PictureFit
+  fullName: Egami.Video.Subtitles.Rendering.PictureFit
+  nameWithType: PictureFit
+- uid: Egami.Video.Subtitles.Rendering.PictureFit.Inside
+  name: Inside
+  href: api/Egami.Video.Subtitles.Rendering.PictureFit.html#Egami_Video_Subtitles_Rendering_PictureFit_Inside
+  commentId: F:Egami.Video.Subtitles.Rendering.PictureFit.Inside
+  fullName: Egami.Video.Subtitles.Rendering.PictureFit.Inside
+  nameWithType: PictureFit.Inside
+- uid: Egami.Video.Subtitles.Rendering.PictureFit.Keep
+  name: Keep
+  href: api/Egami.Video.Subtitles.Rendering.PictureFit.html#Egami_Video_Subtitles_Rendering_PictureFit_Keep
+  commentId: F:Egami.Video.Subtitles.Rendering.PictureFit.Keep
+  fullName: Egami.Video.Subtitles.Rendering.PictureFit.Keep
+  nameWithType: PictureFit.Keep
+- uid: Egami.Video.Subtitles.Rendering.PictureFit.Squeeze
+  name: Squeeze
+  href: api/Egami.Video.Subtitles.Rendering.PictureFit.html#Egami_Video_Subtitles_Rendering_PictureFit_Squeeze
+  commentId: F:Egami.Video.Subtitles.Rendering.PictureFit.Squeeze
+  fullName: Egami.Video.Subtitles.Rendering.PictureFit.Squeeze
+  nameWithType: PictureFit.Squeeze
 - uid: Egami.Video.Subtitles.Rendering.SubtitleBurnIn
   name: SubtitleBurnIn
   href: api/Egami.Video.Subtitles.Rendering.SubtitleBurnIn.html
@@ -169297,6 +169321,32 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForceStyle
   nameWithType: SubtitleRenderOptions.ForceStyle
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly
+  name: ForcedOnly
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_ForcedOnly
+  commentId: P:Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly
+  nameWithType: SubtitleRenderOptions.ForcedOnly
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly*
+  name: ForcedOnly
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_ForcedOnly_
+  commentId: Overload:Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.ForcedOnly
+  nameWithType: SubtitleRenderOptions.ForcedOnly
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit
+  name: PictureFit
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_PictureFit
+  commentId: P:Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit
+  nameWithType: SubtitleRenderOptions.PictureFit
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit*
+  name: PictureFit
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_PictureFit_
+  commentId: Overload:Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.PictureFit
+  nameWithType: SubtitleRenderOptions.PictureFit
 - uid: Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.UseSystemFonts
   name: UseSystemFonts
   href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_UseSystemFonts
@@ -169316,6 +169366,15 @@ references:
   commentId: T:Egami.Video.Subtitles.Rendering.SubtitleRenderer
   fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer
   nameWithType: SubtitleRenderer
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderer.#ctor(Egami.Video.Subtitles.PictureSubtitles,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)
+  name: SubtitleRenderer(PictureSubtitles, SubtitleRenderOptions?, MediaContext?)
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_Egami_Video_Subtitles_PictureSubtitles_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext_
+  commentId: M:Egami.Video.Subtitles.Rendering.SubtitleRenderer.#ctor(Egami.Video.Subtitles.PictureSubtitles,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)
+  name.vb: New(PictureSubtitles, SubtitleRenderOptions, MediaContext)
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer.SubtitleRenderer(Egami.Video.Subtitles.PictureSubtitles, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions?, Egami.Video.MediaContext?)
+  fullName.vb: Egami.Video.Subtitles.Rendering.SubtitleRenderer.New(Egami.Video.Subtitles.PictureSubtitles, Egami.Video.Subtitles.Rendering.SubtitleRenderOptions, Egami.Video.MediaContext)
+  nameWithType: SubtitleRenderer.SubtitleRenderer(PictureSubtitles, SubtitleRenderOptions?, MediaContext?)
+  nameWithType.vb: SubtitleRenderer.New(PictureSubtitles, SubtitleRenderOptions, MediaContext)
 - uid: Egami.Video.Subtitles.Rendering.SubtitleRenderer.#ctor(Egami.Video.Subtitles.SubtitleDocument,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)
   name: SubtitleRenderer(SubtitleDocument, SubtitleRenderOptions?, MediaContext?)
   href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_Egami_Video_Subtitles_SubtitleDocument_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext_
@@ -169425,6 +169484,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer.Options
   nameWithType: SubtitleRenderer.Options
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures
+  name: Pictures
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_Pictures
+  commentId: P:Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures
+  nameWithType: SubtitleRenderer.Pictures
+- uid: Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures*
+  name: Pictures
+  href: api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_Pictures_
+  commentId: Overload:Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures
+  nameWithType: SubtitleRenderer.Pictures
 - uid: Egami.Video.Subtitles.SubtitleAlignment
   name: SubtitleAlignment
   href: api/Egami.Video.Subtitles.SubtitleAlignment.html

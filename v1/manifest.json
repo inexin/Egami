@@ -24717,6 +24717,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.Subtitles.Rendering.PictureFit.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.Subtitles.Rendering.PictureFit.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.Subtitles.Rendering.PictureFit",
+      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.Rendering.PictureFit.yml\" sourcestartlinenumber=\"1\">Where <xref href=\"Egami.Video.Subtitles.Rendering.SubtitleRenderer\" data-throw-if-not-resolved=\"false\"></xref> puts picture subtitles when the video is not the size of the disc's frame they were\nplaced on (<xref href=\"Egami.Video.Subtitles.PictureSubtitles.Canvas\" data-throw-if-not-resolved=\"false\"></xref>), as after cropping or resizing. That frame is scaled to the video's width\nand centred.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Video.Subtitles.Rendering.SubtitleBurnIn.yml",
       "output": {
         ".html": {
@@ -24755,7 +24769,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Video.Subtitles.Rendering.SubtitleRenderer",
-      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.yml\" sourcestartlinenumber=\"1\">Draws the cues of a <xref href=\"Egami.Video.Subtitles.SubtitleDocument\" data-throw-if-not-resolved=\"false\"></xref> into video frames, as FFmpeg's <code>subtitles</code> filter does: into a\n<xref href=\"Egami.Video.YuvVideoFrame\" data-throw-if-not-resolved=\"false\"></xref>'s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with\nEgami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept\nwhile it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Video.Subtitles.Rendering.SubtitleRenderer.yml\" sourcestartlinenumber=\"1\">Draws the cues of a <xref href=\"Egami.Video.Subtitles.SubtitleDocument\" data-throw-if-not-resolved=\"false\"></xref> or of <xref href=\"Egami.Video.Subtitles.PictureSubtitles\" data-throw-if-not-resolved=\"false\"></xref> into video frames, as FFmpeg's\n<code>subtitles</code> and <code>overlay</code> filters do: into a\n<xref href=\"Egami.Video.YuvVideoFrame\" data-throw-if-not-resolved=\"false\"></xref>'s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with\nEgami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept\nwhile it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.</p>\n"
     },
     {
       "type": "ManagedReference",

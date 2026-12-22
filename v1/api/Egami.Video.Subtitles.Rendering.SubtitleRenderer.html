@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class SubtitleRenderer | Egami ">
       
-      <meta name="description" content="Draws the cues of a  into video frames, as FFmpeg&#39;s subtitles filter does: into a &#39;s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept while it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.">
+      <meta name="description" content="Draws the cues of a  or of  into video frames, as FFmpeg&#39;s subtitles and overlay filters do: into a &#39;s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept while it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer" class="text-break">
-Class SubtitleRenderer  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L45"><i class="bi bi-code-slash"></i></a>
+Class SubtitleRenderer  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L51"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,7 +97,8 @@ Class SubtitleRenderer  <a class="header-action link-secondary" title="View sour
   <dl><dt>Assembly</dt><dd>Egami.Video.Drawing.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>Draws the cues of a <a class="xref" href="Egami.Video.Subtitles.SubtitleDocument.html">SubtitleDocument</a> into video frames, as FFmpeg's <code>subtitles</code> filter does: into a
+  <div class="markdown summary"><p>Draws the cues of a <a class="xref" href="Egami.Video.Subtitles.SubtitleDocument.html">SubtitleDocument</a> or of <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a> into video frames, as FFmpeg's
+<code>subtitles</code> and <code>overlay</code> filters do: into a
 <a class="xref" href="Egami.Video.YuvVideoFrame.html">YuvVideoFrame</a>'s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with
 Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept
 while it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.</p>
@@ -173,6 +174,11 @@ using (VideoWriter writer = VideoWriter.Create("subtitled.mkv", options))
 
   <h2 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>
+Picture subtitles (Blu-ray and DVD) are drawn from their own pixels: each is decoded when it first shows, scaled when the
+video is not the size of the disc's frame (<a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_PictureFit">PictureFit</a> says where it goes) and kept
+while it stays on screen. The font and style options do not apply to them.
+</p>
+<p>
 The renderer draws ASS and SSA styles (font, size, bold, italic, underline, strikeout, colors with alpha, outline and shadow,
 the opaque box of <code>BorderStyle</code> 3, <code>ScaleX</code>, <code>ScaleY</code>, spacing, the nine alignments and the margins),
 scaled from <code>PlayResX</code> and <code>PlayResY</code> to the frame; span styles inside a cue (bold, italic, underline, strikeout,
@@ -204,9 +210,62 @@ reported once each through <a class="xref" href="Egami.Video.MediaContext.html#E
 
   <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.#ctor*"></a>
 
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_Egami_Video_Subtitles_PictureSubtitles_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.#ctor(Egami.Video.Subtitles.PictureSubtitles,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)">
+  SubtitleRenderer(PictureSubtitles, SubtitleRenderOptions?, MediaContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Creates a renderer for picture subtitles.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public SubtitleRenderer(PictureSubtitles pictures, SubtitleRenderOptions? options = null, MediaContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>pictures</code> <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a></dt>
+    <dd><p>The subtitles, from a Blu-ray or DVD track or file.</p>
+</dd>
+    <dt><code>options</code> <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html">SubtitleRenderOptions</a></dt>
+    <dd><p>Which of them to draw and where, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>Where warnings go, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_Egami_Video_Subtitles_PictureSubtitles_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// Blu-ray and DVD subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
+// Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
+PictureSubtitles pictures = PictureSubtitles.Load("movie.idx");
+using SubtitleRenderer renderer = new(pictures, new SubtitleRenderOptions { PictureFit = PictureFit.Inside });
+using Raster&lt;Rgba8&gt; still = Raster.Create(720, 300, new Rgba8(0, 0, 0, 255));
+renderer.Draw(still, pictures.Cues[0].Start);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">pictures</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.#ctor*"></a>
+
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_Egami_Video_Subtitles_SubtitleDocument_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.#ctor(Egami.Video.Subtitles.SubtitleDocument,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)">
   SubtitleRenderer(SubtitleDocument, SubtitleRenderOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L81"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L104"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Creates a renderer for a document's cues.</p>
@@ -267,10 +326,10 @@ using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), option
 
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_Document" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.Document">
   Document
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L159"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L182"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the document the cues come from.</p>
+  <div class="markdown level1 summary"><p>Gets the document the cues come from; an empty one for picture subtitles.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -299,7 +358,7 @@ using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), option
 
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_Options" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.Options">
   Options
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L162"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L188"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the options the renderer was made with.</p>
@@ -327,6 +386,38 @@ using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), option
 
 
 
+  <a id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_Pictures_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures*"></a>
+
+  <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_Pictures" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.Pictures">
+  Pictures
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L185"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the picture subtitles the renderer draws, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when it draws text.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public PictureSubtitles? Pictures { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
   <h2 class="section" id="methods">Methods
 </h2>
 
@@ -335,7 +426,7 @@ using SubtitleRenderer renderer = new(SubtitleDocument.Load("movie.srt"), option
 
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_AsEffect" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.AsEffect">
   AsEffect()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L277"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L332"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an effect for <a class="xref" href="Egami.Video.Editing.EditEffect.html#Egami_Video_Editing_EditEffect_Of_Egami_Video_Editing_IFrameEffect_System_String_">Of(IFrameEffect, string?)</a> that draws the subtitles on a <a class="xref" href="Egami.Video.Editing.VideoEdit.html">VideoEdit</a>'s frames.</p>
@@ -376,7 +467,7 @@ edit.Render("subtitled.mkv");</code></pre>
 
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_Dispose" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L280"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L335"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Frees the drawn cues.</p>
@@ -403,7 +494,7 @@ edit.Render("subtitled.mkv");</code></pre>
 
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_Draw_Egami_Raster_Egami_Pixels_Rgba8__Egami_Video_MediaTime_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.Draw(Egami.Raster{Egami.Pixels.Rgba8},Egami.Video.MediaTime)">
   Draw(Raster&lt;Rgba8&gt;, MediaTime)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L255"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L300"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the cues showing at a time onto an RGBA raster, blended in its encoded values.</p>
@@ -468,7 +559,7 @@ still.Save("sign.png");</code></pre>
 
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_Draw_Egami_Video_YuvVideoFrame_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.Draw(Egami.Video.YuvVideoFrame)">
   Draw(YuvVideoFrame)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L255"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the cues showing at a frame's time into its planes.</p>
@@ -528,11 +619,11 @@ using (VideoWriter writer = VideoWriter.Create("subtitled.mkv", options))
 
   <h3 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_FromTrack_System_String_System_Int32_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.Rendering.SubtitleRenderer.FromTrack(System.String,System.Int32,Egami.Video.Subtitles.Rendering.SubtitleRenderOptions,Egami.Video.MediaContext)">
   FromTrack(string, int, SubtitleRenderOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L181"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L210"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Creates a renderer for a text subtitle track of a media file, with the fonts the file has attached, as FFmpeg's
-<code>subtitles=file:si=track</code> does.</p>
+  <div class="markdown level1 summary"><p>Creates a renderer for a subtitle track of a media file: a text track, with the fonts the file has attached, as
+FFmpeg's <code>subtitles=file:si=track</code> does, or a picture track (<a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_IsPictureCodec_System_String_">IsPictureCodec(string)</a>).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -543,7 +634,7 @@ using (VideoWriter writer = VideoWriter.Create("subtitled.mkv", options))
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
-    <dd><p>The file: Matroska, WebM, MP4 or another container with text subtitle tracks.</p>
+    <dd><p>The file: Matroska, WebM, MP4 or another container with subtitle tracks.</p>
 </dd>
     <dt><code>track</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
     <dd><p>Which of the file's subtitle tracks, from 0, in container order.</p>
@@ -559,7 +650,8 @@ using (VideoWriter writer = VideoWriter.Create("subtitled.mkv", options))
   <h4 class="section">Returns</h4>
   <dl class="parameters">
     <dt><a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderer.html">SubtitleRenderer</a></dt>
-    <dd><p>The renderer. Its <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_Document">Document</a> holds the track's cues, with the attached fonts in its attachments.</p>
+    <dd><p>The renderer. For a text track its <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_Document">Document</a> holds the cues, with the attached fonts in its attachments;
+for a picture track, <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderer.html#Egami_Video_Subtitles_Rendering_SubtitleRenderer_Pictures">Pictures</a> holds the subtitles.</p>
 </dd>
   </dl>
 
@@ -586,7 +678,7 @@ renderer.Draw(still, MediaTime.FromSeconds(1));</code></pre>
     <dd><p>The file has no subtitle track <code class="paramref">track</code>.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
-    <dd><p>The track holds picture subtitles, not text.</p>
+    <dd><p>The track holds subtitles Egami.Video does not read, such as DVB's.</p>
 </dd>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
     <dd><p>No registered container matches the file.</p>
@@ -602,7 +694,7 @@ renderer.Draw(still, MediaTime.FromSeconds(1));</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L45" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video.Drawing/Subtitles/Rendering/SubtitleRenderer.cs/#L51" class="edit-link">Edit this page</a>
         </div>
 
 

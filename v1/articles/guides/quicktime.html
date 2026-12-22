@@ -225,6 +225,92 @@ forward at the end; on any other stream it waits in a temporary file. <code>new 
 straight to a seekable stream. QuickTime has no fragmented layout.</li>
 </ul>
 <p>Packets of 2vuy, v210 and raw tracks are written as they come; planar 4:2:2, YUY2 and BGR packets are repacked frame by frame.</p>
+<h2 id="classic-quicktime-codecs">Classic QuickTime codecs</h2>
+<p>The codecs of QuickTime's early years read like any other. The track keeps its codec id (<code>CodecIds.QuickTimeVideo</code> or
+<code>CodecIds.QuickTimeAudio</code>) and its sample description, whose FourCC names the codec, so a remux copies it byte for byte.</p>
+<table>
+<thead>
+<tr>
+<th>Codec</th>
+<th>FourCC</th>
+<th>Decodes to</th>
+<th>Encodes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Animation</td>
+<td><code>rle </code></td>
+<td>1 to 32 bits, gray and alpha included</td>
+<td>8-bit gray, 24-bit and 32-bit with alpha</td>
+</tr>
+<tr>
+<td>PNG</td>
+<td><code>png </code></td>
+<td>as the PNG is</td>
+<td>8-bit gray, 24-bit and 32-bit with alpha</td>
+</tr>
+<tr>
+<td>Apple Video</td>
+<td><code>rpza</code></td>
+<td>16-bit color</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Graphics</td>
+<td><code>smc </code></td>
+<td>8-bit indexed color</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Cinepak</td>
+<td><code>cvid</code></td>
+<td>24-bit color, gray or indexed</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Planar RGB</td>
+<td><code>8BPS</code></td>
+<td>8, 24 and 32 bits</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Raw RGB</td>
+<td><code>raw </code></td>
+<td>1 to 32 bits, gray and indexed included (24-bit reads as uncompressed video, below)</td>
+<td>yes, 24-bit</td>
+</tr>
+<tr>
+<td>Component Video</td>
+<td><code>yuv2</code></td>
+<td>4:2:2 planes, BT.601 full range</td>
+<td>no</td>
+</tr>
+<tr>
+<td>Intel Raw</td>
+<td><code>YVU9</code></td>
+<td>4:1:0 planes, BT.601 full range</td>
+<td>no</td>
+</tr>
+<tr>
+<td>IMA 4:1</td>
+<td><code>ima4</code></td>
+<td>16-bit sound</td>
+<td>no</td>
+</tr>
+<tr>
+<td>MACE 3:1 and 6:1</td>
+<td><code>MAC3</code>, <code>MAC6</code></td>
+<td>8-bit sound</td>
+<td>no</td>
+</tr>
+</tbody>
+</table>
+<p><code>VideoCodecs.QuickTime</code> decodes the video, with frames as G, B and R planes (the identity matrix) unless the table says
+otherwise; <a href="audio.html">Audio</a> covers IMA 4:1 and MACE. <code>VideoCodecs.QuickTimeAnimation</code> and <code>VideoCodecs.QuickTimePng</code>
+write lossless video, the depth set by the first frame. Sorenson Video and ProRes are not decoded.</p>
+<p><code>egami-video info</code> names these codecs, <code>run</code> and <code>encode</code> write the two lossless ones with <code>--codec qtrle</code> or
+<code>--codec png</code>, and every command that decodes reads all of the table.</p>
 <h2 id="compressed-movie-headers">Compressed movie headers</h2>
 <p>Some .mov files, mostly older ones made for the web, store the movie header compressed (cmov with zlib). They read, seek and
 remux like any other; there is nothing to set. The header may inflate to at most <code>MediaLimits.MaxHeaderBytes</code> (16 MB by

@@ -108,10 +108,21 @@ look fonts up in the system's fonts and draw the styles as the file gives them.<
     </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderer.html">SubtitleRenderer</a></dt>
-      <dd><p>Draws the cues of a <a class="xref" href="Egami.Video.Subtitles.SubtitleDocument.html">SubtitleDocument</a> into video frames, as FFmpeg's <code>subtitles</code> filter does: into a
+      <dd><p>Draws the cues of a <a class="xref" href="Egami.Video.Subtitles.SubtitleDocument.html">SubtitleDocument</a> or of <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a> into video frames, as FFmpeg's
+<code>subtitles</code> and <code>overlay</code> filters do: into a
 <a class="xref" href="Egami.Video.YuvVideoFrame.html">YuvVideoFrame</a>'s planes in its own matrix, range and bit depth, or onto an RGBA raster. Each cue is laid out with
 Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback), drawn once when it first shows and kept
 while it stays on screen, so a frame whose cues have not changed only blends and allocates nothing.</p>
+</dd>
+    </dl>
+    <h3 id="enums">
+Enums
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Subtitles.Rendering.PictureFit.html">PictureFit</a></dt>
+      <dd><p>Where <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderer.html">SubtitleRenderer</a> puts picture subtitles when the video is not the size of the disc's frame they were
+placed on (<a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Canvas">Canvas</a>), as after cropping or resizing. That frame is scaled to the video's width
+and centred.</p>
 </dd>
     </dl>
 
