@@ -106,6 +106,7 @@ public static partial class MediaFile
             long inputLength = progress is not null && input.CanSeek ? Math.Max(0, input.Length - input.Position) : 0;
             JobStream? counted = progress is null ? null : new JobStream(input);
             using IDemuxer demuxer = OpenDemuxer(counted ?? input, context, leaveOpen: true);
+            ReferenceFollower.ThrowIfUnresolved(demuxer.Info);
             TrackInfo[] kept = [.. demuxer.Tracks.Where(t => tracks?.Invoke(t) ?? true)];
             if (kept.Length == 0)
             {

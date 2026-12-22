@@ -132,7 +132,7 @@ internal static class JxlLosslessEncoder
 
         // Patches go in a reference frame before this one, which then codes the image less them.
         (byte[] Frame, JxlBitWriter Dictionary)? patches = null;
-        if (!fast && !lossy && JxlLosslessPatches.Apply(input, effort, input.Width, input.Height))
+        if (!fast && !lossy && JxlLosslessPatches.Apply(input, effort))
         {
             int[] extraShifts = [.. Enumerable.Repeat(0, planes.Length - input.Color.Count), .. input.Extras.Select(e => e.Info.DimShift)];
             patches = JxlLosslessPatches.Find(channels, input, effort, input.Width, input.Height, extraShifts);

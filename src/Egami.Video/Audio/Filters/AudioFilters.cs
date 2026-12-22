@@ -110,7 +110,13 @@ public static class AudioFilters
     private static async Task<Dictionary<int, LoudnessReport>> MeasureAsync(string path, MediaContext context, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        MediaInfo info = MediaFile.Probe(path, context);
+        MediaInfo info;
+        using (IDemuxer demuxer = await MediaFile.OpenFileAsync(path, context, FileOptions.SequentialScan, keepToken: false, cancellationToken).ConfigureAwait(false))
+        {
+            info = demuxer.Info;
+        }
+
+        ReferenceFollower.ThrowIfUnresolved(info);
         Dictionary<int, LoudnessReport> reports = [];
         foreach (AudioTrackInfo track in info.Tracks.OfType<AudioTrackInfo>())
         {
@@ -119,18 +125,7 @@ public static class AudioFilters
                 continue;
             }
 
-            FileStream stream = MediaFile.OpenReadAsync(path);
-            AudioReader reader;
-            try
-            {
-                reader = AudioReader.Open(stream, new AudioReaderOptions { TrackNumber = track.Number }, context);
-            }
-            catch
-            {
-                await stream.DisposeAsync().ConfigureAwait(false);
-                throw;
-            }
-
+            AudioReader reader = await AudioReader.OpenFileAsync(path, new AudioReaderOptions { TrackNumber = track.Number }, context, cancellationToken).ConfigureAwait(false);
             await using ConfiguredAsyncDisposable closing = reader.ConfigureAwait(false);
             LoudnessMeter meter = new();
             await foreach (AudioFrame frame in reader.ReadFramesAsync(cancellationToken).ConfigureAwait(false))
