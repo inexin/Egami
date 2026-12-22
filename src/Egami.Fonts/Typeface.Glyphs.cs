@@ -38,7 +38,7 @@ public sealed partial class Typeface
     /// <summary>Gets whether the face maps characters to glyphs; false for a bare CFF font or a font without a usable cmap.</summary>
     public bool HasCharacterMap => !Cmap.IsEmpty;
 
-    internal CmapTable Cmap => _base?.Cmap ?? Volatile.Read(ref _cmap) ?? Publish(ref _cmap, LoadTable(Tags.Cmap, (data, offset) => CmapTable.Read(data, offset, FontPage), CmapTable.Empty, "glyphs can be reached by id only"));
+    internal CmapTable Cmap => _base?.Cmap ?? Volatile.Read(ref _cmap) ?? Publish(ref _cmap, LoadTable(Tags.Cmap, ReadCmap, CmapTable.Empty, "glyphs can be reached by id only"));
 
     internal Kerning Kerning => Volatile.Read(ref _kerning) ?? Publish(ref _kerning, _instance is null ? LoadKerning() : LoadVariedKerning());
 
@@ -89,6 +89,10 @@ public sealed partial class Typeface
     internal MaxpTable? Maxp => _maxp;
 
     internal HmtxTable? Hmtx => _base is not null ? _base.Hmtx : (Volatile.Read(ref _hmtx) ?? Publish(ref _hmtx, new Box<HmtxTable?>(LoadHmtx()))).Value;
+
+    private CmapTable ReadCmap(ReadOnlySpan<byte> data, long offset) => CmapTable.Read(data, offset, FontPage, _options.Strict
+        ? null
+        : e => Repair("Font.BadTable", $"The cmap variation subtable is damaged ({e.Message}); variation sequences are not known.", offset));
 
     /// <summary>Maps a Unicode code point to a glyph id through the character map.</summary>
     /// <param name="codePoint">The code point, 0 to 0x10FFFF.</param>
