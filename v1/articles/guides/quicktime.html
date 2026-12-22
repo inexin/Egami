@@ -112,6 +112,12 @@ using (VideoWriter writer = VideoWriter.Create(&quot;duck.mov&quot;, options))
     writer.WriteFrame(duck);
 }
 
+// Lossless, for editing applications: QuickTime Animation (run lengths of what changed; alpha is kept), or PNG.
+using (VideoWriter writer = VideoWriter.Create(&quot;duck-animation.mov&quot;, new VideoWriterOptions { Codec = VideoCodecs.QuickTimeAnimation }))
+{
+    writer.WriteFrame(duck);
+}
+
 // A codec QuickTime cannot hold is refused, and the message names the format to use instead.
 try
 {
@@ -155,6 +161,11 @@ catch (NotSupportedException e)
 <td>Video</td>
 <td>Uncompressed RGB</td>
 <td>raw (24-bit, top-down), from raw, AVI's BI_RGB or planar G, B and R</td>
+</tr>
+<tr>
+<td>Video</td>
+<td>Animation, PNG</td>
+<td>rle and png, lossless: <code>VideoCodecs.QuickTimeAnimation</code> and <code>VideoCodecs.QuickTimePng</code>, in 8-bit gray, RGB or RGB with alpha, as the first frame is</td>
 </tr>
 <tr>
 <td>Audio</td>

@@ -156076,6 +156076,32 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Codecs.VideoCodecs.QuickTime
   nameWithType: VideoCodecs.QuickTime
+- uid: Egami.Video.Codecs.VideoCodecs.QuickTimeAnimation
+  name: QuickTimeAnimation
+  href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_QuickTimeAnimation
+  commentId: P:Egami.Video.Codecs.VideoCodecs.QuickTimeAnimation
+  fullName: Egami.Video.Codecs.VideoCodecs.QuickTimeAnimation
+  nameWithType: VideoCodecs.QuickTimeAnimation
+- uid: Egami.Video.Codecs.VideoCodecs.QuickTimeAnimation*
+  name: QuickTimeAnimation
+  href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_QuickTimeAnimation_
+  commentId: Overload:Egami.Video.Codecs.VideoCodecs.QuickTimeAnimation
+  isSpec: "True"
+  fullName: Egami.Video.Codecs.VideoCodecs.QuickTimeAnimation
+  nameWithType: VideoCodecs.QuickTimeAnimation
+- uid: Egami.Video.Codecs.VideoCodecs.QuickTimePng
+  name: QuickTimePng
+  href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_QuickTimePng
+  commentId: P:Egami.Video.Codecs.VideoCodecs.QuickTimePng
+  fullName: Egami.Video.Codecs.VideoCodecs.QuickTimePng
+  nameWithType: VideoCodecs.QuickTimePng
+- uid: Egami.Video.Codecs.VideoCodecs.QuickTimePng*
+  name: QuickTimePng
+  href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_QuickTimePng_
+  commentId: Overload:Egami.Video.Codecs.VideoCodecs.QuickTimePng
+  isSpec: "True"
+  fullName: Egami.Video.Codecs.VideoCodecs.QuickTimePng
+  nameWithType: VideoCodecs.QuickTimePng
 - uid: Egami.Video.Codecs.VideoCodecs.Vp8
   name: Vp8
   href: api/Egami.Video.Codecs.VideoCodecs.html#Egami_Video_Codecs_VideoCodecs_Vp8
