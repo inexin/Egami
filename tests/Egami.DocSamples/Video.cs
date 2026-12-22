@@ -774,6 +774,39 @@ public class Video
     }
 
     [Fact]
+    public void ReferenceMovies()
+    {
+        using SampleFiles files = new();
+
+        #region video-reference-movie
+        // A reference movie holds no media: it points to other movies. Nothing is opened unless you say how.
+        foreach (ReferenceMovie reference in MediaFile.Probe("reference.mov").ReferenceMovies)
+        {
+            Console.WriteLine($"{reference.Url}: quality {reference.Quality}, {reference.DataRate} bits a second");
+        }
+
+        // The URL comes from the file, so check it: here only a plain file name in the reference movie's own folder is opened.
+        string folder = Path.GetFullPath(".");
+        MovFormat following = new()
+        {
+            OpenReference = (reference, cancellationToken) =>
+            {
+                string? name = reference.Url;
+                string? path = name is not null && name == Path.GetFileName(name) ? Path.Combine(folder, name) : null;
+                return Task.FromResult<Stream?>(File.Exists(path) ? File.OpenRead(path) : null);
+            },
+        };
+        MediaContext context = MediaContext.Default.WithContainer(following);
+
+        // The best alternative that opened: its tracks and packets, as if you had opened it.
+        MediaFile.Remux("reference.mov", "best.mov", context: context);
+        #endregion
+
+        Assert.Equal(3, MediaFile.Probe("reference.mov").ReferenceMovies.Count);
+        Assert.Single(MediaFile.Probe("best.mov").Tracks);
+    }
+
+    [Fact]
     public void MpegTransportStreams()
     {
         using SampleFiles files = new();

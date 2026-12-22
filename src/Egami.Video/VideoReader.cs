@@ -52,7 +52,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
                 ? demuxer.Tracks.FirstOrDefault(t => t.Number == n) as VideoTrackInfo
                     ?? throw new ArgumentException($"Track {n} is not a video track.", nameof(options))
                 : demuxer.Info.VideoTrack)
-            ?? throw new UnsupportedFormatException("The file has no video track.");
+            ?? throw ReferenceFollower.NoTrack(demuxer.Info, "The file has no video track.");
         _decoder = VideoCodecs.CreateDecoder(Track, (_options.Decoder ?? VideoDecoderOptions.Default) with { Errors = _options.Errors }, context);
         _trace = trace;
         if (trace?.Recorded is { } activity)

@@ -39,3 +39,30 @@ Egami.Video.Containers.HlsLadder.WriteAsync(string! inputPath, System.Func<strin
 Egami.Video.Containers.HlsLadder.WriteAsync(string! inputPath, string! folder, Egami.Video.Containers.HlsLadderOptions? options = null, Egami.Video.MediaContext? context = null, System.IProgress<Egami.Video.MediaProgress>? progress = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<long>!
 static Egami.Video.MediaFile.OpenReadAsync(System.Uri! uri, Egami.Video.MediaContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<System.IO.Stream!>!
 static Egami.Video.MediaFile.OpenDemuxerAsync(System.IO.Stream! stream, Egami.Video.MediaContext? context = null, bool leaveOpen = false, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.Video.Containers.IDemuxer!>!
+Egami.Video.Containers.MovFormat.OpenReference.get -> System.Func<Egami.Video.ReferenceMovie!, System.Threading.CancellationToken, System.Threading.Tasks.Task<System.IO.Stream?>!>?
+Egami.Video.Containers.MovFormat.OpenReference.init -> void
+Egami.Video.MediaInfo.ReferenceMovies.get -> System.Collections.Generic.IReadOnlyList<Egami.Video.ReferenceMovie!>!
+Egami.Video.MediaInfo.ReferenceMovies.init -> void
+Egami.Video.ReferenceMovie
+Egami.Video.ReferenceMovie.<Clone>$() -> Egami.Video.ReferenceMovie!
+Egami.Video.ReferenceMovie.CpuSpeed.get -> long?
+Egami.Video.ReferenceMovie.CpuSpeed.init -> void
+Egami.Video.ReferenceMovie.Data.get -> System.ReadOnlyMemory<byte>
+Egami.Video.ReferenceMovie.Data.init -> void
+Egami.Video.ReferenceMovie.DataRate.get -> long?
+Egami.Video.ReferenceMovie.DataRate.init -> void
+Egami.Video.ReferenceMovie.Equals(Egami.Video.ReferenceMovie? other) -> bool
+Egami.Video.ReferenceMovie.Quality.get -> long
+Egami.Video.ReferenceMovie.Quality.init -> void
+Egami.Video.ReferenceMovie.ReferenceMovie() -> void
+Egami.Video.ReferenceMovie.ReferenceType.get -> string!
+Egami.Video.ReferenceMovie.ReferenceType.init -> void
+Egami.Video.ReferenceMovie.ResolvedUri.get -> System.Uri?
+Egami.Video.ReferenceMovie.ResolvedUri.init -> void
+Egami.Video.ReferenceMovie.Url.get -> string?
+Egami.Video.ReferenceMovie.Url.init -> void
+override Egami.Video.ReferenceMovie.Equals(object? obj) -> bool
+override Egami.Video.ReferenceMovie.GetHashCode() -> int
+override Egami.Video.ReferenceMovie.ToString() -> string!
+static Egami.Video.ReferenceMovie.operator !=(Egami.Video.ReferenceMovie? left, Egami.Video.ReferenceMovie? right) -> bool
+static Egami.Video.ReferenceMovie.operator ==(Egami.Video.ReferenceMovie? left, Egami.Video.ReferenceMovie? right) -> bool

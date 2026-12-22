@@ -42,7 +42,7 @@ public sealed class AudioReader : IDisposable, IAsyncDisposable
                 ? demuxer.Tracks.FirstOrDefault(t => t.Number == n) as AudioTrackInfo
                     ?? throw new ArgumentException($"Track {n} is not an audio track.", nameof(options))
                 : demuxer.Tracks.OfType<AudioTrackInfo>().FirstOrDefault())
-            ?? throw new UnsupportedFormatException("The file has no audio track.");
+            ?? throw ReferenceFollower.NoTrack(demuxer.Info, "The file has no audio track.");
         AudioDecoderOptions decoderOptions = (_options.Decoder ?? AudioDecoderOptions.Default) with { Errors = _options.Errors, KeepPadding = _options.KeepAllSamples };
         ChannelLayout? downmix = null;
         if (Track.CodecId == CodecIds.Ac3)

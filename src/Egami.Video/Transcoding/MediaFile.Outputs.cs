@@ -84,7 +84,7 @@ public static partial class MediaFile
         {
             cancellationToken.ThrowIfCancellationRequested();
             demuxer = input is FileStream or MemoryStream
-                ? OpenDemuxer(job.Source, context, leaveOpen: true)
+                ? await OpenJobInputAsync(job.Source, context, cancellationToken).ConfigureAwait(false)
                 : await OpenStreamAsync(job.Source, leaveOpen: true, context, cancellationToken).ConfigureAwait(false);
         }
         catch
