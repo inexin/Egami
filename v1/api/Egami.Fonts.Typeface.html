@@ -1467,7 +1467,7 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
 
   <h3 id="Egami_Fonts_Typeface_GetAdvance_System_UInt16_" data-uid="Egami.Fonts.Typeface.GetAdvance(System.UInt16)">
   GetAdvance(ushort)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L184"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L188"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a glyph's advance width in font units: hmtx, or for a bare CFF font the given or charstring width.</p>
@@ -1551,7 +1551,7 @@ int cid = cjk.GetCid(glyph);</code></pre>
 
   <h3 id="Egami_Fonts_Typeface_GetGlyph_System_Int32_" data-uid="Egami.Fonts.Typeface.GetGlyph(System.Int32)">
   GetGlyph(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L96"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L100"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Maps a Unicode code point to a glyph id through the character map.</p>
@@ -1590,7 +1590,7 @@ int cid = cjk.GetCid(glyph);</code></pre>
 
   <h3 id="Egami_Fonts_Typeface_GetGlyph_System_Int32_System_Int32_" data-uid="Egami.Fonts.Typeface.GetGlyph(System.Int32,System.Int32)">
   GetGlyph(int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L110"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Maps a code point followed by a variation selector, such as U+FE0E, through the format 14 subtable.</p>
@@ -1632,7 +1632,7 @@ int cid = cjk.GetCid(glyph);</code></pre>
 
   <h3 id="Egami_Fonts_Typeface_GetGlyphExtents_System_UInt16_" data-uid="Egami.Fonts.Typeface.GetGlyphExtents(System.UInt16)">
   GetGlyphExtents(ushort)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L232"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L236"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the box around a glyph's ink in font units: from the glyph header for TrueType, from the curves' extremes for CFF.</p>
@@ -1717,7 +1717,7 @@ string? name = face.GetGlyphName(aacute);</code></pre>
 
   <h3 id="Egami_Fonts_Typeface_GetGlyphOutline_System_UInt16_Egami_Fonts_IGlyphOutlineSink_" data-uid="Egami.Fonts.Typeface.GetGlyphOutline(System.UInt16,Egami.Fonts.IGlyphOutlineSink)">
   GetGlyphOutline(ushort, IGlyphOutlineSink)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L161"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L165"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sends a glyph's outline to <code class="paramref">sink</code> in font units with y up.</p>
@@ -1760,7 +1760,7 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
 
   <h3 id="Egami_Fonts_Typeface_GetKerning_System_UInt16_System_UInt16_" data-uid="Egami.Fonts.Typeface.GetKerning(System.UInt16,System.UInt16)">
   GetKerning(ushort, ushort)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L267"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L271"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the pair kerning between two glyphs in font units: GPOS pair positioning, else the kern table.</p>
@@ -1802,7 +1802,7 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
 
   <h3 id="Egami_Fonts_Typeface_GetLeftSideBearing_System_UInt16_" data-uid="Egami.Fonts.Typeface.GetLeftSideBearing(System.UInt16)">
   GetLeftSideBearing(ushort)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L212"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L216"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a glyph's left side bearing in font units: hmtx, or the left edge of its outline when there is no hmtx.</p>
@@ -1979,7 +1979,7 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
 
   <h3 id="Egami_Fonts_Typeface_MapCodePoints_System_ReadOnlySpan_System_Char__System_Span_System_UInt16__" data-uid="Egami.Fonts.Typeface.MapCodePoints(System.ReadOnlySpan{System.Char},System.Span{System.UInt16})">
   MapCodePoints(ReadOnlySpan&lt;char&gt;, Span&lt;ushort&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L134"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Maps text to glyphs, one per code point: surrogate pairs become one glyph, and a variation selector changes the glyph before
@@ -2126,7 +2126,7 @@ emoji.TryGetColorGlyph(emoji.GetGlyph(0x1F680), darkMode.Palette, out ColorGlyph
 
   <h3 id="Egami_Fonts_Typeface_TryGetGlyph_System_Int32_System_UInt16__" data-uid="Egami.Fonts.Typeface.TryGetGlyph(System.Int32,System.UInt16@)">
   TryGetGlyph(int, out ushort)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L116"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.Glyphs.cs/#L120"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Maps a code point to a glyph, saying whether the face has one.</p>
