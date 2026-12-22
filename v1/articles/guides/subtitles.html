@@ -324,8 +324,9 @@ goes lasts until the next one, or, for the last one, as long as its packet or 10
 <code>time offset</code> lines move the times; its <code>org</code>, <code>scale</code>, <code>alpha</code>, <code>align</code>, <code>forced subs</code> and <code>fadein/out</code> settings are player
 preferences and are not applied. Damaged subtitles are reported through <code>MediaContext.Warnings</code>.</p>
 <p>For DVB subtitles (ETSI EN 300 743), pages, regions, 2, 4 and 8-bit and progressive objects, the default colour tables,
-the display definition with its window and the page time-out are followed. Colours are read from the BT.601 tables every
-stream has, not from the alternative ones a UHD stream may add; text objects and 3D depth are not drawn. Where several
+the display definition with its window and the page time-out are followed. <code>Decode</code> reads colours from the BT.601 tables
+every stream has; a UHD stream may add tables for HDR video, which burn-in uses (see
+<a href="subtitle-burn-in.html#picture-subtitles">Burning in subtitles</a>). Text objects and 3D depth are not drawn. Where several
 services share one stream, the page ids in the track say which is read.</p>
 <pre><code class="lang-csharp">// A DVD's subtitles as ripping tools write them: movie.idx with movie.sub. Each cue is decoded when you ask for it.
 PictureSubtitles subtitles = PictureSubtitles.Load(&quot;movie.idx&quot;);

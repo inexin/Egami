@@ -239,6 +239,8 @@ renderer.Draw(still, MediaTime.FromSeconds(1));
 <code>FromTrack</code> takes a picture track, so <code>SubtitleBurnIn</code>, <code>AsEffect</code> and <code>subs burn</code> work with them unchanged. A picture is
 decoded when it first shows, blended in the frame's own matrix, range and bit depth (HDR white at 203 cd/m²) and kept while
 it stays on screen. The font and style options do not apply.</p>
+<p>A UHD DVB stream may send its colours for HDR video too (EN 300 743's alternative CLUT). A PQ frame takes the stream's PQ
+colours and an HLG frame its HLG ones, as they are; without them, and in SDR video, the standard colours are used.</p>
 <pre><code class="lang-csharp">// Blu-ray, DVD and DVB subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
 // Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
 PictureSubtitles pictures = PictureSubtitles.Load(&quot;movie.idx&quot;);
