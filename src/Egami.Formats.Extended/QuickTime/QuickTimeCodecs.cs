@@ -27,7 +27,7 @@ internal static class QuickTimeCodecs
                 "rle " => Animation(d, data, budget),
                 "rpza" => AppleVideo(d, data, budget),
                 "smc " => Graphics(d, data, budget),
-                "cvid" => CinepakCodec.Decode(d, data, budget),
+                "cvid" => Cinepak(d, data, budget),
                 "8BPS" => Planar(d, data, budget),
                 "yuv2" => Yuv2(d, data, budget),
                 "YVU9" => Yvu9(d, data, budget),
@@ -134,51 +134,36 @@ internal static class QuickTimeCodecs
         return img;
     }
 
-    // '8BPS': a u16 PackBits byte count per row of each plane, then the planes (red, green, blue, then alpha;
-    // one plane of palette indices for 8-bit images).
-    private static RgbaBitmap? Planar(PictImageDescription d, byte[] data, DecodeBudget budget)
+    private static RgbaBitmap? Cinepak(PictImageDescription d, byte[] data, DecodeBudget budget)
     {
-        int channels = d.Depth switch { 8 => 1, 24 => 3, 32 => 4, _ => 0 };
-        if (channels == 0)
+        if (data.Length < 10)
         {
             return null;
         }
 
-        int lines = d.Height * channels;
-        if (data.Length < 2 * lines)
+        var palette = d.Depth <= 8 ? Palette(d) : null;
+        var img = budget.CreateBitmap(d.Width, d.Height);
+        new CinepakDecoder(books: 1).Decode(data, palette, gray: d.Depth > 32, new BitmapCanvas(img));
+        return img;
+    }
+
+    private static RgbaBitmap? Planar(PictImageDescription d, byte[] data, DecodeBudget budget)
+    {
+        int channels = PlanarDecoder.Planes(d.Depth);
+        if (channels == 0 || data.Length < 2L * d.Height * channels)
         {
             return null;
         }
 
         budget.Charge((long)channels * d.Width * d.Height);
         var planes = new byte[channels * d.Width * d.Height];
-        var counts = new BigEndianReader(data);                                         // a u16 byte count per line
-        int p = 2 * lines;
-        for (int l = 0; l < lines; l++)
+        if (!PlanarDecoder.Unpack(data, d.Width, d.Height, planes))
         {
-            int count = counts.ReadUInt16();
-            if (p + count > data.Length)
-            {
-                return null;
-            }
-
-            MacPackBits.Unpack(data.AsSpan(p, count), planes.AsSpan(l * d.Width, d.Width));
-            p += count;
+            return null;
         }
-        var palette = Palette(d);
+
         var img = budget.CreateBitmap(d.Width, d.Height);
-        int plane = d.Width * d.Height;
-        for (int y = 0; y < d.Height; y++)
-        {
-            for (int x = 0; x < d.Width; x++)
-            {
-                int i = y * d.Width + x;
-                var c = channels == 1 ? palette[planes[i] % palette.Length]
-                    : new RgbaColor(planes[i], planes[plane + i], planes[2 * plane + i], channels == 4 ? planes[3 * plane + i] : (byte)255);
-                Set(img, x, y, channels == 4 ? new RgbaColor(c.R, c.G, c.B) : c);
-            }
-        }
-
+        PlanarDecoder.Paint(planes, channels, Palette(d), keepAlpha: false, new BitmapCanvas(img));
         return img;
     }
 
