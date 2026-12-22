@@ -99,6 +99,8 @@
     <None Include="../images/metafiles/synthetic/gdi-shapes-basic.emf" Link="images/chart.emf" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../images/icc/compact/DisplayP3-v4.icc" Link="images/DisplayP3.icc" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/avi-mjpeg-420-pcm.avi" Link="images/camera.avi" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/quicktime/rmra.mov" Link="images/reference.mov" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/quicktime/cvid.mov" Link="images/cvid.mov" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/mkv-metadata.mkv" Link="images/metadata.mkv" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/mpegts/two-programs.ts" Link="images/recording.ts" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hls/master/**/*" Link="images/stream/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />

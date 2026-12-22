@@ -582,6 +582,12 @@ internal static class Seeds
             File.Copy(Path.Combine(corpus, whole), Path.Combine(mp4, whole), overwrite: true);
         }
 
+        // A compressed movie header and reference movies.
+        foreach (string whole in (ReadOnlySpan<string>)["cmov.mov", "rmra.mov", "rmra-fallback.mov"])
+        {
+            File.Copy(Path.Combine("tests", "video", "corpus", "quicktime", whole), Path.Combine(mp4, whole), overwrite: true);
+        }
+
         foreach (string fragmented in (ReadOnlySpan<string>)["mp4-frag.mp4", "mp4box-frag-mfra.mp4", "mp4-cmaf.mp4"])
         {
             // ftyp, moov and the first moof with its mdat.

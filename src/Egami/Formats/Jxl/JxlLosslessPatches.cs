@@ -1,22 +1,21 @@
+using System.Numerics;
+
 namespace Egami.Formats.Jxl;
 
 /// <summary>
-/// Patches for lossless frames (libjxl's FindBestPatchDictionary at effort 5 and up, outside its streaming mode): text-like
+/// Patches for lossless frames (libjxl's FindBestPatchDictionary at effort 5 and up): text-like
 /// shapes found on the color, packed into a reference-only Modular frame coded losslessly, and added back where each occurs
 /// (kAdd), so the frame codes only what differs from them. Samples stay exact: the frame's color is the image minus the
-/// patches, in integers.
+/// patches, in integers. libjxl leaves them out of frames it codes in pieces (by default, more than eight groups below effort
+/// 10); here every frame is in memory whole, so every frame is searched, as cjxl <c>--buffering=0</c> does.
 /// </summary>
 internal static class JxlLosslessPatches
 {
     private const int Reference = 3;
 
-    /// <summary>Gets whether a lossless frame searches for patches: effort 5 and up, integer RGB of 16 bits or fewer, and a frame libjxl does not stream.</summary>
-    internal static bool Apply(JxlEncodeInput input, int effort, int width, int height)
-    {
-        int groups = ((width + 255) / 256) * ((height + 255) / 256);
-        return effort >= 5 && input.Color.Count == 3 && !input.BitDepth.IsFloat && input.BitDepth.BitsPerSample <= 16
-            && (groups <= 8 || effort >= 10);
-    }
+    /// <summary>Gets whether a lossless frame searches for patches: effort 5 and up and integer RGB of 16 bits or fewer.</summary>
+    internal static bool Apply(JxlEncodeInput input, int effort) =>
+        effort >= 5 && input.Color.Count == 3 && !input.BitDepth.IsFloat && input.BitDepth.BitsPerSample <= 16;
 
     /// <summary>
     /// Finds patches on the color <paramref name="channels"/> (the first three, <paramref name="width"/> by <paramref name="height"/>)
@@ -26,18 +25,32 @@ internal static class JxlLosslessPatches
     {
         int bits = input.BitDepth.BitsPerSample;
         float max = (1 << bits) - 1;
+        ParallelOptions parallel = new() { MaxDegreeOfParallelism = Math.Max(1, input.Parallelism) };
         float[][] planes = new float[3][];
         for (int c = 0; c < 3; c++)
         {
-            int[] data = channels[c].Data;
-            planes[c] = new float[width * height];
-            for (int i = 0; i < planes[c].Length; i++)
-            {
-                planes[c][i] = data[i] / max;
-            }
+            planes[c] = GC.AllocateUninitializedArray<float>(width * height);
         }
 
-        ParallelOptions parallel = new() { MaxDegreeOfParallelism = Math.Max(1, input.Parallelism) };
+        Parallel.For(0, height, parallel, y =>
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                ReadOnlySpan<int> data = channels[c].Data.AsSpan(y * width, width);
+                Span<float> plane = planes[c].AsSpan(y * width, width);
+                int x = 0;
+                for (; x <= data.Length - Vector<int>.Count; x += Vector<int>.Count)
+                {
+                    (Vector.ConvertToSingle(new Vector<int>(data[x..])) / new Vector<float>(max)).CopyTo(plane[x..]);
+                }
+
+                for (; x < data.Length; x++)
+                {
+                    plane[x] = data[x] / max;
+                }
+            }
+        });
+
         // Text-like patches grow from flat 4×4 blocks. A photo has few (under 10 % on the rate corpus, where none gave a patch)
         // and a screen many (over half), so a frame with fewer than one in eight skips the search, which would cost a photo
         // up to 7 % more time for nothing.
