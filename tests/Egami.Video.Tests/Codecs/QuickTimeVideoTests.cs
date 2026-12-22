@@ -91,17 +91,79 @@ public class QuickTimeVideoTests
         Assert.Equal(frames, Decode(PathOf(clip), pixelFormat));
     }
 
-    // Not the Apple Video and Graphics clips: FFmpeg's encoders write no sync sample list for Apple Video though its frames
-    // skip blocks, and reuse Graphics color sets across its sync samples, so those cannot be decoded from the middle.
+    // FFmpeg's Apple Video has no sync sample list though its frames skip blocks, and its Graphics sync samples use color
+    // sets of earlier frames: an exact seek has to start further back than they say.
     [Theory]
     [InlineData("rle-24")]
     [InlineData("rle-32")]
     [InlineData("rle-24-odd")]
     [InlineData("raw-8")]
+    [InlineData("rpza")]
+    [InlineData("rpza-odd")]
+    [InlineData("smc")]
+    [InlineData("smc-odd")]
     public void SeekingGivesTheSameFrames(string clip)
     {
         (string pixelFormat, string[] frames) = Reference(clip);
+        AssertSeeks(PathOf(clip), pixelFormat, frames);
+    }
+
+    [Theory]
+    [InlineData("rpza")]
+    [InlineData("smc")]
+    public async Task AsynchronousSeekingGivesTheSameFrames(string clip)
+    {
+        CancellationToken cancel = TestContext.Current.CancellationToken;
+        (string pixelFormat, string[] frames) = Reference(clip);
         using VideoReader reader = VideoReader.Open(PathOf(clip));
+        List<MediaTime> times = Times(reader);
+        for (int i = frames.Length - 1; i >= 0; i--)
+        {
+            await reader.SeekAsync(times[i], cancel);
+            using YuvVideoFrame frame = (await reader.ReadFrameAsync(cancel))!;
+            Assert.Equal(frames[i], Hash(frame, pixelFormat));
+        }
+    }
+
+    [Theory]
+    [InlineData("rpza")]
+    [InlineData("smc")]
+    public void SeekingARemuxGivesTheSameFrames(string clip)
+    {
+        (string pixelFormat, string[] frames) = Reference(clip);
+        string mkv = Path.Combine(Path.GetTempPath(), $"egami-qt-{Guid.NewGuid():N}.mkv");
+        try
+        {
+            MediaFile.Remux(PathOf(clip), mkv, cancellationToken: TestContext.Current.CancellationToken);
+            AssertSeeks(mkv, pixelFormat, frames);
+        }
+        finally
+        {
+            File.Delete(mkv);
+        }
+    }
+
+    // Exact seeks, each followed by the next frame as playback would read it.
+    private static void AssertSeeks(string path, string pixelFormat, string[] frames)
+    {
+        using VideoReader reader = VideoReader.Open(path);
+        List<MediaTime> times = Times(reader);
+
+        // Backwards, then forwards in steps, so every seek lands both after and before the last frame read.
+        foreach (int i in Enumerable.Range(0, frames.Length).Reverse().Concat(Enumerable.Range(0, frames.Length).Where(i => i % 3 == 0)))
+        {
+            reader.Seek(times[i]);
+            for (int k = i; k < Math.Min(i + 2, frames.Length); k++)
+            {
+                using YuvVideoFrame frame = reader.ReadFrame()!;
+                Assert.Equal(times[k], frame.Timestamp);
+                Assert.Equal(frames[k], Hash(frame, pixelFormat));
+            }
+        }
+    }
+
+    private static List<MediaTime> Times(VideoReader reader)
+    {
         List<MediaTime> times = [];
         foreach (YuvVideoFrame frame in reader.ReadFrames())
         {
@@ -111,14 +173,7 @@ public class QuickTimeVideoTests
             }
         }
 
-        // Backwards, then forwards in steps, so every seek lands both after and before the last frame read.
-        foreach (int i in Enumerable.Range(0, frames.Length).Reverse().Concat(Enumerable.Range(0, frames.Length).Where(i => i % 3 == 0)))
-        {
-            reader.Seek(times[i]);
-            using YuvVideoFrame frame = reader.ReadFrame()!;
-            Assert.Equal(times[i], frame.Timestamp);
-            Assert.Equal(frames[i], Hash(frame, pixelFormat));
-        }
+        return times;
     }
 
     [Theory]

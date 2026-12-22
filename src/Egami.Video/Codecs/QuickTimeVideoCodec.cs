@@ -86,13 +86,21 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
         }
     }
 
-    private sealed class Decoder(VideoTrackInfo track, Description description, VideoDecoderOptions options, MediaContext context) : IVideoDecoder
+    private sealed class Decoder(VideoTrackInfo track, Description description, VideoDecoderOptions options, MediaContext context) : IVideoDecoder, ISyncChecking
     {
         private readonly Queue<YuvVideoFrame> _ready = new();
         private readonly bool _alpha = description.Depth == 32 && options.DecodeAlpha;
         private readonly ColorCodePoints? _color = track.Color is { } c ? c with { MatrixCoefficients = 0, FullRange = true } : null;
         private byte[]? _g, _b, _r, _a;
         private byte[]? _indices, _pairs, _quads, _octets;
+
+        // FFmpeg lists Apple Video and Graphics frames that skip blocks as sync samples.
+        public bool ChecksSyncSamples => description.Type is "rpza" or "smc ";
+
+        // A Graphics frame may use color sets of any earlier frame, so none after the first is safe to start at.
+        public bool HasFullFrames => description.Type != "smc ";
+
+        public bool IsFullFrame(ReadOnlySpan<byte> data) => AppleVideoDecoder.PaintsEveryBlock(data, track.Width, track.Height);
 
         public void Send(EncodedPacket packet)
         {

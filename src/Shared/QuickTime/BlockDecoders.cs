@@ -116,6 +116,58 @@ internal static class AppleVideoDecoder
 {
     public static bool IsFrame(ReadOnlySpan<byte> data) => data.Length >= 4 && data[0] == 0xE1;
 
+    // Whether the frame paints every block, so that nothing of the picture before it is left.
+    public static bool PaintsEveryBlock(ReadOnlySpan<byte> data, int width, int height)
+    {
+        if (!IsFrame(data))
+        {
+            return false;
+        }
+
+        long total = (long)((width + 3) / 4) * ((height + 3) / 4), block = 0;
+        var reader = new QuickTimeReader(data, 4);
+        while (reader.Remaining > 0 && block < total)
+        {
+            int op = reader.ReadByte();
+            int n = (op & 0x1F) + 1;
+            int bytes;
+            if ((op & 0x80) == 0)
+            {
+                // Color A's second byte, then color B and 2-bit indices, or the other 15 colors.
+                if (reader.Remaining < 2)
+                {
+                    return false;
+                }
+
+                reader.ReadByte();
+                bytes = (reader.Peek() & 0x80) != 0 ? 6 : 30;
+                n = 1;
+            }
+            else if ((op & 0xE0) == 0xA0)
+            {
+                bytes = 2;
+            }
+            else if ((op & 0xE0) == 0xC0)
+            {
+                bytes = 4 + (4 * n);
+            }
+            else
+            {
+                return false;                                  // a skip, or the undefined 0xE0
+            }
+
+            if (reader.Remaining < bytes)
+            {
+                return false;
+            }
+
+            reader.ReadBytes(bytes);
+            block += n;
+        }
+
+        return block >= total;
+    }
+
     // data must be a frame (IsFrame).
     public static void Decode<TCanvas>(ReadOnlySpan<byte> data, TCanvas canvas)
         where TCanvas : struct, IQuickTimeCanvas

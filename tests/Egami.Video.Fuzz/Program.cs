@@ -2120,17 +2120,34 @@ static void DecodeQuickTimePackets(Stream stream)
         int length = Math.Min(data[at] | (data[at + 1] << 8), data.Length - at - 2);
         using EncodedPacket packet = new(1, data.AsSpan(at + 2, length).ToArray(), new MediaTime(i, track.TimeBase));
         at += 2 + length;
+
+        // A frame said to be full must give the same picture whatever came before it, or an exact seek would not.
+        bool full = decoder is ISyncChecking { ChecksSyncSamples: true, HasFullFrames: true } checking
+            && checking.IsFullFrame(packet.Data.Span);
         try
         {
             decoder.Send(packet);
         }
-        catch (CorruptDataException e) when (e.FormatName == "QuickTime video")
+        catch (CorruptDataException e) when (!full && e.FormatName == "QuickTime video")
         {
         }
 
         while (decoder.TryReceive(out YuvVideoFrame? frame))
         {
-            frame.Dispose();
+            using (frame)
+            {
+                if (full)
+                {
+                    using IVideoDecoder fresh = VideoCodecs.QuickTime.CreateDecoder(track, null, context);
+                    fresh.Send(packet);
+                    if (!fresh.TryReceive(out YuvVideoFrame? alone) || !SamePicture(frame, alone))
+                    {
+                        throw new InvalidOperationException("A full frame decodes differently on its own.");
+                    }
+
+                    alone.Dispose();
+                }
+            }
         }
 
         if (i % 5 == 4)
@@ -2138,6 +2155,24 @@ static void DecodeQuickTimePackets(Stream stream)
             decoder.Reset();
         }
     }
+}
+
+static bool SamePicture(YuvVideoFrame a, YuvVideoFrame b)
+{
+    var x = (YuvRaster<byte>)a.Raster;
+    var y = (YuvRaster<byte>)b.Raster;
+    foreach ((YuvPlane<byte>? p, YuvPlane<byte>? q) in ((YuvPlane<byte>?, YuvPlane<byte>?)[])[(x.Y, y.Y), (x.U, y.U), (x.V, y.V), (x.A, y.A)])
+    {
+        for (int row = 0; p is not null && row < p.Height; row++)
+        {
+            if (!p.Row(row).SequenceEqual(q!.Row(row)))
+            {
+                return false;
+            }
+        }
+    }
+
+    return true;
 }
 
 static void DecodeFfv1Packets(Stream stream)
