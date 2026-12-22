@@ -81,7 +81,9 @@ public sealed class PictureSubtitles
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The file has no language <paramref name="track"/>.</exception>
     /// <exception cref="FileNotFoundException">The file, or one of the pair, is missing.</exception>
-    /// <exception cref="CorruptDataException">The file holds no subtitles, or an <c>.idx</c> file is too long.</exception>
+    /// <exception cref="CorruptDataException">
+    /// The file holds no subtitles, a <c>.sup</c> file is not a Blu-ray one, or an <c>.idx</c> file is too long.
+    /// </exception>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/PictureSubtitles.cs" region="picture-subtitles"/>
     /// </example>
@@ -174,6 +176,13 @@ public sealed class PictureSubtitles
         PgsStream stream = new(context, null);
         using (FileStream file = File.OpenRead(path))
         {
+            // A DVD subpicture dump also uses the extension; its blocks start with "SP".
+            if (file.ReadByte() != 'P' || file.ReadByte() != 'G')
+            {
+                throw new CorruptDataException("PGS", 0, "The file is not a Blu-ray .sup file.");
+            }
+
+            file.Position = 0;
             stream.ReadFile(file);
         }
 

@@ -154,6 +154,22 @@ public class PictureSubtitleTests
     }
 
     [Fact]
+    public void ASupFileOfAnotherKindIsRefused()
+    {
+        string path = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N") + ".sup");
+        File.WriteAllBytes(path, [(byte)'S', (byte)'P', 0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 0, 4]);
+        try
+        {
+            CorruptDataException error = Assert.Throws<CorruptDataException>(() => PictureSubtitles.Load(path));
+            Assert.Contains("not a Blu-ray", error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    [Fact]
     public void DamagedSupFilesOnlyThrowCorruptData()
     {
         byte[] original = File.ReadAllBytes(Path.Combine(Folder, "pgs-sd.sup"));
