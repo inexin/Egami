@@ -16,10 +16,27 @@ internal sealed partial class Av1Reconstructor<T>
     private const int MaxIntermediate = ((((128 - 1) * 2048) + 1023) >> 10) + 8;
     private static byte[]?[]? s_wedgeMasks;
 
-    private readonly int[] _pred0 = new int[128 * 128];
-    private readonly int[] _pred1 = new int[128 * 128];
-    private readonly byte[] _mask = new byte[128 * 128];
+    // The inter prediction buffers (these and the filters'), which a still picture never needs: made on the first inter block.
+    private int[] _pred0 = null!;
+    private int[] _pred1 = null!;
+    private byte[] _mask = null!;
     private int _maskStride;
+
+    private void EnsureInterBuffers()
+    {
+        if (_pred0 is not null)
+        {
+            return;
+        }
+
+        _pred1 = new int[128 * 128];
+        _mask = new byte[128 * 128];
+        _edge = new T[((128 + 7) * (128 + 7)) + Av1Samples.Padding];
+        _inter16 = new short[(128 + 7) * 128];
+        _scaledInter = new short[MaxIntermediate * 128];
+        _scaledRow = new short[(2 * 128) + 16];
+        _pred0 = new int[128 * 128];
+    }
 
     /// <summary>compute_prediction for an inter block: every plane, from its own vectors or, for small chroma, its neighbours'.</summary>
     private void PredictInterBlock(Av1TileState tile)
