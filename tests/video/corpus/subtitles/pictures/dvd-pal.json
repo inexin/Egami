@@ -1,0 +1,116 @@
+{
+ "width": 720,
+ "height": 576,
+ "tracks": [
+  {
+   "language": "en",
+   "subtitles": [
+    {
+     "start": 36000,
+     "end": 128160,
+     "forced": false,
+     "x": 200,
+     "y": 480,
+     "width": 320,
+     "height": 48,
+     "sha256": "b46e7e6b9d9c0b264ede834c37364ca74009ac577b0bd35916b254d778bc5bc3"
+    },
+    {
+     "start": 180000,
+     "end": 272160,
+     "forced": false,
+     "x": 101,
+     "y": 37,
+     "width": 33,
+     "height": 17,
+     "sha256": "7b2076b75e88c1d7a1fc18a48dd954f950849e578b6e0724d7c6d7e4ad970ecf"
+    },
+    {
+     "start": 324000,
+     "end": 416160,
+     "forced": false,
+     "x": 40,
+     "y": 500,
+     "width": 640,
+     "height": 4,
+     "sha256": "308504e86079f97f418d6a91571cf742a3f933e485c71ed519c8a14fc5a60158"
+    },
+    {
+     "start": 468000,
+     "end": 560160,
+     "forced": true,
+     "x": 260,
+     "y": 470,
+     "width": 200,
+     "height": 40,
+     "sha256": "80145ff0cfc678962b553bfb93e895d0899d71aaa9c9cfbf62b9252066836fb1"
+    },
+    {
+     "start": 612000,
+     "end": 704160,
+     "forced": false,
+     "x": 120,
+     "y": 400,
+     "width": 400,
+     "height": 40,
+     "sha256": "61a4db42b20ae7646b0d1fc3534447b2fdee3def33aebdecd17410b761b10bdb"
+    },
+    {
+     "start": 802080,
+     "end": 889120,
+     "forced": false,
+     "x": 300,
+     "y": 300,
+     "width": 120,
+     "height": 24,
+     "sha256": "545a01bafc4bdf224b7aa2f5f1e797ba3138a0b73762085b5b481255b082e2b0"
+    },
+    {
+     "start": 936000,
+     "end": null,
+     "forced": false,
+     "x": 0,
+     "y": 0,
+     "width": 720,
+     "height": 6,
+     "sha256": "0ab1b10645a86e727f415e2360afc3e0a311ca07a6265e887adb18582db55d2d"
+    },
+    {
+     "start": 1044000,
+     "end": 1136160,
+     "forced": false,
+     "x": 704,
+     "y": 560,
+     "width": 16,
+     "height": 16,
+     "sha256": "b6b6fd248dae040350b571e6ba051284a0278dfd586b1144a349b7b537a051b5"
+    }
+   ]
+  },
+  {
+   "language": "de",
+   "subtitles": [
+    {
+     "start": 90000,
+     "end": 182160,
+     "forced": false,
+     "x": 210,
+     "y": 470,
+     "width": 300,
+     "height": 50,
+     "sha256": "9b96cbf8946ed188a5720e1a0deda32bcf59dce6b5a6b04ece743de129851a6d"
+    },
+    {
+     "start": 396000,
+     "end": 488160,
+     "forced": false,
+     "x": 220,
+     "y": 60,
+     "width": 280,
+     "height": 30,
+     "sha256": "6d6821d2d7bd4afec50d00bffd05f572a027fc7429786f34d963cbca286eac8e"
+    }
+   ]
+  }
+ ]
+}

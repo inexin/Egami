@@ -4,6 +4,8 @@ Egami.Video reads and writes text subtitle files in the `Egami.Video.Subtitles` 
 Advanced SubStation Alpha (.ass) and SubStation Alpha v4 (.ssa, read only). It is fully managed, with no rendering: cues are
 text with styling and placement, ready to edit, retime, convert or show.
 
+DVD subtitles, which are pictures, have their own class: see [Picture subtitles](#picture-subtitles).
+
 - Reading is lenient, as players are. A malformed line is repaired and reported as `Subtitle.Repaired`; a
   `SubtitleReaderOptions` with `Strict` set throws a `CorruptDataException` instead.
 - WebVTT is parsed exactly as the W3C spec says, and passes the web-platform-tests parsing suite.
@@ -107,6 +109,24 @@ The egami-video command keeps subtitle tracks in step when it cuts: `trim` clips
 `concat` keeps each clip's cues inside that clip, and `timestamps --shift` moves cues with the other tracks.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Subtitles.cs#subtitles-tracks)]
+
+## Picture subtitles
+
+DVD subtitles are pictures, not text. `PictureSubtitles` reads them from a media file's track (`CodecIds.VobSub`, as Matroska
+stores them) with `ReadTrack` or `FromPackets`, or from the `.idx` and `.sub` pair ripping tools write with `Load`, which
+takes the number of the language when the pair holds several. `IsPictureCodec` tells which tracks it reads.
+
+`Cues` gives each subtitle's start, end and forced flag. `Decode` draws one when you ask for it, as RGBA pixels with straight
+alpha and their position on `Canvas`, the disc's frame. The colours come from the palette in the `.idx` file or the track's
+header, with `custom colors` applied; a track without a palette is drawn in greys. A subtitle that changes while it shows,
+such as a fade, gives a cue for each look, and colour changes inside a picture are drawn. A subtitle that never says when it
+goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds. The `.idx` file's `delay` and
+`time offset` lines move the times; its `org`, `scale`, `alpha`, `align`, `forced subs` and `fadein/out` settings are player
+preferences and are not applied. Damaged subtitles are reported through `MediaContext.Warnings`.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/PictureSubtitles.cs#picture-subtitles)]
+
+[!code-csharp[](../../../tests/Egami.DocSamples/PictureSubtitles.cs#picture-subtitles-track)]
 
 ## Encodings and diagnostics
 

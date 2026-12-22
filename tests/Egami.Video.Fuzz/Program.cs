@@ -13,6 +13,7 @@ using Egami.Video.Containers;
 using Egami.Video.Filters;
 using Egami.Video.Hardware;
 using Egami.Video.Subtitles;
+using Egami.Video.Subtitles.Dvd;
 using Egami.Video.Subtitles.Rendering;
 
 using SharpFuzz;
@@ -118,6 +119,7 @@ static Action<Stream> Target(string name) => name switch
     "subs" => ReadSubtitles,
     "subtrack" => ReadSubtitleTracks,
     "burnin" => BurnIn,
+    "vobsub" => ReadVobSub,
     "vp9enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Vp9),
     "av1enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Av1),
     "trim" => Trim,
@@ -130,7 +132,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vobsub, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -2503,6 +2505,44 @@ static void DecodeAv1Packets(Stream stream)
         catch (EgamiException e) when (e is not CorruptDataException { FormatName: "AV1" })
         {
             // Safety limits; broken frames are concealed.
+        }
+    }
+}
+
+// DVD subtitles: two bytes of length, that much .idx text (also a Matroska track's codec private), then bytes read both as a
+// .sub file, at its start and where the text says, and as one subpicture unit. Every cue's picture is decoded.
+static void ReadVobSub(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    if (data.Length < 2)
+    {
+        return;
+    }
+
+    MediaContext context = Context();
+    int length = Math.Min(BinaryPrimitives.ReadUInt16BigEndian(data), data.Length - 2);
+    byte[] settings = data[2..(2 + length)], payload = data[(2 + length)..];
+    VobSubIndex index = VobSubIndex.Parse(System.Text.Encoding.UTF8.GetString(settings), 64);
+
+    List<byte[]> units = [payload];
+    MemoryStream file = new(payload);
+    byte[] buffer = new byte[1 << 16];
+    foreach (long position in index.Tracks.SelectMany(t => t.Entries).Select(e => e.Position).Prepend(0).Take(16))
+    {
+        if (VobSubStream.ReadUnit(file, position, -1, buffer) is byte[] unit)
+        {
+            units.Add(unit);
+        }
+    }
+
+    TrackInfo track = new() { Number = 1, Kind = TrackKind.Subtitle, CodecId = CodecIds.VobSub, CodecPrivate = settings, TimeBase = new Rational(1, 1000) };
+    PictureSubtitles subtitles = PictureSubtitles.FromPackets(
+        track, units.Select((u, i) => new EncodedPacket(1, u, new MediaTime(i * 100, new Rational(1, 1000)))), context);
+    for (int i = 0; i < Math.Min(subtitles.Cues.Count, 16); i++)
+    {
+        foreach (SubtitlePicture picture in subtitles.Decode(i))
+        {
+            picture.Dispose();
         }
     }
 }

@@ -174,4 +174,10 @@ public static class CodecIds
 
     /// <summary>Blu-ray presentation graphics subtitles (HDMV PGS), each packet one segment. Passed through.</summary>
     public const string Pgs = "S_HDMV/PGS";
+
+    /// <summary>
+    /// DVD subtitles (VobSub), each packet one subpicture unit; <see cref="TrackInfo.CodecPrivate"/> holds the lines of an
+    /// <c>.idx</c> file: the canvas size and the palette.
+    /// </summary>
+    public const string VobSub = "S_VOBSUB";
 }

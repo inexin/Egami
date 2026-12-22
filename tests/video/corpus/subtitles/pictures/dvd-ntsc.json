@@ -1,0 +1,21 @@
+{
+ "width": 720,
+ "height": 480,
+ "tracks": [
+  {
+   "language": "en",
+   "subtitles": [
+    {
+     "start": 36000,
+     "end": 128160,
+     "forced": false,
+     "x": 180,
+     "y": 400,
+     "width": 360,
+     "height": 48,
+     "sha256": "716269897ecb24490c2b7dc43f887115e84b2b21e5386d9267393ed0dbf0a1f3"
+    }
+   ]
+  }
+ ]
+}
