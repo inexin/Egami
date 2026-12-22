@@ -30,6 +30,13 @@ public static class VideoCodecs
     /// <summary>Gets the FFV1 codec.</summary>
     public static VideoCodec Ffv1 => Ffv1Codec.Instance;
 
+    /// <summary>
+    /// Gets the classic QuickTime codecs: Animation, Apple Video, Graphics and raw RGB in a
+    /// <see cref="CodecIds.QuickTimeVideo"/> track. Frames are G, B and R planes (the identity matrix), with alpha at 32 bits.
+    /// Decoding only.
+    /// </summary>
+    public static VideoCodec QuickTime => QuickTimeVideoCodec.Instance;
+
     /// <summary>Creates a decoder for a track, which hands out frames in the codec's own planar YUV layout.</summary>
     /// <param name="track">The track.</param>
     /// <param name="options">How to decode, or <see langword="null"/> for the defaults.</param>
