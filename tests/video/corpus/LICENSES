@@ -23,3 +23,7 @@ third-party content.
 The files in ffv1/ were generated the same way by tools/video/make-ffv1-references.py: FFmpeg's FFV1 encoder on synthetic lavfi
 sources (testsrc2 and mandelbrot); each .frames.json holds the MD5 of every frame FFmpeg decodes. They too contain no
 third-party content.
+
+The files in quicktime/ were generated the same way by tools/video/make-quicktime-fixtures.py: FFmpeg's QuickTime encoders on
+synthetic lavfi sources (testsrc2 and sine tones); each .json holds hashes of what FFmpeg decodes. They too contain no
+third-party content.

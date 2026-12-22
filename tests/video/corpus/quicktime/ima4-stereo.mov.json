@@ -1,0 +1,11 @@
+{
+ "ffmpeg": "ffmpeg version 8.1.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+ "audio": {
+  "fourcc": "ima4",
+  "version": 1,
+  "rate": 44100,
+  "channels": 2,
+  "samples": 11072,
+  "pcm_sha256": "6ee8cc446390b24f9a14af651d73876eb190feeb4c6b7494e17422e037bd1f83"
+ }
+}

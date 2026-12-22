@@ -1,0 +1,35 @@
+{
+ "ffmpeg": "ffmpeg version 8.1.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+ "video": {
+  "fourcc": "png ",
+  "width": 64,
+  "height": 48,
+  "depth": 8,
+  "clut": 0,
+  "pix_fmt": "rgb24",
+  "keys": [
+   0,
+   1,
+   2,
+   3,
+   4,
+   5,
+   6,
+   7,
+   8,
+   9
+  ],
+  "frames": [
+   "d526de896827fa97dde682a5d6b60626b1e8fcc06a768bbf12204b0559e05017",
+   "a86d0adbf7b43d7eeee4e85119171ec2e82b455dabc882201cd03397ff2c7a06",
+   "300f9db916ef840dfaa5d5d9ee0492e0fb84a82c34a8710de0fcddfb2024d2c3",
+   "9b589e80a40f2e73bd41ecb9e43913773f494b0b5ee7cb643ee680b8b8a80a2a",
+   "4507018c1dea8a4e41aafca7bfed1df069cb5474c8c08333f58d97ca0dd1f739",
+   "93ef552c80836912d60c144ef790cbb966a8b0604ded5a0ec2d7a746714317b6",
+   "4808da7fb1e8966fc9f64fac2e5ba94c5ba32ffc5cfd65eb438badd96d3beeec",
+   "ab9b9bbef3ca0ac58b9ef6ef8cb1b9ffaf29c27dffcf563eecffacee8491bfd9",
+   "24ddaf0d5cca6fe191dc82c97a74449cd8fa0bec6da13a947f94d1447a4ec11e",
+   "2f59d194d2063a7051dd82e64b4c88ab035d5c5af545dc9f32887e437495b804"
+  ]
+ }
+}
