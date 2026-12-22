@@ -603,8 +603,8 @@ public class LottieTests
         Assert.True(IsClear(raster, 20, 50));
     }
 
-    private static string Mask(string mode, double x, double width, int opacity = 100, bool inverted = false) =>
-        $$$"""{"mode":"{{{mode}}}","inv":{{{(inverted ? "true" : "false")}}},"o":{{{Fixed($"{opacity}")}}},"pt":{"a":0,"k":{"c":true,"v":[[{{{x}}},0],[{{{x + width}}},0],[{{{x + width}}},100],[{{{x}}},100]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]} } }""";
+    private static string Mask(string mode, double x, double width, int opacity = 100, bool inverted = false, string extra = "") =>
+        $$$"""{"mode":"{{{mode}}}","inv":{{{(inverted ? "true" : "false")}}},"o":{{{Fixed($"{opacity}")}}}{{{extra}}},"pt":{"a":0,"k":{"c":true,"v":[[{{{x}}},0],[{{{x + width}}},0],[{{{x + width}}},100],[{{{x}}},100]],"i":[[0,0],[0,0],[0,0],[0,0]],"o":[[0,0],[0,0],[0,0],[0,0]]} } }""";
 
     private static Raster<Rgba8> Masked(params string[] masks) => Draw(Solid("#ff0000", $$""" "hasMask":true,"masksProperties":[{{string.Join(",", masks)}}] """));
 
@@ -627,6 +627,102 @@ public class LottieTests
 
         using Raster<Rgba8> none = Masked(Mask("n", 0, 10));
         Assert.True(IsRed(none, 50, 50));
+    }
+
+    [Fact]
+    public void MasksLightenDarkenAndDiffer()
+    {
+        using Raster<Rgba8> lighter = Masked(Mask("a", 0, 30), Mask("l", 60, 20));
+        Assert.True(IsRed(lighter, 10, 50));
+        Assert.True(IsRed(lighter, 70, 50));
+        Assert.True(IsClear(lighter, 45, 50));
+
+        using Raster<Rgba8> darker = Masked(Mask("a", 0, 60), Mask("d", 40, 60));
+        Assert.True(IsRed(darker, 50, 50));
+        Assert.True(IsClear(darker, 20, 50));
+        Assert.True(IsClear(darker, 80, 50));
+
+        using Raster<Rgba8> different = Masked(Mask("a", 0, 60), Mask("f", 40, 60));
+        Assert.True(IsRed(different, 20, 50));
+        Assert.True(IsClear(different, 50, 50));
+        Assert.True(IsRed(different, 80, 50));
+
+        // The first mask starts from nothing when it differs.
+        using Raster<Rgba8> alone = Masked(Mask("f", 0, 30));
+        Assert.True(IsRed(alone, 10, 50));
+        Assert.True(IsClear(alone, 50, 50));
+    }
+
+    [Theory]
+    [InlineData(10, 45, true)]
+    [InlineData(0, 45, false)]
+    [InlineData(-10, 35, false)]
+    [InlineData(0, 35, true)]
+    public void AMasksExpansionGrowsAndShrinksIt(int expansion, int x, bool shown)
+    {
+        using Raster<Rgba8> raster = Masked(Mask("a", 0, 40, extra: ",\"x\":" + Fixed($"{expansion}")));
+
+        Assert.Equal(shown, IsRed(raster, x, 50));
+    }
+
+    [Fact]
+    public void AMasksFeatherSoftensItsEdge()
+    {
+        using Raster<Rgba8> sharp = Masked(Mask("a", -50, 100));
+        using Raster<Rgba8> soft = Masked(Mask("a", -50, 100, extra: ",\"f\":" + Fixed("[20,20]")));
+
+        Assert.True(IsRed(sharp, 45, 50));
+        Assert.True(IsClear(sharp, 55, 50));
+
+        // Half the mask at the edge, more to the inside, less to the outside.
+        Assert.InRange(soft.GetPixel(50, 50).A, 100, 155);
+        Assert.InRange(soft.GetPixel(42, 50).A, 180, 250);
+        Assert.InRange(soft.GetPixel(58, 50).A, 5, 75);
+    }
+
+    [Theory]
+    [InlineData(0, 0, 0, 255)]
+    [InlineData(1, 0, 0, 0)]
+    [InlineData(2, 255, 0, 255)]
+    [InlineData(10, 255, 0, 255)]
+    [InlineData(16, 255, 0, 255)]
+    public void ALayersBlendModeMixesItWithTheLayersUnderIt(int mode, int r, int g, int b)
+    {
+        using Raster<Rgba8> raster = Draw(Solid("#0000ff", $"\"bm\":{mode}") + "," + Solid("#ff0000"));
+
+        Assert.True(Is(raster, 50, 50, r, g, b));
+    }
+
+    [Fact]
+    public void GroupsAndStylesTakeBlendModesToo()
+    {
+        string under = Rect(50, 50, 80, 80) + "," + Fill(Red);
+        string blue = "{\"ty\":\"fl\",\"bm\":1,\"c\":" + Fixed("[0,0,1]") + ",\"o\":" + Fixed("100") + "}";
+        using Raster<Rgba8> style = Draw(ShapeLayer(Group(Rect(50, 50, 40, 40) + "," + blue) + "," + Group(under)));
+        using Raster<Rgba8> group = Draw(ShapeLayer(
+            "{\"ty\":\"gr\",\"bm\":1,\"it\":[" + Rect(50, 50, 40, 40) + "," + Fill(Blue) + "]}," + Group(under)));
+
+        Assert.True(Is(style, 50, 50, 0, 0, 0));
+        Assert.True(Is(group, 50, 50, 0, 0, 0));
+        Assert.True(IsRed(style, 15, 50));
+        Assert.True(IsRed(group, 15, 50));
+    }
+
+    [Fact]
+    public void BlendModesInAPrecompositionMixWithItsOwnLayersOnly()
+    {
+        string assets = "\"assets\":[{\"id\":\"a\",\"layers\":[" + Solid("#0000ff", "\"bm\":1") + "]}]";
+        using Raster<Rgba8> raster = Draw("""{"ty":0,"refId":"a","w":100,"h":100,"ip":0,"op":10,"st":0,"ks":{}},""" + Solid("#ff0000"), extra: assets);
+
+        Assert.True(Is(raster, 50, 50, 0, 0, 255));
+    }
+
+    [Fact]
+    public void AnUnknownBlendModeIsAWarning()
+    {
+        LottieAnimation animation = Load(Anim(Solid("#ff0000", "\"bm\":99")));
+
+        Assert.Equal("Lottie.Unsupported", Assert.Single(animation.Warnings).Id);
     }
 
     [Fact]

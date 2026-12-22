@@ -56,7 +56,15 @@ internal sealed class Renderer(Document document)
 
         if (layer.Matte is not Layer source)
         {
+            if (layer.Blend == Operations.BlendMode.SourceOver)
+            {
+                DrawContent(canvas, layer, frame, opacity);
+                return;
+            }
+
+            int blended = canvas.SaveLayer(new LayerOptions { BlendMode = layer.Blend });
             DrawContent(canvas, layer, frame, opacity);
+            canvas.RestoreToCount(blended);
             return;
         }
 
@@ -73,7 +81,7 @@ internal sealed class Renderer(Document document)
             },
             kind,
             transfer: transfer);
-        int count = canvas.SaveLayer(new LayerOptions { Mask = mask });
+        int count = canvas.SaveLayer(new LayerOptions { Mask = mask, BlendMode = layer.Blend });
         DrawContent(canvas, layer, frame, opacity);
         canvas.RestoreToCount(count);
     }
@@ -137,6 +145,13 @@ internal sealed class Renderer(Document document)
                         ? remap.Scalar(frame) * (double)document.FrameRate
                         : (frame - layer.StartTime) / layer.Stretch;
                     canvas.ClipRect(new RectF(0, 0, layer.Width, layer.Height));
+
+                    // Blend modes inside a precomposition mix with its own layers only.
+                    if (Array.Exists(content.Layers, l => l.Blend != Operations.BlendMode.SourceOver))
+                    {
+                        canvas.SaveLayer(1f);
+                    }
+
                     DrawComposition(canvas, content, inner);
                     break;
                 }
@@ -160,7 +175,9 @@ internal sealed class Renderer(Document document)
         bool clips = true;
         for (int i = 0; i < layer.Masks.Length; i++)
         {
-            clips &= layer.Masks[i].Opacity.Scalar(frame, 100) >= 100 && (i == 0 || layer.Masks[i].Mode != MaskMode.Add);
+            Mask mask = layer.Masks[i];
+            clips &= mask.Opacity.Scalar(frame, 100) >= 100 && (i == 0 || mask.Mode != MaskMode.Add)
+                && mask.Mode != MaskMode.Difference && mask.Feather.Vector(frame) == default;
         }
 
         if (clips)
@@ -185,13 +202,22 @@ internal sealed class Renderer(Document document)
 
         // A mask is an area: its outline closes whether the file says so or not.
         Contour.From(shape with { Closed = true })?.AddTo(builder);
-        return builder.ToPath();
+        Path path = builder.ToPath();
+        float expansion = mask.Expansion.Scalar(frame);
+        if (expansion == 0 || !float.IsFinite(expansion) || !path.Bounds.IsFinite)
+        {
+            return path;
+        }
+
+        Modifiers.Check(path.Points.Length, Modifiers.MaxBooleanPoints);
+        Count(path.Points.Length * 100L);
+        return path.Inflate(expansion, LineJoin.Round);
     }
 
     private void DrawMasks(Canvas canvas, Mask[] masks, double frame)
     {
-        // Masks start from nothing when the first adds, else from everything.
-        if (masks[0].Mode != MaskMode.Add)
+        // Masks start from nothing when the first adds or differs, else from everything.
+        if (masks[0].Mode is not (MaskMode.Add or MaskMode.Difference))
         {
             canvas.DrawPaint(White);
         }
@@ -200,14 +226,20 @@ internal sealed class Renderer(Document document)
         {
             float opacity = Math.Clamp(mask.Opacity.Scalar(frame, 100) / 100, 0, 1);
             Path path = MaskPath(mask, frame);
+
+            // The feather is given in the layer's units, a blur in the raster's; 0.38 of it is the sigma After Effects shows.
+            Vector2 feather = mask.Feather.Vector(frame);
+            float soft = MathF.Max(0, (feather.X + feather.Y) / 2);
+            float sigma = soft * 0.38f * MathF.Sqrt(MathF.Abs(canvas.Matrix.GetDeterminant()));
+            sigma = float.IsFinite(sigma) ? Math.Min(sigma, MaskBlur.MaxSigma) : 0;
             if (mask.Inverted)
             {
                 // The outline as a hole in everything the canvas shows.
-                RectF all = canvas.LocalClipBounds.Inflate(2, 2);
+                RectF all = canvas.LocalClipBounds.Inflate(2 + (soft * 2), 2 + (soft * 2));
                 path = new PathBuilder().AddRect(all.Union(path.Bounds)).AddPath(path).ToPath(FillRule.EvenOdd);
             }
 
-            SolidPaint paint = new(new RgbaF32(1, 1, 1, opacity));
+            SolidPaint paint = new(new RgbaF32(1, 1, 1, opacity)) { Blur = sigma > 0.05f ? new MaskBlur(sigma) : null };
             if (mask.Mode == MaskMode.Add)
             {
                 canvas.FillPath(path, paint);
@@ -215,6 +247,10 @@ internal sealed class Renderer(Document document)
             else if (mask.Mode == MaskMode.Subtract)
             {
                 canvas.FillPath(path, paint with { BlendMode = Operations.BlendMode.DestinationOut });
+            }
+            else if (mask.Mode == MaskMode.Difference)
+            {
+                canvas.FillPath(path, paint with { BlendMode = Operations.BlendMode.Xor });
             }
             else
             {
@@ -258,9 +294,9 @@ internal sealed class Renderer(Document document)
 
                         int saved = canvas.Save();
                         canvas.Concat(matrix);
-                        if (opacity < 1)
+                        if (opacity < 1 || item.Blend != Operations.BlendMode.SourceOver)
                         {
-                            canvas.SaveLayer(opacity);
+                            canvas.SaveLayer(new LayerOptions { Opacity = Math.Min(opacity, 1), BlendMode = item.Blend });
                         }
 
                         DrawGroup(canvas, item.Items, item.Items.Length, frame, inherited);
@@ -476,6 +512,11 @@ internal sealed class Renderer(Document document)
         if (paint is null)
         {
             return;
+        }
+
+        if (style.Blend != Operations.BlendMode.SourceOver)
+        {
+            paint = paint with { BlendMode = style.Blend };
         }
 
         if (!stroke)

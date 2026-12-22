@@ -107,6 +107,9 @@ internal sealed class ShapeItem
 
     public ShapeItem[] Items { get; init; } = [];
 
+    /// <summary>Gets how a group or a style mixes with what lies under it.</summary>
+    public Operations.BlendMode Blend { get; init; }
+
     /// <summary>Gets a group's transform, its "tr" item.</summary>
     public Transform Transform { get; init; } = Transform.Identity;
 
@@ -217,9 +220,11 @@ internal enum MaskMode
     Add,
     Subtract,
     Intersect,
+    Difference,
 }
 
-internal sealed record Mask(MaskMode Mode, AnimatablePath Path, Animatable Opacity, bool Inverted);
+/// <summary>A mask of a layer; <paramref name="Expansion"/> grows its area and <paramref name="Feather"/> softens its edge.</summary>
+internal sealed record Mask(MaskMode Mode, AnimatablePath Path, Animatable Opacity, bool Inverted, Animatable Expansion, Animatable Feather);
 
 internal enum MatteMode
 {
@@ -251,6 +256,9 @@ internal sealed class Layer
     public float Stretch { get; init; } = 1;
 
     public bool Hidden { get; init; }
+
+    /// <summary>Gets how the layer mixes with what lies under it.</summary>
+    public Operations.BlendMode Blend { get; init; }
 
     public bool AutoOrient { get; init; }
 
