@@ -110,7 +110,7 @@ internal static class AnimationDecoder
 
                     x += (next - 1) * unitPixels;
                 }
-                else if (code > 0 && unitPixels == 1 && unitBytes >= 3)
+                else if (code > 0 && unitPixels == 1)
                 {
                     int count = Math.Min(code, reader.Remaining / unitBytes);
                     canvas.Row(x, y, reader.ReadBytes(count * unitBytes), depth, keepAlpha);
