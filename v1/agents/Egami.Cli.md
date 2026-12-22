@@ -4,7 +4,8 @@
 Egami.Cli is the `egami` command: it converts, inspects, resizes and edits image files from a shell, a build script or an AI
 assistant, with Egami, a fully managed .NET imaging library. It installs as a .NET tool (`dotnet tool install --global
 Egami.Cli`) or runs once without installing (`dnx Egami.Cli info photo.jpg`); native binaries named `egami` come with each release.
-It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.Formats.Extended; `egami formats` lists them.
+It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.Formats.Extended, and reads
+vector drawings and Lottie animations; `egami formats` lists them.
 
 ## Commands
 
@@ -27,6 +28,8 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
   tools `credentials_sign` and `credentials_update` exist only when the server was started with `egami mcp --sign-cert` (and
   `--sign-key`, `--sign-password-env`, `--sign-tsa`); a call can never give a key, a password or a time stamp address, and
   `sign: true` on the metadata tools refuses on a server without a key. Do not sign files you did not make or change.
+- Lottie inputs (`.json`, `.lottie`, `.tgs`): `convert` writes all frames (`-o out.gif`), `--at 1s` one moment; `--theme`,
+  `--animation` and `--slot name=value` choose; `info --json` lists them under `lottie`, with `warnings` for what is not drawn.
 - `show`: pictures drawn in a person's terminal (Sixel or half blocks, `--play` for animations); look at a result yourself
   with `info`, `stats` and `compare` instead.
 - `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2; Type 1 and TeX fonts for convert and info, `--tex` for names

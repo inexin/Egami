@@ -178,6 +178,16 @@ long after it loads; with <code>--animate</code> it is where the frames start. N
 egami resize &quot;icons/*.svg&quot; --size 64x64 --animate -o &quot;anim/{name}.webp&quot;
 egami convert spinner.svg --at 0.5s -o still.png
 </code></pre>
+<p><a href="../guides/lottie.html">Lottie</a> animations (<code>.json</code>, <code>.lottie</code> and <code>.tgs</code>) load as all their frames, at the file's rate and 30 a
+second at most; <code>--animate</code> sets another rate and <code>--at</code> draws one moment. A folder gives only the <code>.json</code> files that start as
+Lottie does. From a <code>.lottie</code> package <code>--animation &lt;id&gt;</code> picks the animation and <code>--theme &lt;id&gt;</code> a theme (<code>--theme &quot;&quot;</code> applies
+none). <code>--slot name=value</code>, repeated for more slots, gives a slot a value: a colour (<code>#ff8800</code>), a number, a pair (<code>50,20</code>),
+<code>@logo.png</code> for a picture, or text (<code>text:12</code> for text that looks like a number). <code>info</code> lists an animation's duration,
+animations, themes, slots, markers and warnings, under <code>lottie</code> with <code>--json</code>.</p>
+<pre><code class="lang-text">egami info sticker.tgs
+egami convert loader.lottie --theme night --slot &quot;title=text:Hello&quot; -o loader.gif
+egami convert loader.json --at 1s --slot brand=#0a7 -o poster.png
+</code></pre>
 <h2 id="sizes">Sizes</h2>
 <p><code>resize</code>, <code>thumbnail</code> and the <code>resize</code> step take the size syntax, the common subset of ImageMagick's geometry:</p>
 <table>
