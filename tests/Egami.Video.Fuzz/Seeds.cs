@@ -310,16 +310,17 @@ internal static class Seeds
             File.WriteAllBytes(Path.Combine(raw, clip + ".bin"), output.ToArray());
         }
 
-        // FFmpeg writes no Planar RGB or Intel Raw: a 2x1 frame and a 4x4 frame made here.
+        // FFmpeg writes no Planar RGB, Intel Raw or 1-bit Animation: a frame of each made here.
         Handmade("8bps", "8BPS", 2, 1, [0, 3, 0, 3, 0, 3, 1, 10, 11, 1, 20, 21, 1, 30, 31]);
         Handmade("yvu9", "YVU9", 4, 4, [.. Enumerable.Range(0, 18).Select(i => (byte)(i * 14))]);
+        Handmade("rle-1", "rle ", 48, 4, Convert.FromHexString("0000002c00008001ffff0001f00f0001800180fd80018001f00f000180010001f00f8003f00ff00fffff0000"), depth: 1);
 
-        void Handmade(string name, string type, byte width, byte height, byte[] sample)
+        void Handmade(string name, string type, byte width, byte height, byte[] sample, byte depth = 24)
         {
             byte[] entry = new byte[86];
             entry[3] = 86;
             System.Text.Encoding.Latin1.GetBytes(type, entry.AsSpan(4));
-            entry[83] = 24;
+            entry[83] = depth;
             entry[84] = entry[85] = 0xFF;
             File.WriteAllBytes(Path.Combine(raw, name + ".bin"),
                 [(byte)(width - 1), (byte)(height - 1), 86, 0, .. entry, (byte)sample.Length, 0, .. sample]);

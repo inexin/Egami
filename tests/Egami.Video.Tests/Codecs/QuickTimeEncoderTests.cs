@@ -61,6 +61,45 @@ public class QuickTimeEncoderTests
     }
 
     // Decoded frames arrive as planes, not pixels; G, B, R and alpha planes come through exactly.
+    // Wide gray lines that change far apart take several skip codes, at the start of a line and inside it.
+    [Fact]
+    public void LongGraySkipsComeBack()
+    {
+        const int Width = 3000;
+        Rgba8[] first = [.. Enumerable.Range(0, Width).Select(x => new Rgba8((byte)x, (byte)x, (byte)x, 255))];
+        Rgba8[] last = [.. first];
+        last[Width - 1] = new Rgba8(7, 7, 7, 255);
+        Rgba8[] both = [.. last];
+        both[0] = new Rgba8(9, 9, 9, 255);
+        both[Width - 1] = new Rgba8(11, 11, 11, 255);
+
+        Rgba8[][] pictures = [first, last, both];
+        using MemoryStream file = new();
+        using (VideoWriter writer = VideoWriter.Create(file, "mov", new VideoWriterOptions { Codec = VideoCodecs.QuickTimeAnimation }, leaveOpen: true))
+        {
+            foreach (Rgba8[] picture in pictures)
+            {
+                Write(writer, 40, Width, 1, picture);
+            }
+
+            writer.Finish();
+        }
+
+        file.Position = 0;
+        using VideoReader reader = VideoReader.Open(file, leaveOpen: true);
+        int i = 0;
+        foreach (YuvVideoFrame frame in reader.ReadFrames())
+        {
+            using (frame)
+            {
+                using Raster<Rgba8> raster = frame.ToRaster<Rgba8>();
+                Assert.Equal(pictures[i++], Read(raster));
+            }
+        }
+
+        Assert.Equal(3, i);
+    }
+
     [Theory]
     [InlineData("rle-32", "mov")]
     [InlineData("rpza", "mov")]

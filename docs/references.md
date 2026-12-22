@@ -330,6 +330,12 @@ moved from the maintainer's ClassicMac project (MIT): Apple publishes no descrip
 come from a disassembly of the Mac OS 9 Sound Manager (`Exp1to3` and `Exp1to6` in SoundLib), whose output ClassicMac checked
 its decoder against byte for byte.
 
+The QuickTime Animation decoder (`Shared/QuickTime/BlockDecoders.cs`, used by Egami.Video and by PICT) has no published
+description of its bitstream to follow either. Its 1-bit layout, the header's count of extra bytes and two skip cases at
+2, 4 and 8 bits come from a separate analysis of a disassembly of Apple's decompressor (QuickTime 5.0.2): the facts were
+taken, no code. FFmpeg was run only as a black box, and a real 1-bit file from the MPlayer sample archive was used to
+check the result.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its

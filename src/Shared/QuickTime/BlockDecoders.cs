@@ -1,12 +1,17 @@
 using System;
+using System.Buffers.Binary;
 
 namespace Egami.QuickTime;
 
-// 'rle ' (Animation): a u32 chunk size, a u16 header (bit 3: a starting line and line count follow, each padded to
-// a long), then per line a skip byte (0 ends the frame; else skip - 1 units) and RLE codes until -1: 0 = another
-// skip byte, n > 0 = n literal units, n < -1 = the next unit repeated -n times. A unit is 16 pixels at 1 and 2
-// bits, 8 at 4 bits, 4 at 8 bits, else one pixel (RGB 555, RGB, ARGB). Skipped pixels keep what the canvas holds,
-// and data too short for a header changes nothing.
+// 'rle ' (Animation): a u32 chunk size (bit 31 set: pass the chunk over), an s16 count of the header bytes that
+// follow (0: every line; else the starting line at +6 and the line count at +10, 0 meaning the picture's height), then
+// per line a skip byte (0 ends the frame; else skip - 1 units) and RLE codes until -1: 0 = another skip byte, n > 0 =
+// n literal units, n < -1 = the next unit repeated -n times. A unit is 16 pixels at 2 bits, 8 at 4 bits, 4 at 8 bits,
+// else one pixel (RGB 555, RGB, ARGB). At 2, 4 and 8 bits a skip of 0 after code 0 ends the line, and code 0 first on
+// a line skips one unit more. 1 bit has no skip bytes or line ends: (skip, code) byte pairs, the skip in units of 16
+// pixels, its top bit starting the next line; code 0 is one literal unit, -1 nothing, and a line starting with 0x0000
+// or 0x8000 ends the frame. Skipped pixels keep what the canvas holds, and data too short for a header changes nothing.
+// What Apple's decompressor does beyond that is not copied: runs past the right edge are cut off here.
 internal static class AnimationDecoder
 {
     // The bits of a pixel of an image description depth (33 to 40 is grayscale of 1 to 8 bits).
@@ -32,15 +37,39 @@ internal static class AnimationDecoder
             return;
         }
 
-        var reader = new QuickTimeReader(data, 4);                                     // past the chunk size
-        int header = reader.ReadUInt16();
-        int y = 0, lines = canvas.Height;
-        if ((header & 0x0008) != 0)
+        // Chunks marked with bit 31 are passed over, by the length in their low 24 bits.
+        int start = 0;
+        while ((data[start] & 0x80) != 0)
         {
-            y = reader.ReadUInt16();
-            reader.Skip(2);
-            lines = reader.ReadUInt16();
-            reader.Skip(2);
+            int length = BinaryPrimitives.ReadInt32BigEndian(data[start..]) & 0xFFFFFF;
+            if (length < 4 || length > data.Length - start - 8)
+            {
+                return;
+            }
+
+            start += length;
+        }
+
+        int extra = BinaryPrimitives.ReadInt16BigEndian(data[(start + 4)..]);
+        int y = 0, lines = canvas.Height;
+        if (extra != 0)
+        {
+            // The count is all that says where the lines' data starts.
+            if (extra < 0 || start + 6 + extra > data.Length || data.Length - start < 12)
+            {
+                return;
+            }
+
+            y = BinaryPrimitives.ReadInt16BigEndian(data[(start + 6)..]);
+            int count = BinaryPrimitives.ReadInt16BigEndian(data[(start + 10)..]);
+            lines = count == 0 ? canvas.Height : count;
+        }
+
+        var reader = new QuickTimeReader(data, start + 6 + extra);
+        if (unitBytes == 2 && unitPixels == 16)
+        {
+            DecodeOneBit(reader, y, lines, depth, palette, keepAlpha, canvas);
+            return;
         }
 
         for (; lines > 0 && reader.Remaining > 0; lines--, y++)
@@ -52,6 +81,7 @@ internal static class AnimationDecoder
             }
 
             int x = (skip - 1) * unitPixels;
+            bool first = true;                                                      // no code of this line read yet
             while (reader.Remaining > 0)
             {
                 int code = (sbyte)reader.ReadByte();
@@ -67,7 +97,18 @@ internal static class AnimationDecoder
                         return;
                     }
 
-                    x += (reader.ReadByte() - 1) * unitPixels;
+                    int next = reader.ReadByte();
+                    if (unitPixels > 1)
+                    {
+                        if (next == 0)
+                        {
+                            break;
+                        }
+
+                        x += first ? unitPixels : 0;
+                    }
+
+                    x += (next - 1) * unitPixels;
                 }
                 else if (code > 0)
                 {
@@ -94,6 +135,55 @@ internal static class AnimationDecoder
                         PutUnit(canvas, x, y, unit, unitPixels, depth, palette, keepAlpha);
                     }
                 }
+
+                first = false;
+            }
+        }
+    }
+
+    private static void DecodeOneBit<TCanvas>(QuickTimeReader reader, int y, int lines, int depth,
+        ReadOnlySpan<RgbaColor> palette, bool keepAlpha, TCanvas canvas)
+        where TCanvas : struct, IQuickTimeCanvas
+    {
+        int x = 0;
+        for (bool start = true; lines > 0 && reader.Remaining >= 2; start = false)
+        {
+            int skip = reader.ReadByte(), code = (sbyte)reader.ReadByte();
+            bool lineStart = start;                                  // the first pair's top bit moves no line
+            if (!start && (skip & 0x80) != 0)
+            {
+                x = 0;
+                y++;
+                if (--lines == 0)
+                {
+                    return;
+                }
+
+                lineStart = true;
+            }
+
+            if (lineStart && (skip & 0x7F) == 0 && code == 0)
+            {
+                return;
+            }
+
+            // Past the right edge nothing is painted; stopping there keeps x from running away.
+            x = Math.Min(x + ((skip & 0x7F) * 16), canvas.Width);
+            int count = code == 0 ? 1 : code == -1 ? 0 : Math.Abs(code);
+            ReadOnlySpan<byte> unit = default;
+            for (int i = 0; i < count; i++, x += 16)
+            {
+                if (code >= 0 || i == 0)
+                {
+                    if (reader.Remaining < 2)
+                    {
+                        return;
+                    }
+
+                    unit = reader.ReadBytes(2);
+                }
+
+                PutUnit(canvas, x, y, unit, 16, depth, palette, keepAlpha);
             }
         }
     }
