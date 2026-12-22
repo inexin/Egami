@@ -153918,6 +153918,12 @@ references:
   commentId: F:Egami.Video.CodecIds.VfwFourCC
   fullName: Egami.Video.CodecIds.VfwFourCC
   nameWithType: CodecIds.VfwFourCC
+- uid: Egami.Video.CodecIds.VobSub
+  name: VobSub
+  href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_VobSub
+  commentId: F:Egami.Video.CodecIds.VobSub
+  fullName: Egami.Video.CodecIds.VobSub
+  nameWithType: CodecIds.VobSub
 - uid: Egami.Video.CodecIds.Vorbis
   name: Vorbis
   href: api/Egami.Video.CodecIds.html#Egami_Video_CodecIds_Vorbis
@@ -168684,6 +168690,208 @@ references:
   commentId: N:Egami.Video.Subtitles
   fullName: Egami.Video.Subtitles
   nameWithType: Egami.Video.Subtitles
+- uid: Egami.Video.Subtitles.PictureSubtitleCue
+  name: PictureSubtitleCue
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html
+  commentId: T:Egami.Video.Subtitles.PictureSubtitleCue
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue
+  nameWithType: PictureSubtitleCue
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.#ctor(Egami.Video.MediaTime,Egami.Video.MediaTime,System.Boolean)
+  name: PictureSubtitleCue(MediaTime, MediaTime, bool)
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue__ctor_Egami_Video_MediaTime_Egami_Video_MediaTime_System_Boolean_
+  commentId: M:Egami.Video.Subtitles.PictureSubtitleCue.#ctor(Egami.Video.MediaTime,Egami.Video.MediaTime,System.Boolean)
+  name.vb: New(MediaTime, MediaTime, Boolean)
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.PictureSubtitleCue(Egami.Video.MediaTime, Egami.Video.MediaTime, bool)
+  fullName.vb: Egami.Video.Subtitles.PictureSubtitleCue.New(Egami.Video.MediaTime, Egami.Video.MediaTime, Boolean)
+  nameWithType: PictureSubtitleCue.PictureSubtitleCue(MediaTime, MediaTime, bool)
+  nameWithType.vb: PictureSubtitleCue.New(MediaTime, MediaTime, Boolean)
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.#ctor*
+  name: PictureSubtitleCue
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue__ctor_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitleCue.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.PictureSubtitleCue
+  fullName.vb: Egami.Video.Subtitles.PictureSubtitleCue.New
+  nameWithType: PictureSubtitleCue.PictureSubtitleCue
+  nameWithType.vb: PictureSubtitleCue.New
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.End
+  name: End
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue_End
+  commentId: P:Egami.Video.Subtitles.PictureSubtitleCue.End
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.End
+  nameWithType: PictureSubtitleCue.End
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.End*
+  name: End
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue_End_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitleCue.End
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.End
+  nameWithType: PictureSubtitleCue.End
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.Forced
+  name: Forced
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue_Forced
+  commentId: P:Egami.Video.Subtitles.PictureSubtitleCue.Forced
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.Forced
+  nameWithType: PictureSubtitleCue.Forced
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.Forced*
+  name: Forced
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue_Forced_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitleCue.Forced
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.Forced
+  nameWithType: PictureSubtitleCue.Forced
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.Start
+  name: Start
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue_Start
+  commentId: P:Egami.Video.Subtitles.PictureSubtitleCue.Start
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.Start
+  nameWithType: PictureSubtitleCue.Start
+- uid: Egami.Video.Subtitles.PictureSubtitleCue.Start*
+  name: Start
+  href: api/Egami.Video.Subtitles.PictureSubtitleCue.html#Egami_Video_Subtitles_PictureSubtitleCue_Start_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitleCue.Start
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitleCue.Start
+  nameWithType: PictureSubtitleCue.Start
+- uid: Egami.Video.Subtitles.PictureSubtitles
+  name: PictureSubtitles
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html
+  commentId: T:Egami.Video.Subtitles.PictureSubtitles
+  fullName: Egami.Video.Subtitles.PictureSubtitles
+  nameWithType: PictureSubtitles
+- uid: Egami.Video.Subtitles.PictureSubtitles.Canvas
+  name: Canvas
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Canvas
+  commentId: P:Egami.Video.Subtitles.PictureSubtitles.Canvas
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Canvas
+  nameWithType: PictureSubtitles.Canvas
+- uid: Egami.Video.Subtitles.PictureSubtitles.Canvas*
+  name: Canvas
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Canvas_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.Canvas
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Canvas
+  nameWithType: PictureSubtitles.Canvas
+- uid: Egami.Video.Subtitles.PictureSubtitles.CodecId
+  name: CodecId
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_CodecId
+  commentId: P:Egami.Video.Subtitles.PictureSubtitles.CodecId
+  fullName: Egami.Video.Subtitles.PictureSubtitles.CodecId
+  nameWithType: PictureSubtitles.CodecId
+- uid: Egami.Video.Subtitles.PictureSubtitles.CodecId*
+  name: CodecId
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_CodecId_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.CodecId
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.CodecId
+  nameWithType: PictureSubtitles.CodecId
+- uid: Egami.Video.Subtitles.PictureSubtitles.Cues
+  name: Cues
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Cues
+  commentId: P:Egami.Video.Subtitles.PictureSubtitles.Cues
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Cues
+  nameWithType: PictureSubtitles.Cues
+- uid: Egami.Video.Subtitles.PictureSubtitles.Cues*
+  name: Cues
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Cues_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.Cues
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Cues
+  nameWithType: PictureSubtitles.Cues
+- uid: Egami.Video.Subtitles.PictureSubtitles.Decode(System.Int32)
+  name: Decode(int)
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Decode_System_Int32_
+  commentId: M:Egami.Video.Subtitles.PictureSubtitles.Decode(System.Int32)
+  name.vb: Decode(Integer)
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Decode(int)
+  fullName.vb: Egami.Video.Subtitles.PictureSubtitles.Decode(Integer)
+  nameWithType: PictureSubtitles.Decode(int)
+  nameWithType.vb: PictureSubtitles.Decode(Integer)
+- uid: Egami.Video.Subtitles.PictureSubtitles.Decode*
+  name: Decode
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Decode_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.Decode
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Decode
+  nameWithType: PictureSubtitles.Decode
+- uid: Egami.Video.Subtitles.PictureSubtitles.FromPackets(Egami.Video.TrackInfo,System.Collections.Generic.IEnumerable{Egami.Video.EncodedPacket},Egami.Video.MediaContext)
+  name: FromPackets(TrackInfo, IEnumerable<EncodedPacket>, MediaContext?)
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_FromPackets_Egami_Video_TrackInfo_System_Collections_Generic_IEnumerable_Egami_Video_EncodedPacket__Egami_Video_MediaContext_
+  commentId: M:Egami.Video.Subtitles.PictureSubtitles.FromPackets(Egami.Video.TrackInfo,System.Collections.Generic.IEnumerable{Egami.Video.EncodedPacket},Egami.Video.MediaContext)
+  name.vb: FromPackets(TrackInfo, IEnumerable(Of EncodedPacket), MediaContext)
+  fullName: Egami.Video.Subtitles.PictureSubtitles.FromPackets(Egami.Video.TrackInfo, System.Collections.Generic.IEnumerable<Egami.Video.EncodedPacket>, Egami.Video.MediaContext?)
+  fullName.vb: Egami.Video.Subtitles.PictureSubtitles.FromPackets(Egami.Video.TrackInfo, System.Collections.Generic.IEnumerable(Of Egami.Video.EncodedPacket), Egami.Video.MediaContext)
+  nameWithType: PictureSubtitles.FromPackets(TrackInfo, IEnumerable<EncodedPacket>, MediaContext?)
+  nameWithType.vb: PictureSubtitles.FromPackets(TrackInfo, IEnumerable(Of EncodedPacket), MediaContext)
+- uid: Egami.Video.Subtitles.PictureSubtitles.FromPackets*
+  name: FromPackets
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_FromPackets_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.FromPackets
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.FromPackets
+  nameWithType: PictureSubtitles.FromPackets
+- uid: Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec(System.String)
+  name: IsPictureCodec(string)
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_IsPictureCodec_System_String_
+  commentId: M:Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec(System.String)
+  name.vb: IsPictureCodec(String)
+  fullName: Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec(string)
+  fullName.vb: Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec(String)
+  nameWithType: PictureSubtitles.IsPictureCodec(string)
+  nameWithType.vb: PictureSubtitles.IsPictureCodec(String)
+- uid: Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec*
+  name: IsPictureCodec
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_IsPictureCodec_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec
+  nameWithType: PictureSubtitles.IsPictureCodec
+- uid: Egami.Video.Subtitles.PictureSubtitles.Language
+  name: Language
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Language
+  commentId: P:Egami.Video.Subtitles.PictureSubtitles.Language
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Language
+  nameWithType: PictureSubtitles.Language
+- uid: Egami.Video.Subtitles.PictureSubtitles.Language*
+  name: Language
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Language_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.Language
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Language
+  nameWithType: PictureSubtitles.Language
+- uid: Egami.Video.Subtitles.PictureSubtitles.Load(System.String,System.Int32,Egami.Video.MediaContext)
+  name: Load(string, int, MediaContext?)
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Load_System_String_System_Int32_Egami_Video_MediaContext_
+  commentId: M:Egami.Video.Subtitles.PictureSubtitles.Load(System.String,System.Int32,Egami.Video.MediaContext)
+  name.vb: Load(String, Integer, MediaContext)
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Load(string, int, Egami.Video.MediaContext?)
+  fullName.vb: Egami.Video.Subtitles.PictureSubtitles.Load(String, Integer, Egami.Video.MediaContext)
+  nameWithType: PictureSubtitles.Load(string, int, MediaContext?)
+  nameWithType.vb: PictureSubtitles.Load(String, Integer, MediaContext)
+- uid: Egami.Video.Subtitles.PictureSubtitles.Load*
+  name: Load
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Load_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.Load
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.Load
+  nameWithType: PictureSubtitles.Load
+- uid: Egami.Video.Subtitles.PictureSubtitles.ReadTrack(Egami.Video.Containers.IDemuxer,Egami.Video.TrackInfo,Egami.Video.MediaContext)
+  name: ReadTrack(IDemuxer, TrackInfo, MediaContext?)
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_ReadTrack_Egami_Video_Containers_IDemuxer_Egami_Video_TrackInfo_Egami_Video_MediaContext_
+  commentId: M:Egami.Video.Subtitles.PictureSubtitles.ReadTrack(Egami.Video.Containers.IDemuxer,Egami.Video.TrackInfo,Egami.Video.MediaContext)
+  name.vb: ReadTrack(IDemuxer, TrackInfo, MediaContext)
+  fullName: Egami.Video.Subtitles.PictureSubtitles.ReadTrack(Egami.Video.Containers.IDemuxer, Egami.Video.TrackInfo, Egami.Video.MediaContext?)
+  fullName.vb: Egami.Video.Subtitles.PictureSubtitles.ReadTrack(Egami.Video.Containers.IDemuxer, Egami.Video.TrackInfo, Egami.Video.MediaContext)
+  nameWithType: PictureSubtitles.ReadTrack(IDemuxer, TrackInfo, MediaContext?)
+  nameWithType.vb: PictureSubtitles.ReadTrack(IDemuxer, TrackInfo, MediaContext)
+- uid: Egami.Video.Subtitles.PictureSubtitles.ReadTrack*
+  name: ReadTrack
+  href: api/Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_ReadTrack_
+  commentId: Overload:Egami.Video.Subtitles.PictureSubtitles.ReadTrack
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.PictureSubtitles.ReadTrack
+  nameWithType: PictureSubtitles.ReadTrack
 - uid: Egami.Video.Subtitles.Rendering
   name: Egami.Video.Subtitles.Rendering
   href: api/Egami.Video.Subtitles.Rendering.html
@@ -169827,6 +170035,51 @@ references:
   commentId: F:Egami.Video.Subtitles.SubtitleFormat.WebVtt
   fullName: Egami.Video.Subtitles.SubtitleFormat.WebVtt
   nameWithType: SubtitleFormat.WebVtt
+- uid: Egami.Video.Subtitles.SubtitlePicture
+  name: SubtitlePicture
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html
+  commentId: T:Egami.Video.Subtitles.SubtitlePicture
+  fullName: Egami.Video.Subtitles.SubtitlePicture
+  nameWithType: SubtitlePicture
+- uid: Egami.Video.Subtitles.SubtitlePicture.Dispose
+  name: Dispose()
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Dispose
+  commentId: M:Egami.Video.Subtitles.SubtitlePicture.Dispose
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Dispose()
+  nameWithType: SubtitlePicture.Dispose()
+- uid: Egami.Video.Subtitles.SubtitlePicture.Dispose*
+  name: Dispose
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Dispose_
+  commentId: Overload:Egami.Video.Subtitles.SubtitlePicture.Dispose
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Dispose
+  nameWithType: SubtitlePicture.Dispose
+- uid: Egami.Video.Subtitles.SubtitlePicture.Pixels
+  name: Pixels
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Pixels
+  commentId: P:Egami.Video.Subtitles.SubtitlePicture.Pixels
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Pixels
+  nameWithType: SubtitlePicture.Pixels
+- uid: Egami.Video.Subtitles.SubtitlePicture.Pixels*
+  name: Pixels
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Pixels_
+  commentId: Overload:Egami.Video.Subtitles.SubtitlePicture.Pixels
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Pixels
+  nameWithType: SubtitlePicture.Pixels
+- uid: Egami.Video.Subtitles.SubtitlePicture.Position
+  name: Position
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Position
+  commentId: P:Egami.Video.Subtitles.SubtitlePicture.Position
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Position
+  nameWithType: SubtitlePicture.Position
+- uid: Egami.Video.Subtitles.SubtitlePicture.Position*
+  name: Position
+  href: api/Egami.Video.Subtitles.SubtitlePicture.html#Egami_Video_Subtitles_SubtitlePicture_Position_
+  commentId: Overload:Egami.Video.Subtitles.SubtitlePicture.Position
+  isSpec: "True"
+  fullName: Egami.Video.Subtitles.SubtitlePicture.Position
+  nameWithType: SubtitlePicture.Position
 - uid: Egami.Video.Subtitles.SubtitlePosition
   name: SubtitlePosition
   href: api/Egami.Video.Subtitles.SubtitlePosition.html

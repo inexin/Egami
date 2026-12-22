@@ -95,6 +95,12 @@
 Classes
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a></dt>
+      <dd><p>Subtitles that are pictures, not text: DVD subpictures (VobSub), from a media file's track or an <code>.idx</code> and
+<code>.sub</code> pair. The times are read at once; each picture stays compressed until <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Decode_System_Int32_">Decode(int)</a> draws it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Subtitles.SubtitleAttachment.html">SubtitleAttachment</a></dt>
       <dd><p>An embedded file of an ASS script (its <code>[Fonts]</code> or <code>[Graphics]</code> section), decoded.</p>
 </dd>
@@ -112,6 +118,11 @@ format exactly as it was read.</p>
 into one model, saves any of SRT, WebVTT and ASS, and shifts, scales, syncs and clips the timing. A document saved in the
 format it was read from, unchanged, gives back the same bytes; changed cues are written in the format's canonical form, and
 what a target format cannot hold is reported once per kind as <code>Subtitle.Dropped</code>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Subtitles.SubtitlePicture.html">SubtitlePicture</a></dt>
+      <dd><p>One decoded picture of a picture subtitle, with its place on the subtitles' canvas.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -162,6 +173,11 @@ builds them from <a class="xref" href="Egami.Video.Subtitles.SubtitleCue.html#Eg
     <h3 id="structs">
 Structs
 </h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Video.Subtitles.PictureSubtitleCue.html">PictureSubtitleCue</a></dt>
+      <dd><p>When one picture subtitle of <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a> shows.</p>
+</dd>
+    </dl>
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Video.Subtitles.SubtitlePosition.html">SubtitlePosition</a></dt>
       <dd><p>An exact place for a cue (ASS <code>\pos</code>), in the script's pixels (<code>PlayResX</code> by <code>PlayResY</code>, 384 by 288 when the

@@ -90,6 +90,7 @@
 <p>Egami.Video reads and writes text subtitle files in the <code>Egami.Video.Subtitles</code> namespace: SubRip (.srt), WebVTT (.vtt),
 Advanced SubStation Alpha (.ass) and SubStation Alpha v4 (.ssa, read only). It is fully managed, with no rendering: cues are
 text with styling and placement, ready to edit, retime, convert or show.</p>
+<p>DVD subtitles, which are pictures, have their own class: see <a href="#picture-subtitles">Picture subtitles</a>.</p>
 <ul>
 <li>Reading is lenient, as players are. A malformed line is repaired and reported as <code>Subtitle.Repaired</code>; a
 <code>SubtitleReaderOptions</code> with <code>Strict</code> set throws a <code>CorruptDataException</code> instead.</li>
@@ -305,6 +306,37 @@ using (IMuxer output = MediaFile.CreateMuxer(&quot;captioned.webm&quot;, [.. inp
         output.WritePacket(subtitles.Packets[next]);
     }
 }
+</code></pre><h2 id="picture-subtitles">Picture subtitles</h2>
+<p>DVD subtitles are pictures, not text. <code>PictureSubtitles</code> reads them from a media file's track (<code>CodecIds.VobSub</code>, as Matroska
+stores them) with <code>ReadTrack</code> or <code>FromPackets</code>, or from the <code>.idx</code> and <code>.sub</code> pair ripping tools write with <code>Load</code>, which
+takes the number of the language when the pair holds several. <code>IsPictureCodec</code> tells which tracks it reads.</p>
+<p><code>Cues</code> gives each subtitle's start, end and forced flag. <code>Decode</code> draws one when you ask for it, as RGBA pixels with straight
+alpha and their position on <code>Canvas</code>, the disc's frame. The colours come from the palette in the <code>.idx</code> file or the track's
+header, with <code>custom colors</code> applied; a track without a palette is drawn in greys. A subtitle that changes while it shows,
+such as a fade, gives a cue for each look, and colour changes inside a picture are drawn. A subtitle that never says when it
+goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds. The <code>.idx</code> file's <code>delay</code> and
+<code>time offset</code> lines move the times; its <code>org</code>, <code>scale</code>, <code>alpha</code>, <code>align</code>, <code>forced subs</code> and <code>fadein/out</code> settings are player
+preferences and are not applied. Damaged subtitles are reported through <code>MediaContext.Warnings</code>.</p>
+<pre><code class="lang-csharp">// A DVD's subtitles as ripping tools write them: movie.idx with movie.sub. Each cue is decoded when you ask for it.
+PictureSubtitles subtitles = PictureSubtitles.Load(&quot;movie.idx&quot;);
+Console.WriteLine($&quot;{subtitles.Language}: {subtitles.Cues.Count} pictures on a {subtitles.Canvas.Width}x{subtitles.Canvas.Height} canvas&quot;);
+
+for (int i = 0; i &lt; subtitles.Cues.Count; i++)
+{
+    PictureSubtitleCue cue = subtitles.Cues[i];
+    foreach (SubtitlePicture picture in subtitles.Decode(i))
+    {
+        using (picture)
+        {
+            picture.Pixels.Save($&quot;{cue.Start.ToTimeSpan():hh\\.mm\\.ss\\.fff}.png&quot;);
+            Console.WriteLine($&quot;{cue.Start.ToTimeSpan()} to {cue.End.ToTimeSpan()} at {picture.Position.X},{picture.Position.Y}&quot;);
+        }
+    }
+}
+</code></pre><pre><code class="lang-csharp">using IDemuxer demuxer = MediaFile.OpenDemuxer(&quot;disc.mkv&quot;);
+TrackInfo track = demuxer.Tracks.First(t =&gt; PictureSubtitles.IsPictureCodec(t.CodecId));
+PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, track);
+int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);
 </code></pre><h2 id="encodings-and-diagnostics">Encodings and diagnostics</h2>
 <p>Files are read by their byte order mark (UTF-8, UTF-16 little or big-endian), then as UTF-8 when the bytes are valid UTF-8,
 then in <code>SubtitleReaderOptions.Encoding</code> when it is set. Without one, WebVTT is UTF-8 (as its spec says), and other files

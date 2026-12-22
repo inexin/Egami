@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Class PictureSubtitles | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Class PictureSubtitles | Egami ">
+      
+      <meta name="description" content="Subtitles that are pictures, not text: DVD subpictures (VobSub), from a media file&#39;s track or an .idx and .sub pair. The times are read at once; each picture stays compressed until  draws it.">
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/new/main/apiSpec/new?filename=Egami_Video_Subtitles_PictureSubtitles.md&amp;value=---%0Auid%3A%20Egami.Video.Subtitles.PictureSubtitles%0Asummary%3A%20&#39;*You%20can%20override%20summary%20for%20the%20API%20here%20using%20*MARKDOWN*%20syntax&#39;%0A---%0A%0A*Please%20type%20below%20more%20information%20about%20this%20API%3A*%0A%0A">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="ManagedReference">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="Egami.Video.Subtitles.PictureSubtitles">
+
+
+
+  <h1 id="Egami_Video_Subtitles_PictureSubtitles" data-uid="Egami.Video.Subtitles.PictureSubtitles" class="text-break">
+Class PictureSubtitles  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  </h1>
+
+  <div class="facts text-secondary">
+    <dl><dt>Namespace</dt><dd><a class="xref" href="Egami.html">Egami</a>.<a class="xref" href="Egami.Video.html">Video</a>.<a class="xref" href="Egami.Video.Subtitles.html">Subtitles</a></dd></dl>
+  <dl><dt>Assembly</dt><dd>Egami.Video.dll</dd></dl>
+  </div>
+
+  <div class="markdown summary"><p>Subtitles that are pictures, not text: DVD subpictures (VobSub), from a media file's track or an <code>.idx</code> and
+<code>.sub</code> pair. The times are read at once; each picture stays compressed until <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Decode_System_Int32_">Decode(int)</a> draws it.</p>
+</div>
+  <div class="markdown conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public sealed class PictureSubtitles</code></pre>
+  </div>
+
+
+
+
+  <dl class="typelist inheritance">
+    <dt>Inheritance</dt>
+    <dd>
+      <div><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object">object</a></div>
+      <div><span class="xref">PictureSubtitles</span></div>
+    </dd>
+  </dl>
+
+
+
+  <dl class="typelist inheritedMembers">
+    <dt>Inherited Members</dt>
+    <dd>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object)">object.Equals(object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.equals#system-object-equals(system-object-system-object)">object.Equals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gethashcode">object.GetHashCode()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.gettype">object.GetType()</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.referenceequals">object.ReferenceEquals(object, object)</a>
+    </div>
+    <div>
+      <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.object.tostring">object.ToString()</a>
+    </div>
+  </dd></dl>
+
+
+
+  <h2 id="Egami_Video_Subtitles_PictureSubtitles_examples">Examples</h2>
+  <pre><code class="lang-csharp">// A DVD's subtitles as ripping tools write them: movie.idx with movie.sub. Each cue is decoded when you ask for it.
+PictureSubtitles subtitles = PictureSubtitles.Load("movie.idx");
+Console.WriteLine($"{subtitles.Language}: {subtitles.Cues.Count} pictures on a {subtitles.Canvas.Width}x{subtitles.Canvas.Height} canvas");
+
+for (int i = 0; i &lt; subtitles.Cues.Count; i++)
+{
+    PictureSubtitleCue cue = subtitles.Cues[i];
+    foreach (SubtitlePicture picture in subtitles.Decode(i))
+    {
+        using (picture)
+        {
+            picture.Pixels.Save($"{cue.Start.ToTimeSpan():hh\\.mm\\.ss\\.fff}.png");
+            Console.WriteLine($"{cue.Start.ToTimeSpan()} to {cue.End.ToTimeSpan()} at {picture.Position.X},{picture.Position.Y}");
+        }
+    }
+}</code></pre>
+
+
+  <h2 id="Egami_Video_Subtitles_PictureSubtitles_remarks">Remarks</h2>
+  <div class="markdown level0 remarks"><p>
+A DVD subtitle that changes while it shows (a fade, or colours that move) gives one cue for each of its looks. A subtitle
+that never says when it goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds.
+</p>
+<p>
+Damaged subtitles are reported through <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Warnings">Warnings</a> and what can be read of them is kept. Instances
+do not change and can be shared between threads.
+</p>
+</div>
+
+
+  <h2 class="section" id="properties">Properties
+</h2>
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_Canvas_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Canvas*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_Canvas" data-uid="Egami.Video.Subtitles.PictureSubtitles.Canvas">
+  Canvas
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the size of the video the subtitles were placed on, which their positions count from: the disc's frame, not
+necessarily the size of a video cropped or resized since.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public Size Canvas { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Size.html">Size</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_CodecId_" data-uid="Egami.Video.Subtitles.PictureSubtitles.CodecId*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_CodecId" data-uid="Egami.Video.Subtitles.PictureSubtitles.CodecId">
+  CodecId
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L52"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the codec the subtitles come from, such as <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_VobSub">VobSub</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string CodecId { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_Cues_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Cues*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_Cues" data-uid="Egami.Video.Subtitles.PictureSubtitles.Cues">
+  Cues
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L64"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the times of the subtitles, in order of their start.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;PictureSubtitleCue&gt; Cues { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Video.Subtitles.PictureSubtitleCue.html">PictureSubtitleCue</a>&gt;</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_Language_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Language*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_Language" data-uid="Egami.Video.Subtitles.PictureSubtitles.Language">
+  Language
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L55"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the language the file gives, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public string? Language { get; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h2 class="section" id="methods">Methods
+</h2>
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_Decode_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Decode*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_Decode_System_Int32_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Decode(System.Int32)">
+  Decode(int)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L221"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Draws a subtitle.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public IReadOnlyList&lt;SubtitlePicture&gt; Decode(int index)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>index</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>Which of <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Cues">Cues</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Video.Subtitles.SubtitlePicture.html">SubtitlePicture</a>&gt;</dt>
+    <dd><p>The pictures, which the caller disposes: one for a DVD subtitle, or none when it has no visible area.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Subtitles_PictureSubtitles_Decode_System_Int32__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A DVD's subtitles as ripping tools write them: movie.idx with movie.sub. Each cue is decoded when you ask for it.
+PictureSubtitles subtitles = PictureSubtitles.Load("movie.idx");
+Console.WriteLine($"{subtitles.Language}: {subtitles.Cues.Count} pictures on a {subtitles.Canvas.Width}x{subtitles.Canvas.Height} canvas");
+
+for (int i = 0; i &lt; subtitles.Cues.Count; i++)
+{
+    PictureSubtitleCue cue = subtitles.Cues[i];
+    foreach (SubtitlePicture picture in subtitles.Decode(i))
+    {
+        using (picture)
+        {
+            picture.Pixels.Save($"{cue.Start.ToTimeSpan():hh\\.mm\\.ss\\.fff}.png");
+            Console.WriteLine($"{cue.Start.ToTimeSpan()} to {cue.End.ToTimeSpan()} at {picture.Position.X},{picture.Position.Y}");
+        }
+    }
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p><code class="paramref">index</code> is not a cue's.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_FromPackets_" data-uid="Egami.Video.Subtitles.PictureSubtitles.FromPackets*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_FromPackets_Egami_Video_TrackInfo_System_Collections_Generic_IEnumerable_Egami_Video_EncodedPacket__Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.PictureSubtitles.FromPackets(Egami.Video.TrackInfo,System.Collections.Generic.IEnumerable{Egami.Video.EncodedPacket},Egami.Video.MediaContext)">
+  FromPackets(TrackInfo, IEnumerable&lt;EncodedPacket&gt;, MediaContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L181"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads a picture subtitle track from its packets; packets of other tracks are skipped.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PictureSubtitles FromPackets(TrackInfo track, IEnumerable&lt;EncodedPacket&gt; packets, MediaContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>track</code> <a class="xref" href="Egami.Video.TrackInfo.html">TrackInfo</a></dt>
+    <dd><p>The subtitle track.</p>
+</dd>
+    <dt><code>packets</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ienumerable-1">IEnumerable</a>&lt;<a class="xref" href="Egami.Video.EncodedPacket.html">EncodedPacket</a>&gt;</dt>
+    <dd><p>The packets, in file order. Their data is copied.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The limits and where warnings go, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a></dt>
+    <dd><p>The subtitles.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Subtitles_PictureSubtitles_FromPackets_Egami_Video_TrackInfo_System_Collections_Generic_IEnumerable_Egami_Video_EncodedPacket__Egami_Video_MediaContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">using IDemuxer demuxer = MediaFile.OpenDemuxer("disc.mkv");
+TrackInfo track = demuxer.Tracks.First(t =&gt; PictureSubtitles.IsPictureCodec(t.CodecId));
+PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, track);
+int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">track</code> or <code class="paramref">packets</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The track's codec is not a picture subtitle codec.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_IsPictureCodec_" data-uid="Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_IsPictureCodec_System_String_" data-uid="Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec(System.String)">
+  IsPictureCodec(string)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets whether a codec is a picture subtitle codec Egami.Video draws: <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_VobSub">VobSub</a>.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static bool IsPictureCodec(string codecId)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>codecId</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The codec id.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd><p>Whether <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_FromPackets_Egami_Video_TrackInfo_System_Collections_Generic_IEnumerable_Egami_Video_EncodedPacket__Egami_Video_MediaContext_">FromPackets(TrackInfo, IEnumerable&lt;EncodedPacket&gt;, MediaContext?)</a> reads it.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">codecId</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_Load_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Load*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_Load_System_String_System_Int32_Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Load(System.String,System.Int32,Egami.Video.MediaContext)">
+  Load(string, int, MediaContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads one language of a VobSub pair.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PictureSubtitles Load(string path, int track = 0, MediaContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>path</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a></dt>
+    <dd><p>The <code>.idx</code> file, or the <code>.sub</code> file beside it.</p>
+</dd>
+    <dt><code>track</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int32">int</a></dt>
+    <dd><p>Which of the languages the <code>.idx</code> file lists, from 0.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The limits and where warnings go, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a></dt>
+    <dd><p>The subtitles.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Subtitles_PictureSubtitles_Load_System_String_System_Int32_Egami_Video_MediaContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A DVD's subtitles as ripping tools write them: movie.idx with movie.sub. Each cue is decoded when you ask for it.
+PictureSubtitles subtitles = PictureSubtitles.Load("movie.idx");
+Console.WriteLine($"{subtitles.Language}: {subtitles.Cues.Count} pictures on a {subtitles.Canvas.Width}x{subtitles.Canvas.Height} canvas");
+
+for (int i = 0; i &lt; subtitles.Cues.Count; i++)
+{
+    PictureSubtitleCue cue = subtitles.Cues[i];
+    foreach (SubtitlePicture picture in subtitles.Decode(i))
+    {
+        using (picture)
+        {
+            picture.Pixels.Save($"{cue.Start.ToTimeSpan():hh\\.mm\\.ss\\.fff}.png");
+            Console.WriteLine($"{cue.Start.ToTimeSpan()} to {cue.End.ToTimeSpan()} at {picture.Position.X},{picture.Position.Y}");
+        }
+    }
+}</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">path</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The file has no language <code class="paramref">track</code>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.filenotfoundexception">FileNotFoundException</a></dt>
+    <dd><p>One of the two files is missing.</p>
+</dd>
+    <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
+    <dd><p>The <code>.idx</code> file lists no subtitles or is too long.</p>
+</dd>
+  </dl>
+
+
+
+  <a id="Egami_Video_Subtitles_PictureSubtitles_ReadTrack_" data-uid="Egami.Video.Subtitles.PictureSubtitles.ReadTrack*"></a>
+
+  <h3 id="Egami_Video_Subtitles_PictureSubtitles_ReadTrack_Egami_Video_Containers_IDemuxer_Egami_Video_TrackInfo_Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.PictureSubtitles.ReadTrack(Egami.Video.Containers.IDemuxer,Egami.Video.TrackInfo,Egami.Video.MediaContext)">
+  ReadTrack(IDemuxer, TrackInfo, MediaContext?)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L151"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Reads a picture subtitle track from a demuxer: the packets from where the demuxer is to the end of the file. Packets of
+other tracks are read past and disposed.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public static PictureSubtitles ReadTrack(IDemuxer demuxer, TrackInfo track, MediaContext? context = null)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>demuxer</code> <a class="xref" href="Egami.Video.Containers.IDemuxer.html">IDemuxer</a></dt>
+    <dd><p>The demuxer.</p>
+</dd>
+    <dt><code>track</code> <a class="xref" href="Egami.Video.TrackInfo.html">TrackInfo</a></dt>
+    <dd><p>The subtitle track, one of <a class="xref" href="Egami.Video.Containers.IDemuxer.html#Egami_Video_Containers_IDemuxer_Tracks">Tracks</a>.</p>
+</dd>
+    <dt><code>context</code> <a class="xref" href="Egami.Video.MediaContext.html">MediaContext</a></dt>
+    <dd><p>The limits and where warnings go, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>.</p>
+</dd>
+  </dl>
+
+  <h4 class="section">Returns</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a></dt>
+    <dd><p>The subtitles.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Video_Subtitles_PictureSubtitles_ReadTrack_Egami_Video_Containers_IDemuxer_Egami_Video_TrackInfo_Egami_Video_MediaContext__examples">Examples</h4>
+  <pre><code class="lang-csharp">using IDemuxer demuxer = MediaFile.OpenDemuxer("disc.mkv");
+TrackInfo track = demuxer.Tracks.First(t =&gt; PictureSubtitles.IsPictureCodec(t.CodecId));
+PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, track);
+int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentnullexception">ArgumentNullException</a></dt>
+    <dd><p><code class="paramref">demuxer</code> or <code class="paramref">track</code> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
+</dd>
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
+    <dd><p>The track's codec is not a picture subtitle codec: see <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_IsPictureCodec_System_String_">IsPictureCodec(string)</a>.</p>
+</dd>
+  </dl>
+
+
+
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L26" class="edit-link">Edit this page</a>
+        </div>
+
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
