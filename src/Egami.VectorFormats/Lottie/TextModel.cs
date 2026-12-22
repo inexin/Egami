@@ -20,6 +20,12 @@ internal sealed class TextSources
 
     /// <summary>Gets the app's fonts, or <see langword="null"/> for the installed ones.</summary>
     public FontCollection? Collection { get; init; }
+
+    /// <summary>Gets the fonts a package brings, which come before the app's and the installed ones.</summary>
+    public FontCollection Packaged { get; } = new();
+
+    /// <summary>Gets the same fonts by their file names, as themes name them.</summary>
+    public Dictionary<string, Typeface> PackagedByName { get; } = new(StringComparer.Ordinal);
 }
 
 /// <summary>The text of a layer from one moment on, and how it is set.</summary>

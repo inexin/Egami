@@ -66,15 +66,22 @@ internal sealed partial class Reader
     private bool _absoluteTangents;
     private readonly TextSources _text;
 
-    private Reader(LottieLoadOptions options, EgamiContext context, LottieReport report)
+    private readonly LottiePackage? _package;
+
+    private Reader(LottieLoadOptions options, EgamiContext context, LottieReport report, LottiePackage? package)
     {
+        _package = package;
         _options = options;
         _context = context;
         _report = report;
         _text = new TextSources { Collection = options.Fonts };
     }
 
-    public static Document Read(ReadOnlyMemory<byte> data, LottieLoadOptions options, EgamiContext context, LottieReport report)
+    /// <summary>
+    /// Reads an animation; from a package, its pictures and fonts come along, and <paramref name="theme"/>, a theme's JSON,
+    /// gives slots the values it has for the animation <paramref name="animation"/>.
+    /// </summary>
+    public static Document Read(ReadOnlyMemory<byte> data, LottieLoadOptions options, EgamiContext context, LottieReport report, LottiePackage? package = null, byte[]? theme = null, string animation = "")
     {
         if (data.Span.StartsWith("\uFEFF"u8))
         {
@@ -95,7 +102,8 @@ internal sealed partial class Reader
         {
             try
             {
-                return new Reader(options, context, report).ReadDocument(json.RootElement);
+                using JsonDocument? themed = theme is null ? null : ParseTheme(theme, report);
+                return new Reader(options, context, report, package).ReadDocument(json.RootElement, themed?.RootElement, animation);
             }
             catch (InvalidOperationException e)
             {
@@ -105,7 +113,20 @@ internal sealed partial class Reader
         }
     }
 
-    private Document ReadDocument(JsonElement root)
+    private static JsonDocument? ParseTheme(byte[] theme, LottieReport report)
+    {
+        try
+        {
+            return JsonDocument.Parse(theme.AsMemory(theme.AsSpan().StartsWith("\uFEFF"u8) ? 3 : 0), new JsonDocumentOptions { MaxDepth = 64, AllowTrailingCommas = true, CommentHandling = JsonCommentHandling.Skip });
+        }
+        catch (JsonException)
+        {
+            report.Warn("Lottie.Theme", "The theme is not valid JSON and was not applied.");
+            return null;
+        }
+    }
+
+    private Document ReadDocument(JsonElement root, JsonElement? theme, string animation)
     {
         if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("layers", out JsonElement layers) || layers.ValueKind != JsonValueKind.Array)
         {
@@ -141,6 +162,17 @@ internal sealed partial class Reader
             }
         }
 
+        string[] slotIds = [.. _slots.Keys];
+        if (theme is JsonElement themed)
+        {
+            ApplyTheme(themed, animation);
+        }
+
+        if (_options.Slots is not null)
+        {
+            ApplySlots(_options.Slots);
+        }
+
         foreach (JsonElement asset in Items(root, "assets"))
         {
             if (Text(asset, "id") is string id)
@@ -150,8 +182,10 @@ internal sealed partial class Reader
         }
 
         ReadTextSources(root);
+        ReadPackagedFonts();
 
         Composition composition = ReadComposition(layers, 0);
+        WarnOfUnusedSlots();
         if (Expanded(composition, []) > MaxExpandedLayers)
         {
             throw new LimitExceededException("MaxLayers", MaxExpandedLayers, Expanded(composition, []));
@@ -174,7 +208,7 @@ internal sealed partial class Reader
             Name = Text(root, "nm") ?? "",
             SpecVersion = version,
             Markers = [.. markers],
-            Slots = [.. _slots.Keys],
+            Slots = slotIds,
         };
     }
 
@@ -424,20 +458,33 @@ internal sealed partial class Reader
             return;
         }
 
-        if (asset.TryGetProperty("sid", out JsonElement sid) && sid.ValueKind == JsonValueKind.String && _slots.TryGetValue(String(sid) ?? "", out JsonElement slot) && slot.ValueKind == JsonValueKind.Object)
+        // A slot gives another picture; the box keeps the asset's size where the slot names none.
+        JsonElement source = asset;
+        ReadOnlyMemory<byte>? picture = null;
+        if (Text(asset, "sid") is string sid)
         {
-            asset = slot;
+            if (_slots.TryGetValue(sid, out JsonElement slot) && slot.ValueKind == JsonValueKind.Object)
+            {
+                source = slot;
+                _taken.Add(sid);
+            }
+
+            if (_pictures.TryGetValue(sid, out ReadOnlyMemory<byte> given))
+            {
+                picture = given;
+                _takenPictures.Add(sid);
+            }
         }
 
         if (!_images.TryGetValue(id, out Raster<Rgba8>? image))
         {
-            image = LoadImage(asset);
+            image = picture is ReadOnlyMemory<byte> bytes ? Decode(bytes.ToArray()) : LoadImage(source);
             _images[id] = image;
         }
 
         layer.Image = image;
-        layer.Width = Math.Max(0, Number(asset, "w", image?.Width ?? 0));
-        layer.Height = Math.Max(0, Number(asset, "h", image?.Height ?? 0));
+        layer.Width = Math.Max(0, Number(source, "w", Number(asset, "w", image?.Width ?? 0)));
+        layer.Height = Math.Max(0, Number(source, "h", Number(asset, "h", image?.Height ?? 0)));
     }
 
     private Raster<Rgba8>? LoadImage(JsonElement asset)
@@ -465,13 +512,26 @@ internal sealed partial class Reader
             }
             else
             {
-                bytes = Fetch((Text(asset, "u") ?? "") + path);
+                bytes = _package?.Image((Text(asset, "u") ?? "") + path) ?? _package?.Image(path) ?? Fetch((Text(asset, "u") ?? "") + path);
                 if (bytes is null)
                 {
                     return null;
                 }
             }
 
+            return Decode(bytes);
+        }
+        catch (FormatException)
+        {
+            _report.Warn("Lottie.Image", "A picture cannot be read and was left out.");
+            return null;
+        }
+    }
+
+    private Raster<Rgba8>? Decode(byte[] bytes)
+    {
+        try
+        {
             EgamiContext context = _context with { Diagnostics = null };
             Raster<Rgba8> image = Raster.Load<Rgba8>(bytes, context, new ReaderOptions { Frames = ..1 });
             _imageBytes += 4L * image.Width * image.Height;
@@ -766,10 +826,26 @@ internal sealed partial class Reader
 
     private ShapeItem? Gradient(JsonElement item, ShapeKind kind, Animatable opacity, Func<string, float[], Animatable> property)
     {
-        if (!item.TryGetProperty("g", out JsonElement g) || g.ValueKind != JsonValueKind.Object || !g.TryGetProperty("k", out JsonElement k))
+        bool found = item.TryGetProperty("g", out JsonElement g) && g.ValueKind == JsonValueKind.Object;
+        if (found && Text(g, "sid") is string sid && _slots.TryGetValue(sid, out JsonElement slot) && slot.ValueKind == JsonValueKind.Object)
+        {
+            g = slot;
+            _taken.Add(sid);
+        }
+
+        if (!found || !g.TryGetProperty("k", out JsonElement k))
         {
             _report.Warn("Lottie.Unsupported", "A gradient without colours was left out.");
             return null;
+        }
+
+        // A slot's gradient brings its own number of stops.
+        float stops = Number(g, "p");
+        JsonElement colors = Resolve(k);
+        if (colors.ValueKind == JsonValueKind.Object && colors.TryGetProperty("k", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object)
+        {
+            stops = Number(colors, "p", stops);
+            colors = inner;
         }
 
         return new ShapeItem
@@ -778,8 +854,8 @@ internal sealed partial class Reader
             Blend = Blend(item),
             Opacity = opacity,
             FillRule = Rule(item),
-            ColorStops = (int)Math.Clamp(Number(g, "p"), 0, 10_000),
-            Gradient = ReadProperty(k),
+            ColorStops = (int)Math.Clamp(stops, 0, 10_000),
+            Gradient = ReadProperty(colors),
             Radial = Number(item, "t", 1) == 2,
             Start = property("s", [0, 0]),
             End = property("e", [0, 0]),
@@ -830,15 +906,22 @@ internal sealed partial class Reader
     }
 
     // A property object, or its slot's.
-    private JsonElement Resolve(JsonElement property)
+    private JsonElement Resolve(JsonElement property) => Resolve(property, out _);
+
+    // The property's own value, or its slot's, whose name is then in slotId.
+    private JsonElement Resolve(JsonElement property, out string? slotId)
     {
+        slotId = null;
         if (property.ValueKind != JsonValueKind.Object)
         {
             return property;
         }
 
-        if (property.TryGetProperty("sid", out JsonElement sid) && sid.ValueKind == JsonValueKind.String && _slots.TryGetValue(String(sid) ?? "", out JsonElement slot))
+        // Most files have no slots, and then no property is searched for one.
+        if (_slots.Count > 0 && Text(property, "sid") is string sid && _slots.TryGetValue(sid, out JsonElement slot))
         {
+            _taken.Add(sid);
+            slotId = sid;
             return slot;
         }
 
@@ -858,8 +941,22 @@ internal sealed partial class Reader
     /// <summary>Reads an animatable number or vector; a fixed one lacking components takes them from <paramref name="fallback"/>.</summary>
     private Animatable ReadProperty(JsonElement property, params float[] fallback)
     {
-        property = Resolve(property);
-        Animatable read = ReadValues(property, fallback);
+        // A slot's keyframes are read once, however many properties take them.
+        property = Resolve(property, out string? slot);
+        Animatable read;
+        if (slot is not null && _slotKeys.TryGetValue(slot, out Keyframe[]? keys))
+        {
+            read = new Animatable(keys);
+        }
+        else
+        {
+            read = ReadValues(property, fallback);
+            if (slot is not null && read.IsAnimated && read.Keys is Keyframe[] made)
+            {
+                _slotKeys[slot] = made;
+            }
+        }
+
         if (read.IsAnimated)
         {
             read.Loop = LoopOf(property);

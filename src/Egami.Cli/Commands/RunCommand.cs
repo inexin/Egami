@@ -94,6 +94,7 @@ internal static class RunCommand
         session.Configure(verbosity, parsed.Value("--limit"), 0, parsed.Flags.Contains("--preview-formats"));
         session.Raw = RawOptions.Build(parsed.Value, parsed.Flags.Contains);
         session.Svg = SvgOptions.Build(parsed.Flags.Contains("--animate"), parsed.Value("--animate"), parsed.Value("--at"));
+        session.Lottie = LottieOptions.Build(session, parsed.Value("--animation"), parsed.Value("--theme"), parsed.Slots);
         session.Vector = VectorOptions.Build(parsed.Value("--page"), parsed.Value("--dpi"));
         session.Dpi = VectorOptions.ParseDpi(parsed.Value("--dpi"));
         session.InPlace = parsed.Flags.Contains("--in-place");
@@ -180,6 +181,7 @@ internal static class RunCommand
         session.Configure(verbosity, parsed.Value("--limit"), inputs.Count > 1 && jobs != 1 ? 1 : 0, parsed.Flags.Contains("--preview-formats"));
         session.Raw = RawOptions.Build(parsed.Value, parsed.Flags.Contains);
         session.Svg = SvgOptions.Build(parsed.Flags.Contains("--animate"), parsed.Value("--animate"), parsed.Value("--at"));
+        session.Lottie = LottieOptions.Build(session, parsed.Value("--animation"), parsed.Value("--theme"), parsed.Slots);
         session.Vector = VectorOptions.Build(parsed.Value("--page"), parsed.Value("--dpi"));
         session.Dpi = VectorOptions.ParseDpi(parsed.Value("--dpi"));
         OutputTemplate? output = parsed.Value("-o") is { } outputText ? OutputTemplate.Parse(outputText) : null;
@@ -281,6 +283,12 @@ internal static class RunCommand
                 }
 
                 string canonical = Canonical(name);
+                if (name == "--slot")
+                {
+                    parsed.Slots.Add(inline ?? Next(args, ref i, name));
+                    continue;
+                }
+
                 if (name == "--animate")
                 {
                     // An optional frame rate: --animate=24, or --animate 24 when a number follows.
@@ -297,7 +305,7 @@ internal static class RunCommand
                     continue;
                 }
 
-                if (RunOptions.TryGetValue(name, out bool runTakesValue) || RawOptions.Names.TryGetValue(name, out runTakesValue) || SvgOptions.Names.TryGetValue(name, out runTakesValue) || VectorOptions.Names.TryGetValue(name, out runTakesValue))
+                if (RunOptions.TryGetValue(name, out bool runTakesValue) || RawOptions.Names.TryGetValue(name, out runTakesValue) || SvgOptions.Names.TryGetValue(name, out runTakesValue) || VectorOptions.Names.TryGetValue(name, out runTakesValue) || LottieOptions.Names.TryGetValue(name, out runTakesValue))
                 {
                     if (runTakesValue)
                     {
@@ -499,6 +507,8 @@ internal static class RunCommand
         public HashSet<string> Flags { get; } = new(StringComparer.Ordinal);
 
         public List<KeyValuePair<string, string>> SaveDefaults { get; } = [];
+
+        public List<string> Slots { get; } = [];
 
         public string? Value(string name) => Values.TryGetValue(name, out string? value) ? value : null;
     }

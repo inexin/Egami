@@ -4,7 +4,7 @@
 Egami.VectorFormats reads vector drawings from other programs and draws them onto Egami.Drawing's canvas. This preview reads
 OpenDocument drawings (LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too) and
 CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 3 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
-stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size. It also plays Lottie animations (.json).
+stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size. It also plays Lottie animations (.json, .lottie, .tgs).
 
 Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing` and `Egami.Fonts`.
 
@@ -40,7 +40,10 @@ and no `Configuration`.
 - `animation.Rasterize<TPixel>(time)`, `RasterizeAnimation<TPixel>()`, `RenderFrames<TPixel>()` and `Draw(canvas, box, time)`.
 - `LottieLoadOptions.Fonts`: a `FontCollection` for text whose outlines the file does not carry (default: installed fonts).
 - `LottieLoadOptions.Resolver`: opens pictures outside the file (`Egami.Svg.SvgResolvers.SameDirectory`).
-- `EgamiContext.WithFormat(VectorFormat.Lottie)`: `.json` animations load through `Raster.Load`, every frame.
+- `LottieLoadOptions.AnimationId`, `ThemeId` and `Slots` (`LottieSlotValue.FromColor`, `FromText`, ...): choose from a `.lottie`
+  package and fill slots; `animation.AnimationIds`, `ThemeIds` and `SlotIds` list them.
+- `EgamiContext.WithFormat(VectorFormat.Lottie)`: animations load through `Raster.Load`, every frame; `LottieDecodeOptions`
+  chooses the animation, theme, slots, scale, frame rate or one moment.
 
 ## Samples
 
@@ -169,6 +172,26 @@ LottieAnimation animation = LottieAnimation.Load(stream, new LottieLoadOptions
 // Or as an image format, so Raster.Load reads .json animations.
 EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Lottie);
 using Raster loaded = Raster.Load(path, context);
+```
+
+A `.lottie` package, its themes and slots:
+
+```csharp
+// What a .lottie package holds, and one of its themes applied.
+LottieAnimation night = LottieAnimation.Load(path, new LottieLoadOptions { ThemeId = "night" });
+Console.WriteLine($"{night.AnimationId} of {string.Join(", ", night.AnimationIds)}; themes: {string.Join(", ", night.ThemeIds)}");
+
+// A value of your own for a slot, which comes before the theme's.
+LottieAnimation green = LottieAnimation.Load(path, new LottieLoadOptions
+{
+    Slots = new Dictionary<string, LottieSlotValue> { ["brand"] = LottieSlotValue.FromColor(new RgbaF32(0, 0.5f, 0, 1)) },
+});
+```
+
+```csharp
+// Raster.Load reads .json, .lottie and .tgs once the format is registered; the options choose what to load.
+EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Lottie);
+using Raster moment = Raster.Load(path, context, new LottieDecodeOptions { ThemeId = "night", Time = TimeSpan.FromSeconds(0.5), Scale = 2 });
 ```
 
 ## Common mistakes

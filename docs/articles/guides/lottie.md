@@ -1,20 +1,38 @@
 # Lottie animations
 
 Egami.VectorFormats plays [Lottie](https://lottie.github.io) animations, the JSON files After Effects exporters such as
-Bodymovin write. It draws any moment at any size through Egami.Drawing's canvas, so shapes stay vectors on a PDF page or in SVG
+Bodymovin write, alone or packed: `.json`, [dotLottie](https://dotlottie.io) packages (`.lottie`) and Telegram's animated
+stickers (`.tgs`). It draws any moment at any size through Egami.Drawing's canvas, so shapes stay vectors on a PDF page or in SVG
 output, and it turns an animation into an animated raster for GIF, APNG or WebP. It only reads and draws, and it is fully
 managed. The reader follows the Lottie 1.0.1 specification.
 
 ## Loading
 
 `LottieAnimation.Load` reads a file, a stream or bytes in memory. `Size` is in pixels, `FrameRate` and `Duration` come from the
-file, `Markers` lists its named moments and `SlotIds` the values it lets a theme replace.
+file, `Markers` lists its named moments and `SlotIds` the values it lets a theme or your app replace.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VectorFormats.cs#lottie)]
 
 An animation does not change once loaded, so threads may draw from one at the same time. A file that is not a Lottie animation
 throws a `CorruptDataException`; a file that passes a safety limit (`LottieLoadOptions.Context`) throws a
 `LimitExceededException`.
+
+## Packages, themes and slots
+
+A `.tgs` file is gzipped Lottie and loads like any animation. A `.lottie` package is a ZIP of one or more animations with their
+pictures, fonts and themes; both its version 1 and version 2 layouts are read. `AnimationIds` and `ThemeIds` list what it holds,
+`LottieLoadOptions.AnimationId` and `ThemeId` choose, and without them the manifest's first animation and its starting theme are
+used (`ThemeId = ""` applies none). The background colour a manifest may give an animation is not drawn; give one as
+`LottieRenderOptions.Background`.
+
+A slot is a named value the animation leaves open: a colour, a number, a pair, a gradient, a text or a picture. A theme gives
+slots values, and `LottieLoadOptions.Slots` does the same from your app, for any animation that has them. A value of the app's
+that nothing in the file takes is a `Lottie.Slot` warning.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VectorFormats.cs#lottie-slots)]
+
+A package's fonts are tried before yours and the installed ones. What it unpacks counts together against the context's
+`SafetyLimits.MaxTotalBytes`.
 
 ## Frames
 
@@ -34,11 +52,19 @@ merges frames that look alike into one that shows longer.
 
 ## Pictures outside the file, and `Raster.Load`
 
-Image layers usually embed their pictures. A picture the file only names is opened through `LottieLoadOptions.Resolver`, and not
-at all without one. `VectorFormat.Lottie` registers the format, so `Raster.Load` reads `.json` animations; a file counts as
-Lottie when its first 4 KB hold Lottie's keys, and loading it this way never opens anything outside it.
+Image layers usually embed their pictures, or a package holds them. A picture the file only names is opened through
+`LottieLoadOptions.Resolver`, and not at all without one. `VectorFormat.Lottie` registers the format, so `Raster.Load` reads
+animations: a `.json` file counts as Lottie when its first 4 KB hold Lottie's keys, a gzip file when what it unpacks to does,
+and a ZIP when it starts with a dotLottie manifest or animation. Loading this way never opens anything outside the file.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/VectorFormats.cs#lottie-resolver)]
+
+`LottieDecodeOptions` chooses the animation, theme, slot values, scale and frame rate, or one moment:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/VectorFormats.cs#lottie-format)]
+
+The `egami` tool reads the same files: `egami info` lists their animations, themes, slots and markers, and `egami convert`
+takes `--animation`, `--theme`, `--slot name=value`, `--at` and `--animate`.
 
 ## What is drawn
 
@@ -50,7 +76,7 @@ Lottie when its first 4 KB hold Lottie's keys, and loading it this way never ope
   mattes (alpha and luma, plain and inverted).
 - Blend modes on layers and shape groups.
 - Keyframes with easing, holds, curved motion paths and auto-orientation.
-- Slots, with the values the file gives them.
+- Slots, with the values the file, a theme or your app gives them.
 - Ten effects: Fill, Tint, Tritone, Stroke (along the layer's masks), Drop Shadow, Gaussian Blur, Levels, Levels
   (Individual Controls), Radial Wipe and Transform.
 - The `loopOut` and `loopIn` expressions (cycle, ping-pong, offset and continue, and their `Duration` forms). Egami repeats

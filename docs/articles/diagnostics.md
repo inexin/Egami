@@ -460,6 +460,8 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Lottie.Image` | Warning | A picture of a Lottie animation cannot be read, or is outside the file with no resolver allowing it; it was left out (Egami.VectorFormats) |
 | `Lottie.MissingAsset` | Warning | A Lottie layer names a precomposition or image asset that is not there (Egami.VectorFormats) |
 | `Lottie.MissingLayer` | Warning | A Lottie layer names a parent or matte source that is not there (Egami.VectorFormats) |
+| `Lottie.Slot` | Warning | A value was given for a Lottie slot that nothing in the animation takes: an unknown name, or a value of another kind (Egami.VectorFormats) |
+| `Lottie.Theme` | Warning | A theme of a .lottie package, or a rule of one, could not be applied (Egami.VectorFormats) |
 | `Lottie.ThreeD` | Warning | A Lottie animation has 3D layers, which are drawn flat, or letters turned in 3D, which stay flat (Egami.VectorFormats) |
 | `Lottie.TooDeep` | Warning | Lottie precompositions or shape groups nest more than 32 deep; the deeper ones were left out (Egami.VectorFormats) |
 | `Lottie.Unsupported` | Warning | A feature of a Lottie animation is not drawn (the message says which) (Egami.VectorFormats) |

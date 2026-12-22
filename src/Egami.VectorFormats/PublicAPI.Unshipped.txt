@@ -210,3 +210,41 @@ static Egami.VectorFormats.VectorRenderOptions.operator ==(Egami.VectorFormats.V
 ~override Egami.VectorFormats.LottieFrame<TPixel>.ToString() -> string
 ~override Egami.VectorFormats.LottieMarker.Equals(object obj) -> bool
 ~override Egami.VectorFormats.LottieMarker.ToString() -> string
+Egami.VectorFormats.LottieAnimation.AnimationId.get -> string?
+Egami.VectorFormats.LottieAnimation.AnimationIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.VectorFormats.LottieAnimation.ThemeId.get -> string?
+Egami.VectorFormats.LottieAnimation.ThemeIds.get -> System.Collections.Generic.IReadOnlyList<string!>!
+Egami.VectorFormats.LottieLoadOptions.AnimationId.get -> string?
+Egami.VectorFormats.LottieLoadOptions.AnimationId.init -> void
+Egami.VectorFormats.LottieLoadOptions.Slots.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Egami.VectorFormats.LottieSlotValue!>?
+Egami.VectorFormats.LottieLoadOptions.Slots.init -> void
+Egami.VectorFormats.LottieLoadOptions.ThemeId.get -> string?
+Egami.VectorFormats.LottieLoadOptions.ThemeId.init -> void
+Egami.VectorFormats.LottieSlotValue
+static Egami.VectorFormats.LottieSlotValue.FromColor(Egami.Pixels.RgbaF32 color) -> Egami.VectorFormats.LottieSlotValue!
+static Egami.VectorFormats.LottieSlotValue.FromImage(System.ReadOnlyMemory<byte> file) -> Egami.VectorFormats.LottieSlotValue!
+static Egami.VectorFormats.LottieSlotValue.FromNumber(float value) -> Egami.VectorFormats.LottieSlotValue!
+static Egami.VectorFormats.LottieSlotValue.FromText(string! text) -> Egami.VectorFormats.LottieSlotValue!
+static Egami.VectorFormats.LottieSlotValue.FromVector(System.Numerics.Vector2 value) -> Egami.VectorFormats.LottieSlotValue!
+Egami.VectorFormats.LottieDecodeOptions
+Egami.VectorFormats.LottieDecodeOptions.AnimationFrameRate.get -> double?
+Egami.VectorFormats.LottieDecodeOptions.AnimationFrameRate.init -> void
+Egami.VectorFormats.LottieDecodeOptions.AnimationId.get -> string?
+Egami.VectorFormats.LottieDecodeOptions.AnimationId.init -> void
+Egami.VectorFormats.LottieDecodeOptions.LottieDecodeOptions() -> void
+Egami.VectorFormats.LottieDecodeOptions.Scale.get -> float
+Egami.VectorFormats.LottieDecodeOptions.Scale.init -> void
+Egami.VectorFormats.LottieDecodeOptions.Slots.get -> System.Collections.Generic.IReadOnlyDictionary<string!, Egami.VectorFormats.LottieSlotValue!>?
+Egami.VectorFormats.LottieDecodeOptions.Slots.init -> void
+Egami.VectorFormats.LottieDecodeOptions.ThemeId.get -> string?
+Egami.VectorFormats.LottieDecodeOptions.ThemeId.init -> void
+Egami.VectorFormats.LottieDecodeOptions.Time.get -> System.TimeSpan?
+Egami.VectorFormats.LottieDecodeOptions.Time.init -> void
+Egami.VectorFormats.LottieDecodeOptions.Equals(Egami.VectorFormats.LottieDecodeOptions? other) -> bool
+override Egami.VectorFormats.LottieDecodeOptions.<Clone>$() -> Egami.VectorFormats.LottieDecodeOptions!
+override Egami.VectorFormats.LottieDecodeOptions.Equals(object? obj) -> bool
+override Egami.VectorFormats.LottieDecodeOptions.GetHashCode() -> int
+override Egami.VectorFormats.LottieDecodeOptions.ToString() -> string!
+override sealed Egami.VectorFormats.LottieDecodeOptions.Equals(Egami.Formats.ReaderOptions? other) -> bool
+static Egami.VectorFormats.LottieDecodeOptions.operator !=(Egami.VectorFormats.LottieDecodeOptions? left, Egami.VectorFormats.LottieDecodeOptions? right) -> bool
+static Egami.VectorFormats.LottieDecodeOptions.operator ==(Egami.VectorFormats.LottieDecodeOptions? left, Egami.VectorFormats.LottieDecodeOptions? right) -> bool

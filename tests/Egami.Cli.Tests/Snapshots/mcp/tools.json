@@ -28,11 +28,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -145,11 +160,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -291,11 +321,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -442,11 +487,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -568,11 +628,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -707,11 +782,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -838,11 +928,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -961,11 +1066,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1064,11 +1184,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1220,11 +1355,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1280,11 +1430,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1338,11 +1503,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1425,11 +1605,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1474,11 +1669,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1526,11 +1736,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1642,11 +1867,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1788,11 +2028,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -1938,11 +2193,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2081,11 +2351,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2126,11 +2411,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2186,11 +2486,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2347,11 +2662,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2498,11 +2828,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2597,11 +2942,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2725,11 +3085,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2808,11 +3183,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2924,11 +3314,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -2979,11 +3384,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -3070,11 +3490,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
@@ -3114,11 +3549,26 @@
           },
           "animate": {
             "type": "number",
-            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds."
+            "description": "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate."
           },
           "at": {
             "type": "string",
-            "description": "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+            "description": "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment."
+          },
+          "animation": {
+            "type": "string",
+            "description": "The animation of a .lottie input to load; 'egami info' lists them."
+          },
+          "theme": {
+            "type": "string",
+            "description": "The theme of a .lottie input to apply; an empty one applies none."
+          },
+          "slot": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "A value for a Lottie slot: name=#rrggbb, a number, x,y, @picture or text (text:12). Repeatable."
           },
           "page": {
             "type": "string",
