@@ -10,6 +10,9 @@ internal sealed class DvbClut
 {
     private readonly Rgba8[]?[] _tables = new Rgba8[]?[3];
 
+    // The alternative CLUTs (7.2.8) for HDR video, PQ then HLG: 256 entries each, replaced and never changed.
+    private Rgba16[]? _pq, _hlg;
+
     // Which tables a cue already draws with: they are copied before they change.
     private int _shared;
 
@@ -18,6 +21,27 @@ internal sealed class DvbClut
     {
         _shared |= 1 << (depth - 1);
         return Table(depth);
+    }
+
+    /// <summary>Gets the alternative table for a transfer characteristics code point, 16 (PQ) or 18 (HLG), if one was sent.</summary>
+    public Rgba16[]? Alternative(int transfer) => transfer == 16 ? _pq : _hlg;
+
+    public void SetAlternative(int transfer, Rgba16[] table)
+    {
+        Rgba16[]? before = Alternative(transfer);
+        if (before is not null && before.AsSpan().SequenceEqual(table))
+        {
+            return;
+        }
+
+        if (transfer == 16)
+        {
+            _pq = table;
+        }
+        else
+        {
+            _hlg = table;
+        }
     }
 
     public void Set(int depth, int entry, Rgba8 color)

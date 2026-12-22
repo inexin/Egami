@@ -12,7 +12,7 @@ internal static class WebVttFormat
     public static SubtitleDocument Read(string text, SubtitleLog log)
     {
         SubtitleDocument document = new(SubtitleFormat.WebVtt);
-        List<TextLine> lines = SubtitleText.Lines(text);
+        List<SourceLine> lines = SubtitleText.Lines(text);
         string[] content = [.. lines.Select(l => l.Of(text).ToString().Replace('\0', '\uFFFD'))];
         string first = content.Length > 0 ? content[0] : "";
         if (!first.StartsWith("WEBVTT", StringComparison.Ordinal) || (first.Length > 6 && first[6] is not (' ' or '\t')))

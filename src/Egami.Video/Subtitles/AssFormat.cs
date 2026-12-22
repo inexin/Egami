@@ -30,7 +30,7 @@ internal static class AssFormat
     /// <summary>Gets whether a script is SSA (v4.00) rather than ASS: its ScriptType, or a <c>[V4 Styles]</c> section.</summary>
     public static bool IsSsa(string text)
     {
-        foreach (TextLine line in SubtitleText.Lines(text.Length > 8192 ? text[..8192] : text))
+        foreach (SourceLine line in SubtitleText.Lines(text.Length > 8192 ? text[..8192] : text))
         {
             ReadOnlySpan<char> t = line.Of(text).Trim();
             if (t.StartsWith("ScriptType:", StringComparison.OrdinalIgnoreCase))
@@ -56,7 +56,7 @@ internal static class AssFormat
     {
         SubtitleDocument document = new(format);
         bool ssa = format == SubtitleFormat.Ssa;
-        List<TextLine> lines = SubtitleText.Lines(text);
+        List<SourceLine> lines = SubtitleText.Lines(text);
         string[] styleFormat = ssa ? SsaStyleFields : StyleFields;
         string[] eventFormat = ssa ? SsaEventFields : EventFields;
         string section = "";

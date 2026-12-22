@@ -624,6 +624,16 @@ def progressive_object(number, lines):
     return seg(OBJECT, struct.pack(">HBHHH", number, 2 << 2, len(lines[0]), len(lines), len(packed)) + packed)
 
 
+def alternative_clut(number, depth, dynamic_range, entries):
+    """EN 300 743 7.2.8: (Y, Cb, Cr, T) of entries 0 and up, of 8 or 10 bits; 2 is PQ, 3 is HLG."""
+    body = bytes([number, 0]) + struct.pack(">H", (1 if depth == 10 else 0) << 9 | dynamic_range)
+    b = Bits()
+    for entry in entries:
+        for value in entry:
+            b.put(value, depth)
+    return seg(0x16, body + b.bytes())
+
+
 def default_colors(depth):
     """EN 300 743 clause 10, as RGBA; b1 is the entry's highest bit."""
     if depth == BITS2:
@@ -849,6 +859,25 @@ def dvb_hd():
     ], 0x16)
 
 
+def dvb_uhd():
+    """Stripes of entries 1, 2, 3 and 0, with their colours for SDR video and, alternatively, for PQ and HLG video."""
+    r = {"width": 64, "height": 32, "depth": BITS8, "clut": 0, "fill": 0}
+    picture = [[(x // 16 + 1) % 4 for x in range(64)] for _ in range(32)]
+    standard = [(1, BITS8, True, (235, 128, 128, 0)), (2, BITS8, True, (81, 240, 90, 0)), (3, BITS8, True, (145, 34, 54, 128))]
+    colors = default_colors(BITS8)
+    for entry, _, _, value in standard:
+        colors[entry] = bt601(value)
+    pq = [(0, 0, 0, 0), (573, 512, 512, 0), (400, 380, 700, 0), (500, 600, 450, 512)]
+    hlg = [(0, 0, 0, 0), (180, 128, 128, 0), (100, 100, 200, 0), (120, 150, 110, 128)]
+    state = {0: (draw(filled(r), picture, 0, 0), colors)}
+    write_dvb("dvb-uhd", (3840, 2160), None, [
+        (0, [display_definition(3840, 2160), page(MODE_CHANGE, [(0, 100, 200)]), region(0, r, objects=[(1, 0, 0)]),
+             clut(0, standard), alternative_clut(0, 10, 2, pq), alternative_clut(0, 8, 3, hlg), progressive_object(1, picture)],
+         (10, [(0, 100, 200)]), state),
+        (2, [display_definition(3840, 2160), page(NORMAL_CASE, [])], (10, []), state),
+    ], 0x16)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     write_pair("dvd-pal", (720, 576), BASIC)
@@ -861,8 +890,9 @@ def main():
     ])
     dvb_sd()
     dvb_hd()
+    dvb_uhd()
     ffmpeg = ["ffmpeg", "-y", "-v", "error", "-fflags", "+bitexact"]
-    for name, extension in (("dvd-pal", ".idx"), ("dvd-colcon", ".idx"), ("pgs-1080p", ".sup"), ("dvb-sd", ".ts"), ("dvb-hd", ".ts")):
+    for name, extension in (("dvd-pal", ".idx"), ("dvd-colcon", ".idx"), ("pgs-1080p", ".sup"), ("dvb-sd", ".ts"), ("dvb-hd", ".ts"), ("dvb-uhd", ".ts")):
         # A .sup file's first subtitle is not at time 0; keep its times.
         subprocess.run(ffmpeg + ["-copyts", "-i", os.path.join(OUT, name + extension), "-map", "0", "-c", "copy", "-flags", "+bitexact",
                                  os.path.join(OUT, name + ".mkv")], check=True)

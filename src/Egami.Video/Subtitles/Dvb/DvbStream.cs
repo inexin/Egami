@@ -18,6 +18,7 @@ internal sealed class DvbStream
     private const int ObjectSegment = 0x13;
     private const int DisplaySegment = 0x14;
     private const int DisparitySegment = 0x15;
+    private const int AlternativeClutSegment = 0x16;
     private const int EndSegment = 0x80;
     private const int ModeChange = 2;
     private const int MaxSide = 4096;
@@ -134,7 +135,6 @@ internal sealed class DvbStream
             return;
         }
 
-        // The alternative CLUT segment is not read: it is optional (table 35), and the CLUT definition segment has the colours.
         switch (type)
         {
             case PageSegment when page == _compositionPage:
@@ -145,6 +145,9 @@ internal sealed class DvbStream
                 break;
             case ClutSegment:
                 ReadClut(data);
+                break;
+            case AlternativeClutSegment:
+                ReadAlternativeClut(data);
                 break;
             case ObjectSegment:
                 ReadObject(data);
@@ -350,6 +353,48 @@ internal sealed class DvbStream
         }
     }
 
+    /// <summary>
+    /// A CLUT id and version, the coding of the entries, then Y, Cb, Cr and T of entries 0 and up (7.2.8). It gives a CLUT
+    /// family its colours in another colour system; only the HDR ones are kept, as SDR video takes the CLUT definition's.
+    /// </summary>
+    private void ReadAlternativeClut(ReadOnlySpan<byte> data)
+    {
+        if (data.Length < 4)
+        {
+            return;
+        }
+
+        // Entries of up to 256 colours, coded as YCbCr, of 8 or 10 bits; anything else and the segment is ignored.
+        int parameters = BinaryPrimitives.ReadUInt16BigEndian(data[2..]), depth = parameters >> 9 & 7, range = parameters & 0xFF;
+        if (parameters >> 12 != 0 || depth > 1 || range is not (2 or 3))
+        {
+            return;
+        }
+
+        if (!_cluts.TryGetValue(data[0], out DvbClut? clut))
+        {
+            _cluts[data[0]] = clut = new DvbClut();
+        }
+
+        _pending = true;
+        Rgba16[] table = new Rgba16[256];
+        data = data[4..];
+        int size = depth == 0 ? 4 : 5;
+        for (int entry = 0; entry < table.Length && data.Length >= size; entry++, data = data[size..])
+        {
+            if (depth == 0)
+            {
+                table[entry] = PictureLook.ToRgba16(data[0], data[1], data[2], data[3], 8);
+                continue;
+            }
+
+            ulong packed = ((ulong)BinaryPrimitives.ReadUInt32BigEndian(data) << 8) | data[4];
+            table[entry] = PictureLook.ToRgba16((int)(packed >> 30), (int)(packed >> 20) & 1023, (int)(packed >> 10) & 1023, (int)packed & 1023, 10);
+        }
+
+        clut.SetAlternative(range == 2 ? 16 : 18, table);
+    }
+
     /// <summary>An object's id, then how it is coded: run-length coded fields, or one zlib stream.</summary>
     private void ReadObject(byte[] data)
     {
@@ -491,7 +536,9 @@ internal sealed class DvbStream
             Rgba8[] colors = clut.Share(region.Depth);
             if (region.Bitmap.Shows(colors))
             {
-                placements.Add(new DvbPlacement(region.Bitmap, colors, window.X + x, window.Y + y, window));
+                // Alternative CLUTs go with 8-bit entries (7.2.4).
+                bool deep = region.Depth == 3;
+                placements.Add(new DvbPlacement(region.Bitmap, colors, window.X + x, window.Y + y, window, deep ? clut.Alternative(16) : null, deep ? clut.Alternative(18) : null));
             }
         }
 

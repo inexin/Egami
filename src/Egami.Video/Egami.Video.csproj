@@ -62,6 +62,8 @@
     <InternalsVisibleTo Include="Egami.Video.H264" />
     <!-- So does the HEVC encoder (HEVC encoder design, Q1). -->
     <InternalsVisibleTo Include="Egami.Video.Hevc" />
+    <!-- Burn-in reads the subtitles' HDR colours; it too ships with exactly this version. -->
+    <InternalsVisibleTo Include="Egami.Video.Drawing" />
   </ItemGroup>
 
   <!-- The span helpers every traced package shares (docs/articles/diagnostics.md#tracing), compiled in as internal source. -->

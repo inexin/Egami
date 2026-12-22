@@ -14,7 +14,7 @@ internal static class SrtFormat
 {
     public static bool LooksLikeSrt(string text)
     {
-        List<TextLine> lines = SubtitleText.Lines(text.Length > 4096 ? text[..4096] : text);
+        List<SourceLine> lines = SubtitleText.Lines(text.Length > 4096 ? text[..4096] : text);
         int i = 0;
         while (i < lines.Count && SubtitleText.IsBlank(lines[i].Of(text)))
         {
@@ -27,7 +27,7 @@ internal static class SrtFormat
     public static SubtitleDocument Read(string text, SubtitleLog log)
     {
         SubtitleDocument document = new(SubtitleFormat.Srt);
-        List<TextLine> lines = SubtitleText.Lines(text);
+        List<SourceLine> lines = SubtitleText.Lines(text);
         int leadingStart = 0;
         string header = "";
         int i = 0;

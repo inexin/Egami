@@ -4,7 +4,7 @@ using System.Text;
 namespace Egami.Video.Subtitles;
 
 /// <summary>A line of a text file: where its content starts, how long it is, and where the next line starts.</summary>
-internal readonly record struct TextLine(int Start, int Length, int Next)
+internal readonly record struct SourceLine(int Start, int Length, int Next)
 {
     public ReadOnlySpan<char> Of(string text) => text.AsSpan(Start, Length);
 
@@ -148,22 +148,22 @@ internal static class SubtitleText
     }
 
     /// <summary>Splits text into lines at CR LF, CR or LF, keeping where each line's terminator ends.</summary>
-    public static List<TextLine> Lines(string text)
+    public static List<SourceLine> Lines(string text)
     {
-        List<TextLine> lines = [];
+        List<SourceLine> lines = [];
         int start = 0;
         while (start < text.Length)
         {
             int end = text.AsSpan(start).IndexOfAny('\r', '\n');
             if (end < 0)
             {
-                lines.Add(new TextLine(start, text.Length - start, text.Length));
+                lines.Add(new SourceLine(start, text.Length - start, text.Length));
                 break;
             }
 
             end += start;
             int next = end + (text[end] == '\r' && end + 1 < text.Length && text[end + 1] == '\n' ? 2 : 1);
-            lines.Add(new TextLine(start, end - start, next));
+            lines.Add(new SourceLine(start, end - start, next));
             start = next;
         }
 

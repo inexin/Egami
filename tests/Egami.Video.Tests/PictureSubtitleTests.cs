@@ -158,6 +158,8 @@ public class PictureSubtitleTests
     [InlineData("dvb-sd", ".mkv")]
     [InlineData("dvb-hd", ".ts")]
     [InlineData("dvb-hd", ".mkv")]
+    [InlineData("dvb-uhd", ".ts")]
+    [InlineData("dvb-uhd", ".mkv")]
     public void DvbTrackMatchesTheFixture(string name, string extension)
     {
         using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, name + extension));
@@ -197,10 +199,41 @@ public class PictureSubtitleTests
         Assert.Contains(message, Assert.Single(warnings).Message, StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData(2, 16, true)] // PQ.
+    [InlineData(3, 18, true)] // HLG.
+    [InlineData(3, 16, false)] // HLG colours are not for PQ video.
+    [InlineData(1, 16, false)] // SDR BT.2020 colours are not for HDR video.
+    [InlineData(4, 18, false)] // A reserved range.
+    public void DvbAlternativeColoursAreOfOneTransfer(byte range, int transfer, bool used)
+    {
+        // One 2x2 region of 8-bit entry 0, which the alternative CLUT makes a full-range white.
+        byte[] packet =
+        [
+            .. DvbSegment(0x10, 10, 2 << 2, 0, 0, 0, 0, 0, 0),
+            .. DvbSegment(0x11, 0, 0, 0, 2, 0, 2, 3 << 2, 0, 0, 0),
+            .. DvbSegment(0x12, 0, 0, 0, 0x21, 235, 128, 128, 0),
+            .. DvbSegment(0x16, 0, 0, 0, range, 235, 128, 128, 0),
+            .. DvbSegment(0x80),
+        ];
+        TrackInfo track = new() { Number = 1, Kind = TrackKind.Subtitle, CodecId = CodecIds.DvbSubtitle, TimeBase = new Rational(1, 1000) };
+        using EncodedPacket encoded = Packet(packet, 0);
+
+        PictureSubtitles subtitles = PictureSubtitles.FromPackets(track, [encoded]);
+
+        IReadOnlyList<HdrSubtitlePicture>? pictures = subtitles.DecodeHdr(0, transfer);
+        Assert.Equal(used, pictures is not null);
+        if (pictures is not null)
+        {
+            using HdrSubtitlePicture picture = Assert.Single(pictures);
+            Assert.Equal(new Rgba16(65535, 65535, 65535, 65535), picture.Pixels.Row(1)[1]);
+        }
+    }
+
     [Fact]
     public void DamagedDvbPacketsDoNotThrow()
     {
-        foreach (string name in (string[])["dvb-sd", "dvb-hd"])
+        foreach (string name in (string[])["dvb-sd", "dvb-hd", "dvb-uhd"])
         {
             using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine(Folder, name + ".mkv"));
             TrackInfo info = demuxer.Tracks[0];
