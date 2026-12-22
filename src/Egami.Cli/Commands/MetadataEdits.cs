@@ -57,7 +57,7 @@ internal static class MetadataEdits
         {
             session.Paths?.Check(Path.GetFullPath(path, session.WorkingDirectory));
             MetadataEditResult changed = Raster.EditMetadata(source, edit, options, context);
-            if (changed.ChangedBlocks != MetadataBlocks.None || changed.DroppedOtherData || changed.RemovedContentCredentials)
+            if (changed.ChangedBlocks != MetadataBlocks.None || changed.DroppedOtherData || changed.RemovedContentCredentials || changed.Signing is not null)
             {
                 session.Written.Enqueue(path);
             }
@@ -99,7 +99,9 @@ internal static class MetadataEdits
             }
 
             string sizes = string.Create(CultureInfo.InvariantCulture, $"{result.BytesBefore} -> {result.BytesAfter} bytes");
-            if (result.ChangedBlocks == MetadataBlocks.None && !result.DroppedOtherData && !result.RemovedContentCredentials)
+            // A signed file is written whatever the edit did; the old credentials it replaced became the new ones' parent.
+            bool removedCredentials = result.RemovedContentCredentials && result.Signing is null;
+            if (result.ChangedBlocks == MetadataBlocks.None && !result.DroppedOtherData && !removedCredentials && result.Signing is null)
             {
                 text.WriteLine(done.InPlace
                     ? $"{done.Display}: nothing to change; the file is left as it is"
@@ -110,11 +112,13 @@ internal static class MetadataEdits
                 string removed = string.Join(" and ", new[]
                 {
                     result.DroppedOtherData ? "other data" : null,
-                    result.RemovedContentCredentials ? "Content Credentials" : null,
+                    removedCredentials ? "Content Credentials" : null,
                 }.OfType<string>());
-                string what = result.ChangedBlocks == MetadataBlocks.None ? $"removed {removed}"
+                string what = result.ChangedBlocks == MetadataBlocks.None
+                    ? (removed.Length > 0 ? $"removed {removed}" : "changed no metadata")
                     : $"changed {Names(result.ChangedBlocks)}{(removed.Length > 0 ? $" and removed {removed}" : string.Empty)}";
-                text.WriteLine($"{done.Display}: edited without re-encoding; {what}; {sizes}; wrote {to}");
+                string signed = result.Signing is { } signing ? $"; signed with Content Credentials (manifest {CredentialsCommands.Safe(signing.ManifestLabel)})" : string.Empty;
+                text.WriteLine($"{done.Display}: edited without re-encoding; {what}{signed}; {sizes}; wrote {to}");
             }
 
             foreach (EgamiDiagnostic warning in result.Warnings)
@@ -155,6 +159,7 @@ internal static class MetadataEdits
         command.Options.Add(orientation);
         command.Options.Add(removeGps);
         command.Options.Add(removeCredentials);
+        MetadataSigningOptions sign = SigningCommands.AddMetadataSigning(command);
         command.SetAction(result =>
         {
             List<Action<RasterMetadata>> edits = [];
@@ -209,7 +214,14 @@ internal static class MetadataEdits
                 throw new UsageException("Nothing to set: give --copyright, --artist, --description, --date-taken, --keywords, --rating, --orientation, --remove-gps or --remove-credentials.");
             }
 
-            MetadataEditOptions editing = new() { ContentCredentials = Credentials(remove) };
+            (MetadataEditSigning? signing, HttpClient? http) = SigningCommands.ForEdit(session, result, sign, reencode: false);
+            if (signing is not null && remove)
+            {
+                throw new UsageException("--sign and --remove-credentials contradict: the credentials the file has become the parent of the new ones.");
+            }
+
+            using HttpClient? client = http;
+            MetadataEditOptions editing = new() { ContentCredentials = Credentials(remove), Sign = signing };
 
             BatchOptions batch = options.Batch(session, result);
             List<InputFile> inputs = options.ExpandInputs(session, result);

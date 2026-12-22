@@ -31,6 +31,11 @@ public sealed partial class GuideTests
             dem.Save(tool.PathOf("dem.tif"));
         }
 
+
+        // The signing examples: a test certificate and key in the forms the guide names (chain.pem, key.pem, signer.pfx).
+        _ = new SigningFiles(tool);
+        tool.Environment["SIGNER_PASSWORD"] = SigningFiles.Password;
+
         string markdown = File.ReadAllText(Guide).ReplaceLineEndings("\n");
         int count = 0;
         foreach (string line in CommandLines(markdown))
@@ -56,7 +61,7 @@ public sealed partial class GuideTests
     }
 
     /// <summary>The egami lines of the guide's sh blocks.</summary>
-    private static IEnumerable<string> CommandLines(string markdown)
+    internal static IEnumerable<string> CommandLines(string markdown)
     {
         foreach (Match block in ShellBlock().Matches(markdown))
         {
@@ -71,7 +76,7 @@ public sealed partial class GuideTests
         }
     }
 
-    private static List<string> Split(string line)
+    internal static List<string> Split(string line)
     {
         List<string> words = [];
         StringBuilder word = new();

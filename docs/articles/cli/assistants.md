@@ -3,7 +3,7 @@
 `egami mcp` serves egami's commands to an AI assistant, such as Claude, GitHub Copilot or Cursor, over the
 [Model Context Protocol](https://modelcontextprotocol.io). The assistant can then look at, convert, resize and edit images on
 your computer when you ask it to, with the same commands, options and results as the shell. It needs nothing besides the
-egami tool: no network, no service and no key.
+egami tool: no network, no service and no key (unless you want it to sign: [see below](#signing-with-content-credentials)).
 
 ```sh
 dotnet tool install --global Egami.Cli
@@ -17,7 +17,7 @@ show where each assistant takes the command.
 
 Every command is a tool with the command's name, words joined by `_`: `info`, `convert`, `resize`, `thumbnail`, `crop`,
 `rotate`, `flip`, `auto_orient`, `run`, `compare`, `stats`, `frames_split`, `frames_join`, `metadata_show`, `metadata_set`,
-`metadata_strip`, `metadata_copy`, `color`, `text`, `overlay`, `montage`, `trace` and `formats`. Their arguments are the command's arguments
+`metadata_strip`, `metadata_copy`, `color`, `credentials_show`, `credentials_verify`, `text`, `overlay`, `montage`, `trace` and `formats`. Their arguments are the command's arguments
 and options in snake case (`--bit-depth` is `bit_depth`), with the same descriptions as `egami <command> --help`, so the
 [command reference](commands.md) covers them too. `--jobs` and `--fail-fast` are left out: a call works on one
 file per processor and keeps going past a file that fails, reporting each one.
@@ -32,6 +32,23 @@ file per processor and keeps going past a file that fails, reporting each one.
   `compare` finding a difference is a result, not a failure, and so is `info` with `check_cog` finding a file that is not a
   Cloud Optimized GeoTIFF (exit code 1, `cloudOptimized: false` and the problems in `cogErrors`).
 - `convert` and the other tools that write take `cog`: write a Cloud Optimized GeoTIFF, as `--cog` does.
+
+## Signing with Content Credentials
+
+`credentials_sign` and `credentials_update` sign images with [Content Credentials (C2PA)](../guides/content-credentials.md#signing-on-the-command-line),
+and the metadata tools take `sign` to sign what they write. They sign only with a key you give the server when you start it,
+and without one the two tools are not offered and `sign` is refused:
+
+```sh
+egami mcp --allow ~/Pictures --sign-cert ~/keys/signer.pfx --sign-password-env EGAMI_SIGN_PASSWORD
+```
+
+`--sign-cert` is a `.pfx` file, or a PEM file with the certificate chain and `--sign-key` the key; `--sign-password-env` names the
+environment variable that holds the password (a server has no terminal to ask at), and `--sign-tsa` an RFC 3161 time stamp
+authority. The key is read once at start. A call cannot give or change a certificate, a key, a password or a time stamp address,
+and none of them appears in a result. Paths follow the folder rules below, and no input is replaced unless the call sets
+`in_place`. Everything a signature says still comes from the call (the actions, the title, the source type), so an assistant
+that can sign can put your name on any image it can reach: give the server a key only for work you would sign yourself.
 
 ## Prompts and resources
 

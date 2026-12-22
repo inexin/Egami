@@ -20,6 +20,12 @@ It reads and writes every format of Egami, Egami.Svg, Egami.Metafiles and Egami.
   exits 0 only for a trusted signer and matching content (`--trust list.pem|list.json`, `--trust-other` for older signing
   certificates, `--tsa-trust`), 4 for matching content and an untrusted signer, 5 for none, 1 otherwise; `--json` is crJSON.
   `metadata strip|set|copy` keep a file's credentials, which then no longer verify; `--remove-credentials` takes them out.
+- `credentials sign|update`, and `--sign` on `metadata set|strip|copy`: sign with Content Credentials, with `--cert` (a `.pfx`, or PEM
+  with the chain) and `--key`; a password comes from `--password-env NAME`, never the command line. Signing does not make a file
+  trusted, and the pixels are not changed. `update` adds a manifest only to files signed with `--update-room`. Over MCP the
+  tools `credentials_sign` and `credentials_update` exist only when the server was started with `egami mcp --sign-cert` (and
+  `--sign-key`, `--sign-password-env`, `--sign-tsa`); a call can never give a key, a password or a time stamp address, and
+  `sign: true` on the metadata tools refuses on a server without a key. Do not sign files you did not make or change.
 - `show`: pictures drawn in a person's terminal (Sixel or half blocks, `--play` for animations); look at a result yourself
   with `info`, `stats` and `compare` instead.
 - `font convert|subset|info`: fonts (TTF, OTF, TTC, WOFF, WOFF2; Type 1 and TeX fonts for convert and info, `--tex` for names
@@ -94,6 +100,8 @@ egami metadata show photo.jpg
 egami credentials show photo.jpg --json
 egami metadata strip photo.jpg -o clean.jpg
 egami metadata strip photo.jpg --keep icc --remove-credentials -o unsigned.jpg
+egami credentials sign photo.jpg -o signed.jpg --cert chain.pem --key key.pem --digital-source-type digitalCapture
+egami metadata set photo.jpg --in-place --copyright "Ada Lovelace" --sign --cert signer.pfx --password-env SIGNER_PASSWORD
 egami metadata set "photos/*.jpg" --in-place --copyright "Ada Lovelace" --keywords "sea,sky" --remove-gps
 egami convert logo.png -o logo-small.png --set png.compression-level=9
 egami compare logo.png logo-small.png

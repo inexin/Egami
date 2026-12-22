@@ -35,6 +35,9 @@ internal static class Jumbf
     internal static Guid TypeOf(string code) =>
         new((uint)((code[0] << 24) | (code[1] << 16) | (code[2] << 8) | code[3]), 0x0011, 0x0010, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71);
 
+    /// <summary>The JUMBF type of an embedded file superbox (ISO 19566-5, Annex B), which is not one of the C2PA types.</summary>
+    internal static Guid EmbeddedFile { get; } = new("40cb0c32-bb8a-489d-a70b-2ad6f47f4369");
+
     internal static Guid Store { get; } = TypeOf("c2pa");
 
     internal static Guid StandardManifest { get; } = TypeOf("c2ma");

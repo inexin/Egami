@@ -173,8 +173,14 @@ internal sealed class BmffEmbedding : StoreEmbedding
             throw new CorruptDataException("BMFF", 0, "The file is not a sequence of boxes that begins with ftyp.");
         }
 
-        List<BmffBox> removed = [];
         Span<byte> head = stackalloc byte[40];
+        if (reader.Read(roots[0].Offset, head[..4]) == 4 && BinaryPrimitives.ReadUInt32BigEndian(head) == 0)
+        {
+            // The store goes after ftyp, which would then be where the file ends, inside the box.
+            throw new CorruptDataException("BMFF", roots[0].Offset, "The ftyp box runs to the end of the file.");
+        }
+
+        List<BmffBox> removed = [];
         foreach (BmffBox root in roots)
         {
             if (root.Type is "moof" or "sidx")

@@ -116,7 +116,7 @@ internal static class JumbfWriter
     /// IANA media type and whose binary data box holds the file.
     /// </summary>
     internal static byte[] EmbeddedAssertion(string label, string mediaType, ReadOnlyMemory<byte> data) =>
-        Super(Jumbf.TypeOf("bfdb"), label, Box(Jumbf.FileDescription, (byte[])[0, .. Encoding.UTF8.GetBytes(mediaType), 0]), Box(Jumbf.BinaryData, data));
+        Super(Jumbf.EmbeddedFile, label, Box(Jumbf.FileDescription, (byte[])[0, .. Encoding.UTF8.GetBytes(mediaType), 0]), Box(Jumbf.BinaryData, data));
 
     /// <summary>Returns the content of a superbox: everything after its header, which a hashed URI hashes (9.4.2.3).</summary>
     internal static ReadOnlyMemory<byte> Content(byte[] box) => box.AsMemory(8);

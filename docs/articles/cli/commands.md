@@ -57,7 +57,7 @@ Commands:
   layers <input> <folder>           Write each layer of a PSD, PSB, XCF, OpenRaster, Krita or Paint.NET file as a PNG at its own size, its mask as a gray PNG, and layers.json listing every layer and group: name, place, size, blend mode as the file's app names it, opacity, visibility and group.
   metadata                          Show, set, strip or copy metadata: color profile, EXIF, XMP, IPTC, text and resolution.
   color <inputs>                    Convert images to another color profile (ICC, 2.1.2), tone mapping HDR to SDR where needed (2.9.1).
-  credentials                       Show or verify Content Credentials (C2PA): who says a file was made and changed how.
+  credentials                       Show, verify or sign Content Credentials (C2PA): who says a file was made and changed how.
   text <inputs>                     Draw a caption or watermark on images, with any font and script, wrapped to fit (2.8.2 layout).
   overlay <inputs>                  Lay an image (a logo, a watermark, an SVG) on images, placed by anchor, with opacity and a blend mode.
   montage <inputs>                  Lay images out on a contact sheet: a grid of tiles, optionally labeled with their file names.
@@ -65,7 +65,7 @@ Commands:
   font                              Convert fonts to WOFF2, WOFF or back to TTF/OTF, subset them to the characters a page uses, and describe them.
   dicom                             Work on DICOM files (in preview: the command and its options may change in any minor release).
   formats <format>                  List the formats egami reads and writes, or one format's writer settings for --set.
-  mcp                               Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked.
+  mcp                               Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked. Signing is off unless --sign-cert gives the server a key.
 ```
 
 ## info
@@ -703,6 +703,15 @@ Options:
   --orientation <value>                How the stored pixels are turned for display: 1 to 8, or normal, rotate90, rotate180, ... This changes the tag, not the pixels.
   --remove-gps                         Remove the position from EXIF and XMP.
   --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
+  --sign                               Sign the result with Content Credentials (C2PA), recording the edit: the file's credentials become the parent, and the new ones verify. Needs --cert (and --key); without --sign an edit leaves old credentials in place, no longer valid.
+  --cert <file>                        The signer's certificate and the certificate authorities above it: a .pfx or .p12 file holding the key as well, or a PEM file (signer first, the key in it unless --key names a file). A self-signed root is left out of what is written, as C2PA asks.
+  --key <file>                         The signer's private key as PEM (PKCS #8, PKCS #1 or SEC1; encrypted PKCS #8 too), when --cert is a PEM file without it.
+  --password-env <name>                The name of an environment variable that holds the password of the key or .pfx file. Without it a password that is needed is asked for at the terminal. A password is never taken from the command line, where other programs can read it.
+  --tsa <url>                          The address of an RFC 3161 time stamping authority, which lets the credentials keep verifying after the certificate expires. It is sent a hash of the signature and nothing of the file. Redirects are not followed.
+  --require-tsa                        Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning.
+  --ocsp                               Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs.
+  --claim-generator <name[/version]>   The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1.
+  --update-room <bytes>                With --sign: leave this many bytes in the store, so that credentials update can later add an update manifest to it.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -744,6 +753,15 @@ Options:
   --keep <blocks>                      Blocks to keep, comma-separated: icc, exif, xmp, iptc, text, resolution.
   --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
+  --sign                               Sign the result with Content Credentials (C2PA), recording the edit: the file's credentials become the parent, and the new ones verify. Needs --cert (and --key); without --sign an edit leaves old credentials in place, no longer valid.
+  --cert <file>                        The signer's certificate and the certificate authorities above it: a .pfx or .p12 file holding the key as well, or a PEM file (signer first, the key in it unless --key names a file). A self-signed root is left out of what is written, as C2PA asks.
+  --key <file>                         The signer's private key as PEM (PKCS #8, PKCS #1 or SEC1; encrypted PKCS #8 too), when --cert is a PEM file without it.
+  --password-env <name>                The name of an environment variable that holds the password of the key or .pfx file. Without it a password that is needed is asked for at the terminal. A password is never taken from the command line, where other programs can read it.
+  --tsa <url>                          The address of an RFC 3161 time stamping authority, which lets the credentials keep verifying after the certificate expires. It is sent a hash of the signature and nothing of the file. Redirects are not followed.
+  --require-tsa                        Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning.
+  --ocsp                               Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs.
+  --claim-generator <name[/version]>   The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1.
+  --update-room <bytes>                With --sign: leave this many bytes in the store, so that credentials update can later add an update manifest to it.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -786,6 +804,15 @@ Options:
   --only <blocks>                      Blocks to copy, comma-separated: icc, exif, xmp, iptc, text, resolution; all by default.
   --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
+  --sign                               Sign the result with Content Credentials (C2PA), recording the edit: the file's credentials become the parent, and the new ones verify. Needs --cert (and --key); without --sign an edit leaves old credentials in place, no longer valid.
+  --cert <file>                        The signer's certificate and the certificate authorities above it: a .pfx or .p12 file holding the key as well, or a PEM file (signer first, the key in it unless --key names a file). A self-signed root is left out of what is written, as C2PA asks.
+  --key <file>                         The signer's private key as PEM (PKCS #8, PKCS #1 or SEC1; encrypted PKCS #8 too), when --cert is a PEM file without it.
+  --password-env <name>                The name of an environment variable that holds the password of the key or .pfx file. Without it a password that is needed is asked for at the terminal. A password is never taken from the command line, where other programs can read it.
+  --tsa <url>                          The address of an RFC 3161 time stamping authority, which lets the credentials keep verifying after the certificate expires. It is sent a hash of the signature and nothing of the file. Redirects are not followed.
+  --require-tsa                        Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning.
+  --ocsp                               Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs.
+  --claim-generator <name[/version]>   The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1.
+  --update-room <bytes>                With --sign: leave this many bytes in the store, so that credentials update can later add an update manifest to it.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -842,7 +869,7 @@ Options:
 
 ```text
 Description:
-  Show or verify Content Credentials (C2PA): who says a file was made and changed how.
+  Show, verify or sign Content Credentials (C2PA): who says a file was made and changed how.
 
 Usage:
   egami credentials [command] [options]
@@ -855,8 +882,10 @@ Options:
   --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
 
 Commands:
-  show <input>    Show what a file's Content Credentials claim. Nothing is checked, and anyone can write a claim: run credentials verify before relying on one.
-  verify <input>  Check a file's Content Credentials: signatures, trust, and that the file is the one they describe. Exit code 0: trusted and the content matches; 4: the content matches but the signer is not trusted; 5: the file has none; 1: they are not valid.
+  show <input>     Show what a file's Content Credentials claim. Nothing is checked, and anyone can write a claim: run credentials verify before relying on one.
+  verify <input>   Check a file's Content Credentials: signatures, trust, and that the file is the one they describe. Exit code 0: trusted and the content matches; 4: the content matches but the signer is not trusted; 5: the file has none; 1: they are not valid.
+  sign <inputs>    Sign image files with Content Credentials (C2PA): a manifest that says how they were made and changed, signed with your key. The pixels are not changed, and the credentials of a file that has them become its parent. Signing does not make them trusted: a viewer trusts a signer whose certificate chains to its trust list.
+  update <inputs>  Add an update manifest to files that have Content Credentials, for a change that leaves the content as it is, such as new metadata or publishing. It needs room in the credentials: sign the file with credentials sign --update-room first.
 ```
 
 ### credentials show
@@ -898,6 +927,79 @@ Options:
   --tsa-trust <file>                   Time stamping authority trust anchors, in the same forms. May be repeated.
   --online                             Ask the certificate authority whether a trusted certificate was revoked (OCSP), which tells it what is being checked.
   --json                               Write the result as crJSON.
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+```
+
+### credentials sign
+
+```text
+Description:
+  Sign image files with Content Credentials (C2PA): a manifest that says how they were made and changed, signed with your key. The pixels are not changed, and the credentials of a file that has them become its parent. Signing does not make them trusted: a viewer trusts a signer whose certificate chains to its trust list.
+
+Usage:
+  egami credentials sign <inputs>... [options]
+
+Arguments:
+  <inputs>  Image files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+
+Options:
+  -r, --recursive                      Take every image in folders given as inputs, at any depth.
+  -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                          Stop at the first file that fails.
+  -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output.
+  --in-place                           Allow outputs to replace their inputs.
+  --cert <file>                        The signer's certificate and the certificate authorities above it: a .pfx or .p12 file holding the key as well, or a PEM file (signer first, the key in it unless --key names a file). A self-signed root is left out of what is written, as C2PA asks.
+  --key <file>                         The signer's private key as PEM (PKCS #8, PKCS #1 or SEC1; encrypted PKCS #8 too), when --cert is a PEM file without it.
+  --password-env <name>                The name of an environment variable that holds the password of the key or .pfx file. Without it a password that is needed is asked for at the terminal. A password is never taken from the command line, where other programs can read it.
+  --tsa <url>                          The address of an RFC 3161 time stamping authority, which lets the credentials keep verifying after the certificate expires. It is sent a hash of the signature and nothing of the file. Redirects are not followed.
+  --require-tsa                        Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning.
+  --ocsp                               Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs.
+  --claim-generator <name[/version]>   The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1.
+  --action <name>                      An action the manifest records, such as c2pa.edited, c2pa.cropped or c2pa.color_adjustments; give it again for more. 'c2pa.opened' is written for you.
+  --title <text>                       The title of the signed asset, which the manifest records.
+  --parent-title <text>                The title the file's earlier self gets as the parent ingredient; its file name by default.
+  --digital-source-type <type>         How the content came to be, declaring a new creation: digitalCapture, trainedAlgorithmicMedia (made by AI), compositeSynthetic, screenCapture, digitalCreation and the others C2PA lists, or the address of one. Only for a file without Content Credentials.
+  --thumbnails                         Add thumbnails of the signed file and of its parent to the manifest (each decodes the file once).
+  --update-room <bytes>                Leave this many bytes in the store, so that credentials update can later add an update manifest without moving a byte the signature covers. About 10000 fit one action signed with an ES256 key and a short chain; a longer chain needs its size more, and credentials update says how much it needs when the room is too small.
+  --require-valid-parent               Refuse a file whose Content Credentials do not verify, instead of signing it and recording what failed in the parent ingredient.
+  --sidecar                            Leave the image as it is and write the manifest to a .c2pa file (named by -o, or the file's name with .c2pa added). Any format can be signed this way.
+  --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
+  --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
+  --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
+  --page <n>                           The page of a drawing input (.odg, .otg, .fodg, .cdr, .cmx) to draw, from 1 (the first by default).
+  --dpi <dpi>                          The resolution a drawing input (.odg, .otg, .fodg, .cdr, .cmx) is drawn at, 96 by default; for ocr, the image's resolution, which programs use to judge text size (by default the image's own, else 300).
+```
+
+### credentials update
+
+```text
+Description:
+  Add an update manifest to files that have Content Credentials, for a change that leaves the content as it is, such as new metadata or publishing. It needs room in the credentials: sign the file with credentials sign --update-room first.
+
+Usage:
+  egami credentials update <inputs>... [options]
+
+Arguments:
+  <inputs>  Image files, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.
+
+Options:
+  -r, --recursive                      Take every image in folders given as inputs, at any depth.
+  -j, --jobs <count>                   How many files to work on at once; 0 (the default) for one per processor.
+  --fail-fast                          Stop at the first file that fails.
+  -o, --output <path>                  Where to write: a file, a folder, a template with {name}, {ext}, {dir}, {index} and {format}, or - for standard output.
+  --in-place                           Allow outputs to replace their inputs.
+  --cert <file>                        The signer's certificate and the certificate authorities above it: a .pfx or .p12 file holding the key as well, or a PEM file (signer first, the key in it unless --key names a file). A self-signed root is left out of what is written, as C2PA asks.
+  --key <file>                         The signer's private key as PEM (PKCS #8, PKCS #1 or SEC1; encrypted PKCS #8 too), when --cert is a PEM file without it.
+  --password-env <name>                The name of an environment variable that holds the password of the key or .pfx file. Without it a password that is needed is asked for at the terminal. A password is never taken from the command line, where other programs can read it.
+  --tsa <url>                          The address of an RFC 3161 time stamping authority, which lets the credentials keep verifying after the certificate expires. It is sent a hash of the signature and nothing of the file. Redirects are not followed.
+  --require-tsa                        Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning.
+  --ocsp                               Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs.
+  --claim-generator <name[/version]>   The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1.
+  --action <name> (REQUIRED)           What the update records; give it again for more: c2pa.edited.metadata, c2pa.published or c2pa.redacted.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.
@@ -1269,7 +1371,7 @@ Options:
 
 ```text
 Description:
-  Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked.
+  Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked. Signing is off unless --sign-cert gives the server a key.
 
 Usage:
   egami mcp [options]
@@ -1277,6 +1379,10 @@ Usage:
 Options:
   --allow <folder>                     A folder the tools may read and write, besides the folders the assistant opened; give it once per folder. With neither, the working folder.
   --max-inputs <count>                 The most files one tool call may take; 1000 by default. [default: 1000]
+  --sign-cert <file>                   Let the tools sign with Content Credentials (C2PA), with this certificate: a .pfx file, or a PEM file with the chain, signer first. Without it the signing tools (credentials_sign, credentials_update) are not offered and the --sign of the metadata tools refuses. A call can never give a key, a password or a time stamp address: the server holds them.
+  --sign-key <file>                    The private key as PEM, when --sign-cert is a PEM file without it.
+  --sign-password-env <name>           The name of an environment variable that holds the password of the signing key or .pfx file. A server has no terminal to ask at.
+  --sign-tsa <url>                     The address of an RFC 3161 time stamping authority every signature asks for a time stamp.
   --trace <file.json>                  Write a trace of Egami's work to a Chrome Trace Event JSON file, for Perfetto or chrome://tracing.
   --animate <fps>                      Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.
   --at <time>                          Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.

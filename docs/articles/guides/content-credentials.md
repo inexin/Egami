@@ -127,6 +127,7 @@ store out:
 
 On the command line, `egami metadata strip`, `set` and `copy` take `--remove-credentials`, and keep the store without it.
 One exception: `strip` without `--keep` drops a JPEG's application segments that are not metadata, the store among them.
+With `--sign` they sign what they write instead, as [below](#signing-on-the-command-line).
 
 ```sh
 egami metadata strip photo.jpg --keep icc,resolution --remove-credentials -o clean.jpg
@@ -149,6 +150,14 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   `C2paSigner.FromCallback`: Egami hands it the bytes to sign and uses what comes back. Egami does no private key arithmetic.
 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-callback)]
+
+- **Keys from files.** .NET reads PEM and PKCS #12 files into the same objects, and Egami takes them from there. A PEM key
+  that is encrypted needs its password: pass it from where your app keeps it, never from source code. The chain goes in as
+  DER, the signer's certificate first.
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-from-pem)]
+
+  [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-from-pfx)]
 
 - **The chain.** The signing certificate first, then the intermediates. A self-signed root at the end is left out, as the
   specification asks. Egami checks the certificate against the claim signing profile and the key against the certificate;
@@ -250,7 +259,8 @@ streams, and have `...Async` twins that await the signer and nothing else. An in
 `ComponentOf` (placed in the picture; Egami adds a `c2pa.placed` action for it) or `InputTo` (used, not placed).
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-streams)]
- `C2paSigningResult` has the manifest's label,
+
+`C2paSigningResult` has the manifest's label,
 the state of the parent's credentials, the warnings (also given to the context's diagnostics) and the store's length.
 Signing a file in another format without `Sidecar` throws `UnsupportedFormatException`, as does a fragmented HEIF file.
 Signing holds the file's bytes only as they pass through, so its memory does not grow with the picture.
@@ -271,7 +281,65 @@ egami credentials verify photo.jpg --trust C2PA-TRUST-LIST.json --tsa-trust C2PA
 Its exit code is 0 for a trusted manifest whose content matches, 4 when the content matches and the signer is not trusted,
 5 when the file has no credentials and 1 otherwise. `--trust` is for claim signing certificates, `--trust-other` for
 signers with the older e-mail protection or document signing purposes. Nothing is fetched unless `--online` asks for
-revocation checks. `egami mcp` offers both commands as tools (`credentials_show`, `credentials_verify`), without `--online`.
+revocation checks.
+
+### Signing on the command line
+
+`egami credentials sign` signs files with the options of [`C2paSigningOptions`](#signing) and a manifest from its
+options. The certificate and key come from files, and nothing about them goes on the command line but their names:
+
+<!-- cli-sample: signing -->
+```sh
+egami credentials sign photo.jpg -o signed.jpg --cert chain.pem --key key.pem --digital-source-type digitalCapture --title "Pond at dawn"
+egami credentials sign photo.jpg -o room.jpg --cert signer.pfx --password-env SIGNER_PASSWORD --update-room 12000
+egami credentials update room.jpg --in-place --action c2pa.published --cert signer.pfx --password-env SIGNER_PASSWORD
+egami metadata set photo.jpg --in-place --copyright "Ada Lovelace" --sign --cert chain.pem --key key.pem
+egami credentials verify signed.jpg --trust root.pem
+```
+
+- **`--cert`** is a `.pfx` or `.p12` file (key included), or a PEM file with the certificates: the signer's, then the
+  authorities above it, in any order. Egami puts the chain in order, leaves out a self-signed root as C2PA asks, and refuses a
+  file that holds a certificate that is not part of the chain. **`--key`** is a PEM file (PKCS #8, PKCS #1 or SEC1, or
+  encrypted PKCS #8) for a PEM certificate file that does not hold the key; it must be the key of one of the certificates.
+- **The password** of an encrypted key or a `.pfx` file comes from the environment variable that `--password-env` names, or is
+  asked for at the terminal without being shown. There is no option that takes the password itself: a command line is
+  visible to other programs. Egami never writes a password or a key to its output or its messages.
+- **Where it writes** follows the other commands: `-o` names a file, a folder or a template, `--in-place` replaces the
+  input (the new file is written beside it and put in its place once complete) and nothing is replaced without one of them.
+  `-` reads standard input and writes standard output. Signing never converts: an output named for another format is refused.
+  `--sidecar` leaves the image alone and writes `<file>.c2pa` (or the file `-o` names).
+- **What it records.** `--action` (repeatable), `--title`, `--parent-title`, `--digital-source-type` (a name from
+  `C2paDigitalSourceType`, such as `digitalCapture` or `trainedAlgorithmicMedia`, or its address) and `--claim-generator
+  name/version`. `--thumbnails`, `--require-valid-parent` and `--update-room <bytes>` are those of `C2paSigningOptions`.
+  A file that has credentials gets them as its parent; one that does not verify is signed with a `Signing.ParentInvalid`
+  warning, or refused with `--require-valid-parent`.
+- **Time stamps and revocation.** `--tsa <url>` asks an RFC 3161 authority for a time stamp (`--require-tsa` refuses to sign
+  without one), and `--ocsp` staples the responders' answers. These are the only requests signing makes; redirects are not
+  followed, so give the address the authority answers at.
+- **`credentials update`** adds an update manifest to files signed with room for it, for `--action`s that change no covered
+  byte (`c2pa.published`, `c2pa.edited.metadata`, `c2pa.redacted`). Without room it leaves the file as it was and says how many
+  bytes the update needs.
+- **`--sign` on `metadata set`, `strip` and `copy`** signs the edited file as `MetadataEditOptions.Sign` does, with the same
+  `--cert`, `--key`, `--password-env`, `--tsa`, `--ocsp`, `--claim-generator` and `--update-room`. The file is signed even when the edit
+  changes nothing. These commands write the image as it is, so `--sign` is refused with `--reencode`, a writer option or
+  an output in another format, instead of writing a file without credentials, and with `--remove-credentials`.
+
+Signing exits 0 when every file was signed, 1 when one failed (a format that cannot hold the store, a parent that must be
+valid, an update without room), and 2 for a mistake in the options or the key files. The warnings of the signing (no time
+stamp, a certificate that is not valid yet or has expired, a parent that did not verify) go to standard error.
+
+### Signing through `egami mcp`
+
+An assistant can sign only with a key the person who started the server gave it. `egami mcp --sign-cert chain.pem --sign-key
+key.pem` (or `--sign-cert signer.pfx`, with `--sign-password-env NAME` for a password and `--sign-tsa <url>` for a time stamp)
+loads the key once, when the server starts, and offers the tools `credentials_sign` and `credentials_update`. Without
+`--sign-cert` those two tools do not exist, and the `sign` option of the metadata tools answers that the server has no key.
+A tool call has no argument for a certificate, a key, a password or a time stamp address, and the key is never in a result or a
+message. Paths follow the rules of the other tools: only the folders the assistant may use, and no input is replaced unless the
+call says `in_place`.
+
+`egami mcp` is the part to guard: an assistant that can call `credentials_sign` can put your signature on any image it can
+reach. Start the server with a key only for work you would sign yourself, and tell the assistant what it is for.
 
 ## Checking signatures
 
