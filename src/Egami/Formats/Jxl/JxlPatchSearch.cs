@@ -1,3 +1,6 @@
+using System.Buffers.Binary;
+using System.Runtime.Intrinsics;
+
 namespace Egami.Formats.Jxl;
 
 /// <summary>
@@ -140,6 +143,25 @@ internal static class JxlPatchSearch
         bool SameColor(int at, float b0, float b1, float b2) =>
             MathF.Abs(b0 - xyb[0][at]) <= 1e-4f && MathF.Abs(b1 - xyb[1][at]) <= 1e-4f && MathF.Abs(b2 - xyb[2][at]) <= 1e-4f;
 
+        // The block of 4×4 at o is one colour: each row of each channel within the tolerance of the first pixel.
+        bool FlatBlock(int o, float b0, float b1, float b2)
+        {
+            for (int iy = 0; iy < PatchSide; iy++, o += stride)
+            {
+                Vector128<float> off = Vector128.Max(
+                    Vector128.Max(Off(xyb[0], o, b0), Off(xyb[1], o, b1)), Off(xyb[2], o, b2));
+                if (!Vector128.LessThanOrEqualAll(off, Vector128.Create(1e-4f)))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+
+            static Vector128<float> Off(float[] plane, int at, float value) =>
+                Vector128.Abs(Vector128.Create<float>(plane.AsSpan(at, PatchSide)) - Vector128.Create(value));
+        }
+
         bool canHaveSeeds = pw >= 3 && ph >= 3;
         int seeds = 0;
         if (canHaveSeeds)
@@ -152,20 +174,7 @@ internal static class JxlPatchSearch
                 {
                     int o = (py * PatchSide * stride) + (px * PatchSide);
                     float b0 = xyb[0][o], b1 = xyb[1][o], b2 = xyb[2][o];
-                    bool flat = true;
-                    for (int iy = 0; iy < PatchSide && flat; iy++)
-                    {
-                        for (int ix = 0; ix < PatchSide; ix++)
-                        {
-                            if (!SameColor(o + (iy * stride) + ix, b0, b1, b2))
-                            {
-                                flat = false;
-                                break;
-                            }
-                        }
-                    }
-
-                    if (!flat)
+                    if (!FlatBlock(o, b0, b1, b2))
                     {
                         continue;
                     }
@@ -197,15 +206,43 @@ internal static class JxlPatchSearch
             return info;
         }
 
-        // Pixels "similar enough" to a seed's colour, and near it, are background; each takes its seed's colour.
+        // Pixels "similar enough" to a seed's colour, and near it, are background; each takes its seed's colour, kept as the
+        // index of the seed pixel it came from. A pixel's index is only read once it is background, and so written.
         byte[] isBackground = new byte[width * height];
-        float[][] background = [new float[width * height], new float[width * height], new float[width * height]];
-        List<(int Cur, int Src)> queue = new(2 * seeds * PatchSide * PatchSide);
-        for (int py = 1; py < ph - 1; py++)
+        int[] from = GC.AllocateUninitializedArray<int>(width * height);
+        Parallel.For(1, ph - 2, parallel, py =>
         {
-            for (int px = 1; px < pw - 1; px++)
+            for (int px = 1; px <= pw - 2; px++)
             {
                 if (screenshotLike[(py * sw) + px] == 0)
+                {
+                    continue;
+                }
+
+                for (int y = py * PatchSide; y < (py + 1) * PatchSide; y++)
+                {
+                    int at = (y * width) + (px * PatchSide), source = (y * stride) + (px * PatchSide);
+                    isBackground.AsSpan(at, PatchSide).Fill(1);
+                    for (int i = 0; i < PatchSide; i++)
+                    {
+                        from[at + i] = source + i;
+                    }
+                }
+            }
+        });
+
+        // The flood starts from the seed blocks that have a neighbouring block that is no seed: the pixels of the others have
+        // only background around them, so visiting them (as libjxl does) reaches nothing.
+        List<(int Cur, int Src)> queue = [];
+        for (int py = 1; py <= ph - 3; py++)
+        {
+            for (int px = 1; px <= pw - 2; px++)
+            {
+                int block = (py * sw) + px;
+                if (screenshotLike[block] == 0
+                    || (screenshotLike[block - sw - 1] & screenshotLike[block - sw] & screenshotLike[block - sw + 1]
+                        & screenshotLike[block - 1] & screenshotLike[block + 1]
+                        & screenshotLike[block + sw - 1] & screenshotLike[block + sw] & screenshotLike[block + sw + 1]) != 0)
                 {
                     continue;
                 }
@@ -215,47 +252,12 @@ internal static class JxlPatchSearch
                     for (int x = px * PatchSide; x < (px + 1) * PatchSide; x++)
                     {
                         queue.Add(((y * width) + x, (y * width) + x));
-                        isBackground[(y * width) + x] = 1;
                     }
                 }
             }
         }
 
-        for (int front = 0; front < queue.Count; front++)
-        {
-            (int cur, int src) = queue[front];
-            int cx = cur % width, cy = cur / width;
-            int sx = src % width, sy = src / width;
-            int srcAt = (sy * stride) + sx;
-            for (int c = 0; c < 3; c++)
-            {
-                background[c][cur] = xyb[c][srcAt];
-            }
-
-            for (int dx = -1; dx <= 1; dx++)
-            {
-                for (int dy = -1; dy <= 1; dy++)
-                {
-                    int nx = cx + dx, ny = cy + dy;
-                    if (nx < 0 || ny < 0 || nx >= width || ny >= height || isBackground[(ny * width) + nx] != 0)
-                    {
-                        continue;
-                    }
-
-                    if (Math.Abs(nx - sx) + Math.Abs(ny - sy) > 50)
-                    {
-                        continue;
-                    }
-
-                    if (IsSimilar(xyb, srcAt, (ny * stride) + nx, 0.8f, weights))
-                    {
-                        queue.Add(((ny * width) + nx, src));
-                        isBackground[(ny * width) + nx] = 1;
-                    }
-                }
-            }
-        }
-
+        Flood(xyb, stride, width, height, weights, isBackground, from, queue);
         queue.Clear();
 
         // Small connected groups of the other pixels, ringed by one background colour, become patches.
@@ -307,13 +309,16 @@ internal static class JxlPatchSearch
                             int next = (ny * width) + nx;
                             if (isBackground[next] == 0)
                             {
-                                stack.Add((nx, ny));
+                                if (visited[next] == 0)
+                                {
+                                    stack.Add((nx, ny));
+                                }
                             }
                             else if (reference < 0)
                             {
                                 reference = next;
                             }
-                            else if (!IsSimilar(background, next, reference, 0.03f, weights))
+                            else if (!IsSimilar(xyb, from[next], from[reference], 0.03f, weights))
                             {
                                 allSimilar = false;
                             }
@@ -326,15 +331,16 @@ internal static class JxlPatchSearch
                     continue;
                 }
 
-                float r0 = background[0][reference], r1 = background[1][reference], r2 = background[2][reference];
+                float r0 = xyb[0][from[reference]], r1 = xyb[1][from[reference]], r2 = xyb[2][from[reference]];
                 bool hasSimilar = false;
-                for (int iy = Math.Max(minY - 2, 0); iy < Math.Min(maxY + 3, height); iy++)
+                for (int iy = Math.Max(minY - 2, 0); iy < Math.Min(maxY + 3, height) && !hasSimilar; iy++)
                 {
                     for (int ix = Math.Max(minX - 2, 0); ix < Math.Min(maxX + 3, width); ix++)
                     {
                         if (IsSimilar(r0, r1, r2, xyb, (iy * stride) + ix, 0.03f, weights))
                         {
                             hasSimilar = true;
+                            break;
                         }
                     }
                 }
@@ -414,6 +420,62 @@ internal static class JxlPatchSearch
         }
 
         return info;
+    }
+
+    /// <summary>
+    /// Spreads the background from the queued seed pixels, first in first out: a neighbour close in colour to the seed pixel's
+    /// colour, and within 50 pixels of it, joins and takes that colour.
+    /// </summary>
+    private static void Flood(float[][] xyb, int stride, int width, int height, float[] weights, byte[] isBackground, int[] from, List<(int Cur, int Src)> queue)
+    {
+        // The neighbours in libjxl's order, across then down.
+        ReadOnlySpan<(int X, int Y)> around = [(-1, -1), (-1, 0), (-1, 1), (0, -1), (0, 1), (1, -1), (1, 0), (1, 1)];
+        float[] p0 = xyb[0], p1 = xyb[1], p2 = xyb[2];
+        float w0 = weights[0], w1 = weights[1], w2 = weights[2];
+        for (int front = 0; front < queue.Count; front++)
+        {
+            (int cur, int src) = queue[front];
+            int cy = cur / width, cx = cur - (cy * width);
+            int sy = src / width, sx = src - (sy * width);
+            int srcAt = (sy * stride) + sx;
+            from[cur] = srcAt;
+
+            // Most pixels have only background around them by now: three bytes of 1 in each of the three rows.
+            if (cx >= 1 && cx < width - 2 && cy >= 1 && cy < height - 1)
+            {
+                uint rows = BinaryPrimitives.ReadUInt32LittleEndian(isBackground.AsSpan(cur - width - 1))
+                    & BinaryPrimitives.ReadUInt32LittleEndian(isBackground.AsSpan(cur - 1))
+                    & BinaryPrimitives.ReadUInt32LittleEndian(isBackground.AsSpan(cur + width - 1));
+                if ((rows & 0x010101) == 0x010101)
+                {
+                    continue;
+                }
+            }
+
+            float r0 = p0[srcAt], r1 = p1[srcAt], r2 = p2[srcAt];
+            foreach ((int dx, int dy) in around)
+            {
+                int nx = cx + dx, ny = cy + dy;
+                if ((uint)nx >= (uint)width || (uint)ny >= (uint)height)
+                {
+                    continue;
+                }
+
+                int next = (ny * width) + nx;
+                if (isBackground[next] != 0 || Math.Abs(nx - sx) + Math.Abs(ny - sy) > 50)
+                {
+                    continue;
+                }
+
+                int at = (ny * stride) + nx;
+                float distance = (MathF.Abs(r0 - p0[at]) * w0) + (MathF.Abs(r1 - p1[at]) * w1);
+                if (distance + (MathF.Abs(r2 - p2[at]) * w2) <= 0.8f)
+                {
+                    queue.Add((next, src));
+                    isBackground[next] = 1;
+                }
+            }
+        }
     }
 
     /// <summary>
@@ -883,18 +945,19 @@ internal static class JxlPatchSearch
                     x0 = 0;
                     for (; x0 + w <= refW; x0++)
                     {
-                        bool hasOccupied = false;
-                        long x = x0;
-                        for (long y = y0; y < y0 + h; y++)
+                        // libjxl looks at every row and jumps past the first occupied pixel of the last one (past the patch's
+                        // width when only rows above are occupied), so the last row is looked at first.
+                        int last = occupied.AsSpan((int)(((y0 + h - 1) * refW) + x0), w).IndexOfAnyExcept((byte)0);
+                        if (last >= 0)
                         {
-                            for (x = x0; x < x0 + w; x++)
-                            {
-                                if (occupied[(y * refW) + x] != 0)
-                                {
-                                    hasOccupied = true;
-                                    break;
-                                }
-                            }
+                            x0 += last;
+                            continue;
+                        }
+
+                        bool hasOccupied = false;
+                        for (long y = y0; y < y0 + h - 1 && !hasOccupied; y++)
+                        {
+                            hasOccupied = occupied.AsSpan((int)((y * refW) + x0), w).ContainsAnyExcept((byte)0);
                         }
 
                         if (!hasOccupied)
@@ -903,8 +966,7 @@ internal static class JxlPatchSearch
                             break;
                         }
 
-                        // libjxl jumps past the occupied pixel of the last row checked.
-                        x0 = x;
+                        x0 += w;
                     }
 
                     if (found)

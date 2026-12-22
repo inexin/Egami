@@ -111,7 +111,7 @@ with alpha when it is not opaque everywhere. The effort follows cjxl's: 1 is its
 palettes and color transforms, 8 and 9 learn from more properties, try more color transforms and weighted predictor settings
 and find LZ77 copies, and 10 tries every predictor under one context tree for the whole image, for files within a few bytes of
 cjxl's at each effort. Effort 10 is slow, as cjxl's is (seconds a megapixel), and keeps the whole image in memory. From
-effort 5, shapes that repeat, such as the letters of a screenshot, are coded once as patches. The ICC profile (or an
+effort 5, shapes that repeat, such as the letters of a screenshot, are coded once as patches, in pictures of any size. The ICC profile (or an
 enumerated sRGB, linear or HDR space), EXIF, XMP and orientation are kept; EXIF and XMP go in Brotli-compressed (`brob`)
 boxes, as cjxl writes them, in lossless and lossy files alike.
 
@@ -144,8 +144,9 @@ from there cjxl and Egami code the whole image at half size). `AlphaDistance` ab
 encoder replace it, as libjxl does by default, for a smaller file.
 
 A frame of more than eight groups (256-pixel squares) is coded group by group at lossless efforts 2, 8 and 9, each group with
-its own context model, as libjxl does by default (screenshots and other images with flat areas come out smaller that way), and
-then without patches, as with libjxl; effort 10 always codes the whole frame at once.
+its own context model, as libjxl does by default (screenshots and other images with flat areas come out smaller that way);
+effort 10 always codes the whole frame at once. Patches are searched across the whole frame whatever its size, so a large
+screenshot comes out about as small as with cjxl `--buffering=0`, where cjxl's default leaves them out.
 
 ### Lossy without XYB
 
