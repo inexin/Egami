@@ -174,7 +174,7 @@ using (VideoWriter writer = VideoWriter.Create("subtitled.mkv", options))
 
   <h2 id="Egami_Video_Subtitles_Rendering_SubtitleRenderer_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>
-Picture subtitles (Blu-ray and DVD) are drawn from their own pixels: each is decoded when it first shows, scaled when the
+Picture subtitles (Blu-ray, DVD and DVB) are drawn from their own pixels: each is decoded when it first shows, scaled when the
 video is not the size of the disc's frame (<a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html#Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_PictureFit">PictureFit</a> says where it goes) and kept
 while it stays on screen. The font and style options do not apply to them.
 </p>
@@ -226,7 +226,7 @@ reported once each through <a class="xref" href="Egami.Video.MediaContext.html#E
   <h4 class="section">Parameters</h4>
   <dl class="parameters">
     <dt><code>pictures</code> <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html">PictureSubtitles</a></dt>
-    <dd><p>The subtitles, from a Blu-ray or DVD track or file.</p>
+    <dd><p>The subtitles, from a Blu-ray, DVD or DVB track or a disc subtitle file.</p>
 </dd>
     <dt><code>options</code> <a class="xref" href="Egami.Video.Subtitles.Rendering.SubtitleRenderOptions.html">SubtitleRenderOptions</a></dt>
     <dd><p>Which of them to draw and where, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the defaults.</p>
@@ -243,7 +243,7 @@ reported once each through <a class="xref" href="Egami.Video.MediaContext.html#E
 
 
   <h4 class="section" id="Egami_Video_Subtitles_Rendering_SubtitleRenderer__ctor_Egami_Video_Subtitles_PictureSubtitles_Egami_Video_Subtitles_Rendering_SubtitleRenderOptions_Egami_Video_MediaContext__examples">Examples</h4>
-  <pre><code class="lang-csharp">// Blu-ray and DVD subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
+  <pre><code class="lang-csharp">// Blu-ray, DVD and DVB subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
 // Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
 PictureSubtitles pictures = PictureSubtitles.Load("movie.idx");
 using SubtitleRenderer renderer = new(pictures, new SubtitleRenderOptions { PictureFit = PictureFit.Inside });
@@ -678,7 +678,7 @@ renderer.Draw(still, MediaTime.FromSeconds(1));</code></pre>
     <dd><p>The file has no subtitle track <code class="paramref">track</code>.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
-    <dd><p>The track holds subtitles Egami.Video does not read, such as DVB's.</p>
+    <dd><p>The track holds subtitles Egami.Video does not read.</p>
 </dd>
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
     <dd><p>No registered container matches the file.</p>

@@ -90,7 +90,7 @@
 <p>Egami.Video reads and writes text subtitle files in the <code>Egami.Video.Subtitles</code> namespace: SubRip (.srt), WebVTT (.vtt),
 Advanced SubStation Alpha (.ass) and SubStation Alpha v4 (.ssa, read only). It is fully managed, with no rendering: cues are
 text with styling and placement, ready to edit, retime, convert or show.</p>
-<p>Blu-ray and DVD subtitles, which are pictures, have their own class: see <a href="#picture-subtitles">Picture subtitles</a>.</p>
+<p>Blu-ray, DVD and DVB subtitles, which are pictures, have their own class: see <a href="#picture-subtitles">Picture subtitles</a>.</p>
 <ul>
 <li>Reading is lenient, as players are. A malformed line is repaired and reported as <code>Subtitle.Repaired</code>; a
 <code>SubtitleReaderOptions</code> with <code>Strict</code> set throws a <code>CorruptDataException</code> instead.</li>
@@ -307,13 +307,13 @@ using (IMuxer output = MediaFile.CreateMuxer(&quot;captioned.webm&quot;, [.. inp
     }
 }
 </code></pre><h2 id="picture-subtitles">Picture subtitles</h2>
-<p>Blu-ray and DVD subtitles are pictures, not text. <code>PictureSubtitles</code> reads them from a media file's track (<code>CodecIds.Pgs</code> or
-<code>CodecIds.VobSub</code>, as Matroska stores them) with <code>ReadTrack</code> or <code>FromPackets</code>, or with <code>Load</code> from the files ripping tools
+<p>Blu-ray, DVD and DVB subtitles are pictures, not text. <code>PictureSubtitles</code> reads them from a media file's track (<code>CodecIds.Pgs</code>,
+<code>CodecIds.VobSub</code> or <code>CodecIds.DvbSubtitle</code>, as Matroska and transport streams store them) with <code>ReadTrack</code> or <code>FromPackets</code>, or with <code>Load</code> from the files ripping tools
 write: a Blu-ray <code>.sup</code> file, or a DVD's <code>.idx</code> and <code>.sub</code> pair, where <code>Load</code> takes the number of the language when the pair
 holds several. <code>IsPictureCodec</code> tells which tracks it reads.</p>
 <p><code>Cues</code> gives each subtitle's start, end and forced flag. <code>Decode</code> draws one when you ask for it: one <code>SubtitlePicture</code> for a
-DVD subtitle, one for each object a Blu-ray subtitle shows, each with RGBA pixels of straight alpha, its own forced flag and
-its position on <code>Canvas</code>, the disc's frame.</p>
+DVD subtitle, one for each object a Blu-ray subtitle shows or region a DVB one does, each with RGBA pixels of straight alpha, its own forced flag and
+its position on <code>Canvas</code>, the frame of the disc or broadcast.</p>
 <p>For Blu-ray subtitles (PGS), windows, cropped objects, objects sent in pieces and palette-only changes (the usual fade) are
 followed; the colours are read as limited-range BT.709 for video above 576 lines and BT.601 below. A subtitle that is never
 cleared lasts as long as its packet or 10 seconds.</p>
@@ -323,6 +323,10 @@ such as a fade, gives a cue for each look, and colour changes inside a picture a
 goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds. The <code>.idx</code> file's <code>delay</code> and
 <code>time offset</code> lines move the times; its <code>org</code>, <code>scale</code>, <code>alpha</code>, <code>align</code>, <code>forced subs</code> and <code>fadein/out</code> settings are player
 preferences and are not applied. Damaged subtitles are reported through <code>MediaContext.Warnings</code>.</p>
+<p>For DVB subtitles (ETSI EN 300 743), pages, regions, 2, 4 and 8-bit and progressive objects, the default colour tables,
+the display definition with its window and the page time-out are followed. Colours are read from the BT.601 tables every
+stream has, not from the alternative ones a UHD stream may add; text objects and 3D depth are not drawn. Where several
+services share one stream, the page ids in the track say which is read.</p>
 <pre><code class="lang-csharp">// A DVD's subtitles as ripping tools write them: movie.idx with movie.sub. Each cue is decoded when you ask for it.
 PictureSubtitles subtitles = PictureSubtitles.Load(&quot;movie.idx&quot;);
 Console.WriteLine($&quot;{subtitles.Language}: {subtitles.Cues.Count} pictures on a {subtitles.Canvas.Width}x{subtitles.Canvas.Height} canvas&quot;);

@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class PictureSubtitles | Egami ">
       
-      <meta name="description" content="Subtitles that are pictures, not text: Blu-ray presentation graphics (PGS) and DVD subpictures (VobSub), from a media file&#39;s track, a .sup file or an .idx and .sub pair. The times are read at once; each picture stays compressed until  draws it.">
+      <meta name="description" content="Subtitles that are pictures, not text: Blu-ray presentation graphics (PGS), DVD subpictures (VobSub) and DVB subtitles, from a media file&#39;s track, a .sup file or an .idx and .sub pair. The times are read at once; each picture stays compressed until  draws it.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Video_Subtitles_PictureSubtitles" data-uid="Egami.Video.Subtitles.PictureSubtitles" class="text-break">
-Class PictureSubtitles  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L27"><i class="bi bi-code-slash"></i></a>
+Class PictureSubtitles  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L30"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -97,8 +97,8 @@ Class PictureSubtitles  <a class="header-action link-secondary" title="View sour
   <dl><dt>Assembly</dt><dd>Egami.Video.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>Subtitles that are pictures, not text: Blu-ray presentation graphics (PGS) and DVD subpictures (VobSub), from a media
-file's track, a <code>.sup</code> file or an <code>.idx</code> and <code>.sub</code> pair. The times are read at once; each picture stays
+  <div class="markdown summary"><p>Subtitles that are pictures, not text: Blu-ray presentation graphics (PGS), DVD subpictures (VobSub) and DVB subtitles,
+from a media file's track, a <code>.sup</code> file or an <code>.idx</code> and <code>.sub</code> pair. The times are read at once; each picture stays
 compressed until <a class="xref" href="Egami.Video.Subtitles.PictureSubtitles.html#Egami_Video_Subtitles_PictureSubtitles_Decode_System_Int32_">Decode(int)</a> draws it.</p>
 </div>
   <div class="markdown conceptual"></div>
@@ -167,7 +167,9 @@ for (int i = 0; i &lt; subtitles.Cues.Count; i++)
   <h2 id="Egami_Video_Subtitles_PictureSubtitles_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>
 A subtitle that changes while it shows (a fade, or colours that move) gives one cue for each of its looks. One that never
-says when it goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds.
+says when it goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds; a DVB subtitle also
+goes when its page's time-out passes. DVB text objects and 3D depth are not drawn, and its colours are read from the
+BT.601 tables every DVB stream has, not from the alternative ones a UHD stream may add.
 </p>
 <p>
 Damaged subtitles are reported through <a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Warnings">Warnings</a> and what can be read of them is kept. Instances
@@ -184,7 +186,7 @@ do not change and can be shared between threads.
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_Canvas" data-uid="Egami.Video.Subtitles.PictureSubtitles.Canvas">
   Canvas
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L64"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the size of the video the subtitles were placed on, which their positions count from: the disc's frame, not
@@ -217,10 +219,11 @@ necessarily the size of a video cropped or resized since.</p>
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_CodecId" data-uid="Egami.Video.Subtitles.PictureSubtitles.CodecId">
   CodecId
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L49"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L55"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the codec the subtitles come from, <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_Pgs">Pgs</a> or <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_VobSub">VobSub</a>.</p>
+  <div class="markdown level1 summary"><p>Gets the codec the subtitles come from: <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_Pgs">Pgs</a>, <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_VobSub">VobSub</a> or
+<a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_DvbSubtitle">DvbSubtitle</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -249,7 +252,7 @@ necessarily the size of a video cropped or resized since.</p>
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_Cues" data-uid="Egami.Video.Subtitles.PictureSubtitles.Cues">
   Cues
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the times of the subtitles, in order of their start.</p>
@@ -281,7 +284,7 @@ necessarily the size of a video cropped or resized since.</p>
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_Language" data-uid="Egami.Video.Subtitles.PictureSubtitles.Language">
   Language
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L52"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L58"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the language the file gives, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>.</p>
@@ -317,7 +320,7 @@ necessarily the size of a video cropped or resized since.</p>
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_Decode_System_Int32_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Decode(System.Int32)">
   Decode(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L162"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L173"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws a subtitle.</p>
@@ -338,8 +341,8 @@ necessarily the size of a video cropped or resized since.</p>
   <h4 class="section">Returns</h4>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Video.Subtitles.SubtitlePicture.html">SubtitlePicture</a>&gt;</dt>
-    <dd><p>The pictures, which the caller disposes: one for a DVD subtitle, one for each object a Blu-ray subtitle shows, or none
-when nothing of it is on the canvas.</p>
+    <dd><p>The pictures, which the caller disposes: one for a DVD subtitle, one for each object a Blu-ray subtitle shows or region
+a DVB one does, or none when nothing of it is on the canvas.</p>
 </dd>
   </dl>
 
@@ -381,7 +384,7 @@ for (int i = 0; i &lt; subtitles.Cues.Count; i++)
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_FromPackets_Egami_Video_TrackInfo_System_Collections_Generic_IEnumerable_Egami_Video_EncodedPacket__Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.PictureSubtitles.FromPackets(Egami.Video.TrackInfo,System.Collections.Generic.IEnumerable{Egami.Video.EncodedPacket},Egami.Video.MediaContext)">
   FromPackets(TrackInfo, IEnumerable&lt;EncodedPacket&gt;, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L143"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads a picture subtitle track from its packets; packets of other tracks are skipped.</p>
@@ -441,11 +444,11 @@ int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);</code></pre>
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_IsPictureCodec_System_String_" data-uid="Egami.Video.Subtitles.PictureSubtitles.IsPictureCodec(System.String)">
   IsPictureCodec(string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L76"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets whether a codec is a picture subtitle codec Egami.Video draws: <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_Pgs">Pgs</a> or
-<a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_VobSub">VobSub</a>.</p>
+  <div class="markdown level1 summary"><p>Gets whether a codec is a picture subtitle codec Egami.Video draws: <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_Pgs">Pgs</a>,
+<a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_VobSub">VobSub</a> or <a class="xref" href="Egami.Video.CodecIds.html#Egami_Video_CodecIds_DvbSubtitle">DvbSubtitle</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -487,7 +490,7 @@ int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);</code></pre>
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_Load_System_String_System_Int32_Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.PictureSubtitles.Load(System.String,System.Int32,Egami.Video.MediaContext)">
   Load(string, int, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L90"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L96"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads a Blu-ray <code>.sup</code> file, or one language of a VobSub pair.</p>
@@ -565,7 +568,7 @@ for (int i = 0; i &lt; subtitles.Cues.Count; i++)
 
   <h3 id="Egami_Video_Subtitles_PictureSubtitles_ReadTrack_Egami_Video_Containers_IDemuxer_Egami_Video_TrackInfo_Egami_Video_MediaContext_" data-uid="Egami.Video.Subtitles.PictureSubtitles.ReadTrack(Egami.Video.Containers.IDemuxer,Egami.Video.TrackInfo,Egami.Video.MediaContext)">
   ReadTrack(IDemuxer, TrackInfo, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L113"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L119"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads a picture subtitle track from a demuxer: the packets from where the demuxer is to the end of the file. Packets of
@@ -626,7 +629,7 @@ int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);</code></pre>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L27" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/Subtitles/PictureSubtitles.cs/#L30" class="edit-link">Edit this page</a>
         </div>
 
 

@@ -89,7 +89,7 @@
 
 <p>Egami.Video.Drawing draws subtitles into video frames: the cues of a <code>SubtitleDocument</code> (SRT, WebVTT, ASS or SSA, see
 <a href="subtitles.html">Subtitles</a>) become pixels of the picture, as FFmpeg's <code>subtitles</code> filter burns them in, and so do
-<a href="#picture-subtitles">Blu-ray and DVD picture subtitles</a>. It is fully managed:
+<a href="#picture-subtitles">Blu-ray, DVD and DVB picture subtitles</a>. It is fully managed:
 the text is laid out with Egami.Fonts (shaping, bidi, UAX #14 line breaking, per-character font fallback) and drawn with
 Egami.Drawing. The package ships with Egami.Video, at its version; <code>egami-video subs burn</code> does the same from a shell.</p>
 <ul>
@@ -234,19 +234,19 @@ using SubtitleRenderer renderer = SubtitleRenderer.FromTrack(&quot;movie.mkv&quo
 using Raster&lt;Rgba8&gt; still = Raster.Create(640, 360, new Rgba8(0, 0, 0, 255));
 renderer.Draw(still, MediaTime.FromSeconds(1));
 </code></pre><h2 id="picture-subtitles">Picture subtitles</h2>
-<p>Blu-ray (PGS) and DVD (VobSub) subtitles are pictures, read by Egami.Video's <code>PictureSubtitles</code> (see
+<p>Blu-ray (PGS), DVD (VobSub) and DVB subtitles are pictures, read by Egami.Video's <code>PictureSubtitles</code> (see
 <a href="subtitles.html#picture-subtitles">Subtitles</a>). <code>SubtitleRenderer</code> takes them in place of a document, and
 <code>FromTrack</code> takes a picture track, so <code>SubtitleBurnIn</code>, <code>AsEffect</code> and <code>subs burn</code> work with them unchanged. A picture is
 decoded when it first shows, blended in the frame's own matrix, range and bit depth (HDR white at 203 cd/m²) and kept while
 it stays on screen. The font and style options do not apply.</p>
-<pre><code class="lang-csharp">// Blu-ray and DVD subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
+<pre><code class="lang-csharp">// Blu-ray, DVD and DVB subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
 // Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
 PictureSubtitles pictures = PictureSubtitles.Load(&quot;movie.idx&quot;);
 using SubtitleRenderer renderer = new(pictures, new SubtitleRenderOptions { PictureFit = PictureFit.Inside });
 using Raster&lt;Rgba8&gt; still = Raster.Create(720, 300, new Rgba8(0, 0, 0, 255));
 renderer.Draw(still, pictures.Cues[0].Start);
 </code></pre>
-<p>The disc placed each subtitle on its own frame (<code>PictureSubtitles.Canvas</code>). A video of another size, cropped or resized
+<p>The disc or broadcast placed each subtitle on its own frame (<code>PictureSubtitles.Canvas</code>). A video of another size, cropped or resized
 since, gets that frame scaled to the video's width and centred, and <code>PictureFit</code> says what happens to a subtitle that then
 falls outside:</p>
 <table>
