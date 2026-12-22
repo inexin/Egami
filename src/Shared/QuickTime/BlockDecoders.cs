@@ -549,6 +549,12 @@ internal static class RawPictureDecoder
         for (int y = 0; y < height && ((long)y * rowBytes) + minRow <= data.Length; y++)
         {
             ReadOnlySpan<byte> row = data.Slice(y * rowBytes, minRow);
+            if (depth is 16 or 24 or 32)
+            {
+                canvas.Row(0, y, row, depth, keepAlpha);
+                continue;
+            }
+
             for (int x = 0; x < width; x++)
             {
                 canvas.Set(x, y, QuickTimePixels.Pixel(row, x, depth, palette, keepAlpha));

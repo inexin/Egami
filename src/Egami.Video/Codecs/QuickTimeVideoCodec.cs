@@ -127,13 +127,27 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
             int i = (y * width) + left;
             ReadOnlySpan<byte> pixels = data.Slice((left - x) * bytes, length * bytes);
             Span<byte> green = g.AsSpan(i, length), blue = b.AsSpan(i, length), red = r.AsSpan(i, length);
-            int alpha = bytes - 3;                                  // 1 past the alpha byte of ARGB
-            for (int k = 0; k < green.Length; k++)
+            if (bytes == 2)
             {
-                int at = (k * bytes) + alpha;
-                red[k] = pixels[at];
-                green[k] = pixels[at + 1];
-                blue[k] = pixels[at + 2];
+                for (int k = 0; k < green.Length; k++)
+                {
+                    int v = (pixels[2 * k] << 8) | pixels[(2 * k) + 1];
+                    int high = (v >> 10) & 31, middle = (v >> 5) & 31, low = v & 31;
+                    red[k] = (byte)((high << 3) | (high >> 2));
+                    green[k] = (byte)((middle << 3) | (middle >> 2));
+                    blue[k] = (byte)((low << 3) | (low >> 2));
+                }
+            }
+            else
+            {
+                int alpha = bytes - 3;                              // 1 past the alpha byte of ARGB
+                for (int k = 0; k < green.Length; k++)
+                {
+                    int at = (k * bytes) + alpha;
+                    red[k] = pixels[at];
+                    green[k] = pixels[at + 1];
+                    blue[k] = pixels[at + 2];
+                }
             }
 
             if (a is null)
@@ -447,17 +461,20 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
             Need(data, 4L * pairs * track.Height);
             for (int y = 0; y < track.Height; y++)
             {
-                ReadOnlySpan<byte> row = data.Slice(y * pairs * 4, pairs * 4);
-                for (int k = 0; k < pairs; k++)
+                ReadOnlySpan<uint> row = MemoryMarshal.Cast<byte, uint>(data.Slice(y * pairs * 4, pairs * 4));
+                Span<byte> luma = _g.AsSpan(y * width, width), u = _b.AsSpan(y * pairs, pairs), v = _r.AsSpan(y * pairs, pairs);
+                for (int k = 0; k < row.Length; k++)
                 {
-                    _g![(y * width) + (2 * k)] = row[4 * k];
-                    if ((2 * k) + 1 < width)
+                    // Y0 U Y1 V, the first byte lowest.
+                    uint four = BitConverter.IsLittleEndian ? row[k] : BinaryPrimitives.ReverseEndianness(row[k]);
+                    luma[2 * k] = (byte)four;
+                    if ((2 * k) + 1 < luma.Length)
                     {
-                        _g[(y * width) + (2 * k) + 1] = row[(4 * k) + 2];
+                        luma[(2 * k) + 1] = (byte)(four >> 16);
                     }
 
-                    _b![(y * pairs) + k] = (byte)(row[(4 * k) + 1] ^ 0x80);
-                    _r![(y * pairs) + k] = (byte)(row[(4 * k) + 3] ^ 0x80);
+                    u[k] = (byte)((four >> 8) ^ 0x80);
+                    v[k] = (byte)((four >> 24) ^ 0x80);
                 }
             }
         }
