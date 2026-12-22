@@ -57,6 +57,11 @@ internal sealed partial class Reader
     private long _imageBytes;
     private float _inPoint;
     private float _outPoint;
+    private float _rate;
+
+    // Where the layer being read starts and ends, for loops counted from there.
+    private float _layerIn;
+    private float _layerOut;
     private bool _byteColors;
     private bool _absoluteTangents;
     private readonly TextSources _text;
@@ -115,6 +120,7 @@ internal sealed partial class Reader
 
         _inPoint = Number(root, "ip");
         _outPoint = Number(root, "op");
+        _rate = rate;
         int? version = root.TryGetProperty("ver", out JsonElement ver) && ver.ValueKind == JsonValueKind.Number && ver.TryGetInt32(out int number) ? number : null;
         if (version > KnownVersion)
         {
@@ -322,16 +328,21 @@ internal sealed partial class Reader
             _report.Warn("Lottie.ThreeD", "3D layers are drawn flat.");
         }
 
-        if (Items(item, "ef").Any() || Items(item, "sy").Any())
+        if (Items(item, "sy").Any())
         {
-            _report.Warn("Lottie.Unsupported", "Effects and layer styles are not applied yet.");
+            _report.Warn("Lottie.Unsupported", "Layer styles are not applied.");
         }
 
+        _layerIn = Number(item, "ip", _inPoint);
+        _layerOut = Number(item, "op", _outPoint);
         float stretch = Number(item, "sr", 1);
         int matte = (int)Number(item, "tt");
         Transform transform = item.TryGetProperty("ks", out JsonElement ks) ? ReadTransform(ks) : Transform.Identity;
+        Effect[] effects = ReadEffects(item);
         Layer layer = new()
         {
+            Effects = effects,
+            MaskShapes = Array.Exists(effects, e => e.Kind == EffectKind.Stroke) ? ReadMaskShapes(item) : [],
             Kind = kind,
             Name = name,
             Index = item.TryGetProperty("ind", out _) ? (int)Number(item, "ind") : null,
@@ -831,18 +842,34 @@ internal sealed partial class Reader
             return slot;
         }
 
-        if (property.TryGetProperty("x", out JsonElement expression) && expression.ValueKind == JsonValueKind.String)
+        if (property.TryGetProperty("x", out JsonElement expression) && expression.ValueKind == JsonValueKind.String && LoopOf(property) is null)
         {
-            _report.Warn("Lottie.Expression", "Expressions are not run; the properties keep their keyframes.");
+            _report.Warn("Lottie.Expression", "Only loopIn and loopOut expressions are played; other properties keep their keyframes.");
         }
 
         return property;
     }
 
+    private Loop? LoopOf(JsonElement property)
+        => property.ValueKind == JsonValueKind.Object && property.TryGetProperty("x", out JsonElement x) && x.ValueKind == JsonValueKind.String && String(x) is string script
+            ? Loop.Parse(script, _rate, _layerIn, _layerOut)
+            : null;
+
     /// <summary>Reads an animatable number or vector; a fixed one lacking components takes them from <paramref name="fallback"/>.</summary>
     private Animatable ReadProperty(JsonElement property, params float[] fallback)
     {
         property = Resolve(property);
+        Animatable read = ReadValues(property, fallback);
+        if (read.IsAnimated)
+        {
+            read.Loop = LoopOf(property);
+        }
+
+        return read;
+    }
+
+    private static Animatable ReadValues(JsonElement property, float[] fallback)
+    {
         JsonElement k = property;
         if (property.ValueKind == JsonValueKind.Object && !property.TryGetProperty("k", out k))
         {
@@ -1010,7 +1037,7 @@ internal sealed partial class Reader
             keys[n] = key;
         }
 
-        return new AnimatablePath(keys);
+        return new AnimatablePath(keys) { Loop = LoopOf(property) };
     }
 
     // A Bézier object, or the array of one a keyframe holds.

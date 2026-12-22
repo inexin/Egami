@@ -6,7 +6,7 @@ using Egami.Pixels;
 namespace Egami.VectorFormats.Lottie;
 
 /// <summary>Draws one frame of a document onto a canvas. One is made for each frame, so frames can draw at once.</summary>
-internal sealed class Renderer(Document document)
+internal sealed partial class Renderer(Document document)
 {
     /// <summary>How many points of outlines, layers and parents one frame may work through.</summary>
     private const long MaxWork = 50_000_000;
@@ -109,14 +109,37 @@ internal sealed class Renderer(Document document)
             return;
         }
 
+        // Effects work in the layer's own space on pictures, solids and precompositions, and in the composition's on the rest,
+        // which After Effects draws at their final size before the effects.
+        bool effects = layer.Effects.Length > 0;
+        bool own = layer.Kind is LayerKind.Solid or LayerKind.Image or LayerKind.Precomposition;
         int count = canvas.Save();
-        canvas.Concat(world);
-        bool direct = layer.Kind is LayerKind.Solid or LayerKind.Image;
+        if (!effects || own)
+        {
+            canvas.Concat(world);
+        }
+
+        bool direct = !effects && layer.Kind is LayerKind.Solid or LayerKind.Image;
         if (opacity < 1 && !direct)
         {
             canvas.SaveLayer(opacity);
         }
 
+        if (effects)
+        {
+            DrawEffects(canvas, layer, layer.Effects.Length, frame, own ? null : world);
+        }
+        else
+        {
+            DrawBody(canvas, layer, frame, direct ? opacity : 1);
+        }
+
+        canvas.RestoreToCount(count);
+    }
+
+    // The layer itself with its masks; the opacity is what a solid or a picture is painted with.
+    private void DrawBody(Canvas canvas, Layer layer, double frame, float opacity)
+    {
         ApplyMasks(canvas, layer, frame);
         switch (layer.Kind)
         {
@@ -164,8 +187,6 @@ internal sealed class Renderer(Document document)
                 DrawGroup(canvas, layer.Shapes, layer.Shapes.Length, frame, null);
                 break;
         }
-
-        canvas.RestoreToCount(count);
     }
 
     private void DrawText(Canvas canvas, TextData text, double frame)

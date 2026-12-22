@@ -456,7 +456,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jxl.TrailingData` | Warning | A JPEG XL file ends with bytes after its last box that do not make a whole box; they were ignored |
 | `Limits.Exceeded` | Debug | A safety limit is about to fail the load: its name, the limit and the value found |
 | `Lottie.Cycle` | Warning | Layers, mattes or precompositions of a Lottie animation hold each other; the cycle was cut (Egami.VectorFormats) |
-| `Lottie.Expression` | Warning | A Lottie property has an expression; scripts are never run, so the property keeps its keyframes (Egami.VectorFormats) |
+| `Lottie.Expression` | Warning | A Lottie property has an expression other than `loopIn` or `loopOut`; scripts are never run, so the property keeps its keyframes (Egami.VectorFormats) |
 | `Lottie.Image` | Warning | A picture of a Lottie animation cannot be read, or is outside the file with no resolver allowing it; it was left out (Egami.VectorFormats) |
 | `Lottie.MissingAsset` | Warning | A Lottie layer names a precomposition or image asset that is not there (Egami.VectorFormats) |
 | `Lottie.MissingLayer` | Warning | A Lottie layer names a parent or matte source that is not there (Egami.VectorFormats) |

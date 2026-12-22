@@ -36,6 +36,7 @@ public class FuzzTargetTests
     [InlineData("shapes.json")]
     [InlineData("layers.json")]
     [InlineData("text.json")]
+    [InlineData("effects.json")]
     public void TheTargetRunsOnLottieSeedsAndBrokenCopies(string name)
     {
         byte[] seed = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "images", "fuzz", "lottie-seeds", name));
