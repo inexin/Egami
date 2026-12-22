@@ -141,7 +141,16 @@ egami-video ffmpeg -i in.mkv -vf subtitles=in.srt burned.mkv
 egami-video ffmpeg -i in.mkv -vf "subtitles=in.srt:force_style='FontSize=24,PrimaryColour=&H0000FFFF'" -c:v ffv1 yellow.mkv
 ```
 
-With yadif or bwdif in front it deinterlaces first. With other filters (scale, fade, overlay …), or in `-filter_complex`, the
+FFmpeg burns in picture subtitles (Blu-ray, DVD, DVB) by overlaying the subtitle stream, and that line becomes `subs burn`
+too: `-filter_complex "[0:v][0:s]overlay"`, `[0:s:1]` for the second track, or `[1:s]` for a `.sup` or `.idx` file given as a
+second `-i`. `overlay` takes no position or scaling there, since egami-video places the pictures itself. As in FFmpeg, a line
+with `-map` keeps only what it maps: `-map "[v]" -map 0:a` leaves the subtitle tracks out.
+
+```sh
+egami-video ffmpeg -i in.mkv -i film.sup -filter_complex "[0:v][1:s]overlay[v]" -map "[v]" -map 0:a overlaid.mkv
+```
+
+With yadif or bwdif in front of subtitles or ass it deinterlaces first. With other filters (scale, fade, overlay …), or in `-filter_complex`, the
 line is an edit (below) with the subtitles effect, drawn on the edit's frames after the filters before it.
 
 ## Deinterlacing

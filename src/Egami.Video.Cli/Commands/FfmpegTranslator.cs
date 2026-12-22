@@ -124,6 +124,12 @@ internal static class FfmpegTranslator
             return [FfmpegBurnIn.Translate(line, session, input, outputWords, common)];
         }
 
+        // Picture subtitles burnt in: -filter_complex "[0:v][0:s]overlay".
+        if (FfmpegBurnIn.WantsOverlay(line))
+        {
+            return [FfmpegBurnIn.TranslateOverlay(line, session, [.. line.Inputs.Select(i => Path(i.Path))], outputWords, common)];
+        }
+
         // Pictures of the sound: -lavfi showwavespic or showspectrumpic to one picture.
         if (line.ComplexFilter is { } picture && SplitChain(picture) is [var only] && only.Split('=')[0].Trim() is "showwavespic" or "showspectrumpic")
         {

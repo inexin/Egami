@@ -142,7 +142,9 @@ services share one stream, the page ids in the track say which is read.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/PictureSubtitles.cs#picture-subtitles-track)]
 
-To draw them onto video, see [Burning in subtitles](subtitle-burn-in.md#picture-subtitles).
+To draw them onto video, see [Burning in subtitles](subtitle-burn-in.md#picture-subtitles). From a shell, `egami-video subs
+extract` writes them as PNG files with their times and places, or a Blu-ray track as a `.sup` file (see
+[the egami-video command](../video-cli/index.md)). Nothing reads the text out of the pictures.
 
 ## Encodings and diagnostics
 

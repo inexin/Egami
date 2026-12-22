@@ -277,7 +277,7 @@ internal static class SubsBurnCommand
     }
 
     /// <summary>Whether a file holds picture subtitles by itself: a .sup, an .idx, or a .sub with its .idx beside it.</summary>
-    private static bool IsPictureFile(string path)
+    internal static bool IsPictureFile(string path)
     {
         string extension = Path.GetExtension(path).ToLowerInvariant();
         return extension is ".sup" or ".idx" || (extension == ".sub" && File.Exists(Path.ChangeExtension(path, ".idx")));

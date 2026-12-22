@@ -148,7 +148,8 @@ On an RGBA raster, at a time on the subtitles' clock:
 ## From the command line
 
 `egami-video subs burn` decodes a video, draws the subtitles into its frames and encodes it again, copying the sound and the
-subtitle tracks; `egami-video ffmpeg` takes FFmpeg's `-vf subtitles=` and `-vf ass=` lines and runs the same command. The CLI
+subtitle tracks; `egami-video ffmpeg` takes FFmpeg's `-vf subtitles=` and `-vf ass=` lines, and for picture subtitles
+`-filter_complex "[0:v][0:s]overlay"`, and runs the same command. The CLI
 turns Egami.Fonts.Substitutes on (`--no-substitutes` leaves it out).
 
 ```sh
@@ -171,6 +172,7 @@ In an edit file, the effect `subtitles film.srt` draws them over the edit; it ta
 | `original_size=1280x720` | `AuthoredSize = new Size(1280, 720)` | `--original-size 1280x720` |
 | `charenc=windows-1250` | `SubtitleReaderOptions.Encoding` | `--encoding windows-1250` |
 | `-filter_complex "[0:v][0:s]overlay"` | `SubtitleRenderer.FromTrack("in.mkv")` | `subs burn in.mkv -o out.mkv` |
+| `-i in.mkv -i film.sup -filter_complex "[0:v][1:s]overlay"` | `new SubtitleRenderer(PictureSubtitles.Load("film.sup"))` | `subs burn in.mkv film.sup out.mkv` |
 | `-forced_subs_only 1` | `ForcedOnly = true` | `--forced-only` |
 | `-vf scale=1280:-2,subtitles=…` | `VideoEdit` with `EditEffect.Of(renderer.AsEffect())` | an edit with the `subtitles` effect |
 

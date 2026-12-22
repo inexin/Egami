@@ -181,8 +181,10 @@ internal static class SubsCommand
     {
         MediaOptions media = new();
         TextFormatOptions text = new();
-        Command command = new("extract", "Write a media file's text subtitle tracks as SRT, WebVTT or ASS files: each in its own format, or the one --format names.");
-        media.Inputs.Description = "Media files with text subtitle tracks, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.";
+        text.FormatOption.Description = "What to write: srt, vtt or ass for text subtitles, each track's own by default; png (the default) or sup (Blu-ray only) for picture subtitles.";
+        text.FormatOption.HelpName = "srt|vtt|ass|png|sup";
+        Command command = new("extract", "Write a media file's subtitle tracks as files: text ones as SRT, WebVTT or ASS; Blu-ray, DVD and DVB picture ones as PNG pictures with a JSON list of their times and places, or Blu-ray ones as .sup.");
+        media.Inputs.Description = "Media files with subtitle tracks, Blu-ray .sup files, DVD .idx and .sub pairs, globs (*, ?, **) expanded the same way in every shell, folders with --recursive, or - for standard input.";
         media.Track.Description = "Which subtitle tracks: s:1, s:eng or track numbers as info shows them; repeat it or separate with commas. Every subtitle track by default.";
         media.Output.Description = "Where to write: a file, a folder, a template with {name}, {track} (the track number) and {format}, or - for standard output.";
         media.AddTo(command, write: false, tracks: false);
@@ -199,11 +201,19 @@ internal static class SubsCommand
             OutputTemplate template = MediaOptions.CheckTemplate(session, output, inputs, "out/{name}-{track}.{format}", "track");
             string[] tracks = result.GetValue(media.Track) ?? [];
             TrackSelection selection = TrackSelection.Parse(tracks.Length == 0 ? ["s"] : tracks, false, false);
-            SubtitleFormat? format = text.Format(result);
+            string? named = result.GetValue(text.FormatOption)?.Trim().TrimStart('.').ToLowerInvariant();
+            string? pictureName = named is "png" or "sup" ? named : null;
+            SubtitleFormat? format = pictureName is null ? text.Format(result) : null;
             SubtitleReaderOptions reader = text.Reader(result);
             SubtitleWriterOptions writer = text.Writer(result);
             return Batch.Run(session, inputs, batch, input =>
             {
+                if (input.Path is { } file && SubsBurnCommand.IsPictureFile(file))
+                {
+                    return tracks.Length == 0 ? ExtractFile(session, input, file, template, pictureName, format)
+                        : throw new UsageException($"{input.Display}: --track picks tracks of a media file; all of a picture subtitle file is extracted.");
+                }
+
                 using IDemuxer probe = MediaIO.OpenDemuxer(session, input);
                 if (!probe.Tracks.Any(t => t.Kind == TrackKind.Subtitle))
                 {
@@ -234,6 +244,17 @@ internal static class SubsCommand
                     IDemuxer demuxer = open ?? MediaIO.OpenDemuxer(session, input);
                     try
                     {
+                        if (PictureSubtitles.IsPictureCodec(track.CodecId))
+                        {
+                            written.AddRange(ExtractPictures(session, input, demuxer, track, template, pictureName, format, several ? track.Number : 0));
+                            continue;
+                        }
+
+                        if (pictureName is not null)
+                        {
+                            throw new UsageException($"{input.Display}: track {track.Number} is {CodecNames.Name(track)}, a text subtitle; --format {pictureName} is for picture subtitles.");
+                        }
+
                         SubtitleDocument document = SubtitleFiles.ReadTrack(session, demuxer, track, reader, input.Display);
                         SubtitleFormat target = format ?? SubtitleFiles.FormatOf(track.CodecId) ?? SubtitleFormat.Srt;
                         string path = Resolve(session, input, template, target, several || template.NamesFrames ? track.Number : 0);
@@ -256,6 +277,85 @@ internal static class SubsCommand
         });
         return command;
     }
+
+    /// <summary>Whether picture subtitles go into a .sup file, by --format or -o's extension; PNG files otherwise.</summary>
+    private static bool WantsSup(VideoSession session, InputFile input, OutputTemplate template, string? pictureName, SubtitleFormat? format, string what)
+    {
+        string? name = pictureName;
+        if (format is null && name is null && !template.IsStdout && !IsFolder(session, template))
+        {
+            string extension = Path.GetExtension(template.Text).TrimStart('.').ToLowerInvariant();
+            name = extension is "png" or "sup" ? extension
+                : extension is "srt" or "vtt" or "ass" or "ssa" ? extension
+                : null;
+        }
+
+        return name switch
+        {
+            "sup" => true,
+            "png" => false,
+            null when format is null => false,
+            _ => throw new UsageException($"{input.Display}: {what} are pictures, which cannot be written as text; write .png files, or .sup for Blu-ray."),
+        };
+    }
+
+    /// <summary>A picture track written as PNG files or a .sup file.</summary>
+    private static List<string> ExtractPictures(VideoSession session, InputFile input, IDemuxer demuxer, TrackInfo track, OutputTemplate template, string? pictureName, SubtitleFormat? format, int part)
+    {
+        if (WantsSup(session, input, template, pictureName, format, $"track {track.Number}'s subtitles"))
+        {
+            if (track.CodecId != CodecIds.Pgs)
+            {
+                throw new UsageException($"{input.Display}: track {track.Number} is {CodecNames.Name(track)}; only Blu-ray (PGS) subtitles go into a .sup file.");
+            }
+
+            string sup = Resolve(session, input, template, "sup", template.NamesFrames ? track.Number : part);
+            SubsPictures.WriteSup(session, demuxer, track, sup, input.Display);
+            return [sup];
+        }
+
+        if (template.IsStdout)
+        {
+            throw new UsageException($"{input.Display}: PNG pictures are many files; give -o with a folder or a file name.");
+        }
+
+        PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, track, session.Context);
+        return SubsPictures.WritePng(session, subtitles, BasePath(Resolve(session, input, template, "png", template.NamesFrames ? track.Number : part)));
+    }
+
+    /// <summary>A .sup file or an .idx and .sub pair written as PNG files, each language of the pair by itself.</summary>
+    private static List<string> ExtractFile(VideoSession session, InputFile input, string file, OutputTemplate template, string? pictureName, SubtitleFormat? format)
+    {
+        if (WantsSup(session, input, template, pictureName, format, "its subtitles") || template.IsStdout)
+        {
+            throw new UsageException($"{input.Display}: a picture subtitle file is extracted as PNG files; give -o with a folder or a file name.");
+        }
+
+        List<PictureSubtitles> languages = [PictureSubtitles.Load(file, 0, session.Context)];
+        while (!Path.GetExtension(file).Equals(".sup", StringComparison.OrdinalIgnoreCase))
+        {
+            try
+            {
+                languages.Add(PictureSubtitles.Load(file, languages.Count, session.Context));
+            }
+            catch (ArgumentOutOfRangeException)
+            {
+                break;
+            }
+        }
+
+        List<string> written = [];
+        for (int i = 0; i < languages.Count; i++)
+        {
+            string path = BasePath(Resolve(session, input, template, "png", template.NamesFrames ? i + 1 : 0));
+            written.AddRange(SubsPictures.WritePng(session, languages[i], languages.Count > 1 && !template.NamesFrames ? $"{path}-{i + 1}" : path));
+        }
+
+        return written;
+    }
+
+    /// <summary>A resolved output without its extension, which the numbered picture files add to.</summary>
+    private static string BasePath(string path) => Path.Combine(Path.GetDirectoryName(path) ?? string.Empty, Path.GetFileNameWithoutExtension(path));
 
     private static Command Embed(VideoSession session)
     {
@@ -433,14 +533,16 @@ internal static class SubsCommand
         !output.IsStdout && (output.Text.EndsWith('/') || output.Text.EndsWith('\\') || (!output.HasPlaceholders && Directory.Exists(session.ResolvePath(output.Text))));
 
     /// <summary>Where a subtitle output goes: the template for the input, a folder taking the input's name, or <c>-</c>.</summary>
-    private static string Resolve(VideoSession session, InputFile input, OutputTemplate template, SubtitleFormat format, int part = 0)
+    private static string Resolve(VideoSession session, InputFile input, OutputTemplate template, SubtitleFormat format, int part = 0) =>
+        Resolve(session, input, template, SubtitleFiles.Extension(format), part);
+
+    private static string Resolve(VideoSession session, InputFile input, OutputTemplate template, string extension, int part)
     {
         if (template.IsStdout)
         {
             return "-";
         }
 
-        string extension = SubtitleFiles.Extension(format);
         string path = IsFolder(session, template)
             ? Path.Combine(session.ResolvePath(template.Text), $"{input.Name}{(part > 0 ? $"-{part}" : string.Empty)}.{extension}")
             : session.ResolvePath(template.Resolve(input, extension, part));

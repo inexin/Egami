@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Text;
+using System.Text.RegularExpressions;
 
 using Egami.Video.Cli.Host;
 
@@ -10,7 +12,7 @@ namespace Egami.Video.Cli.Commands;
 /// force_style and wrap_unicode; ass takes filename, original_size, fontsdir, alpha and shaping. A deinterlace filter (yadif,
 /// bwdif) may come with it; with other filters the line is an edit with the subtitles effect (<see cref="FfmpegEdit"/>). Built from FFmpeg's published filter documentation only.
 /// </summary>
-internal static class FfmpegBurnIn
+internal static partial class FfmpegBurnIn
 {
     private static readonly string[] SubtitlesOptions = ["filename", "original_size", "fontsdir", "alpha", "charenc", "stream_index", "force_style", "wrap_unicode"];
 
@@ -44,20 +46,12 @@ internal static class FfmpegBurnIn
             throw FfmpegMode.Unsupported($"-vf {name} with {(line.Inputs.Count != 1 ? "several inputs" : line.AudioFilter is not null ? "-af" : "-filter_complex")}", why: "egami-video subs burn draws into one input's video and copies its sound");
         }
 
-        FfmpegInput first = line.Inputs[0];
-        if ((line.Start ?? first.Start ?? line.To ?? first.To ?? line.Duration ?? first.Duration ?? first.Offset) is not null)
+        if (line.Maps.Count > 0)
         {
-            throw FfmpegMode.Unsupported($"-vf {name} with a cut", why: "egami-video subs burn draws the whole video; cut it first (egami-video trim), and shift the subtitles with egami-video subs shift");
+            throw FfmpegMode.Unsupported($"-vf {name} with -map", why: "egami-video subs burn encodes every frame of the first video track and copies the other tracks");
         }
 
-        if (line.Maps.Count > 0 || line.Rate is not null || line.Size is not null || line.Frames is not null || line.Format is "null" or "image2"
-            || line.Metadata.Count > 0 || line.MapMetadata is not null || line.MapChapters is not null || line.NoVideo)
-        {
-            string what = line.Maps.Count > 0 ? "-map" : line.Rate is not null ? "-r" : line.Size is not null ? "-s" : line.Frames is not null ? "-frames:v"
-                : line.Format is "null" or "image2" ? $"-f {line.Format}" : line.NoVideo ? "-vn" : "-metadata";
-            throw FfmpegMode.Unsupported($"-vf {name} with {what}", why: "egami-video subs burn encodes every frame of the first video track and copies the other tracks");
-        }
-
+        CheckWholeVideo(line, $"-vf {name}");
         Dictionary<string, string> options = Options(name, filter);
         List<string> words = ["subs", "burn", input, File(name, options), .. outputWords, .. OptionWords(name, options, session)];
         if (options.TryGetValue("charenc", out string? charenc))
@@ -65,21 +59,109 @@ internal static class FfmpegBurnIn
             words.AddRange(["--encoding", charenc]);
         }
 
+        AddEncoding(words, line, $"-vf {name}", line.NoAudio, line.NoSubtitles);
+        return [.. words, .. deinterlace, .. common];
+    }
+
+    /// <summary>
+    /// Whether the line's filter graph overlays a subtitle stream, as <c>-filter_complex "[0:v][0:s]overlay"</c> burns picture
+    /// subtitles in.
+    /// </summary>
+    public static bool WantsOverlay(FfmpegLine line) =>
+        line.ComplexFilter is { } graph && graph.Contains("overlay", StringComparison.Ordinal) && SubtitlePad().IsMatch(graph);
+
+    /// <summary>The <c>subs burn</c> command for a line <see cref="WantsOverlay"/> said overlays a subtitle stream.</summary>
+    public static string[] TranslateOverlay(FfmpegLine line, VideoSession session, List<string> inputs, List<string> outputWords, List<string> common)
+    {
+        string what = $"-filter_complex {line.ComplexFilter}";
+        Match graph = SubtitleOverlay().Match(line.ComplexFilter!.Trim());
+        if (!graph.Success || graph.Groups["args"].Value.Trim() is not ("" or "0:0" or "x=0:y=0"))
+        {
+            throw FfmpegMode.Unsupported(what, why: "a subtitle stream is overlaid as [0:v][0:s]overlay, with no scaling or position: egami-video places picture subtitles itself (subs burn --picture-fit)");
+        }
+
+        int source = int.Parse(graph.Groups["input"].Value, CultureInfo.InvariantCulture);
+        if (source > 1 || inputs.Count != source + 1)
+        {
+            throw FfmpegMode.Unsupported(what, why: "the subtitles are a track of the video ([0:s]) or of the second input ([1:s])");
+        }
+
+        if (line.VideoFilter is not null || line.AudioFilter is not null)
+        {
+            throw FfmpegMode.Unsupported($"{what} with {(line.VideoFilter is not null ? "-vf" : "-af")}", why: "egami-video subs burn draws into the decoded frames and copies the sound");
+        }
+
+        CheckWholeVideo(line, what);
+        string? label = graph.Groups["label"].Success ? $"[{graph.Groups["label"].Value}]" : null;
+        bool noAudio = line.NoAudio, noSubtitles = line.NoSubtitles;
+        if (label is not null || line.Maps.Count > 0)
+        {
+            // As ffmpeg does, -map writes the streams it names and no others.
+            if (label is not null && !line.Maps.Contains(label))
+            {
+                throw new UsageException($"The filter graph's output {label} needs -map \"{label}\".");
+            }
+
+            if (line.Maps.FirstOrDefault(m => m != label && m is not ("0:a" or "0:a?" or "0:s" or "0:s?")) is { } other)
+            {
+                throw FfmpegMode.Unsupported($"-map {other} with {what}", why: "egami-video subs burn copies all of the video's audio (-map 0:a) and subtitle tracks (-map 0:s), or none");
+            }
+
+            noAudio |= !line.Maps.Any(m => m.StartsWith("0:a", StringComparison.Ordinal));
+            noSubtitles |= !line.Maps.Any(m => m.StartsWith("0:s", StringComparison.Ordinal));
+        }
+
+        List<string> words = ["subs", "burn", inputs[0], inputs[source], .. outputWords];
+        if (graph.Groups["track"].Success)
+        {
+            words.AddRange(["--subtitle-track", graph.Groups["track"].Value]);
+        }
+
+        AddEncoding(words, line, what, noAudio, noSubtitles);
+        return [.. words, .. common];
+    }
+
+    [GeneratedRegex(@"\[\d+:s(:\d+)?\]")]
+    private static partial Regex SubtitlePad();
+
+    [GeneratedRegex(@"^\[0(:v(:0)?)?\]\s*\[(?<input>\d):s(:(?<track>\d{1,4}))?\]\s*overlay(=(?<args>[^\[\],;]*))?(\[(?<label>[^\[\],;]+)\])?$")]
+    private static partial Regex SubtitleOverlay();
+
+    /// <summary>Refuses cuts and the options subs burn has no way to follow.</summary>
+    private static void CheckWholeVideo(FfmpegLine line, string filter)
+    {
+        if (line.Inputs.Any(i => (i.Start ?? i.To ?? i.Duration ?? i.Offset) is not null) || (line.Start ?? line.To ?? line.Duration) is not null)
+        {
+            throw FfmpegMode.Unsupported($"{filter} with a cut", why: "egami-video subs burn draws the whole video; cut it first (egami-video trim), and shift the subtitles with egami-video subs shift");
+        }
+
+        if (line.Rate is not null || line.Size is not null || line.Frames is not null || line.Format is "null" or "image2"
+            || line.Metadata.Count > 0 || line.MapMetadata is not null || line.MapChapters is not null || line.NoVideo)
+        {
+            string what = line.Rate is not null ? "-r" : line.Size is not null ? "-s" : line.Frames is not null ? "-frames:v"
+                : line.Format is "null" or "image2" ? $"-f {line.Format}" : line.NoVideo ? "-vn" : "-metadata";
+            throw FfmpegMode.Unsupported($"{filter} with {what}", why: "egami-video subs burn encodes every frame of the first video track and copies the other tracks");
+        }
+    }
+
+    /// <summary>The words for the line's codecs, quality and left-out tracks.</summary>
+    private static void AddEncoding(List<string> words, FfmpegLine line, string filter, bool noAudio, bool noSubtitles)
+    {
         if (line.Codecs.TryGetValue("v", out string? codec) || line.Codecs.TryGetValue(string.Empty, out codec))
         {
             words.AddRange(codec == "copy"
-                ? throw new UsageException($"-vf {name} draws into the picture, which -c copy or -c:v copy keeps as it is; drop one of them.")
+                ? throw new UsageException($"{filter} draws into the picture, which -c copy or -c:v copy keeps as it is; drop one of them.")
                 : ["--codec", FfmpegTranslator.VideoCodec(codec)]);
         }
 
         if (line.Codecs.TryGetValue("a", out string? audio) && audio != "copy")
         {
-            throw FfmpegMode.Unsupported($"-c:a {audio} with -vf {name}", why: "egami-video subs burn copies the audio (-c:a copy)");
+            throw FfmpegMode.Unsupported($"-c:a {audio} with {filter}", why: "egami-video subs burn copies the audio (-c:a copy)");
         }
 
         if (line.Codecs.TryGetValue("s", out string? subtitle) && subtitle != "copy")
         {
-            throw FfmpegMode.Unsupported($"-c:s {subtitle} with -vf {name}", why: "egami-video subs burn copies the subtitle tracks (-c:s copy), or leaves them out with -sn");
+            throw FfmpegMode.Unsupported($"-c:s {subtitle} with {filter}", why: "egami-video subs burn copies the subtitle tracks (-c:s copy), or leaves them out with -sn");
         }
 
         if (line.Quality is { } quality)
@@ -87,17 +169,15 @@ internal static class FfmpegBurnIn
             words.AddRange(["--quality", FfmpegTranslator.QualityFromQscale(quality)]);
         }
 
-        if (line.NoAudio)
+        if (noAudio)
         {
             words.Add("--no-audio");
         }
 
-        if (line.NoSubtitles)
+        if (noSubtitles)
         {
             words.Add("--no-subtitles");
         }
-
-        return [.. words, .. deinterlace, .. common];
     }
 
     /// <summary>

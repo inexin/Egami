@@ -16,7 +16,8 @@ Egami.Video.Cli`). `egami-video ffmpeg` and `egami-video ffprobe` take a subset 
   `slideshow`, `stabilize`, `edit`.
 - Write video: `encode` (images, an image sequence, an animated SVG or a video) and `run` (egami's steps on every frame) write
   Motion JPEG, VP8, VP9, AV1, FFV1, QuickTime Animation (`qtrle`) and PNG (`png`) or uncompressed video. There is no H.264 or HEVC encoder: those are copied, never written.
-- `subs convert|shift|sync|extract|embed`: SRT, WebVTT and ASS files and subtitle tracks. `subs burn video subs out` draws
+- `subs convert|shift|sync|extract|embed`: SRT, WebVTT and ASS files and subtitle tracks; `extract` also writes Blu-ray,
+  DVD and DVB picture subtitles as PNG files with a JSON list, or Blu-ray ones as `.sup`. `subs burn video subs out` draws
   them into the picture and encodes the video again (`--fonts-dir`, `--force-style`, `--subtitle-track`), as `-vf subtitles`.
 - `formats` lists the containers and codecs; `hwprobe` the GPU video engines; `verify` checks FFV1 files.
 - `mcp` serves the commands to an AI assistant (see below).
