@@ -228,7 +228,7 @@ internal static class Seeds
     public static void WriteQuickTime(string directory)
     {
         string raw = Directory.CreateDirectory(Path.Combine(directory, "qtraw")).FullName;
-        foreach (string clip in (string[])["rle-16", "rle-24-odd", "rle-32", "rle-gray", "rpza", "rpza-odd", "smc", "smc-odd", "raw-1", "raw-8", "raw-16"])
+        foreach (string clip in (string[])["rle-16", "rle-24-odd", "rle-32", "rle-gray", "rpza", "rpza-odd", "smc", "smc-odd", "raw-1", "raw-8", "raw-16", "cvid", "cvid-gray", "png-8", "png-24", "yuv2"])
         {
             using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine("tests", "video", "corpus", "quicktime", clip + ".mov"));
             VideoTrackInfo track = demuxer.Info.VideoTrack!;
@@ -247,6 +247,21 @@ internal static class Seeds
             }
 
             File.WriteAllBytes(Path.Combine(raw, clip + ".bin"), output.ToArray());
+        }
+
+        // FFmpeg writes no Planar RGB or Intel Raw: a 2x1 frame and a 4x4 frame made here.
+        Handmade("8bps", "8BPS", 2, 1, [0, 3, 0, 3, 0, 3, 1, 10, 11, 1, 20, 21, 1, 30, 31]);
+        Handmade("yvu9", "YVU9", 4, 4, [.. Enumerable.Range(0, 18).Select(i => (byte)(i * 14))]);
+
+        void Handmade(string name, string type, byte width, byte height, byte[] sample)
+        {
+            byte[] entry = new byte[86];
+            entry[3] = 86;
+            System.Text.Encoding.Latin1.GetBytes(type, entry.AsSpan(4));
+            entry[83] = 24;
+            entry[84] = entry[85] = 0xFF;
+            File.WriteAllBytes(Path.Combine(raw, name + ".bin"),
+                [(byte)(width - 1), (byte)(height - 1), 86, 0, .. entry, (byte)sample.Length, 0, .. sample]);
         }
     }
 

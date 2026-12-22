@@ -15,6 +15,7 @@ public class QuickTimeVideoTests
     [
         "rle-16", "rle-24", "rle-24-odd", "rle-32", "rle-gray", "rpza", "rpza-odd", "smc", "smc-odd",
         "raw-1", "raw-8", "raw-gray", "raw-16", "raw-24", "raw-32", "av",
+        "cvid", "cvid-gray", "png-1", "png-8", "png-gray", "png-24", "png-32", "yuv2",
     ];
 
     private static string PathOf(string clip) => Corpus.PathOf(Path.Combine("quicktime", clip + ".mov"));
@@ -30,6 +31,11 @@ public class QuickTimeVideoTests
     private static string Hash(YuvVideoFrame frame, string pixelFormat)
     {
         var planes = (YuvRaster<byte>)frame.Raster;
+        if (pixelFormat == "yuyv422")
+        {
+            return ComponentHash(planes);
+        }
+
         Assert.Equal(YuvMatrix.Identity, planes.Color.Matrix);
         Assert.Equal(ChromaFormat.Yuv444, planes.ChromaFormat);
         using MemoryStream bytes = new();
@@ -41,6 +47,22 @@ public class QuickTimeVideoTests
                 byte g = planes.Y.Row(y)[x], b = planes.U!.Row(y)[x], r = planes.V!.Row(y)[x];
                 switch (pixelFormat)
                 {
+                    case "gray":
+                        Assert.True(r == g && g == b);
+                        bytes.WriteByte(g);
+                        break;
+                    case "monob":
+                        // Eight pixels a byte, the first in the top bit, set for white.
+                        word[0] = (byte)((x % 8 == 0 ? 0 : word[0]) | (g >= 128 ? 0x80 >> (x % 8) : 0));
+                        if (x % 8 == 7 || x == planes.Width - 1)
+                        {
+                            bytes.WriteByte(word[0]);
+                        }
+
+                        break;
+                    case "rgba":
+                        bytes.Write([r, g, b, planes.A!.Row(y)[x]]);
+                        break;
                     case "rgb24":
                         bytes.Write([r, g, b]);
                         break;
@@ -62,6 +84,23 @@ public class QuickTimeVideoTests
                         bytes.Write(word);
                         break;
                 }
+            }
+        }
+
+        return Convert.ToHexStringLower(SHA256.HashData(bytes.ToArray()));
+    }
+
+    // Component Video keeps its planes: Y0 U Y1 V for each pair of pixels, chroma around 128.
+    private static string ComponentHash(YuvRaster<byte> planes)
+    {
+        Assert.Equal(ChromaFormat.Yuv422, planes.ChromaFormat);
+        Assert.Equal(YuvColor.Jpeg, planes.Color);
+        using MemoryStream bytes = new();
+        for (int y = 0; y < planes.Height; y++)
+        {
+            for (int k = 0; k < planes.U!.Width; k++)
+            {
+                bytes.Write([planes.Y.Row(y)[2 * k], planes.U.Row(y)[k], planes.Y.Row(y)[(2 * k) + 1], planes.V!.Row(y)[k]]);
             }
         }
 
@@ -102,6 +141,10 @@ public class QuickTimeVideoTests
     [InlineData("rpza-odd")]
     [InlineData("smc")]
     [InlineData("smc-odd")]
+    [InlineData("cvid")]
+    [InlineData("cvid-gray")]
+    [InlineData("png-24")]
+    [InlineData("yuv2")]
     public void SeekingGivesTheSameFrames(string clip)
     {
         (string pixelFormat, string[] frames) = Reference(clip);
@@ -235,6 +278,10 @@ public class QuickTimeVideoTests
     [InlineData("rpza")]
     [InlineData("smc")]
     [InlineData("raw-8")]
+    [InlineData("cvid")]
+    [InlineData("png-24")]
+    [InlineData("png-8")]
+    [InlineData("yuv2")]
     public void DamagedSamplesGiveAFrameOrCorruptData(string clip)
     {
         (VideoTrackInfo track, byte[][] packets) = Packets(clip);
@@ -269,6 +316,105 @@ public class QuickTimeVideoTests
                 frame.Dispose();
             }
         }
+    }
+
+    // FFmpeg writes no multi-strip Cinepak that shows this, so the streams are built by hand; the values are those FFmpeg
+    // decodes from the same frames. Each strip number keeps its codebooks, and a frame with flag bit 0 clear starts a later
+    // strip from the one before it.
+    [Fact]
+    public void CinepakStripsKeepTheirCodebooks()
+    {
+        (int Flags, int? Book0, int? Book1, int Top, int Bottom)[] frames =
+        [
+            (0, 50, 200, 50, 200), (1, null, null, 50, 200), (0, null, null, 50, 50), (1, 100, null, 100, 50),
+            (0, 130, null, 130, 130), (1, null, 20, 130, 20), (1, null, null, 130, 20), (0, null, null, 130, 130),
+        ];
+        using IVideoDecoder decoder = Decoder("cvid", 8, 8, 24);
+        foreach ((int flags, int? book0, int? book1, int top, int bottom) in frames)
+        {
+            byte[] strips = [.. Strip(book0), .. Strip(book1)];
+            byte[] data = [(byte)flags, 0, 0, (byte)(strips.Length + 10), 0, 8, 0, 8, 0, 2, .. strips];
+            using YuvVideoFrame frame = Frame(decoder, data);
+            var planes = (YuvRaster<byte>)frame.Raster;
+            Assert.Equal((top, bottom), (planes.Y.Row(0)[0], planes.Y.Row(4)[0]));
+        }
+
+        // A strip four rows high: a V1 codebook with one gray entry when there is one, then entry 0 for both blocks.
+        static byte[] Strip(int? luma)
+        {
+            byte[] book = luma is { } y ? [0x22, 0, 0, 10, (byte)y, (byte)y, (byte)y, (byte)y, 0, 0] : [];
+            return [0x11, 0, 0, (byte)(book.Length + 18), 0, 0, 0, 0, 0, 4, 0, 8, .. book, 0x32, 0, 0, 6, 0, 0];
+        }
+    }
+
+    [Fact]
+    public void PlanarRgbRowsAreUnpacked()
+    {
+        // 2x1 at 32 bits: four one-row planes, each a literal of two bytes.
+        byte[] data = [0, 3, 0, 3, 0, 3, 0, 3, 1, 10, 11, 1, 20, 21, 1, 30, 31, 1, 40, 41];
+        using IVideoDecoder decoder = Decoder("8BPS", 2, 1, 32);
+        using YuvVideoFrame frame = Frame(decoder, data);
+        var planes = (YuvRaster<byte>)frame.Raster;
+        Assert.Equal([20, 21], planes.Y.Row(0).ToArray());
+        Assert.Equal([30, 31], planes.U!.Row(0).ToArray());
+        Assert.Equal([10, 11], planes.V!.Row(0).ToArray());
+        Assert.Equal([40, 41], planes.A!.Row(0).ToArray());
+        using EncodedPacket cut = Packet(data[..^2]);
+        Assert.Throws<CorruptDataException>(() => decoder.Send(cut));
+    }
+
+    [Fact]
+    public void IntelRawKeepsItsPlanes()
+    {
+        // 6x4: 24 Y values, then two V and two U values.
+        byte[] data = [.. Enumerable.Range(0, 24).Select(i => (byte)i), 200, 201, 100, 101];
+        using IVideoDecoder decoder = Decoder("YVU9", 6, 4, 24);
+        using YuvVideoFrame frame = Frame(decoder, data);
+        var planes = (YuvRaster<byte>)frame.Raster;
+        Assert.Equal(ChromaFormat.Yuv410, planes.ChromaFormat);
+        Assert.Equal([6, 7, 8, 9, 10, 11], planes.Y.Row(1).ToArray());
+        Assert.Equal([100, 101], planes.U!.Row(0).ToArray());
+        Assert.Equal([200, 201], planes.V!.Row(0).ToArray());
+        using EncodedPacket cut = Packet(data[..^1]);
+        Assert.Throws<CorruptDataException>(() => decoder.Send(cut));
+    }
+
+    [Fact]
+    public void APngOfAnotherSizeIsRefused()
+    {
+        (VideoTrackInfo track, byte[][] packets) = Packets("png-24");
+        using IVideoDecoder decoder = VideoCodecs.QuickTime.CreateDecoder(track with { Width = 65 }, null, MediaContext.Default);
+        using EncodedPacket packet = Packet(packets[0]);
+        Assert.Throws<CorruptDataException>(() => decoder.Send(packet));
+    }
+
+    // A decoder for a sample description made here: its FourCC and depth.
+    private static IVideoDecoder Decoder(string type, int width, int height, int depth)
+    {
+        byte[] entry = new byte[86];
+        entry[3] = 86;
+        System.Text.Encoding.Latin1.GetBytes(type, entry.AsSpan(4));
+        BinaryPrimitives.WriteInt16BigEndian(entry.AsSpan(82), (short)depth);
+        BinaryPrimitives.WriteInt16BigEndian(entry.AsSpan(84), -1);
+        VideoTrackInfo track = new()
+        {
+            Number = 1,
+            Kind = TrackKind.Video,
+            CodecId = CodecIds.QuickTimeVideo,
+            TimeBase = new Rational(1, 10),
+            Width = width,
+            Height = height,
+            CodecPrivate = entry,
+        };
+        return VideoCodecs.QuickTime.CreateDecoder(track, null, MediaContext.Default);
+    }
+
+    private static YuvVideoFrame Frame(IVideoDecoder decoder, byte[] data)
+    {
+        using EncodedPacket packet = Packet(data);
+        decoder.Send(packet);
+        Assert.True(decoder.TryReceive(out YuvVideoFrame? frame));
+        return frame;
     }
 
     private static (VideoTrackInfo Track, byte[][] Packets) Packets(string clip)
