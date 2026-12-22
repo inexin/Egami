@@ -1,0 +1,11 @@
+{
+ "ffmpeg": "ffmpeg version 8.1.1-full_build-www.gyan.dev Copyright (c) 2000-2026 the FFmpeg developers",
+ "audio": {
+  "fourcc": "MAC3",
+  "version": 0,
+  "rate": 22050,
+  "channels": 1,
+  "samples": 4062,
+  "pcm_sha256": "df64f42cdbb37f77eaef02077a2c9eadc829442f8f9b81846be62db88da1969e"
+ }
+}

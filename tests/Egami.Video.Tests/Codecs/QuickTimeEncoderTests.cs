@@ -137,6 +137,14 @@ public class QuickTimeEncoderTests
     }
 
     [Fact]
+    public void RegisteringAnEncoderKeepsTheDecoder()
+    {
+        MediaContext context = MediaContext.Default.WithCodec(VideoCodecs.QuickTimeAnimation);
+        Assert.Contains(VideoCodecs.QuickTime, context.Codecs);
+        Assert.Same(VideoCodecs.QuickTimeAnimation, context.Codecs[0]);
+    }
+
+    [Fact]
     public void TheWriterRefusesTooLargeAPicture() => Assert.Throws<ArgumentOutOfRangeException>(
         () => VideoCodecs.QuickTimeAnimation.CreateEncoder(new VideoEncoderOptions { Width = 65_536, Height = 1 }, MediaContext.Default));
 

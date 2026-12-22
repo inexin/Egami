@@ -324,6 +324,12 @@ compressed movies were all in use by the late 1990s, so a patent on any of them 
 term. US 5,467,413 (filed 1993-05-20), which is said to describe Cinepak approximately, expired in 2013 at the latest. PNG
 was designed to be free of patents. This rests on patent terms, not on a search of the patent databases.
 
+Egami.Video's IMA 4:1 decoder (`Audio/Codecs/QuickTime/Ima4Decoder.cs`) is written from the QuickTime File Format
+Specification, TN1081 and the IMA ADPCM algorithm's step tables. Its MACE decoder (`MaceDecoder.cs`, `MaceTables.cs`) was
+moved from the maintainer's ClassicMac project (MIT): Apple publishes no description of MACE, and its algorithm and tables
+come from a disassembly of the Mac OS 9 Sound Manager (`Exp1to3` and `Exp1to6` in SoundLib), whose output ClassicMac checked
+its decoder against byte for byte.
+
 For Egami.Video.Hardware, the Vulkan 1.4 specification (Khronos, with its video coding, decode and encode chapters and the
 H.264 and H.265 codec extensions), ITU-T H.264 and H.265 are the references. Its Vulkan bindings are the approved package
 Vortice.Vulkan (see Approved packages), used internally; the struct sizes, field offsets and `StdVideo*Flags` bit positions its

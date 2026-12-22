@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 
 using Egami.Formats.Iso;
+using Egami.Video.Audio.Codecs.QuickTime;
 
 namespace Egami.Video.Containers.Mp4;
 
@@ -765,6 +766,14 @@ internal sealed partial class Mp4Demuxer : IDemuxer, ISavesReadState
                 && track.Table.ConstantSize > 0 && track.Table.Times.All(t => t.Delta == 1))
             {
                 track.Table.GroupChunks = true;
+                Cursor = track.Table.Start();
+            }
+            else if (Info is AudioTrackInfo { Channels: 1 or 2 } sound && QuickTimeSoundDescription.TryRead(sound, out QuickTimeSoundDescription description)
+                && track.Table.CountsUncompressedSamples(description.BytesPerPacket * sound.Channels))
+            {
+                // QuickTime's sample tables count this sound's samples uncompressed; packets are whole compressed packets.
+                track.Table.CountPackets(description.SamplesPerPacket, description.BytesPerPacket * sound.Channels,
+                    QuickTimeSoundDescription.SamplesPerDemuxedPacket / description.SamplesPerPacket);
                 Cursor = track.Table.Start();
             }
 

@@ -33,7 +33,7 @@ public sealed record MediaContext
     public IReadOnlyList<VideoCodec> Codecs { get; init; } = [MotionJpegCodec.Instance, Vp8Codec.Instance, Vp9Codec.Instance, Av1Codec.Instance, Ffv1Codec.Instance, RawVideoCodec.Instance, QuickTimeVideoCodec.Instance];
 
     /// <summary>Gets the audio codecs.</summary>
-    public IReadOnlyList<AudioCodec> AudioCodecs { get; init; } = [PcmCodec.Instance, PcmCodec.BigEndian, PcmCodec.FloatingPoint, FlacCodec.Instance, AlacCodec.Instance, OpusCodec.Instance, VorbisCodec.Instance, Mp3Codec.Instance, Ac3Codec.Instance, AacCodec.Instance, G711Codec.MuLaw, G711Codec.ALaw];
+    public IReadOnlyList<AudioCodec> AudioCodecs { get; init; } = [PcmCodec.Instance, PcmCodec.BigEndian, PcmCodec.FloatingPoint, FlacCodec.Instance, AlacCodec.Instance, OpusCodec.Instance, VorbisCodec.Instance, Mp3Codec.Instance, Ac3Codec.Instance, AacCodec.Instance, G711Codec.MuLaw, G711Codec.ALaw, Ima4Codec.Instance, MaceCodec.Instance];
 
     /// <summary>
     /// Gets the Egami context: the memory source decoded frames come from, the parallelism limit for decoding, and the image
@@ -123,22 +123,30 @@ public sealed record MediaContext
     internal FileStream CreateTemporaryFile() =>
         new(Path.Combine(TempDirectory ?? Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
 
-    /// <summary>Returns a copy with a codec added in front of the others, or replacing one with the same codec id.</summary>
+    /// <summary>
+    /// Returns a copy with a codec added in front of the others, or replacing one with the same codec id. The codecs of
+    /// <see cref="CodecIds.QuickTimeVideo"/> tracks each take their own FourCC, so adding one keeps the others.
+    /// </summary>
     /// <param name="codec">The codec.</param>
     /// <returns>The new context.</returns>
     public MediaContext WithCodec(VideoCodec codec)
     {
         ArgumentNullException.ThrowIfNull(codec);
-        return this with { Codecs = [codec, .. Codecs.Where(c => !string.Equals(c.CodecId, codec.CodecId, StringComparison.Ordinal))] };
+        bool shared = string.Equals(codec.CodecId, CodecIds.QuickTimeVideo, StringComparison.Ordinal);
+        return this with { Codecs = [codec, .. Codecs.Where(c => c != codec && (shared || !string.Equals(c.CodecId, codec.CodecId, StringComparison.Ordinal)))] };
     }
 
-    /// <summary>Returns a copy with an audio codec added in front of the others, or replacing one with the same codec id.</summary>
+    /// <summary>
+    /// Returns a copy with an audio codec added in front of the others, or replacing one with the same codec id. The codecs of
+    /// <see cref="CodecIds.QuickTimeAudio"/> tracks each take their own FourCC, so adding one keeps the others.
+    /// </summary>
     /// <param name="codec">The codec.</param>
     /// <returns>The new context.</returns>
     public MediaContext WithCodec(AudioCodec codec)
     {
         ArgumentNullException.ThrowIfNull(codec);
-        return this with { AudioCodecs = [codec, .. AudioCodecs.Where(c => !string.Equals(c.CodecId, codec.CodecId, StringComparison.Ordinal))] };
+        bool shared = string.Equals(codec.CodecId, CodecIds.QuickTimeAudio, StringComparison.Ordinal);
+        return this with { AudioCodecs = [codec, .. AudioCodecs.Where(c => c != codec && (shared || !string.Equals(c.CodecId, codec.CodecId, StringComparison.Ordinal)))] };
     }
 
     /// <summary>Finds the audio codec that decodes a track, or <see langword="null"/>.</summary>

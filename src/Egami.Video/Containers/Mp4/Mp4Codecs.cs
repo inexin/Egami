@@ -388,7 +388,10 @@ internal static class Mp4Codecs
             Tags = tags,
             IsDefault = track.Enabled,
             CodecDelay = delay,
-            SeekPreRoll = codecId == CodecIds.Opus ? new MediaTime(80, new Rational(1, 1000)) : null,
+            SeekPreRoll = codecId == CodecIds.Opus ? new MediaTime(80, new Rational(1, 1000))
+                // MACE's state runs from packet to packet; decoded from 4096 samples earlier it is the same as from the start.
+                : codecId == CodecIds.QuickTimeAudio && type is "MAC3" or "MAC6" && rate > 0 ? new MediaTime(4096, new Rational(1, rate))
+                : null,
             SampleRate = rate,
             Channels = channels,
             BitsPerSample = compressed ? 0 : bits,

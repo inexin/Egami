@@ -47,8 +47,35 @@ internal sealed class Mp4SampleTable
     /// </summary>
     public bool GroupChunks { get; set; }
 
+    /// <summary>Gets or sets the most samples <see cref="GroupChunks"/> reads as one.</summary>
+    public int GroupLimit { get; set; } = int.MaxValue;
+
     /// <summary>Gets or sets sdtp's byte a sample, or empty.</summary>
     public byte[] Dependencies { get; set; } = [];
+
+    /// <summary>
+    /// Gets whether the tables count uncompressed samples, as QuickTime writes compressed sound of a fixed ratio: every sample
+    /// lasts one tick, and stsz gives them all one size, which is not a packet's.
+    /// </summary>
+    /// <param name="packetBytes">The bytes of a compressed packet of every channel.</param>
+    public bool CountsUncompressedSamples(int packetBytes) =>
+        Count > 0 && Sizes.Length == 0 && ConstantSize > 0 && ConstantSize <= packetBytes && Times.Length > 0 && Array.TrueForAll(Times, t => t.Delta == 1);
+
+    /// <summary>
+    /// Turns tables that count uncompressed samples into tables of compressed packets: each of <paramref name="packetBytes"/>
+    /// bytes, lasting <paramref name="samplesPerPacket"/> ticks, read in groups of at most <paramref name="groupLimit"/>.
+    /// A chunk holds whole packets; samples left over are dropped.
+    /// </summary>
+    public void CountPackets(int samplesPerPacket, int packetBytes, int groupLimit)
+    {
+        Chunks = [.. Chunks.Select(c => (c.FirstChunk, c.Samples / (uint)samplesPerPacket, c.Description))];
+        Count /= samplesPerPacket;
+        Count = Math.Min(Count, ChunkSampleCount());
+        Times = [((uint)Math.Min(Count, uint.MaxValue), (uint)samplesPerPacket)];
+        ConstantSize = packetBytes;
+        GroupChunks = true;
+        GroupLimit = groupLimit;
+    }
 
     /// <summary>Gets the number of samples the chunks hold, which caps <see cref="Count"/> for a cut-off table.</summary>
     public long ChunkSampleCount()
@@ -201,7 +228,7 @@ internal sealed class Mp4SampleTable
             Mp4SampleTable t = _table;
             if (t.GroupChunks && t.Sizes.Length == 0 && _chunkRun < t.Chunks.Length)
             {
-                long left = Math.Min(t.Chunks[_chunkRun].Samples - _inChunk, t.Count - _index);
+                long left = GroupLength();
                 long delta = _timeRun < t.Times.Length ? t.Times[_timeRun].Delta : 0;
                 int entry = (int)Math.Min(t.Chunks[_chunkRun].Description, int.MaxValue);
                 return new Mp4Sample(_index, _offset, (int)Math.Min(left * t.ConstantSize, int.MaxValue), _decodeTime, 0, left * delta, true, entry);
@@ -223,8 +250,7 @@ internal sealed class Mp4SampleTable
             Mp4SampleTable t = _table;
             if (t.GroupChunks && t.Sizes.Length == 0 && _chunkRun < t.Chunks.Length)
             {
-                long chunk = _chunk;
-                while (!AtEnd && _chunk == chunk)
+                for (long left = Math.Max(1, GroupLength()); left > 0 && !AtEnd; left--)
                 {
                     AdvanceOne();
                 }
@@ -234,6 +260,10 @@ internal sealed class Mp4SampleTable
 
             AdvanceOne();
         }
+
+        /// <summary>Gets the samples the current group holds: the rest of the chunk, up to <see cref="GroupLimit"/>.</summary>
+        private readonly long GroupLength() =>
+            Math.Min(Math.Min(_table.Chunks[_chunkRun].Samples - _inChunk, _table.Count - _index), _table.GroupLimit);
 
         private void AdvanceOne()
         {
