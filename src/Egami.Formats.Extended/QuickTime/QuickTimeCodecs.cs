@@ -83,6 +83,30 @@ internal static class QuickTimeCodecs
         public int Height => img.Height;
 
         public void Set(int x, int y, RgbaColor color) => QuickTimeCodecs.Set(img, x, y, color);
+
+        public void Fill(int x, int y, int count, RgbaColor color)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Set(x + i, y, color);
+            }
+        }
+
+        public void Row(int x, int y, ReadOnlySpan<byte> data, int depth, bool keepAlpha)
+        {
+            for (int i = 0; i < data.Length / (depth / 8); i++)
+            {
+                Set(x + i, y, QuickTimePixels.Pixel(data, i, depth, default, keepAlpha));
+            }
+        }
+
+        public void Block(int x, int y, ReadOnlySpan<byte> indices, ReadOnlySpan<RgbaColor> palette)
+        {
+            for (int k = 0; k < 16; k++)
+            {
+                Set(x + (k & 3), y + (k >> 2), palette[indices[k] % palette.Length]);
+            }
+        }
     }
 
     private static RgbaBitmap? Animation(PictImageDescription d, byte[] data, DecodeBudget budget)

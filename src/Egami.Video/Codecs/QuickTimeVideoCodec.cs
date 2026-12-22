@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.InteropServices;
 
 using Egami.Colors;
 using Egami.Formats;
@@ -72,6 +73,8 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
         }
     }
 
+    private static readonly ReaderOptions FirstFrame = new() { Frames = ..1 };
+
     private static ReadOnlySpan<byte> PngSignature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
     // The picture the frames change: one byte array a plane.
@@ -97,6 +100,99 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                 a[i] = color.A;
             }
         }
+
+        public void Fill(int x, int y, int count, RgbaColor color)
+        {
+            int left = Math.Max(x, 0), length = Math.Min(x + count, width) - left;
+            if (x >= width || (uint)y >= (uint)height || length <= 0)
+            {
+                return;
+            }
+
+            int i = (y * width) + left;
+            g.AsSpan(i, length).Fill(color.G);
+            b.AsSpan(i, length).Fill(color.B);
+            r.AsSpan(i, length).Fill(color.R);
+            a?.AsSpan(i, length).Fill(color.A);
+        }
+
+        public void Row(int x, int y, ReadOnlySpan<byte> data, int depth, bool keepAlpha)
+        {
+            int bytes = depth / 8, left = Math.Max(x, 0), length = Math.Min(x + (data.Length / bytes), width) - left;
+            if (x >= width || (uint)y >= (uint)height || length <= 0)
+            {
+                return;
+            }
+
+            int i = (y * width) + left;
+            ReadOnlySpan<byte> pixels = data.Slice((left - x) * bytes, length * bytes);
+            Span<byte> green = g.AsSpan(i, length), blue = b.AsSpan(i, length), red = r.AsSpan(i, length);
+            int alpha = bytes - 3;                                  // 1 past the alpha byte of ARGB
+            for (int k = 0; k < green.Length; k++)
+            {
+                int at = (k * bytes) + alpha;
+                red[k] = pixels[at];
+                green[k] = pixels[at + 1];
+                blue[k] = pixels[at + 2];
+            }
+
+            if (a is null)
+            {
+                return;
+            }
+
+            Span<byte> opacity = a.AsSpan(i, length);
+            if (bytes != 4 || !keepAlpha)
+            {
+                opacity.Fill(255);
+                return;
+            }
+
+            for (int k = 0; k < opacity.Length; k++)
+            {
+                opacity[k] = pixels[4 * k];
+            }
+        }
+
+        public void Block(int x, int y, ReadOnlySpan<byte> indices, ReadOnlySpan<RgbaColor> palette)
+        {
+            int columns = Math.Min(4, width - x), rows = Math.Min(4, height - y);
+            for (int row = 0; row < rows; row++)
+            {
+                int i = ((y + row) * width) + x;
+                for (int column = 0; column < columns; column++)
+                {
+                    int index = indices[(4 * row) + column];
+                    RgbaColor color = palette[index < palette.Length ? index : index % palette.Length];
+                    g[i + column] = color.G;
+                    b[i + column] = color.B;
+                    r[i + column] = color.R;
+                }
+            }
+        }
+
+        // A row of RGBA pixels, such as a decoded image's.
+        public void Rgba(int y, ReadOnlySpan<Rgba8> row)
+        {
+            int i = y * width;
+            Span<byte> green = g.AsSpan(i, row.Length), blue = b.AsSpan(i, row.Length), red = r.AsSpan(i, row.Length);
+            for (int x = 0; x < row.Length; x++)
+            {
+                Rgba8 pixel = row[x];
+                green[x] = pixel.G;
+                blue[x] = pixel.B;
+                red[x] = pixel.R;
+            }
+
+            if (a is not null)
+            {
+                Span<byte> opacity = a.AsSpan(i, row.Length);
+                for (int x = 0; x < row.Length; x++)
+                {
+                    opacity[x] = row[x].A;
+                }
+            }
+        }
     }
 
     private sealed class Decoder(VideoTrackInfo track, Description description, VideoDecoderOptions options, MediaContext context) : IVideoDecoder, ISyncChecking
@@ -111,6 +207,7 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
         private byte[]? _g, _b, _r, _a;
         private byte[]? _indices, _pairs, _quads, _octets, _planar;
         private CinepakDecoder? _cinepak;
+        private bool[]? _changed;                                   // the Graphics blocks to paint
 
         // FFmpeg lists Apple Video and Graphics frames that skip blocks as sync samples.
         public bool ChecksSyncSamples => description.Type is "rpza" or "smc ";
@@ -165,6 +262,7 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
             _pairs?.AsSpan().Clear();
             _quads?.AsSpan().Clear();
             _octets?.AsSpan().Clear();
+            _changed?.AsSpan().Fill(true);
         }
 
         public void Dispose() => Reset();
@@ -207,6 +305,8 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                 _pairs = new byte[GraphicsDecoder.PairBytes];
                 _quads = new byte[GraphicsDecoder.QuadBytes];
                 _octets = new byte[GraphicsDecoder.OctetBytes];
+                _changed = new bool[_indices.Length / 16];
+                _changed.AsSpan().Fill(true);
             }
 
             if (description.Type == "8BPS")
@@ -247,8 +347,17 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                         throw Corrupt("The sample is too short for a Graphics frame.");
                     }
 
-                    GraphicsDecoder.Decode(data, _indices!, _pairs!, _quads!, _octets!);
-                    GraphicsDecoder.Paint(_indices, description.Palette, canvas);
+                    try
+                    {
+                        GraphicsDecoder.Decode(data, _indices!, _pairs!, _quads!, _octets!, _changed);
+                    }
+                    catch
+                    {
+                        _changed.AsSpan().Fill(true);               // a part of a block run may be written
+                        throw;
+                    }
+
+                    GraphicsDecoder.Paint(_indices, description.Palette, canvas, _changed);
                     break;
                 case "cvid":
                     if (data.Length < 10)
@@ -299,20 +408,35 @@ internal sealed class QuickTimeVideoCodec : VideoCodec
                 throw Corrupt("The sample is not a PNG image.");
             }
 
-            RasterInfo info = Raster.Probe(sample, PngFormat.Info, context.Egami);
-            if (info.Width != track.Width || info.Height != track.Height)
+            // The header chunk comes first: width, height, bit depth, color type. Reading it here saves a probe a frame.
+            ReadOnlySpan<byte> png = sample.Span;
+            if (png.Length < 26 || !png.Slice(12, 4).SequenceEqual("IHDR"u8))
             {
-                throw Corrupt($"The PNG image is {info.Width}x{info.Height}; the track is {track.Width}x{track.Height}.");
+                throw Corrupt("The PNG image does not start with its header.");
             }
 
-            using Raster<Rgba8> image = Raster.Load<Rgba8>(sample, PngFormat.Info, context.Egami, new ReaderOptions { Frames = ..1 });
+            uint width = BinaryPrimitives.ReadUInt32BigEndian(png[16..]), height = BinaryPrimitives.ReadUInt32BigEndian(png[20..]);
+            if (width != (uint)track.Width || height != (uint)track.Height)
+            {
+                throw Corrupt($"The PNG image is {width}x{height}; the track is {track.Width}x{track.Height}.");
+            }
+
+            // Color type 2 is RGB, whose decoded pixels are 24-bit data as they stand.
+            if (png[25] == 2 && !_alpha)
+            {
+                using Raster<Rgb8> rgb = Raster.Load<Rgb8>(sample, PngFormat.Info, context.Egami, FirstFrame);
+                for (int y = 0; y < track.Height; y++)
+                {
+                    canvas.Row(0, y, MemoryMarshal.AsBytes(rgb.Row(y)), 24, keepAlpha: false);
+                }
+
+                return;
+            }
+
+            using Raster<Rgba8> image = Raster.Load<Rgba8>(sample, PngFormat.Info, context.Egami, FirstFrame);
             for (int y = 0; y < track.Height; y++)
             {
-                Span<Rgba8> row = image.Row(y);
-                for (int x = 0; x < row.Length; x++)
-                {
-                    canvas.Set(x, y, new RgbaColor(row[x].R, row[x].G, row[x].B, row[x].A));
-                }
+                canvas.Rgba(y, image.Row(y));
             }
         }
 
