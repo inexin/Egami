@@ -36,6 +36,12 @@
     <EmbeddedResource Include="Dicom\DicomDeidentification.txt" LogicalName="Egami.Formats.Extended.Dicom.DicomDeidentification.txt" />
   </ItemGroup>
 
+  <!-- The classic QuickTime decoders and color tables shared with Egami.Video, compiled in as internal source. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\QuickTime\*.cs" Link="Shared\QuickTime\%(Filename)%(Extension)" />
+    <Using Include="Egami.QuickTime" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Egami.Formats.Extended.Tests" />
     <InternalsVisibleTo Include="Egami.Fuzz" />

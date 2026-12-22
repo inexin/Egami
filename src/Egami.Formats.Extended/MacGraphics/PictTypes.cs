@@ -1,8 +1,5 @@
 namespace Egami.Formats.Extended.MacGraphics;
 
-/// <summary>An 8-bit RGBA color.</summary>
-internal readonly record struct RgbaColor(byte R, byte G, byte B, byte A = 255);
-
 /// <summary>
 /// A QuickDraw rectangle as the engine computes with it (32-bit; Core's <c>MacRect</c> is the 16-bit Rect of the
 /// public API): <see cref="Right"/> and <see cref="Bottom"/> are exclusive.

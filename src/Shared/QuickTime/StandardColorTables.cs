@@ -1,4 +1,7 @@
-namespace Egami.Formats.Extended.MacGraphics;
+using System;
+using System.Buffers.Binary;
+
+namespace Egami.QuickTime;
 
 // The Macintosh's standard color tables ('clut' resources 1, 2, 4, 8 and the gray ramps 33-40), which QuickTime
 // image descriptions refer to by id. Index 0 is white and the last entry black.
@@ -21,6 +24,37 @@ internal static class StandardColorTables
         >= 33 and <= 40 => Gray(depth - 32),
         _ => null,
     };
+
+    // The color table of an image description that starts at start and is size bytes long: the standard table for
+    // clutId, else the one stored after the description when clutId is 0, else the standard table for the depth.
+    public static RgbaColor[]? ForDescription(ReadOnlySpan<byte> block, int start, int size, int clutId, int depth)
+    {
+        RgbaColor[]? table = ForId(clutId);
+        if (clutId == 0 && size > 86 && start + 86 + 8 <= block.Length)
+        {
+            table = ReadStored(block, start + 86, (int)Math.Min((long)start + size, int.MaxValue));
+        }
+
+        return table ?? ForDepth(depth);
+    }
+
+    // A ColorTable stored after an image description: ctSeed, ctFlags, ctSize, then (value, r, g, b) entries.
+    private static RgbaColor[]? ReadStored(ReadOnlySpan<byte> block, int p, int end)
+    {
+        int size = BinaryPrimitives.ReadUInt16BigEndian(block[(p + 6)..]) + 1;
+        if (size > 256)
+        {
+            return null;
+        }
+
+        var table = new RgbaColor[size];
+        for (int i = 0, at = p + 8; i < size && at + 8 <= Math.Min(end, block.Length); i++, at += 8)
+        {
+            table[i] = new RgbaColor(block[at + 2], block[at + 4], block[at + 6]);
+        }
+
+        return table;
+    }
 
     // The exact 16-bit components of clut 4 (not byte-replicated) and clut 8 (each byte repeated); null for others.
     public static (ushort r, ushort g, ushort b)[]? Exact(int id) => id switch

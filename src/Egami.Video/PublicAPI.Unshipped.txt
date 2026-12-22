@@ -66,3 +66,4 @@ override Egami.Video.ReferenceMovie.GetHashCode() -> int
 override Egami.Video.ReferenceMovie.ToString() -> string!
 static Egami.Video.ReferenceMovie.operator !=(Egami.Video.ReferenceMovie? left, Egami.Video.ReferenceMovie? right) -> bool
 static Egami.Video.ReferenceMovie.operator ==(Egami.Video.ReferenceMovie? left, Egami.Video.ReferenceMovie? right) -> bool
+static Egami.Video.Codecs.VideoCodecs.QuickTime.get -> Egami.Video.Codecs.VideoCodec!
