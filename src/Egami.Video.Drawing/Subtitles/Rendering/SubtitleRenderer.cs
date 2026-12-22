@@ -17,9 +17,10 @@ namespace Egami.Video.Subtitles.Rendering;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Picture subtitles (Blu-ray and DVD) are drawn from their own pixels: each is decoded when it first shows, scaled when the
+/// Picture subtitles (Blu-ray, DVD and DVB) are drawn from their own pixels: each is decoded when it first shows, scaled when the
 /// video is not the size of the disc's frame (<see cref="SubtitleRenderOptions.PictureFit"/> says where it goes) and kept
-/// while it stays on screen. The font and style options do not apply to them.
+/// while it stays on screen. The font and style options do not apply to them. A DVB stream may send colours of its own
+/// for PQ or HLG video; those are drawn into such frames as they are, and other colours go in as SDR at 203 cd/m² white.
 /// </para>
 /// <para>
 /// The renderer draws ASS and SSA styles (font, size, bold, italic, underline, strikeout, colors with alpha, outline and shadow,
@@ -78,7 +79,7 @@ public sealed class SubtitleRenderer : IDisposable
     private readonly PictureTrack? _pictures;
 
     /// <summary>Creates a renderer for picture subtitles.</summary>
-    /// <param name="pictures">The subtitles, from a Blu-ray or DVD track or file.</param>
+    /// <param name="pictures">The subtitles, from a Blu-ray, DVD or DVB track or a disc subtitle file.</param>
     /// <param name="options">Which of them to draw and where, or <see langword="null"/> for the defaults.</param>
     /// <param name="context">Where warnings go, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
     /// <exception cref="ArgumentNullException"><paramref name="pictures"/> is <see langword="null"/>.</exception>
@@ -201,7 +202,7 @@ public sealed class SubtitleRenderer : IDisposable
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The file has no subtitle track <paramref name="track"/>.</exception>
-    /// <exception cref="NotSupportedException">The track holds subtitles Egami.Video does not read, such as DVB's.</exception>
+    /// <exception cref="NotSupportedException">The track holds subtitles Egami.Video does not read.</exception>
     /// <exception cref="UnsupportedFormatException">No registered container matches the file.</exception>
     /// <exception cref="CorruptDataException">The file's headers break the format's rules.</exception>
     /// <example>
@@ -260,7 +261,8 @@ public sealed class SubtitleRenderer : IDisposable
         long time = Nanoseconds(frame.Timestamp);
         if (_pictures is not null)
         {
-            CueImage[] images = _pictures.Select(time, raster.Width, raster.Height, _context.Egami);
+            int transfer = frame.Color?.TransferCharacteristics is 16 or 18 ? frame.Color.Value.TransferCharacteristics : 0;
+            CueImage[] images = _pictures.Select(time, raster.Width, raster.Height, transfer, _context.Egami);
             for (int i = 0; i < images.Length; i++)
             {
                 images[i].BlendInto(raster, KeyOf(frame));
@@ -304,7 +306,7 @@ public sealed class SubtitleRenderer : IDisposable
         long at = Nanoseconds(time);
         if (_pictures is not null)
         {
-            foreach (CueImage image in _pictures.Select(at, raster.Width, raster.Height, raster.Context))
+            foreach (CueImage image in _pictures.Select(at, raster.Width, raster.Height, 0, raster.Context))
             {
                 image.BlendInto(raster);
             }

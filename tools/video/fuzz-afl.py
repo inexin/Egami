@@ -17,7 +17,7 @@ import subprocess
 import sys
 
 SEEDS = {"avi": "tests/video/fuzz-seeds/avi/*", "mkv": "tests/video/fuzz-seeds/mkv/*", "y4m": "tests/video/fuzz-seeds/y4m/*", "mjpeg": "tests/video/fuzz-seeds/mjpeg/*",
-         "ivf": "tests/video/fuzz-seeds/ivf/*", "webm": "tests/video/fuzz-seeds/webm/*", "vp8": "tests/video/fuzz-seeds/vp8/*",
+         "dvbsub": "tests/video/fuzz-seeds/dvbsub/*", "ivf": "tests/video/fuzz-seeds/ivf/*", "webm": "tests/video/fuzz-seeds/webm/*", "vp8": "tests/video/fuzz-seeds/vp8/*",
          "vp9": "tests/video/fuzz-seeds/vp9/*", "vp9raw": "tests/video/fuzz-seeds/vp9raw/*",
          "h264": "tests/video/fuzz-seeds/h264/*", "h264threads": "tests/video/fuzz-seeds/h264/*", "hevc": "tests/video/fuzz-seeds/hevc/*", "hevcthreads": "tests/video/fuzz-seeds/hevc/*", "vp8threads": "tests/video/fuzz-seeds/vp8/* tests/images/vp8/v0-odd-17x9.ivf tests/images/vp8/v1-odd-33x47.ivf",
          "vp9threads": "tests/video/fuzz-seeds/vp9/*", "av1threads": "tests/video/fuzz-seeds/av1/*",

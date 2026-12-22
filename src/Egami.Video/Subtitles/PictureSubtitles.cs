@@ -1,20 +1,24 @@
 using System.Text;
 
 using Egami.Video.Containers;
+using Egami.Video.Subtitles.Dvb;
 using Egami.Video.Subtitles.Dvd;
 using Egami.Video.Subtitles.Pgs;
 
 namespace Egami.Video.Subtitles;
 
 /// <summary>
-/// Subtitles that are pictures, not text: Blu-ray presentation graphics (PGS) and DVD subpictures (VobSub), from a media
-/// file's track, a <c>.sup</c> file or an <c>.idx</c> and <c>.sub</c> pair. The times are read at once; each picture stays
+/// Subtitles that are pictures, not text: Blu-ray presentation graphics (PGS), DVD subpictures (VobSub) and DVB subtitles,
+/// from a media file's track, a <c>.sup</c> file or an <c>.idx</c> and <c>.sub</c> pair. The times are read at once; each picture stays
 /// compressed until <see cref="Decode"/> draws it.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A subtitle that changes while it shows (a fade, or colours that move) gives one cue for each of its looks. One that never
-/// says when it goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds.
+/// says when it goes lasts until the next one, or, for the last one, as long as its packet or 10 seconds; a DVB subtitle also
+/// goes when its page's time-out passes. DVB text objects and 3D depth are not drawn, and <see cref="Decode"/> reads its
+/// colours from the BT.601 tables every DVB stream has. Egami.Video.Drawing takes the PQ or HLG tables a UHD stream may add
+/// when it draws into HDR video.
 /// </para>
 /// <para>
 /// Damaged subtitles are reported through <see cref="MediaContext.Warnings"/> and what can be read of them is kept. Instances
@@ -45,7 +49,10 @@ public sealed class PictureSubtitles
         Cues = Array.AsReadOnly(cues);
     }
 
-    /// <summary>Gets the codec the subtitles come from, <see cref="CodecIds.Pgs"/> or <see cref="CodecIds.VobSub"/>.</summary>
+    /// <summary>
+    /// Gets the codec the subtitles come from: <see cref="CodecIds.Pgs"/>, <see cref="CodecIds.VobSub"/> or
+    /// <see cref="CodecIds.DvbSubtitle"/>.
+    /// </summary>
     public string CodecId { get; }
 
     /// <summary>Gets the language the file gives, or <see langword="null"/>.</summary>
@@ -61,8 +68,8 @@ public sealed class PictureSubtitles
     public IReadOnlyList<PictureSubtitleCue> Cues { get; }
 
     /// <summary>
-    /// Gets whether a codec is a picture subtitle codec Egami.Video draws: <see cref="CodecIds.Pgs"/> or
-    /// <see cref="CodecIds.VobSub"/>.
+    /// Gets whether a codec is a picture subtitle codec Egami.Video draws: <see cref="CodecIds.Pgs"/>,
+    /// <see cref="CodecIds.VobSub"/> or <see cref="CodecIds.DvbSubtitle"/>.
     /// </summary>
     /// <param name="codecId">The codec id.</param>
     /// <returns>Whether <see cref="FromPackets"/> reads it.</returns>
@@ -70,7 +77,7 @@ public sealed class PictureSubtitles
     public static bool IsPictureCodec(string codecId)
     {
         ArgumentNullException.ThrowIfNull(codecId);
-        return codecId is CodecIds.Pgs or CodecIds.VobSub;
+        return codecId is CodecIds.Pgs or CodecIds.VobSub or CodecIds.DvbSubtitle;
     }
 
     /// <summary>Reads a Blu-ray <c>.sup</c> file, or one language of a VobSub pair.</summary>
@@ -146,14 +153,19 @@ public sealed class PictureSubtitles
         ArgumentNullException.ThrowIfNull(packets);
         CheckCodec(track);
         context ??= MediaContext.Default;
-        return track.CodecId == CodecIds.Pgs ? FromPgs(track, packets, context) : FromVobSub(track, packets, context);
+        return track.CodecId switch
+        {
+            CodecIds.Pgs => FromPgs(track, packets, context),
+            CodecIds.VobSub => FromVobSub(track, packets, context),
+            _ => FromDvb(track, packets, context),
+        };
     }
 
     /// <summary>Draws a subtitle.</summary>
     /// <param name="index">Which of <see cref="Cues"/>.</param>
     /// <returns>
-    /// The pictures, which the caller disposes: one for a DVD subtitle, one for each object a Blu-ray subtitle shows, or none
-    /// when nothing of it is on the canvas.
+    /// The pictures, which the caller disposes: one for a DVD subtitle, one for each object a Blu-ray subtitle shows or region
+    /// a DVB one does, or none when nothing of it is on the canvas.
     /// </returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is not a cue's.</exception>
     /// <example>
@@ -165,6 +177,12 @@ public sealed class PictureSubtitles
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(index, _entries.Length);
         return _entries[index].Look.Draw(Canvas, _context);
     }
+
+    /// <summary>
+    /// Draws a subtitle with the colours the stream sends for HDR video of a transfer, 16 (PQ) or 18 (HLG), for
+    /// Egami.Video.Drawing; <see langword="null"/> when it sends none.
+    /// </summary>
+    internal IReadOnlyList<HdrSubtitlePicture>? DecodeHdr(int index, int transfer) => _entries[index].Look.DrawHdr(Canvas, _context, transfer);
 
     private static PictureSubtitles LoadSup(string path, int track, MediaContext context)
     {
@@ -299,6 +317,29 @@ public sealed class PictureSubtitles
         List<PictureEntry> entries = stream.Finish(duration);
         Size canvas = stream.Canvas.Width > 0 ? stream.Canvas : new Size(1920, 1080);
         return new PictureSubtitles(CodecIds.Pgs, entries, track.Language, canvas, context);
+    }
+
+    private static PictureSubtitles FromDvb(TrackInfo track, IEnumerable<EncodedPacket> packets, MediaContext context)
+    {
+        DvbStream stream = new(context, track.Number, track.CodecPrivate.Span);
+        long count = 0;
+        foreach (EncodedPacket packet in packets)
+        {
+            if (packet.TrackNumber != track.Number)
+            {
+                continue;
+            }
+
+            if (count++ >= context.Limits.MaxIndexEntries)
+            {
+                break;
+            }
+
+            stream.Read(packet.Data.Span, packet.Timestamp);
+        }
+
+        List<PictureEntry> entries = stream.Finish();
+        return new PictureSubtitles(CodecIds.DvbSubtitle, entries, track.Language, stream.Canvas, context);
     }
 
     private static void CheckCodec(TrackInfo track)

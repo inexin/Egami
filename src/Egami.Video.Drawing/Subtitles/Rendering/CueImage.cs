@@ -40,7 +40,39 @@ internal sealed class CueImage
     public int[] RowEnd { get; }
 
     /// <summary>Returns the same picture at another place.</summary>
-    public CueImage MovedTo(int x, int y) => x == X && y == Y ? this : new CueImage(x, y, Width, Height, Pixels, RowStart, RowEnd);
+    /// <summary>The colours in an HDR video's own transfer and BT.2020 primaries, when the subtitles give them.</summary>
+    public Rgba16[]? Deep { get; private init; }
+
+    public CueImage MovedTo(int x, int y) => x == X && y == Y ? this : new CueImage(x, y, Width, Height, Pixels, RowStart, RowEnd) { Deep = Deep };
+
+    /// <summary>Cuts an HDR picture down to the pixels that show; <see cref="Pixels"/> keeps their alpha.</summary>
+    public static CueImage? From(Raster<Rgba16> raster, int x, int y)
+    {
+        using Raster<Rgba8> eight = Raster.Create<Rgba8>(raster.Width, raster.Height, raster.Context);
+        for (int row = 0; row < raster.Height; row++)
+        {
+            Span<Rgba16> source = raster.Row(row);
+            Span<Rgba8> destination = eight.Row(row);
+            for (int i = 0; i < source.Length; i++)
+            {
+                Rgba16 p = source[i];
+                destination[i] = new Rgba8((byte)(p.R >> 8), (byte)(p.G >> 8), (byte)(p.B >> 8), (byte)(p.A >> 8));
+            }
+        }
+
+        if (From(eight, x, y) is not CueImage image)
+        {
+            return null;
+        }
+
+        var deep = new Rgba16[image.Width * image.Height];
+        for (int row = 0; row < image.Height; row++)
+        {
+            raster.Row(image.Y - y + row).Slice(image.X - x, image.Width).CopyTo(deep.AsSpan(row * image.Width));
+        }
+
+        return new CueImage(image.X, image.Y, image.Width, image.Height, image.Pixels, image.RowStart, image.RowEnd) { Deep = deep };
+    }
 
     /// <summary>Keeps the visible part of a drawn raster placed at (x, y), or returns <see langword="null"/> when nothing shows.</summary>
     public static CueImage? From(Raster<Rgba8> raster, int x, int y)
@@ -245,6 +277,12 @@ internal sealed class YuvOverlay
             _alpha[i] = p.A;
             if (p.A == 0)
             {
+                continue;
+            }
+
+            if (image.Deep is Rgba16[] deep)
+            {
+                (_luma[i], cb[i], cr[i]) = converter.Encoded(deep[i]);
                 continue;
             }
 
@@ -453,6 +491,14 @@ internal sealed class ColorConverter
             (r, g, b) = Encode(Linear(r), Linear(g), Linear(b));
         }
 
+        return Matrixed(r, g, b);
+    }
+
+    /// <summary>A colour already in the frame's transfer function and primaries.</summary>
+    public (ushort Y, float Cb, float Cr) Encoded(Rgba16 color) => Matrixed(color.R / 65535.0, color.G / 65535.0, color.B / 65535.0);
+
+    private (ushort Y, float Cb, float Cr) Matrixed(double r, double g, double b)
+    {
         if (_key.Matrix == YuvMatrix.Identity)
         {
             return (Luma(g), (float)(b - 0.5), (float)(r - 0.5));

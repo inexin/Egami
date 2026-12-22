@@ -23,7 +23,7 @@ internal static class SubsBurnCommand
     {
         Argument<string[]> files = new("files")
         {
-            Description = "The video; then the subtitles: an SRT, WebVTT, ASS or SSA file, a Blu-ray .sup file, a DVD .idx and .sub pair, or a media file with a text, Blu-ray or DVD subtitle track (the video's own when left out); then the output, if -o does not name it.",
+            Description = "The video; then the subtitles: an SRT, WebVTT, ASS or SSA file, a Blu-ray .sup file, a DVD .idx and .sub pair, or a media file with a text, Blu-ray, DVD or DVB subtitle track (the video's own when left out); then the output, if -o does not name it.",
             Arity = new ArgumentArity(1, 3),
         };
         Option<string?> output = new("--output", "-o") { Description = "The video to write, or - for standard output (with --format).", HelpName = "path" };
@@ -40,8 +40,8 @@ internal static class SubsBurnCommand
         Option<bool> strict = new("--strict") { Description = "Fail on a malformed subtitle file instead of repairing it with a warning." };
         Option<bool> noAudio = new("--no-audio", "-an") { Description = "Leave out the audio tracks." };
         Option<bool> noSubtitles = new("--no-subtitles", "-sn") { Description = "Leave out the subtitle tracks, which are copied as they are by default." };
-        Option<bool> forcedOnly = new("--forced-only") { Description = "Of Blu-ray and DVD subtitles, draw only those the disc shows even when subtitles are off." };
-        Option<string?> pictureFit = new("--picture-fit") { Description = "Where Blu-ray and DVD subtitles go when the video was cropped or resized: inside (the default) moves those falling outside back in, keep leaves them where the disc put them, squeeze also scales to the video's height.", HelpName = "inside|keep|squeeze" };
+        Option<bool> forcedOnly = new("--forced-only") { Description = "Of Blu-ray and DVD subtitles, draw only those the disc shows even when subtitles are off; DVB subtitles have no such mark." };
+        Option<string?> pictureFit = new("--picture-fit") { Description = "Where picture subtitles go when the video was cropped or resized: inside (the default) moves those falling outside back in, keep leaves them where the disc put them, squeeze also scales to the video's height.", HelpName = "inside|keep|squeeze" };
         Command command = new("burn", "Draw subtitles into a video's picture and encode it again, as ffmpeg's subtitles and ass filters do; audio and subtitle tracks are copied.");
         command.Arguments.Add(files);
         command.Options.Add(output);
@@ -308,7 +308,7 @@ internal static class SubsBurnCommand
         }
         catch (NotSupportedException)
         {
-            throw new UsageException($"'{path}': subtitle track {track} holds subtitles egami-video cannot draw, such as DVB's; it draws SRT, WebVTT, ASS, SSA, mov_text, PGS and VobSub.");
+            throw new UsageException($"'{path}': subtitle track {track} holds subtitles egami-video cannot draw; it draws SRT, WebVTT, ASS, SSA, mov_text, PGS, VobSub and DVB.");
         }
     }
 

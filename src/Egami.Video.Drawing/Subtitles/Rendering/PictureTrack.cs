@@ -12,7 +12,7 @@ internal sealed class PictureTrack
     private readonly MediaContext _context;
     private readonly long[] _starts, _ends;
     private int _shown = -1;
-    private int _width, _height;
+    private int _width, _height, _transfer;
     private CueImage[] _images = [];
 
     public PictureTrack(PictureSubtitles subtitles, SubtitleRenderOptions options, MediaContext context)
@@ -29,8 +29,11 @@ internal sealed class PictureTrack
         }
     }
 
-    /// <summary>Returns the pictures to blend into a frame of a size at a time, none when no subtitle shows.</summary>
-    public CueImage[] Select(long time, int width, int height, EgamiContext egami)
+    /// <summary>
+    /// Returns the pictures to blend into a frame of a size at a time, none when no subtitle shows. The transfer is 16 (PQ)
+    /// or 18 (HLG) for an HDR frame, else 0.
+    /// </summary>
+    public CueImage[] Select(long time, int width, int height, int transfer, EgamiContext egami)
     {
         // The last cue that has started: on a disc a subtitle takes the place of the one before it.
         int lo = 0, hi = _starts.Length;
@@ -48,12 +51,13 @@ internal sealed class PictureTrack
         }
 
         int cue = lo > 0 && _ends[lo - 1] > time ? lo - 1 : -1;
-        if (cue != _shown || width != _width || height != _height)
+        if (cue != _shown || width != _width || height != _height || transfer != _transfer)
         {
-            _images = cue < 0 ? [] : Place(cue, width, height, egami);
+            _images = cue < 0 ? [] : Place(cue, width, height, transfer, egami);
             _shown = cue;
             _width = width;
             _height = height;
+            _transfer = transfer;
         }
 
         return _images;
@@ -65,7 +69,7 @@ internal sealed class PictureTrack
         _shown = -1;
     }
 
-    private CueImage[] Place(int cue, int width, int height, EgamiContext egami)
+    private CueImage[] Place(int cue, int width, int height, int transfer, EgamiContext egami)
     {
         if (_options.ForcedOnly && !_subtitles.Cues[cue].Forced)
         {
@@ -79,6 +83,24 @@ internal sealed class PictureTrack
         double top = squeeze ? 0 : (height - (canvas.Height * scaleY)) / 2;
 
         List<CueImage> images = [];
+        if (transfer != 0 && _subtitles.DecodeHdr(cue, transfer) is { } deep)
+        {
+            foreach (HdrSubtitlePicture picture in deep)
+            {
+                using (picture)
+                {
+                    Raster<Rgba16> pixels = picture.Pixels;
+                    if (Fit(picture.Position, pixels.Width, pixels.Height) is (int x, int y, int across, int down))
+                    {
+                        using Raster<Rgba16>? scaled = across != pixels.Width || down != pixels.Height ? pixels.Derive(o => o.Resize(across, down)) : null;
+                        Add(images, CueImage.From(scaled ?? pixels, x, y), width, height);
+                    }
+                }
+            }
+
+            return [.. images];
+        }
+
         foreach (SubtitlePicture picture in _subtitles.Decode(cue))
         {
             using (picture)
@@ -89,30 +111,34 @@ internal sealed class PictureTrack
                 }
 
                 Raster<Rgba8> pixels = picture.Pixels;
-                double left = picture.Position.X * scaleX, upper = (picture.Position.Y * scaleY) + top;
-                double right = (picture.Position.X + pixels.Width) * scaleX, lower = ((picture.Position.Y + pixels.Height) * scaleY) + top;
-                int x = Round(left), y = Round(upper);
-                long across = Math.Max(1, Round(right) - (long)x), down = Math.Max(1, Round(lower) - (long)y);
-                if (across != pixels.Width || down != pixels.Height)
+                if (Fit(picture.Position, pixels.Width, pixels.Height) is (int x, int y, int across, int down))
                 {
-                    // A frame far from the canvas's shape can ask for more than the limits allow.
-                    if (across > int.MaxValue || down > int.MaxValue || across > egami.Limits.MaxPixels / down)
-                    {
-                        _context.Warnings?.Invoke(new MediaWarning("subtitle-not-drawn", $"A picture subtitle scaled to {across}x{down} is over the pixel limit and is not drawn."));
-                        continue;
-                    }
-
-                    using Raster<Rgba8> scaled = pixels.Derive(o => o.Resize((int)across, (int)down));
-                    Add(images, CueImage.From(scaled, x, y), width, height);
-                }
-                else
-                {
-                    Add(images, CueImage.From(pixels, x, y), width, height);
+                    using Raster<Rgba8>? scaled = across != pixels.Width || down != pixels.Height ? pixels.Derive(o => o.Resize(across, down)) : null;
+                    Add(images, CueImage.From(scaled ?? pixels, x, y), width, height);
                 }
             }
         }
 
         return [.. images];
+
+        // Where a picture of the canvas goes on the frame and at what size, or null when that is over the limits.
+        (int X, int Y, int Width, int Height)? Fit(Point position, int pictureWidth, int pictureHeight)
+        {
+            double left = position.X * scaleX, upper = (position.Y * scaleY) + top;
+            double right = (position.X + pictureWidth) * scaleX, lower = ((position.Y + pictureHeight) * scaleY) + top;
+            int x = Round(left), y = Round(upper);
+            long across = Math.Max(1, Round(right) - (long)x), down = Math.Max(1, Round(lower) - (long)y);
+
+            // A frame far from the canvas's shape can ask for more than the limits allow.
+            if ((across != pictureWidth || down != pictureHeight)
+                && (across > int.MaxValue || down > int.MaxValue || across > egami.Limits.MaxPixels / down))
+            {
+                _context.Warnings?.Invoke(new MediaWarning("subtitle-not-drawn", $"A picture subtitle scaled to {across}x{down} is over the pixel limit and is not drawn."));
+                return null;
+            }
+
+            return (x, y, (int)across, (int)down);
+        }
     }
 
     private void Add(List<CueImage> images, CueImage? image, int width, int height)

@@ -1,3 +1,4 @@
+using Egami.Colors;
 using Egami.Pixels;
 using Egami.Video.Subtitles;
 using Egami.Video.Subtitles.Rendering;
@@ -96,6 +97,45 @@ public class PictureSubtitleDrawTests
 
     // The colours FFmpeg's overlay filter gives the same pixel: the video's own matrix, whichever the disc's colours were read with.
     [Theory]
+    [InlineData((byte)16, 573, 512, 512, 400, 380, 700)] // The stream's own PQ colours.
+    [InlineData((byte)18, 720, 512, 512, 400, 400, 800)] // Its HLG colours, sent in 8 bits.
+    public void HdrFramesGetTheColoursTheStreamSendsForThem(byte transfer, int y1, int cb1, int cr1, int y2, int cb2, int cr2)
+    {
+        using SubtitleRenderer renderer = SubtitleRenderer.FromTrack(Path.Combine(Folder, "dvb-uhd.mkv"));
+        using YuvRaster<ushort> raster = YuvRaster.Create(3840, 2160, ChromaFormat.Yuv420, 10, YuvColor.Bt2020Limited);
+        raster.Y.Row(216)[156] = 77; // Under the see-through stripe.
+        using var frame = new YuvVideoFrame(raster, At(2), color: new ColorCodePoints(9, transfer, 9, false));
+
+        renderer.Draw(frame);
+
+        // The stripes are 16 wide from (100, 200): entries 1, 2, the half see-through 3 and the see-through 0.
+        (int, int, int) At420(int x) => (raster.Y.Row(216)[x], raster.U!.Row(108)[x / 2], raster.V!.Row(108)[x / 2]);
+        Near((y1, cb1, cr1), At420(108));
+        Near((y2, cb2, cr2), At420(124));
+        Assert.InRange((int)raster.Y.Row(216)[140], 1, y1);
+        Assert.Equal(77, raster.Y.Row(216)[156]);
+
+        static void Near((int Y, int Cb, int Cr) expected, (int Y, int Cb, int Cr) actual)
+        {
+            Assert.InRange(actual.Y, expected.Y - 1, expected.Y + 1);
+            Assert.InRange(actual.Cb, expected.Cb - 1, expected.Cb + 1);
+            Assert.InRange(actual.Cr, expected.Cr - 1, expected.Cr + 1);
+        }
+    }
+
+    [Fact]
+    public void SdrFramesKeepTheStandardColoursOfAStreamWithHdrOnes()
+    {
+        using SubtitleRenderer renderer = SubtitleRenderer.FromTrack(Path.Combine(Folder, "dvb-uhd.mkv"));
+        using YuvRaster<byte> raster = YuvRaster.Create(3840, 2160, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        using var frame = new YuvVideoFrame(raster, At(2));
+
+        renderer.Draw(frame);
+
+        Assert.InRange((int)raster.Y.Row(216)[108], 234, 236);
+    }
+
+    [Theory]
     [InlineData("pgs-1080p.sup", 1920, 1080, 796, 910, YuvMatrix.Bt709, 77, 94, 230)]
     [InlineData("pgs-1080p.sup", 1920, 1080, 796, 910, YuvMatrix.Bt601, 94, 83, 231)]
     [InlineData("pgs-sd.sup", 720, 576, 196, 490, YuvMatrix.Bt601, 81, 90, 239)]
@@ -148,6 +188,9 @@ public class PictureSubtitleDrawTests
     [Theory]
     [InlineData("pgs-1080p.mkv", 1.5)]
     [InlineData("dvd-pal.mkv", 1.0)]
+    [InlineData("dvb-sd.mkv", 2.0)]
+    [InlineData("dvb-hd.ts", 1.0)]
+    [InlineData("dvb-uhd.mkv", 2.0)]
     public void FromTrackDrawsPictureTracks(string name, double seconds)
     {
         using SubtitleRenderer renderer = SubtitleRenderer.FromTrack(Path.Combine(Folder, name));

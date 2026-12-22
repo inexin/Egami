@@ -227,27 +227,8 @@ internal sealed class PgsStream(MediaContext context, int? trackNumber)
         bool hd = Canvas.Height > 576;
         for (data = data[2..]; data.Length >= 5; data = data[5..])
         {
-            palette.Colors[data[0]] = ToRgba(data[1], data[2], data[3], data[4], hd);
+            palette.Colors[data[0]] = PictureLook.ToRgba(data[1], data[2], data[3], data[4], hd);
         }
-    }
-
-    private static Rgba8 ToRgba(int y, int cr, int cb, int alpha, bool hd)
-    {
-        if (alpha == 0)
-        {
-            return default;
-        }
-
-        // Fixed point with 16 fraction bits.
-        int luma = (y - 16) * 76309;
-        cr -= 128;
-        cb -= 128;
-        int r = hd ? luma + (117489 * cr) : luma + (104597 * cr);
-        int g = hd ? luma - (13975 * cb) - (34925 * cr) : luma - (25675 * cb) - (53279 * cr);
-        int b = hd ? luma + (138438 * cb) : luma + (132201 * cb);
-        return new Rgba8(Byte(r), Byte(g), Byte(b), (byte)alpha);
-
-        static byte Byte(int value) => (byte)Math.Clamp((value + 32768) >> 16, 0, 255);
     }
 
     /// <summary>
