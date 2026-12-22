@@ -5,6 +5,8 @@
 *.eabbr binary
 *.rgba8 binary
 *.tgz binary
+*.tgs binary
+*.lottie binary
 *.icc binary
 *.f32 binary
 *.cube binary

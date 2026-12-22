@@ -25,6 +25,21 @@ public sealed record class LottieLoadOptions
     /// </summary>
     public FontCollection? Fonts { get; init; }
 
+    /// <summary>
+    /// Gets the id of the animation to load from a .lottie package (<see cref="LottieAnimation.AnimationIds"/>), or
+    /// <see langword="null"/> (default) for the one the package starts with.
+    /// </summary>
+    public string? AnimationId { get; init; }
+
+    /// <summary>
+    /// Gets the id of the theme of a .lottie package to apply (<see cref="LottieAnimation.ThemeIds"/>): <see langword="null"/>
+    /// (default) for the one the package starts the animation with, if any, and the empty string for none.
+    /// </summary>
+    public string? ThemeId { get; init; }
+
+    /// <summary>Gets values for the animation's slots by name (<see cref="LottieAnimation.SlotIds"/>), or <see langword="null"/>.</summary>
+    public IReadOnlyDictionary<string, LottieSlotValue>? Slots { get; init; }
+
     /// <summary>Gets the address relative picture names are resolved against; <see cref="LottieAnimation.Load(string, LottieLoadOptions?)"/> sets the file's own.</summary>
     public Uri? BaseUri { get; init; }
 

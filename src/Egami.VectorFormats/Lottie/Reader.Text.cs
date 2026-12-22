@@ -1,11 +1,15 @@
 using System.Numerics;
 using System.Text.Json;
 
+using Egami.Fonts;
+
 namespace Egami.VectorFormats.Lottie;
 
 // Text layers, which the specification (1.0.1) stops short of: as After Effects exports them.
 internal sealed partial class Reader
 {
+    private const int MaxPackagedFonts = 32;
+
     // The file's fonts and the character outlines it holds.
     private void ReadTextSources(JsonElement root)
     {
@@ -109,6 +113,29 @@ internal sealed partial class Reader
         return absolute > relative;
     }
 
+    // The fonts a package brings.
+    private void ReadPackagedFonts()
+    {
+        if (_package is null)
+        {
+            return;
+        }
+
+        foreach ((string name, byte[] data) in _package.Fonts(MaxPackagedFonts))
+        {
+            try
+            {
+                Typeface face = Typeface.FromMemory(data);
+                _text.Packaged.Add(face);
+                _text.PackagedByName.TryAdd(name, face);
+            }
+            catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException or ArgumentException)
+            {
+                _report.Warn("Lottie.Unsupported", "A font of the package cannot be read and was left out.");
+            }
+        }
+    }
+
     private TextData? ReadText(JsonElement layer)
     {
         if (!layer.TryGetProperty("t", out JsonElement text) || text.ValueKind != JsonValueKind.Object || !text.TryGetProperty("d", out JsonElement d))
@@ -117,12 +144,9 @@ internal sealed partial class Reader
         }
 
         List<TextDocument> documents = [];
-        foreach (JsonElement key in Items(Resolve(d), "k"))
+        foreach ((float time, JsonElement document) in Documents(d))
         {
-            if (key.TryGetProperty("s", out JsonElement s) && s.ValueKind == JsonValueKind.Object)
-            {
-                documents.Add(ReadTextDocument(s, Number(key, "t")));
-            }
+            documents.Add(ReadTextDocument(document, time));
         }
 
         List<TextAnimator> animators = [];

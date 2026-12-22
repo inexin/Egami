@@ -39,6 +39,9 @@ internal sealed class GlobalOptions
     /// <summary>Gets <c>--animate</c> and <c>--at</c>, for SVG inputs.</summary>
     public SvgOptions Svg { get; } = new();
 
+    /// <summary>Gets <c>--animation</c>, <c>--theme</c> and <c>--slot</c>, for Lottie inputs.</summary>
+    public LottieOptions Lottie { get; } = new();
+
     /// <summary>Gets <c>--page</c> and <c>--dpi</c>, for OpenDocument drawing inputs.</summary>
     public VectorOptions Vector { get; } = new();
 
@@ -54,6 +57,7 @@ internal sealed class GlobalOptions
         root.Options.Add(options.Trace);
         options.Raw.AddTo(root);
         options.Svg.AddTo(root);
+        options.Lottie.AddTo(root);
         options.Vector.AddTo(root);
         session.Globals = options;
     }
@@ -74,6 +78,7 @@ internal sealed class GlobalOptions
         session.Configure(verbosity, result.GetValue(options.Limit), maxParallelism, result.GetValue(options.PreviewFormats));
         session.Raw = options.Raw.From(result);
         session.Svg = options.Svg.From(result);
+        session.Lottie = options.Lottie.From(session, result);
         session.Vector = options.Vector.From(result);
         session.Dpi = options.Vector.DpiOf(result);
     }

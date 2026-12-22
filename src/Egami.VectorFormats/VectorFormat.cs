@@ -67,7 +67,8 @@ public static class VectorFormat
     };
 
     /// <summary>
-    /// Gets the Lottie animation format: a .json file whose first keys are Lottie's. <c>Raster.Load</c> draws every frame at
+    /// Gets the Lottie animation format: a .json file whose first keys are Lottie's, a .lottie package or a Telegram sticker
+    /// (.tgs, gzipped Lottie). <c>Raster.Load</c> draws every frame of a package's first animation at
     /// the file's frame rate, 30 a second at most, at the animation's size (times <see cref="VectorDecodeOptions.Dpi"/> over
     /// 96), on a transparent background, looping; <see cref="ReaderOptions.Frames"/> picks some. Nothing outside the file is
     /// opened: load a <see cref="LottieAnimation"/> with a resolver for that.
@@ -75,8 +76,8 @@ public static class VectorFormat
     public static FormatInfo Lottie { get; } = new()
     {
         Name = "Lottie",
-        MimeTypes = ["video/lottie+json"],
-        Extensions = ["json", "lottie.json"],
+        MimeTypes = ["video/lottie+json", "application/zip+dotlottie", "application/x-tgsticker"],
+        Extensions = ["json", "lottie.json", "lottie", "tgs"],
         SignatureLength = HeaderLength,
         Matches = LottieAnimation.Matches,
         Reader = new LottieReader(),
@@ -87,9 +88,9 @@ public static class VectorFormat
     {
         public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
         {
-            LottieAnimation animation = Load(input);
+            LottieAnimation animation = Load(input, options);
             (int width, int height) = animation.PixelSize(LottieRenderOptions.Default, input.Context.Limits, Scale(options));
-            long frames = animation.Plan(LottieAnimationOptions.Default).Count;
+            long frames = Still(options) is null ? animation.Plan(Animation(options)).Count : 1;
             return new RasterInfo
             {
                 Format = Lottie,
@@ -105,18 +106,28 @@ public static class VectorFormat
         public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
             where TPixel : unmanaged, IPixelType<TPixel>
         {
-            LottieAnimation animation = Load(input);
+            LottieAnimation animation = Load(input, options);
             (int width, int height) = animation.PixelSize(LottieRenderOptions.Default, input.Context.Limits, Scale(options));
-            FramePlan plan = animation.Plan(LottieAnimationOptions.Default);
-            input.CheckFrameCount(plan.Count);
-            input.CheckMemory((long)Math.Min((double)System.Runtime.CompilerServices.Unsafe.SizeOf<TPixel>() * width * height * plan.Count, long.MaxValue));
-            IEnumerable<DrawnFrame<TPixel>> frames = animation.Frames<TPixel>(plan, width, height, input.Context, LottieRenderOptions.Default, merge: true);
-            if (!options.Frames.Equals(Range.All))
+            Raster<TPixel> raster;
+            if (Still(options) is TimeSpan moment)
             {
-                frames = AnimationFrames.Select(frames, options.Frames);
+                input.CheckMemory((long)System.Runtime.CompilerServices.Unsafe.SizeOf<TPixel>() * width * height);
+                raster = animation.RasterizeAt<TPixel>(width, height, input.Context, LottieRenderOptions.Default, moment);
+            }
+            else
+            {
+                FramePlan plan = animation.Plan(Animation(options));
+                input.CheckFrameCount(plan.Count);
+                input.CheckMemory((long)Math.Min((double)System.Runtime.CompilerServices.Unsafe.SizeOf<TPixel>() * width * height * plan.Count, long.MaxValue));
+                IEnumerable<DrawnFrame<TPixel>> frames = animation.Frames<TPixel>(plan, width, height, input.Context, LottieRenderOptions.Default, merge: true);
+                if (!options.Frames.Equals(Range.All))
+                {
+                    frames = AnimationFrames.Select(frames, options.Frames);
+                }
+
+                raster = AnimationFrames.Collect(frames, plan.Loops);
             }
 
-            Raster<TPixel> raster = AnimationFrames.Collect(frames, plan.Loops);
             foreach (EgamiDiagnostic warning in animation.Warnings)
             {
                 input.Warn(raster, warning.Id, warning.Message, warning.Offset);
@@ -127,12 +138,33 @@ public static class VectorFormat
 
         public Raster Read(EgamiInput input, ReaderOptions options) => Read<Rgba8>(input, options);
 
-        private static double Scale(ReaderOptions options) => options is VectorDecodeOptions vector ? vector.Dpi / 96.0 : 1;
+        private static double Scale(ReaderOptions options) => options switch
+        {
+            LottieDecodeOptions lottie => lottie.Scale,
+            VectorDecodeOptions vector => vector.Dpi / 96.0,
+            _ => 1,
+        };
 
-        private static LottieAnimation Load(EgamiInput input)
+        // The one moment asked for, when it is not an animation from there on.
+        private static TimeSpan? Still(ReaderOptions options)
+            => options is LottieDecodeOptions { AnimationFrameRate: null } lottie ? lottie.Time : null;
+
+        private static LottieAnimationOptions Animation(ReaderOptions options)
+            => options is LottieDecodeOptions lottie
+                ? new LottieAnimationOptions { FrameRate = lottie.AnimationFrameRate, Start = lottie.Time ?? TimeSpan.Zero }
+                : LottieAnimationOptions.Default;
+
+        private static LottieAnimation Load(EgamiInput input, ReaderOptions options)
         {
             using InputStream stream = new(input);
-            LottieLoadOptions load = new() { Context = input.Context with { Diagnostics = null } };
+            LottieDecodeOptions? lottie = options as LottieDecodeOptions;
+            LottieLoadOptions load = new()
+            {
+                Context = input.Context with { Diagnostics = null },
+                AnimationId = lottie?.AnimationId,
+                ThemeId = lottie?.ThemeId,
+                Slots = lottie?.Slots,
+            };
             return LottieAnimation.Read(VectorDrawing.ReadAll(stream, input.Context.Limits), load, deliver: false);
         }
     }

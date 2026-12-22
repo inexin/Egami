@@ -92,8 +92,8 @@ internal static class EgamiTools
             // Exit code 1 with no error is a finding: compare found a difference, info's check_cog a file that is not a COG.
             Checks = new HashSet<string>(StringComparer.Ordinal) { "compare", "info", "credentials_verify" },
 
-            // How an animated SVG input or a drawing is read: every tool reads inputs the same way.
-            Shared = new HashSet<string>(StringComparer.Ordinal) { "--animate", "--at", "--page", "--dpi" },
+            // How an animated SVG input, a Lottie animation or a drawing is read: every tool reads inputs the same way.
+            Shared = new HashSet<string>(StringComparer.Ordinal) { "--animate", "--at", "--animation", "--theme", "--slot", "--page", "--dpi" },
             Workflow = new McpWorkflow(
                 "Image files, globs (*, ?, **) or folders with recursive.",
                 "The steps, as a workflow object: { \"egami\": 1, \"steps\": [ { \"op\": \"resize\", \"size\": \"1200x\" }, { \"op\": \"save\", \"path\": \"out/{name}.webp\", \"quality\": 82 } ] }. list_steps lists the steps and their options.",

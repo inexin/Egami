@@ -413,3 +413,7 @@ pict/limits/
   block and QuickTime image descriptions of 65535 × 65535 pixels), written by HeaderSizedAllocationTests for this repository, and
   pictures whose 16-bit sizes wrap negative (65535-wide stretches and ovals), written by DegenerateGeometryTests, a matte whose word-aligned end
   is past its block, and two mutated pictures the AFL fuzzer found hanging and crashing. Public domain (CC0).
+
+fuzz/lottie-seeds/
+  Small animations written for the lottie fuzz target, one of them also packed as a .lottie package (with a theme and a 2 x 2
+  picture) and as a .tgs sticker. Made for this repository. Public domain (CC0).

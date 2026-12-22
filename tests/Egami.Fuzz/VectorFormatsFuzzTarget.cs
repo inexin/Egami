@@ -8,7 +8,7 @@ namespace Egami.Fuzz;
 /// <summary>
 /// OpenDocument and CorelDRAW drawings: <see cref="VectorDrawing.Load(ReadOnlyMemory{byte}, VectorLoadOptions?)"/> with a password (so the
 /// decryption is reached), every page drawn on a small raster and recorded on a <see cref="PictureRecorder"/>, then Probe and Load
-/// through <see cref="VectorFormat.Odg"/> and <see cref="VectorFormat.Cdr"/>. Input that starts like JSON also goes to
+/// through <see cref="VectorFormat.Odg"/> and <see cref="VectorFormat.Cdr"/>. Input that starts like JSON, gzip or a ZIP also goes to
 /// <see cref="LottieAnimation"/>: three moments drawn small, then Probe and Load through <see cref="VectorFormat.Lottie"/>.
 /// Only an <see cref="EgamiException"/> may come out.
 /// </summary>
@@ -23,6 +23,12 @@ internal static class VectorFormatsFuzzTarget
         {
             Lottie(data, context);
             return;
+        }
+
+        // A .tgs sticker or a .lottie package; a ZIP goes on to the drawings below too.
+        if (data.AsSpan().StartsWith((ReadOnlySpan<byte>)[0x1F, 0x8B]) || data.AsSpan().StartsWith("PK\u0003\u0004"u8))
+        {
+            Lottie(data, context);
         }
 
         try

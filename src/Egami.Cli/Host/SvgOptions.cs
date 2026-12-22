@@ -27,7 +27,7 @@ internal sealed class SvgOptions
 
     private readonly Option<double?> _animate = new("--animate")
     {
-        Description = "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds.",
+        Description = "Load an animated SVG input as all its frames, this many a second (30 when no rate is given): one loop, or up to the end of its last animation, at most 10 seconds. A Lottie input is loaded at this rate.",
         HelpName = "fps",
         Arity = ArgumentArity.ZeroOrOne,
         Recursive = true,
@@ -35,7 +35,7 @@ internal sealed class SvgOptions
 
     private readonly Option<string?> _at = new("--at")
     {
-        Description = "Draw an SVG input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.",
+        Description = "Draw an SVG or Lottie input as it looks this long after it loads, such as 1.5s, 1500ms or 1.5 (seconds); with --animate, the first frame's moment.",
         HelpName = "time",
         Recursive = true,
     };

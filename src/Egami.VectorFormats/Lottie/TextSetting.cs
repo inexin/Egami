@@ -55,7 +55,7 @@ internal sealed class TextSetting
 
         ISetter setter = OwnSetter.Create(text, family, font?.Style ?? "", document.Size, sources, outline) is ISetter own
             ? own
-            : new FontSetter(Match(sources.Collection ?? FontCollection.System, family, font), sources.Collection ?? FontCollection.System, document.Size);
+            : new FontSetter(sources.PackagedByName.GetValueOrDefault(document.FontName) ?? Match(sources, family, font), sources.Collection ?? FontCollection.System, document.Size);
 
         List<TextLetter> letters = [];
         List<float> widths = [];
@@ -154,7 +154,7 @@ internal sealed class TextSetting
         yield return string.Concat(texts.GetRange(start, texts.Count - start));
     }
 
-    private static Typeface? Match(FontCollection fonts, string family, LottieFont? font)
+    private static Typeface? Match(TextSources sources, string family, LottieFont? font)
     {
         string style = font?.Style ?? "";
         bool Has(string word) => style.Contains(word, StringComparison.OrdinalIgnoreCase);
@@ -169,7 +169,8 @@ internal sealed class TextSetting
             : Has("bold") ? 700
             : 400;
         FontStyle wanted = new(weight, Slant: Has("italic") || Has("oblique") ? FontSlant.Italic : FontSlant.Upright);
-        return fonts.MatchTypeface(family, wanted) ?? fonts.Match(GenericFamily.SansSerif, wanted)?.Typeface;
+        FontCollection fonts = sources.Collection ?? FontCollection.System;
+        return sources.Packaged.MatchTypeface(family, wanted) ?? fonts.MatchTypeface(family, wanted) ?? fonts.Match(GenericFamily.SansSerif, wanted)?.Typeface;
     }
 
     private interface ISetter

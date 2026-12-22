@@ -14,6 +14,7 @@ using Egami.Formats.Psd;
 using Egami.Formats.Tga;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
+using Egami.VectorFormats;
 
 namespace Egami.Cli.Commands;
 
@@ -45,6 +46,7 @@ internal static class InfoCommands
             List<InputFile> inputs = options.ExpandInputs(session, result);
             bool everything = result.GetValue(all), asJson = result.GetValue(json), check = result.GetValue(checkCog);
             int?[] paletteColors = new int?[inputs.Count];
+            LottieAnimation?[] animations = new LottieAnimation?[inputs.Count];
             List<(InputFile File, RasterInfo? Info, RasterMetadata? Metadata, CloudOptimizedCheck? Cog)> found = [.. inputs.Select(i => (i, (RasterInfo?)null, (RasterMetadata?)null, (CloudOptimizedCheck?)null))];
             int code = Batch.Run(session, inputs, batch with { FailFast = batch.FailFast }, InputSource.Each(input =>
             {
@@ -67,10 +69,12 @@ internal static class InfoCommands
 
                 // An indexed file's palette size comes from its header, as its index depth does; no pixel is decoded.
                 int? colors = info.BitsPerIndex is null ? null : PaletteColors(metadata ?? TryReadMetadata(session, input));
+                LottieAnimation? animation = info.Format == VectorFormat.Lottie ? LoadLottie(session, input) : null;
                 lock (found)
                 {
                     found[input.File.Index] = (input.File, info, metadata, cog);
                     paletteColors[input.File.Index] = colors;
+                    animations[input.File.Index] = animation;
                 }
 
                 return [];
@@ -93,7 +97,7 @@ internal static class InfoCommands
                     {
                         if (info is not null)
                         {
-                            WriteJson(writer, file, info, metadata, cog, check, paletteColors[file.Index]);
+                            WriteJson(writer, file, info, metadata, cog, check, paletteColors[file.Index], animations[file.Index]);
                         }
                     }
 
@@ -108,6 +112,10 @@ internal static class InfoCommands
                     if (info is not null)
                     {
                         WriteText(session.Console.Text, file, info, metadata, cog, check, paletteColors[file.Index]);
+                        if (animations[file.Index] is { } animation)
+                        {
+                            WriteText(session.Console.Text, animation);
+                        }
                     }
                 }
             }
@@ -220,7 +228,7 @@ internal static class InfoCommands
         }
     }
 
-    private static void WriteJson(Utf8JsonWriter json, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check, int? colors)
+    private static void WriteJson(Utf8JsonWriter json, InputFile file, RasterInfo info, RasterMetadata? metadata, CloudOptimizedCheck? cog, bool check, int? colors, LottieAnimation? animation)
     {
         json.WriteStartObject();
         json.WriteString("path", file.Display);
@@ -295,7 +303,100 @@ internal static class InfoCommands
             MetadataReport.WriteJson(json, metadata, everything: false);
         }
 
+        if (animation is not null)
+        {
+            WriteJson(json, animation);
+        }
+
         json.WriteEndObject();
+    }
+
+    // What a Lottie animation holds that an image's information does not say.
+    private static LottieAnimation LoadLottie(CliSession session, InputSource input)
+    {
+        LottieDecodeOptions? chosen = session.Lottie;
+        return LottieAnimation.Load(input.Bytes(session), new LottieLoadOptions
+        {
+            Context = session.Context with { Diagnostics = null },
+            AnimationId = chosen?.AnimationId,
+            ThemeId = chosen?.ThemeId,
+            Slots = chosen?.Slots,
+        });
+    }
+
+    private static void WriteText(TextWriter output, LottieAnimation animation)
+    {
+        output.WriteLine($"  lottie         {Number(animation.FrameRate)} fps, {Number(animation.Duration.TotalSeconds)} s");
+        if (animation.AnimationId is { } id)
+        {
+            output.WriteLine($"  animations     {Names(animation.AnimationIds)} (loaded: {CredentialsCommands.Safe(id)})");
+        }
+
+        if (animation.ThemeIds.Count > 0)
+        {
+            output.WriteLine($"  themes         {Names(animation.ThemeIds)} (applied: {(animation.ThemeId is { } theme ? CredentialsCommands.Safe(theme) : "none")})");
+        }
+
+        if (animation.SlotIds.Count > 0)
+        {
+            output.WriteLine($"  slots          {Names(animation.SlotIds)}");
+        }
+
+        foreach (LottieMarker marker in animation.Markers)
+        {
+            output.WriteLine($"  marker         {CredentialsCommands.Safe(marker.Name)} at {Number(marker.Time.TotalSeconds)} s for {Number(marker.Duration.TotalSeconds)} s");
+        }
+
+        foreach (EgamiDiagnostic warning in animation.Warnings)
+        {
+            output.WriteLine($"  warning        {warning.Id}: {CredentialsCommands.Safe(warning.Message)}");
+        }
+
+        static string Names(IReadOnlyList<string> names) => string.Join(", ", names.Select(CredentialsCommands.Safe));
+        static string Number(double value) => value.ToString("0.###", CultureInfo.InvariantCulture);
+    }
+
+    private static void WriteJson(Utf8JsonWriter json, LottieAnimation animation)
+    {
+        json.WriteStartObject("lottie");
+        json.WriteNumber("frameRate", animation.FrameRate);
+        json.WriteNumber("seconds", animation.Duration.TotalSeconds);
+        json.Text("name", animation.Name.Length > 0 ? animation.Name : null);
+        json.Text("animation", animation.AnimationId);
+        json.Text("theme", animation.ThemeId);
+        Strings("animations", animation.AnimationIds);
+        Strings("themes", animation.ThemeIds);
+        Strings("slots", animation.SlotIds);
+        json.WriteStartArray("markers");
+        foreach (LottieMarker marker in animation.Markers)
+        {
+            json.WriteStartObject();
+            json.WriteString("name", marker.Name);
+            json.WriteNumber("start", marker.Time.TotalSeconds);
+            json.WriteNumber("seconds", marker.Duration.TotalSeconds);
+            json.WriteEndObject();
+        }
+
+        json.WriteEndArray();
+        json.WriteStartArray("warnings");
+        foreach (EgamiDiagnostic warning in animation.Warnings)
+        {
+            json.WriteStringValue($"{warning.Id}: {warning.Message}");
+        }
+
+        json.WriteEndArray();
+        json.WriteEndObject();
+
+        void Strings(string name, IReadOnlyList<string> values)
+        {
+            json.WriteStartArray(name);
+            foreach (string value in values)
+            {
+                json.WriteStringValue(value);
+            }
+
+            json.WriteEndArray();
+        }
     }
 
     private static void ListFormats(CliSession session, bool asJson)

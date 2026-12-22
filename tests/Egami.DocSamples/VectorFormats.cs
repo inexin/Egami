@@ -1,3 +1,5 @@
+using System.IO.Compression;
+
 using Egami.Drawing;
 using Egami.Formats;
 using Egami.Pixels;
@@ -120,6 +122,58 @@ public class VectorFormats
         #endregion
         Assert.Equal(200, (int)animation.Size.X);
         Assert.True(loaded.FrameCount > 30);
+    }
+
+    // A .lottie package of one square whose colour is the slot "brand", with a theme that makes it blue.
+    private static void WritePackage(string path)
+    {
+        const string Animation = """{"v":"5.7.0","w":100,"h":100,"fr":10,"ip":0,"op":10,"slots":{"brand":{"p":{"a":0,"k":[1,0,0]}}},"layers":[{"ty":4,"ip":0,"op":10,"ks":{},"shapes":[{"ty":"rc","p":{"a":0,"k":[50,50]},"s":{"a":0,"k":[60,60]}},{"ty":"fl","c":{"a":0,"k":[1,0,0],"sid":"brand"},"o":{"a":0,"k":100}}]}]}""";
+        using ZipArchive zip = ZipFile.Open(path, ZipArchiveMode.Create);
+        foreach ((string name, string content) in new[]
+        {
+            ("manifest.json", """{"version":"2","animations":[{"id":"square"}],"themes":[{"id":"night"}]}"""),
+            ("a/square.json", Animation),
+            ("t/night.json", """{"rules":[{"id":"brand","type":"Color","value":[0,0,1]}]}"""),
+        })
+        {
+            using StreamWriter writer = new(zip.CreateEntry(name).Open());
+            writer.Write(content);
+        }
+    }
+
+    [Fact]
+    public void ThemeAndFillALottiePackage()
+    {
+        string path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"egami-doc-{Guid.NewGuid():N}.lottie");
+        WritePackage(path);
+        try
+        {
+            #region lottie-slots
+            // What a .lottie package holds, and one of its themes applied.
+            LottieAnimation night = LottieAnimation.Load(path, new LottieLoadOptions { ThemeId = "night" });
+            Console.WriteLine($"{night.AnimationId} of {string.Join(", ", night.AnimationIds)}; themes: {string.Join(", ", night.ThemeIds)}");
+
+            // A value of your own for a slot, which comes before the theme's.
+            LottieAnimation green = LottieAnimation.Load(path, new LottieLoadOptions
+            {
+                Slots = new Dictionary<string, LottieSlotValue> { ["brand"] = LottieSlotValue.FromColor(new RgbaF32(0, 0.5f, 0, 1)) },
+            });
+            #endregion
+            using Raster<Rgba8> blue = night.Rasterize<Rgba8>(), own = green.Rasterize<Rgba8>();
+            Assert.Equal(new Rgba8(0, 0, 255, 255), blue.GetPixel(50, 50));
+            Assert.Equal(128, own.GetPixel(50, 50).G);
+
+            #region lottie-format
+            // Raster.Load reads .json, .lottie and .tgs once the format is registered; the options choose what to load.
+            EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Lottie);
+            using Raster moment = Raster.Load(path, context, new LottieDecodeOptions { ThemeId = "night", Time = TimeSpan.FromSeconds(0.5), Scale = 2 });
+            #endregion
+            Assert.Equal((200, 1), (moment.Width, moment.FrameCount));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
     }
 
     [Fact]

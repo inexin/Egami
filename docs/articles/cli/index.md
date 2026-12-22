@@ -97,6 +97,19 @@ egami resize "icons/*.svg" --size 64x64 --animate -o "anim/{name}.webp"
 egami convert spinner.svg --at 0.5s -o still.png
 ```
 
+[Lottie](../guides/lottie.md) animations (`.json`, `.lottie` and `.tgs`) load as all their frames, at the file's rate and 30 a
+second at most; `--animate` sets another rate and `--at` draws one moment. A folder gives only the `.json` files that start as
+Lottie does. From a `.lottie` package `--animation <id>` picks the animation and `--theme <id>` a theme (`--theme ""` applies
+none). `--slot name=value`, repeated for more slots, gives a slot a value: a colour (`#ff8800`), a number, a pair (`50,20`),
+`@logo.png` for a picture, or text (`text:12` for text that looks like a number). `info` lists an animation's duration,
+animations, themes, slots, markers and warnings, under `lottie` with `--json`.
+
+```text
+egami info sticker.tgs
+egami convert loader.lottie --theme night --slot "title=text:Hello" -o loader.gif
+egami convert loader.json --at 1s --slot brand=#0a7 -o poster.png
+```
+
 ## Sizes
 
 `resize`, `thumbnail` and the `resize` step take the size syntax, the common subset of ImageMagick's geometry:

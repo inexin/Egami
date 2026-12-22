@@ -1,5 +1,6 @@
 using Egami.Cli.Host;
 using Egami.Formats;
+using Egami.VectorFormats;
 
 namespace Egami.Cli.Pipeline;
 
@@ -25,7 +26,7 @@ internal sealed class InputSource
     {
         if (_info is null)
         {
-            ReaderOptions? read = session.Reading(null, File.Path);
+            ReaderOptions? read = session.Reading(null, Named(session));
             _info = File.Path is { } path ? Raster.Probe(path, session.Context, read) : Raster.Probe(Stdin(session), session.Context, read);
             session.Info($"{File.Display}: {_info.Format.Name} {_info.Width}x{_info.Height}");
         }
@@ -44,22 +45,31 @@ internal sealed class InputSource
     /// <summary>Decodes the input.</summary>
     public Raster Load(CliSession session, ReaderOptions? options = null)
     {
-        options = session.Reading(options, File.Path);
+        options = session.Reading(options, Named(session));
         return File.Path is { } path ? Raster.Load(path, session.Context, options) : Raster.Load(Stdin(session), session.Context, options);
     }
 
     /// <summary>Reads the input's metadata without decoding pixels.</summary>
     public Metadata.RasterMetadata ReadMetadata(CliSession session)
     {
-        ReaderOptions? options = session.Reading(null, File.Path);
+        ReaderOptions? options = session.Reading(null, Named(session));
         return File.Path is { } path ? Raster.ReadMetadata(path, session.Context, options) : Raster.ReadMetadata(Stdin(session), session.Context, options);
     }
 
     /// <summary>Decodes every image of the input as a list (frames of an animation, pages, icon entries).</summary>
     public RasterList LoadAll(CliSession session, ReaderOptions? options = null)
     {
-        options = session.Reading(options, File.Path);
+        options = session.Reading(options, Named(session));
         return File.Path is { } path ? Raster.LoadAll(path, session.Context, options) : Raster.LoadAll(Stdin(session), session.Context, options);
+    }
+
+    /// <summary>
+    /// The input's path; for standard input holding a Lottie animation that <c>--at</c> or <c>--animate</c> are for, a name that
+    /// says so.
+    /// </summary>
+    public string? Named(CliSession session)
+    {
+        return File.Path ?? (session.Svg is not null && VectorFormat.Lottie.Matches(Stdin(session)) ? "stdin.lottie" : null);
     }
 
     /// <summary>The input's bytes.</summary>

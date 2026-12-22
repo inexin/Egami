@@ -3,7 +3,7 @@
 Egami.VectorFormats reads vector drawings from other programs and draws them onto Egami.Drawing's canvas. This preview reads
 OpenDocument drawings (LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too) and
 CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 3 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
-stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size. It also plays Lottie animations (.json).
+stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size. It also plays Lottie animations (.json, .lottie, .tgs).
 
 Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing` and `Egami.Fonts`.
 
@@ -24,7 +24,10 @@ Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing`
 - `animation.Rasterize<TPixel>(time)`, `RasterizeAnimation<TPixel>()`, `RenderFrames<TPixel>()` and `Draw(canvas, box, time)`.
 - `LottieLoadOptions.Fonts`: a `FontCollection` for text whose outlines the file does not carry (default: installed fonts).
 - `LottieLoadOptions.Resolver`: opens pictures outside the file (`Egami.Svg.SvgResolvers.SameDirectory`).
-- `EgamiContext.WithFormat(VectorFormat.Lottie)`: `.json` animations load through `Raster.Load`, every frame.
+- `LottieLoadOptions.AnimationId`, `ThemeId` and `Slots` (`LottieSlotValue.FromColor`, `FromText`, ...): choose from a `.lottie`
+  package and fill slots; `animation.AnimationIds`, `ThemeIds` and `SlotIds` list them.
+- `EgamiContext.WithFormat(VectorFormat.Lottie)`: animations load through `Raster.Load`, every frame; `LottieDecodeOptions`
+  chooses the animation, theme, slots, scale, frame rate or one moment.
 
 ## Samples
 
@@ -63,6 +66,12 @@ As an animated GIF:
 With pictures beside it, and through `Raster.Load`:
 
 {{sample VectorFormats.cs#lottie-resolver}}
+
+A `.lottie` package, its themes and slots:
+
+{{sample VectorFormats.cs#lottie-slots}}
+
+{{sample VectorFormats.cs#lottie-format}}
 
 ## Common mistakes
 

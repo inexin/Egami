@@ -1,3 +1,5 @@
+using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Numerics;
 using System.Text.Json;
 
@@ -24,8 +26,12 @@ public sealed class LottieAnimation
     private readonly Document _document;
     private readonly EgamiContext _context;
 
-    private LottieAnimation(Document document, IReadOnlyList<EgamiDiagnostic> warnings, EgamiContext context)
+    private LottieAnimation(Document document, IReadOnlyList<EgamiDiagnostic> warnings, EgamiContext context, string[] animations, string[] themes, string? animation, string? theme)
     {
+        AnimationIds = Array.AsReadOnly(animations);
+        ThemeIds = Array.AsReadOnly(themes);
+        AnimationId = animation;
+        ThemeId = theme;
         _document = document;
         _context = context;
         Warnings = warnings;
@@ -53,6 +59,18 @@ public sealed class LottieAnimation
 
     /// <summary>Gets the names of the file's slots, the values it lets a theme replace.</summary>
     public IReadOnlyList<string> SlotIds { get; }
+
+    /// <summary>Gets the ids of the animations a .lottie package holds, in its order; empty for a .json or .tgs file.</summary>
+    public IReadOnlyList<string> AnimationIds { get; }
+
+    /// <summary>Gets the ids of a .lottie package's themes; empty for a .json or .tgs file.</summary>
+    public IReadOnlyList<string> ThemeIds { get; }
+
+    /// <summary>Gets the id of the animation loaded from a .lottie package, or <see langword="null"/> for a .json or .tgs file.</summary>
+    public string? AnimationId { get; }
+
+    /// <summary>Gets the id of the theme applied, or <see langword="null"/> when none is.</summary>
+    public string? ThemeId { get; }
 
     /// <summary>Gets what the load left out or changed.</summary>
     public IReadOnlyList<EgamiDiagnostic> Warnings { get; }
@@ -205,13 +223,66 @@ public sealed class LottieAnimation
     {
         EgamiContext context = options.EffectiveContext;
         LottieReport report = new();
-        Document document = Reader.Read(data, options, context, report);
+        if (LottiePackage.IsGzip(data.Span))
+        {
+            data = LottiePackage.Gunzip(data, context.Limits);
+        }
+
+        using LottiePackage? package = LottiePackage.IsZip(data.Span) ? LottiePackage.Open(data, context.Limits) : null;
+        PackagedAnimation? chosen = null;
+        byte[]? theme = null;
+        string? themeId = null;
+        if (package is not null)
+        {
+            string wanted = options.AnimationId ?? package.Initial ?? package.Animations[0].Id;
+            chosen = Array.Find(package.Animations, a => a.Id == wanted);
+            if (chosen is null)
+            {
+                chosen = options.AnimationId is null ? package.Animations[0]
+                    : throw new ArgumentException($"The package has no animation \"{wanted}\"; it has {Names(package.Animations.Select(a => a.Id))}.", nameof(options));
+            }
+
+            data = package.Animation(chosen.Id)
+                ?? throw new CorruptDataException("Lottie", 0, "The manifest of the .lottie package names an animation it does not hold.");
+            themeId = options.ThemeId ?? chosen.InitialTheme;
+            if (string.IsNullOrEmpty(themeId))
+            {
+                themeId = null;
+            }
+            else
+            {
+                theme = package.Theme(themeId);
+                if (theme is null)
+                {
+                    if (options.ThemeId is not null)
+                    {
+                        throw new ArgumentException($"The package has no theme \"{themeId}\"; it has {Names(package.Themes)}.", nameof(options));
+                    }
+
+                    report.Warn("Lottie.Theme", "The theme the package starts with is not in it.");
+                    themeId = null;
+                }
+            }
+        }
+        else if (options.AnimationId is not null || !string.IsNullOrEmpty(options.ThemeId))
+        {
+            throw new ArgumentException("Only a .lottie package has animations and themes to choose from.", nameof(options));
+        }
+
+        Document document = Reader.Read(data, options, context, report, package, theme, chosen?.Id ?? "");
         if (deliver)
         {
             report.Deliver(context);
         }
 
-        return new LottieAnimation(document, report.Warnings, context);
+        return new LottieAnimation(document, report.Warnings, context,
+            package is null ? [] : [.. package.Animations.Select(a => a.Id)], package?.Themes ?? [], chosen?.Id, themeId);
+    }
+
+    private static string Names(IEnumerable<string> ids)
+    {
+        string names = string.Join(", ", ids.Take(20));
+        return names.Length == 0 ? "none" : names;
     }
 
     /// <summary>
@@ -220,6 +291,77 @@ public sealed class LottieAnimation
     /// transform "ks" or "ddd", or an asset with an "id" and a picture or layers.
     /// </summary>
     internal static bool Matches(ReadOnlySpan<byte> header)
+    {
+        // A .tgs is gzipped Lottie, a .lottie package a ZIP.
+        if (LottiePackage.IsGzip(header))
+        {
+            return MatchesJson(Unpacked(header.ToArray(), gzip: true));
+        }
+
+        return LottiePackage.IsZip(header) ? MatchesPackage(header) : MatchesJson(header);
+    }
+
+    // What the start of a compressed stream holds; the header may cut it anywhere.
+    private static byte[] Unpacked(byte[] data, bool gzip, int offset = 0)
+    {
+        byte[] start = new byte[4096];
+        int length = 0;
+        try
+        {
+            using MemoryStream input = new(data, offset, data.Length - offset, writable: false);
+            using Stream stream = gzip ? new GZipStream(input, CompressionMode.Decompress) : new DeflateStream(input, CompressionMode.Decompress);
+            int read;
+            while (length < start.Length && (read = stream.Read(start, length, start.Length - length)) > 0)
+            {
+                length += read;
+            }
+        }
+        catch (InvalidDataException)
+        {
+        }
+
+        return start[..length];
+    }
+
+    // Whether a ZIP's first local headers are a dotLottie package's: a manifest that lists animations, or a Lottie file in
+    // one of its animation folders.
+    private static bool MatchesPackage(ReadOnlySpan<byte> header)
+    {
+        for (int at = 0; at + 30 <= header.Length; at++)
+        {
+            int next = header[at..].IndexOf("PK\u0003\u0004"u8);
+            if (next < 0 || at + next + 30 > header.Length)
+            {
+                break;
+            }
+
+            at += next;
+            int method = BinaryPrimitives.ReadUInt16LittleEndian(header[(at + 8)..]);
+            int nameLength = BinaryPrimitives.ReadUInt16LittleEndian(header[(at + 26)..]);
+            int extraLength = BinaryPrimitives.ReadUInt16LittleEndian(header[(at + 28)..]);
+            if (at + 30 + nameLength > header.Length)
+            {
+                break;
+            }
+
+            ReadOnlySpan<byte> name = header.Slice(at + 30, nameLength);
+            bool manifest = name.SequenceEqual("manifest.json"u8);
+            bool animation = (name.StartsWith("a/"u8) || name.StartsWith("animations/"u8)) && name.EndsWith(".json"u8);
+            int data = at + 30 + nameLength + extraLength;
+            if ((manifest || animation) && data < header.Length && method is 0 or 8)
+            {
+                byte[] content = method == 8 ? Unpacked(header.ToArray(), gzip: false, data) : header[data..].ToArray();
+                if (manifest ? content.AsSpan().IndexOf("\"animations\""u8) >= 0 : MatchesJson(content))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool MatchesJson(ReadOnlySpan<byte> header)
     {
         if (header.StartsWith("\uFEFF"u8))
         {
@@ -367,7 +509,7 @@ public sealed class LottieAnimation
         return frame < _document.OutPoint ? frame : Math.Max(_document.InPoint, _document.OutPoint - 1e-3);
     }
 
-    private Raster<TPixel> RasterizeAt<TPixel>(int width, int height, EgamiContext context, LottieRenderOptions options, TimeSpan time)
+    internal Raster<TPixel> RasterizeAt<TPixel>(int width, int height, EgamiContext context, LottieRenderOptions options, TimeSpan time)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         Raster<TPixel> raster = Raster.Create<TPixel>(width, height, context);
