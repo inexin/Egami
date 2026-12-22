@@ -98,6 +98,25 @@ internal static class Seeds
     }
 
     /// <summary>
+    /// Blu-ray subtitle seeds: a small .sup file, and its segments without the .sup headers, as a Matroska block holds them.
+    /// </summary>
+    public static void WritePgs(string directory)
+    {
+        string seeds = Directory.CreateDirectory(Path.Combine(directory, "pgs")).FullName;
+        byte[] file = File.ReadAllBytes(Path.Combine("tests", "video", "corpus", "subtitles", "pictures", "pgs-sd.sup"));
+        File.WriteAllBytes(Path.Combine(seeds, "sup"), file);
+        List<byte> block = [];
+        for (int at = 0; at + 13 <= file.Length;)
+        {
+            int length = file[at + 11] << 8 | file[at + 12];
+            block.AddRange(file.AsSpan(at + 10, 3 + length));
+            at += 13 + length;
+        }
+
+        File.WriteAllBytes(Path.Combine(seeds, "block"), [.. block]);
+    }
+
+    /// <summary>
     /// Burn-in seeds: an ASS script with \pos, \move, \fad, \fade, layers and cues that collide; a WebVTT file with cue
     /// settings, a scrolling region, cues that overlap and ::cue style sheets; an SRT file with cues shown together; a full-ASS script
     /// with \t, karaoke, clips, 3D turns, shears, blurs, drawings, wrap styles and resets.
@@ -416,6 +435,7 @@ internal static class Seeds
         WriteSubtitles(directory);
         WriteBurnIn(directory);
         WriteVobSub(directory);
+        WritePgs(directory);
         WriteTrim(directory);
         WriteFfv1(directory);
         WriteQuickTime(directory);

@@ -31,7 +31,7 @@ SEEDS = {"avi": "tests/video/fuzz-seeds/avi/*", "mkv": "tests/video/fuzz-seeds/m
          "mp3raw": "tests/video/fuzz-seeds/mp3raw/*", "opusenc": "tests/video/fuzz-seeds/opusenc/*",
          "subs": "tests/video/fuzz-seeds/subs/*", "subtrack": "tests/video/fuzz-seeds/subtrack/*",
          "burnin": "tests/video/fuzz-seeds/burnin/* tests/video/fuzz-seeds/subs/*",
-         "vobsub": "tests/video/fuzz-seeds/vobsub/*",
+         "vobsub": "tests/video/fuzz-seeds/vobsub/*", "pgs": "tests/video/fuzz-seeds/pgs/*",
          "vp9enc": "tests/video/fuzz-seeds/vp9enc/*", "av1enc": "tests/video/fuzz-seeds/av1enc/*", "trim": "tests/video/fuzz-seeds/trim/*",
          "ffv1": "tests/video/fuzz-seeds/ffv1/*", "ffv1raw": "tests/video/fuzz-seeds/ffv1raw/*", "ffv1threads": "tests/video/fuzz-seeds/ffv1/*", "ffv1enc": "tests/video/fuzz-seeds/ffv1enc/*", "h264enc": "tests/video/fuzz-seeds/h264enc/*", "hevcenc": "tests/video/fuzz-seeds/hevcenc/*", "afilters": "tests/video/fuzz-seeds/afilters/*",
          "deinterlace": "tests/video/fuzz-seeds/deinterlace/*",
