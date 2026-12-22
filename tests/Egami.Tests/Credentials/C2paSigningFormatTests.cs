@@ -46,6 +46,71 @@ public class C2paSigningFormatTests
         Assert.Equal(Raster.Probe(source).FrameCount, Raster.Probe(file).FrameCount);
     }
 
+    // Found by the c2pa-sign fuzz target: a store put where the locator does not look would leave a file with no credentials,
+    // so a file whose layout has no place for one is refused.
+    public static TheoryData<string> DamagedFiles()
+    {
+        byte[] jpeg = Read("jpeg/duck-411.jpg");
+        byte[] gif = Read("gif/colors-2.gif");
+        byte[] webp = Read("webp/lossless-colors-16.webp");
+        byte[] badRiff = [.. webp];
+        BinaryPrimitives.WriteUInt32LittleEndian(badRiff.AsSpan(4), BinaryPrimitives.ReadUInt32LittleEndian(webp.AsSpan(4)) - 3);
+        byte[] badVersion = [.. gif];
+        badVersion[5] = (byte)'V';
+        return new TheoryData<string>
+        {
+            { Convert.ToBase64String(jpeg[..30]) },
+            { Convert.ToBase64String(gif[..14]) },
+            { Convert.ToBase64String(badVersion) },
+            { Convert.ToBase64String(badRiff) },
+            { Convert.ToBase64String([0, 0, 0, 0, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'a', (byte)'v', (byte)'i', (byte)'f', 0, 0, 0, 0, (byte)'a', (byte)'v', (byte)'i', (byte)'f', (byte)'m', (byte)'i', (byte)'f', (byte)'1']) },
+            { Convert.ToBase64String([0, 0, 0, 12, (byte)'J', (byte)'X', (byte)'L', (byte)' ', 13, 10, 0x87, 10, 0, 0, 0, 16, (byte)'f', (byte)'t', (byte)'y', (byte)'p', (byte)'j', (byte)'x', (byte)'l', (byte)' ', 0, 0, 0, 0, (byte)'j', (byte)'x', (byte)'l', (byte)' ']) },
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(DamagedFiles))]
+    public void AFileWithNoPlaceForTheStoreIsRefused(string base64)
+    {
+        byte[] file = Convert.FromBase64String(base64);
+        Assert.IsAssignableFrom<EgamiException>(Assert.ThrowsAny<Exception>(() => Sign(file)));
+    }
+
+    [Theory]
+    [InlineData("tiff/bilevel-packbits.tif", 259, 1536)]
+    [InlineData("tiff/pages3.tif", 262, 42)]
+    public void ATiffNoReaderReadsHasNoCredentialsInsteadOfFailing(string name, int tag, int value)
+    {
+        byte[] tiff = [.. Read(name)];
+        bool little = tiff[0] == 'I';
+        int ReadU16(int at) => little ? BinaryPrimitives.ReadUInt16LittleEndian(tiff.AsSpan(at)) : BinaryPrimitives.ReadUInt16BigEndian(tiff.AsSpan(at));
+        int ifd = (int)(little ? BinaryPrimitives.ReadUInt32LittleEndian(tiff.AsSpan(4)) : BinaryPrimitives.ReadUInt32BigEndian(tiff.AsSpan(4)));
+        int count = ReadU16(ifd);
+        bool patched = false;
+        for (int i = 0; i < count; i++)
+        {
+            int entry = ifd + 2 + (i * 12);
+            if (ReadU16(entry) == tag)
+            {
+                if (little)
+                {
+                    BinaryPrimitives.WriteUInt16LittleEndian(tiff.AsSpan(entry + 8), (ushort)value);
+                }
+                else
+                {
+                    BinaryPrimitives.WriteUInt16BigEndian(tiff.AsSpan(entry + 8), (ushort)value);
+                }
+
+                patched = true;
+            }
+        }
+
+        Assert.True(patched);
+        Assert.Null(Raster.ReadContentCredentials(tiff));
+        Exception? thrown = Record.Exception(() => Sign(tiff));
+        Assert.True(thrown is null or EgamiException, thrown?.ToString());
+    }
+
     [Theory]
     [MemberData(nameof(Files))]
     public void ChangingTheLastByteBreaksTheHash(string name)

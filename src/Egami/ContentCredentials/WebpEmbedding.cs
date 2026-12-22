@@ -66,6 +66,25 @@ internal sealed class WebpEmbedding : StoreEmbedding
             throw new CorruptDataException("WebP", 4, "The RIFF size does not fit the file.");
         }
 
+        // The chunk goes where the RIFF ends, so the chunks before it must end exactly there: otherwise it would land inside
+        // another chunk's data and no reader would find it.
+        long position = 12;
+        while (position < end)
+        {
+            if (position + 8 > end || ReadAt(stream, start, length, position, head) != 8)
+            {
+                throw new CorruptDataException("WebP", position, "The chunks do not end where the RIFF does.");
+            }
+
+            long chunkEnd = position + 8 + BinaryPrimitives.ReadUInt32LittleEndian(head[4..]);
+            if (chunkEnd > end)
+            {
+                throw new CorruptDataException("WebP", position, "A chunk runs past the end of the RIFF.");
+            }
+
+            position = chunkEnd + (chunkEnd & 1) > end ? end : chunkEnd + (chunkEnd & 1);
+        }
+
         return new WebpEmbedding(length, removed, end);
     }
 }

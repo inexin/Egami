@@ -25,6 +25,17 @@ public class C2paThumbnailSigningTests
     }
 
     [Fact]
+    public void AnEmbeddedFileSuperboxHasTheJumbfTypeOfAnEmbeddedFile()
+    {
+        byte[] file = Sign(Image(true, 60, 40), options: Thumbnails()).File;
+        // ISO 19566-5, Annex B gives the embedded file content type its own UUID, not one of C2PA's "xxxx0011-0010-8000-00AA00389B71".
+        byte[] jumd = [.. "jumd"u8, 0x40, 0xCB, 0x0C, 0x32, 0xBB, 0x8A, 0x48, 0x9D, 0xA7, 0x0B, 0x2A, 0xD6, 0xF4, 0x7F, 0x43, 0x69];
+        Assert.NotEqual(-1, file.AsSpan().IndexOf(jumd));
+        byte[] old = [.. "jumd"u8, (byte)'b', (byte)'f', (byte)'d', (byte)'b', 0x00, 0x11, 0x00, 0x10];
+        Assert.Equal(-1, file.AsSpan().IndexOf(old));
+    }
+
+    [Fact]
     public void ASignedFileCarriesAThumbnailOfItselfAndOneOfItsParent()
     {
         byte[] original = Image(true, 60, 40);

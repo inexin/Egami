@@ -29,6 +29,15 @@ Options:
   --keep <blocks>                      Blocks to keep, comma-separated: icc, exif, xmp, iptc, text, resolution.
   --remove-credentials                 Remove Content Credentials (C2PA). An edit otherwise keeps them, though they no longer verify.
   --reencode                           Decode and write the image again instead of editing the file, also into a lossy format, which costs a generation.
+  --sign                               Sign the result with Content Credentials (C2PA), recording the edit: the file's credentials become the parent, and the new ones verify. Needs --cert (and --key); without --sign an edit leaves old credentials in place, no longer valid.
+  --cert <file>                        The signer's certificate and the certificate authorities above it: a .pfx or .p12 file holding the key as well, or a PEM file (signer first, the key in it unless --key names a file). A self-signed root is left out of what is written, as C2PA asks.
+  --key <file>                         The signer's private key as PEM (PKCS #8, PKCS #1 or SEC1; encrypted PKCS #8 too), when --cert is a PEM file without it.
+  --password-env <name>                The name of an environment variable that holds the password of the key or .pfx file. Without it a password that is needed is asked for at the terminal. A password is never taken from the command line, where other programs can read it.
+  --tsa <url>                          The address of an RFC 3161 time stamping authority, which lets the credentials keep verifying after the certificate expires. It is sent a hash of the signature and nothing of the file. Redirects are not followed.
+  --require-tsa                        Refuse to sign when --tsa gives no valid time stamp, instead of signing without one and warning.
+  --ocsp                               Ask the certificate authority's OCSP responder whether the certificates are good and keep its answer in the signature, so a viewer can check revocation offline. This tells the responder which certificate signs.
+  --claim-generator <name[/version]>   The name, and after a slash the version, of the software the manifest names as its maker, such as MyApp/2.1.
+  --update-room <bytes>                With --sign: leave this many bytes in the store, so that credentials update can later add an update manifest to it.
   -?, -h, --help                       Show help and usage information
   -v, --verbose                        Write information to standard error.
   -vv, --debug                         Write debugging detail to standard error.

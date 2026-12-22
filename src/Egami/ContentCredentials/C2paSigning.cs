@@ -84,8 +84,9 @@ public sealed class C2paSigningOptions
     /// <summary>
     /// Gets how many bytes of padding to leave inside the store, so that <see cref="Raster.UpdateContentCredentials(string, C2paSigner, C2paManifestBuilder?, C2paSigningOptions?, EgamiContext?)"/>
     /// can later add an update manifest without changing the length of the store (and so without moving a byte that the hard
-    /// binding covers). Defaults to 0: the store is as small as it can be. About 6000 bytes hold an update manifest that
-    /// records one action, signed with an ES256 key and a short certificate chain.
+    /// binding covers). Defaults to 0: the store is as small as it can be. About 10000 bytes hold an update manifest that
+    /// records one action, signed with an ES256 key and a one-certificate chain (it takes about 9000); a longer chain, a bigger
+    /// key or a time stamp need more.
     /// </summary>
     public int UpdateRoom { get; init; }
 }

@@ -411,7 +411,8 @@ internal static class MetadataEditor
                 destination.Flush(flushToDisk: true);
             }
 
-            if (result.ChangedBlocks != MetadataBlocks.None || result.DroppedOtherData || result.RemovedContentCredentials)
+            // A signed file is a new file whatever the edit did.
+            if (result.ChangedBlocks != MetadataBlocks.None || result.DroppedOtherData || result.RemovedContentCredentials || result.Signing is not null)
             {
                 if (!OperatingSystem.IsWindows())
                 {

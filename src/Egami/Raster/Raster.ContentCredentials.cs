@@ -166,9 +166,10 @@ public abstract partial class Raster
             string? uri = xmp?.GetText(new XmpName(ProvenanceNamespace, "provenance"));
             return string.IsNullOrWhiteSpace(uri) || uri.StartsWith("self#jumbf", StringComparison.Ordinal) ? null : uri;
         }
-        catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException)
+        catch (Exception e) when (e is CorruptDataException or UnsupportedFormatException or NotSupportedException)
         {
-            // The question is only what the file says about a remote store; a file that cannot be read says nothing.
+            // The question is only what the file says about a remote store; a file that cannot be read says nothing (a TIFF
+            // whose compression or samples no reader reads says NotSupportedException).
             return null;
         }
     }

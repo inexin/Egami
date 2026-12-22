@@ -1,5 +1,5 @@
 Description:
-  Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked.
+  Serve egami's commands as tools to an AI assistant over the Model Context Protocol, on standard input and output. Tools read and write only inside the folders the assistant opened and those given with --allow, and never replace an input unless asked. Signing is off unless --sign-cert gives the server a key.
 
 Usage:
   egami mcp [options]
@@ -7,6 +7,10 @@ Usage:
 Options:
   --allow <folder>                     A folder the tools may read and write, besides the folders the assistant opened; give it once per folder. With neither, the working folder.
   --max-inputs <count>                 The most files one tool call may take; 1000 by default. [default: 1000]
+  --sign-cert <file>                   Let the tools sign with Content Credentials (C2PA), with this certificate: a .pfx file, or a PEM file with the chain, signer first. Without it the signing tools (credentials_sign, credentials_update) are not offered and the --sign of the metadata tools refuses. A call can never give a key, a password or a time stamp address: the server holds them.
+  --sign-key <file>                    The private key as PEM, when --sign-cert is a PEM file without it.
+  --sign-password-env <name>           The name of an environment variable that holds the password of the signing key or .pfx file. A server has no terminal to ask at.
+  --sign-tsa <url>                     The address of an RFC 3161 time stamping authority every signature asks for a time stamp.
   -?, -h, --help                       Show help and usage information
   -v, --verbose                        Write information to standard error.
   -vv, --debug                         Write debugging detail to standard error.

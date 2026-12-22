@@ -62,7 +62,7 @@ internal sealed class JxlEmbedding : StoreEmbedding
         }
 
         // Before the first box that holds the image, after the boxes that must come first.
-        long insertAt = length;
+        long insertAt = -1;
         long position = 0;
         Span<byte> box = stackalloc byte[16];
         while (ReadAt(stream, start, length, position, box[..8]) == 8)
@@ -97,6 +97,11 @@ internal sealed class JxlEmbedding : StoreEmbedding
             }
 
             position += size;
+        }
+
+        if (insertAt < 0)
+        {
+            throw new CorruptDataException("JPEG XL", position, "The container holds no image.");
         }
 
         if (removed.Count > 0)
