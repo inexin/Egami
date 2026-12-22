@@ -1796,6 +1796,51 @@ are one activity each.</p>
 <td>A safety limit is about to fail the load: its name, the limit and the value found</td>
 </tr>
 <tr>
+<td><code>Lottie.Cycle</code></td>
+<td>Warning</td>
+<td>Layers, mattes or precompositions of a Lottie animation hold each other; the cycle was cut (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.Expression</code></td>
+<td>Warning</td>
+<td>A Lottie property has an expression; scripts are never run, so the property keeps its keyframes (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.Image</code></td>
+<td>Warning</td>
+<td>A picture of a Lottie animation cannot be read, or is outside the file with no resolver allowing it; it was left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.MissingAsset</code></td>
+<td>Warning</td>
+<td>A Lottie layer names a precomposition or image asset that is not there (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.MissingLayer</code></td>
+<td>Warning</td>
+<td>A Lottie layer names a parent or matte source that is not there (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.ThreeD</code></td>
+<td>Warning</td>
+<td>A Lottie animation has 3D layers; they are drawn flat (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.TooDeep</code></td>
+<td>Warning</td>
+<td>Lottie precompositions or shape groups nest more than 32 deep; the deeper ones were left out (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.Unsupported</code></td>
+<td>Warning</td>
+<td>A feature of a Lottie animation is not drawn (the message says which) (Egami.VectorFormats)</td>
+</tr>
+<tr>
+<td><code>Lottie.Version</code></td>
+<td>Warning</td>
+<td>A Lottie file states a newer specification version than 1.0.1 (Egami.VectorFormats)</td>
+</tr>
+<tr>
 <td><code>Metafile.BadBitmap</code></td>
 <td>Warning</td>
 <td>A bitmap in a record or a pattern brush cannot be decoded; it is not drawn, or the brush draws black (Egami.Metafiles)</td>

@@ -4,7 +4,7 @@
 Egami.VectorFormats reads vector drawings from other programs and draws them onto Egami.Drawing's canvas. This preview reads
 OpenDocument drawings (LibreOffice Draw's `.odg` packages, `.otg` templates and flat `.fodg` files, encrypted ones too) and
 CorelDRAW drawings (`.cdr` and `.cdt` from CorelDRAW 3 to 2024) and CMX files (`.cmx`, and CorelDRAW 7 clip art). Pages
-stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size.
+stay vectors in PDF and SVG output and rasterize on any OS, at a DPI or a size. It also plays Lottie animations (.json).
 
 Namespaces: `Egami.VectorFormats`, with `Egami`, `Egami.Pixels`, `Egami.Drawing` and `Egami.Fonts`.
 
@@ -35,6 +35,11 @@ and no `Configuration`.
 - `VectorLoadOptions.Password`: opens an encrypted drawing; without it `Load` throws `VectorPasswordException`.
 - `EgamiContext.WithFormat(VectorFormat.Odg)`, `WithFormat(VectorFormat.Cdr)` and `WithFormat(VectorFormat.Cmx)`: drawings load through `Raster.Load`, a page picked with `Frames` and drawn at
   `VectorDecodeOptions.Dpi`.
+
+- `LottieAnimation.Load(path)` (also streams and bytes): `Size`, `FrameRate`, `Duration`, `Markers`, `SlotIds` and `Warnings`.
+- `animation.Rasterize<TPixel>(time)`, `RasterizeAnimation<TPixel>()`, `RenderFrames<TPixel>()` and `Draw(canvas, box, time)`.
+- `LottieLoadOptions.Resolver`: opens pictures outside the file (`Egami.Svg.SvgResolvers.SameDirectory`).
+- `EgamiContext.WithFormat(VectorFormat.Lottie)`: `.json` animations load through `Raster.Load`, every frame.
 
 ## Samples
 
@@ -118,6 +123,53 @@ catch (VectorPasswordException error) when (!error.WrongPassword)
 }
 ```
 
+A Lottie animation:
+
+```csharp
+LottieAnimation animation = LottieAnimation.Load(path);
+Console.WriteLine($"{animation.Name}: {animation.Size.X} by {animation.Size.Y}, {animation.Duration.TotalSeconds} s at {animation.FrameRate} frames a second");
+foreach (LottieMarker marker in animation.Markers)
+{
+    Console.WriteLine($"{marker.Name} at {marker.Time}");
+}
+
+// What the load left out, such as an expression or an effect.
+foreach (EgamiDiagnostic warning in animation.Warnings)
+{
+    Console.WriteLine($"{warning.Id}: {warning.Message}");
+}
+
+// One moment, at twice the animation's size over white.
+using Raster<Rgba8> still = animation.Rasterize<Rgba8>(
+    TimeSpan.FromSeconds(0.5), new LottieRenderOptions { Width = 400, Background = new RgbaF32(1, 1, 1, 1) });
+```
+
+As an animated GIF:
+
+```csharp
+// Every frame at the file's rate, 30 a second at most, looping; transparent where nothing is drawn.
+using Raster<Rgba8> frames = LottieAnimation.Load(path).RasterizeAnimation<Rgba8>(
+    new LottieAnimationOptions { Render = new LottieRenderOptions { Width = 100 } });
+frames.Save(output);
+```
+
+With pictures beside it, and through `Raster.Load`:
+
+```csharp
+// Nothing outside the file is opened unless a resolver allows it; this one allows the files of one folder.
+string folder = System.IO.Path.GetDirectoryName(path)!;
+using FileStream stream = File.OpenRead(path);
+LottieAnimation animation = LottieAnimation.Load(stream, new LottieLoadOptions
+{
+    Resolver = SvgResolvers.SameDirectory(folder),
+    BaseUri = new Uri(System.IO.Path.GetFullPath(path)),
+});
+
+// Or as an image format, so Raster.Load reads .json animations.
+EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Lottie);
+using Raster loaded = Raster.Load(path, context);
+```
+
 ## Common mistakes
 
 - Expecting LibreOffice's fonts on Windows or a server. Drawings name Liberation and DejaVu faces; metric-compatible faces are
@@ -130,10 +182,12 @@ catch (VectorPasswordException error) when (!error.WrongPassword)
 - Expecting Pantone and other palette colours from a CorelDRAW file that stores no value for them: they are drawn black, with
   a `Cdr.PaletteColor` warning.
 - Expecting text in CMX files: it is not drawn, with a `Cdr.TextSkipped` warning.
+- Expecting Lottie expressions or text to draw: they are left out with a `Lottie.*` warning.
 - Ignoring `Warnings`. Linked pictures, charts without a replacement picture, 3D scenes and form controls are left out there.
 
 ## More
 
 - Vector drawings guide: https://inexin.github.io/Egami/v1/articles/guides/vector-formats.html
+- Lottie guide: https://inexin.github.io/Egami/v1/articles/guides/lottie.html
 - Every page in one list: https://inexin.github.io/Egami/v1/llms.txt
 - API reference: https://inexin.github.io/Egami/v1/api/Egami.VectorFormats.html

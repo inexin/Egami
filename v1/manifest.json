@@ -26230,6 +26230,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "articles/guides/lottie.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/guides/lottie.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "articles/guides/machine-learning.md",
       "output": {
         ".html": {

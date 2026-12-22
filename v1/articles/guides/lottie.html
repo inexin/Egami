@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Lottie animations | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Lottie animations | Egami ">
+      
+      
+      <link rel="icon" href="../../images/favicon.ico">
+      <link rel="stylesheet" href="../../public/docfx.min.css">
+      <link rel="stylesheet" href="../../public/main.css">
+      <meta name="docfx:navrel" content="../../toc.html">
+      <meta name="docfx:tocrel" content="../toc.html">
+      
+      <meta name="docfx:rel" content="../../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/guides/lottie.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../../index.html">
+            <img id="logo" class="svg" src="../../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="lottie-animations">Lottie animations</h1>
+
+<p>Egami.VectorFormats plays <a href="https://lottie.github.io">Lottie</a> animations, the JSON files After Effects exporters such as
+Bodymovin write. It draws any moment at any size through Egami.Drawing's canvas, so shapes stay vectors on a PDF page or in SVG
+output, and it turns an animation into an animated raster for GIF, APNG or WebP. It only reads and draws, and it is fully
+managed. The reader follows the Lottie 1.0.1 specification.</p>
+<h2 id="loading">Loading</h2>
+<p><code>LottieAnimation.Load</code> reads a file, a stream or bytes in memory. <code>Size</code> is in pixels, <code>FrameRate</code> and <code>Duration</code> come from the
+file, <code>Markers</code> lists its named moments and <code>SlotIds</code> the values it lets a theme replace.</p>
+<pre><code class="lang-csharp">LottieAnimation animation = LottieAnimation.Load(path);
+Console.WriteLine($&quot;{animation.Name}: {animation.Size.X} by {animation.Size.Y}, {animation.Duration.TotalSeconds} s at {animation.FrameRate} frames a second&quot;);
+foreach (LottieMarker marker in animation.Markers)
+{
+    Console.WriteLine($&quot;{marker.Name} at {marker.Time}&quot;);
+}
+
+// What the load left out, such as an expression or an effect.
+foreach (EgamiDiagnostic warning in animation.Warnings)
+{
+    Console.WriteLine($&quot;{warning.Id}: {warning.Message}&quot;);
+}
+
+// One moment, at twice the animation's size over white.
+using Raster&lt;Rgba8&gt; still = animation.Rasterize&lt;Rgba8&gt;(
+    TimeSpan.FromSeconds(0.5), new LottieRenderOptions { Width = 400, Background = new RgbaF32(1, 1, 1, 1) });
+</code></pre>
+<p>An animation does not change once loaded, so threads may draw from one at the same time. A file that is not a Lottie animation
+throws a <code>CorruptDataException</code>; a file that passes a safety limit (<code>LottieLoadOptions.Context</code>) throws a
+<code>LimitExceededException</code>.</p>
+<h2 id="frames">Frames</h2>
+<p><code>Rasterize</code> draws one moment. <code>RasterizeAnimation</code> returns a raster with a frame for each moment, its delays and loop count set,
+so saving it writes an animation. By default it draws the whole animation at the file's frame rate, 30 a second at most, and
+merges frames that look alike into one that shows longer.</p>
+<pre><code class="lang-csharp">// Every frame at the file's rate, 30 a second at most, looping; transparent where nothing is drawn.
+using Raster&lt;Rgba8&gt; frames = LottieAnimation.Load(path).RasterizeAnimation&lt;Rgba8&gt;(
+    new LottieAnimationOptions { Render = new LottieRenderOptions { Width = 100 } });
+frames.Save(output);
+</code></pre>
+<p><code>RenderFrames</code> hands the frames over one at a time:</p>
+<pre><code class="lang-csharp">// One frame at a time, so a long animation never holds them all; each raster is yours to dispose.
+LottieAnimation animation = LottieAnimation.Load(data);
+foreach (LottieFrame&lt;Rgba8&gt; frame in animation.RenderFrames&lt;Rgba8&gt;(new LottieAnimationOptions { FrameRate = 10 }))
+{
+    using (frame.Raster)
+    {
+        Console.WriteLine($&quot;{frame.Time}: shown for {frame.Duration}&quot;);
+        count++;
+    }
+}
+</code></pre>
+<p><code>Draw</code> puts a moment on any canvas:</p>
+<pre><code class="lang-csharp">// Stretched to the box. The same call draws on a PDF page, where shapes stay vector.
+using Raster&lt;Rgba8&gt; sheet = Raster.Create&lt;Rgba8&gt;(600, 400);
+using RasterCanvas&lt;Rgba8&gt; canvas = sheet.CreateCanvas();
+animation.Draw(canvas, new RectF(20, 20, 200, 200), TimeSpan.FromSeconds(1));
+</code></pre><h2 id="pictures-outside-the-file-and-rasterload">Pictures outside the file, and <code>Raster.Load</code></h2>
+<p>Image layers usually embed their pictures. A picture the file only names is opened through <code>LottieLoadOptions.Resolver</code>, and not
+at all without one. <code>VectorFormat.Lottie</code> registers the format, so <code>Raster.Load</code> reads <code>.json</code> animations; a file counts as
+Lottie when its first 4 KB hold Lottie's keys, and loading it this way never opens anything outside it.</p>
+<pre><code class="lang-csharp">// Nothing outside the file is opened unless a resolver allows it; this one allows the files of one folder.
+string folder = System.IO.Path.GetDirectoryName(path)!;
+using FileStream stream = File.OpenRead(path);
+LottieAnimation animation = LottieAnimation.Load(stream, new LottieLoadOptions
+{
+    Resolver = SvgResolvers.SameDirectory(folder),
+    BaseUri = new Uri(System.IO.Path.GetFullPath(path)),
+});
+
+// Or as an image format, so Raster.Load reads .json animations.
+EgamiContext context = EgamiContext.Default.WithFormat(VectorFormat.Lottie);
+using Raster loaded = Raster.Load(path, context);
+</code></pre><h2 id="what-is-drawn">What is drawn</h2>
+<ul>
+<li>Shape, solid, image, null and precomposition layers, with parents, time ranges, time stretch and time remap.</li>
+<li>Rectangles, ellipses, stars, polygons and Bézier paths, in groups with their own transforms and opacity.</li>
+<li>Fills and strokes, solid or with linear and radial gradients; line widths, caps, joins, miter limits and dashes.</li>
+<li>Trim paths.</li>
+<li>Masks (add, subtract, intersect, inverted, with opacity) and track mattes (alpha and luma, plain and inverted).</li>
+<li>Keyframes with easing, holds, curved motion paths and auto-orientation.</li>
+<li>Slots, with the values the file gives them.</li>
+</ul>
+<h2 id="what-is-left-out">What is left out</h2>
+<p>Each of these is a warning with a <code>Lottie.*</code> id in <code>Warnings</code> (the <a href="../diagnostics.html">diagnostics catalog</a> lists them):</p>
+<ul>
+<li>Expressions. Egami never runs a script; the property keeps its keyframes.</li>
+<li>3D layers are drawn flat.</li>
+<li>Not drawn yet: text, merge paths, repeaters, offset and zigzag paths, blend modes, mask expansion and feather, and effects.</li>
+<li>Rounded corners, pucker and bloat, twist and layer styles.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/guides/lottie.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
