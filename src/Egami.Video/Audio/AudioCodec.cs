@@ -227,6 +227,12 @@ public static class AudioCodecs
     /// <summary>Gets the AAC codec: AAC LC decode and encode, and HE-AAC's AAC LC core decode.</summary>
     public static AudioCodec Aac => AacCodec.Instance;
 
+    /// <summary>Gets QuickTime's IMA 4:1 codec (decode only).</summary>
+    public static AudioCodec Ima4 => Ima4Codec.Instance;
+
+    /// <summary>Gets the MACE 3:1 and 6:1 codec (decode only).</summary>
+    public static AudioCodec Mace => MaceCodec.Instance;
+
     /// <summary>Creates a decoder for a track.</summary>
     /// <param name="track">The track.</param>
     /// <param name="options">How to decode, or <see langword="null"/> for the defaults.</param>

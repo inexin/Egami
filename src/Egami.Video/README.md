@@ -8,7 +8,8 @@ Egami rasters, so resizing, color conversion and drawing from Egami work on vide
 - Video codecs: AV1, VP9 and VP8 decode and encode (AV1 decodes equal to libaom, VP9 to libvpx), FFV1 for lossless
   archives and Motion JPEG. Classic QuickTime's Animation, Apple Video, Graphics, Cinepak, Planar RGB, PNG, Component Video, Intel Raw and raw RGB decode. H.264 decodes and encodes through the opt-in package Egami.Video.H264, and HEVC decodes through
   Egami.Video.Hevc.
-- Audio codecs: PCM, FLAC, Opus, ALAC and AAC LC decode and encode; Vorbis, MP3, AC-3 and G.711 decode; audio filters.
+- Audio codecs: PCM, FLAC, Opus, ALAC and AAC LC decode and encode; Vorbis, MP3, AC-3, G.711, IMA 4:1
+  and MACE decode; audio filters.
 - Remuxing, trimming with smart cut and seeking without decoding what need not be; SRT, WebVTT and ASS subtitles.
 - Asynchronous readers, writers and jobs for servers (`ReadFramesAsync`, `WriteFrameAsync`, `RemuxAsync`, `TranscodeAsync`):
   the packet reads and writes are awaited, while decoding and encoding stay synchronous.
