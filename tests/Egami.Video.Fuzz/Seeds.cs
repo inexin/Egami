@@ -238,6 +238,35 @@ internal static class Seeds
     }
 
     /// <summary>
+    /// Classic QuickTime seeds from the corpus (tests/video/corpus/quicktime): the sample description and first samples of
+    /// each codec and depth, those that fit in a few kilobytes.
+    /// </summary>
+    public static void WriteQuickTime(string directory)
+    {
+        string raw = Directory.CreateDirectory(Path.Combine(directory, "qtraw")).FullName;
+        foreach (string clip in (string[])["rle-16", "rle-24-odd", "rle-32", "rle-gray", "rpza", "rpza-odd", "smc", "smc-odd", "raw-1", "raw-8", "raw-16"])
+        {
+            using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine("tests", "video", "corpus", "quicktime", clip + ".mov"));
+            VideoTrackInfo track = demuxer.Info.VideoTrack!;
+            ReadOnlySpan<byte> entry = track.CodecPrivate.Span;
+            MemoryStream output = new();
+            output.Write([(byte)(track.Width - 1), (byte)(track.Height - 1), (byte)entry.Length, (byte)(entry.Length >> 8)]);
+            output.Write(entry);
+            for (int i = 0; i < 6 && output.Length < 8 << 10 && demuxer.ReadPacket() is { } packet; i++)
+            {
+                using (packet)
+                {
+                    int length = packet.Data.Length;
+                    output.Write([(byte)length, (byte)(length >> 8)]);
+                    output.Write(packet.Data.Span);
+                }
+            }
+
+            File.WriteAllBytes(Path.Combine(raw, clip + ".bin"), output.ToArray());
+        }
+    }
+
+    /// <summary>
     /// FFV1 seeds from the corpus (tests/video/corpus/ffv1): small clips whole for the file target, their first frames as raw
     /// packets for the decoder target, and settings bytes over a little picture data for the encoder target.
     /// </summary>
@@ -374,6 +403,7 @@ internal static class Seeds
         WriteVobSub(directory);
         WriteTrim(directory);
         WriteFfv1(directory);
+        WriteQuickTime(directory);
         WriteAudioFilters(directory);
         WriteDeinterlace(directory);
         File.WriteAllBytes(Path.Combine(y4m, "420.y4m"), [.. "YUV4MPEG2 W4 H2 F25:1 Ip A1:1 C420jpeg XCOLORRANGE=FULL\n"u8, .. "FRAME\n"u8, .. new byte[12], .. "FRAME\n"u8, .. new byte[12]]);

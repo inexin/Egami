@@ -34,7 +34,8 @@ SEEDS = {"avi": "tests/video/fuzz-seeds/avi/*", "mkv": "tests/video/fuzz-seeds/m
          "vobsub": "tests/video/fuzz-seeds/vobsub/*",
          "vp9enc": "tests/video/fuzz-seeds/vp9enc/*", "av1enc": "tests/video/fuzz-seeds/av1enc/*", "trim": "tests/video/fuzz-seeds/trim/*",
          "ffv1": "tests/video/fuzz-seeds/ffv1/*", "ffv1raw": "tests/video/fuzz-seeds/ffv1raw/*", "ffv1threads": "tests/video/fuzz-seeds/ffv1/*", "ffv1enc": "tests/video/fuzz-seeds/ffv1enc/*", "h264enc": "tests/video/fuzz-seeds/h264enc/*", "hevcenc": "tests/video/fuzz-seeds/hevcenc/*", "afilters": "tests/video/fuzz-seeds/afilters/*",
-         "deinterlace": "tests/video/fuzz-seeds/deinterlace/*"}
+         "deinterlace": "tests/video/fuzz-seeds/deinterlace/*",
+         "qtraw": "tests/video/fuzz-seeds/qtraw/*"}
 
 # The VP8 decoder itself is in Egami; its own fuzzing (Egami 2.3.5) covers it, and the vp8 target instruments it too.
 INSTRUMENT = {"h264": "sharpfuzz /out/Egami.Video.H264.dll", "h264threads": "sharpfuzz /out/Egami.Video.H264.dll", "h264enc": "sharpfuzz /out/Egami.Video.H264.dll", "hevc": "sharpfuzz /out/Egami.Video.Hevc.dll\nsharpfuzz /out/Egami.Heic.dll", "hevcthreads": "sharpfuzz /out/Egami.Video.Hevc.dll\nsharpfuzz /out/Egami.Heic.dll", "hevcenc": "sharpfuzz /out/Egami.Video.Hevc.dll\nsharpfuzz /out/Egami.Heic.dll", "vp8": "sharpfuzz /out/Egami.dll", "vp8threads": "sharpfuzz /out/Egami.dll", "av1": "sharpfuzz /out/Egami.dll", "av1threads": "sharpfuzz /out/Egami.dll",

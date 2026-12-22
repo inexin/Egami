@@ -49,6 +49,11 @@
     <Compile Include="..\Shared\FrameThreads\*.cs" Link="Shared\FrameThreads\%(Filename)%(Extension)" />
   </ItemGroup>
 
+  <!-- The classic QuickTime decoders and color tables shared with Egami.Formats.Extended's PICT, compiled in as internal source. -->
+  <ItemGroup>
+    <Compile Include="..\Shared\QuickTime\*.cs" Link="Shared\QuickTime\%(Filename)%(Extension)" />
+  </ItemGroup>
+
   <ItemGroup>
     <InternalsVisibleTo Include="Egami.Video.Tests" />
     <InternalsVisibleTo Include="Egami.Video.Benchmarks" />
