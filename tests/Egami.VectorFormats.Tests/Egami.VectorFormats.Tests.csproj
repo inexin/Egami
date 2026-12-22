@@ -23,5 +23,6 @@
 
   <ItemGroup>
     <Compile Include="..\Egami.Fuzz\VectorFormatsFuzzTarget.cs" Link="VectorFormatsFuzzTarget.cs" />
+    <None Include="../fonts/NotoSans-Regular.ttf" Link="fonts/NotoSans-Regular.ttf" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

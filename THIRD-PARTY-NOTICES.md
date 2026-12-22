@@ -2189,6 +2189,8 @@ specification offers under the MIT licence:
 
 ## lottie-web
 
+How much of a text animator's range each letter takes (`src/Egami.VectorFormats/Lottie/TextAnimation.cs`) follows lottie-web too.
+
 The zigzag, rounded corners and pucker and bloat modifiers in `src/Egami.VectorFormats/Lottie/Modifiers.cs` follow the
 code of lottie-web (<https://github.com/airbnb/lottie-web>), under the MIT licence:
 

@@ -33,7 +33,7 @@ internal sealed class Document
 }
 
 /// <summary>Reads Lottie JSON (specification 1.0.1) into the model, noting what it leaves out.</summary>
-internal sealed class Reader
+internal sealed partial class Reader
 {
     /// <summary>How deep precompositions and shape groups may nest.</summary>
     public const int MaxDepth = 32;
@@ -58,12 +58,15 @@ internal sealed class Reader
     private float _inPoint;
     private float _outPoint;
     private bool _byteColors;
+    private bool _absoluteTangents;
+    private readonly TextSources _text;
 
     private Reader(LottieLoadOptions options, EgamiContext context, LottieReport report)
     {
         _options = options;
         _context = context;
         _report = report;
+        _text = new TextSources { Collection = options.Fonts };
     }
 
     public static Document Read(ReadOnlyMemory<byte> data, LottieLoadOptions options, EgamiContext context, LottieReport report)
@@ -140,10 +143,7 @@ internal sealed class Reader
             }
         }
 
-        if (root.TryGetProperty("chars", out _) || root.TryGetProperty("fonts", out _))
-        {
-            _report.Warn("Lottie.Unsupported", "Text is not drawn yet.");
-        }
+        ReadTextSources(root);
 
         Composition composition = ReadComposition(layers, 0);
         if (Expanded(composition, []) > MaxExpandedLayers)
@@ -310,11 +310,11 @@ internal sealed class Reader
     private Layer ReadLayer(JsonElement item, int depth)
     {
         int type = (int)Number(item, "ty", -1);
-        LayerKind kind = type is >= 0 and <= 4 ? (LayerKind)type : LayerKind.Other;
+        LayerKind kind = type is >= 0 and <= 5 ? (LayerKind)type : LayerKind.Other;
         string name = Text(item, "nm") ?? "";
         if (kind == LayerKind.Other)
         {
-            _report.Warn("Lottie.Unsupported", type == 5 ? "Text is not drawn yet." : "A layer of a kind that is not drawn was left out.");
+            _report.Warn("Lottie.Unsupported", "A layer of a kind that is not drawn was left out.");
         }
 
         if (Flag(item, "ddd"))
@@ -352,6 +352,7 @@ internal sealed class Reader
             Color = kind == LayerKind.Solid ? HexColor(Text(item, "sc")) : default,
             Shapes = kind == LayerKind.Shape && item.TryGetProperty("shapes", out JsonElement shapes) ? ReadShapes(shapes, 0) : [],
             TimeRemap = item.TryGetProperty("tm", out JsonElement tm) ? ReadProperty(tm, 0f) : null,
+            Text = kind == LayerKind.Text ? ReadText(item) : null,
         };
 
         switch (kind)
@@ -1013,7 +1014,7 @@ internal sealed class Reader
     }
 
     // A Bézier object, or the array of one a keyframe holds.
-    private static BezierShape Bezier(JsonElement value, bool? closed)
+    private BezierShape Bezier(JsonElement value, bool? closed)
     {
         if (value.ValueKind == JsonValueKind.Array && value.GetArrayLength() > 0)
         {
@@ -1034,6 +1035,15 @@ internal sealed class Reader
         if (o.Length != v.Length)
         {
             Array.Resize(ref o, v.Length);
+        }
+
+        if (_absoluteTangents)
+        {
+            for (int k = 0; k < v.Length; k++)
+            {
+                i[k] -= v[k];
+                o[k] -= v[k];
+            }
         }
 
         return new BezierShape(v, i, o, value.TryGetProperty("c", out JsonElement c) ? c.ValueKind == JsonValueKind.True : closed ?? false);

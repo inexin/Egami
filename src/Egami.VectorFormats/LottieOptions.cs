@@ -1,4 +1,5 @@
 using Egami.Drawing;
+using Egami.Fonts;
 using Egami.Pixels;
 
 namespace Egami.VectorFormats;
@@ -17,6 +18,12 @@ public sealed record class LottieLoadOptions
     /// <c>Egami.Svg.SvgResolvers.SameDirectory</c> allows the files of one folder.
     /// </summary>
     public Func<Uri, Stream?>? Resolver { get; init; }
+
+    /// <summary>
+    /// Gets the fonts text is set in where the file does not hold its characters' outlines, or <see langword="null"/>, the
+    /// default, for <see cref="FontCollection.System"/>.
+    /// </summary>
+    public FontCollection? Fonts { get; init; }
 
     /// <summary>Gets the address relative picture names are resolved against; <see cref="LottieAnimation.Load(string, LottieLoadOptions?)"/> sets the file's own.</summary>
     public Uri? BaseUri { get; init; }

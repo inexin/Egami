@@ -52,14 +52,18 @@ internal sealed class Transform
         Matrix3x2 m = Matrix3x2.CreateTranslation(-anchor) * Matrix3x2.CreateScale(scale);
         if (skew != 0)
         {
-            float axis = SkewAxis.Scalar(frame) * (MathF.PI / 180);
-
-            // Within a degree of a right angle the tangent runs off to infinity.
-            float slant = MathF.Tan(-Math.Clamp(skew, -1.5533f, 1.5533f));
-            m *= Matrix3x2.CreateRotation(axis) * new Matrix3x2(1, 0, slant, 1, 0, 0) * Matrix3x2.CreateRotation(-axis);
+            m *= Skewing(skew, SkewAxis.Scalar(frame) * (MathF.PI / 180));
         }
 
         return m * Matrix3x2.CreateRotation(rotation) * Matrix3x2.CreateTranslation(PositionAt(frame));
+    }
+
+    /// <summary>The slant by <paramref name="skew"/> radians along an axis turned by <paramref name="axis"/> radians.</summary>
+    public static Matrix3x2 Skewing(float skew, float axis)
+    {
+        // Within a degree of a right angle the tangent runs off to infinity.
+        float slant = MathF.Tan(-Math.Clamp(skew, -1.5533f, 1.5533f));
+        return Matrix3x2.CreateRotation(axis) * new Matrix3x2(1, 0, slant, 1, 0, 0) * Matrix3x2.CreateRotation(-axis);
     }
 
     // The direction of travel, taken over a hundredth of a frame inside the keyframes' range.
@@ -211,6 +215,7 @@ internal enum LayerKind
     Image = 2,
     Null = 3,
     Shape = 4,
+    Text = 5,
     Other,
 }
 
@@ -291,6 +296,8 @@ internal sealed class Layer
     public ShapeItem[] Shapes { get; init; } = [];
 
     public Animatable? TimeRemap { get; init; }
+
+    public TextData? Text { get; init; }
 }
 
 /// <summary>The layers of the animation or of one precomposition.</summary>

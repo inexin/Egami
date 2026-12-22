@@ -1083,7 +1083,7 @@ public class LottieTests
         List<EgamiDiagnostic> seen = [];
         EgamiContext context = EgamiContext.Default with { Diagnostics = seen.Add };
 
-        Load(Anim("""{"ty":5,"ks":{}}"""), new LottieLoadOptions { Context = context });
+        Load(Anim("""{"ty":4,"ks":{},"shapes":[{"ty":"tw"}]}"""), new LottieLoadOptions { Context = context });
 
         Assert.Contains(seen, d => d.Id == "Lottie.Unsupported");
     }

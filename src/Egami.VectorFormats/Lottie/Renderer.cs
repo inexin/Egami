@@ -156,12 +156,82 @@ internal sealed class Renderer(Document document)
                     break;
                 }
 
+            case LayerKind.Text when layer.Text is TextData text:
+                DrawText(canvas, text, frame);
+                break;
+
             case LayerKind.Shape:
                 DrawGroup(canvas, layer.Shapes, layer.Shapes.Length, frame, null);
                 break;
         }
 
         canvas.RestoreToCount(count);
+    }
+
+    private void DrawText(Canvas canvas, TextData text, double frame)
+    {
+        if (text.At(frame) is not TextDocument document || document.Text.Length == 0)
+        {
+            return;
+        }
+
+        TextSetting setting = document.Setting ??= TextSetting.Of(document, text.Sources, Outline);
+        Count(setting.Letters.Length * (text.Animators.Length + 1L));
+        LetterLook[] looks = TextAnimation.At(text, document, setting, frame);
+        for (int i = 0; i < looks.Length; i++)
+        {
+            Path outline = setting.Letters[i].Outline;
+            LetterLook look = looks[i];
+            if (outline.IsEmpty || look.Opacity <= 0 || !IsFinite(look.Matrix))
+            {
+                continue;
+            }
+
+            Count(PaintWork + outline.Points.Length);
+            int saved = canvas.Save();
+            canvas.Concat(look.Matrix);
+            if (look.Opacity < 1)
+            {
+                canvas.SaveLayer(look.Opacity);
+            }
+
+            if (!document.StrokeOverFill)
+            {
+                StrokeLetter(canvas, outline, look);
+            }
+
+            if (look.Fill is Vector3 fill)
+            {
+                canvas.FillPath(outline, new SolidPaint(new RgbaF32(fill.X, fill.Y, fill.Z, 1)));
+            }
+
+            if (document.StrokeOverFill)
+            {
+                StrokeLetter(canvas, outline, look);
+            }
+
+            canvas.RestoreToCount(saved);
+        }
+    }
+
+    private static void StrokeLetter(Canvas canvas, Path outline, LetterLook look)
+    {
+        if (look.Stroke is Vector3 color && look.StrokeWidth > 0 && float.IsFinite(look.StrokeWidth))
+        {
+            canvas.StrokePath(outline, new Stroke(look.StrokeWidth) { Join = LineJoin.Round }, new SolidPaint(new RgbaF32(color.X, color.Y, color.Z, 1)));
+        }
+    }
+
+    // A character's outline from the file, its shapes as one, scaled from the size of 100 they are given at.
+    private Path Outline(ShapeItem[] shapes, float scale)
+    {
+        PathBuilder builder = new();
+        foreach (Contour contour in Collect(shapes, shapes.Length, 0))
+        {
+            contour.Transform(Matrix3x2.CreateScale(scale)).AddTo(builder);
+        }
+
+        return builder.ToPath();
     }
 
     private void ApplyMasks(Canvas canvas, Layer layer, double frame)
