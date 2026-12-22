@@ -25,7 +25,7 @@ public static partial class MediaFile
     /// <returns>What each output wrote.</returns>
     /// <exception cref="ArgumentException">No outputs are given, or an output's <see cref="VideoWriterOptions.FrameRate"/> is set.</exception>
     /// <exception cref="ArgumentOutOfRangeException">An output's size limits are less than its <see cref="TranscodeOutput.DivisibleBy"/>.</exception>
-    /// <exception cref="UnsupportedFormatException">The input is not a registered container, or no container writes an output's format.</exception>
+    /// <exception cref="UnsupportedFormatException">The input is not a registered container, is a reference movie that was not followed, or no container writes an output's format.</exception>
     /// <exception cref="InvalidDataException">The input has no video track that <see cref="TranscodeOptions.Tracks"/> passes.</exception>
     /// <exception cref="NotSupportedException">An output container cannot hold a copied audio track, or a codec cannot decode or encode.</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
@@ -68,7 +68,7 @@ public static partial class MediaFile
     /// <param name="cancellationToken">Stops the header reads, and then the job.</param>
     /// <returns>What each output wrote.</returns>
     /// <exception cref="ArgumentException">No outputs are given, or an output's <see cref="VideoWriterOptions.FrameRate"/> is set.</exception>
-    /// <exception cref="UnsupportedFormatException">The input is not a registered container, or no container writes an output's format.</exception>
+    /// <exception cref="UnsupportedFormatException">The input is not a registered container, is a reference movie that was not followed, or no container writes an output's format.</exception>
     /// <exception cref="OperationCanceledException">The job was cancelled.</exception>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/VideoPipelines.cs" region="video-transcode-outputs-async"/>
@@ -84,7 +84,7 @@ public static partial class MediaFile
         {
             cancellationToken.ThrowIfCancellationRequested();
             demuxer = input is FileStream or MemoryStream
-                ? OpenDemuxer(job.Source, context, leaveOpen: true)
+                ? await OpenThenFollowAsync(job.Source, context, leaveOpen: true, keepToken: false, cancellationToken).ConfigureAwait(false)
                 : await OpenStreamAsync(job.Source, leaveOpen: true, context, cancellationToken).ConfigureAwait(false);
         }
         catch

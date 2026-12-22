@@ -47,6 +47,38 @@ Matroska, whichever holds the codec. So does uncompressed video in another layou
 
 Packets of 2vuy, v210 and raw tracks are written as they come; planar 4:2:2, YUY2 and BGR packets are repacked frame by frame.
 
+## Compressed movie headers
+
+Some .mov files, mostly older ones made for the web, store the movie header compressed (cmov with zlib). They read, seek and
+remux like any other; there is nothing to set. The header may inflate to at most `MediaLimits.MaxHeaderBytes` (16 MB by
+default), else the open throws `LimitExceededException`; raise it for a very long movie. Another compression than zlib throws
+`UnsupportedFormatException`. A remux writes the header uncompressed.
+
+## Reference movies
+
+A reference movie (rmra) is a small .mov that holds no media of its own: it lists other movies, such as one per connection
+speed. A movie with tracks of its own plays those, whatever else it refers to.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Video.cs#video-reference-movie)]
+
+- Egami.Video never opens a path or a server named in a file. Without `OpenReference` the movie opens with no tracks and
+  `MediaInfo.ReferenceMovies` lists the alternatives, best first: by quality, then data rate, then CPU speed. `VideoReader`,
+  `AudioReader` and the jobs (remux, transcode, trim, HLS ladder, loudness) throw `UnsupportedFormatException` on it.
+- `OpenReference` is asked for one alternative after another until a stream it returns opens with at least one track. That
+  movie is then what you opened: its tracks, packets and `MediaInfo`. Return `null` to pass one over, for example to skip a
+  data rate that is too high. An alternative that is broken or not media is passed over with a "mov-reference-skipped"
+  warning. When none opens, you get the reference movie itself and a "mov-reference-unresolved" warning.
+- The URL is untrusted. It may be a file path, a UNC path or an address on your own network: open only what you expect, as the
+  sample does. `ReferenceMovie.ResolvedUri` is the URL made absolute against the reference movie's own path or URI, when that
+  is known. A Mac OS file alias ("alis") has no URL; `ReferenceMovie.Data` holds its bytes.
+- An alternative may be a reference movie too. One open follows at most 8 in a row and calls `OpenReference` at most 64
+  times. At most 64 alternatives are listed.
+- The system requirements a reference movie can state (QuickTime version and components) are not checked.
+- `OpenReference` belongs to `MovFormat`, which reads .mp4 files too. An `Mp4Format` registered ahead of it (for
+  `IgnoreEditLists`, say) only lists the alternatives.
+- The asynchronous calls (`OpenDemuxerAsync`, `ProbeAsync`, `VideoReader.OpenAsync`, `RemuxAsync` and the others, on a path,
+  a stream or a URI) await the task, with their cancellation token. The other calls wait for it.
+
 ## Reading uncompressed video
 
 A 2vuy, v210 or 24-bit raw track reads as uncompressed video (`CodecIds.Uncompressed`) with `VideoTrackInfo.FourCC` "UYVY",

@@ -52,7 +52,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
                 ? demuxer.Tracks.FirstOrDefault(t => t.Number == n) as VideoTrackInfo
                     ?? throw new ArgumentException($"Track {n} is not a video track.", nameof(options))
                 : demuxer.Info.VideoTrack)
-            ?? throw new UnsupportedFormatException("The file has no video track.");
+            ?? throw ReferenceFollower.NoTrack(demuxer.Info, "The file has no video track.");
         _decoder = VideoCodecs.CreateDecoder(Track, (_options.Decoder ?? VideoDecoderOptions.Default) with { Errors = _options.Errors }, context);
         _trace = trace;
         if (trace?.Recorded is { } activity)
@@ -141,11 +141,14 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
         }
     }
 
-    /// <summary>Opens a video file on the thread pool. See <see cref="Open(string, VideoReaderOptions?, MediaContext?)"/>.</summary>
+    /// <summary>
+    /// Opens a video file on the thread pool. See <see cref="Open(string, VideoReaderOptions?, MediaContext?)"/>. A reference
+    /// movie's <see cref="MovFormat.OpenReference"/> is awaited, holding no thread while it runs.
+    /// </summary>
     /// <param name="path">The file path.</param>
     /// <param name="options">Which track and how to decode.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
-    /// <param name="cancellationToken">Cancels before the open starts.</param>
+    /// <param name="cancellationToken">Cancels before the open starts, and goes to <see cref="MovFormat.OpenReference"/>.</param>
     /// <returns>The reader. The caller must dispose it.</returns>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-open-async"/>
@@ -153,7 +156,10 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     public static Task<VideoReader> OpenAsync(string path, VideoReaderOptions? options = null, MediaContext? context = null, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(path);
-        return Task.Run(() => Open(path, options, context), cancellationToken);
+        context ??= MediaContext.Default;
+        return Task.Run(
+            () => OpenTracedAsync(() => MediaFile.OpenFileAsync(path, context, FileOptions.SequentialScan, keepToken: false, cancellationToken), options, context),
+            cancellationToken);
     }
 
     /// <summary>
@@ -190,7 +196,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <param name="options">Which track and how to decode.</param>
     /// <param name="context">The context, or <see langword="null"/> for <see cref="MediaContext.Default"/>.</param>
     /// <param name="leaveOpen">Whether disposing the reader leaves the stream open; otherwise an open that fails closes it too.</param>
-    /// <param name="cancellationToken">Cancels the header reads.</param>
+    /// <param name="cancellationToken">Cancels the header reads, and goes to <see cref="MovFormat.OpenReference"/>, which is awaited.</param>
     /// <returns>The reader. The caller must dispose it.</returns>
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Video.cs" region="video-open-async-stream"/>
@@ -201,9 +207,12 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
         if (stream is FileStream or MemoryStream)
         {
             // As the prefetching open below does, a stream the reader would own is closed when it cannot be opened.
+            MediaContext used = context ?? MediaContext.Default;
             try
             {
-                return await Task.Run(() => Open(stream, options, context, leaveOpen), cancellationToken).ConfigureAwait(false);
+                return await Task.Run(
+                    () => OpenTracedAsync(() => MediaFile.OpenThenFollowAsync(stream, used, leaveOpen, keepToken: false, cancellationToken), options, used),
+                    cancellationToken).ConfigureAwait(false);
             }
             catch when (!leaveOpen)
             {
@@ -214,6 +223,22 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
 
         context ??= MediaContext.Default;
         return Traced(await MediaFile.OpenStreamAsync(stream, leaveOpen, context, cancellationToken).ConfigureAwait(false), options, context);
+    }
+
+    /// <summary>Opens as <see cref="Open(Stream, VideoReaderOptions?, MediaContext?, bool)"/> does, recording the open, with a demuxer that is awaited.</summary>
+    private static async Task<VideoReader> OpenTracedAsync(Func<Task<IDemuxer>> open, VideoReaderOptions? options, MediaContext context)
+    {
+        PackageSession? trace = VideoTracer.Session(VideoTracer.Read);
+        try
+        {
+            return Create(await open().ConfigureAwait(false), options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
     }
 
     /// <summary>Makes a reader over a demuxer opened asynchronously, recording the open as <see cref="Open(Stream, VideoReaderOptions?, MediaContext?, bool)"/> does.</summary>
@@ -602,7 +627,7 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <exception cref="NotSupportedException">The stream is not seekable.</exception>
     public void Seek(MediaTime time, SeekMode mode)
     {
-        _demuxer.Seek(time, Track.Number);
+        _demuxer.Seek(Checking(mode) is { } decoder ? StartFor(time, decoder) : time, Track.Number);
         Restart(time, mode);
     }
 
@@ -623,9 +648,115 @@ public sealed class VideoReader : IDisposable, IAsyncDisposable
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.</exception>
     public async ValueTask SeekAsync(MediaTime time, SeekMode mode, CancellationToken cancellationToken = default)
     {
-        await _demuxer.SeekAsync(time, Track.Number, cancellationToken).ConfigureAwait(false);
+        MediaTime from = Checking(mode) is { } decoder ? await StartForAsync(time, decoder, cancellationToken).ConfigureAwait(false) : time;
+        await _demuxer.SeekAsync(from, Track.Number, cancellationToken).ConfigureAwait(false);
         Restart(time, mode);
     }
+
+    // Far enough back that any container starts at its first frame.
+    private static readonly MediaTime Beginning = MediaTime.FromSeconds(-1e9);
+
+    private ISyncChecking? Checking(SeekMode mode) =>
+        mode == SeekMode.Exact && _decoder is ISyncChecking { ChecksSyncSamples: true } decoder ? decoder : null;
+
+    /// <summary>
+    /// Gets where to seek so that decoding up to <paramref name="time"/> gives the frames that reading from the start gives:
+    /// the container's sync sample if a full frame follows it by then, else one further back.
+    /// </summary>
+    private MediaTime StartFor(MediaTime time, ISyncChecking decoder)
+    {
+        if (!decoder.HasFullFrames)
+        {
+            return Beginning;
+        }
+
+        MediaTime from = time;
+        MediaTime? previous = null;
+        for (double back = 1; ; back *= 4)
+        {
+            _demuxer.Seek(from, Track.Number);
+            MediaTime? start = null;
+            while (_demuxer.ReadPacket() is { } packet)
+            {
+                if (Scan(packet, time, decoder, ref start) is { } full)
+                {
+                    if (full)
+                    {
+                        return from;
+                    }
+
+                    break;
+                }
+            }
+
+            // No full frame up to the time: look further back, unless this was the beginning.
+            if (start is not { } first || first >= previous)
+            {
+                return from;
+            }
+
+            previous = first;
+            from = Earlier(first, back);
+        }
+    }
+
+    private async ValueTask<MediaTime> StartForAsync(MediaTime time, ISyncChecking decoder, CancellationToken cancellationToken)
+    {
+        if (!decoder.HasFullFrames)
+        {
+            return Beginning;
+        }
+
+        MediaTime from = time;
+        MediaTime? previous = null;
+        for (double back = 1; ; back *= 4)
+        {
+            await _demuxer.SeekAsync(from, Track.Number, cancellationToken).ConfigureAwait(false);
+            MediaTime? start = null;
+            while (await _demuxer.ReadPacketAsync(cancellationToken).ConfigureAwait(false) is { } packet)
+            {
+                if (Scan(packet, time, decoder, ref start) is { } full)
+                {
+                    if (full)
+                    {
+                        return from;
+                    }
+
+                    break;
+                }
+            }
+
+            if (start is not { } first || first >= previous)
+            {
+                return from;
+            }
+
+            previous = first;
+            from = Earlier(first, back);
+        }
+    }
+
+    // True for a full frame at or before the time, false once past the time, null to read on. Disposes the packet.
+    private bool? Scan(EncodedPacket packet, MediaTime time, ISyncChecking decoder, ref MediaTime? start)
+    {
+        using (packet)
+        {
+            if (packet.TrackNumber != Track.Number)
+            {
+                return null;
+            }
+
+            start ??= packet.Timestamp;
+            if (packet.Timestamp > time)
+            {
+                return false;
+            }
+
+            return decoder.IsFullFrame(packet.Data.Span) ? true : null;
+        }
+    }
+
+    private static MediaTime Earlier(MediaTime time, double seconds) => MediaTime.FromSeconds(Math.Clamp(time.Seconds - seconds, -1e9, 9e9));
 
     private void Restart(MediaTime time, SeekMode mode)
     {

@@ -419,11 +419,20 @@ recovered from. VP9 decodes several frames at once on up to `MaxParallelism` thr
 ## MP4 and QuickTime
 
 `Mp4Format` reads .mp4, .m4v, .m4a and .mov files, flat or fragmented (CMAF and DASH segments, phone recordings), and writes
-ISO MP4; a .mov output is written as QuickTime by `MovFormat` (see [QuickTime movies](quicktime.md)). Every track is read: AV1, VP9, VP8, Motion JPEG, Opus, FLAC, PCM and mov_text with their settings, and H.264, HEVC,
+ISO MP4; a .mov output is written as QuickTime by `MovFormat` (see [QuickTime movies](quicktime.md)). QuickTime's compressed
+movie headers are read, and [reference movies](quicktime.md#reference-movies) are followed when you say how. Every track is
+read: AV1, VP9, VP8, Motion JPEG, Opus, FLAC, PCM and mov_text with their settings, and H.264, HEVC,
 AAC or any other codec passed through, so a remux keeps them byte for byte. Opening a long file reads only its index. Writing
 also takes MPEG-1 and MPEG-2 video (mp4v), AC-3 and E-AC-3, and H.264 and HEVC in Annex B form, which it makes length-prefixed
 with an avcC or hvcC record (see [MPEG transport streams](mpeg-ts.md#copying-into-mp4-quicktime-and-matroska)).
 
+- Classic QuickTime video decodes too: Animation (`rle `), Apple Video (`rpza`), Graphics (`smc `) and raw RGB at 1 to 32
+  bits, gray and indexed included (`VideoCodecs.QuickTime`). Frames are G, B and R planes (the identity matrix), with alpha
+  at 32 bits. The track stays `CodecIds.QuickTimeVideo` with its sample description, so a remux keeps it byte for byte. A
+  delta frame changes the picture before it. A seek decodes from the sync sample before the time, but some files mark
+  sync samples that are not (FFmpeg's Apple Video and Graphics encoders do): an exact seek then starts at an earlier frame
+  that repaints the whole picture (Apple Video) or at the first frame (Graphics). `SeekMode.Keyframe` and cuts that copy
+  packets trust the file's marks.
 - Edit lists are applied, as FFmpeg shows them: a delayed track starts later, and packets before the start are marked
   `EncodedPacket.IsDiscardable` (the reader decodes them and drops their frames). `new Mp4Format { IgnoreEditLists = true }`
   gives the media's own times.

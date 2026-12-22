@@ -6,7 +6,7 @@ reports hangs. Limits are lowered so a valid but huge file cannot exhaust memory
 
 | Target | Input | Seeds |
 |---|---|---|
-| `avi` | Any container (detected): probed, every packet read and Motion JPEG packets decoded, seeks to 0.5 s and 0, then read again as a non-seekable stream | `tests/video/fuzz-seeds/avi/*` |
+| `avi` | Any container (detected): probed, every packet read and Motion JPEG packets decoded, seeks to 0.5 s and 0, then read again as a non-seekable stream. A QuickTime reference movie is followed back into the same bytes | `tests/video/fuzz-seeds/avi/*` |
 | `mkv` | The same path, seeded with Matroska files (seekable, and live with unknown sizes) | `tests/video/fuzz-seeds/mkv/*` |
 | `y4m` | The same path, seeded with YUV4MPEG2 files; uncompressed frames decoded through RawVideoCodec | `tests/video/fuzz-seeds/y4m/*` |
 | `ivf` | The same path, seeded with VP8 IVF files: packets read, VP8 decoded and headers described | `tests/video/fuzz-seeds/ivf/*` |
@@ -42,6 +42,7 @@ reports hangs. Limits are lowered so a valid but huge file cannot exhaust memory
 | `trim` | `MediaFile.Trim`: the first four bytes pick the mode (smart, keyframe, re-encode), the start and length in 1/64 s and the output container (Matroska, WebM, MP4, IVF); the rest is a VP8, VP9 or AV1 file. It may fail only as the API says: broken data, a start past the end, no keyframe, a track the container cannot hold. Instruments Egami.dll too, where the VP8 and AV1 encoders are | `tests/video/fuzz-seeds/trim/*` |
 | `ffv1` | An FFV1 Matroska or AVI file read through VideoReader with Skip, Conceal and Throw (damaged frames must never throw outside Throw), the first frame converted to RGB; then `Ffv1Codec.Verify` and every packet's headers described | `tests/video/fuzz-seeds/ffv1/*` |
 | `ffv1raw` | FFV1 frames without a container: the picture size, a configuration record and length-prefixed frames, decoded with Skip and Conceal on one thread and on two, which must give the same frames | `tests/video/fuzz-seeds/ffv1raw/*` |
+| `qtraw` | Classic QuickTime video samples without a container: the picture size, the sample description and length-prefixed samples of Animation, Apple Video, Graphics and raw RGB, with a reset now and then | `tests/video/fuzz-seeds/qtraw/*` |
 | `ffv1threads` | FFV1 Matroska and AVI files decoded in Conceal mode on one thread and with frame threads on 2 and 8 (V10 stage F: keyframes decode several at once), which must give the same frames, then on 8 in Throw and Skip mode | `tests/video/fuzz-seeds/ffv1/*` |
 | `ffv1enc` | The FFV1 encoder: the first bytes pick the size, layout (every chroma format, RGB, alpha), depth, coder, context model, slices, CRCs and keyframe spacing; the rest fills the frames, which must decode back unchanged | `tests/video/fuzz-seeds/ffv1enc/*` |
 | `h264enc` | The H.264 encoder: the first bytes pick an even size, the profile, entropy coder, effort, B-frames, slices, threads, rate control (all four modes), QP limits, Annex B and keyframe spacing; the rest fills the frames, every one of which must decode again at its size. Instruments Egami.Video.H264.dll too | `tests/video/fuzz-seeds/h264enc/*` |

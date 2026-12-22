@@ -42,7 +42,7 @@ public sealed class AudioReader : IDisposable, IAsyncDisposable
                 ? demuxer.Tracks.FirstOrDefault(t => t.Number == n) as AudioTrackInfo
                     ?? throw new ArgumentException($"Track {n} is not an audio track.", nameof(options))
                 : demuxer.Tracks.OfType<AudioTrackInfo>().FirstOrDefault())
-            ?? throw new UnsupportedFormatException("The file has no audio track.");
+            ?? throw ReferenceFollower.NoTrack(demuxer.Info, "The file has no audio track.");
         AudioDecoderOptions decoderOptions = (_options.Decoder ?? AudioDecoderOptions.Default) with { Errors = _options.Errors, KeepPadding = _options.KeepAllSamples };
         ChannelLayout? downmix = null;
         if (Track.CodecId == CodecIds.Ac3)
@@ -104,6 +104,26 @@ public sealed class AudioReader : IDisposable, IAsyncDisposable
         try
         {
             return Create(MediaFile.OpenDemuxer(path, context), options, context, trace);
+        }
+        catch (Exception e) when (trace is not null)
+        {
+            trace.Fail(e);
+            trace.End();
+            throw;
+        }
+    }
+
+    /// <summary>
+    /// Opens a file's audio as <see cref="Open(string, AudioReaderOptions?, MediaContext?)"/> does, awaiting a reference movie's
+    /// resolver, with a file that packets are read from asynchronously.
+    /// </summary>
+    internal static async Task<AudioReader> OpenFileAsync(string path, AudioReaderOptions options, MediaContext context, CancellationToken cancellationToken)
+    {
+        PackageSession? trace = VideoTracer.Session(VideoTracer.AudioRead);
+        try
+        {
+            IDemuxer demuxer = await MediaFile.OpenFileAsync(path, context, FileOptions.SequentialScan | FileOptions.Asynchronous, keepToken: false, cancellationToken).ConfigureAwait(false);
+            return Create(demuxer, options, context, trace);
         }
         catch (Exception e) when (trace is not null)
         {

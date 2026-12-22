@@ -127,6 +127,7 @@ static Action<Stream> Target(string name) => name switch
     "trim" => Trim,
     "ffv1" => ReadFfv1,
     "ffv1raw" => DecodeFfv1Packets,
+    "qtraw" => DecodeQuickTimePackets,
     "ffv1threads" => CompareFfv1Threads,
     "ffv1enc" => EncodeFfv1,
     "h264enc" => EncodeH264,
@@ -134,7 +135,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vobsub, pgs, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vobsub, pgs, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, qtraw, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -611,8 +612,9 @@ static void EncodeHevc(Stream stream)
 // non-seekable stream.
 static void Demux(Stream stream)
 {
-    MediaContext context = Context();
     byte[] data = ReadAll(stream);
+    // A reference movie is followed back into the same bytes, so the follower's bounds run too.
+    MediaContext context = Context().WithContainer(new MovFormat { OpenReference = (_, _) => Task.FromResult<Stream?>(new MemoryStream(data)) });
     try
     {
         using IDemuxer demuxer = MediaFile.OpenDemuxer(new MemoryStream(data), context);
@@ -2089,6 +2091,95 @@ static void ReadFfv1(Stream stream)
 // length and the configuration record (empty for versions 0 and 1), then frames of a 3-byte little-endian length and the data.
 // Decoded with Skip and with Conceal on one thread and on two, which must give the same frames; a damaged frame must never
 // throw outside Throw mode.
+// Classic QuickTime video without a container: the picture size, the sample description (the stsd entry) and
+// length-prefixed samples. A damaged sample may only be CorruptDataException, a large picture a safety limit.
+static void DecodeQuickTimePackets(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    if (data.Length < 4)
+    {
+        return;
+    }
+
+    int width = 1 + data[0], height = 1 + data[1];
+    int entryLength = Math.Min(data[2] | (data[3] << 8), data.Length - 4);
+    VideoTrackInfo track = new()
+    {
+        Number = 1,
+        Kind = TrackKind.Video,
+        CodecId = CodecIds.QuickTimeVideo,
+        TimeBase = new Rational(1, 10),
+        Width = width,
+        Height = height,
+        CodecPrivate = data.AsMemory(4, entryLength),
+    };
+    if (!VideoCodecs.QuickTime.CanDecode(track))
+    {
+        return;
+    }
+
+    MediaContext context = Context() with { Egami = Context().Egami with { Diagnostics = _ => { } } };
+    using IVideoDecoder decoder = VideoCodecs.QuickTime.CreateDecoder(track, null, context);
+    for (int at = 4 + entryLength, i = 0; at + 2 <= data.Length && i < 32; i++)
+    {
+        int length = Math.Min(data[at] | (data[at + 1] << 8), data.Length - at - 2);
+        using EncodedPacket packet = new(1, data.AsSpan(at + 2, length).ToArray(), new MediaTime(i, track.TimeBase));
+        at += 2 + length;
+
+        // A frame said to be full must give the same picture whatever came before it, or an exact seek would not.
+        bool full = decoder is ISyncChecking { ChecksSyncSamples: true, HasFullFrames: true } checking
+            && checking.IsFullFrame(packet.Data.Span);
+        try
+        {
+            decoder.Send(packet);
+        }
+        catch (CorruptDataException e) when (!full && e.FormatName == "QuickTime video")
+        {
+        }
+
+        while (decoder.TryReceive(out YuvVideoFrame? frame))
+        {
+            using (frame)
+            {
+                if (full)
+                {
+                    using IVideoDecoder fresh = VideoCodecs.QuickTime.CreateDecoder(track, null, context);
+                    fresh.Send(packet);
+                    if (!fresh.TryReceive(out YuvVideoFrame? alone) || !SamePicture(frame, alone))
+                    {
+                        throw new InvalidOperationException("A full frame decodes differently on its own.");
+                    }
+
+                    alone.Dispose();
+                }
+            }
+        }
+
+        if (i % 5 == 4)
+        {
+            decoder.Reset();
+        }
+    }
+}
+
+static bool SamePicture(YuvVideoFrame a, YuvVideoFrame b)
+{
+    var x = (YuvRaster<byte>)a.Raster;
+    var y = (YuvRaster<byte>)b.Raster;
+    foreach ((YuvPlane<byte>? p, YuvPlane<byte>? q) in ((YuvPlane<byte>?, YuvPlane<byte>?)[])[(x.Y, y.Y), (x.U, y.U), (x.V, y.V), (x.A, y.A)])
+    {
+        for (int row = 0; p is not null && row < p.Height; row++)
+        {
+            if (!p.Row(row).SequenceEqual(q!.Row(row)))
+            {
+                return false;
+            }
+        }
+    }
+
+    return true;
+}
+
 static void DecodeFfv1Packets(Stream stream)
 {
     byte[] data = ReadAll(stream);
