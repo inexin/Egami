@@ -167,6 +167,10 @@ mattes (alpha and luma, plain and inverted).</li>
 <li>Blend modes on layers and shape groups.</li>
 <li>Keyframes with easing, holds, curved motion paths and auto-orientation.</li>
 <li>Slots, with the values the file gives them.</li>
+<li>Ten effects: Fill, Tint, Tritone, Stroke (along the layer's masks), Drop Shadow, Gaussian Blur, Levels, Levels
+(Individual Controls), Radial Wipe and Transform.</li>
+<li>The <code>loopOut</code> and <code>loopIn</code> expressions (cycle, ping-pong, offset and continue, and their <code>Duration</code> forms). Egami repeats
+the keyframes itself; no script runs.</li>
 </ul>
 <h2 id="text">Text</h2>
 <p>Text layers draw point and box text, justified, with tracking, line height, baseline shift, fill and stroke, and animators
@@ -177,10 +181,11 @@ to installed fonts for characters it lacks.</p>
 <h2 id="what-is-left-out">What is left out</h2>
 <p>Each of these is a warning with a <code>Lottie.*</code> id in <code>Warnings</code> (the <a href="../diagnostics.html">diagnostics catalog</a> lists them):</p>
 <ul>
-<li>Expressions. Egami never runs a script; the property keeps its keyframes.</li>
+<li>Every other expression, a <code>loopOut</code> with more script around it too. Egami never runs a script; the property keeps its
+keyframes.</li>
 <li>3D layers are drawn flat, and the 3D turns of letters are left out.</li>
 <li>Text on a path is drawn straight. Characters drawn from pictures or compositions are left out.</li>
-<li>Effects, twist and layer styles are not drawn.</li>
+<li>Other effects, twist and layer styles are not drawn. A blur ignores its &quot;repeat edge pixels&quot; setting.</li>
 </ul>
 
 </article>
