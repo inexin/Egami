@@ -340,7 +340,12 @@ internal sealed class QuickTimeEncoderCodec : VideoCodec
 
             int skip = Math.Min(x, 254);
             Code(skip + 1);
-            Skip(x - skip);
+            if (_depth == Gray && x > skip)
+            {
+                Literal(line, skip++, unit);
+            }
+
+            Skip(line, skip, x - skip, unit);
             while (x < units)
             {
                 if (!before.IsEmpty)
@@ -351,7 +356,7 @@ internal sealed class QuickTimeEncoderCodec : VideoCodec
                         x += same;
                         if (x < units)
                         {
-                            Skip(same);
+                            Skip(line, x - same, same, unit);
                         }
 
                         continue;
@@ -392,15 +397,29 @@ internal sealed class QuickTimeEncoderCodec : VideoCodec
             return 1 + (rest[unit..].CommonPrefixLength(rest) / unit);
         }
 
-        private void Skip(int units)
+        // Passes over units from the one at x. At 8 bits Apple's decompressor is only sure to read a code 0 right when a
+        // literal or repeat comes before it, so a gray line writes a unit it could have skipped before each further one.
+        private void Skip(ReadOnlySpan<byte> line, int x, int units, int unit)
         {
             while (units > 0)
             {
                 int step = Math.Min(units, 254);
                 Code(0);
                 Code(step + 1);
+                x += step;
                 units -= step;
+                if (_depth == Gray && units > 0)
+                {
+                    Literal(line, x++, unit);
+                    units--;
+                }
             }
+        }
+
+        private void Literal(ReadOnlySpan<byte> line, int x, int unit)
+        {
+            Code(1);
+            _chunk.Write(line.Slice(x * unit, unit));
         }
 
         private void Code(int value)
