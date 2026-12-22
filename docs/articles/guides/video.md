@@ -433,7 +433,8 @@ with an avcC or hvcC record (see [MPEG transport streams](mpeg-ts.md#copying-int
   track stays `CodecIds.QuickTimeVideo` with its sample description, so a remux keeps it byte for byte. A delta frame changes the picture before it. A seek decodes from the sync sample before the time, but some files mark
   sync samples that are not (FFmpeg's Apple Video and Graphics encoders do): an exact seek then starts at an earlier frame
   that repaints the whole picture (Apple Video) or at the first frame (Graphics). `SeekMode.Keyframe` and cuts that copy
-  packets trust the file's marks.
+  packets trust the file's marks. Animation and PNG also encode, without loss (`VideoCodecs.QuickTimeAnimation`,
+  `VideoCodecs.QuickTimePng`); see [QuickTime movies](quicktime.md).
 - Edit lists are applied, as FFmpeg shows them: a delayed track starts later, and packets before the start are marked
   `EncodedPacket.IsDiscardable` (the reader decodes them and drops their frames). `new Mp4Format { IgnoreEditLists = true }`
   gives the media's own times.

@@ -113,3 +113,5 @@ override Egami.Video.ReferenceMovie.ToString() -> string!
 static Egami.Video.ReferenceMovie.operator !=(Egami.Video.ReferenceMovie? left, Egami.Video.ReferenceMovie? right) -> bool
 static Egami.Video.ReferenceMovie.operator ==(Egami.Video.ReferenceMovie? left, Egami.Video.ReferenceMovie? right) -> bool
 static Egami.Video.Codecs.VideoCodecs.QuickTime.get -> Egami.Video.Codecs.VideoCodec!
+static Egami.Video.Codecs.VideoCodecs.QuickTimeAnimation.get -> Egami.Video.Codecs.VideoCodec!
+static Egami.Video.Codecs.VideoCodecs.QuickTimePng.get -> Egami.Video.Codecs.VideoCodec!

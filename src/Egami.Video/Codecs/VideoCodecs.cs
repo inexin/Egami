@@ -37,6 +37,19 @@ public static class VideoCodecs
     /// </summary>
     public static VideoCodec QuickTime => QuickTimeVideoCodec.Instance;
 
+    /// <summary>
+    /// Gets the encoder of QuickTime's Animation (<c>rle </c>), lossless: what changed since the frame before is run-length coded,
+    /// with a whole picture at every keyframe interval (10 seconds by default). The first frame settles the depth: 8-bit gray,
+    /// 24-bit RGB or 32-bit RGB with alpha. Write it to MOV (or Matroska); <see cref="QuickTime"/> decodes it.
+    /// </summary>
+    public static VideoCodec QuickTimeAnimation => QuickTimeEncoderCodec.Animation;
+
+    /// <summary>
+    /// Gets the encoder of QuickTime's PNG (<c>png </c>), lossless: every frame a whole PNG image, gray, RGB or RGBA as the first
+    /// frame is. Write it to MOV (or Matroska); <see cref="QuickTime"/> decodes it.
+    /// </summary>
+    public static VideoCodec QuickTimePng => QuickTimeEncoderCodec.Png;
+
     /// <summary>Creates a decoder for a track, which hands out frames in the codec's own planar YUV layout.</summary>
     /// <param name="track">The track.</param>
     /// <param name="options">How to decode, or <see langword="null"/> for the defaults.</param>

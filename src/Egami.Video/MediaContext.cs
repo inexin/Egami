@@ -123,13 +123,17 @@ public sealed record MediaContext
     internal FileStream CreateTemporaryFile() =>
         new(Path.Combine(TempDirectory ?? Path.GetTempPath(), Path.GetRandomFileName()), FileMode.CreateNew, FileAccess.ReadWrite, FileShare.None, 1 << 16, FileOptions.DeleteOnClose);
 
-    /// <summary>Returns a copy with a codec added in front of the others, or replacing one with the same codec id.</summary>
+    /// <summary>
+    /// Returns a copy with a codec added in front of the others, or replacing one with the same codec id. The codecs of
+    /// <see cref="CodecIds.QuickTimeVideo"/> tracks each take their own FourCC, so adding one keeps the others.
+    /// </summary>
     /// <param name="codec">The codec.</param>
     /// <returns>The new context.</returns>
     public MediaContext WithCodec(VideoCodec codec)
     {
         ArgumentNullException.ThrowIfNull(codec);
-        return this with { Codecs = [codec, .. Codecs.Where(c => !string.Equals(c.CodecId, codec.CodecId, StringComparison.Ordinal))] };
+        bool shared = string.Equals(codec.CodecId, CodecIds.QuickTimeVideo, StringComparison.Ordinal);
+        return this with { Codecs = [codec, .. Codecs.Where(c => c != codec && (shared || !string.Equals(c.CodecId, codec.CodecId, StringComparison.Ordinal)))] };
     }
 
     /// <summary>
