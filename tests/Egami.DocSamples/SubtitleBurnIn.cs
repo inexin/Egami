@@ -230,7 +230,7 @@ public class SubtitleBurnInSamples
         using SampleFiles files = new();
 
         #region burnin-pictures
-        // Blu-ray and DVD subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
+        // Blu-ray, DVD and DVB subtitles are pictures: read them (or FromTrack a file's track), then draw them as text is drawn.
         // Here the frame is shorter than the disc's: Inside, the default, moves the subtitle back into it.
         PictureSubtitles pictures = PictureSubtitles.Load("movie.idx");
         using SubtitleRenderer renderer = new(pictures, new SubtitleRenderOptions { PictureFit = PictureFit.Inside });

@@ -1,5 +1,5 @@
-"""Makes the picture subtitle fixtures in tests/video/corpus/subtitles/pictures: DVD subpictures as VobSub .idx + .sub pairs
-and Blu-ray presentation graphics as .sup files, built byte by byte here, and some of each in Matroska too, remuxed by
+"""Makes the picture subtitle fixtures in tests/video/corpus/subtitles/pictures: DVD subpictures as VobSub .idx + .sub pairs,
+Blu-ray presentation graphics as .sup files and DVB subtitles in MPEG transport streams, built byte by byte here, and some of each in Matroska too, remuxed by
 FFmpeg. Each gets a .json with what every subtitle must decode to: its times, its forced flag, its place on the canvas and
 the SHA-256 of its RGBA pixels (straight alpha, fully transparent pixels as 0 0 0 0), all computed here from the same
 picture the file was made from. FFmpeg runs only as a black-box program; its source is never read.
@@ -13,6 +13,7 @@ import os
 import random
 import struct
 import subprocess
+import zlib
 
 OUT = os.path.join("tests", "video", "corpus", "subtitles", "pictures")
 
@@ -485,6 +486,369 @@ def pgs_sets():
     ]
 
 
+# DVB subtitles (ETSI EN 300 743), in MPEG transport streams built here.
+
+PAGE, REGION, CLUT, OBJECT, DISPLAY, EDS = 0x10, 0x11, 0x12, 0x13, 0x14, 0x80
+NORMAL_CASE, ACQUIRE, MODE_CHANGE = 0, 1, 2
+BITS2, BITS4, BITS8 = 1, 2, 3  # A region's depth, and an object's code size.
+
+
+class Bits:
+    def __init__(self):
+        self.text = ""
+
+    def put(self, value, count):
+        self.text += format(value, "0%db" % count)
+
+    def bytes(self):
+        text = self.text + "0" * (-len(self.text) % 8)
+        return bytes(int(text[i:i + 8], 2) for i in range(0, len(text), 8))
+
+
+def code_string(line, size):
+    """One line as a 2, 4 or 8 bit pixel code string, using every form of run."""
+    b = Bits()
+    x = 0
+    while x < len(line):
+        c = line[x]
+        n = 1
+        while x + n < len(line) and line[x + n] == c:
+            n += 1
+        if size == BITS2:
+            if n >= 29:
+                n = min(n, 284)
+                b.put(0b000011, 6), b.put(n - 29, 8), b.put(c, 2)
+            elif n >= 12:
+                n = min(n, 27)
+                b.put(0b000010, 6), b.put(n - 12, 4), b.put(c, 2)
+            elif n >= 3:
+                n = min(n, 10)
+                b.put(0b001, 3), b.put(n - 3, 3), b.put(c, 2)
+            elif c == 0:
+                b.put(0b000001, 6) if n == 2 else b.put(0b0001, 4)
+            else:
+                n = 1
+                b.put(c, 2)
+        elif size == BITS4:
+            if n >= 25:
+                n = min(n, 280)
+                b.put(0b00001111, 8), b.put(n - 25, 8), b.put(c, 4)
+            elif n >= 9 and (c or n > 9):
+                n = min(n, 24)
+                b.put(0b00001110, 8), b.put(n - 9, 4), b.put(c, 4)
+            elif c == 0 and n >= 3:
+                b.put(0b00000, 5), b.put(n - 2, 3)
+            elif c and n >= 4:
+                n = min(n, 7)
+                b.put(0b000010, 6), b.put(n - 4, 2), b.put(c, 4)
+            elif c == 0:
+                b.put(0b00001101 if n == 2 else 0b00001100, 8)
+            else:
+                n = 1
+                b.put(c, 4)
+        else:
+            n = min(n, 127)
+            if c == 0:
+                b.put(0, 8), b.put(n, 8)
+            elif n >= 3:
+                b.put(0, 8), b.put(0x80 | n, 8), b.put(c, 8)
+            else:
+                n = 1
+                b.put(c, 8)
+        x += n
+    b.put(0, {BITS2: 6, BITS4: 8, BITS8: 16}[size])
+    return b.bytes()
+
+
+def field(lines, size, map_table=b""):
+    """Pixel-data sub-blocks: an optional map table, then each line's code string and end of line."""
+    return map_table + b"".join(bytes([0x0F + size]) + code_string(line, size) + b"\xf0" for line in lines)
+
+
+def seg(kind, body, page=1):
+    return struct.pack(">BBHH", 0x0F, kind, page, len(body)) + body
+
+
+def display_definition(width, height, window=None):
+    body = bytes([0x08 if window else 0]) + struct.pack(">HH", width - 1, height - 1)
+    if window:
+        x, y, w, h = window
+        body += struct.pack(">HHHH", x, x + w - 1, y, y + h - 1)
+    return seg(DISPLAY, body)
+
+
+def page(state, regions, time_out=10):
+    return seg(PAGE, bytes([time_out, state << 2]) + b"".join(struct.pack(">BBHH", i, 0, x, y) for i, x, y in regions))
+
+
+def region(number, r, fill=True, version=0, objects=()):
+    body = struct.pack(">BBHHBBBB", number, version << 4 | (0x08 if fill else 0), r["width"], r["height"],
+                       r["depth"] << 5 | r["depth"] << 2, r["clut"], r["fill"] if r["depth"] == BITS8 else 0,
+                       (r["fill"] << 4 if r["depth"] == BITS4 else 0) | (r["fill"] << 2 if r["depth"] == BITS2 else 0))
+    for obj, x, y in objects:
+        body += struct.pack(">HHH", obj, x, y)
+    return seg(REGION, body)
+
+
+def clut(number, entries, page_id=1):
+    """entries: (entry, depth, full range, (Y, Cr, Cb, T))."""
+    body = bytes([number, 0])
+    for entry, depth, full, (y, cr, cb, t) in entries:
+        flags = {BITS2: 0x80, BITS4: 0x40, BITS8: 0x20}[depth] | (1 if full else 0)
+        body += bytes([entry, flags])
+        body += bytes([y, cr, cb, t]) if full else struct.pack(">H", (y >> 2) << 10 | (cr >> 4) << 6 | (cb >> 4) << 2 | t >> 6)
+    return seg(CLUT, body, page_id)
+
+
+def coded_object(number, top, bottom=b"", non_modifying=False, page_id=1):
+    body = struct.pack(">HBHH", number, 2 if non_modifying else 0, len(top), len(bottom)) + top + bottom
+    if (len(top) + len(bottom)) % 2 == 0:
+        body += b"\0"
+    return seg(OBJECT, body, page_id)
+
+
+def progressive_object(number, lines):
+    """PNG's filters, one after another down the picture, then zlib."""
+    raw = bytearray()
+    above = [0] * len(lines[0])
+    for y, line in enumerate(lines):
+        kind = y % 5
+        raw.append(kind)
+        for x, value in enumerate(line):
+            a, b, c = line[x - 1] if x else 0, above[x], above[x - 1] if x else 0
+            p = a + b - c
+            paeth = a if abs(p - a) <= abs(p - b) and abs(p - a) <= abs(p - c) else b if abs(p - b) <= abs(p - c) else c
+            raw.append((value - (0, a, b, (a + b) // 2, paeth)[kind]) & 255)
+        above = line
+    packed = zlib.compress(bytes(raw), 9)
+    return seg(OBJECT, struct.pack(">HBHHH", number, 2 << 2, len(lines[0]), len(lines), len(packed)) + packed)
+
+
+def default_colors(depth):
+    """EN 300 743 clause 10, as RGBA; b1 is the entry's highest bit."""
+    if depth == BITS2:
+        return [bytes(4), bytes([255] * 4), bytes([0, 0, 0, 255]), bytes([128, 128, 128, 255])]
+    bits = 4 if depth == BITS4 else 8
+    colors = []
+    for i in range(1 << bits):
+        b = [None] + [i >> (bits - k) & 1 for k in range(1, bits + 1)]
+        if depth == BITS4:
+            level = 255 if b[1] == 0 else 128
+            colors.append(bytes(4) if i == 0 else bytes([level * b[4], level * b[3], level * b[2], 255]))
+            continue
+        if b[1] == 0 and b[5] == 0:
+            if not (b[2] or b[3] or b[4]):
+                colors.append(bytes(4) if not (b[6] or b[7] or b[8]) else bytes([255 * b[8], 255 * b[7], 255 * b[6], 64]))
+                continue
+        if b[1] == 0:
+            rgb = [85 * b[8] + 170 * b[4], 85 * b[7] + 170 * b[3], 85 * b[6] + 170 * b[2]]
+            colors.append(bytes(rgb + [128 if b[5] else 255]))
+        else:
+            base = 0 if b[5] else 3
+            rgb = [((base + b[8] + 2 * b[4]) * 255 + 3) // 6, ((base + b[7] + 2 * b[3]) * 255 + 3) // 6,
+                   ((base + b[6] + 2 * b[2]) * 255 + 3) // 6]
+            colors.append(bytes(rgb + [255]))
+    return colors
+
+
+def bt601(entry):
+    y, cr, cb, t = entry
+    return yuv_to_rgba((y, cr, cb, 255 - t), False) if y else bytes(4)
+
+
+def ts_packets(pid, payload, counter):
+    out = b""
+    first = True
+    while payload:
+        take = min(len(payload), 184)
+        header = bytes([0x47, (0x40 if first else 0) | pid >> 8, pid & 255])
+        if take < 184:
+            stuffing = 184 - take
+            adaptation = bytes([stuffing - 1]) + (b"\0" + b"\xff" * (stuffing - 2) if stuffing > 1 else b"")
+            out += header + bytes([0x30 | counter[0] & 15]) + adaptation + payload[:take]
+        else:
+            out += header + bytes([0x10 | counter[0] & 15]) + payload[:take]
+        counter[0] += 1
+        payload = payload[take:]
+        first = False
+    return out
+
+
+def crc32_mpeg(data):
+    crc = 0xFFFFFFFF
+    for byte in data:
+        crc ^= byte << 24
+        for _ in range(8):
+            crc = (crc << 1 ^ (0x04C11DB7 if crc & 0x80000000 else 0)) & 0xFFFFFFFF
+    return crc
+
+
+def section(table, ident, body):
+    data = struct.pack(">BHHBBB", table, 0xB000 | len(body) + 9, ident, 0xC1, 0, 0) + body
+    return b"\0" + data + struct.pack(">I", crc32_mpeg(data))
+
+
+def write_dvb(name, size, window, sets, kind):
+    """sets: (second, segments, page shown as (time-out, [(region, x, y)]) or None to keep it, regions' pixels after the set)."""
+    descriptor = struct.pack(">BB3sBHH", 0x59, 8, b"eng", kind, 1, 2)
+    data = ts_packets(0, section(0, 1, struct.pack(">HH", 1, 0xE100)), [0])
+    data += ts_packets(0x100, section(2, 1, struct.pack(">HHBHH", 0xE1FF, 0xF000, 0x06, 0xE101, 0xF000 | len(descriptor)) + descriptor), [0])
+    counter = [0]
+    cues, current, shown, expires = [], None, (10, []), 0
+
+    def close(end):
+        if current is not None:
+            cues.append({"start": current[0], "end": end, "forced": False, "pictures": current[1]})
+
+    for index, (at, segments, composed, state) in enumerate(sets):
+        # A decoder may skip a page composition whose version has not changed.
+        segments = [x[:7] + bytes([x[7] | (index & 15) << 4]) + x[8:] if x[1] == PAGE else x for x in segments]
+        pts = (at + 1) * 90000  # FFmpeg does not unwrap a first packet whose time is 0.
+        payload = b"\x20\x00" + b"".join(segments) + seg(EDS, b"") + b"\xff"
+        stamp = bytes([0x21 | pts >> 29 & 0x0E, pts >> 22 & 255, 1 | pts >> 14 & 0xFE, pts >> 7 & 255, 1 | pts << 1 & 0xFE])
+        data += ts_packets(0x101, b"\0\0\1\xbd" + struct.pack(">HBBB", len(payload) + 8, 0x84, 0x80, 5) + stamp + payload, counter)
+
+        if current is not None and pts >= expires:
+            close(expires)
+            current = None
+        shown = composed or shown
+        pictures = []
+        for number, x, y in shown[1]:
+            pixels, colors = state[number]
+            left, top = (window[0] + x, window[1] + y) if window else (x, y)
+            bounds = window or (0, 0, *size)
+            width = min(left + len(pixels[0]), bounds[0] + bounds[2], size[0]) - left
+            height = min(top + len(pixels), bounds[1] + bounds[3], size[1]) - top
+            rgba_bytes = b"".join(colors[pixels[row][column]] for row in range(height) for column in range(width))
+            if any(rgba_bytes[3::4]):
+                pictures.append({"x": left, "y": top, "width": width, "height": height, "forced": False,
+                                 "sha256": hashlib.sha256(rgba_bytes).hexdigest()})
+        expires = pts + shown[0] * 90000
+        if (current[1] if current else []) != pictures:
+            close(pts)
+            current = (pts, pictures) if pictures else None
+    close(expires)
+
+    with open(os.path.join(OUT, name + ".ts"), "wb") as f:
+        f.write(data)
+    with open(os.path.join(OUT, name + ".json"), "w", newline="\n") as f:
+        json.dump({"width": size[0], "height": size[1], "cues": cues}, f, indent=1)
+        f.write("\n")
+
+
+def split(lines):
+    return lines[0::2], lines[1::2]
+
+
+def draw(pixels, lines, x, y, skip_one=False):
+    """What an object leaves in a region: it is clipped, and entry 1 may leave what was there."""
+    out = [list(row) for row in pixels]
+    for row, line in enumerate(lines):
+        for column, value in enumerate(line):
+            if y + row < len(out) and x + column < len(out[0]) and not (skip_one and value == 1):
+                out[y + row][x + column] = value
+    return out
+
+
+def stripes(width, height, colors):
+    """A border, stripes of the colours and a diagonal."""
+    return [[2 if min(x, y, width - 1 - x, height - 1 - y) < 2 else 1 if x in (y, y + 1) else colors[x // 20 % len(colors)]
+             for x in range(width)] for y in range(height)]
+
+
+def runs_of(width, colors):
+    """Lines with runs of every length that has a code of its own."""
+    lines = []
+    for color in colors:
+        line = []
+        for length in (1, 2, 3, 4, 7, 8, 9, 10, 11, 12, 24, 25, 27, 28, 29, 127, 128, 281, 285):
+            line += [color] * length + [colors[0] if color != colors[0] else colors[1]]
+        lines.append((line + [color] * width)[:width])
+        lines.append([color] * width)
+    return lines
+
+
+def filled(r):
+    return [[r["fill"]] * r["width"] for _ in range(r["height"])]
+
+
+def dvb_sd():
+    r0 = {"width": 400, "height": 60, "depth": BITS4, "clut": 0, "fill": 0}
+    r1 = {"width": 720, "height": 40, "depth": BITS2, "clut": 1, "fill": 2}
+    r2 = {"width": 300, "height": 48, "depth": BITS8, "clut": 2, "fill": 0x3F}
+    four = [(1, BITS4, True, (235, 128, 128, 0)), (2, BITS4, True, (81, 240, 90, 0)), (3, BITS4, False, (144, 32, 48, 0)),
+            (4, BITS4, True, (41, 112, 240, 128)), (5, BITS4, False, (208, 144, 16, 64)), (6, BITS4, True, (0, 0, 0, 0))]
+    eight = [(n, BITS8, True, (16 + n, 64 + n % 128, 200 - n % 128, n % 200)) for n in range(200, 232)]
+    colors0 = default_colors(BITS4)
+    for entry, _, _, value in four:
+        colors0[entry] = bt601(value)
+    colors1 = default_colors(BITS2)
+    colors2 = default_colors(BITS8)
+    for entry, _, _, value in eight:
+        colors2[entry] = bt601(value)
+
+    picture = stripes(400, 60, [1, 3, 4, 5, 6, 0, 7, 15])
+    lines1 = runs_of(720, [1, 0, 3])
+    picture8 = [[200 + (x // 9) % 32 if y < 24 else (x + y * 7) % 256 for x in range(280)] for y in range(40)]
+    p0, p1, p2 = draw(filled(r0), picture, 0, 0), draw(filled(r1), lines1, 0, 4), draw(filled(r2), picture8, 10, 5)
+    state = {0: (p0, colors0), 1: (p1, colors1), 2: (p2, colors2)}
+
+    def first(page_state, time_out=10):
+        return [page(page_state, [(0, 160, 480)], time_out), region(0, r0, objects=[(1, 0, 0)]), region(1, r1, objects=[(2, 0, 4)]),
+                region(2, r2, objects=[(3, 10, 5)]), clut(0, four), coded_object(1, field(split(picture)[0], BITS4), field(split(picture)[1], BITS4))]
+
+    second = coded_object(2, field(split(lines1)[0], BITS2), field(split(lines1)[1], BITS2))
+    third = coded_object(3, field(split(picture8)[0], BITS8), field(split(picture8)[1], BITS8), page_id=2)
+    write_dvb("dvb-sd", (720, 576), None, [
+        (0, first(MODE_CHANGE) + [second, clut(2, eight, page_id=2), third], (10, [(0, 160, 480)]), state),
+        (2, [page(NORMAL_CASE, [(1, 0, 40), (0, 160, 480)])], (10, [(1, 0, 40), (0, 160, 480)]), state),
+        (4, [page(NORMAL_CASE, [(2, 200, 300)])], (10, [(2, 200, 300)]), state),
+        (6, [page(NORMAL_CASE, [])], (10, []), state),
+        # A time-out takes this one away, and two sets that send it again give one subtitle.
+        (7, [page(NORMAL_CASE, [(0, 160, 480)], 2)], (2, [(0, 160, 480)]), state),
+        (12, first(ACQUIRE), (10, [(0, 160, 480)]), state),
+        (13, first(ACQUIRE), (10, [(0, 160, 480)]), state),
+    ], 0x10)
+
+
+def dvb_hd():
+    window = (100, 600, 1720, 480)
+    r0 = {"width": 800, "height": 50, "depth": BITS4, "clut": 0, "fill": 4}
+    r1 = {"width": 600, "height": 40, "depth": BITS8, "clut": 1, "fill": 0}
+    r2 = {"width": 256, "height": 48, "depth": BITS8, "clut": 2, "fill": 0}
+
+    # 2-bit codes through a map into the 4-bit table, entry 1 leaving the background, the top field repeated.
+    two = [[(x // 30 + y // 4) % 4 for x in range(700)] for y in range(0, 40, 2)]
+    map24 = [0, 1, 9, 14]
+    mapped = [[map24[v] for v in line] for line in two for _ in range(2)]
+    p0 = draw(filled(r0), mapped, 20, 5, skip_one=True)
+    first = coded_object(1, field(two, BITS2, b"\x20" + bytes([map24[0] << 4 | map24[1], map24[2] << 4 | map24[3]])), non_modifying=True)
+
+    # Both narrower code sizes through maps into the default 8-bit table, whose blocks all show.
+    map28, map48 = [0x00, 0x47, 0x9C, 0xEE], [0, 7, 9, 0x1F, 0x28, 0x3A, 0x45, 0x6B, 0x80, 0x97, 0xA2, 0xB5, 0xC8, 0xDD, 0xE1, 0xFF]
+    narrow = [[(x // 25) % 4 for x in range(400)] for _ in range(20)]
+    wide = [[(x // 12) % 16 for x in range(192)] for _ in range(20)]
+    top, bottom = [[map28[v] for v in line] for line in narrow], [[map48[v] for v in line] for line in wide]
+    p1 = filled(r1)
+    for i in range(20):
+        p1 = draw(p1, [top[i]], 0, 2 * i)
+        p1 = draw(p1, [bottom[i]], 0, 2 * i + 1)
+    second = coded_object(2, field(narrow, BITS2, b"\x21" + bytes(map28)), field(wide, BITS4, b"\x22" + bytes(map48)))
+
+    # A progressive object with every entry of the default 8-bit table and every PNG filter.
+    all_entries = [[(x + 3 * y) % 256 for x in range(256)] for y in range(48)]
+    p2 = [list(line) for line in all_entries]
+    eight = default_colors(BITS8)
+    state = {0: (p0, default_colors(BITS4)), 1: (p1, eight), 2: (p2, eight)}
+    head = display_definition(1920, 1080, window)
+    write_dvb("dvb-hd", (1920, 1080), window, [
+        (0, [head, page(MODE_CHANGE, [(0, 40, 100), (1, 40, 200)]), region(0, r0, objects=[(1, 20, 5)]),
+             region(1, r1, objects=[(2, 0, 0)]), region(2, r2, objects=[(3, 0, 0)]), first, second], (10, [(0, 40, 100), (1, 40, 200)]), state),
+        (3, [head, page(NORMAL_CASE, [(2, 1600, 440)]), progressive_object(3, all_entries)], (10, [(2, 1600, 440)]), state),
+        (5, [head, page(NORMAL_CASE, [])], (10, []), state),
+    ], 0x16)
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     write_pair("dvd-pal", (720, 576), BASIC)
@@ -495,8 +859,10 @@ def main():
         display_set(1000, EPOCH, [(0, 0, 160, 480, False, None)], [(0, 160, 480, 400, 60)], {0: COLORS}, {0: panel(400, 60)}),
         display_set(3000, windows=[(0, 160, 480, 400, 60)]),
     ])
+    dvb_sd()
+    dvb_hd()
     ffmpeg = ["ffmpeg", "-y", "-v", "error", "-fflags", "+bitexact"]
-    for name, extension in (("dvd-pal", ".idx"), ("dvd-colcon", ".idx"), ("pgs-1080p", ".sup")):
+    for name, extension in (("dvd-pal", ".idx"), ("dvd-colcon", ".idx"), ("pgs-1080p", ".sup"), ("dvb-sd", ".ts"), ("dvb-hd", ".ts")):
         # A .sup file's first subtitle is not at time 0; keep its times.
         subprocess.run(ffmpeg + ["-copyts", "-i", os.path.join(OUT, name + extension), "-map", "0", "-c", "copy", "-flags", "+bitexact",
                                  os.path.join(OUT, name + ".mkv")], check=True)

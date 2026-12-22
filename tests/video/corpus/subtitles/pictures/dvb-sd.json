@@ -1,0 +1,89 @@
+{
+ "width": 720,
+ "height": 576,
+ "cues": [
+  {
+   "start": 90000,
+   "end": 270000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 160,
+     "y": 480,
+     "width": 400,
+     "height": 60,
+     "forced": false,
+     "sha256": "99f3e7bc8c23f0602e2cc8a2f354be7ebcbe7ef6884b7c3648824fda977da26c"
+    }
+   ]
+  },
+  {
+   "start": 270000,
+   "end": 450000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 0,
+     "y": 40,
+     "width": 720,
+     "height": 40,
+     "forced": false,
+     "sha256": "a60de476908b50de3f1353ddde1507f27e93b2bc6ca1c7d67617856525fd24bf"
+    },
+    {
+     "x": 160,
+     "y": 480,
+     "width": 400,
+     "height": 60,
+     "forced": false,
+     "sha256": "99f3e7bc8c23f0602e2cc8a2f354be7ebcbe7ef6884b7c3648824fda977da26c"
+    }
+   ]
+  },
+  {
+   "start": 450000,
+   "end": 630000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 200,
+     "y": 300,
+     "width": 300,
+     "height": 48,
+     "forced": false,
+     "sha256": "c1dbf46526ea824f510e37cbe94fc54c7ee0f6265371f72652a9c5be5dedc55e"
+    }
+   ]
+  },
+  {
+   "start": 720000,
+   "end": 900000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 160,
+     "y": 480,
+     "width": 400,
+     "height": 60,
+     "forced": false,
+     "sha256": "99f3e7bc8c23f0602e2cc8a2f354be7ebcbe7ef6884b7c3648824fda977da26c"
+    }
+   ]
+  },
+  {
+   "start": 1170000,
+   "end": 2160000,
+   "forced": false,
+   "pictures": [
+    {
+     "x": 160,
+     "y": 480,
+     "width": 400,
+     "height": 60,
+     "forced": false,
+     "sha256": "99f3e7bc8c23f0602e2cc8a2f354be7ebcbe7ef6884b7c3648824fda977da26c"
+    }
+   ]
+  }
+ ]
+}

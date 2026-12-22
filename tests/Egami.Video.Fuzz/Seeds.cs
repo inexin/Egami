@@ -119,6 +119,30 @@ internal static class Seeds
     }
 
     /// <summary>
+    /// DVB subtitle seeds: each fixture track's codec private data, then its packets, each after two bytes of length.
+    /// </summary>
+    public static void WriteDvbSub(string directory)
+    {
+        string seeds = Directory.CreateDirectory(Path.Combine(directory, "dvbsub")).FullName;
+        foreach (string name in (string[])["dvb-sd", "dvb-hd"])
+        {
+            using IDemuxer demuxer = MediaFile.OpenDemuxer(Path.Combine("tests", "video", "corpus", "subtitles", "pictures", name + ".mkv"));
+            List<byte> output = [.. demuxer.Tracks[0].CodecPrivate.Span];
+            while (demuxer.ReadPacket() is { } packet)
+            {
+                using (packet)
+                {
+                    output.Add((byte)(packet.Data.Length >> 8));
+                    output.Add((byte)packet.Data.Length);
+                    output.AddRange(packet.Data.Span);
+                }
+            }
+
+            File.WriteAllBytes(Path.Combine(seeds, name), [.. output]);
+        }
+    }
+
+    /// <summary>
     /// Burn-in seeds: an ASS script with \pos, \move, \fad, \fade, layers and cues that collide; a WebVTT file with cue
     /// settings, a scrolling region, cues that overlap and ::cue style sheets; an SRT file with cues shown together; a full-ASS script
     /// with \t, karaoke, clips, 3D turns, shears, blurs, drawings, wrap styles and resets.
@@ -471,6 +495,7 @@ internal static class Seeds
         WriteBurnIn(directory);
         WriteVobSub(directory);
         WritePgs(directory);
+        WriteDvbSub(directory);
         WriteTrim(directory);
         WriteFfv1(directory);
         WriteQuickTime(directory);
