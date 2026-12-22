@@ -160514,6 +160514,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.Containers.MovFormat.OpenDemuxer
   nameWithType: MovFormat.OpenDemuxer
+- uid: Egami.Video.Containers.MovFormat.OpenReference
+  name: OpenReference
+  href: api/Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_OpenReference
+  commentId: P:Egami.Video.Containers.MovFormat.OpenReference
+  fullName: Egami.Video.Containers.MovFormat.OpenReference
+  nameWithType: MovFormat.OpenReference
+- uid: Egami.Video.Containers.MovFormat.OpenReference*
+  name: OpenReference
+  href: api/Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_OpenReference_
+  commentId: Overload:Egami.Video.Containers.MovFormat.OpenReference
+  isSpec: "True"
+  fullName: Egami.Video.Containers.MovFormat.OpenReference
+  nameWithType: MovFormat.OpenReference
 - uid: Egami.Video.Containers.MovFormat.SignatureLength
   name: SignatureLength
   href: api/Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_SignatureLength
@@ -167085,6 +167098,19 @@ references:
   isSpec: "True"
   fullName: Egami.Video.MediaInfo.Metadata
   nameWithType: MediaInfo.Metadata
+- uid: Egami.Video.MediaInfo.ReferenceMovies
+  name: ReferenceMovies
+  href: api/Egami.Video.MediaInfo.html#Egami_Video_MediaInfo_ReferenceMovies
+  commentId: P:Egami.Video.MediaInfo.ReferenceMovies
+  fullName: Egami.Video.MediaInfo.ReferenceMovies
+  nameWithType: MediaInfo.ReferenceMovies
+- uid: Egami.Video.MediaInfo.ReferenceMovies*
+  name: ReferenceMovies
+  href: api/Egami.Video.MediaInfo.html#Egami_Video_MediaInfo_ReferenceMovies_
+  commentId: Overload:Egami.Video.MediaInfo.ReferenceMovies
+  isSpec: "True"
+  fullName: Egami.Video.MediaInfo.ReferenceMovies
+  nameWithType: MediaInfo.ReferenceMovies
 - uid: Egami.Video.MediaInfo.Tags
   name: Tags
   href: api/Egami.Video.MediaInfo.html#Egami_Video_MediaInfo_Tags
@@ -168537,6 +168563,103 @@ references:
   fullName.vb: Egami.Video.Rational.<=
   nameWithType: Rational.operator <=
   nameWithType.vb: Rational.<=
+- uid: Egami.Video.ReferenceMovie
+  name: ReferenceMovie
+  href: api/Egami.Video.ReferenceMovie.html
+  commentId: T:Egami.Video.ReferenceMovie
+  fullName: Egami.Video.ReferenceMovie
+  nameWithType: ReferenceMovie
+- uid: Egami.Video.ReferenceMovie.CpuSpeed
+  name: CpuSpeed
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_CpuSpeed
+  commentId: P:Egami.Video.ReferenceMovie.CpuSpeed
+  fullName: Egami.Video.ReferenceMovie.CpuSpeed
+  nameWithType: ReferenceMovie.CpuSpeed
+- uid: Egami.Video.ReferenceMovie.CpuSpeed*
+  name: CpuSpeed
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_CpuSpeed_
+  commentId: Overload:Egami.Video.ReferenceMovie.CpuSpeed
+  isSpec: "True"
+  fullName: Egami.Video.ReferenceMovie.CpuSpeed
+  nameWithType: ReferenceMovie.CpuSpeed
+- uid: Egami.Video.ReferenceMovie.Data
+  name: Data
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_Data
+  commentId: P:Egami.Video.ReferenceMovie.Data
+  fullName: Egami.Video.ReferenceMovie.Data
+  nameWithType: ReferenceMovie.Data
+- uid: Egami.Video.ReferenceMovie.Data*
+  name: Data
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_Data_
+  commentId: Overload:Egami.Video.ReferenceMovie.Data
+  isSpec: "True"
+  fullName: Egami.Video.ReferenceMovie.Data
+  nameWithType: ReferenceMovie.Data
+- uid: Egami.Video.ReferenceMovie.DataRate
+  name: DataRate
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_DataRate
+  commentId: P:Egami.Video.ReferenceMovie.DataRate
+  fullName: Egami.Video.ReferenceMovie.DataRate
+  nameWithType: ReferenceMovie.DataRate
+- uid: Egami.Video.ReferenceMovie.DataRate*
+  name: DataRate
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_DataRate_
+  commentId: Overload:Egami.Video.ReferenceMovie.DataRate
+  isSpec: "True"
+  fullName: Egami.Video.ReferenceMovie.DataRate
+  nameWithType: ReferenceMovie.DataRate
+- uid: Egami.Video.ReferenceMovie.Quality
+  name: Quality
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_Quality
+  commentId: P:Egami.Video.ReferenceMovie.Quality
+  fullName: Egami.Video.ReferenceMovie.Quality
+  nameWithType: ReferenceMovie.Quality
+- uid: Egami.Video.ReferenceMovie.Quality*
+  name: Quality
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_Quality_
+  commentId: Overload:Egami.Video.ReferenceMovie.Quality
+  isSpec: "True"
+  fullName: Egami.Video.ReferenceMovie.Quality
+  nameWithType: ReferenceMovie.Quality
+- uid: Egami.Video.ReferenceMovie.ReferenceType
+  name: ReferenceType
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_ReferenceType
+  commentId: P:Egami.Video.ReferenceMovie.ReferenceType
+  fullName: Egami.Video.ReferenceMovie.ReferenceType
+  nameWithType: ReferenceMovie.ReferenceType
+- uid: Egami.Video.ReferenceMovie.ReferenceType*
+  name: ReferenceType
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_ReferenceType_
+  commentId: Overload:Egami.Video.ReferenceMovie.ReferenceType
+  isSpec: "True"
+  fullName: Egami.Video.ReferenceMovie.ReferenceType
+  nameWithType: ReferenceMovie.ReferenceType
+- uid: Egami.Video.ReferenceMovie.ResolvedUri
+  name: ResolvedUri
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_ResolvedUri
+  commentId: P:Egami.Video.ReferenceMovie.ResolvedUri
+  fullName: Egami.Video.ReferenceMovie.ResolvedUri
+  nameWithType: ReferenceMovie.ResolvedUri
+- uid: Egami.Video.ReferenceMovie.ResolvedUri*
+  name: ResolvedUri
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_ResolvedUri_
+  commentId: Overload:Egami.Video.ReferenceMovie.ResolvedUri
+  isSpec: "True"
+  fullName: Egami.Video.ReferenceMovie.ResolvedUri
+  nameWithType: ReferenceMovie.ResolvedUri
+- uid: Egami.Video.ReferenceMovie.Url
+  name: Url
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_Url
+  commentId: P:Egami.Video.ReferenceMovie.Url
+  fullName: Egami.Video.ReferenceMovie.Url
+  nameWithType: ReferenceMovie.Url
+- uid: Egami.Video.ReferenceMovie.Url*
+  name: Url
+  href: api/Egami.Video.ReferenceMovie.html#Egami_Video_ReferenceMovie_Url_
+  commentId: Overload:Egami.Video.ReferenceMovie.Url
+  isSpec: "True"
+  fullName: Egami.Video.ReferenceMovie.Url
+  nameWithType: ReferenceMovie.Url
 - uid: Egami.Video.SeekMode
   name: SeekMode
   href: api/Egami.Video.SeekMode.html

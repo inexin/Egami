@@ -349,7 +349,7 @@ using AudioReader mono = AudioReader.Open("tone.wav", options);</code></pre>
 
   <h3 id="Egami_Video_AudioReader_Dispose" data-uid="Egami.Video.AudioReader.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L353"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L373"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Closes the file.</p>
@@ -376,7 +376,7 @@ using AudioReader mono = AudioReader.Open("tone.wav", options);</code></pre>
 
   <h3 id="Egami_Video_AudioReader_DisposeAsync" data-uid="Egami.Video.AudioReader.DisposeAsync">
   DisposeAsync()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L363"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L383"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Closes the file as <a class="xref" href="Egami.Video.AudioReader.html#Egami_Video_AudioReader_Dispose">Dispose()</a> does, awaiting the demuxer's own release.</p>
@@ -409,7 +409,7 @@ using AudioReader mono = AudioReader.Open("tone.wav", options);</code></pre>
 
   <h3 id="Egami_Video_AudioReader_Open_System_IO_Stream_Egami_Video_AudioReaderOptions_Egami_Video_MediaContext_System_Boolean_" data-uid="Egami.Video.AudioReader.Open(System.IO.Stream,Egami.Video.AudioReaderOptions,Egami.Video.MediaContext,System.Boolean)">
   Open(Stream, AudioReaderOptions?, MediaContext?, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L140"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L160"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens audio from a stream, seekable or not.</p>
@@ -553,7 +553,7 @@ using AudioReader mono = AudioReader.Open("tone.wav", options);</code></pre>
 
   <h3 id="Egami_Video_AudioReader_Open_System_Uri_Egami_Video_AudioReaderOptions_Egami_Video_MediaContext_" data-uid="Egami.Video.AudioReader.Open(System.Uri,Egami.Video.AudioReaderOptions,Egami.Video.MediaContext)">
   Open(Uri, AudioReaderOptions?, MediaContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L129"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L149"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens audio at a URI: a file, or over http or https a media file (read forward) or an HLS playlist, a live one reloaded as
@@ -624,7 +624,7 @@ while (await demuxer.ReadPacketAsync(stop.Token) is { } packet)
 
   <h3 id="Egami_Video_AudioReader_ReadFrame" data-uid="Egami.Video.AudioReader.ReadFrame">
   ReadFrame()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L184"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L204"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the next frame, or returns <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> at the end.</p>
@@ -663,7 +663,7 @@ while (await demuxer.ReadPacketAsync(stop.Token) is { } packet)
 
   <h3 id="Egami_Video_AudioReader_ReadFrameAsync_System_Threading_CancellationToken_" data-uid="Egami.Video.AudioReader.ReadFrameAsync(System.Threading.CancellationToken)">
   ReadFrameAsync(CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L241"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the next frame as <a class="xref" href="Egami.Video.AudioReader.html#Egami_Video_AudioReader_ReadFrame">ReadFrame()</a> does, awaiting the container's reads
@@ -713,7 +713,7 @@ in the file, with the packets read so far given to the decoder: the next read go
 
   <h3 id="Egami_Video_AudioReader_ReadFrames" data-uid="Egami.Video.AudioReader.ReadFrames">
   ReadFrames()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L306"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L326"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every remaining frame. Dispose each frame.</p>
@@ -746,7 +746,7 @@ in the file, with the packets read so far given to the decoder: the next read go
 
   <h3 id="Egami_Video_AudioReader_ReadFramesAsync_System_Threading_CancellationToken_" data-uid="Egami.Video.AudioReader.ReadFramesAsync(System.Threading.CancellationToken)">
   ReadFramesAsync(CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L248"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L268"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads every remaining frame as <a class="xref" href="Egami.Video.AudioReader.html#Egami_Video_AudioReader_ReadFrames">ReadFrames()</a> does, awaiting the container's reads. Dispose each frame.</p>
@@ -785,7 +785,7 @@ in the file, with the packets read so far given to the decoder: the next read go
 
   <h3 id="Egami_Video_AudioReader_Seek_Egami_Video_MediaTime_" data-uid="Egami.Video.AudioReader.Seek(Egami.Video.MediaTime)">
   Seek(MediaTime)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L320"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L340"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves so that the next frame starts exactly at <code class="paramref">time</code>: seeks the container to a packet before it, decodes the
@@ -825,7 +825,7 @@ codec's pre-roll (the track's <a class="xref" href="Egami.Video.AudioTrackInfo.h
 
   <h3 id="Egami_Video_AudioReader_SeekAsync_Egami_Video_MediaTime_System_Threading_CancellationToken_" data-uid="Egami.Video.AudioReader.SeekAsync(Egami.Video.MediaTime,System.Threading.CancellationToken)">
   SeekAsync(MediaTime, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L332"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L352"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Moves so that the next frame starts at <code class="paramref">time</code> as <a class="xref" href="Egami.Video.AudioReader.html#Egami_Video_AudioReader_Seek_Egami_Video_MediaTime_">Seek(MediaTime)</a> does, awaiting the container's reads.</p>
@@ -876,7 +876,7 @@ codec's pre-roll (the track's <a class="xref" href="Egami.Video.AudioTrackInfo.h
 
   <h3 id="Egami_Video_AudioReader_TryRead_Egami_Video_Audio_AudioFrame__" data-uid="Egami.Video.AudioReader.TryRead(Egami.Video.Audio.AudioFrame@)">
   TryRead(out AudioFrame?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L189"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Video/AudioReader.cs/#L209"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads the next frame.</p>

@@ -289,7 +289,9 @@ writes: <a class="xref" href="Egami.Video.Containers.MatroskaFormat.html#Egami_V
       <dd><p>QuickTime movies (Apple's QuickTime File Format): .mov and .qt files. Reading is <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a>'s, so a .mov reads
 exactly as it does there. Writing makes a QuickTime movie rather than ISO MP4: the qt brand, QuickTime's handler, sound and
 video descriptions, and the uncompressed layouts editing applications use. Registered ahead of <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a> in
-<a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>, so a .mov output is QuickTime; <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a> chosen by name still writes MP4.</p>
+<a class="xref" href="Egami.Video.MediaContext.html#Egami_Video_MediaContext_Default">Default</a>, so a .mov output is QuickTime; <a class="xref" href="Egami.Video.Containers.Mp4Format.html">Mp4Format</a> chosen by name still writes MP4.
+A movie with a compressed header (cmov) reads as any other. A reference movie, which only points to other movies, lists them
+in <a class="xref" href="Egami.Video.MediaInfo.html#Egami_Video_MediaInfo_ReferenceMovies">ReferenceMovies</a>, or opens one through <a class="xref" href="Egami.Video.Containers.MovFormat.html#Egami_Video_Containers_MovFormat_OpenReference">OpenReference</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">

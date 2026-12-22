@@ -23397,7 +23397,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Video.Containers.MovFormat",
-      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.MovFormat.yml\" sourcestartlinenumber=\"1\">QuickTime movies (Apple's QuickTime File Format): .mov and .qt files. Reading is <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref>'s, so a .mov reads\nexactly as it does there. Writing makes a QuickTime movie rather than ISO MP4: the qt brand, QuickTime's handler, sound and\nvideo descriptions, and the uncompressed layouts editing applications use. Registered ahead of <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref> in\n<xref href=\"Egami.Video.MediaContext.Default\" data-throw-if-not-resolved=\"false\"></xref>, so a .mov output is QuickTime; <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref> chosen by name still writes MP4.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Video.Containers.MovFormat.yml\" sourcestartlinenumber=\"1\">QuickTime movies (Apple's QuickTime File Format): .mov and .qt files. Reading is <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref>'s, so a .mov reads\nexactly as it does there. Writing makes a QuickTime movie rather than ISO MP4: the qt brand, QuickTime's handler, sound and\nvideo descriptions, and the uncompressed layouts editing applications use. Registered ahead of <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref> in\n<xref href=\"Egami.Video.MediaContext.Default\" data-throw-if-not-resolved=\"false\"></xref>, so a .mov output is QuickTime; <xref href=\"Egami.Video.Containers.Mp4Format\" data-throw-if-not-resolved=\"false\"></xref> chosen by name still writes MP4.\nA movie with a compressed header (cmov) reads as any other. A reference movie, which only points to other movies, lists them\nin <xref href=\"Egami.Video.MediaInfo.ReferenceMovies\" data-throw-if-not-resolved=\"false\"></xref>, or opens one through <xref href=\"Egami.Video.Containers.MovFormat.OpenReference\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
     },
     {
       "type": "ManagedReference",
@@ -24630,6 +24630,20 @@
       "IsMRef": true,
       "Title": "Egami.Video.Rational",
       "Summary": "<p sourcefile=\"api/Egami.Video.Rational.yml\" sourcestartlinenumber=\"1\">An exact fraction, such as a frame rate (30000/1001) or a time base (1/1000000000). Always stored in lowest terms with a\npositive denominator.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Video.ReferenceMovie.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Video.ReferenceMovie.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Video.ReferenceMovie",
+      "Summary": "<p sourcefile=\"api/Egami.Video.ReferenceMovie.yml\" sourcestartlinenumber=\"1\">One alternative of a QuickTime reference movie (an rmda atom): where the movie is and how good it is. All of it comes from\nthe file, so treat it as untrusted: a URL may name any file or server. Egami.Video opens none of them by itself.</p>\n"
     },
     {
       "type": "ManagedReference",

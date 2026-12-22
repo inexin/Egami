@@ -214,6 +214,55 @@ forward at the end; on any other stream it waits in a temporary file. <code>new 
 straight to a seekable stream. QuickTime has no fragmented layout.</li>
 </ul>
 <p>Packets of 2vuy, v210 and raw tracks are written as they come; planar 4:2:2, YUY2 and BGR packets are repacked frame by frame.</p>
+<h2 id="compressed-movie-headers">Compressed movie headers</h2>
+<p>Some .mov files, mostly older ones made for the web, store the movie header compressed (cmov with zlib). They read, seek and
+remux like any other; there is nothing to set. The header may inflate to at most <code>MediaLimits.MaxHeaderBytes</code> (16 MB by
+default), else the open throws <code>LimitExceededException</code>; raise it for a very long movie. Another compression than zlib throws
+<code>UnsupportedFormatException</code>. A remux writes the header uncompressed.</p>
+<h2 id="reference-movies">Reference movies</h2>
+<p>A reference movie (rmra) is a small .mov that holds no media of its own: it lists other movies, such as one per connection
+speed. A movie with tracks of its own plays those, whatever else it refers to.</p>
+<pre><code class="lang-csharp">// A reference movie holds no media: it points to other movies. Nothing is opened unless you say how.
+foreach (ReferenceMovie reference in MediaFile.Probe(&quot;reference.mov&quot;).ReferenceMovies)
+{
+    Console.WriteLine($&quot;{reference.Url}: quality {reference.Quality}, {reference.DataRate} bits a second&quot;);
+}
+
+// The URL comes from the file, so check it: here only a plain file name in the reference movie's own folder is opened.
+string folder = Path.GetFullPath(&quot;.&quot;);
+MovFormat following = new()
+{
+    OpenReference = (reference, cancellationToken) =&gt;
+    {
+        string? name = reference.Url;
+        string? path = name is not null &amp;&amp; name == Path.GetFileName(name) ? Path.Combine(folder, name) : null;
+        return Task.FromResult&lt;Stream?&gt;(File.Exists(path) ? File.OpenRead(path) : null);
+    },
+};
+MediaContext context = MediaContext.Default.WithContainer(following);
+
+// The best alternative that opened: its tracks and packets, as if you had opened it.
+MediaFile.Remux(&quot;reference.mov&quot;, &quot;best.mov&quot;, context: context);
+</code></pre>
+<ul>
+<li>Egami.Video never opens a path or a server named in a file. Without <code>OpenReference</code> the movie opens with no tracks and
+<code>MediaInfo.ReferenceMovies</code> lists the alternatives, best first: by quality, then data rate, then CPU speed. <code>VideoReader</code>,
+<code>AudioReader</code> and the jobs (remux, transcode, trim, HLS ladder, loudness) throw <code>UnsupportedFormatException</code> on it.</li>
+<li><code>OpenReference</code> is asked for one alternative after another until a stream it returns opens with at least one track. That
+movie is then what you opened: its tracks, packets and <code>MediaInfo</code>. Return <code>null</code> to pass one over, for example to skip a
+data rate that is too high. An alternative that is broken or not media is passed over with a &quot;mov-reference-skipped&quot;
+warning. When none opens, you get the reference movie itself and a &quot;mov-reference-unresolved&quot; warning.</li>
+<li>The URL is untrusted. It may be a file path, a UNC path or an address on your own network: open only what you expect, as the
+sample does. <code>ReferenceMovie.ResolvedUri</code> is the URL made absolute against the reference movie's own path or URI, when that
+is known. A Mac OS file alias (&quot;alis&quot;) has no URL; <code>ReferenceMovie.Data</code> holds its bytes.</li>
+<li>An alternative may be a reference movie too. One open follows at most 8 in a row and calls <code>OpenReference</code> at most 64
+times. At most 64 alternatives are listed.</li>
+<li>The system requirements a reference movie can state (QuickTime version and components) are not checked.</li>
+<li><code>OpenReference</code> belongs to <code>MovFormat</code>, which reads .mp4 files too. An <code>Mp4Format</code> registered ahead of it (for
+<code>IgnoreEditLists</code>, say) only lists the alternatives.</li>
+<li>The asynchronous calls (<code>OpenDemuxerAsync</code>, <code>ProbeAsync</code>, <code>VideoReader.OpenAsync</code>, <code>RemuxAsync</code> and the others, on a path,
+a stream or a URI) await the task, with their cancellation token. The other calls wait for it.</li>
+</ul>
 <h2 id="reading-uncompressed-video">Reading uncompressed video</h2>
 <p>A 2vuy, v210 or 24-bit raw track reads as uncompressed video (<code>CodecIds.Uncompressed</code>) with <code>VideoTrackInfo.FourCC</code> &quot;UYVY&quot;,
 &quot;v210&quot; or &quot;raw &quot;, so <code>VideoReader</code> and <code>RawVideoCodec</code> decode it to frames: 8-bit or 10-bit 4:2:2 planes, or G, B and R planes
