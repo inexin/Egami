@@ -9,7 +9,8 @@ namespace Egami;
 /// </summary>
 /// <remarks>
 /// Unmanaged blocks are kept after use, up to <see cref="MaxRetainedBytes"/>, and reused by later allocations of a similar size,
-/// because memory fresh from the operating system is slow the first time it is written. <see cref="Trim"/> frees what is kept.
+/// because memory fresh from the operating system is slow the first time it is written. What is kept is freed once no block has
+/// been allocated or disposed for about 10 seconds; <see cref="Trim"/> frees it at once.
 /// </remarks>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/ApiExamples.cs" region="memory-source"/>
@@ -43,7 +44,7 @@ public sealed class PooledPixelMemorySource : IPixelMemorySource
 
     /// <summary>
     /// Gets the most unmanaged memory, in bytes, kept after use for reuse. 0 frees every block as soon as it is disposed.
-    /// Defaults to 128 MB.
+    /// Defaults to 128 MB. Kept memory is also freed after about 10 seconds without use.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long MaxRetainedBytes
@@ -58,8 +59,11 @@ public sealed class PooledPixelMemorySource : IPixelMemorySource
     /// <summary>Gets the bytes currently kept for reuse.</summary>
     public long RetainedBytes => _cache?.RetainedBytes ?? 0;
 
+    /// <summary>Gets the clock the idle time is measured with. Tests set it.</summary>
+    internal TimeProvider Time { get; init; } = TimeProvider.System;
+
     /// <summary>Gets the cache, created on first use so that init-only settings are in place.</summary>
-    internal UnmanagedBlockCache Cache => _cache ?? Interlocked.CompareExchange(ref _cache, new UnmanagedBlockCache(_maxRetainedBytes), null) ?? _cache!;
+    internal UnmanagedBlockCache Cache => _cache ?? Interlocked.CompareExchange(ref _cache, new UnmanagedBlockCache(_maxRetainedBytes, Time), null) ?? _cache!;
 
     /// <inheritdoc/>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="byteLength"/> is negative.</exception>

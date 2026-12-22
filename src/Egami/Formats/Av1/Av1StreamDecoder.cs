@@ -69,6 +69,7 @@ public sealed class Av1StreamDecoder : IDisposable
             OperatingPoint = options.OperatingPoint,
             OutputAllLayers = options.OutputAllLayers,
             Parallelism = c.MaxParallelism,
+            MemorySource = c.Memory,
             Limits = c.Limits,
             Recycle = true,
             Workers = _workers,

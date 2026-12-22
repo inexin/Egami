@@ -81,7 +81,12 @@ such as `Blur` or `Rotate`, throws `NotSupportedException` before anything is wr
 
 Pixel memory never lives on the garbage-collected heap as large arrays. `PooledPixelMemorySource.Shared` hands out pooled arrays
 for small blocks and 64-byte-aligned unmanaged memory for large ones, keeps up to 128 MB of freed blocks for reuse, and splits very
-large images into blocks of whole rows. `Trim()` frees what it keeps.
+large images into blocks of whole rows.
+
+The kept blocks are freed once no block has been allocated or disposed for about 10 seconds, so an application that has stopped
+working with images gets the memory back without calling anything; `Trim()` frees them at once. `MaxRetainedBytes` 0 keeps
+nothing. This covers Egami's own unmanaged memory only: memory on the garbage-collected heap goes back when .NET collects it,
+which an idle process may not do for a long time.
 
 You can plug in your own source through `EgamiContext.Memory` by implementing `IPixelMemorySource`.
 

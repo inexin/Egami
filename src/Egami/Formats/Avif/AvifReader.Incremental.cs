@@ -204,6 +204,7 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
                 OutputAllLayers = true,
                 Parallelism = input.Context.MaxParallelism,
                 Limits = input.Limits,
+                MemorySource = input.Context.Memory,
             };
             (_width, _height) = HeifImageReader.OutputSize(head);
             ReadOnlyMemory<byte> icc = head.Icc;

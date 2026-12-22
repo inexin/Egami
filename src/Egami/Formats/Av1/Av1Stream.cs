@@ -40,6 +40,9 @@ internal sealed class Av1Stream
     /// <summary>Gets or sets how many threads tiles and filters may use.</summary>
     internal int Parallelism { get; set; } = 1;
 
+    /// <summary>Gets or sets the source of the frames' scratch buffers.</summary>
+    internal IPixelMemorySource MemorySource { get; set; } = PooledPixelMemorySource.Shared;
+
     /// <summary>
     /// Gets or sets the frame workers that reconstruct and filter frames while the next ones parse, or null to decode each frame
     /// before <see cref="DecodeUnit"/> returns. Frames come out still decoding: <see cref="Av1Frame.Job"/> says when they are done.
@@ -163,7 +166,7 @@ internal sealed class Av1Stream
 
         if (frame is null)
         {
-            frame = new Av1Frame(header, _formatName, Reconstruct) { Pool = Recycle ? this : null };
+            frame = new Av1Frame(header, _formatName, Reconstruct) { Pool = Recycle ? this : null, MemorySource = MemorySource };
         }
         else
         {
