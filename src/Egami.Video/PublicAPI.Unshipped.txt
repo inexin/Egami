@@ -40,6 +40,7 @@ Egami.Video.Subtitles.PictureSubtitles.Decode(int index) -> System.Collections.G
 Egami.Video.Subtitles.PictureSubtitles.Language.get -> string?
 Egami.Video.Subtitles.SubtitlePicture
 Egami.Video.Subtitles.SubtitlePicture.Dispose() -> void
+Egami.Video.Subtitles.SubtitlePicture.Forced.get -> bool
 Egami.Video.Subtitles.SubtitlePicture.Pixels.get -> Egami.Raster<Egami.Pixels.Rgba8>!
 Egami.Video.Subtitles.SubtitlePicture.Position.get -> Egami.Point
 Egami.Video.VideoReader.DisposeAsync() -> System.Threading.Tasks.ValueTask

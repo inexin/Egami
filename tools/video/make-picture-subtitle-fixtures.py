@@ -1,7 +1,8 @@
-"""Makes the picture subtitle fixtures in tests/video/corpus/subtitles/pictures: DVD subpictures as VobSub .idx + .sub pairs,
-built byte by byte here, and two of them in Matroska too, remuxed by FFmpeg. Each pair gets a .json with what every subtitle must decode to: its times, its forced flag, its place on
-the canvas and the SHA-256 of its RGBA pixels (straight alpha, fully transparent pixels as 0 0 0 0), all computed here from the
-same picture the file was made from. FFmpeg runs only as a black-box program; its source is never read.
+"""Makes the picture subtitle fixtures in tests/video/corpus/subtitles/pictures: DVD subpictures as VobSub .idx + .sub pairs
+and Blu-ray presentation graphics as .sup files, built byte by byte here, and some of each in Matroska too, remuxed by
+FFmpeg. Each gets a .json with what every subtitle must decode to: its times, its forced flag, its place on the canvas and
+the SHA-256 of its RGBA pixels (straight alpha, fully transparent pixels as 0 0 0 0), all computed here from the same
+picture the file was made from. FFmpeg runs only as a black-box program; its source is never read.
 
 Usage, from the repo root, with ffmpeg on the PATH:
   python tools/video/make-picture-subtitle-fixtures.py
@@ -283,14 +284,221 @@ CHANGES = [
 ]
 
 
+PDS, ODS, PCS, WDS, END_OF_SET = 0x14, 0x15, 0x16, 0x17, 0x80
+EPOCH, ACQUISITION, NORMAL = 0x80, 0x40, 0x00
+
+# Palette entries as Y, Cr, Cb, alpha; entry 0 is never sent, so it is transparent.
+COLORS = {1: (235, 128, 128, 255), 2: (16, 128, 128, 255), 3: (81, 240, 90, 255), 4: (145, 34, 54, 255),
+          5: (41, 110, 240, 255), 6: (210, 146, 16, 160), 7: (126, 128, 128, 0), 255: (170, 166, 166, 96)}
+
+
+def faded(alpha_scale):
+    return {n: (y, cr, cb, a * alpha_scale // 4) for n, (y, cr, cb, a) in COLORS.items()}
+
+
+def rle(lines):
+    """Run-length encodes lines of palette indices: single bytes, and zero-led runs with 6 or 14 bit lengths."""
+    out = bytearray()
+    for line in lines:
+        x = 0
+        while x < len(line):
+            color = line[x]
+            run = 1
+            while x + run < len(line) and line[x + run] == color and run < 16383:
+                run += 1
+            x += run
+            if color and run < 3:
+                out += bytes([color]) * run
+                continue
+            flags = 0x80 if color else 0
+            out += bytes([0, flags | run] if run < 64 else [0, flags | 0x40 | run >> 8, run & 255])
+            if color:
+                out.append(color)
+        out += b"\0\0"
+    return bytes(out)
+
+
+def segment(pts, kind, body):
+    return b"PG" + struct.pack(">IIBH", pts, 0, kind, len(body)) + body
+
+
+def object_segments(pts, number, lines, piece):
+    data = rle(lines)
+    body = struct.pack(">HH", len(lines[0]), len(lines)) + data
+    body = len(body).to_bytes(3, "big") + body
+    pieces = [body[i:i + piece] for i in range(0, len(body), piece)]
+    out = b""
+    for i, part in enumerate(pieces):
+        flags = (0x80 if i == 0 else 0) | (0x40 if i == len(pieces) - 1 else 0)
+        out += segment(pts, ODS, struct.pack(">HBB", number, 0, flags) + part)
+    return out
+
+
+def yuv_to_rgba(entry, hd):
+    """Limited-range BT.709 (above 576 lines) or BT.601 to RGB, in 16-bit fixed point."""
+    y, cr, cb, a = entry
+    if not a:
+        return bytes(4)
+    luma, cr, cb = (y - 16) * 76309, cr - 128, cb - 128
+    if hd:
+        r, g, b = luma + 117489 * cr, luma - 13975 * cb - 34925 * cr, luma + 138438 * cb
+    else:
+        r, g, b = luma + 104597 * cr, luma - 25675 * cb - 53279 * cr, luma + 132201 * cb
+    return bytes([min(max((v + 32768) >> 16, 0), 255) for v in (r, g, b)] + [a])
+
+
+def display_set(at, state=NORMAL, show=(), windows=(), palettes=None, objects=None, palette=0, update=False, piece=65000):
+    """show: (object, window, x, y, forced, crop or None); windows: (number, x, y, width, height)."""
+    return {"at": at, "state": state, "show": list(show), "windows": list(windows), "palettes": palettes or {},
+            "objects": objects or {}, "palette": palette, "update": update, "piece": piece}
+
+
+def write_sup(name, size, sets):
+    data = b""
+    palettes, images, windows = {}, {}, {}
+    cues, current, last = [], None, 0
+
+    def close(end):
+        if current is not None:
+            cues.append({"start": current[0], "end": end, "forced": any(p["forced"] for p in current[1]), "pictures": current[1]})
+
+    for number, ds in enumerate(sets):
+        pts = ds["at"] * 90
+        body = struct.pack(">HHBHBBBB", size[0], size[1], 0x10, number, ds["state"], 0x80 if ds["update"] else 0, ds["palette"], len(ds["show"]))
+        for obj, window, x, y, forced, crop in ds["show"]:
+            flags = (0x80 if crop else 0) | (0x40 if forced else 0)
+            body += struct.pack(">HBBHH", obj, window, flags, x, y) + (struct.pack(">HHHH", *crop) if crop else b"")
+        data += segment(pts, PCS, body)
+        if ds["windows"]:
+            data += segment(pts, WDS, bytes([len(ds["windows"])]) + b"".join(struct.pack(">BHHHH", *w) for w in ds["windows"]))
+        for pid, entries in ds["palettes"].items():
+            data += segment(pts, PDS, bytes([pid, 0]) + b"".join(bytes([n, *e]) for n, e in entries.items()))
+        for obj, lines in ds["objects"].items():
+            data += object_segments(pts, obj, lines, ds["piece"])
+        data += segment(pts, END_OF_SET, b"")
+
+        if ds["state"] == EPOCH:
+            palettes, images, windows = {}, {}, {}
+        windows.update({w[0]: w[1:] for w in ds["windows"]})
+        for pid, entries in ds["palettes"].items():
+            palettes[pid] = {**palettes.get(pid, {}), **entries}
+        images.update(ds["objects"])
+
+        pictures = []
+        for obj, window, x, y, forced, crop in ds["show"]:
+            lines = images[obj]
+            cx, cy, cw, ch = crop or (0, 0, len(lines[0]), len(lines))
+            wx, wy, ww, wh = windows[window]
+            left, top = max(x, wx, 0), max(y, wy, 0)
+            right, bottom = min(x + cw, wx + ww, size[0]), min(y + ch, wy + wh, size[1])
+            colors = {n: yuv_to_rgba(e, size[1] > 576) for n, e in palettes[ds["palette"]].items()}
+            pixels = b"".join(colors.get(lines[cy + row - y][cx + column - x], bytes(4))
+                              for row in range(top, bottom) for column in range(left, right))
+            pictures.append({"x": left, "y": top, "width": right - left, "height": bottom - top, "forced": forced,
+                             "sha256": hashlib.sha256(pixels).hexdigest()})
+        if (current[1] if current else []) != pictures:
+            close(pts)
+            current = (pts, pictures) if pictures else None
+        last = pts
+    close(last + 10 * 90000)
+
+    with open(os.path.join(OUT, name + ".sup"), "wb") as f:
+        f.write(data)
+    with open(os.path.join(OUT, name + ".json"), "w", newline="\n") as f:
+        json.dump({"width": size[0], "height": size[1], "cues": cues}, f, indent=1)
+        f.write("\n")
+
+
+def panel(width, height, first=1):
+    """A border, stripes of several colours, the see-through ones included, and a diagonal."""
+    colors = [1, 3, 4, 5, 6, 0, 7, 255]
+    lines = []
+    for y in range(height):
+        line = []
+        for x in range(width):
+            if min(x, y, width - 1 - x, height - 1 - y) < 3:
+                line.append(2)
+            elif x == y or x == y + 1:
+                line.append(1)
+            else:
+                line.append(colors[(x // 24 + first - 1) % len(colors)])
+        lines.append(line)
+    return lines
+
+
+def long_runs(width):
+    """Runs of every code size, in the transparent colour and in others, up to the whole line."""
+    lines = [[0] * width, [3] * width]
+    for color in (0, 4):
+        line = []
+        for length in (1, 2, 3, 62, 63, 64, 65, 255, 256, 700):
+            line += [color] * length + [1]
+        lines.append((line + [5] * width)[:width])
+    return lines
+
+
+def speckle(width, height, seed):
+    """Pixels that hardly compress, so the object does not fit one segment."""
+    r = random.Random(seed)
+    return [[r.randrange(1, 7) for _ in range(width)] for _ in range(height)]
+
+
+def pgs_sets():
+    one = [(0, 600, 860, 720, 140)]
+    two = [(0, 600, 860, 720, 140), (1, 100, 60, 600, 100)]
+    palettes = {0: COLORS}
+
+    def clear(at, windows=one):
+        return display_set(at, windows=windows)
+
+    return [
+        display_set(1000, EPOCH, [(0, 0, 760, 900, False, None)], one, palettes, {0: panel(400, 60)}),
+        clear(3000),
+        # Two objects in two windows, one of them forced.
+        display_set(4000, EPOCH, [(0, 0, 601, 861, False, None), (1, 1, 123, 77, True, None)], two, palettes,
+                    {0: panel(321, 45), 1: panel(200, 33, 3)}),
+        clear(6000, two),
+        # Part of an object.
+        display_set(7000, EPOCH, [(0, 0, 700, 880, False, (50, 10, 201, 41))], one, palettes, {0: panel(400, 60)}),
+        clear(8000),
+        # A fade by palette updates alone, then a second palette.
+        display_set(9000, EPOCH, [(0, 0, 760, 900, False, None)], one, palettes, {0: panel(400, 60)}),
+        display_set(9400, show=[(0, 0, 760, 900, False, None)], windows=one, palettes={0: faded(2)}, update=True),
+        display_set(9800, show=[(0, 0, 760, 900, False, None)], windows=one, palettes={0: faded(1)}, update=True),
+        display_set(10200, show=[(0, 0, 760, 900, False, None)], windows=one, palettes={1: COLORS}, palette=1, update=True),
+        clear(11000),
+        # An acquisition point sends what shows again: one subtitle, not two.
+        display_set(12000, EPOCH, [(0, 0, 800, 870, False, None)], one, palettes, {0: panel(256, 64, 2)}),
+        display_set(13000, ACQUISITION, [(0, 0, 800, 870, False, None)], one, palettes, {0: panel(256, 64, 2)}),
+        clear(14000),
+        # An object over several segments, then moved without being sent again.
+        display_set(15000, EPOCH, [(0, 0, 600, 860, False, None)], one, palettes, {0: speckle(700, 130, 5)}, piece=4000),
+        display_set(16000, show=[(0, 0, 610, 865, False, None)], windows=one),
+        # Another object replaces it with no clearing between.
+        display_set(17000, show=[(1, 0, 640, 880, False, None)], windows=one, objects={1: long_runs(640)}),
+        clear(18000),
+        # Past its window, and past the frame.
+        display_set(19000, EPOCH, [(0, 0, 1850, 1050, False, None)], [(0, 1800, 1040, 120, 40)], palettes, {0: panel(100, 50)}),
+        clear(20000, [(0, 1800, 1040, 120, 40)]),
+        # Never cleared.
+        display_set(21000, EPOCH, [(0, 0, 760, 900, True, None)], one, palettes, {0: panel(400, 60)}),
+    ]
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     write_pair("dvd-pal", (720, 576), BASIC)
     write_pair("dvd-colcon", (720, 576), CHANGES)
     write_pair("dvd-ntsc", (720, 480), [("en", [subtitle(400, 180, 400, box(360, 48))])])
+    write_sup("pgs-1080p", (1920, 1080), pgs_sets())
+    write_sup("pgs-sd", (720, 576), [
+        display_set(1000, EPOCH, [(0, 0, 160, 480, False, None)], [(0, 160, 480, 400, 60)], {0: COLORS}, {0: panel(400, 60)}),
+        display_set(3000, windows=[(0, 160, 480, 400, 60)]),
+    ])
     ffmpeg = ["ffmpeg", "-y", "-v", "error", "-fflags", "+bitexact"]
-    for name in ("dvd-pal", "dvd-colcon"):
-        subprocess.run(ffmpeg + ["-i", os.path.join(OUT, name + ".idx"), "-map", "0", "-c", "copy", "-flags", "+bitexact",
+    for name, extension in (("dvd-pal", ".idx"), ("dvd-colcon", ".idx"), ("pgs-1080p", ".sup")):
+        # A .sup file's first subtitle is not at time 0; keep its times.
+        subprocess.run(ffmpeg + ["-copyts", "-i", os.path.join(OUT, name + extension), "-map", "0", "-c", "copy", "-flags", "+bitexact",
                                  os.path.join(OUT, name + ".mkv")], check=True)
 
 

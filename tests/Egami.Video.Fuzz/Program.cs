@@ -14,6 +14,7 @@ using Egami.Video.Filters;
 using Egami.Video.Hardware;
 using Egami.Video.Subtitles;
 using Egami.Video.Subtitles.Dvd;
+using Egami.Video.Subtitles.Pgs;
 using Egami.Video.Subtitles.Rendering;
 
 using SharpFuzz;
@@ -120,6 +121,7 @@ static Action<Stream> Target(string name) => name switch
     "subtrack" => ReadSubtitleTracks,
     "burnin" => BurnIn,
     "vobsub" => ReadVobSub,
+    "pgs" => ReadPgs,
     "vp9enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Vp9),
     "av1enc" => stream => EncodeVp9OrAv1(stream, VideoCodecs.Av1),
     "trim" => Trim,
@@ -132,7 +134,7 @@ static Action<Stream> Target(string name) => name switch
     "hwdecode" => ReadHardware,
     "afilters" => FilterAudio,
     "deinterlace" => Deinterlace,
-    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vobsub, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
+    _ => throw new ArgumentException($"Unknown fuzz target '{name}'. Targets: avi, mkv, y4m, ivf, webm, mp4, obu, ac3, adts, ts, hls, mp4mux, tsmux, mjpeg, vp8, vp9, vp9raw, h264, hevc, av1, av1raw, wav, flac, ogg, aiff, caf, opusraw, vorbisraw, vp8enc, mp3, mp3raw, ac3raw, alac, opusenc, subs, subtrack, burnin, vobsub, pgs, vp9enc, av1enc, trim, ffv1, ffv1raw, ffv1enc, h264enc, h264threads, hevcthreads, vp8threads, vp9threads, av1threads, ffv1threads, hevcenc, hwdecode, afilters, deinterlace."),
 };
 
 static MediaContext Context() => MediaContext.Default with
@@ -2505,6 +2507,33 @@ static void DecodeAv1Packets(Stream stream)
         catch (EgamiException e) when (e is not CorruptDataException { FormatName: "AV1" })
         {
             // Safety limits; broken frames are concealed.
+        }
+    }
+}
+
+// Blu-ray subtitles: the bytes read as a .sup file, then as one Matroska block or transport stream packet. Every cue's
+// pictures are decoded.
+static void ReadPgs(Stream stream)
+{
+    byte[] data = ReadAll(stream);
+    MediaContext context = Context();
+    PgsStream file = new(context, null);
+    file.ReadFile(new MemoryStream(data));
+    foreach (PictureEntry entry in file.Finish().Take(16))
+    {
+        foreach (SubtitlePicture picture in entry.Look.Draw(file.Canvas, context))
+        {
+            picture.Dispose();
+        }
+    }
+
+    TrackInfo track = new() { Number = 1, Kind = TrackKind.Subtitle, CodecId = CodecIds.Pgs, TimeBase = new Rational(1, 1000) };
+    PictureSubtitles subtitles = PictureSubtitles.FromPackets(track, [new EncodedPacket(1, data, new MediaTime(0, new Rational(1, 1000)))], context);
+    for (int i = 0; i < Math.Min(subtitles.Cues.Count, 16); i++)
+    {
+        foreach (SubtitlePicture picture in subtitles.Decode(i))
+        {
+            picture.Dispose();
         }
     }
 }
