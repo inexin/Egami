@@ -192,7 +192,8 @@ internal sealed class CmapTable
     /// <param name="data">The cmap table.</param>
     /// <param name="offset">The table's offset in the file, for error messages.</param>
     /// <param name="fontPage">The Windows 3.1 font page (the high byte of a version 0 OS/2 fsSelection), or 0.</param>
-    public static CmapTable Read(ReadOnlySpan<byte> data, long offset, int fontPage)
+    /// <param name="damagedVariations">Told of a damaged format 14 subtable, which is then left out; null to throw instead.</param>
+    public static CmapTable Read(ReadOnlySpan<byte> data, long offset, int fontPage, Action<CorruptDataException>? damagedVariations = null)
     {
         var r = new FontReader(data, offset);
         r.Skip(2);
@@ -204,7 +205,7 @@ internal sealed class CmapTable
             int platform = r.ReadUInt16();
             int encoding = r.ReadUInt16();
             int subtableOffset = (int)Math.Min(r.ReadUInt32(), int.MaxValue);
-            if (subtableOffset + 2 > data.Length)
+            if (subtableOffset > data.Length - 2)
             {
                 continue;
             }
@@ -259,7 +260,17 @@ internal sealed class CmapTable
         }
 
         CmapSubtable? primary = bestOffset < 0 ? null : CmapSubtable.Read(data, bestOffset, offset);
-        VariationSubtable? variations = variationOffset < 0 ? null : VariationSubtable.Read(data, variationOffset, offset);
+        VariationSubtable? variations = null;
+        try
+        {
+            variations = variationOffset < 0 ? null : VariationSubtable.Read(data, variationOffset, offset);
+        }
+        catch (CorruptDataException e) when (damagedVariations is not null)
+        {
+            // Variation sequences are extras: the characters still map without them.
+            damagedVariations(e);
+        }
+
         CmapKind kind = bestRank switch
         {
             0 => CmapKind.Symbol,
@@ -374,7 +385,7 @@ internal static class CmapRecords
             int encoding = r.ReadUInt16();
             uint at = r.ReadUInt32();
             int format = -1, language = 0;
-            if (at + 2 <= (uint)data.Length)
+            if (at + 2L <= data.Length)
             {
                 format = BigEndian.UInt16(data, (int)at);
                 if (format == 14)
@@ -851,12 +862,20 @@ internal sealed class VariationSubtable
 
     public static VariationSubtable Read(ReadOnlySpan<byte> data, int offset, long tableOffset)
     {
-        var r = new FontReader(data[offset..], tableOffset + offset);
+        ReadOnlySpan<byte> subtable = data[offset..];
+        long start = tableOffset + offset;
+        var r = new FontReader(subtable, start);
         r.Skip(6);
         int count = (int)Math.Min(r.ReadUInt32(), (uint)r.Remaining / 11);
         var selectors = new int[count];
         var defaults = new (int, int)[count][];
         var mappings = new (int, int)[count][];
+
+        // Selectors may share a table, which is read once. Tables of their own cannot together hold more entries than the subtable
+        // has bytes, so more means damaged offsets that would read the same bytes over and over.
+        var defaultTables = new Dictionary<int, (int, int)[]>();
+        var mappingTables = new Dictionary<int, (int, int)[]>();
+        long entries = 0;
         for (int i = 0; i < count; i++)
         {
             selectors[i] = (int)r.ReadUInt24();
@@ -866,29 +885,55 @@ internal sealed class VariationSubtable
             mappings[i] = [];
             if (defaultOffset != 0)
             {
-                var d = new FontReader(r.Data[defaultOffset..]);
-                int n = (int)Math.Min(d.ReadUInt32(), (uint)d.Remaining / 4);
-                defaults[i] = new (int, int)[n];
-                for (int k = 0; k < n; k++)
+                if (!defaultTables.TryGetValue(defaultOffset, out (int, int)[]? ranges))
                 {
-                    int start = (int)d.ReadUInt24();
-                    defaults[i][k] = (start, start + d.ReadByte());
+                    var d = new FontReader(subtable, start);
+                    d.Seek(defaultOffset);
+                    int n = (int)Math.Min(d.ReadUInt32(), (uint)d.Remaining / 4);
+                    CheckEntries(entries += n, subtable.Length, start + defaultOffset);
+                    ranges = new (int, int)[n];
+                    for (int k = 0; k < n; k++)
+                    {
+                        int first = (int)d.ReadUInt24();
+                        ranges[k] = (first, first + d.ReadByte());
+                    }
+
+                    defaultTables.Add(defaultOffset, ranges);
                 }
+
+                defaults[i] = ranges;
             }
 
             if (mappingOffset != 0)
             {
-                var m = new FontReader(r.Data[mappingOffset..]);
-                int n = (int)Math.Min(m.ReadUInt32(), (uint)m.Remaining / 5);
-                mappings[i] = new (int, int)[n];
-                for (int k = 0; k < n; k++)
+                if (!mappingTables.TryGetValue(mappingOffset, out (int, int)[]? glyphs))
                 {
-                    mappings[i][k] = ((int)m.ReadUInt24(), m.ReadUInt16());
+                    var m = new FontReader(subtable, start);
+                    m.Seek(mappingOffset);
+                    int n = (int)Math.Min(m.ReadUInt32(), (uint)m.Remaining / 5);
+                    CheckEntries(entries += n, subtable.Length, start + mappingOffset);
+                    glyphs = new (int, int)[n];
+                    for (int k = 0; k < n; k++)
+                    {
+                        glyphs[k] = ((int)m.ReadUInt24(), m.ReadUInt16());
+                    }
+
+                    mappingTables.Add(mappingOffset, glyphs);
                 }
+
+                mappings[i] = glyphs;
             }
         }
 
         return new VariationSubtable(selectors, defaults, mappings);
+    }
+
+    private static void CheckEntries(long entries, int bytes, long at)
+    {
+        if (entries > bytes)
+        {
+            throw FontErrors.Corrupt(at, "The format 14 cmap tables overlap.");
+        }
     }
 
     /// <summary>Gets each selector's record in table order: the default ranges and the glyph mappings.</summary>
