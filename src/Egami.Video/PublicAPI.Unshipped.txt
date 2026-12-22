@@ -53,3 +53,4 @@ static Egami.Video.Audio.AudioCodecs.Ima4.get -> Egami.Video.Audio.AudioCodec!
 static Egami.Video.Audio.AudioCodecs.Mace.get -> Egami.Video.Audio.AudioCodec!
 static Egami.Video.Audio.Codecs.Ima4Codec.Instance.get -> Egami.Video.Audio.Codecs.Ima4Codec!
 static Egami.Video.Audio.Codecs.MaceCodec.Instance.get -> Egami.Video.Audio.Codecs.MaceCodec!
+static Egami.Video.Codecs.VideoCodecs.QuickTime.get -> Egami.Video.Codecs.VideoCodec!
