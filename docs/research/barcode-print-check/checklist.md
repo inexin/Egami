@@ -22,7 +22,7 @@ lightest and darkest reflectance, symbol contrast as their difference, and strai
 The 2025 edition changed this. The preview confirms a new threshold, new highest and lowest reflectance and continuous
 grades; Keyence alone, of the sources here, gives numbers for it: a threshold that best separates the two groups of values,
 the highest and lowest taken as the average of the top and bottom 3%, and limits of 62.5/47.5/30/17.5 (symbol contrast),
-65/55/45/35 (modulation) and 17.5/22.5/27.5/30 (defects). Egami does not use them yet.
+65/55/45/35 (modulation) and 17.5/22.5/27.5/30 (defects). Egami stays on 2016 (the maintainer's decision, 2026-12-23); 2025 can follow when a second source publishes its numbers.
 
 ## Rules
 
