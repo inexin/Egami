@@ -41,7 +41,7 @@ internal static partial class LinearDecoder
     }
 
     /// <summary>The Code 93 value (47 for the start and stop character) of 6 runs, or -1.</summary>
-    private static int Code93Value(ReadOnlySpan<float> runs)
+    internal static int Code93Value(ReadOnlySpan<float> runs)
     {
         float total = runs[0] + runs[1] + runs[2] + runs[3] + runs[4] + runs[5];
         if (!(total >= 9))

@@ -120,6 +120,14 @@ What each version adds is in the [release notes](https://github.com/inexin/Egami
 See [CONTRIBUTING.md](CONTRIBUTING.md) for building, testing and the clean-room rules. Security issues go through private
 reporting; see [SECURITY.md](SECURITY.md).
 
+## Patents
+
+The core package reads, writes and applies the adaptive HDR metadata of SMPTE ST 2094-50. SMPTE says patents are claimed for
+that standard, to be licensed on reasonable and non-discriminatory terms. On the forms filed with SMPTE
+(https://www.smpte.org/patent-statements), Google and NBCUniversal offer a licence free of charge; Apple offers one on
+reasonable terms, which are not promised to be free. Egami's authors grant no patent rights and are not lawyers. Conversions
+leave the curve alone with `ColorTransformOptions.FollowHeadroomCurve = false`.
+
 ## License
 
 [MIT](LICENSE)

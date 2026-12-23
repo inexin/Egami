@@ -45,12 +45,17 @@ internal static class OperationPipeline
             {
                 current ??= colorProfile?.Invoke() ?? Colors.ColorProfile.Srgb;
                 steps[i] = convert.Bind(current, hdr);
-                hdr = convert.Target.IsHdr ? hdr : null;
+                hdr = hdr is null ? null : Colors.HeadroomPlan.HdrAfter(hdr, current, convert.Target, convert.Options);
                 current = convert.Target;
             }
             else if (steps[i] is Color.ToneMapOperation tone)
             {
-                steps[i] = tone.Bind(hdr);
+                if (hdr?.AdaptiveToneMap?.Curve is not null)
+                {
+                    current ??= colorProfile?.Invoke() ?? Colors.ColorProfile.Srgb;
+                }
+
+                steps[i] = tone.Bind(hdr, current);
                 hdr = null;
             }
             else if (steps[i] is Scopes.IScope scope)

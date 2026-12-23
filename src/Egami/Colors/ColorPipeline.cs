@@ -58,12 +58,15 @@ internal sealed class ColorPipeline
     private static ColorPipeline Build(ColorProfile from, ColorProfile? to, RenderingIntent intent, bool blackPointCompensation, ColorTransformOptions? options, double sourcePeakNits)
     {
         double white = options?.ReferenceWhiteNits ?? 203;
-        bool tone = options is not null && from.IsHdr && to is not null && !to.IsHdr && options.ToneMapping != ToneMapping.Clip;
+        double? headroom = options?.TargetHeadroom;
+        bool tone = options is not null && from.IsHdr && to is not null && (headroom is not null || (!to.IsHdr && options.ToneMapping != ToneMapping.Clip));
         HdrStep hdr = new(
             from.IsHdr ? 203 / white : 1,
             to?.IsHdr == true ? white / 203 : 1,
             tone ? options!.ToneMapping : null,
-            sourcePeakNits / white);
+            sourcePeakNits / white,
+            tone ? Math.Pow(2, headroom ?? 0) : 1,
+            tone && !to!.IsHdr && !(headroom > 0));
         ToPcs source = ToPcs.Create(from, intent, hdr);
         FromPcs target = to is null ? new FromPcs.Connection() : FromPcs.Create(to, intent, hdr);
         Vector3d scale = new(1, 1, 1), offset = default;
@@ -107,7 +110,7 @@ internal sealed class ColorPipeline
         }
 
         Matrix3d matrix = fromPcs * Matrix3d.Diagonal(_scale) * toPcs;
-        return new LinearForm(inCurves, matrix, fromPcs * _offset, outCurves, _hdr, _hdr.Tone is null ? null : _target.Luminance);
+        return new LinearForm(inCurves, matrix, fromPcs * _offset, outCurves, _hdr, _hdr.Clip ? _target.Luminance : null);
     }
 
     /// <summary>Converts one color.</summary>
@@ -388,14 +391,14 @@ internal sealed class ColorPipeline
                 if (Channels == 1)
                 {
                     double y = _curve.ToLinear(device[0]) * hdr.InScale;
-                    return Cie.D50 * (hdr.Tone is ToneMapping m ? ToneCurves.Map(m, y, hdr.PeakRelative) : y);
+                    return Cie.D50 * (hdr.Tone is ToneMapping m ? ToneCurves.Map(m, y, hdr.PeakRelative, hdr.TargetRelative) : y);
                 }
 
                 Vector3d linear = new Vector3d(_curve.ToLinear(device[0]), _curve.ToLinear(device[1]), _curve.ToLinear(device[2])) * hdr.InScale;
                 if (hdr.Tone is ToneMapping method)
                 {
                     double max = Math.Max(linear.X, Math.Max(linear.Y, linear.Z));
-                    linear *= max > 0 ? ToneCurves.Map(method, max, hdr.PeakRelative) / max : 0;
+                    linear *= max > 0 ? ToneCurves.Map(method, max, hdr.PeakRelative, hdr.TargetRelative) / max : 0;
                 }
 
                 return _matrix * linear;
@@ -471,7 +474,7 @@ internal sealed class ColorPipeline
 
             if (icc.Curves is not null && icc.DeviceToPcs[0] is null)
             {
-                return new Matrix(icc, hdr.Tone is not null);
+                return new Matrix(icc, hdr.Clip);
             }
 
             throw new UnsupportedFormatException($"The ICC profile '{profile.Name}' has no tables for converting to it.");
@@ -531,12 +534,12 @@ internal sealed class ColorPipeline
             {
                 if (Channels == 1)
                 {
-                    device[0] = _curve.FromLinear(hdr.Tone is null ? xyz.Y * hdr.OutScale : Math.Clamp(xyz.Y, 0, 1));
+                    device[0] = _curve.FromLinear(hdr.Clip ? Math.Clamp(xyz.Y, 0, 1) : xyz.Y * hdr.OutScale);
                     return;
                 }
 
                 Vector3d linear = _matrix * xyz;
-                if (hdr.Tone is not null)
+                if (hdr.Clip)
                 {
                     linear = GamutClip(linear, _luminance!.Value);
                 }
@@ -612,11 +615,11 @@ internal sealed record LinearForm(TransferFunction[] InCurves, Matrix3d Matrix, 
 /// <summary>
 /// The HDR steps of a conversion: linear light from a PQ or HLG source times <paramref name="InScale"/> (203 over the reference
 /// white), into a PQ or HLG target times <paramref name="OutScale"/>, and for HDR to SDR the tone curve with the source peak
-/// relative to reference white.
+/// relative to reference white, the brightest value it maps to (1 for SDR) and whether the gamut clip to 0..1 follows.
 /// </summary>
-internal sealed record HdrStep(double InScale, double OutScale, ToneMapping? Tone, double PeakRelative)
+internal sealed record HdrStep(double InScale, double OutScale, ToneMapping? Tone, double PeakRelative, double TargetRelative, bool Clip)
 {
-    public static HdrStep None { get; } = new(1, 1, null, 1);
+    public static HdrStep None { get; } = new(1, 1, null, 1, 1, false);
 }
 
 /// <summary>Evaluates the stages of an ICC table on normalized values, and the connection space encodings at its ends.</summary>

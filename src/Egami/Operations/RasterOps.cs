@@ -343,7 +343,26 @@ public sealed partial class RasterOps
             throw new ArgumentOutOfRangeException(nameof(sourcePeakNits), sourcePeakNits, "The peak must be a positive finite number.");
         }
 
-        return Add(new Color.ToneMapOperation(method, sourcePeakNits));
+        return Add(new Color.ToneMapOperation(new Colors.ColorTransformOptions { ToneMapping = method, SourcePeakNits = sourcePeakNits }));
+    }
+
+    /// <summary>
+    /// As <see cref="ToneMap(Colors.ToneMapping, double?)"/>, with all the options that bear on it:
+    /// <see cref="Colors.ColorTransformOptions.ToneMapping"/>, <see cref="Colors.ColorTransformOptions.SourcePeakNits"/>,
+    /// <see cref="Colors.ColorTransformOptions.TargetHeadroom"/> (0, SDR, by default) and
+    /// <see cref="Colors.ColorTransformOptions.FollowHeadroomCurve"/>. The curve of a picture that has one is followed where
+    /// its encoding is linear light.
+    /// </summary>
+    /// <param name="options">The options.</param>
+    /// <returns>This builder.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="options"/> is <see langword="null"/>.</exception>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/ColorManagement.cs" region="follow-headroom-curve"/>
+    /// </example>
+    public RasterOps ToneMap(Colors.ColorTransformOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return Add(new Color.ToneMapOperation(options));
     }
 
     /// <summary>

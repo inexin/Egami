@@ -10,11 +10,11 @@ namespace Egami.Operations.Color;
 /// Tone maps linear HDR pixels (reference white 1.0) into 0..1 on max(R, G, B). Recorded unbound; the pipeline binds it to the
 /// raster's <see cref="HdrMetadata"/> for the source peak when none was given.
 /// </summary>
-internal sealed class ToneMapOperation(ToneMapping method, double? sourcePeakNits, HdrMetadata? hdr = null) : IRasterOperation, IUpdatesColor
+internal sealed class ToneMapOperation(ColorTransformOptions options, HdrMetadata? hdr = null, ColorProfile? source = null) : IRasterOperation, IUpdatesColor
 {
     private const double ReferenceWhite = 203;
 
-    public ToneMapOperation Bind(HdrMetadata? metadata) => new(method, sourcePeakNits, metadata);
+    public ToneMapOperation Bind(HdrMetadata? metadata, ColorProfile? profile) => new(options, metadata, profile);
 
     public Size OutputSize(Size input) => input;
 
@@ -37,9 +37,15 @@ internal sealed class ToneMapOperation(ToneMapping method, double? sourcePeakNit
             return;
         }
 
-        double peak = new ColorTransformOptions { SourcePeakNits = sourcePeakNits }.PeakFor(hdr) / ReferenceWhite;
-        ToneTable table = ToneTable.For(method, peak);
         bool gray = model == ColorModel.Gray;
+        if (CurveFor(gray) is CompiledTransform curve)
+        {
+            Follow(input, curve, gray);
+            return;
+        }
+
+        double target = Math.Pow(2, options.TargetHeadroom ?? 0);
+        ToneTable table = ToneTable.For(options.ToneMapping, options.PeakFor(hdr) / ReferenceWhite, target);
         PixelPlane<TPixel> src = input.Source, dst = input.Destination;
         input.ForEachBand((start, end) =>
         {
@@ -58,4 +64,62 @@ internal sealed class ToneMapOperation(ToneMapping method, double? sourcePeakNit
     }
 
     public void UpdateMetadata(RasterMetadata metadata) => metadata.Hdr = null;
+
+    // The file's curve, for pixels that are linear light in the raster's primaries, 1 being the curve's reference white.
+    private CompiledTransform? CurveFor(bool gray)
+    {
+        if (source?.Transfer is not { IsLinear: true } || hdr?.AdaptiveToneMap is not AdaptiveToneMap toneMap)
+        {
+            return null;
+        }
+
+        ColorProfile linear = gray ? ColorProfile.GrayLinear
+            : source.Primaries is ColorPrimaries primaries ? ColorProfile.Create(primaries, TransferFunction.Linear) : ColorProfile.LinearSrgb;
+        if (!HeadroomPlan.Follows(toneMap, linear, options))
+        {
+            return null;
+        }
+
+        var plan = new HeadroomPlan(toneMap.Curve!, toneMap.ReferenceWhite, options.TargetHeadroom ?? 0);
+        return HeadroomTransform.Create(plan, linear, linear, options);
+    }
+
+    private static void Follow<TPixel>(OperationInput<TPixel> input, CompiledTransform curve, bool gray)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        PixelPlane<TPixel> src = input.Source, dst = input.Destination;
+        int channels = gray ? 1 : 3;
+        input.ForEachBand((start, end) =>
+        {
+            const int Count = 256;
+            Span<float> colors = stackalloc float[Count * 3];
+            Span<float> mapped = stackalloc float[Count * 3];
+            Span<float> alpha = stackalloc float[Count];
+            for (int y = start; y < end; y++)
+            {
+                Span<TPixel> from = src.Row(y), to = dst.Row(y);
+                for (int x = 0; x < from.Length; x += Count)
+                {
+                    int n = Math.Min(Count, from.Length - x);
+                    for (int i = 0; i < n; i++)
+                    {
+                        Vector4 v = from[x + i].ToScaled();
+                        alpha[i] = v.W;
+                        colors[i * channels] = v.X;
+                        if (!gray)
+                        {
+                            (colors[(i * 3) + 1], colors[(i * 3) + 2]) = (v.Y, v.Z);
+                        }
+                    }
+
+                    curve.Apply(colors[..(n * channels)], mapped[..(n * channels)], n);
+                    for (int i = 0; i < n; i++)
+                    {
+                        float r = mapped[i * channels];
+                        to[x + i] = TPixel.FromScaled(gray ? new Vector4(r, r, r, alpha[i]) : new Vector4(r, mapped[(i * 3) + 1], mapped[(i * 3) + 2], alpha[i]));
+                    }
+                }
+            }
+        });
+    }
 }

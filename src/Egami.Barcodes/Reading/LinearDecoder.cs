@@ -138,7 +138,7 @@ internal static partial class LinearDecoder
 
     // ---- Code 128 ----
 
-    private static readonly int[][] s_code128 = BuildCode128();
+    internal static readonly int[][] s_code128 = BuildCode128();
 
     private static int[][] BuildCode128()
     {
@@ -320,7 +320,7 @@ internal static partial class LinearDecoder
     /// the next space's), in elevenths of the character, name the character whatever the ink spread; the few characters that
     /// share them are told apart by the total width of their bars. Returns -1 when none matches; 106 is the stop's start.
     /// </summary>
-    private static int EdgeDecode(ReadOnlySpan<float> runs)
+    internal static int EdgeDecode(ReadOnlySpan<float> runs)
     {
         float total = Sum(runs);
         if (total < 11)
@@ -598,7 +598,7 @@ internal static partial class LinearDecoder
     }
 
     /// <summary>The digit of five elements of which the two widest are wide, or -1.</summary>
-    private static int TwoOfFive(ReadOnlySpan<float> elements)
+    internal static int TwoOfFive(ReadOnlySpan<float> elements)
     {
         Span<float> sorted = stackalloc float[5];
         elements.CopyTo(sorted);

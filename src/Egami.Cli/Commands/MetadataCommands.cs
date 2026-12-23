@@ -53,8 +53,12 @@ internal static class MetadataCommands
                 BlackPointCompensation = result.GetValue(blackPoint),
                 ToneMapping = result.GetValue(toneMap) is { } t ? ValueParsers.Enum<ToneMapping>(t) : ToneMapping.Bt2390,
                 SourcePeakNits = result.GetValue(peak),
-                ReferenceWhiteNits = result.GetValue(white) ?? new ColorTransformOptions().ReferenceWhiteNits,
             };
+            if (result.GetValue(white) is double nits)
+            {
+                transform = transform with { ReferenceWhiteNits = nits };   // else the picture's own, or 203
+            }
+
             List<KeyValuePair<string, string>> values = [new("profile", result.GetValue(to)!)];
             if (result.GetValue(intent) is { } shown)
             {

@@ -83,8 +83,9 @@ public sealed class ColorTransform
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
-        options ??= ColorTransformOptions.Default;
-        CompiledTransform compiled = TransformCache.Get(context ?? EgamiContext.Default, source, target, options, options.PeakFor(hdr));
+        options = (options ?? ColorTransformOptions.Default).For(hdr);
+        CompiledTransform compiled = TransformCache.Get(context ?? EgamiContext.Default, source, target, options, options.PeakFor(hdr),
+            HeadroomPlan.For(hdr?.AdaptiveToneMap, source, target, options));
         return new ColorTransform(source, target, options, compiled);
     }
 

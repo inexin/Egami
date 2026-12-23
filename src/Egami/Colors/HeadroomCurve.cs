@@ -206,9 +206,15 @@ public sealed class HeadroomCurve : IEquatable<HeadroomCurve>
     /// <exception cref="ArgumentOutOfRangeException">The headroom is negative or not a number.</exception>
     public RgbaF32 ToneMap(RgbaF32 color, double headroom)
     {
-        // SMPTE ST 2094-50 formulas (4) and (5).
-        Blend blend = BlendFor(headroom);
-        double r = color.R, g = color.G, b = color.B;
+        float red = color.R, green = color.G, blue = color.B;
+        Map(BlendFor(headroom), ref red, ref green, ref blue);
+        return new RgbaF32(red, green, blue, color.A);
+    }
+
+    // SMPTE ST 2094-50 formulas (4) and (5).
+    internal static void Map(in Blend blend, ref float red, ref float green, ref float blue)
+    {
+        double r = red, g = green, b = blue;
         (double gr, double gg, double gb) = blend.Low?.Gains(r, g, b) ?? default;
         if (blend.HighWeight != 0)
         {
@@ -219,7 +225,7 @@ public sealed class HeadroomCurve : IEquatable<HeadroomCurve>
             gb = (low * gb) + (blend.HighWeight * hb);
         }
 
-        return new RgbaF32(Scale(r, gr), Scale(g, gg), Scale(b, gb), color.A);
+        (red, green, blue) = (Scale(r, gr), Scale(g, gg), Scale(b, gb));
 
         // 0 stays 0 even where steep slopes make the gain too large for a number.
         static float Scale(double value, double gain) => value == 0 ? 0 : (float)(value * Math.Pow(2, gain));
