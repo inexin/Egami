@@ -184,7 +184,8 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
 
             if (!strip)
             {
-                WriteColorChunks(output, start.Metadata, _original, start.Options.ProfileToWrite(start.Metadata));
+                bool gray = plan.ColorType is PngColorType.Gray or PngColorType.GrayAlpha;
+                WriteColorChunks(output, start.Metadata, _original, start.Options.ProfileToWrite(start.Metadata, gray));
                 WriteMetadataChunks(output, start.Metadata, _original);
                 WriteKeptChunks(output, _original, PngChunkPosition.BeforePalette, _sameFormat, start.Metadata.Hdr is not null);
             }
@@ -1042,7 +1043,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
         {
             WriteChunk(output, PngChunkType.Chrm, original.Chromaticities.Span);
         }
-        else if (metadata.Primaries is Colors.ColorPrimaries p && metadata.IccProfile.IsEmpty)
+        else if (metadata.Primaries is Colors.ColorPrimaries p && metadata.IccProfile.IsEmpty && !IsImaginary(p))
         {
             Span<byte> data = stackalloc byte[32];
             Colors.Chromaticity[] points = [p.White, p.Red, p.Green, p.Blue];
@@ -1193,6 +1194,11 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
             WriteChunk(output, PngChunkType.Itxt, [.. key, 0, compress ? (byte)1 : (byte)0, 0, .. language, 0, 0, .. compress ? Compress(text) : text]);
         }
     }
+
+    // Egami does not write the signed cHRM values a primary outside the visible colors needs.
+    internal static bool IsImaginary(Colors.ColorPrimaries p) =>
+        double.IsNegative(p.Red.X) || double.IsNegative(p.Red.Y) || double.IsNegative(p.Green.X) || double.IsNegative(p.Green.Y)
+        || double.IsNegative(p.Blue.X) || double.IsNegative(p.Blue.Y) || double.IsNegative(p.White.X) || double.IsNegative(p.White.Y);
 
     /// <summary>
     /// Writes kept chunks from one position group. Safe-to-copy chunks are always written; the others only when the color type,

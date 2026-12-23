@@ -198,7 +198,7 @@ internal sealed class JpegLosslessWriter<TPixel> : RowEncoder<TPixel>
 
         if (!jpeg.StripMetadata)
         {
-            JpegWriter.WriteMetadata(_writer, start.Metadata, start.Options.ProfileToWrite(start.Metadata), start.Context);
+            JpegWriter.WriteMetadata(_writer, start.Metadata, start.Options.ProfileToWrite(start.Metadata, _kind != Kind.Rgb), start.Context);
         }
 
         _scan = new JpegLosslessScan(_writer, _width, _height, _count, _precision, _pointTransform, jpeg.Arithmetic, Ids);

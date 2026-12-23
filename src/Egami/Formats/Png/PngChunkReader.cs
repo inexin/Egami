@@ -15,6 +15,8 @@ internal static class PngChunkType
     internal const uint Srgb = 0x73524742;
     internal const uint Iccp = 0x69434350;
     internal const uint Cicp = 0x63494350;
+    internal const uint Hatm = 0x6861544D; // haTM
+    internal const uint Hrwl = 0x6852574C; // hRWL
     internal const uint Phys = 0x70485973;
     internal const uint Text = 0x74455874;
     internal const uint Ztxt = 0x7A545874;

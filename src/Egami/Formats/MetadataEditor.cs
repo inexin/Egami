@@ -115,6 +115,7 @@ internal sealed class MetadataSnapshot
     private ReadOnlyMemory<byte> _xmp;
     private ReadOnlyMemory<byte> _iptc;
     private ReadOnlyMemory<byte> _icc;
+    private Colors.AdaptiveToneMap? _curve;
     private TextEntry[] _text = [];
     private Resolution? _resolution;
 
@@ -123,7 +124,8 @@ internal sealed class MetadataSnapshot
         _exif = ExifBytes(metadata.Exif),
         _xmp = metadata.Xmp,
         _iptc = metadata.IptcBytes,
-        _icc = metadata.IccProfile,
+        _icc = metadata.IccForSave(synthesize: false),
+        _curve = metadata.Hdr?.AdaptiveToneMap,
         _text = [.. metadata.Text],
         _resolution = metadata.Resolution,
     };
@@ -138,7 +140,8 @@ internal sealed class MetadataSnapshot
         changed |= _exif.Span.SequenceEqual(after._exif.Span) ? 0 : MetadataBlocks.Exif;
         changed |= _xmp.Span.SequenceEqual(after._xmp.Span) ? 0 : MetadataBlocks.Xmp;
         changed |= _iptc.Span.SequenceEqual(after._iptc.Span) ? 0 : MetadataBlocks.Iptc;
-        changed |= _icc.Span.SequenceEqual(after._icc.Span) ? 0 : MetadataBlocks.Icc;
+        // The curve is saved in the profile.
+        changed |= _icc.Span.SequenceEqual(after._icc.Span) && Equals(_curve, after._curve) ? 0 : MetadataBlocks.Icc;
         changed |= _text.AsSpan().SequenceEqual(after._text) ? 0 : MetadataBlocks.Text;
         changed |= _resolution == after._resolution ? 0 : MetadataBlocks.Resolution;
         return changed;
@@ -194,6 +197,16 @@ internal static class MetadataEditor
             WarningList warnings = new();
             WarnOfUnsupported(changed & ~rewrite.Supported, rewrite, format.Name, warnings);
             changed &= rewrite.Supported;
+            if ((changed & MetadataBlocks.Icc) != 0)
+            {
+                target.IccProfile = target.IccForSave(synthesize: false);
+                if (target.Hdr?.AdaptiveToneMap is not null && Colors.IccToneMap.Read(target.IccProfile.Span) is null)
+                {
+                    warnings.Add("Metadata.ToneMapNotStored",
+                        "The adaptive tone mapping curve is saved in an RGB ICC profile, and the file has none; set IccProfile to keep the curve.");
+                }
+            }
+
             (long lengthBefore, long lengthAfter) = rewrite.Write(destination, target, changed, warnings);
             if (rewrite.KeptStaleContentCredentials)
             {

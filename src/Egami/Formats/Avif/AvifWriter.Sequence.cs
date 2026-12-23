@@ -40,7 +40,7 @@ internal sealed partial class AvifWriter
             : lossless ? ChromaFormat.Yuv444
             : options.Chroma is ChromaFormat chosen and (ChromaFormat.Yuv420 or ChromaFormat.Yuv422 or ChromaFormat.Yuv444) ? chosen
             : options.Quality >= 90 ? ChromaFormat.Yuv444 : ChromaFormat.Yuv420;
-        FileMetadata extras = FileMetadata.From(metadata, options);
+        FileMetadata extras = FileMetadata.From(metadata, options, gray);
         (int primaries, int transfer) = metadata.CodePoints is ColorCodePoints points ? (points.Primaries, points.TransferCharacteristics)
             : !extras.Icc.IsEmpty ? (2, 2) : (1, 13);
         int matrix = gray ? 2 : lossless ? 0 : 6;

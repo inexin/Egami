@@ -101,6 +101,8 @@ Egami.Colors.GainCurvePoint.Y.get -> double
 Egami.Colors.GainCurvePoint.Y.init -> void
 Egami.Colors.HdrMetadata.AdaptiveToneMap.get -> Egami.Colors.AdaptiveToneMap?
 Egami.Colors.HdrMetadata.AdaptiveToneMap.init -> void
+Egami.Colors.HdrMetadata.ReferenceWhiteLevel.get -> double?
+Egami.Colors.HdrMetadata.ReferenceWhiteLevel.init -> void
 Egami.Colors.HeadroomAlternate
 Egami.Colors.HeadroomAlternate.Equals(Egami.Colors.HeadroomAlternate? other) -> bool
 Egami.Colors.HeadroomAlternate.Gain.get -> Egami.Colors.GainCurve!

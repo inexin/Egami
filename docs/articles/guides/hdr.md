@@ -49,7 +49,23 @@ from up to four `HeadroomAlternate` renderings, or is the standard's ready-made 
 Each rendering's gain is a `GainCurve` through `GainCurvePoint` values (a position, a gain in stops and a slope);
 `GainCurve.WithAutomaticSlopes` works the slopes out.
 
-Image files are not read into it or written from it yet, and color conversions do not apply it.
+JPEG, PNG, WebP, TIFF, JPEG XL, AVIF and HEIC files carry the curve in their ICC profile, in the `HAGC` tag of the ICC.1
+amendment "Headroom Adaptive Gain Curve Tag and Type". Loading puts it in `Metadata.Hdr.AdaptiveToneMap`; saving writes what is
+there into the profile, so setting it adds a curve and clearing it removes one, with `Save` or `Raster.EditMetadata`.
+
+- A raster with a curve and no ICC profile gets one made from its colors when saved. Only RGB profiles hold the tag, so a gray
+  or CMYK picture is saved without the curve.
+- A profile holding a curve is marked as embedded and tied to its picture, and `OmitSrgbProfile` does not drop it.
+- A curve that is broken or needs a newer version is ignored; the profile keeps its bytes.
+- Crop, resize and color conversion keep the curve. Converting HDR to SDR, and tone mapping, remove it.
+- From PNG, Egami also reads the `haTM` chunk (the curve on its own, which wins over the profile's), `hRWL`
+  (`HdrMetadata.ReferenceWhiteLevel`) and signed `cHRM` values. It writes none of the three.
+
+Loading, converting and saving do not apply the curve.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#adaptive-tone-map-file)]
+
+The curve itself, its bytes and its maths:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#adaptive-tone-map)]
 

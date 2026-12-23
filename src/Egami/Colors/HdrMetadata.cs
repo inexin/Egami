@@ -25,8 +25,15 @@ public sealed record HdrMetadata
     public double? MaxFrameAverageLightLevel { get; init; }
 
     /// <summary>
-    /// Gets the adaptive HDR metadata of SMPTE ST 2094-50, or <see langword="null"/>. Image files are not read into it or
-    /// written from it yet.
+    /// Gets the luminance of HDR reference white, in cd/m², as PNG's hRWL chunk gives it, or <see langword="null"/> (203 is
+    /// then usual). It is read only: Egami does not write it.
+    /// </summary>
+    public double? ReferenceWhiteLevel { get; init; }
+
+    /// <summary>
+    /// Gets the adaptive HDR metadata of SMPTE ST 2094-50, or <see langword="null"/>. It is read from the <c>HAGC</c> tag of an
+    /// embedded ICC profile and from PNG's haTM chunk, and saved in the ICC profile. A curve that is broken or needs a newer
+    /// version is not read.
     /// </summary>
     public AdaptiveToneMap? AdaptiveToneMap { get; init; }
 }

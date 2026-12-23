@@ -152,7 +152,7 @@ internal sealed partial class AvifWriter
             AvifDetails? details = metadata.FormatDetails as AvifDetails;
             Lossless = options.Lossless ?? details?.Lossless ?? false;
             _bitDepth = options.BitDepth ?? (!deep ? 8 : Lossless ? (details is { BitDepth: > 8 and <= 12 } ? details.BitDepth : 12) : 10);
-            _extras = FileMetadata.From(metadata, options);
+            _extras = FileMetadata.From(metadata, options, _gray);
             (_primaries, _transfer) = metadata.CodePoints is ColorCodePoints points ? (points.Primaries, points.TransferCharacteristics)
                 : !_extras.Icc.IsEmpty ? (2, 2) : (1, 13);
             _matrix = _gray ? 2 : Lossless ? 0 : 6;

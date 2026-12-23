@@ -23,7 +23,7 @@ internal sealed partial class AvifWriter
         bool gray = layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha;
         AvifDetails? details = metadata.FormatDetails as AvifDetails;
         bool lossless = options.Lossless ?? details?.Lossless ?? false;
-        FileMetadata extras = FileMetadata.From(metadata, options);
+        FileMetadata extras = FileMetadata.From(metadata, options, gray);
         (int primaries, int transfer) = metadata.CodePoints is ColorCodePoints points ? (points.Primaries, points.TransferCharacteristics)
             : !extras.Icc.IsEmpty ? (2, 2) : (1, 13);
         int matrix = gray ? 2 : lossless ? 0 : 6;
