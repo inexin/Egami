@@ -484,6 +484,16 @@ public class AdaptiveToneMapTests
         Near(1.5 * Math.Pow(2, -1.5), curve.ToneMap(new RgbaF32(1.5f, 1.5f, 1.5f, 1), 0).G, 1e-6);
     }
 
+    // Formula (5) is C times 2 to the G: a channel at 0 stays 0 whatever the gain. Here f at the middle of the piece is
+    // 64 * (11000 + 11000) / 8 stops, past what a number holds.
+    [Fact]
+    public void ZeroStaysZeroUnderAnyGain()
+    {
+        var steep = new GainCurve([new(0, 0, 11000), new(64, 0, -11000)]);
+        var curve = new HeadroomCurve(0, [new HeadroomAlternate(1, steep)]);
+        Assert.Equal(new RgbaF32(float.PositiveInfinity, 0, 0, 1), curve.ToneMap(new RgbaF32(32, 0, 0, 1), 1));
+    }
+
     [Fact]
     public void Equality()
     {

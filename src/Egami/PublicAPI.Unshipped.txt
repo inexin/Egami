@@ -59,6 +59,62 @@ const Egami.ContentCredentials.C2paTrainingUse.Constrained = "constrained" -> st
 const Egami.ContentCredentials.C2paTrainingUse.DataMining = "cawg.data_mining" -> string!
 const Egami.ContentCredentials.C2paTrainingUse.NotAllowed = "notAllowed" -> string!
 const Egami.ContentCredentials.ContentCredentialsOptions.ClaimSigningPurpose = "1.3.6.1.4.1.62558.2.1" -> string!
+Egami.Colors.AdaptiveToneMap
+Egami.Colors.AdaptiveToneMap.AdaptiveToneMap(Egami.Colors.HeadroomCurve? curve = null, double referenceWhite = 203) -> void
+Egami.Colors.AdaptiveToneMap.Curve.get -> Egami.Colors.HeadroomCurve?
+Egami.Colors.AdaptiveToneMap.Equals(Egami.Colors.AdaptiveToneMap? other) -> bool
+Egami.Colors.AdaptiveToneMap.ReferenceWhite.get -> double
+Egami.Colors.AdaptiveToneMap.ToBytes() -> System.ReadOnlyMemory<byte>
+Egami.Colors.ComponentMix
+Egami.Colors.ComponentMix.Blue.get -> double
+Egami.Colors.ComponentMix.Blue.init -> void
+Egami.Colors.ComponentMix.Component.get -> double
+Egami.Colors.ComponentMix.Component.init -> void
+Egami.Colors.ComponentMix.ComponentMix() -> void
+Egami.Colors.ComponentMix.ComponentMix(double Red, double Green, double Blue, double Max, double Min, double Component) -> void
+Egami.Colors.ComponentMix.Deconstruct(out double Red, out double Green, out double Blue, out double Max, out double Min, out double Component) -> void
+Egami.Colors.ComponentMix.Equals(Egami.Colors.ComponentMix other) -> bool
+Egami.Colors.ComponentMix.Green.get -> double
+Egami.Colors.ComponentMix.Green.init -> void
+Egami.Colors.ComponentMix.Max.get -> double
+Egami.Colors.ComponentMix.Max.init -> void
+Egami.Colors.ComponentMix.Min.get -> double
+Egami.Colors.ComponentMix.Min.init -> void
+Egami.Colors.ComponentMix.Red.get -> double
+Egami.Colors.ComponentMix.Red.init -> void
+Egami.Colors.GainCurve
+Egami.Colors.GainCurve.Equals(Egami.Colors.GainCurve? other) -> bool
+Egami.Colors.GainCurve.Evaluate(double x) -> double
+Egami.Colors.GainCurve.GainCurve(System.Collections.Generic.IReadOnlyList<Egami.Colors.GainCurvePoint>! points) -> void
+Egami.Colors.GainCurve.HasAutomaticSlopes.get -> bool
+Egami.Colors.GainCurve.Points.get -> System.Collections.Generic.IReadOnlyList<Egami.Colors.GainCurvePoint>!
+Egami.Colors.GainCurvePoint
+Egami.Colors.GainCurvePoint.Deconstruct(out double X, out double Y, out double Slope) -> void
+Egami.Colors.GainCurvePoint.Equals(Egami.Colors.GainCurvePoint other) -> bool
+Egami.Colors.GainCurvePoint.GainCurvePoint() -> void
+Egami.Colors.GainCurvePoint.GainCurvePoint(double X, double Y, double Slope) -> void
+Egami.Colors.GainCurvePoint.Slope.get -> double
+Egami.Colors.GainCurvePoint.Slope.init -> void
+Egami.Colors.GainCurvePoint.X.get -> double
+Egami.Colors.GainCurvePoint.X.init -> void
+Egami.Colors.GainCurvePoint.Y.get -> double
+Egami.Colors.GainCurvePoint.Y.init -> void
+Egami.Colors.HdrMetadata.AdaptiveToneMap.get -> Egami.Colors.AdaptiveToneMap?
+Egami.Colors.HdrMetadata.AdaptiveToneMap.init -> void
+Egami.Colors.HeadroomAlternate
+Egami.Colors.HeadroomAlternate.Equals(Egami.Colors.HeadroomAlternate? other) -> bool
+Egami.Colors.HeadroomAlternate.Gain.get -> Egami.Colors.GainCurve!
+Egami.Colors.HeadroomAlternate.Headroom.get -> double
+Egami.Colors.HeadroomAlternate.HeadroomAlternate(double headroom, Egami.Colors.GainCurve! gain, Egami.Colors.ComponentMix? mix = null) -> void
+Egami.Colors.HeadroomAlternate.Mix.get -> Egami.Colors.ComponentMix
+Egami.Colors.HeadroomCurve
+Egami.Colors.HeadroomCurve.Alternates.get -> System.Collections.Generic.IReadOnlyList<Egami.Colors.HeadroomAlternate!>!
+Egami.Colors.HeadroomCurve.BaselineHeadroom.get -> double
+Egami.Colors.HeadroomCurve.Equals(Egami.Colors.HeadroomCurve? other) -> bool
+Egami.Colors.HeadroomCurve.HeadroomCurve(double baselineHeadroom, System.Collections.Generic.IReadOnlyList<Egami.Colors.HeadroomAlternate!>! alternates, Egami.Colors.ColorPrimaries? primaries = null) -> void
+Egami.Colors.HeadroomCurve.IsStandard.get -> bool
+Egami.Colors.HeadroomCurve.Primaries.get -> Egami.Colors.ColorPrimaries!
+Egami.Colors.HeadroomCurve.ToneMap(Egami.Pixels.RgbaF32 color, double headroom) -> Egami.Pixels.RgbaF32
 Egami.ContentCredentials.C2paAction
 Egami.ContentCredentials.C2paAction.Action.get -> string?
 Egami.ContentCredentials.C2paAction.Action.init -> void
@@ -471,6 +527,16 @@ Egami.Metadata.MetadataEditSigning.MetadataEditSigning(Egami.ContentCredentials.
 Egami.Metadata.MetadataEditSigning.Options.get -> Egami.ContentCredentials.C2paSigningOptions?
 Egami.Metadata.MetadataEditSigning.Options.init -> void
 Egami.Metadata.MetadataEditSigning.Signer.get -> Egami.ContentCredentials.C2paSigner!
+override Egami.Colors.AdaptiveToneMap.Equals(object? obj) -> bool
+override Egami.Colors.AdaptiveToneMap.GetHashCode() -> int
+override Egami.Colors.ComponentMix.GetHashCode() -> int
+override Egami.Colors.GainCurve.Equals(object? obj) -> bool
+override Egami.Colors.GainCurve.GetHashCode() -> int
+override Egami.Colors.GainCurvePoint.GetHashCode() -> int
+override Egami.Colors.HeadroomAlternate.Equals(object? obj) -> bool
+override Egami.Colors.HeadroomAlternate.GetHashCode() -> int
+override Egami.Colors.HeadroomCurve.Equals(object? obj) -> bool
+override Egami.Colors.HeadroomCurve.GetHashCode() -> int
 override Egami.ContentCredentials.C2paAssetType.Equals(object? obj) -> bool
 override Egami.ContentCredentials.C2paAssetType.GetHashCode() -> int
 override Egami.ContentCredentials.C2paAssetType.ToString() -> string!
@@ -486,6 +552,16 @@ override Egami.ContentCredentials.C2paStatus.ToString() -> string!
 override Egami.ContentCredentials.C2paTrainingMiningEntry.Equals(object? obj) -> bool
 override Egami.ContentCredentials.C2paTrainingMiningEntry.GetHashCode() -> int
 override Egami.ContentCredentials.C2paTrainingMiningEntry.ToString() -> string!
+static Egami.Colors.AdaptiveToneMap.TryParse(System.ReadOnlySpan<byte> data, out Egami.Colors.AdaptiveToneMap? toneMap) -> bool
+static Egami.Colors.ComponentMix.Balanced.get -> Egami.Colors.ComponentMix
+static Egami.Colors.ComponentMix.Largest.get -> Egami.Colors.ComponentMix
+static Egami.Colors.ComponentMix.operator !=(Egami.Colors.ComponentMix left, Egami.Colors.ComponentMix right) -> bool
+static Egami.Colors.ComponentMix.operator ==(Egami.Colors.ComponentMix left, Egami.Colors.ComponentMix right) -> bool
+static Egami.Colors.ComponentMix.PerChannel.get -> Egami.Colors.ComponentMix
+static Egami.Colors.GainCurve.WithAutomaticSlopes(System.Collections.Generic.IReadOnlyList<(double X, double Y)>! points) -> Egami.Colors.GainCurve!
+static Egami.Colors.GainCurvePoint.operator !=(Egami.Colors.GainCurvePoint left, Egami.Colors.GainCurvePoint right) -> bool
+static Egami.Colors.GainCurvePoint.operator ==(Egami.Colors.GainCurvePoint left, Egami.Colors.GainCurvePoint right) -> bool
+static Egami.Colors.HeadroomCurve.Standard(double baselineHeadroom) -> Egami.Colors.HeadroomCurve!
 static Egami.ContentCredentials.C2paAssetType.operator !=(Egami.ContentCredentials.C2paAssetType? left, Egami.ContentCredentials.C2paAssetType? right) -> bool
 static Egami.ContentCredentials.C2paAssetType.operator ==(Egami.ContentCredentials.C2paAssetType? left, Egami.ContentCredentials.C2paAssetType? right) -> bool
 static Egami.ContentCredentials.C2paHashedUri.operator !=(Egami.ContentCredentials.C2paHashedUri? left, Egami.ContentCredentials.C2paHashedUri? right) -> bool
@@ -526,3 +602,7 @@ static Egami.Raster.VerifyContentCredentials(System.IO.Stream! stream, Egami.Con
 static Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory<byte> data, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paVerification?
 static Egami.Raster.VerifyContentCredentialsAsync(string! path, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!
 static Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream! stream, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!
+~override Egami.Colors.ComponentMix.Equals(object obj) -> bool
+~override Egami.Colors.ComponentMix.ToString() -> string
+~override Egami.Colors.GainCurvePoint.Equals(object obj) -> bool
+~override Egami.Colors.GainCurvePoint.ToString() -> string

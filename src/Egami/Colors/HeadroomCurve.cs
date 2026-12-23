@@ -219,7 +219,10 @@ public sealed class HeadroomCurve : IEquatable<HeadroomCurve>
             gb = (low * gb) + (blend.HighWeight * hb);
         }
 
-        return new RgbaF32((float)(r * Math.Pow(2, gr)), (float)(g * Math.Pow(2, gg)), (float)(b * Math.Pow(2, gb)), color.A);
+        return new RgbaF32(Scale(r, gr), Scale(g, gg), Scale(b, gb), color.A);
+
+        // 0 stays 0 even where steep slopes make the gain too large for a number.
+        static float Scale(double value, double gain) => value == 0 ? 0 : (float)(value * Math.Pow(2, gain));
     }
 
     /// <inheritdoc/>
@@ -304,7 +307,9 @@ public sealed class HeadroomCurve : IEquatable<HeadroomCurve>
             return new Blend(At(i), null, 0);
         }
 
-        return new Blend(At(i), At(i + 1), (target - first) / (HeadroomAt(i + 1) - first));
+        // A weight that rounds up to 1 is the upper rendering alone, so that no gain is multiplied by 0.
+        double weight = (target - first) / (HeadroomAt(i + 1) - first);
+        return weight < 1 ? new Blend(At(i), At(i + 1), weight) : new Blend(At(i + 1), null, 0);
 
         HeadroomAlternate? At(int index) => index == below ? null : _alternates[index < below ? index : index - 1];
 
