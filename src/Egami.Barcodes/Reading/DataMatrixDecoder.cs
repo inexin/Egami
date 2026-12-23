@@ -10,7 +10,7 @@ namespace Egami.Barcodes.Reading;
 /// </summary>
 internal static class DataMatrixDecoder
 {
-    public static DecodedData? Decode(BarcodeModules grid)
+    public static DecodedData? Decode(BarcodeModules grid, PrintTrace? trace = null)
     {
         int index = Array.FindIndex(DataMatrixTables.Sizes, s => s.Rows == grid.Height && s.Columns == grid.Width);
         if (index < 0)
@@ -70,9 +70,59 @@ internal static class DataMatrixDecoder
             {
                 codewords[dataIndex[j]] = (byte)block[j];
             }
+
+            if (trace is not null)
+            {
+                for (int p = 0, n = b, first = dataIndex.Count; p < size.CheckPerBlock; p++, n += blocks)
+                {
+                    int at = data + (skew ? (b < 8 ? n + 2 : n - 8) : n);
+                    codewords[at] = (byte)block[first + p];
+                    dataIndex.Add(at);
+                }
+
+                trace.Blocks.Add(new PrintBlock(Modules(size, places, dataIndex), size.CheckPerBlock, fixedCount));
+            }
+        }
+
+        if (trace is not null)
+        {
+            BarcodeModules symbol = DataMatrixEncoder.Place(codewords, size);
+            trace.Dark = new bool[w * h];
+            for (int y = 0; y < h; y++)
+            {
+                symbol.Row(y).CopyTo(trace.Dark.AsSpan(y * w));
+            }
         }
 
         return Parse(codewords.AsSpan(0, data)) is DecodedData parsed ? parsed with { ErrorsCorrected = corrected, SymbolSize = new Size(w, h) } : null;
+    }
+
+    /// <summary>The modules of a block's codewords, eight a codeword.</summary>
+    private static int[] Modules(DataMatrixTables.Size size, int[] places, List<int> codewords)
+    {
+        int h = size.Rows, w = size.Columns, fh = size.RegionRows, fw = size.RegionColumns;
+        int nc = w - (2 * (w / fw)), nr = h - (2 * (h / fh));
+        var slot = new Dictionary<int, int>(codewords.Count);
+        for (int i = 0; i < codewords.Count; i++)
+        {
+            slot[codewords[i]] = i;
+        }
+
+        int[] modules = new int[codewords.Count * 8];
+        for (int my = 0; my < nr; my++)
+        {
+            int y = nr - my - 1, row = h - 2 - y - (2 * (y / (fh - 2)));
+            for (int x = 0; x < nc; x++)
+            {
+                int v = places[(my * nc) + x];
+                if (v > 7 && slot.TryGetValue((v >> 3) - 1, out int i))
+                {
+                    modules[(i * 8) + (v & 7)] = (row * w) + 1 + x + (2 * (x / (fw - 2)));
+                }
+            }
+        }
+
+        return modules;
     }
 
     private enum Mode

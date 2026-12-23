@@ -1,7 +1,7 @@
-# Print check of linear barcodes: rules and sources
+# Print check: rules and sources
 
 `CheckBarcodePrint` in Egami.Barcodes is Egami's own print check, built from published descriptions of how barcode verifiers
-work. It is **not** an ISO/IEC 15416 grade, uses no verifier report format or letter grades and proves no compliance. No code
+work. It is **not** an ISO/IEC 15416 or 15415 grade, uses no verifier report format or letter grades and proves no compliance. No code
 or text was copied from any source; only facts and limits were taken.
 
 ## Sources
@@ -90,6 +90,62 @@ No source Egami uses states these.
 - **Light bars on a dark background** give no score.
 - The bar direction is straightened from the edges of nearby lines, and the bar height found where lines stop matching; the
   picture is not resampled.
+
+## 2D symbols: QR Code, Micro QR Code, Data Matrix
+
+Sample tests are in `tests/Egami.Barcodes.Tests/MatrixPrintCheckTests.cs`. The rules follow ISO/IEC 15415:2024 as far as
+these pages describe it; the edition option of linear barcodes does not change them.
+
+| Short name | Source |
+| --- | --- |
+| Axicon 2D | <https://axicon.com/iso-2d> |
+| Keyence 2D | <https://www.keyence.com/resources/barcode-2d-code-verification-guide_689418002.jsp> |
+| Cognex DM | <https://docs.cognex.com/dmst_619/web/EN/DM475V_Manual/Content/Topics/DM475V/TruCheck/ISO_IEC15415.htm> |
+| Cognex QR | <https://www.cognex.com/blogs/barcode-verification/how-to-perfect-qr-code-quality> |
+
+| Rule | Value (score 4/3/2/1) | Source |
+| --- | --- | --- |
+| Symbol contrast: mean of the lightest 1% less that of the darkest 1%, symbol and quiet zone | 70/55/40/20 %, 0 at 15 | Axicon 2D, Keyence 2D |
+| Modulation: twice a module's distance from the threshold over the symbol contrast; a codeword has its weakest module's; the grade is the highest one that the error correction still earns with every codeword below it counted as an error | 50/40/30/20 %, 0 at 17.5 | Axicon 2D (limits), Cognex DM (method) |
+| Unused error correction, of the worst block | 62/50/37/25 %, 0 at 20 | Axicon 2D |
+| Axial nonuniformity | 6/8/10/12 %, 0 at 14 | Axicon 2D |
+| Grid nonuniformity | 38/50/63/75 % of a module, 0 above 75 | Axicon 2D |
+| Print growth, the worse of across and down | 10/28/34/40 %, 0 at 60 | Axicon 2D, Keyence 2D |
+| Decode with the one threshold | pass/fail | Keyence 2D, Cognex DM |
+| QR finder pattern, each | 0/1/2/3 wrong modules | Cognex QR |
+| QR timing pattern, each | 0/7/11/14 % wrong | Cognex QR |
+| QR alignment patterns damaged | 0/10/20/30 % of the patterns | Cognex QR |
+| QR format and version information, the average of the two copies | 0/1/2/3 wrong modules | Cognex QR |
+| Data Matrix solid sides and quiet zones | 0/9/13/17 % wrong; four wrong in a row score 0 | Cognex DM |
+| Data Matrix clock tracks | three of every five modules in a row right | Cognex DM |
+| Data Matrix transition ratio, quiet zone over clock track | 6/8/10/12 % | Cognex DM |
+| Data Matrix average of the parts | 4/3.5/3/2.5 | Cognex DM |
+| The symbol's score is its lowest measurement | | Axicon 2D |
+| Spot: 80% of the smallest module allowed | | GS1 |
+
+### Egami's own rules
+
+No source Egami uses states these.
+
+- **Threshold halfway** between the two 1% means. Keyence 2D alone says the 2024 edition chooses it from the values' spread.
+- **Unused error correction** counts every check codeword as usable. Small QR versions and Micro QR keep some back to detect
+  errors, so the value can read high there.
+- **The grid** is fitted by least squares to the edges between light and dark modules (position, size, lean and print growth),
+  starting from the reader's corners. Grid nonuniformity is the largest distance from it, averaged over cells of 4 by 4
+  modules.
+- **Print growth** uses every edge between a light and a dark module. No source here says which part of the symbol it is
+  measured on.
+- **Fixed pattern parts**: a QR finder's part is the pattern, its separator and four modules of quiet zone outside; Micro QR
+  takes the finder, timing and format rules with two modules of quiet zone. The lines inside a Data Matrix of several data
+  regions are scored like its sides and tracks.
+- **Scores between the limits** are straight lines.
+- **Spot without a real size**: 80% of the measured module, and the result says so.
+- **No score under 2 pixels a module**, or for light on dark, or for a clipped picture without `AcceptClipped`. Measured with
+  drawn QR, Micro QR and Data Matrix at eight phases: sharp drawings score 4.0 from 2 pixels up (now and then 3.9). Drawings
+  blurred by 0.2 of a module read down to 2.9 at 2 to 2.2 pixels a module, 3.5 at 2.5 to 3, and 4.0 from 4: use 4 pixels a
+  module or more for a soft picture.
+- A symbol whose content does not read back from its modules, at the threshold or near it, has only decode and symbol
+  contrast.
 
 ## Comparison
 

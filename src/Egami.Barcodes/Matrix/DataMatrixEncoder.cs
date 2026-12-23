@@ -98,7 +98,7 @@ internal static class DataMatrixEncoder
     }
 
     /// <summary>Lays out the finder (solid left and bottom, alternating top and right) per data region and the codewords (Annex F).</summary>
-    private static BarcodeModules Place(byte[] data, DataMatrixTables.Size size)
+    internal static BarcodeModules Place(byte[] data, DataMatrixTables.Size size)
     {
         int h = size.Rows, w = size.Columns, fh = size.RegionRows, fw = size.RegionColumns;
         int nc = w - (2 * (w / fw)), nr = h - (2 * (h / fh));

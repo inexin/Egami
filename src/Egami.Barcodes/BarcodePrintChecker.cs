@@ -5,18 +5,22 @@ using Egami.Pixels;
 namespace Egami.Barcodes;
 
 /// <summary>
-/// Checks how well linear barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar
-/// and one-row GS1 DataBar. This is Egami's own print check, built from published descriptions of how verifiers work. It is not
-/// an ISO/IEC 15416 grade and proves no compliance.
+/// Checks how well barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar,
+/// one-row GS1 DataBar, QR Code, Micro QR Code and Data Matrix. This is Egami's own print check, built from published descriptions of how verifiers work. It is not
+/// an ISO/IEC 15415 or 15416 grade and proves no compliance.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-print-check"/>
 /// </example>
 public static class BarcodePrintChecker
 {
+    private const BarcodeFormat Matrix = BarcodeFormat.Qr | BarcodeFormat.MicroQr | BarcodeFormat.DataMatrix;
+    private const BarcodeFormat Checked = BarcodeFormat.Linear | Matrix;
+
     /// <summary>
-    /// Finds the linear barcodes as <see cref="BarcodeReader.ReadBarcodes{TPixel}"/> does and scores each from 0.0 to 4.0 over
-    /// ten scan lines in the picture's own pixels, read through a round spot in red light.
+    /// Finds the barcodes as <see cref="BarcodeReader.ReadBarcodes{TPixel}"/> does and scores each from 0.0 to 4.0 in the
+    /// picture's own pixels, read through a round spot in red light: a linear barcode over ten scan lines, a 2D symbol module
+    /// by module.
     /// </summary>
     /// <remarks>
     /// The values of a picture are taken as sRGB unless its <see cref="Metadata.RasterMetadata.ColorSpace"/> says linear. Camera
@@ -35,7 +39,7 @@ public static class BarcodePrintChecker
         ArgumentNullException.ThrowIfNull(raster);
         options ??= BarcodePrintCheckOptions.Default;
         BarcodeReaderOptions reader = options.Reader ?? BarcodeReaderOptions.Default;
-        reader = reader with { Formats = reader.Formats & BarcodeFormat.Linear };
+        reader = reader with { Formats = reader.Formats & Checked };
         if (reader.Formats == BarcodeFormat.None)
         {
             return [];
@@ -59,8 +63,15 @@ public static class BarcodePrintChecker
         var checks = new BarcodePrintCheck[found.Count];
         for (int i = 0; i < checks.Length; i++)
         {
-            checks[i] = SymbolCheck.Run(image, found[i], options, dotsPerInch);
-            checks[i].Edition = options.Edition;
+            if ((found[i].Format & Matrix) != 0)
+            {
+                checks[i] = MatrixCheck.Run(image, found[i], options, dotsPerInch);
+            }
+            else
+            {
+                checks[i] = SymbolCheck.Run(image, found[i], options, dotsPerInch);
+                checks[i].Edition = options.Edition;
+            }
         }
 
         return checks;

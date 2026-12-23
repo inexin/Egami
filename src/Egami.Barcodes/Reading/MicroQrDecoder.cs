@@ -28,6 +28,9 @@ internal static class MicroQrDecoder
         return mirror && DecodeOnce(QrDecoder.Transpose(grid)) is DecodedData mirrored ? mirrored with { Mirrored = true } : null;
     }
 
+    /// <summary>Decodes the grid as it is and fills <paramref name="trace"/>, for the print check.</summary>
+    internal static DecodedData? Decode(BarcodeModules grid, PrintTrace trace) => DecodeOnce(grid, trace);
+
     /// <summary>Returns the version (1 to 4) and level (0 L, 1 M, 2 Q) of a symbol number.</summary>
     private static (int Version, int Level) Symbol(int number) => number switch
     {
@@ -51,7 +54,7 @@ internal static class MicroQrDecoder
         return s_placements[version]!;
     }
 
-    private static DecodedData? DecodeOnce(BarcodeModules grid)
+    private static DecodedData? DecodeOnce(BarcodeModules grid, PrintTrace? trace = null)
     {
         int size = grid.Width;
         if (size != grid.Height || size is < 11 or > 17 || size % 2 == 0)
@@ -115,6 +118,11 @@ internal static class MicroQrDecoder
             return null;
         }
 
+        if (trace is not null)
+        {
+            Trace(trace, version, level, mask, codewords, capacity, checkCount, corrected);
+        }
+
         byte[] data = new byte[dataCount];
         for (int i = 0; i < dataCount; i++)
         {
@@ -124,5 +132,24 @@ internal static class MicroQrDecoder
         return QrDecoder.Parse(data, version, micro: version, length: capacity) is DecodedData parsed
             ? parsed with { ErrorsCorrected = corrected, Version = version, ErrorLevel = version == 1 ? null : QrDecoder.LevelNames[level], SymbolSize = new Size(size, size) }
             : null;
+    }
+
+    /// <summary>The block's codewords in their places in the symbol, and the symbol the corrected codewords make.</summary>
+    private static void Trace(PrintTrace trace, int version, int level, int mask, int[] codewords, int capacity, int checkCount, int errors)
+    {
+        int size = MicroQrEncoder.Size(version), dataCount = codewords.Length - checkCount;
+        int[] placement = Placement(version);
+        var stream = new bool[capacity + (8 * checkCount)];
+        var modules = new int[codewords.Length * 8];
+        modules.AsSpan().Fill(-1);
+        for (int bit = 0; bit < stream.Length; bit++)
+        {
+            int at = bit < capacity ? bit : bit - capacity + (dataCount * 8);
+            stream[bit] = (codewords[at >> 3] & (0x80 >> (at & 7))) != 0;
+            modules[at] = ((placement[bit] >> 8) * size) + (placement[bit] & 0xFF);
+        }
+
+        trace.Dark = MicroQrEncoder.Build(version, level, stream, mask).Modules;
+        trace.Blocks.Add(new PrintBlock(modules, checkCount, errors));
     }
 }

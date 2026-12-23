@@ -145,6 +145,32 @@ internal sealed class ReflectanceImage
         }
     }
 
+    /// <summary>
+    /// What a round measuring spot sees with its center at a point, as reflectance in percent: rows across the disk, each the
+    /// average of its chord over the pixels it crosses, weighted by the chord's length.
+    /// </summary>
+    public float Disk(Vector2 center, double diameter)
+    {
+        int rows = Math.Clamp((int)Math.Ceiling(diameter * 4), 5, 16);
+        double radius = diameter / 2, sum = 0, total = 0;
+        for (int j = 0; j < rows; j++)
+        {
+            double offset = ((j + 0.5) / rows * diameter) - radius;
+            double half = Math.Sqrt(Math.Max(0, (radius * radius) - (offset * offset)));
+            double from = center.X - half, to = center.X + half;
+            int y = Math.Clamp((int)Math.Floor(center.Y + offset), 0, Height - 1) * Width;
+            for (int x = (int)Math.Floor(from); x < to; x++)
+            {
+                double cover = Math.Min(x + 1, to) - Math.Max(x, from);
+                sum += cover * _reflectance[_red[y + Math.Clamp(x, 0, Width - 1)]];
+            }
+
+            total += 2 * half;
+        }
+
+        return total > 0 ? (float)(sum / total * 100) : At(center) * 100;
+    }
+
     private static double Sum(double[] sums, double at)
     {
         int whole = (int)at;

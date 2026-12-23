@@ -53,14 +53,15 @@ public sealed record class BarcodePrintCheckOptions
     }
 
     /// <summary>
-    /// Gets how the barcodes are found: formats, region and effort. Only the linear formats are checked. <see langword="null"/>
-    /// means <see cref="BarcodeReaderOptions.Default"/>.
+    /// Gets how the barcodes are found: formats, region and effort. The linear formats, QR Code, Micro QR Code and Data Matrix
+    /// are checked. <see langword="null"/> means <see cref="BarcodeReaderOptions.Default"/>.
     /// </summary>
     public BarcodeReaderOptions? Reader { get; init; }
 
     /// <summary>
-    /// Gets the real width of a narrow bar (the X dimension) in millimeters. It sizes the measuring spot; without it the
-    /// picture's resolution does.
+    /// Gets the real width of a narrow bar or module (the X dimension) in millimeters. It sizes the measuring spot; without it
+    /// the picture's resolution does. For a 2D symbol give it with the resolution to size the spot from the smallest module an
+    /// application allows; the spot is 80% of it.
     /// </summary>
     public double? BarWidthMillimeters
     {
