@@ -91,7 +91,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         encoder.WriteIdentification(writer, options.StripMetadata ? null : planes.Metadata.Resolution);
         if (!options.StripMetadata)
         {
-            WriteMetadata(writer, planes.Metadata, options.ProfileToWrite(planes.Metadata));
+            WriteMetadata(writer, planes.Metadata, options.ProfileToWrite(planes.Metadata, !encoder.IsColor));
         }
 
         encoder.WriteHeaders(writer);
@@ -156,7 +156,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
             _encoder.WriteIdentification(_writer, jpeg.StripMetadata ? null : start.Metadata.Resolution);
             if (!jpeg.StripMetadata)
             {
-                WriteMetadata(_writer, start.Metadata, start.Options.ProfileToWrite(start.Metadata), start.Context, xmp);
+                WriteMetadata(_writer, start.Metadata, start.Options.ProfileToWrite(start.Metadata, !_encoder.IsColor), start.Context, xmp);
             }
 
             if (_map is not null)
@@ -735,6 +735,9 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
                 },
             };
         }
+
+        /// <summary>Gets whether the file's components are color (YCbCr), not gray or CMYK.</summary>
+        internal bool IsColor => _space == Space.YCbCr;
 
         /// <summary>Gets the color space and chroma sampling written, for a diagnostic.</summary>
         internal string Describe => _space switch

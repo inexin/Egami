@@ -166,6 +166,11 @@ internal static class SaveLosses
             Add("the ICC profile");
         }
 
+        if (metadata.Hdr?.AdaptiveToneMap is not null && (keeps & SaveKeeps.Icc) == 0)
+        {
+            Add("the adaptive tone mapping curve");
+        }
+
         if ((keeps & SaveKeeps.Text) == 0)
         {
             bool comments = (keeps & SaveKeeps.Comment) != 0;

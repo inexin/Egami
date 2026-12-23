@@ -100,6 +100,12 @@ public sealed class PngDetails : FormatDetails
         IccProfileName = null;
     }
 
+    /// <summary>Gets or sets what the haTM chunk said, while reading.</summary>
+    internal Colors.AdaptiveToneMap? ToneMap { get; set; }
+
+    /// <summary>Gets or sets what the hRWL chunk said, while reading.</summary>
+    internal double? ReferenceWhiteLevel { get; set; }
+
     /// <inheritdoc/>
     public override FormatDetails Copy()
     {

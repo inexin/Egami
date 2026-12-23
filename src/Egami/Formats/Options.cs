@@ -179,11 +179,15 @@ public class WriterOptions
     /// </example>
     public bool OmitSrgbProfile { get; init; }
 
-    /// <summary>Returns the ICC profile to embed: the raster's, or none when <see cref="OmitSrgbProfile"/> drops it.</summary>
-    internal ReadOnlyMemory<byte> ProfileToWrite(Metadata.RasterMetadata metadata)
+    /// <summary>
+    /// Returns the ICC profile to embed: the raster's, with its adaptive tone mapping curve, or none when
+    /// <see cref="OmitSrgbProfile"/> drops it (never one that holds a curve). <paramref name="gray"/> says the pixels saved are
+    /// gray or CMYK, for which no profile is made to hold a curve.
+    /// </summary>
+    internal ReadOnlyMemory<byte> ProfileToWrite(Metadata.RasterMetadata metadata, bool gray = false)
     {
-        ReadOnlyMemory<byte> icc = metadata.IccProfile;
-        if (!OmitSrgbProfile || icc.IsEmpty)
+        ReadOnlyMemory<byte> icc = metadata.IccForSave(!gray);
+        if (!OmitSrgbProfile || icc.IsEmpty || metadata.Hdr?.AdaptiveToneMap is not null)
         {
             return icc;
         }

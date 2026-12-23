@@ -390,7 +390,8 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
 
         // Everything left is an ancillary metadata chunk.
         bool known = type is PngChunkType.Gama or PngChunkType.Chrm or PngChunkType.Srgb or PngChunkType.Iccp or PngChunkType.Cicp
-            or PngChunkType.Phys or PngChunkType.Text or PngChunkType.Ztxt or PngChunkType.Itxt or PngChunkType.Exif;
+            or PngChunkType.Phys or PngChunkType.Text or PngChunkType.Ztxt or PngChunkType.Itxt or PngChunkType.Exif
+            or PngChunkType.Hatm or PngChunkType.Hrwl;
         bool keep = known || PngChunkType.IsKeptAsIs(type) || PngChunkType.IsSafeToCopy(type);
         if (!state.Options.ReadMetadata || !keep)
         {
@@ -434,6 +435,19 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
             case PngChunkType.Chrm:
                 Expect(data, 32);
                 png.Chromaticities = data;
+                break;
+            case PngChunkType.Hatm:
+                // Read only: a save writes the curve into the ICC profile. A broken or newer one is ignored.
+                if (png.ToneMap is null && Colors.AdaptiveToneMap.TryParse(data, out Colors.AdaptiveToneMap? toneMap))
+                {
+                    png.ToneMap = toneMap;
+                }
+
+                break;
+            case PngChunkType.Hrwl:
+                Expect(data, 4);
+                uint level = BinaryPrimitives.ReadUInt32BigEndian(data);
+                png.ReferenceWhiteLevel = level > 0 ? level / 10_000.0 : null;
                 break;
             case PngChunkType.Srgb:
                 Expect(data, 1);
@@ -1304,8 +1318,10 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
         ReadOnlySpan<byte> chrm = png.Chromaticities.Span;
         if (chrm.Length == 32)
         {
-            Colors.ColorPrimaries primaries = new(Xy(chrm[8..], 100_000), Xy(chrm[16..], 100_000), Xy(chrm[24..], 100_000), Xy(chrm, 100_000));
-            target.Primaries = primaries.IsValid ? primaries : null;
+            // The values are signed: a primary outside the visible colors has negative ones. Egami keeps such primaries, though
+            // it cannot convert by them.
+            Colors.ColorPrimaries primaries = new(Xy(chrm[8..]), Xy(chrm[16..]), Xy(chrm[24..]), Xy(chrm));
+            target.Primaries = primaries.IsValid || PngWriter.IsImaginary(primaries) ? primaries : null;
         }
 
         Colors.HdrMetadata? hdr = null;
@@ -1332,9 +1348,20 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
             }
         }
 
-        target.Hdr = hdr;
+        if (png.ReferenceWhiteLevel is double white)
+        {
+            hdr = (hdr ?? new Colors.HdrMetadata()) with { ReferenceWhiteLevel = white };
+        }
 
-        static Colors.Chromaticity Xy(ReadOnlySpan<byte> d, double scale) => new(BinaryPrimitives.ReadUInt32BigEndian(d) / scale, BinaryPrimitives.ReadUInt32BigEndian(d[4..]) / scale);
+        target.SetStaticHdr(hdr);
+
+        // The haTM chunk says more about this file than the curve of its profile does.
+        if (png.ToneMap is Colors.AdaptiveToneMap toneMap)
+        {
+            target.Hdr = (target.Hdr ?? new Colors.HdrMetadata()) with { AdaptiveToneMap = toneMap };
+        }
+
+        static Colors.Chromaticity Xy(ReadOnlySpan<byte> d) => new(BinaryPrimitives.ReadInt32BigEndian(d) / 100_000.0, BinaryPrimitives.ReadInt32BigEndian(d[4..]) / 100_000.0);
 
         static Colors.Chromaticity Xy16(ReadOnlySpan<byte> d) => new(BinaryPrimitives.ReadUInt16BigEndian(d) * 0.00002, BinaryPrimitives.ReadUInt16BigEndian(d[2..]) * 0.00002);
     }

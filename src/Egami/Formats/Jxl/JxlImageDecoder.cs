@@ -1075,11 +1075,11 @@ internal static class JxlImageDecoder
         JxlToneMapping tone = h.ToneMapping;
         if (output.Profile.Transfer?.IsHdr == true || tone.IntensityTarget != 255 || tone.MinNits > 0)
         {
-            metadata.Hdr = new HdrMetadata
+            metadata.SetStaticHdr(new HdrMetadata
             {
                 MaxContentLightLevel = tone.IntensityTarget,
                 MasteringMinLuminance = tone.MinNits > 0 ? tone.MinNits : null,
-            };
+            });
         }
 
         if (file.Container.GainMap is byte[] bundle && input.Context is EgamiContext context)

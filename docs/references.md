@@ -281,7 +281,10 @@ Pictures" are the references, with Kodak's published printing-density to linear 
 code values and speed; their DPX and Cineon code is never read.
 
 For adaptive HDR metadata (`AdaptiveToneMap`), SMPTE ST 2094-50:2026 is the reference for the bytes, the limits, the maths
-and the ready-made curve. Its text is free to read but never committed. Skia (BSD-3) runs in egami-compare as a check of the
+and the ready-made curve. Image files follow the ICC.1 amendment "Headroom Adaptive Gain Curve Tag and Type"
+(https://media.color.org/icc1_amendment_headroom_adaptive_gain_curve.pdf) and, for PNG's hRWL and signed cHRM, the W3C PNG
+draft. PNG's haTM chunk is in no published specification: where it sits and that it holds the metadata alone were taken from
+MediaInfoLib's reader (BSD-2, pull request 2831), from which no code was taken. Its text is free to read but never committed. Skia (BSD-3) runs in egami-compare as a check of the
 curves and gains.
 
 For FITS, the FITS Standard 4.0 (IAU FITS Working Group, 2016), the tiled image compression convention (Pence, Seaman and

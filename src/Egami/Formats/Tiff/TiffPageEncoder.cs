@@ -749,7 +749,8 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
 
         if (!reduced)
         {
-            TiffMetadataWriter.Add(ifd, _start.Metadata, _start.Options);
+            TiffMetadataWriter.Add(ifd, _start.Metadata, _start.Options,
+                TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha or PixelChannelOrder.Cmyk);
         }
         else if (!_options.StripMetadata && _start.Metadata.GeoReference is Metadata.GeoReference geo)
         {

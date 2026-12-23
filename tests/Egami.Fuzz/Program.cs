@@ -289,6 +289,7 @@ static Action<Stream> Target(string name) => name switch
     "c2pa-sign" => stream => Egami.Fuzz.SignFuzzTarget.Run(ReadAll(stream)),
     "httprange" => stream => Egami.Fuzz.HttpRangeFuzzTarget.Run(ReadAll(stream)),
     "st2094" => stream => Egami.Fuzz.AdaptiveToneMapFuzzTarget.Run(ReadAll(stream)),
+    "st2094-file" => stream => Egami.Fuzz.AdaptiveToneMapFileFuzzTarget.Run(ReadAll(stream), Context()),
     "eps" => stream => Egami.Fuzz.EpsFuzzTarget.Run(stream, Context()),
     "odg" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),
     "cdr" => stream => Egami.Fuzz.VectorFormatsFuzzTarget.Run(stream, Context()),

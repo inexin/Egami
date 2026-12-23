@@ -8,7 +8,7 @@ namespace Egami.Formats.Tiff;
 /// </summary>
 internal static class TiffMetadataWriter
 {
-    public static void Add(TiffIfdWriter ifd, RasterMetadata metadata, WriterOptions options)
+    public static void Add(TiffIfdWriter ifd, RasterMetadata metadata, WriterOptions options, bool gray = false)
     {
         if (options.StripMetadata)
         {
@@ -60,7 +60,7 @@ internal static class TiffMetadataWriter
             TiffExifWriter.AddSubIfds(ifd, exif);
         }
 
-        ReadOnlyMemory<byte> icc = options.ProfileToWrite(metadata);
+        ReadOnlyMemory<byte> icc = options.ProfileToWrite(metadata, gray);
         if (!icc.IsEmpty)
         {
             ifd.AddRaw(TiffTags.IccProfile, 7, icc.Length, icc.ToArray());

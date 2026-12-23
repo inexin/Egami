@@ -43,7 +43,7 @@ internal sealed partial class HeicWriter
             bool deep = layout.NeedsWideSamples;
             Lossless = options.Lossless ?? false;
             _bitDepth = options.BitDepth ?? (!deep ? 8 : Lossless ? 12 : 10);
-            _extras = HeifImageMetadata.From(metadata, options);
+            _extras = HeifImageMetadata.From(metadata, options, _gray);
             (_primaries, _transfer) = metadata.CodePoints is ColorCodePoints points ? (points.Primaries, points.TransferCharacteristics)
                 : !_extras.Icc.IsEmpty ? (2, 2) : (1, 13);
 

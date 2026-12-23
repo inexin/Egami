@@ -111,6 +111,8 @@ public abstract class FormatDetails
 public sealed partial class RasterMetadata
 {
     private ParsedProfile? _parsed;
+    private ReadOnlyMemory<byte> _icc;
+    private Colors.AdaptiveToneMap? _iccToneMap; // what the HAGC tag of _icc says
     private IptcData? _iptc;
     private ReadOnlyMemory<byte> _xmp;
     private XmpData? _xmpView;
@@ -161,7 +163,24 @@ public sealed partial class RasterMetadata
     }
 
     /// <summary>Gets or sets the embedded ICC profile. Egami keeps and writes it back but does not apply it. Empty if none.</summary>
-    public ReadOnlyMemory<byte> IccProfile { get; set; }
+    /// <remarks>
+    /// A profile with a headroom adaptive gain curve (its <c>HAGC</c> tag) puts that curve in
+    /// <see cref="Colors.HdrMetadata.AdaptiveToneMap"/> of <see cref="Hdr"/> as it is set. A save writes what <see cref="Hdr"/> then
+    /// holds into the profile it embeds, so these bytes are not changed by setting or removing a curve.
+    /// </remarks>
+    public ReadOnlyMemory<byte> IccProfile
+    {
+        get => _icc;
+        set
+        {
+            _icc = value;
+            _iccToneMap = value.IsEmpty ? null : Colors.IccToneMap.Read(value.Span);
+            if (_iccToneMap is not null)
+            {
+                Hdr = (Hdr ?? new Colors.HdrMetadata()) with { AdaptiveToneMap = _iccToneMap };
+            }
+        }
+    }
 
     /// <summary>
     /// Gets or sets the XMP packet as raw UTF-8 XML. Empty if none. Once <see cref="XmpData"/> has been edited, this returns the
@@ -402,14 +421,72 @@ public sealed partial class RasterMetadata
     }
 
     /// <summary>
+    /// Sets the static HDR values a reader found, keeping the curve it has read with the profile.
+    /// </summary>
+    internal void SetStaticHdr(Colors.HdrMetadata? hdr)
+    {
+        Colors.AdaptiveToneMap? curve = Hdr?.AdaptiveToneMap;
+        Hdr = curve is null ? hdr : (hdr ?? new Colors.HdrMetadata()) with { AdaptiveToneMap = curve };
+    }
+
+    /// <summary>
+    /// Returns the profile to save: <see cref="IccProfile"/>, with its <c>HAGC</c> tag made to match the curve of
+    /// <see cref="Hdr"/>. With a curve and no profile, <paramref name="synthesize"/> makes one from the raster's colors, as the
+    /// curve can only be saved in an RGB profile; pass <see langword="false"/> for gray and CMYK pixels.
+    /// </summary>
+    internal ReadOnlyMemory<byte> IccForSave(bool synthesize)
+    {
+        Colors.AdaptiveToneMap? curve = Hdr?.AdaptiveToneMap;
+        ReadOnlyMemory<byte> icc = IccProfile;
+        if (Equals(curve, _iccToneMap))
+        {
+            return icc;
+        }
+
+        if (icc.IsEmpty)
+        {
+            if (curve is null || !synthesize)
+            {
+                return icc;
+            }
+
+            try
+            {
+                // Code points that name no profile say nothing a profile could repeat.
+                if (CodePoints is Colors.ColorCodePoints codes && Colors.ColorProfile.FromCodePoints(codes) is null)
+                {
+                    return icc;
+                }
+
+                Colors.ColorProfile colors = GetColorProfile();
+                if (colors.Model != Colors.ColorModel.Rgb)
+                {
+                    return icc;
+                }
+
+                icc = colors.ToIcc();
+            }
+            catch (Exception e) when (e is EgamiException or NotSupportedException)
+            {
+                return IccProfile;
+            }
+        }
+
+        return Colors.IccToneMap.With(icc, curve);
+    }
+
+    /// <summary>
     /// Records that the pixels are now in <paramref name="profile"/>: no ICC profile and the sRGB or linear hint for those two,
     /// otherwise the profile's ICC bytes. Format details that described the old encoding (PNG gAMA, cHRM, sRGB, cICP) are cleared.
     /// </summary>
     internal void SetColorProfile(Colors.ColorProfile profile)
     {
+        // A curve stays with the picture through a conversion, except from HDR to SDR.
+        Colors.AdaptiveToneMap? curve = Hdr?.AdaptiveToneMap;
+        bool keepCurve = curve is not null && !profile.IsHdr && !GetColorProfile().IsHdr;
         Gamma = null;
         Primaries = null;
-        Hdr = profile.IsHdr ? Hdr : null;
+        Hdr = profile.IsHdr ? Hdr : keepCurve ? new Colors.HdrMetadata { AdaptiveToneMap = curve } : null;
         CodePoints = profile.Icc is null && !profile.IsEquivalentTo(Colors.ColorProfile.Srgb) ? profile.ToCodePoints() : null;
         FormatDetails?.ClearColorTags();
         Colors.ColorProfile? plain = profile.Model == Colors.ColorModel.Gray
@@ -422,7 +499,8 @@ public sealed partial class RasterMetadata
             return;
         }
 
-        IccProfile = profile.ToIcc();
+        // A curve in the target's profile was made for another image.
+        IccProfile = Colors.IccToneMap.With(profile.ToIcc(), null);
         ColorSpace = ColorSpaceHint.EmbeddedIcc;
     }
 

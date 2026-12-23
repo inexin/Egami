@@ -80,7 +80,8 @@ SEEDS = {"png": "tests/images/pngsuite/*.png tests/images/fuzz/png-seeds/*.png",
          "cli-size": "tests/images/fuzz/cli-size-seeds/*", "cli-template": "tests/images/fuzz/cli-template-seeds/*",
          "cli-workflow": "tests/images/fuzz/cli-workflow-seeds/*", "cli-run": "tests/images/fuzz/cli-run-seeds/*",
          "cli-mcp": "tests/images/fuzz/cli-mcp-seeds/*",
-         "st2094": "tests/images/fuzz/st2094-seeds/*"}
+         "st2094": "tests/images/fuzz/st2094-seeds/*",
+         "st2094-file": "tests/images/fuzz/st2094-file-seeds/*"}
 
 SCRIPT = """
 set -e

@@ -345,6 +345,25 @@ public class ColorManagement
     }
 
     [Fact]
+    public void AdaptiveToneMapInAFile()
+    {
+        using Raster photo = Raster.Create<Rgb8>(8, 8);
+        using MemoryStream file = new();
+
+        #region adaptive-tone-map-file
+        // Give a photo the standard's ready-made curve for 2 stops above white; the save puts it in the ICC profile.
+        photo.Metadata.Hdr = new HdrMetadata { AdaptiveToneMap = new AdaptiveToneMap(HeadroomCurve.Standard(2)) };
+        photo.Save(file, "jpg");
+
+        file.Position = 0;
+        using Raster loaded = Raster.Load(file);
+        AdaptiveToneMap? read = loaded.Metadata.Hdr?.AdaptiveToneMap;
+        #endregion
+
+        Assert.Equal(photo.Metadata.Hdr.AdaptiveToneMap, read);
+    }
+
+    [Fact]
     public void CodePoints()
     {
         #region code-points

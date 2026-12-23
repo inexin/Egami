@@ -975,7 +975,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             hdr = (hdr ?? new HdrMetadata()) with { MaxContentLightLevel = maxCll, MaxFrameAverageLightLevel = maxFall };
         }
 
-        metadata.Hdr = hdr;
+        metadata.SetStaticHdr(hdr);
         ReadItems(file.Heif, file.ExifItems, file.XmpItems, metadata, input, ids.ExifDamaged);
 
         // irot and imir are the orientation that counts (2.9.2 design, question 9); AutoOrient reads it from EXIF.

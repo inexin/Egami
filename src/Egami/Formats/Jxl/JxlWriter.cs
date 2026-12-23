@@ -241,6 +241,12 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     /// </summary>
     internal static (JxlColorEncoding Encoding, byte[]? Icc) ColorOf(RasterMetadata metadata, WriterOptions options, bool gray, bool lossy = false)
     {
+        // A curve is saved in an ICC profile, so a picture with one names its colors by that profile.
+        if (!gray && !options.StripMetadata && metadata.Hdr?.AdaptiveToneMap is not null && options.ProfileToWrite(metadata) is var curved && IccToneMap.CanHold(curved.Span))
+        {
+            return (new JxlColorEncoding(), curved.ToArray());
+        }
+
         if (metadata.CodePoints is ColorCodePoints codes && ColorProfile.FromCodePoints(codes) is ColorProfile coded)
         {
             if (coded.IsEquivalentTo(ColorProfile.Rec2100Pq))
@@ -259,7 +265,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             return (new JxlColorEncoding { TransferFunction = 8 }, null);
         }
 
-        ReadOnlyMemory<byte> icc = options.ProfileToWrite(metadata);
+        ReadOnlyMemory<byte> icc = options.ProfileToWrite(metadata, gray);
         if (!icc.IsEmpty && !options.StripMetadata)
         {
             ColorProfile? profile = null;

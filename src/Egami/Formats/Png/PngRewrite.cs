@@ -109,6 +109,12 @@ internal sealed class PngRewrite : RangeRewrite
                 }
             }
 
+            // A save keeps the curve in the profile, so a haTM chunk would only go on saying what the curve was.
+            if (target.Hdr?.AdaptiveToneMap is null || Colors.IccToneMap.Read(profile.Span) is not null)
+            {
+                Replace(c => c.Type == PngChunkType.Hatm, [], data, beforeData);
+            }
+
             // A file has either an iCCP or an sRGB chunk, not both.
             Replace(c => c.Type == PngChunkType.Iccp || (c.Type == PngChunkType.Srgb && !profile.IsEmpty), block, palette >= 0 ? palette : data, afterHeader);
         }
