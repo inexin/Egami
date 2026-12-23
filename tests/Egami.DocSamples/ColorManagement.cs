@@ -322,6 +322,29 @@ public class ColorManagement
     }
 
     [Fact]
+    public void AdaptiveHdr()
+    {
+        #region adaptive-tone-map
+        // A curve of your own: the picture uses 2 stops above white. Its SDR rendering keeps colors up to half of white
+        // and brings four times white down to white.
+        GainCurve gain = GainCurve.WithAutomaticSlopes([(0.5, 0), (4, -2)]);
+        var curve = new HeadroomCurve(2, [new HeadroomAlternate(0, gain, ComponentMix.Largest)]);
+
+        // ...or the standard's ready-made one, from the headroom alone.
+        HeadroomCurve standard = HeadroomCurve.Standard(2);
+
+        // The metadata as the bytes SMPTE ST 2094-50 defines, and back. Broken bytes are refused.
+        byte[] bytes = new AdaptiveToneMap(curve).ToBytes().ToArray();
+        bool read = AdaptiveToneMap.TryParse(bytes, out AdaptiveToneMap? toneMap);
+
+        // A linear color (1 is reference white) on a screen with 1 stop above white.
+        RgbaF32 shown = toneMap?.Curve?.ToneMap(new RgbaF32(4, 2, 1, 1), headroom: 1) ?? default;
+        #endregion
+
+        Assert.True(read && shown.R == 2 && standard.Alternates.Count == 2);
+    }
+
+    [Fact]
     public void CodePoints()
     {
         #region code-points
