@@ -37,7 +37,8 @@ internal static class J2kWavelet
     /// the top left, up to resolution <paramref name="top"/>, on up to <paramref name="threads"/> threads: rows split by
     /// row, columns by strips of columns, the same arithmetic in any split.
     /// </summary>
-    internal static void Reverse53(int[] buffer, int stride, J2kResolution[] resolutions, int top, int threads = 1)
+    internal static void Reverse53<T>(T[] buffer, int stride, J2kResolution[] resolutions, int top, int threads = 1)
+        where T : unmanaged, IBinaryInteger<T>
     {
         for (int r = 1; r <= top; r++)
         {
@@ -53,25 +54,25 @@ internal static class J2kWavelet
             int parity = res.X0 & 1;
             Split(h, Parts(w, h, threads, 1), (from, to) =>
             {
-                int[] temp = ArrayPool<int>.Shared.Rent(w + 8);
+                T[] temp = ArrayPool<T>.Shared.Rent(w + 8);
                 for (int y = from; y < to; y++)
                 {
                     Row53(buffer.AsSpan(y * stride, w), low.Width, parity, temp);
                 }
 
-                ArrayPool<int>.Shared.Return(temp);
+                ArrayPool<T>.Shared.Return(temp);
             });
             int lowHeight = low.Height;
             int rowParity = res.Y0 & 1;
             Split(w, Parts(w, h, threads, Strip), (from, to) =>
             {
-                int[] temp = ArrayPool<int>.Shared.Rent((Strip * h) + 8);
+                T[] temp = ArrayPool<T>.Shared.Rent((Strip * h) + 8);
                 for (int x = from; x < to; x += Strip)
                 {
                     Columns53(buffer.AsSpan(x), stride, Math.Min(Strip, to - x), h, lowHeight, rowParity, temp);
                 }
 
-                ArrayPool<int>.Shared.Return(temp);
+                ArrayPool<T>.Shared.Return(temp);
             });
         }
     }
@@ -168,7 +169,8 @@ internal static class J2kWavelet
     /// One row of the 5/3 synthesis (F.3.8.1): <paramref name="lowCount"/> low samples then the high ones, interleaved back
     /// into the row; <paramref name="parity"/> is 1 when the row starts on an odd coordinate, so with a high sample.
     /// </summary>
-    private static void Row53(Span<int> row, int lowCount, int parity, int[] temp)
+    private static void Row53<T>(Span<T> row, int lowCount, int parity, T[] temp)
+        where T : unmanaged, IBinaryInteger<T>
     {
         int n = row.Length;
         if (n == 1)
@@ -184,22 +186,22 @@ internal static class J2kWavelet
         int highCount = n - lowCount;
 
         // Bands with a guard at each end: [g L0 .. Ln-1 g][g H0 .. Hm-1 g].
-        Span<int> low = temp.AsSpan(1, lowCount);
-        Span<int> high = temp.AsSpan(lowCount + 3, highCount);
+        Span<T> low = temp.AsSpan(1, lowCount);
+        Span<T> high = temp.AsSpan(lowCount + 3, highCount);
         row[..lowCount].CopyTo(low);
         row[lowCount..].CopyTo(high);
         Guard(temp.AsSpan(0, lowCount + 2));
         Guard(temp.AsSpan(lowCount + 2, highCount + 2));
 
         // X(2n) -= floor((X(2n-1) + X(2n+1) + 2) / 4) on the low band, then X(2n+1) += floor((X(2n) + X(2n+2)) / 2) on the high.
-        ReadOnlySpan<int> highLeft = temp.AsSpan(lowCount + 2 + parity, lowCount);
-        ReadOnlySpan<int> highRight = temp.AsSpan(lowCount + 3 + parity, lowCount);
+        ReadOnlySpan<T> highLeft = temp.AsSpan(lowCount + 2 + parity, lowCount);
+        ReadOnlySpan<T> highRight = temp.AsSpan(lowCount + 3 + parity, lowCount);
         LowStep53(low, highLeft, highRight);
         Guard(temp.AsSpan(0, lowCount + 2));
-        ReadOnlySpan<int> lowLeft = temp.AsSpan(1 - parity, highCount);
-        ReadOnlySpan<int> lowRight = temp.AsSpan(2 - parity, highCount);
+        ReadOnlySpan<T> lowLeft = temp.AsSpan(1 - parity, highCount);
+        ReadOnlySpan<T> lowRight = temp.AsSpan(2 - parity, highCount);
         HighStep53(high, lowLeft, lowRight);
-        Interleave(low, high, row, parity);
+        Interleave<T>(low, high, row, parity);
     }
 
     /// <summary>One row of the 9/7 synthesis (F.3.8.2); see <see cref="Row53"/>.</summary>
@@ -246,34 +248,37 @@ internal static class J2kWavelet
         band[^1] = band[^2];
     }
 
-    private static void LowStep53(Span<int> target, ReadOnlySpan<int> left, ReadOnlySpan<int> right)
+    private static void LowStep53<T>(Span<T> target, ReadOnlySpan<T> left, ReadOnlySpan<T> right)
+        where T : unmanaged, IBinaryInteger<T>
     {
+        T rounding = T.CreateTruncating(2);
         int x = 0;
         if (Vector.IsHardwareAccelerated)
         {
-            Vector<int> two = new(2);
-            for (; x + Vector<int>.Count <= target.Length; x += Vector<int>.Count)
+            Vector<T> two = new(rounding);
+            for (; x + Vector<T>.Count <= target.Length; x += Vector<T>.Count)
             {
-                Vector<int> sum = new Vector<int>(left[x..]) + new Vector<int>(right[x..]) + two;
-                (new Vector<int>(target[x..]) - Vector.ShiftRightArithmetic(sum, 2)).CopyTo(target[x..]);
+                Vector<T> sum = new Vector<T>(left[x..]) + new Vector<T>(right[x..]) + two;
+                (new Vector<T>(target[x..]) - (sum >> 2)).CopyTo(target[x..]);
             }
         }
 
         for (; x < target.Length; x++)
         {
-            target[x] -= (left[x] + right[x] + 2) >> 2;
+            target[x] -= (left[x] + right[x] + rounding) >> 2;
         }
     }
 
-    private static void HighStep53(Span<int> target, ReadOnlySpan<int> left, ReadOnlySpan<int> right)
+    private static void HighStep53<T>(Span<T> target, ReadOnlySpan<T> left, ReadOnlySpan<T> right)
+        where T : unmanaged, IBinaryInteger<T>
     {
         int x = 0;
         if (Vector.IsHardwareAccelerated)
         {
-            for (; x + Vector<int>.Count <= target.Length; x += Vector<int>.Count)
+            for (; x + Vector<T>.Count <= target.Length; x += Vector<T>.Count)
             {
-                Vector<int> sum = new Vector<int>(left[x..]) + new Vector<int>(right[x..]);
-                (new Vector<int>(target[x..]) + Vector.ShiftRightArithmetic(sum, 1)).CopyTo(target[x..]);
+                Vector<T> sum = new Vector<T>(left[x..]) + new Vector<T>(right[x..]);
+                (new Vector<T>(target[x..]) + (sum >> 1)).CopyTo(target[x..]);
             }
         }
 
@@ -358,13 +363,14 @@ internal static class J2kWavelet
     /// The vertical 5/3 synthesis over a level's columns, a whole row at a time: lifting on the low rows (the first
     /// <paramref name="lowCount"/>) and the high ones in place, then the rows interleaved through the scratch buffer.
     /// </summary>
-    private static void Columns53(Span<int> buffer, int stride, int w, int h, int lowCount, int parity, int[] temp)
+    private static void Columns53<T>(Span<T> buffer, int stride, int w, int h, int lowCount, int parity, T[] temp)
+        where T : unmanaged, IBinaryInteger<T>
     {
         if (h == 1)
         {
             if (parity == 1)
             {
-                Span<int> row = buffer[..w];
+                Span<T> row = buffer[..w];
                 for (int x = 0; x < w; x++)
                 {
                     row[x] >>= 1;
@@ -387,7 +393,7 @@ internal static class J2kWavelet
             HighStep53(buffer.Slice((lowCount + k) * stride, w), buffer.Slice(a * stride, w), buffer.Slice(b * stride, w));
         }
 
-        InterleaveRows(buffer, stride, w, h, lowCount, parity, temp.AsSpan(0, w * h));
+        InterleaveRows<T>(buffer, stride, w, h, lowCount, parity, temp.AsSpan(0, w * h));
     }
 
     /// <summary>The vertical 9/7 synthesis; see <see cref="Columns53"/>.</summary>

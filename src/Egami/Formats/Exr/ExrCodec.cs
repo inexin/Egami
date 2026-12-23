@@ -89,21 +89,11 @@ internal static class ExrCodec
     }
 
     /// <summary>
-    /// Throws for a part whose compression or channel types <see cref="Decompress"/> cannot read, before any block is read.
+    /// Throws for a part whose compression <see cref="Decompress"/> cannot read, before any block is read.
     /// </summary>
     public static void CheckSupported(ExrPartHeader part)
     {
-        if (part.Compression is ExrCompression.Htj2k256 or ExrCompression.Htj2k32)
-        {
-            foreach (ExrChannelInfo channel in part.Channels)
-            {
-                if (channel.Type != ExrPixelType.Half)
-                {
-                    throw new UnsupportedFormatException($"OpenEXR {part.Compression} is read for half channels only; '{channel.Name}' holds {channel.Type}.");
-                }
-            }
-        }
-        else if (part.Compression is not (<= ExrCompression.Dwab or ExrCompression.Zstd))
+        if (part.Compression is not (<= ExrCompression.Dwab or ExrCompression.Zstd or ExrCompression.Htj2k256 or ExrCompression.Htj2k32))
         {
             throw new UnsupportedFormatException($"OpenEXR {part.Compression} compression is not supported.");
         }

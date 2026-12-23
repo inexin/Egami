@@ -19,6 +19,7 @@ internal sealed partial class J2kTier1
 
     // The HT grid: the code-block padded to whole quads with a border of one sample, magnitudes and states.
     private uint[] _htMagnitudes = [];
+    private ulong[] _htWideMagnitudes = [];
     private byte[] _htStates = [];
     private int[] _htExponents = [];
     private int _htStride;
@@ -74,6 +75,50 @@ internal sealed partial class J2kTier1
             return;
         }
 
+        if (!DecodeHtPasses(block, band, tc, ref _htMagnitudes, out int skipped, out int planes))
+        {
+            Clear(integers, floats, offset, stride, width, height, reversible);
+            return;
+        }
+
+        Output(width, height, skipped, planes);
+        Write(band, tc, integers, floats, offset, stride, reversible);
+    }
+
+    /// <summary>
+    /// Decodes an HT code-block of a component whose coefficients need more than 32 bits, reversible and without a region of
+    /// interest, into <paramref name="target"/>, which the caller has cleared.
+    /// </summary>
+    internal void DecodeWide(J2kCodeBlock block, J2kBand band, J2kTileComponent tc, Span<long> target, int offset, int stride)
+    {
+        if (block.Width <= 0 || block.Height <= 0)
+        {
+            return;
+        }
+
+        if (block.Kind != J2kBlockKind.Ht)
+        {
+            throw new InvalidDataException("A component of more than 30 bits has a code-block that is not an HT one.");
+        }
+
+        if (DecodeHtPasses(block, band, tc, ref _htWideMagnitudes, out int skipped, out int planes))
+        {
+            OutputWide(target, offset, stride, block.Width, block.Height, skipped, planes);
+        }
+    }
+
+    /// <summary>
+    /// Decodes the passes of a code-block's last HT set into the HT grid; false when the block has none or its cleanup segment
+    /// cannot be read. <paramref name="skipped"/> and <paramref name="planes"/> are what turns the magnitudes into coefficients.
+    /// </summary>
+    private bool DecodeHtPasses<TMagnitude>(J2kCodeBlock block, J2kBand band, J2kTileComponent tc, ref TMagnitude[] magnitudes, out int skipped, out int planes)
+        where TMagnitude : unmanaged, IBinaryInteger<TMagnitude>
+    {
+        int width = block.Width;
+        int height = block.Height;
+        skipped = 0;
+        planes = 0;
+
         // The last HT set with a cleanup segment (B.1 to B.3): segments run cleanup, refinement, cleanup, refinement...
         List<J2kSegment> segments = block.Segments;
         int set = -1;
@@ -87,15 +132,14 @@ internal sealed partial class J2kTier1
 
         if (block.Kind != J2kBlockKind.Ht || set < 0)
         {
-            Clear(integers, floats, offset, stride, width, height, reversible);
-            return;
+            return false;
         }
 
         J2kSegment cleanup = segments[2 * set];
         J2kSegment refinement = 2 * set + 1 < segments.Count ? segments[(2 * set) + 1] : default;
         int z = refinement.KeptPasses > 0 && refinement.Length > 0 ? 1 + Math.Min(refinement.KeptPasses, 2) : 1;
-        int skipped = block.ZeroPlanes + (block.Placeholders / 3) + set;
-        int planes = band.MagnitudePlanes + tc.RoiShift;
+        skipped = block.ZeroPlanes + (block.Placeholders / 3) + set;
+        planes = band.MagnitudePlanes + tc.RoiShift;
 
         Prepare(width, height, (tc.Style.BlockStyle & 8) != 0, band.Orientation);
         Gather(block);
@@ -106,12 +150,11 @@ internal sealed partial class J2kTier1
         }
 
         _htDamage = false;
-        PrepareHt(width, height);
-        if (cleanup.Length < 2 || !Cleanup(at, cleanup.Length, width, height))
+        PrepareHt(width, height, ref magnitudes);
+        if (cleanup.Length < 2 || !Cleanup(at, cleanup.Length, width, height, magnitudes))
         {
             Overrun++;
-            Clear(integers, floats, offset, stride, width, height, reversible);
-            return;
+            return false;
         }
 
         if (z > 1)
@@ -129,11 +172,11 @@ internal sealed partial class J2kTier1
             Overrun++;
         }
 
-        Output(width, height, skipped, planes);
-        Write(band, tc, integers, floats, offset, stride, reversible);
+        return true;
     }
 
-    private void PrepareHt(int width, int height)
+    private void PrepareHt<TMagnitude>(int width, int height, ref TMagnitude[] magnitudes)
+        where TMagnitude : unmanaged, IBinaryInteger<TMagnitude>
     {
         int quadsWide = (width + 1) >> 1;
         int quadsHigh = (height + 1) >> 1;
@@ -142,12 +185,19 @@ internal sealed partial class J2kTier1
         if (_htStates.Length < size)
         {
             _htStates = new byte[size];
-            _htMagnitudes = new uint[size];
         }
         else
         {
             _htStates.AsSpan(0, size).Clear();
-            _htMagnitudes.AsSpan(0, size).Clear();
+        }
+
+        if (magnitudes.Length < size)
+        {
+            magnitudes = new TMagnitude[size];
+        }
+        else
+        {
+            magnitudes.AsSpan(0, size).Clear();
         }
 
         if (_htExponents.Length < 2 * _htStride)
@@ -165,8 +215,11 @@ internal sealed partial class J2kTier1
     /// and VLC bit-streams, then each significant sample's magnitude and sign from the MagSgn bit-stream. Returns false when the
     /// segment's suffix length is impossible.
     /// </summary>
-    private bool Cleanup(int start, int length, int width, int height)
+    private bool Cleanup<TMagnitude>(int start, int length, int width, int height, TMagnitude[] magnitudes)
+        where TMagnitude : unmanaged, IBinaryInteger<TMagnitude>
     {
+        // A sample's MagSgn bits: 32 fill a 32-bit magnitude; the wide decoder stops where the bit reader does.
+        int maxBits = typeof(TMagnitude) == typeof(uint) ? 32 : 56;
         byte[] data = _bytes;
         int scup = (data[start + length - 1] << 4) + (data[start + length - 2] & 0x0F);
         if (scup < 2 || scup > length || scup > 4079)
@@ -266,7 +319,7 @@ internal sealed partial class J2kTier1
 
                         int index = top + x + ((j >> 1) & 1) + ((j & 1) * stride);
                         int bits = bound - ((known[i] >> j) & 1);
-                        if (bits > 32)
+                        if (bits > maxBits)
                         {
                             _htDamage = true;
                             return false;
@@ -274,13 +327,13 @@ internal sealed partial class J2kTier1
 
                         ulong v = MagSgn(bits) + ((ulong)((ones[i] >> j) & 1) << bits);
                         ulong magnitude = (v >> 1) + 1;
-                        if (magnitude > uint.MaxValue)
+                        if (typeof(TMagnitude) == typeof(uint) && magnitude > uint.MaxValue)
                         {
                             _htDamage = true;
                             return false;
                         }
 
-                        _htMagnitudes[index] = (uint)magnitude;
+                        magnitudes[index] = TMagnitude.CreateTruncating(magnitude);
                         _htStates[index] |= (byte)((v & 1) != 0 ? HtSig | HtNeg : HtSig);
                         if ((j & 1) != 0)
                         {
@@ -303,7 +356,7 @@ internal sealed partial class J2kTier1
                     if (x >= width || y >= height)
                     {
                         _htStates[((y + 1) * stride) + x + 1] = 0;
-                        _htMagnitudes[((y + 1) * stride) + x + 1] = 0;
+                        magnitudes[((y + 1) * stride) + x + 1] = TMagnitude.Zero;
                     }
                 }
             }
@@ -425,7 +478,7 @@ internal sealed partial class J2kTier1
         }
     }
 
-    /// <summary>Takes <paramref name="count"/> bits (at most 32) from the MagSgn bit-stream (importMagSgnBit, 7.1.2).</summary>
+    /// <summary>Takes <paramref name="count"/> bits (at most 56) from the MagSgn bit-stream (importMagSgnBit, 7.1.2).</summary>
     private ulong MagSgn(int count)
     {
         if (count == 0)
@@ -715,6 +768,47 @@ internal sealed partial class J2kTier1
 
                 row[x].Magnitude = (int)magnitude;
                 row[x].Flags = (state & HtNeg) != 0 ? Neg : 0;
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Output"/> and the reversible case of <see cref="Write"/> in one, in 64 bits: the coefficients go straight
+    /// to <paramref name="target"/>.
+    /// </summary>
+    private void OutputWide(Span<long> target, int offset, int stride, int width, int height, int skipped, int planes)
+    {
+        for (int y = 0; y < height; y++)
+        {
+            Span<long> row = target.Slice(offset + (y * stride), width);
+            for (int x = 0; x < width; x++)
+            {
+                int at = ((y + 1) * _htStride) + x + 1;
+                byte state = _htStates[at];
+                ulong value = _htWideMagnitudes[at];
+                int decoded = skipped + 1;
+                if ((state & HtRefined) != 0)
+                {
+                    value = (value << 1) | (uint)((state >> 3) & 1);
+                    decoded++;
+                }
+
+                if (value == 0)
+                {
+                    continue;
+                }
+
+                int low = planes - decoded;
+                if (low < 0)
+                {
+                    value >>= Math.Min(-low, 63);
+                    low = 0;
+                    _htDamage = true;
+                }
+
+                // Half a step above the last plane decoded, which for a whole value is the value itself.
+                long magnitude = (long)((((2 * value) + 1) << Math.Min(low, 63)) >> 1);
+                row[x] = (state & HtNeg) != 0 ? -magnitude : magnitude;
             }
         }
     }

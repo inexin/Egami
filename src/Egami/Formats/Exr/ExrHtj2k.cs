@@ -10,7 +10,8 @@ namespace Egami.Formats.Exr;
 /// <summary>
 /// HTJ2K blocks (OpenEXR 3.4): <c>HT</c>, a big-endian header length, the number of channels and the channel of each JPEG 2000
 /// component, then one High-Throughput JPEG 2000 codestream (T.814) of the block's samples. Half samples are coded as 16-bit
-/// signed integers under an NLT marker of type 3 (T.801), which the codestream reader accepts only here.
+/// signed integers, float ones as 32-bit signed and uint ones as 32-bit unsigned; half and float channels carry an NLT marker
+/// of type 3 (T.801), which the codestream reader accepts only here.
 /// </summary>
 internal static class ExrHtj2k
 {
@@ -92,7 +93,8 @@ internal static class ExrHtj2k
             J2kComponent component = stream.Components[components[c]];
             ExrChannelInfo channel = channels[c];
             (int width, int height) = J2kDecoder.ComponentSize(stream, components[c], 0);
-            if (component.Precision != 16 || !component.Signed || component.Dx != channel.XSampling || component.Dy != channel.YSampling
+            int precision = channel.Type == ExrPixelType.Half ? 16 : 32;
+            if (component.Precision != precision || component.Signed == (channel.Type == ExrPixelType.UInt) || component.Dx != channel.XSampling || component.Dy != channel.YSampling
                 || width != ExrBlock.Sampled(block.X0, block.X1, channel.XSampling)
                 || height != ExrBlock.Sampled(block.Y0, block.Y1, channel.YSampling))
             {
@@ -120,8 +122,17 @@ internal static class ExrHtj2k
 
                 int component = components[c];
                 int width = image.Widths[component];
-                Narrow(image.Planes[component].AsSpan(rows[c]++ * width, width), MemoryMarshal.Cast<byte, short>(destination.Slice(pos, width * 2)));
-                pos += width * 2;
+                ReadOnlySpan<int> samples = image.Planes[component].AsSpan(rows[c]++ * width, width);
+                if (channels[c].Type == ExrPixelType.Half)
+                {
+                    Narrow(samples, MemoryMarshal.Cast<byte, short>(destination.Slice(pos, width * 2)));
+                    pos += width * 2;
+                }
+                else
+                {
+                    MemoryMarshal.AsBytes(samples).CopyTo(destination[pos..]);
+                    pos += width * 4;
+                }
             }
         }
     }

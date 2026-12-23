@@ -595,6 +595,24 @@ def exr35():
     special = rgb["R"].copy()
     special[0, :6] = [np.inf, -np.inf, np.nan, -0.0, 65504, -65504]
     special[1:9] = np.random.default_rng(3).integers(0, 1 << 16, (8, 91), dtype=np.uint16).view(np.float16)
+    # Float and uint channels, which need more than 32 bits inside the codec: every bit pattern, the extremes next to each
+    # other (the largest differences the wavelet and the colour transform can meet), and all three kinds in one file.
+    frgb = {n: (c.astype(np.float32) * s) for (n, c), s in zip(rgb.items(), (1, 1000, -1e30))}
+    frgb["R"][0, :8] = [np.inf, -np.inf, np.nan, -0.0, 3.4028235e38, -3.4028235e38, 1e-45, -1e-45]
+    frgb["G"][0, :8] = [-np.inf, np.inf, -0.0, np.nan, -3.4028235e38, 3.4028235e38, -1e-45, 1e-45]
+    frgb["B"][0, :8] = frgb["R"][0, :8]
+    bits = np.random.default_rng(4).integers(0, 1 << 32, (3, 75, 91), dtype=np.uint32)
+    ids = (x // 8 + y // 8 * 100).astype(np.uint32) * np.uint32(65537)
+    ids[0, :6] = [0, 0xFFFFFFFF, 0, 0x80000000, 0x7FFFFFFF, 0xFFFFFFFF]
+    ids[1:9] = bits[0, 1:9]
+    # Random bits in 20 lines of a smooth picture: a block of random bits alone would not compress and be stored as it is.
+    fnoise = {n: ramp.copy() for n in "RGB"}
+    for i, n in enumerate("RGB"):
+        fnoise[n][20:40] = bits[i, 20:40].view(np.float32)
+    wide = {"float-rgb": frgb,
+            "float-noise": fnoise,
+            "uint": {"id": ids},
+            "mixed": {**rgb, "Z": (ramp * 1000).astype(np.float32), "id": ids}}
     for comp, value in [("htj2k256", OpenEXR.HTJ2K256_COMPRESSION), ("htj2k32", OpenEXR.HTJ2K32_COMPRESSION)]:
         COMPRESSIONS[comp] = value
         write_exr(f"{images}/{comp}-rgb.exr", dict(rgb), comp)
@@ -604,6 +622,8 @@ def exr35():
         write_exr(f"{images}/{comp}-window.exr", dict(more), comp, dataWindow=window, displayWindow=window)
         write_exr("/tmp/even.exr", {n: c[:74, :90] for n, c in rgb.items()}, comp)
         subprocess.run(["exrref", "yca", "/tmp/even.exr", f"{images}/{comp}-yca.exr", str(int(value.value))], check=True)
+        for name, channels in wide.items():
+            write_exr(f"{images}/{comp}-{name}.exr", dict(channels), comp)
         subprocess.run(["exrmaketiled", "-o", "-t", "48", "40", "-z", comp, f"{images}/{comp}-channels.exr",
                         f"{images}/{comp}-tiled.exr"], check=True, capture_output=True)
         for path in sorted(glob.glob(f"{images}/{comp}-*.exr")):
