@@ -95,6 +95,12 @@
 Classes
 </h3>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Colors.AdaptiveToneMap.html">AdaptiveToneMap</a></dt>
+      <dd><p>The adaptive HDR metadata of SMPTE ST 2094-50 (its ICC form is called a headroom adaptive gain curve): the picture's HDR
+reference white and, if its maker gave one, the curve that says how to show it on screens with other headrooms.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Colors.ColorConvert.html">ColorConvert</a></dt>
       <dd><p>Converts between color values (<a class="xref" href="Egami.Colors.IColorValue-1.html">IColorValue&lt;TSelf&gt;</a>), through XYZ D65, and between rows of pixels and color values.</p>
 </dd>
@@ -131,6 +137,13 @@ matched exactly (ordinal, case-sensitive), as PDF matches them; the names <code>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Colors.GainCurve.html">GainCurve</a></dt>
+      <dd><p>The gain curve of SMPTE ST 2094-50: the log2 gain as a function of a mixed color value, through up to 32 control points
+joined by cubic pieces. Left of the first point the gain stays at its value; right of the last one the output stays level
+(the gain falls by the log2 of how far x is past it).</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Colors.GainMap.html">GainMap</a></dt>
       <dd><p>An HDR gain map: a small image that, with <a class="xref" href="Egami.Colors.GainMapInfo.html">GainMapInfo</a>, turns an SDR base image into its HDR rendition (or the
 reverse). Read from Ultra HDR, ISO 21496-1 and Apple JPEG files into <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GainMap">GainMap</a>; written
@@ -156,6 +169,19 @@ full-size map with a gain for each of red, green and blue, gamma 1, encoded at q
       <dt><a class="xref" href="Egami.Colors.HdrMetadata.html">HdrMetadata</a></dt>
       <dd><p>What an HDR file says about the display it was mastered on and the light levels in it (SMPTE ST 2086 and CTA-861.3, as PNG's
 mDCV and cLLI chunks store them). Tone mapping takes its source peak from here. Luminances are in cd/m².</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Colors.HeadroomAlternate.html">HeadroomAlternate</a></dt>
+      <dd><p>One alternate rendering of a <a class="xref" href="Egami.Colors.HeadroomCurve.html">HeadroomCurve</a>: the headroom it is made for, and the gain that turns the
+picture into it.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Colors.HeadroomCurve.html">HeadroomCurve</a></dt>
+      <dd><p>The headroom-adaptive tone map of SMPTE ST 2094-50: how a picture's maker wants it to look on a screen with more or less
+room above white than the picture uses. It holds up to four alternate renderings; a screen between two of them gets a blend
+of their gains.</p>
 </dd>
     </dl>
     <dl class="jumplist">
@@ -205,6 +231,18 @@ through one.</p>
       <dt><a class="xref" href="Egami.Colors.ColorCodePoints.html">ColorCodePoints</a></dt>
       <dd><p>The ITU-T H.273 code points that PNG's cICP chunk, AVIF and JPEG XL use to name a color encoding: colour primaries, transfer
 characteristics, matrix coefficients and the full-range flag, kept exactly as stored so codes Egami does not know round-trip.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Colors.ComponentMix.html">ComponentMix</a></dt>
+      <dd><p>How a <a class="xref" href="Egami.Colors.HeadroomAlternate.html">HeadroomAlternate</a> turns a color into the values its gain curve is looked up with: each channel gets
+<a class="xref" href="Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Component">Component</a> times itself plus a part common to all three, divided by the sum of the six weights. A grey keeps
+its value. Each weight is from 0 to 1 and their sum is above 0.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Colors.GainCurvePoint.html">GainCurvePoint</a></dt>
+      <dd><p>One control point of a <a class="xref" href="Egami.Colors.GainCurve.html">GainCurve</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">

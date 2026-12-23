@@ -146,6 +146,28 @@ hdr.Save(&quot;render.jxl&quot;, new JxlWriterOptions { Quality = 90, GainMap = 
 
 // The SDR rendition, as an SDR display shows it: the map applied at a headroom of 1.
 using Raster&lt;RgbaF16&gt; sdr = Raster.Load&lt;RgbaF16&gt;(&quot;render.jxl&quot;, options: new ReaderOptions { Hdr = new HdrDecode { Headroom = 1 } });
+</code></pre><h2 id="adaptive-hdr-metadata-smpte-st-2094-50">Adaptive HDR metadata (SMPTE ST 2094-50)</h2>
+<p>An HDR picture can carry a small curve, chosen by its maker, that says how to show it on a screen with less or more room above
+white. <code>HdrMetadata.AdaptiveToneMap</code> holds it: <code>AdaptiveToneMap</code> reads and writes the standard's bytes, and its
+<code>HeadroomCurve</code> tone maps a linear color to a screen's headroom (in stops above reference white: 0 is SDR). The curve is built
+from up to four <code>HeadroomAlternate</code> renderings, or is the standard's ready-made one (<code>HeadroomCurve.Standard</code>).
+Each rendering's gain is a <code>GainCurve</code> through <code>GainCurvePoint</code> values (a position, a gain in stops and a slope);
+<code>GainCurve.WithAutomaticSlopes</code> works the slopes out.</p>
+<p>Image files are not read into it or written from it yet, and color conversions do not apply it.</p>
+<pre><code class="lang-csharp">// A curve of your own: the picture uses 2 stops above white. Its SDR rendering keeps colors up to half of white
+// and brings four times white down to white.
+GainCurve gain = GainCurve.WithAutomaticSlopes([(0.5, 0), (4, -2)]);
+var curve = new HeadroomCurve(2, [new HeadroomAlternate(0, gain, ComponentMix.Largest)]);
+
+// ...or the standard's ready-made one, from the headroom alone.
+HeadroomCurve standard = HeadroomCurve.Standard(2);
+
+// The metadata as the bytes SMPTE ST 2094-50 defines, and back. Broken bytes are refused.
+byte[] bytes = new AdaptiveToneMap(curve).ToBytes().ToArray();
+bool read = AdaptiveToneMap.TryParse(bytes, out AdaptiveToneMap? toneMap);
+
+// A linear color (1 is reference white) on a screen with 1 stop above white.
+RgbaF32 shown = toneMap?.Curve?.ToneMap(new RgbaF32(4, 2, 1, 1), headroom: 1) ?? default;
 </code></pre><h2 id="saving-hdr-to-an-sdr-format">Saving HDR to an SDR format</h2>
 <p>PNG, JPEG and the other 8 and 16-bit formats hold 0 to 1. Saving a floating-point raster to them clamps, as other libraries do;
 when the raster holds light above reference white, the save also reports <code>Save.HdrClipped</code>, naming <code>ToneMap</code>, which rolls the

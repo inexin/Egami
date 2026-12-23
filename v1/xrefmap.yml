@@ -4055,6 +4055,124 @@ references:
   commentId: N:Egami.Colors
   fullName: Egami.Colors
   nameWithType: Egami.Colors
+- uid: Egami.Colors.AdaptiveToneMap
+  name: AdaptiveToneMap
+  href: api/Egami.Colors.AdaptiveToneMap.html
+  commentId: T:Egami.Colors.AdaptiveToneMap
+  fullName: Egami.Colors.AdaptiveToneMap
+  nameWithType: AdaptiveToneMap
+- uid: Egami.Colors.AdaptiveToneMap.#ctor(Egami.Colors.HeadroomCurve,System.Double)
+  name: AdaptiveToneMap(HeadroomCurve?, double)
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap__ctor_Egami_Colors_HeadroomCurve_System_Double_
+  commentId: M:Egami.Colors.AdaptiveToneMap.#ctor(Egami.Colors.HeadroomCurve,System.Double)
+  name.vb: New(HeadroomCurve, Double)
+  fullName: Egami.Colors.AdaptiveToneMap.AdaptiveToneMap(Egami.Colors.HeadroomCurve?, double)
+  fullName.vb: Egami.Colors.AdaptiveToneMap.New(Egami.Colors.HeadroomCurve, Double)
+  nameWithType: AdaptiveToneMap.AdaptiveToneMap(HeadroomCurve?, double)
+  nameWithType.vb: AdaptiveToneMap.New(HeadroomCurve, Double)
+- uid: Egami.Colors.AdaptiveToneMap.#ctor*
+  name: AdaptiveToneMap
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap__ctor_
+  commentId: Overload:Egami.Colors.AdaptiveToneMap.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Colors.AdaptiveToneMap.AdaptiveToneMap
+  fullName.vb: Egami.Colors.AdaptiveToneMap.New
+  nameWithType: AdaptiveToneMap.AdaptiveToneMap
+  nameWithType.vb: AdaptiveToneMap.New
+- uid: Egami.Colors.AdaptiveToneMap.Curve
+  name: Curve
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_Curve
+  commentId: P:Egami.Colors.AdaptiveToneMap.Curve
+  fullName: Egami.Colors.AdaptiveToneMap.Curve
+  nameWithType: AdaptiveToneMap.Curve
+- uid: Egami.Colors.AdaptiveToneMap.Curve*
+  name: Curve
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_Curve_
+  commentId: Overload:Egami.Colors.AdaptiveToneMap.Curve
+  isSpec: "True"
+  fullName: Egami.Colors.AdaptiveToneMap.Curve
+  nameWithType: AdaptiveToneMap.Curve
+- uid: Egami.Colors.AdaptiveToneMap.Equals(Egami.Colors.AdaptiveToneMap)
+  name: Equals(AdaptiveToneMap?)
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_Equals_Egami_Colors_AdaptiveToneMap_
+  commentId: M:Egami.Colors.AdaptiveToneMap.Equals(Egami.Colors.AdaptiveToneMap)
+  name.vb: Equals(AdaptiveToneMap)
+  fullName: Egami.Colors.AdaptiveToneMap.Equals(Egami.Colors.AdaptiveToneMap?)
+  fullName.vb: Egami.Colors.AdaptiveToneMap.Equals(Egami.Colors.AdaptiveToneMap)
+  nameWithType: AdaptiveToneMap.Equals(AdaptiveToneMap?)
+  nameWithType.vb: AdaptiveToneMap.Equals(AdaptiveToneMap)
+- uid: Egami.Colors.AdaptiveToneMap.Equals(System.Object)
+  name: Equals(object?)
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_Equals_System_Object_
+  commentId: M:Egami.Colors.AdaptiveToneMap.Equals(System.Object)
+  name.vb: Equals(Object)
+  fullName: Egami.Colors.AdaptiveToneMap.Equals(object?)
+  fullName.vb: Egami.Colors.AdaptiveToneMap.Equals(Object)
+  nameWithType: AdaptiveToneMap.Equals(object?)
+  nameWithType.vb: AdaptiveToneMap.Equals(Object)
+- uid: Egami.Colors.AdaptiveToneMap.Equals*
+  name: Equals
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_Equals_
+  commentId: Overload:Egami.Colors.AdaptiveToneMap.Equals
+  isSpec: "True"
+  fullName: Egami.Colors.AdaptiveToneMap.Equals
+  nameWithType: AdaptiveToneMap.Equals
+- uid: Egami.Colors.AdaptiveToneMap.GetHashCode
+  name: GetHashCode()
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_GetHashCode
+  commentId: M:Egami.Colors.AdaptiveToneMap.GetHashCode
+  fullName: Egami.Colors.AdaptiveToneMap.GetHashCode()
+  nameWithType: AdaptiveToneMap.GetHashCode()
+- uid: Egami.Colors.AdaptiveToneMap.GetHashCode*
+  name: GetHashCode
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_GetHashCode_
+  commentId: Overload:Egami.Colors.AdaptiveToneMap.GetHashCode
+  isSpec: "True"
+  fullName: Egami.Colors.AdaptiveToneMap.GetHashCode
+  nameWithType: AdaptiveToneMap.GetHashCode
+- uid: Egami.Colors.AdaptiveToneMap.ReferenceWhite
+  name: ReferenceWhite
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_ReferenceWhite
+  commentId: P:Egami.Colors.AdaptiveToneMap.ReferenceWhite
+  fullName: Egami.Colors.AdaptiveToneMap.ReferenceWhite
+  nameWithType: AdaptiveToneMap.ReferenceWhite
+- uid: Egami.Colors.AdaptiveToneMap.ReferenceWhite*
+  name: ReferenceWhite
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_ReferenceWhite_
+  commentId: Overload:Egami.Colors.AdaptiveToneMap.ReferenceWhite
+  isSpec: "True"
+  fullName: Egami.Colors.AdaptiveToneMap.ReferenceWhite
+  nameWithType: AdaptiveToneMap.ReferenceWhite
+- uid: Egami.Colors.AdaptiveToneMap.ToBytes
+  name: ToBytes()
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_ToBytes
+  commentId: M:Egami.Colors.AdaptiveToneMap.ToBytes
+  fullName: Egami.Colors.AdaptiveToneMap.ToBytes()
+  nameWithType: AdaptiveToneMap.ToBytes()
+- uid: Egami.Colors.AdaptiveToneMap.ToBytes*
+  name: ToBytes
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_ToBytes_
+  commentId: Overload:Egami.Colors.AdaptiveToneMap.ToBytes
+  isSpec: "True"
+  fullName: Egami.Colors.AdaptiveToneMap.ToBytes
+  nameWithType: AdaptiveToneMap.ToBytes
+- uid: Egami.Colors.AdaptiveToneMap.TryParse(System.ReadOnlySpan{System.Byte},Egami.Colors.AdaptiveToneMap@)
+  name: TryParse(ReadOnlySpan<byte>, out AdaptiveToneMap?)
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_TryParse_System_ReadOnlySpan_System_Byte__Egami_Colors_AdaptiveToneMap__
+  commentId: M:Egami.Colors.AdaptiveToneMap.TryParse(System.ReadOnlySpan{System.Byte},Egami.Colors.AdaptiveToneMap@)
+  name.vb: TryParse(ReadOnlySpan(Of Byte), AdaptiveToneMap)
+  fullName: Egami.Colors.AdaptiveToneMap.TryParse(System.ReadOnlySpan<byte>, out Egami.Colors.AdaptiveToneMap?)
+  fullName.vb: Egami.Colors.AdaptiveToneMap.TryParse(System.ReadOnlySpan(Of Byte), Egami.Colors.AdaptiveToneMap)
+  nameWithType: AdaptiveToneMap.TryParse(ReadOnlySpan<byte>, out AdaptiveToneMap?)
+  nameWithType.vb: AdaptiveToneMap.TryParse(ReadOnlySpan(Of Byte), AdaptiveToneMap)
+- uid: Egami.Colors.AdaptiveToneMap.TryParse*
+  name: TryParse
+  href: api/Egami.Colors.AdaptiveToneMap.html#Egami_Colors_AdaptiveToneMap_TryParse_
+  commentId: Overload:Egami.Colors.AdaptiveToneMap.TryParse
+  isSpec: "True"
+  fullName: Egami.Colors.AdaptiveToneMap.TryParse
+  nameWithType: AdaptiveToneMap.TryParse
 - uid: Egami.Colors.Chromaticity
   name: Chromaticity
   href: api/Egami.Colors.Chromaticity.html
@@ -5582,6 +5700,333 @@ references:
   commentId: F:Egami.Colors.ColorantKind.Technical
   fullName: Egami.Colors.ColorantKind.Technical
   nameWithType: ColorantKind.Technical
+- uid: Egami.Colors.ComponentMix
+  name: ComponentMix
+  href: api/Egami.Colors.ComponentMix.html
+  commentId: T:Egami.Colors.ComponentMix
+  fullName: Egami.Colors.ComponentMix
+  nameWithType: ComponentMix
+- uid: Egami.Colors.ComponentMix.#ctor(System.Double,System.Double,System.Double,System.Double,System.Double,System.Double)
+  name: ComponentMix(double, double, double, double, double, double)
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix__ctor_System_Double_System_Double_System_Double_System_Double_System_Double_System_Double_
+  commentId: M:Egami.Colors.ComponentMix.#ctor(System.Double,System.Double,System.Double,System.Double,System.Double,System.Double)
+  name.vb: New(Double, Double, Double, Double, Double, Double)
+  fullName: Egami.Colors.ComponentMix.ComponentMix(double, double, double, double, double, double)
+  fullName.vb: Egami.Colors.ComponentMix.New(Double, Double, Double, Double, Double, Double)
+  nameWithType: ComponentMix.ComponentMix(double, double, double, double, double, double)
+  nameWithType.vb: ComponentMix.New(Double, Double, Double, Double, Double, Double)
+- uid: Egami.Colors.ComponentMix.#ctor*
+  name: ComponentMix
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix__ctor_
+  commentId: Overload:Egami.Colors.ComponentMix.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Colors.ComponentMix.ComponentMix
+  fullName.vb: Egami.Colors.ComponentMix.New
+  nameWithType: ComponentMix.ComponentMix
+  nameWithType.vb: ComponentMix.New
+- uid: Egami.Colors.ComponentMix.Balanced
+  name: Balanced
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Balanced
+  commentId: P:Egami.Colors.ComponentMix.Balanced
+  fullName: Egami.Colors.ComponentMix.Balanced
+  nameWithType: ComponentMix.Balanced
+- uid: Egami.Colors.ComponentMix.Balanced*
+  name: Balanced
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Balanced_
+  commentId: Overload:Egami.Colors.ComponentMix.Balanced
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Balanced
+  nameWithType: ComponentMix.Balanced
+- uid: Egami.Colors.ComponentMix.Blue
+  name: Blue
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Blue
+  commentId: P:Egami.Colors.ComponentMix.Blue
+  fullName: Egami.Colors.ComponentMix.Blue
+  nameWithType: ComponentMix.Blue
+- uid: Egami.Colors.ComponentMix.Blue*
+  name: Blue
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Blue_
+  commentId: Overload:Egami.Colors.ComponentMix.Blue
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Blue
+  nameWithType: ComponentMix.Blue
+- uid: Egami.Colors.ComponentMix.Component
+  name: Component
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Component
+  commentId: P:Egami.Colors.ComponentMix.Component
+  fullName: Egami.Colors.ComponentMix.Component
+  nameWithType: ComponentMix.Component
+- uid: Egami.Colors.ComponentMix.Component*
+  name: Component
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Component_
+  commentId: Overload:Egami.Colors.ComponentMix.Component
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Component
+  nameWithType: ComponentMix.Component
+- uid: Egami.Colors.ComponentMix.Green
+  name: Green
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Green
+  commentId: P:Egami.Colors.ComponentMix.Green
+  fullName: Egami.Colors.ComponentMix.Green
+  nameWithType: ComponentMix.Green
+- uid: Egami.Colors.ComponentMix.Green*
+  name: Green
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Green_
+  commentId: Overload:Egami.Colors.ComponentMix.Green
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Green
+  nameWithType: ComponentMix.Green
+- uid: Egami.Colors.ComponentMix.Largest
+  name: Largest
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Largest
+  commentId: P:Egami.Colors.ComponentMix.Largest
+  fullName: Egami.Colors.ComponentMix.Largest
+  nameWithType: ComponentMix.Largest
+- uid: Egami.Colors.ComponentMix.Largest*
+  name: Largest
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Largest_
+  commentId: Overload:Egami.Colors.ComponentMix.Largest
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Largest
+  nameWithType: ComponentMix.Largest
+- uid: Egami.Colors.ComponentMix.Max
+  name: Max
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Max
+  commentId: P:Egami.Colors.ComponentMix.Max
+  fullName: Egami.Colors.ComponentMix.Max
+  nameWithType: ComponentMix.Max
+- uid: Egami.Colors.ComponentMix.Max*
+  name: Max
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Max_
+  commentId: Overload:Egami.Colors.ComponentMix.Max
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Max
+  nameWithType: ComponentMix.Max
+- uid: Egami.Colors.ComponentMix.Min
+  name: Min
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Min
+  commentId: P:Egami.Colors.ComponentMix.Min
+  fullName: Egami.Colors.ComponentMix.Min
+  nameWithType: ComponentMix.Min
+- uid: Egami.Colors.ComponentMix.Min*
+  name: Min
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Min_
+  commentId: Overload:Egami.Colors.ComponentMix.Min
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Min
+  nameWithType: ComponentMix.Min
+- uid: Egami.Colors.ComponentMix.PerChannel
+  name: PerChannel
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_PerChannel
+  commentId: P:Egami.Colors.ComponentMix.PerChannel
+  fullName: Egami.Colors.ComponentMix.PerChannel
+  nameWithType: ComponentMix.PerChannel
+- uid: Egami.Colors.ComponentMix.PerChannel*
+  name: PerChannel
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_PerChannel_
+  commentId: Overload:Egami.Colors.ComponentMix.PerChannel
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.PerChannel
+  nameWithType: ComponentMix.PerChannel
+- uid: Egami.Colors.ComponentMix.Red
+  name: Red
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Red
+  commentId: P:Egami.Colors.ComponentMix.Red
+  fullName: Egami.Colors.ComponentMix.Red
+  nameWithType: ComponentMix.Red
+- uid: Egami.Colors.ComponentMix.Red*
+  name: Red
+  href: api/Egami.Colors.ComponentMix.html#Egami_Colors_ComponentMix_Red_
+  commentId: Overload:Egami.Colors.ComponentMix.Red
+  isSpec: "True"
+  fullName: Egami.Colors.ComponentMix.Red
+  nameWithType: ComponentMix.Red
+- uid: Egami.Colors.GainCurve
+  name: GainCurve
+  href: api/Egami.Colors.GainCurve.html
+  commentId: T:Egami.Colors.GainCurve
+  fullName: Egami.Colors.GainCurve
+  nameWithType: GainCurve
+- uid: Egami.Colors.GainCurve.#ctor(System.Collections.Generic.IReadOnlyList{Egami.Colors.GainCurvePoint})
+  name: GainCurve(IReadOnlyList<GainCurvePoint>)
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve__ctor_System_Collections_Generic_IReadOnlyList_Egami_Colors_GainCurvePoint__
+  commentId: M:Egami.Colors.GainCurve.#ctor(System.Collections.Generic.IReadOnlyList{Egami.Colors.GainCurvePoint})
+  name.vb: New(IReadOnlyList(Of GainCurvePoint))
+  fullName: Egami.Colors.GainCurve.GainCurve(System.Collections.Generic.IReadOnlyList<Egami.Colors.GainCurvePoint>)
+  fullName.vb: Egami.Colors.GainCurve.New(System.Collections.Generic.IReadOnlyList(Of Egami.Colors.GainCurvePoint))
+  nameWithType: GainCurve.GainCurve(IReadOnlyList<GainCurvePoint>)
+  nameWithType.vb: GainCurve.New(IReadOnlyList(Of GainCurvePoint))
+- uid: Egami.Colors.GainCurve.#ctor*
+  name: GainCurve
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve__ctor_
+  commentId: Overload:Egami.Colors.GainCurve.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Colors.GainCurve.GainCurve
+  fullName.vb: Egami.Colors.GainCurve.New
+  nameWithType: GainCurve.GainCurve
+  nameWithType.vb: GainCurve.New
+- uid: Egami.Colors.GainCurve.Equals(Egami.Colors.GainCurve)
+  name: Equals(GainCurve?)
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_Equals_Egami_Colors_GainCurve_
+  commentId: M:Egami.Colors.GainCurve.Equals(Egami.Colors.GainCurve)
+  name.vb: Equals(GainCurve)
+  fullName: Egami.Colors.GainCurve.Equals(Egami.Colors.GainCurve?)
+  fullName.vb: Egami.Colors.GainCurve.Equals(Egami.Colors.GainCurve)
+  nameWithType: GainCurve.Equals(GainCurve?)
+  nameWithType.vb: GainCurve.Equals(GainCurve)
+- uid: Egami.Colors.GainCurve.Equals(System.Object)
+  name: Equals(object?)
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_Equals_System_Object_
+  commentId: M:Egami.Colors.GainCurve.Equals(System.Object)
+  name.vb: Equals(Object)
+  fullName: Egami.Colors.GainCurve.Equals(object?)
+  fullName.vb: Egami.Colors.GainCurve.Equals(Object)
+  nameWithType: GainCurve.Equals(object?)
+  nameWithType.vb: GainCurve.Equals(Object)
+- uid: Egami.Colors.GainCurve.Equals*
+  name: Equals
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_Equals_
+  commentId: Overload:Egami.Colors.GainCurve.Equals
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurve.Equals
+  nameWithType: GainCurve.Equals
+- uid: Egami.Colors.GainCurve.Evaluate(System.Double)
+  name: Evaluate(double)
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_Evaluate_System_Double_
+  commentId: M:Egami.Colors.GainCurve.Evaluate(System.Double)
+  name.vb: Evaluate(Double)
+  fullName: Egami.Colors.GainCurve.Evaluate(double)
+  fullName.vb: Egami.Colors.GainCurve.Evaluate(Double)
+  nameWithType: GainCurve.Evaluate(double)
+  nameWithType.vb: GainCurve.Evaluate(Double)
+- uid: Egami.Colors.GainCurve.Evaluate*
+  name: Evaluate
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_Evaluate_
+  commentId: Overload:Egami.Colors.GainCurve.Evaluate
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurve.Evaluate
+  nameWithType: GainCurve.Evaluate
+- uid: Egami.Colors.GainCurve.GetHashCode
+  name: GetHashCode()
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_GetHashCode
+  commentId: M:Egami.Colors.GainCurve.GetHashCode
+  fullName: Egami.Colors.GainCurve.GetHashCode()
+  nameWithType: GainCurve.GetHashCode()
+- uid: Egami.Colors.GainCurve.GetHashCode*
+  name: GetHashCode
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_GetHashCode_
+  commentId: Overload:Egami.Colors.GainCurve.GetHashCode
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurve.GetHashCode
+  nameWithType: GainCurve.GetHashCode
+- uid: Egami.Colors.GainCurve.HasAutomaticSlopes
+  name: HasAutomaticSlopes
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_HasAutomaticSlopes
+  commentId: P:Egami.Colors.GainCurve.HasAutomaticSlopes
+  fullName: Egami.Colors.GainCurve.HasAutomaticSlopes
+  nameWithType: GainCurve.HasAutomaticSlopes
+- uid: Egami.Colors.GainCurve.HasAutomaticSlopes*
+  name: HasAutomaticSlopes
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_HasAutomaticSlopes_
+  commentId: Overload:Egami.Colors.GainCurve.HasAutomaticSlopes
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurve.HasAutomaticSlopes
+  nameWithType: GainCurve.HasAutomaticSlopes
+- uid: Egami.Colors.GainCurve.Points
+  name: Points
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_Points
+  commentId: P:Egami.Colors.GainCurve.Points
+  fullName: Egami.Colors.GainCurve.Points
+  nameWithType: GainCurve.Points
+- uid: Egami.Colors.GainCurve.Points*
+  name: Points
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_Points_
+  commentId: Overload:Egami.Colors.GainCurve.Points
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurve.Points
+  nameWithType: GainCurve.Points
+- uid: Egami.Colors.GainCurve.WithAutomaticSlopes(System.Collections.Generic.IReadOnlyList{System.ValueTuple{System.Double,System.Double}})
+  name: WithAutomaticSlopes(IReadOnlyList<(double X, double Y)>)
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_WithAutomaticSlopes_System_Collections_Generic_IReadOnlyList_System_ValueTuple_System_Double_System_Double___
+  commentId: M:Egami.Colors.GainCurve.WithAutomaticSlopes(System.Collections.Generic.IReadOnlyList{System.ValueTuple{System.Double,System.Double}})
+  name.vb: WithAutomaticSlopes(IReadOnlyList(Of (X As Double, Y As Double)))
+  fullName: Egami.Colors.GainCurve.WithAutomaticSlopes(System.Collections.Generic.IReadOnlyList<(double X, double Y)>)
+  fullName.vb: Egami.Colors.GainCurve.WithAutomaticSlopes(System.Collections.Generic.IReadOnlyList(Of (X As Double, Y As Double)))
+  nameWithType: GainCurve.WithAutomaticSlopes(IReadOnlyList<(double X, double Y)>)
+  nameWithType.vb: GainCurve.WithAutomaticSlopes(IReadOnlyList(Of (X As Double, Y As Double)))
+- uid: Egami.Colors.GainCurve.WithAutomaticSlopes*
+  name: WithAutomaticSlopes
+  href: api/Egami.Colors.GainCurve.html#Egami_Colors_GainCurve_WithAutomaticSlopes_
+  commentId: Overload:Egami.Colors.GainCurve.WithAutomaticSlopes
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurve.WithAutomaticSlopes
+  nameWithType: GainCurve.WithAutomaticSlopes
+- uid: Egami.Colors.GainCurvePoint
+  name: GainCurvePoint
+  href: api/Egami.Colors.GainCurvePoint.html
+  commentId: T:Egami.Colors.GainCurvePoint
+  fullName: Egami.Colors.GainCurvePoint
+  nameWithType: GainCurvePoint
+- uid: Egami.Colors.GainCurvePoint.#ctor(System.Double,System.Double,System.Double)
+  name: GainCurvePoint(double, double, double)
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint__ctor_System_Double_System_Double_System_Double_
+  commentId: M:Egami.Colors.GainCurvePoint.#ctor(System.Double,System.Double,System.Double)
+  name.vb: New(Double, Double, Double)
+  fullName: Egami.Colors.GainCurvePoint.GainCurvePoint(double, double, double)
+  fullName.vb: Egami.Colors.GainCurvePoint.New(Double, Double, Double)
+  nameWithType: GainCurvePoint.GainCurvePoint(double, double, double)
+  nameWithType.vb: GainCurvePoint.New(Double, Double, Double)
+- uid: Egami.Colors.GainCurvePoint.#ctor*
+  name: GainCurvePoint
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint__ctor_
+  commentId: Overload:Egami.Colors.GainCurvePoint.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Colors.GainCurvePoint.GainCurvePoint
+  fullName.vb: Egami.Colors.GainCurvePoint.New
+  nameWithType: GainCurvePoint.GainCurvePoint
+  nameWithType.vb: GainCurvePoint.New
+- uid: Egami.Colors.GainCurvePoint.Slope
+  name: Slope
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint_Slope
+  commentId: P:Egami.Colors.GainCurvePoint.Slope
+  fullName: Egami.Colors.GainCurvePoint.Slope
+  nameWithType: GainCurvePoint.Slope
+- uid: Egami.Colors.GainCurvePoint.Slope*
+  name: Slope
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint_Slope_
+  commentId: Overload:Egami.Colors.GainCurvePoint.Slope
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurvePoint.Slope
+  nameWithType: GainCurvePoint.Slope
+- uid: Egami.Colors.GainCurvePoint.X
+  name: X
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint_X
+  commentId: P:Egami.Colors.GainCurvePoint.X
+  fullName: Egami.Colors.GainCurvePoint.X
+  nameWithType: GainCurvePoint.X
+- uid: Egami.Colors.GainCurvePoint.X*
+  name: X
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint_X_
+  commentId: Overload:Egami.Colors.GainCurvePoint.X
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurvePoint.X
+  nameWithType: GainCurvePoint.X
+- uid: Egami.Colors.GainCurvePoint.Y
+  name: Y
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint_Y
+  commentId: P:Egami.Colors.GainCurvePoint.Y
+  fullName: Egami.Colors.GainCurvePoint.Y
+  nameWithType: GainCurvePoint.Y
+- uid: Egami.Colors.GainCurvePoint.Y*
+  name: Y
+  href: api/Egami.Colors.GainCurvePoint.html#Egami_Colors_GainCurvePoint_Y_
+  commentId: Overload:Egami.Colors.GainCurvePoint.Y
+  isSpec: "True"
+  fullName: Egami.Colors.GainCurvePoint.Y
+  nameWithType: GainCurvePoint.Y
 - uid: Egami.Colors.GainMap
   name: GainMap
   href: api/Egami.Colors.GainMap.html
@@ -6143,6 +6588,19 @@ references:
   commentId: T:Egami.Colors.HdrMetadata
   fullName: Egami.Colors.HdrMetadata
   nameWithType: HdrMetadata
+- uid: Egami.Colors.HdrMetadata.AdaptiveToneMap
+  name: AdaptiveToneMap
+  href: api/Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_AdaptiveToneMap
+  commentId: P:Egami.Colors.HdrMetadata.AdaptiveToneMap
+  fullName: Egami.Colors.HdrMetadata.AdaptiveToneMap
+  nameWithType: HdrMetadata.AdaptiveToneMap
+- uid: Egami.Colors.HdrMetadata.AdaptiveToneMap*
+  name: AdaptiveToneMap
+  href: api/Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_AdaptiveToneMap_
+  commentId: Overload:Egami.Colors.HdrMetadata.AdaptiveToneMap
+  isSpec: "True"
+  fullName: Egami.Colors.HdrMetadata.AdaptiveToneMap
+  nameWithType: HdrMetadata.AdaptiveToneMap
 - uid: Egami.Colors.HdrMetadata.MasteringMaxLuminance
   name: MasteringMaxLuminance
   href: api/Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_MasteringMaxLuminance
@@ -6208,6 +6666,255 @@ references:
   isSpec: "True"
   fullName: Egami.Colors.HdrMetadata.MaxFrameAverageLightLevel
   nameWithType: HdrMetadata.MaxFrameAverageLightLevel
+- uid: Egami.Colors.HeadroomAlternate
+  name: HeadroomAlternate
+  href: api/Egami.Colors.HeadroomAlternate.html
+  commentId: T:Egami.Colors.HeadroomAlternate
+  fullName: Egami.Colors.HeadroomAlternate
+  nameWithType: HeadroomAlternate
+- uid: Egami.Colors.HeadroomAlternate.#ctor(System.Double,Egami.Colors.GainCurve,System.Nullable{Egami.Colors.ComponentMix})
+  name: HeadroomAlternate(double, GainCurve, ComponentMix?)
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate__ctor_System_Double_Egami_Colors_GainCurve_System_Nullable_Egami_Colors_ComponentMix__
+  commentId: M:Egami.Colors.HeadroomAlternate.#ctor(System.Double,Egami.Colors.GainCurve,System.Nullable{Egami.Colors.ComponentMix})
+  name.vb: New(Double, GainCurve, ComponentMix?)
+  fullName: Egami.Colors.HeadroomAlternate.HeadroomAlternate(double, Egami.Colors.GainCurve, Egami.Colors.ComponentMix?)
+  fullName.vb: Egami.Colors.HeadroomAlternate.New(Double, Egami.Colors.GainCurve, Egami.Colors.ComponentMix?)
+  nameWithType: HeadroomAlternate.HeadroomAlternate(double, GainCurve, ComponentMix?)
+  nameWithType.vb: HeadroomAlternate.New(Double, GainCurve, ComponentMix?)
+- uid: Egami.Colors.HeadroomAlternate.#ctor*
+  name: HeadroomAlternate
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate__ctor_
+  commentId: Overload:Egami.Colors.HeadroomAlternate.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Colors.HeadroomAlternate.HeadroomAlternate
+  fullName.vb: Egami.Colors.HeadroomAlternate.New
+  nameWithType: HeadroomAlternate.HeadroomAlternate
+  nameWithType.vb: HeadroomAlternate.New
+- uid: Egami.Colors.HeadroomAlternate.Equals(Egami.Colors.HeadroomAlternate)
+  name: Equals(HeadroomAlternate?)
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Equals_Egami_Colors_HeadroomAlternate_
+  commentId: M:Egami.Colors.HeadroomAlternate.Equals(Egami.Colors.HeadroomAlternate)
+  name.vb: Equals(HeadroomAlternate)
+  fullName: Egami.Colors.HeadroomAlternate.Equals(Egami.Colors.HeadroomAlternate?)
+  fullName.vb: Egami.Colors.HeadroomAlternate.Equals(Egami.Colors.HeadroomAlternate)
+  nameWithType: HeadroomAlternate.Equals(HeadroomAlternate?)
+  nameWithType.vb: HeadroomAlternate.Equals(HeadroomAlternate)
+- uid: Egami.Colors.HeadroomAlternate.Equals(System.Object)
+  name: Equals(object?)
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Equals_System_Object_
+  commentId: M:Egami.Colors.HeadroomAlternate.Equals(System.Object)
+  name.vb: Equals(Object)
+  fullName: Egami.Colors.HeadroomAlternate.Equals(object?)
+  fullName.vb: Egami.Colors.HeadroomAlternate.Equals(Object)
+  nameWithType: HeadroomAlternate.Equals(object?)
+  nameWithType.vb: HeadroomAlternate.Equals(Object)
+- uid: Egami.Colors.HeadroomAlternate.Equals*
+  name: Equals
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Equals_
+  commentId: Overload:Egami.Colors.HeadroomAlternate.Equals
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomAlternate.Equals
+  nameWithType: HeadroomAlternate.Equals
+- uid: Egami.Colors.HeadroomAlternate.Gain
+  name: Gain
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Gain
+  commentId: P:Egami.Colors.HeadroomAlternate.Gain
+  fullName: Egami.Colors.HeadroomAlternate.Gain
+  nameWithType: HeadroomAlternate.Gain
+- uid: Egami.Colors.HeadroomAlternate.Gain*
+  name: Gain
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Gain_
+  commentId: Overload:Egami.Colors.HeadroomAlternate.Gain
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomAlternate.Gain
+  nameWithType: HeadroomAlternate.Gain
+- uid: Egami.Colors.HeadroomAlternate.GetHashCode
+  name: GetHashCode()
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_GetHashCode
+  commentId: M:Egami.Colors.HeadroomAlternate.GetHashCode
+  fullName: Egami.Colors.HeadroomAlternate.GetHashCode()
+  nameWithType: HeadroomAlternate.GetHashCode()
+- uid: Egami.Colors.HeadroomAlternate.GetHashCode*
+  name: GetHashCode
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_GetHashCode_
+  commentId: Overload:Egami.Colors.HeadroomAlternate.GetHashCode
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomAlternate.GetHashCode
+  nameWithType: HeadroomAlternate.GetHashCode
+- uid: Egami.Colors.HeadroomAlternate.Headroom
+  name: Headroom
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Headroom
+  commentId: P:Egami.Colors.HeadroomAlternate.Headroom
+  fullName: Egami.Colors.HeadroomAlternate.Headroom
+  nameWithType: HeadroomAlternate.Headroom
+- uid: Egami.Colors.HeadroomAlternate.Headroom*
+  name: Headroom
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Headroom_
+  commentId: Overload:Egami.Colors.HeadroomAlternate.Headroom
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomAlternate.Headroom
+  nameWithType: HeadroomAlternate.Headroom
+- uid: Egami.Colors.HeadroomAlternate.Mix
+  name: Mix
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Mix
+  commentId: P:Egami.Colors.HeadroomAlternate.Mix
+  fullName: Egami.Colors.HeadroomAlternate.Mix
+  nameWithType: HeadroomAlternate.Mix
+- uid: Egami.Colors.HeadroomAlternate.Mix*
+  name: Mix
+  href: api/Egami.Colors.HeadroomAlternate.html#Egami_Colors_HeadroomAlternate_Mix_
+  commentId: Overload:Egami.Colors.HeadroomAlternate.Mix
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomAlternate.Mix
+  nameWithType: HeadroomAlternate.Mix
+- uid: Egami.Colors.HeadroomCurve
+  name: HeadroomCurve
+  href: api/Egami.Colors.HeadroomCurve.html
+  commentId: T:Egami.Colors.HeadroomCurve
+  fullName: Egami.Colors.HeadroomCurve
+  nameWithType: HeadroomCurve
+- uid: Egami.Colors.HeadroomCurve.#ctor(System.Double,System.Collections.Generic.IReadOnlyList{Egami.Colors.HeadroomAlternate},Egami.Colors.ColorPrimaries)
+  name: HeadroomCurve(double, IReadOnlyList<HeadroomAlternate>, ColorPrimaries?)
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve__ctor_System_Double_System_Collections_Generic_IReadOnlyList_Egami_Colors_HeadroomAlternate__Egami_Colors_ColorPrimaries_
+  commentId: M:Egami.Colors.HeadroomCurve.#ctor(System.Double,System.Collections.Generic.IReadOnlyList{Egami.Colors.HeadroomAlternate},Egami.Colors.ColorPrimaries)
+  name.vb: New(Double, IReadOnlyList(Of HeadroomAlternate), ColorPrimaries)
+  fullName: Egami.Colors.HeadroomCurve.HeadroomCurve(double, System.Collections.Generic.IReadOnlyList<Egami.Colors.HeadroomAlternate>, Egami.Colors.ColorPrimaries?)
+  fullName.vb: Egami.Colors.HeadroomCurve.New(Double, System.Collections.Generic.IReadOnlyList(Of Egami.Colors.HeadroomAlternate), Egami.Colors.ColorPrimaries)
+  nameWithType: HeadroomCurve.HeadroomCurve(double, IReadOnlyList<HeadroomAlternate>, ColorPrimaries?)
+  nameWithType.vb: HeadroomCurve.New(Double, IReadOnlyList(Of HeadroomAlternate), ColorPrimaries)
+- uid: Egami.Colors.HeadroomCurve.#ctor*
+  name: HeadroomCurve
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve__ctor_
+  commentId: Overload:Egami.Colors.HeadroomCurve.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Colors.HeadroomCurve.HeadroomCurve
+  fullName.vb: Egami.Colors.HeadroomCurve.New
+  nameWithType: HeadroomCurve.HeadroomCurve
+  nameWithType.vb: HeadroomCurve.New
+- uid: Egami.Colors.HeadroomCurve.Alternates
+  name: Alternates
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Alternates
+  commentId: P:Egami.Colors.HeadroomCurve.Alternates
+  fullName: Egami.Colors.HeadroomCurve.Alternates
+  nameWithType: HeadroomCurve.Alternates
+- uid: Egami.Colors.HeadroomCurve.Alternates*
+  name: Alternates
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Alternates_
+  commentId: Overload:Egami.Colors.HeadroomCurve.Alternates
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.Alternates
+  nameWithType: HeadroomCurve.Alternates
+- uid: Egami.Colors.HeadroomCurve.BaselineHeadroom
+  name: BaselineHeadroom
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_BaselineHeadroom
+  commentId: P:Egami.Colors.HeadroomCurve.BaselineHeadroom
+  fullName: Egami.Colors.HeadroomCurve.BaselineHeadroom
+  nameWithType: HeadroomCurve.BaselineHeadroom
+- uid: Egami.Colors.HeadroomCurve.BaselineHeadroom*
+  name: BaselineHeadroom
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_BaselineHeadroom_
+  commentId: Overload:Egami.Colors.HeadroomCurve.BaselineHeadroom
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.BaselineHeadroom
+  nameWithType: HeadroomCurve.BaselineHeadroom
+- uid: Egami.Colors.HeadroomCurve.Equals(Egami.Colors.HeadroomCurve)
+  name: Equals(HeadroomCurve?)
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Equals_Egami_Colors_HeadroomCurve_
+  commentId: M:Egami.Colors.HeadroomCurve.Equals(Egami.Colors.HeadroomCurve)
+  name.vb: Equals(HeadroomCurve)
+  fullName: Egami.Colors.HeadroomCurve.Equals(Egami.Colors.HeadroomCurve?)
+  fullName.vb: Egami.Colors.HeadroomCurve.Equals(Egami.Colors.HeadroomCurve)
+  nameWithType: HeadroomCurve.Equals(HeadroomCurve?)
+  nameWithType.vb: HeadroomCurve.Equals(HeadroomCurve)
+- uid: Egami.Colors.HeadroomCurve.Equals(System.Object)
+  name: Equals(object?)
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Equals_System_Object_
+  commentId: M:Egami.Colors.HeadroomCurve.Equals(System.Object)
+  name.vb: Equals(Object)
+  fullName: Egami.Colors.HeadroomCurve.Equals(object?)
+  fullName.vb: Egami.Colors.HeadroomCurve.Equals(Object)
+  nameWithType: HeadroomCurve.Equals(object?)
+  nameWithType.vb: HeadroomCurve.Equals(Object)
+- uid: Egami.Colors.HeadroomCurve.Equals*
+  name: Equals
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Equals_
+  commentId: Overload:Egami.Colors.HeadroomCurve.Equals
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.Equals
+  nameWithType: HeadroomCurve.Equals
+- uid: Egami.Colors.HeadroomCurve.GetHashCode
+  name: GetHashCode()
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_GetHashCode
+  commentId: M:Egami.Colors.HeadroomCurve.GetHashCode
+  fullName: Egami.Colors.HeadroomCurve.GetHashCode()
+  nameWithType: HeadroomCurve.GetHashCode()
+- uid: Egami.Colors.HeadroomCurve.GetHashCode*
+  name: GetHashCode
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_GetHashCode_
+  commentId: Overload:Egami.Colors.HeadroomCurve.GetHashCode
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.GetHashCode
+  nameWithType: HeadroomCurve.GetHashCode
+- uid: Egami.Colors.HeadroomCurve.IsStandard
+  name: IsStandard
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_IsStandard
+  commentId: P:Egami.Colors.HeadroomCurve.IsStandard
+  fullName: Egami.Colors.HeadroomCurve.IsStandard
+  nameWithType: HeadroomCurve.IsStandard
+- uid: Egami.Colors.HeadroomCurve.IsStandard*
+  name: IsStandard
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_IsStandard_
+  commentId: Overload:Egami.Colors.HeadroomCurve.IsStandard
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.IsStandard
+  nameWithType: HeadroomCurve.IsStandard
+- uid: Egami.Colors.HeadroomCurve.Primaries
+  name: Primaries
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Primaries
+  commentId: P:Egami.Colors.HeadroomCurve.Primaries
+  fullName: Egami.Colors.HeadroomCurve.Primaries
+  nameWithType: HeadroomCurve.Primaries
+- uid: Egami.Colors.HeadroomCurve.Primaries*
+  name: Primaries
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Primaries_
+  commentId: Overload:Egami.Colors.HeadroomCurve.Primaries
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.Primaries
+  nameWithType: HeadroomCurve.Primaries
+- uid: Egami.Colors.HeadroomCurve.Standard(System.Double)
+  name: Standard(double)
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Standard_System_Double_
+  commentId: M:Egami.Colors.HeadroomCurve.Standard(System.Double)
+  name.vb: Standard(Double)
+  fullName: Egami.Colors.HeadroomCurve.Standard(double)
+  fullName.vb: Egami.Colors.HeadroomCurve.Standard(Double)
+  nameWithType: HeadroomCurve.Standard(double)
+  nameWithType.vb: HeadroomCurve.Standard(Double)
+- uid: Egami.Colors.HeadroomCurve.Standard*
+  name: Standard
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_Standard_
+  commentId: Overload:Egami.Colors.HeadroomCurve.Standard
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.Standard
+  nameWithType: HeadroomCurve.Standard
+- uid: Egami.Colors.HeadroomCurve.ToneMap(Egami.Pixels.RgbaF32,System.Double)
+  name: ToneMap(RgbaF32, double)
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_ToneMap_Egami_Pixels_RgbaF32_System_Double_
+  commentId: M:Egami.Colors.HeadroomCurve.ToneMap(Egami.Pixels.RgbaF32,System.Double)
+  name.vb: ToneMap(RgbaF32, Double)
+  fullName: Egami.Colors.HeadroomCurve.ToneMap(Egami.Pixels.RgbaF32, double)
+  fullName.vb: Egami.Colors.HeadroomCurve.ToneMap(Egami.Pixels.RgbaF32, Double)
+  nameWithType: HeadroomCurve.ToneMap(RgbaF32, double)
+  nameWithType.vb: HeadroomCurve.ToneMap(RgbaF32, Double)
+- uid: Egami.Colors.HeadroomCurve.ToneMap*
+  name: ToneMap
+  href: api/Egami.Colors.HeadroomCurve.html#Egami_Colors_HeadroomCurve_ToneMap_
+  commentId: Overload:Egami.Colors.HeadroomCurve.ToneMap
+  isSpec: "True"
+  fullName: Egami.Colors.HeadroomCurve.ToneMap
+  nameWithType: HeadroomCurve.ToneMap
 - uid: Egami.Colors.HslColor
   name: HslColor
   href: api/Egami.Colors.HslColor.html

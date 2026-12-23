@@ -973,6 +973,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Colors.AdaptiveToneMap.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Colors.AdaptiveToneMap.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Colors.AdaptiveToneMap",
+      "Summary": "<p sourcefile=\"api/Egami.Colors.AdaptiveToneMap.yml\" sourcestartlinenumber=\"1\">The adaptive HDR metadata of SMPTE ST 2094-50 (its ICC form is called a headroom adaptive gain curve): the picture's HDR\nreference white and, if its maker gave one, the curve that says how to show it on screens with other headrooms.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Colors.Chromaticity.yml",
       "output": {
         ".html": {
@@ -1127,6 +1141,48 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Colors.ComponentMix.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Colors.ComponentMix.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Colors.ComponentMix",
+      "Summary": "<p sourcefile=\"api/Egami.Colors.ComponentMix.yml\" sourcestartlinenumber=\"1\">How a <xref href=\"Egami.Colors.HeadroomAlternate\" data-throw-if-not-resolved=\"false\"></xref> turns a color into the values its gain curve is looked up with: each channel gets\n<xref href=\"Egami.Colors.ComponentMix.Component\" data-throw-if-not-resolved=\"false\"></xref> times itself plus a part common to all three, divided by the sum of the six weights. A grey keeps\nits value. Each weight is from 0 to 1 and their sum is above 0.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Colors.GainCurve.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Colors.GainCurve.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Colors.GainCurve",
+      "Summary": "<p sourcefile=\"api/Egami.Colors.GainCurve.yml\" sourcestartlinenumber=\"1\">The gain curve of SMPTE ST 2094-50: the log2 gain as a function of a mixed color value, through up to 32 control points\njoined by cubic pieces. Left of the first point the gain stays at its value; right of the last one the output stays level\n(the gain falls by the log2 of how far x is past it).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Colors.GainCurvePoint.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Colors.GainCurvePoint.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Colors.GainCurvePoint",
+      "Summary": "<p sourcefile=\"api/Egami.Colors.GainCurvePoint.yml\" sourcestartlinenumber=\"1\">One control point of a <xref href=\"Egami.Colors.GainCurve\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Colors.GainMap.yml",
       "output": {
         ".html": {
@@ -1208,6 +1264,34 @@
       "IsMRef": true,
       "Title": "Egami.Colors.HdrMetadata",
       "Summary": "<p sourcefile=\"api/Egami.Colors.HdrMetadata.yml\" sourcestartlinenumber=\"1\">What an HDR file says about the display it was mastered on and the light levels in it (SMPTE ST 2086 and CTA-861.3, as PNG's\nmDCV and cLLI chunks store them). Tone mapping takes its source peak from here. Luminances are in cd/m².</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Colors.HeadroomAlternate.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Colors.HeadroomAlternate.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Colors.HeadroomAlternate",
+      "Summary": "<p sourcefile=\"api/Egami.Colors.HeadroomAlternate.yml\" sourcestartlinenumber=\"1\">One alternate rendering of a <xref href=\"Egami.Colors.HeadroomCurve\" data-throw-if-not-resolved=\"false\"></xref>: the headroom it is made for, and the gain that turns the\npicture into it.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Colors.HeadroomCurve.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Colors.HeadroomCurve.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Colors.HeadroomCurve",
+      "Summary": "<p sourcefile=\"api/Egami.Colors.HeadroomCurve.yml\" sourcestartlinenumber=\"1\">The headroom-adaptive tone map of SMPTE ST 2094-50: how a picture's maker wants it to look on a screen with more or less\nroom above white than the picture uses. It holds up to four alternate renderings; a screen between two of them gets a blend\nof their gains.</p>\n"
     },
     {
       "type": "ManagedReference",
