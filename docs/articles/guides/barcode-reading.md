@@ -139,27 +139,90 @@ any character set is applied.
 
 ## Checking a print
 
-`BarcodePrintChecker`'s `CheckBarcodePrint` scores how well each linear barcode, QR Code, Micro QR Code and Data Matrix in a
-picture is printed, from 0.0 to 4.0. It is Egami's own print check, built from published descriptions of how verifiers work:
-it is not an ISO/IEC 15416 or 15415 grade and proves no compliance.
+`BarcodePrintChecker`'s `CheckBarcodePrint` scores how well a barcode in a picture is printed, from 0.0 (worst) to 4.0. It
+checks EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar, one-row GS1 DataBar, QR Code, Micro QR Code and
+Data Matrix. It is Egami's own print check, built from published descriptions of how verifiers work: it is **not** an
+ISO/IEC 15416 or 15415 grade and proves no compliance.
 [How it measures](https://github.com/inexin/Egami/blob/main/docs/research/barcode-print-check/checklist.md) lists each rule.
 
-A `BarcodePrintCheck` holds the `Score`, or the `BarcodePrintIssue` that left it without one, the `BarcodePrintParameter` that
-scored lowest, a `BarcodePrintMeasurement` for each, and for a linear barcode each `BarcodePrintScanLine`. A 2D symbol is
-measured once, as a whole, so look its measurements up by `Parameter`:
+It finds the barcodes as `ReadBarcodes` does and returns a `BarcodePrintCheck` for each it can check. A barcode that does
+not read at all is not in the list, so treat a missing one as a failed print. Other symbologies are left out, rMQR, PDF417,
+Aztec Code and MaxiCode among them.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check)]
 
-`BarcodePrintCheckOptions` takes the real bar width, and a `BarcodePrintCalibration` of a white and a black of known
-reflectance. Set `Metadata.ColorSpace` to linear for camera frames whose values are proportional to light. The check
-measures the picture, so blur and too few pixels count against the print: use a sharp picture with about 6 pixels or more a
-narrow bar, or 4 or more a module of a 2D symbol.
+### Getting a result you can trust
+
+The check measures the picture, not the label, so everything that spoils the picture counts against the print.
+
+- **Sharp and large enough.** Give a linear barcode about 6 pixels or more a narrow bar, as its modulation reads low on
+  fewer, and a 2D symbol 4 pixels or more a module, more than ever when the picture is a little soft. Under 2 pixels there
+  is no score.
+- **The right light scale.** Picture values are taken as sRGB, which is right for an ordinary photo or scan. A camera frame
+  whose values are proportional to light must say so (`Metadata.ColorSpace = ColorSpaceHint.Linear`), or its contrast is
+  measured far too low; an ordinary photo must not. The two give very different scores for the same file.
+- **Color as it is.** The red channel is measured, as retail scanners read with red light. Keep a color picture in color: a
+  grayscale copy holds brightness, not red.
+- **Even light, the whole symbol and its quiet zone in the picture**, and no resampling or heavy compression first.
+- **Not clipped.** Paper at 255 and ink at 0 means the real reflectance is lost, so there is no score
+  (`BarcodePrintIssue.Clipped`). Expose the photo so that it keeps both. A barcode drawn or rendered by software is pure
+  black and white on purpose; set `AcceptClipped` to score it:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check-drawing)]
+
+### Reading the result
+
+`Score` is the whole barcode's score. A linear barcode is measured along ten scan lines: each line's score is its lowest
+measurement, and the barcode's is the lines' average. A 2D symbol is measured once, as a whole, and its score is its lowest
+measurement.
+
+`Lowest` names the measurement that pulled the score down (`null` at 4.0). `Measurements` holds each one's `Value` and
+`Score`, and a linear barcode's `ScanLines`, each a `BarcodePrintScanLine` with its own measurements, show where on the bars it ran, to
+find a local flaw. Look a measurement
+up by `Parameter`, as the two kinds of barcode have different ones:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check-2d)]
+
+| Measurement | For | A low score usually means |
+| --- | --- | --- |
+| `Decode` | all | the content does not read with one fixed threshold: uneven light, or a badly damaged print |
+| `SymbolContrast` | all | pale ink or dark paper |
+| `Modulation` | all | some bars or modules are much weaker than the rest: blur, ink spread or loss |
+| `MinimumReflectance`, `MinimumEdgeContrast` | linear | bars too light, or an edge too faint |
+| `QuietZone` | linear | too little empty space before or after the bars |
+| `Defects` | linear | spots in the spaces or voids in the bars |
+| `Decodability` | linear | bar and space widths are off |
+| `UnusedErrorCorrection` | 2D | much of the error correction is already used up |
+| `FixedPatternDamage` | 2D | damage to the finder, timing, alignment or format patterns, the solid sides, clock tracks or quiet zone |
+| `AxialNonuniformity` | 2D | the symbol is stretched in one direction |
+| `GridNonuniformity` | 2D | the modules are unevenly spaced |
+| `PrintGrowth` | 2D | dark modules printed too large (positive value) or too small (negative) |
+
+Without a score, `Issue` says why: `LightOnDark` (light bars on a dark background are not scored), `TooFewPixels`,
+`Clipped`, or `NotMeasurable` (for example a barcode that leaves the picture, or a stacked DataBar). A 2D symbol whose
+content cannot be read back from its modules has only `Decode` and `SymbolContrast`.
+
+`BarWidth` is the measured width of a narrow bar or module in pixels, and `SpotDiameter` the round spot the picture was read
+through.
+
+### Real size and calibration
+
+Verifiers read through a spot sized to the barcode's real bar width. Egami takes that width from
+`BarWidthMillimeters`, or works it out from the picture's resolution (`DotsPerInch`, or the metadata's). Without either,
+the spot is 80% of the measured narrow bar or module and `SpotEstimated` is true. For a 2D symbol, give both to size the
+spot from the smallest module an application allows.
+
+Contrast is only as true as the picture's values. With a white and a black patch of known reflectance in the same light,
+such as a gray card's, a `BarcodePrintCalibration` turns values into reflectance; `Calibrated` says one was used.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check-options)]
 
-`Edition` picks the rules of ISO/IEC 15416:2016 (the default) or 2025, and each result says which were used. The 2025 rules set
-the threshold where it best separates light from dark, average the lightest and darkest 3% of a scan line, and round grades
-down. Their numbers rest on one published source, a verifier maker's guide. Either way the score is not an ISO grade.
+### 2016 or 2025
+
+`Edition` picks the rules of ISO/IEC 15416:2016 (the default) or 2025 for **linear barcodes**, and each result says which
+were used. 2D symbols are checked the same way whatever it says. The 2025 rules set the threshold where it best separates
+light from dark, average the lightest and darkest 3% of a scan line, and round grades down. They rest on **one** published
+source, a verifier maker's guide. Either way the score is not an ISO grade.
 
 ## Speed
 

@@ -126,6 +126,15 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 }
 ```
 
+A drawn or rendered barcode (pure black on white) needs `AcceptClipped`:
+
+```csharp
+// A drawing straight from software is pure black on white: say it is meant to be, or it gets no score.
+using Raster<Gray8> drawing = Barcode.DataMatrix("0123456789").ToRaster(pixelsPerModule: 8);
+BarcodePrintCheck asItIs = drawing.CheckBarcodePrint()[0];   // No score: Issue is Clipped.
+BarcodePrintCheck accepted = drawing.CheckBarcodePrint(new BarcodePrintCheckOptions { AcceptClipped = true })[0];
+```
+
 ## Common mistakes
 
 - Making a small raster and scaling it up, or scaling a barcode image to a size that is not a whole number of pixels per
@@ -133,6 +142,9 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 - Cutting off the quiet zone. `ToRaster` and `DrawBarcode` keep it inside the size you give; don't crop it away.
 - Reading for every format when you know which one to expect: set `BarcodeReaderOptions.Formats`, so the reader skips the
   others.
+- Judging a print from a soft or small picture: give `CheckBarcodePrint` about 6 pixels a narrow bar (linear) or 4 a module
+  (2D). Set `Metadata.ColorSpace` to linear only for values proportional to light, not for ordinary photos, and keep color
+  pictures in color (the red channel is measured).
 - Putting GS1 data into a plain Code 128 or QR string. Parse it with `Gs1.Parse` so the FNC1 characters are right.
 
 ## More

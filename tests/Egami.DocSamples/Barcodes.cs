@@ -784,6 +784,52 @@ public class Barcodes
     }
 
     [Fact]
+    public void CheckPrintOfA2DSymbol()
+    {
+        using Raster<Gray8> label = Barcode.Qr("https://example.com/item/42").ToRaster(pixelsPerModule: 6);
+        for (int y = 0; y < label.Height; y++)
+        {
+            foreach (ref Gray8 pixel in label.Row(y))
+            {
+                pixel = new Gray8((byte)(pixel.L == 0 ? 30 : 235));
+            }
+        }
+
+        var growth = new List<double>();
+        #region barcode-print-check-2d
+        // Only QR Code and Data Matrix. A 2D symbol is measured as a whole: look a measurement up by its parameter.
+        IReadOnlyList<BarcodePrintCheck> symbols = label.CheckBarcodePrint(new BarcodePrintCheckOptions
+        {
+            Reader = new BarcodeReaderOptions { Formats = BarcodeFormat.Qr | BarcodeFormat.DataMatrix },
+        });
+        foreach (BarcodePrintCheck symbol in symbols)
+        {
+            Console.WriteLine($"{symbol.Barcode.Format}: {symbol.Score:F1}, lowest {symbol.Lowest?.ToString() ?? "none"}");
+            foreach (BarcodePrintMeasurement m in symbol.Measurements.Where(m => m.Parameter == BarcodePrintParameter.PrintGrowth))
+            {
+                Console.WriteLine($"  dark modules {m.Value:+0;-0;0} % of a module off");
+                growth.Add(m.Value);
+            }
+        }
+        #endregion
+        Assert.NotNull(Assert.Single(symbols).Score);
+        Assert.Single(growth);
+    }
+
+    [Fact]
+    public void CheckPrintOfADrawing()
+    {
+        #region barcode-print-check-drawing
+        // A drawing straight from software is pure black on white: say it is meant to be, or it gets no score.
+        using Raster<Gray8> drawing = Barcode.DataMatrix("0123456789").ToRaster(pixelsPerModule: 8);
+        BarcodePrintCheck asItIs = drawing.CheckBarcodePrint()[0];   // No score: Issue is Clipped.
+        BarcodePrintCheck accepted = drawing.CheckBarcodePrint(new BarcodePrintCheckOptions { AcceptClipped = true })[0];
+        #endregion
+        Assert.Equal(BarcodePrintIssue.Clipped, asItIs.Issue);
+        Assert.Equal(4.0, accepted.Score);
+    }
+
+    [Fact]
     public void CheckPrintWithOptions()
     {
         using Raster<Gray8> frame = Barcode.Ean13("978020137962").ToRaster(pixelsPerModule: 4);

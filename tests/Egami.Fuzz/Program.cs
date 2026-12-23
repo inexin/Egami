@@ -301,6 +301,7 @@ static Action<Stream> Target(string name) => name switch
     "barcode-qr" or "barcode-rmqr" or "barcode-microqr" or "barcode-datamatrix" or "barcode-pdf417" or "barcode-micropdf417" or "barcode-maxicode" or "barcode-aztec" or "barcode-code128" or "barcode-code39" or "barcode-code93" or "barcode-codabar" or "barcode-databar" or "barcode-databar-limited" or "barcode-databar-expanded" or "barcode-itf" or "barcode-eanupc"
         => stream => Egami.Fuzz.BarcodeFuzzTarget.Encode(name["barcode-".Length..], ReadAll(stream)),
     "barcode-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.Read(ReadAll(stream)),
+    "barcode-print" => stream => Egami.Fuzz.BarcodePrintFuzzTarget.Run(ReadAll(stream)),
     "barcode-rmqr-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.RmqrRead(ReadAll(stream)),
     "barcode-sequence" => stream => Egami.Fuzz.BarcodeFuzzTarget.Sequence(ReadAll(stream)),
     "barcode-micropdf417-read" => stream => Egami.Fuzz.BarcodeFuzzTarget.MicroPdf417Read(ReadAll(stream)),
