@@ -544,6 +544,46 @@ def exr():
             write_exr(f"{speed}/{src}-{name}.exr", split(pixels), name)
 
 
+def exr35():
+    """The compressions OpenEXR 3.4 and 3.5 added, with their references, beside the set exr() writes."""
+    images = f"{W}/tests/images/exr"
+    refs = f"{W}/tests/reference/exr"
+    y, x = np.mgrid[0:41, 0:53]
+    ramp = (x / 53 + y / 41).astype(np.float32)
+    rgb = {"R": ramp.astype(np.float16), "G": (ramp * 0.5).astype(np.float16), "B": (1 - ramp / 2).astype(np.float16)}
+    depth = (x * y + 1).astype(np.float32)
+    depth[0, :3] = [np.inf, -np.inf, np.nan]
+    ids = (x // 8 + y // 8 * 100).astype(np.uint32) * np.uint32(65537)
+    noise = np.random.default_rng(1).integers(0, 1 << 16, (41, 53), dtype=np.uint16).view(np.float16)
+    sets = {
+        "half": rgb,
+        "float": {"Z": depth},
+        "uint": {"id": ids},
+        "mixed": {**rgb, "Z": depth, "id": ids},
+        "noise": {"Y": noise},
+    }
+    for comp, value in [("zstd", OpenEXR.ZSTD_COMPRESSION)]:
+        COMPRESSIONS[comp] = value
+        for name, channels in sets.items():
+            write_exr(f"{images}/{comp}-{name}.exr", dict(channels), comp)
+        # A data window that starts below zero.
+        window = (np.array([-7, -5], np.int32), np.array([45, 35], np.int32))
+        write_exr(f"{images}/{comp}-window.exr", dict(sets["mixed"]), comp, dataWindow=window, displayWindow=window)
+        # Channels sampled every second column and line: luminance and chroma, as RgbaOutputFile writes them.
+        write_exr("/tmp/even.exr", {n: c[:40, :52] for n, c in rgb.items()}, comp)
+        subprocess.run(["exrref", "yca", "/tmp/even.exr", f"{images}/{comp}-yca.exr", str(int(value.value))], check=True)
+        subprocess.run(["exrmaketiled", "-o", "-t", "24", "16", "-z", comp, f"{images}/{comp}-mixed.exr",
+                        f"{images}/{comp}-tiled.exr"], check=True, capture_output=True)
+        parts = [OpenEXR.Part({"compression": value, "type": OpenEXR.scanlineimage}, dict(rgb), "beauty"),
+                 OpenEXR.Part({"compression": value, "type": OpenEXR.scanlineimage}, {"Z": depth}, "depth")]
+        with OpenEXR.File(parts) as f:
+            f.write(f"{images}/{comp}-multipart.exr")
+
+        for path in sorted(glob.glob(f"{images}/{comp}-*.exr")):
+            reference(path, f"{refs}/{os.path.basename(path)}.ref.gz")
+            print(os.path.basename(path), os.path.getsize(path))
+
+
 # --- Gain maps -------------------------------------------------------------------------------------------------------------
 
 ISO_NS = b"urn:iso:std:iso:ts:21496:-1\0"
@@ -678,4 +718,4 @@ def gainmap():
 
 
 if __name__ == "__main__":
-    {"radiance": radiance, "mpf": mpf, "exr": exr, "gainmap": gainmap}[sys.argv[1]]()
+    {"radiance": radiance, "mpf": mpf, "exr": exr, "exr35": exr35, "gainmap": gainmap}[sys.argv[1]]()

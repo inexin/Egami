@@ -606,3 +606,10 @@ static Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream! stream, Egam
 ~override Egami.Colors.ComponentMix.ToString() -> string
 ~override Egami.Colors.GainCurvePoint.Equals(object obj) -> bool
 ~override Egami.Colors.GainCurvePoint.ToString() -> string
+*REMOVED*Egami.Formats.Exr.ExrCompression.Htj2k256 = 11 -> Egami.Formats.Exr.ExrCompression
+*REMOVED*Egami.Formats.Exr.ExrCompression.Htj2k32 = 12 -> Egami.Formats.Exr.ExrCompression
+*REMOVED*Egami.Formats.Exr.ExrCompression.Zstd = 10 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Htj2k256 = 10 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Htj2k32 = 11 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Lj2k = 12 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Zstd = 13 -> Egami.Formats.Exr.ExrCompression

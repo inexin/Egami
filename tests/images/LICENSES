@@ -208,7 +208,8 @@ mpf/, ../reference/mpf/
 exr/, ../reference/exr/
   OpenEXR files tools/hdrref/hdrcorpus.py wrote with OpenEXR 3.5.2 (its Python bindings, exrmaketiled, exrmultipart and
   RgbaOutputFile) from crops of openexr-images' ScanLines/Desk.exr (BSD 3-clause, as radiance/ above) and generated
-  channels. The references are OpenEXR's decodes of each file, made by tools/make-hdr-references.py exr.
+  channels. The references are OpenEXR's decodes of each file, made by tools/make-hdr-references.py exr. The zstd-*.exr files hold generated channels only; tools/make-hdr-references.py exr35
+  wrote them and their references.
 
 gainmap/, ../reference/gainmap/
   apple-gainmap-*.jpg are libultrahdr's tests/data/apple_gainmap_*.jpg (libultrahdr 2.0.2), CC-BY-4.0. uhdr-*.jpg are

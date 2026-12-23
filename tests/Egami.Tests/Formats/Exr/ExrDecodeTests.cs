@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 
 using Egami.Formats;
@@ -74,6 +76,27 @@ public class ExrDecodeTests
 
         CheckChannels(file, reference, name);
         CheckRgba(file, reference, name);
+    }
+
+    /// <summary>Found by fuzzing: luminance-chroma channels sampled some other way must load as luminance, not crash.</summary>
+    [Theory]
+    [InlineData("A", 1, 2)]
+    [InlineData("Y", 1, 2)]
+    [InlineData("A", 2, 1)]
+    [InlineData("RY", 1, 1)]
+    [InlineData("BY", 2, 32)]
+    public void LoadsOddlySampledLuminanceChroma(string channel, int xSampling, int ySampling)
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(Images, "yca-b44.exr"));
+        int at = file.AsSpan().IndexOf(Encoding.ASCII.GetBytes("\0" + channel + "\0\u0001\0\0\0"));
+        int sampling = at + 1 + channel.Length + 1 + 8;
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(sampling), xSampling);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(sampling + 4), ySampling);
+
+        using Raster raster = Raster.Load(file);
+
+        ExrChannel changed = ((ExrDetails)raster.Metadata.FormatDetails!).Parts[0].Channels.Single(c => c.Name == channel);
+        Assert.Equal((xSampling, ySampling), (changed.XSampling, changed.YSampling));
     }
 
     private static void CheckChannels(byte[] file, ExrReference reference, string name)

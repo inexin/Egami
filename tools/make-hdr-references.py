@@ -8,6 +8,7 @@ Local inputs (never committed):
 
 Usage, from the repo root with Docker running:
   python tools/make-hdr-references.py radiance
+  python tools/make-hdr-references.py exr35      # the compressions added since 2.9.1; needs no local inputs
 """
 import os
 import subprocess
@@ -17,7 +18,7 @@ IMAGE = "egami-hdrref:2.9.1"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 images = os.path.join(ROOT, ".cache", "openexr-images")
-if not os.path.isdir(images):
+if sys.argv[1:] != ["exr35"] and not os.path.isdir(images):
     subprocess.run(["git", "clone", "-q", "https://github.com/AcademySoftwareFoundation/openexr-images", images], check=True)
     subprocess.run(["git", "-C", images, "checkout", "-q", "e38ffb0790f62f05a6f083a6fa4cac150b3b7452"], check=True)
 
