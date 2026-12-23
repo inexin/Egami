@@ -69,15 +69,27 @@ public class ExrHtj2kTests
         Assert.Throws<CorruptDataException>(() => Raster.Load(file, options: new ExrReaderOptions { Recovery = RecoveryMode.Strict }).Dispose());
     }
 
+    /// <summary>The codestream's samples must be of the channel's type, here 16 bits against a float channel.</summary>
     [Fact]
-    public void RefusesFloatChannelsByName()
+    public void RefusesSamplesOfAnotherTypeThanTheChannel()
     {
         byte[] file = (byte[])Rgb.Clone();
         int type = file.AsSpan().IndexOf("G\0\u0001\0\0\0"u8) + 2;
         file[type] = (byte)ExrPixelType.Float;
 
-        UnsupportedFormatException e = Assert.Throws<UnsupportedFormatException>(() => Raster.Load(file).Dispose());
-        Assert.Contains("'G'", e.Message);
+        Assert.Throws<CorruptDataException>(() => Raster.Load(file, options: new ExrReaderOptions { Recovery = RecoveryMode.Strict }).Dispose());
+    }
+
+    /// <summary>Samples of 32 bits are read inside an OpenEXR block only; JPEG 2000 files stop at 30.</summary>
+    [Fact]
+    public void RefusesA32BitCodestreamOnItsOwn()
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "exr", "htj2k32-uint.exr"));
+        int block = file.AsSpan().IndexOf("HT\0\0\0\u0004\0\u0001"u8);
+        int size = BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(block - 4));
+
+        UnsupportedFormatException e = Assert.Throws<UnsupportedFormatException>(() => Raster.Load(file.AsSpan(block + 10, size - 10).ToArray()).Dispose());
+        Assert.Contains("30 bits", e.Message);
     }
 
     /// <summary>The NLT marker is read inside an OpenEXR block only.</summary>

@@ -101,7 +101,7 @@ internal sealed class J2kDecoder
                 throw new InvalidDataException($"Component {c} has no samples: its subsampling of {_stream.Components[c].Dx}×{_stream.Components[c].Dy} leaves none in the image.");
             }
 
-            if ((Needed is null || Needed[c]) && _stream.Components[c].Precision > 30)
+            if ((Needed is null || Needed[c]) && _stream.Components[c].Precision > (_stream.OpenExr ? 32 : 30))
             {
                 throw new UnsupportedFormatException($"Component {c} has {_stream.Components[c].Precision}-bit samples; Egami reads JPEG 2000 components of up to 30 bits.");
             }
@@ -199,6 +199,7 @@ internal sealed class J2kDecoder
         int[]?[] integers = new int[count][];
         float[]?[] floats = new float[count][];
         int[] tops = new int[count];
+        long[]?[]? wide = null;
         List<(J2kCodeBlock Block, J2kBand Band, int Component, int Offset)> work = [];
         for (int c = 0; c < count; c++)
         {
@@ -222,7 +223,17 @@ internal sealed class J2kDecoder
                 : null;
             int stride = highest.Width;
             long size = (long)highest.Width * highest.Height;
-            if (tc.Style.Reversible)
+            if (Wide(c))
+            {
+                if (!tc.Style.Reversible || tc.RoiShift != 0)
+                {
+                    throw new UnsupportedFormatException($"Component {c} has samples of more than 30 bits with the irreversible wavelet or a region of interest, which Egami does not read.");
+                }
+
+                wide ??= new long[count][];
+                wide[c] = Rent<long>(size);
+            }
+            else if (tc.Style.Reversible)
             {
                 integers[c] = Rent<int>(size);
             }
@@ -267,10 +278,10 @@ internal sealed class J2kDecoder
             }
         }
 
-        RunTier1(work, components, integers, floats, tops);
+        RunTier1(work, components, integers, floats, wide, tops);
         ForEach(count, c =>
         {
-            if (integers[c] is null && floats[c] is null)
+            if (integers[c] is null && floats[c] is null && wide?[c] is null)
             {
                 return;
             }
@@ -278,7 +289,11 @@ internal sealed class J2kDecoder
             J2kTileComponent tc = components[c];
             J2kResolution highest = tc.Resolutions[tops[c]];
             int threads = Math.Max(1, _parallelism / Math.Max(1, Math.Min(count, _parallelism)));
-            if (integers[c] is { } ints)
+            if (wide?[c] is { } longs)
+            {
+                J2kWavelet.Reverse53(longs, highest.Width, tc.Resolutions, tops[c], threads);
+            }
+            else if (integers[c] is { } ints)
             {
                 J2kWavelet.Reverse53(ints, highest.Width, tc.Resolutions, tops[c], threads);
             }
@@ -294,6 +309,11 @@ internal sealed class J2kDecoder
             if (integers[0] is { } y0 && integers[1] is { } y1 && integers[2] is { } y2)
             {
                 ForRanges(y0.Length, (from, to) => InverseRct(y0.AsSpan(from, to - from), y1.AsSpan(from, to - from), y2.AsSpan(from, to - from)));
+            }
+            else if (wide is not null && wide[0] is { } w0 && wide[1] is { } w1 && wide[2] is { } w2)
+            {
+                // The rented arrays may be longer than the tile: the samples beyond it are never read.
+                ForRanges(Math.Min(w0.Length, Math.Min(w1.Length, w2.Length)), (from, to) => InverseRct(w0.AsSpan(from, to - from), w1.AsSpan(from, to - from), w2.AsSpan(from, to - from)));
             }
             else if (floats[0] is { } f0 && floats[1] is { } f1 && floats[2] is { } f2)
             {
@@ -311,6 +331,10 @@ internal sealed class J2kDecoder
             {
                 Store(components[c], tops[c], c, integers[c], floats[c], image);
             }
+            else if (wide?[c] is { } longs)
+            {
+                Store(components[c], tops[c], c, longs, image);
+            }
         });
 
         for (int c = 0; c < count; c++)
@@ -323,6 +347,11 @@ internal sealed class J2kDecoder
             if (floats[c] is { } fl)
             {
                 ArrayPool<float>.Shared.Return(fl);
+            }
+
+            if (wide?[c] is { } longs)
+            {
+                ArrayPool<long>.Shared.Return(longs);
             }
         }
 
@@ -357,7 +386,10 @@ internal sealed class J2kDecoder
         return true;
     }
 
-    private void RunTier1(List<(J2kCodeBlock Block, J2kBand Band, int Component, int Offset)> work, J2kTileComponent[] components, int[]?[] integers, float[]?[] floats, int[] tops)
+    /// <summary>Whether a component's coefficients can need more than 32 bits, as OpenEXR's float and uint channels do.</summary>
+    private bool Wide(int c) => _stream.OpenExr && _stream.Components[c].Precision > 30;
+
+    private void RunTier1(List<(J2kCodeBlock Block, J2kBand Band, int Component, int Offset)> work, J2kTileComponent[] components, int[]?[] integers, float[]?[] floats, long[]?[]? wide, int[] tops)
     {
         void Range(J2kTier1 tier1, int from, int to)
         {
@@ -366,7 +398,14 @@ internal sealed class J2kDecoder
                 (J2kCodeBlock block, J2kBand band, int c, int offset) = work[i];
                 J2kTileComponent tc = components[c];
                 int stride = tc.Resolutions[tops[c]].Width;
-                tier1.Decode(block, band, tc, integers[c], floats[c], offset, stride);
+                if (wide?[c] is { } longs)
+                {
+                    tier1.DecodeWide(block, band, tc, longs, offset, stride);
+                }
+                else
+                {
+                    tier1.Decode(block, band, tc, integers[c], floats[c], offset, stride);
+                }
             }
         }
 
@@ -429,13 +468,14 @@ internal sealed class J2kDecoder
     }
 
     /// <summary>The inverse reversible component transform (G.2.2).</summary>
-    private static void InverseRct(Span<int> y0, Span<int> y1, Span<int> y2)
+    private static void InverseRct<T>(Span<T> y0, Span<T> y1, Span<T> y2)
+        where T : IBinaryInteger<T>
     {
         for (int i = 0; i < y0.Length; i++)
         {
-            int g = y0[i] - ((y2[i] + y1[i]) >> 2);
-            int r = y2[i] + g;
-            int b = y1[i] + g;
+            T g = y0[i] - ((y2[i] + y1[i]) >> 2);
+            T r = y2[i] + g;
+            T b = y1[i] + g;
             y0[i] = r;
             y1[i] = g;
             y2[i] = b;
@@ -483,6 +523,50 @@ internal sealed class J2kDecoder
             else
             {
                 StoreRow(floats!.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
+            }
+
+            if (complement != 0)
+            {
+                FlipNegatives(target, complement);
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="Store(J2kTileComponent, int, int, int[], float[], J2kImage)"/> for a 32-bit component: the plane takes the
+    /// low 32 bits of each level-shifted sample, without clamping. OpenEXR's files need that: their encoder codes a uint
+    /// sample as the signed integer of the same bits, so one of 2^31 or more lies below the unsigned range until it wraps.
+    /// </summary>
+    private void Store(J2kTileComponent tc, int top, int c, long[] samples, J2kImage image)
+    {
+        J2kComponent component = _stream.Components[c];
+        J2kResolution res = tc.Resolutions[top];
+        int originX = J2kTier2.CeilShift(J2kTier2.CeilDiv(_stream.OffsetX, component.Dx), _reduce);
+        int originY = J2kTier2.CeilShift(J2kTier2.CeilDiv(_stream.OffsetY, component.Dy), _reduce) + image.RowOffsets[c];
+        int planeWidth = image.Widths[c];
+        int[] plane = image.Planes[c];
+        long shift = component.Signed ? 0 : 1L << (component.Precision - 1);
+        int w = res.Width;
+        int from = Math.Max(0, originY - res.Y0);
+        int to = Math.Min(res.Height, originY + image.Heights[c] - res.Y0);
+        int complement = component.BinaryComplement ? (int)((1L << (component.Precision - 1)) - 1) : 0;
+        for (int y = from; y < to; y++)
+        {
+            Span<int> target = plane.AsSpan(((res.Y0 - originY + y) * planeWidth) + res.X0 - originX, w);
+            ReadOnlySpan<long> source = samples.AsSpan(y * w, w);
+            int x = 0;
+            if (Vector.IsHardwareAccelerated)
+            {
+                Vector<long> add = new(shift);
+                for (; x <= w - (2 * Vector<long>.Count); x += 2 * Vector<long>.Count)
+                {
+                    Vector.Narrow(new Vector<long>(source[x..]) + add, new Vector<long>(source[(x + Vector<long>.Count)..]) + add).CopyTo(target[x..]);
+                }
+            }
+
+            for (; x < w; x++)
+            {
+                target[x] = (int)(source[x] + shift);
             }
 
             if (complement != 0)

@@ -140,6 +140,9 @@ internal sealed class J2kCodestream
 
     private bool _openExr;
 
+    /// <summary>Gets whether the codestream is an OpenEXR block's, which may hold 32-bit samples and the NLT marker.</summary>
+    internal bool OpenExr => _openExr;
+
     private J2kCodestream()
     {
     }
