@@ -7,7 +7,9 @@ namespace Egami.Tests.Formats.Jxl;
 /// Inputs the png and stream fuzz targets found in JPEG XL codestreams (tests/images/fuzz/jxl): each must load every way or
 /// throw an <see cref="EgamiException"/>. A lossless frame with a channel smaller than the frame, adaptive LF smoothing on
 /// subsampled chroma and a varblock that leaves the subsampled chroma plane indexed past their arrays; a cropped frame far larger
-/// than the image took seconds to upsample; a white point on the red primary made the matrix to XYZ singular (#579).
+/// than the image took seconds to upsample; a white point on the red primary made the matrix to XYZ singular (#579); a palette
+/// with no colour on one channel took the short cut that looks the indices up where they lie, past the empty palette (#701,
+/// #702: found in a VarDCT frame's LF and in its groups).
 /// </summary>
 public class JxlFuzzRegressionTests
 {
