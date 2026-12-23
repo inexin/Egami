@@ -801,6 +801,7 @@ public class Barcodes
         IReadOnlyList<BarcodePrintCheck> checks = frame.CheckBarcodePrint(new BarcodePrintCheckOptions
         {
             BarWidthMillimeters = 0.33,
+            Edition = BarcodePrintEdition.Edition2016, // The default; Edition2025 takes the 2025 rules.
             Calibration = new BarcodePrintCalibration(WhiteValue: 240, WhiteReflectance: 0.89, BlackValue: 12, BlackReflectance: 0.04),
         });
         #endregion

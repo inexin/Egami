@@ -10,6 +10,29 @@ namespace Egami.Barcodes;
 /// </example>
 public readonly record struct BarcodePrintCalibration(byte WhiteValue, double WhiteReflectance, byte BlackValue, double BlackReflectance);
 
+/// <summary>
+/// Which edition of ISO/IEC 15416 the rules of <see cref="BarcodePrintChecker.CheckBarcodePrint{TPixel}"/> follow. Either way
+/// the score is Egami's own check, not an ISO grade. It changes linear barcodes only, not 2D symbols (ISO/IEC 15415).
+/// </summary>
+/// <example>
+/// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-print-check-options"/>
+/// </example>
+public enum BarcodePrintEdition
+{
+    /// <summary>
+    /// The 2016 rules: a threshold halfway between the lightest and darkest reflectance, those two as they are, and values
+    /// rounded to whole percent before scoring.
+    /// </summary>
+    Edition2016,
+
+    /// <summary>
+    /// The 2025 rules as far as one published source (a verifier maker's guide) gives them: a threshold that best separates the
+    /// light and dark values, the lightest and darkest reflectance as the averages of the highest and lowest 3%, and continuous
+    /// grades. The 2025 numbers rest on that one source alone.
+    /// </summary>
+    Edition2025,
+}
+
 /// <summary>Options of <see cref="BarcodePrintChecker.CheckBarcodePrint{TPixel}"/>.</summary>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-print-check-options"/>
@@ -18,6 +41,16 @@ public sealed record class BarcodePrintCheckOptions
 {
     /// <summary>Gets the options used when none are given.</summary>
     public static BarcodePrintCheckOptions Default { get; } = new();
+
+    /// <summary>
+    /// Gets which edition of ISO/IEC 15416 the rules follow, <see cref="BarcodePrintEdition.Edition2016"/> unless set. The 2025
+    /// rules rest on one published source.
+    /// </summary>
+    public BarcodePrintEdition Edition
+    {
+        get;
+        init => field = value is BarcodePrintEdition.Edition2016 or BarcodePrintEdition.Edition2025 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown edition.");
+    }
 
     /// <summary>
     /// Gets how the barcodes are found: formats, region and effort. Only the linear formats are checked. <see langword="null"/>

@@ -16,6 +16,7 @@ Egami.Barcodes.BarcodePrintCheck
 Egami.Barcodes.BarcodePrintCheck.Barcode.get -> Egami.Barcodes.BarcodeResult!
 Egami.Barcodes.BarcodePrintCheck.BarWidth.get -> double
 Egami.Barcodes.BarcodePrintCheck.Calibrated.get -> bool
+Egami.Barcodes.BarcodePrintCheck.Edition.get -> Egami.Barcodes.BarcodePrintEdition
 Egami.Barcodes.BarcodePrintCheck.Issue.get -> Egami.Barcodes.BarcodePrintIssue
 Egami.Barcodes.BarcodePrintCheck.Lowest.get -> Egami.Barcodes.BarcodePrintParameter?
 Egami.Barcodes.BarcodePrintCheck.Measurements.get -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.BarcodePrintMeasurement>!
@@ -35,9 +36,14 @@ Egami.Barcodes.BarcodePrintCheckOptions.Calibration.get -> Egami.Barcodes.Barcod
 Egami.Barcodes.BarcodePrintCheckOptions.Calibration.init -> void
 Egami.Barcodes.BarcodePrintCheckOptions.DotsPerInch.get -> double?
 Egami.Barcodes.BarcodePrintCheckOptions.DotsPerInch.init -> void
+Egami.Barcodes.BarcodePrintCheckOptions.Edition.get -> Egami.Barcodes.BarcodePrintEdition
+Egami.Barcodes.BarcodePrintCheckOptions.Edition.init -> void
 Egami.Barcodes.BarcodePrintCheckOptions.Equals(Egami.Barcodes.BarcodePrintCheckOptions? other) -> bool
 Egami.Barcodes.BarcodePrintCheckOptions.Reader.get -> Egami.Barcodes.BarcodeReaderOptions?
 Egami.Barcodes.BarcodePrintCheckOptions.Reader.init -> void
+Egami.Barcodes.BarcodePrintEdition
+Egami.Barcodes.BarcodePrintEdition.Edition2016 = 0 -> Egami.Barcodes.BarcodePrintEdition
+Egami.Barcodes.BarcodePrintEdition.Edition2025 = 1 -> Egami.Barcodes.BarcodePrintEdition
 Egami.Barcodes.BarcodePrintIssue
 Egami.Barcodes.BarcodePrintIssue.Clipped = 3 -> Egami.Barcodes.BarcodePrintIssue
 Egami.Barcodes.BarcodePrintIssue.LightOnDark = 1 -> Egami.Barcodes.BarcodePrintIssue
