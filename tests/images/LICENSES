@@ -399,6 +399,10 @@ c2pa/v1.jpg
 fuzz/st2094-seeds/
   SMPTE ST 2094-50 metadata bytes, written byte by byte for this repository. Public domain (CC0).
 
+fuzz/st2094-file-seeds/
+  Minimal ICC profiles and PNG files holding SMPTE ST 2094-50 metadata, written byte by byte for this repository. Public
+  domain (CC0).
+
 fuzz/c2pa-seeds/
   Small files with made-up C2PA manifest stores, written byte by byte for this repository. Public domain (CC0).
 
