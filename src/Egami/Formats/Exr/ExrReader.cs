@@ -472,6 +472,7 @@ internal sealed class ExrPlanes : IDisposable
 
     public static ExrPlanes Decode(EgamiInput input, ExrFile file, ExrPartHeader part, int[] wanted, bool strict, out List<(string Id, string Message)> problems)
     {
+        ExrCodec.CheckSupported(part);
         problems = [];
         ExrPlanes planes = new(part.Channels.Length);
         try
@@ -526,9 +527,18 @@ internal sealed class ExrPlanes : IDisposable
         object gate = new();
         int threads = Math.Max(1, input.Context.MaxParallelism);
         int maxUnpacked = MaxUnpacked(part);
+        bool oneAtATime = threads == 1 || count < 4 || !file.Source.InMemory;
+
+        // Threads that no block of their own occupies go inside the blocks.
+        ExrBlock settings = new(part, 0, 0, 0, 0)
+        {
+            Threads = oneAtATime ? threads : Math.Max(1, threads / count),
+            Limits = input.Limits,
+            CancellationToken = input.CancellationToken,
+        };
         void Run(int i, byte[] packedBuffer, byte[] unpacked, byte[] scratch)
         {
-            string? problem = DecodeChunk(file, part, partIndex, planes, i, packedBuffer, unpacked, scratch);
+            string? problem = DecodeChunk(file, settings, partIndex, planes, i, packedBuffer, unpacked, scratch);
             if (problem is not null)
             {
                 // The planes are not cleared up front; a block that failed is.
@@ -541,7 +551,7 @@ internal sealed class ExrPlanes : IDisposable
             }
         }
 
-        if (threads == 1 || count < 4 || !file.Source.InMemory)
+        if (oneAtATime)
         {
             byte[] unpacked = ArrayPool<byte>.Shared.Rent(maxUnpacked);
             byte[] scratch = ArrayPool<byte>.Shared.Rent(ExrCodec.ScratchBytes(maxUnpacked));
@@ -653,8 +663,9 @@ internal sealed class ExrPlanes : IDisposable
     }
 
     /// <summary>Decodes block <paramref name="i"/>; returns what was wrong, or null.</summary>
-    private static string? DecodeChunk(ExrFile file, ExrPartHeader part, int partIndex, ExrPlanes planes, int i, byte[] packedBuffer, byte[] unpackedBuffer, byte[] scratch)
+    private static string? DecodeChunk(ExrFile file, ExrBlock settings, int partIndex, ExrPlanes planes, int i, byte[] packedBuffer, byte[] unpackedBuffer, byte[] scratch)
     {
+        ExrPartHeader part = settings.Part;
         long offset = part.Offsets[i];
         int headerBytes = (file.Multipart ? 4 : 0) + (part.Tiled ? 20 : 8);
         Span<byte> head = stackalloc byte[24];
@@ -706,7 +717,7 @@ internal sealed class ExrPlanes : IDisposable
         }
 
         int packedSize = BinaryPrimitives.ReadInt32LittleEndian(head[(headerBytes - 4)..]);
-        ExrBlock block = new(part, x0, y0, x1, y1);
+        ExrBlock block = settings with { X0 = x0, Y0 = y0, X1 = x1, Y1 = y1 };
         int unpackedSize = block.UnpackedBytes;
         if (packedSize < 0 || packedSize > file.Source.Length - offset - headerBytes)
         {

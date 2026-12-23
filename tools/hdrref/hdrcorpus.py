@@ -583,6 +583,33 @@ def exr35():
             reference(path, f"{refs}/{os.path.basename(path)}.ref.gz")
             print(os.path.basename(path), os.path.getsize(path))
 
+    # High-throughput JPEG 2000, half channels: a picture taller than one block of 32 lines, odd sizes, more channels than
+    # R, G and B (the channel map), a data window that starts below zero, subsampled chroma, tiles and parts.
+    y, x = np.mgrid[0:75, 0:91]
+    ramp = (x / 91 + y / 75).astype(np.float32)
+    noise = np.random.default_rng(2).normal(0, 0.01, ramp.shape).astype(np.float32)
+    rgb = {"R": (ramp + noise).astype(np.float16), "G": (ramp * 0.5 - noise).astype(np.float16),
+           "B": (1 - ramp / 2 + noise).astype(np.float16)}
+    more = {**rgb, "A": np.full(ramp.shape, 0.5, np.float16), "depth.Z": (ramp * -3).astype(np.float16),
+            "glow.R": (ramp * 1000).astype(np.float16)}
+    special = rgb["R"].copy()
+    special[0, :6] = [np.inf, -np.inf, np.nan, -0.0, 65504, -65504]
+    special[1:9] = np.random.default_rng(3).integers(0, 1 << 16, (8, 91), dtype=np.uint16).view(np.float16)
+    for comp, value in [("htj2k256", OpenEXR.HTJ2K256_COMPRESSION), ("htj2k32", OpenEXR.HTJ2K32_COMPRESSION)]:
+        COMPRESSIONS[comp] = value
+        write_exr(f"{images}/{comp}-rgb.exr", dict(rgb), comp)
+        write_exr(f"{images}/{comp}-channels.exr", dict(more), comp)
+        write_exr(f"{images}/{comp}-special.exr", {"Y": special}, comp)
+        window = (np.array([-7, -5], np.int32), np.array([83, 69], np.int32))
+        write_exr(f"{images}/{comp}-window.exr", dict(more), comp, dataWindow=window, displayWindow=window)
+        write_exr("/tmp/even.exr", {n: c[:74, :90] for n, c in rgb.items()}, comp)
+        subprocess.run(["exrref", "yca", "/tmp/even.exr", f"{images}/{comp}-yca.exr", str(int(value.value))], check=True)
+        subprocess.run(["exrmaketiled", "-o", "-t", "48", "40", "-z", comp, f"{images}/{comp}-channels.exr",
+                        f"{images}/{comp}-tiled.exr"], check=True, capture_output=True)
+        for path in sorted(glob.glob(f"{images}/{comp}-*.exr")):
+            reference(path, f"{refs}/{os.path.basename(path)}.ref.gz")
+            print(os.path.basename(path), os.path.getsize(path))
+
 
 # --- Gain maps -------------------------------------------------------------------------------------------------------------
 

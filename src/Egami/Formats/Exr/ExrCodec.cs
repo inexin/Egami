@@ -13,6 +13,14 @@ namespace Egami.Formats.Exr;
 /// </summary>
 internal readonly record struct ExrBlock(ExrPartHeader Part, int X0, int Y0, int X1, int Y1)
 {
+    /// <summary>Gets the threads a codec may use inside the block.</summary>
+    public int Threads { get; init; } = 1;
+
+    /// <summary>Gets the limits a codec that reads a picture of its own checks it against.</summary>
+    public SafetyLimits Limits { get; init; } = SafetyLimits.Default;
+
+    public CancellationToken CancellationToken { get; init; }
+
     public int Width => X1 - X0 + 1;
 
     public int Height => Y1 - Y0 + 1;
@@ -75,8 +83,30 @@ internal static class ExrCodec
             ExrCompression.B44 or ExrCompression.B44A => ExrB44.Decompress(block, source, destination),
             ExrCompression.Dwaa or ExrCompression.Dwab => ExrDwa.Decompress(block, source, destination),
             ExrCompression.Zstd => ExrZstd.Decompress(block, source, destination, scratch),
-            _ => throw new UnsupportedFormatException($"OpenEXR {block.Part.Compression} compression is not supported."),
+            ExrCompression.Htj2k256 or ExrCompression.Htj2k32 => ExrHtj2k.Decompress(block, source, destination),
+            _ => false,
         };
+    }
+
+    /// <summary>
+    /// Throws for a part whose compression or channel types <see cref="Decompress"/> cannot read, before any block is read.
+    /// </summary>
+    public static void CheckSupported(ExrPartHeader part)
+    {
+        if (part.Compression is ExrCompression.Htj2k256 or ExrCompression.Htj2k32)
+        {
+            foreach (ExrChannelInfo channel in part.Channels)
+            {
+                if (channel.Type != ExrPixelType.Half)
+                {
+                    throw new UnsupportedFormatException($"OpenEXR {part.Compression} is read for half channels only; '{channel.Name}' holds {channel.Type}.");
+                }
+            }
+        }
+        else if (part.Compression is not (<= ExrCompression.Dwab or ExrCompression.Zstd))
+        {
+            throw new UnsupportedFormatException($"OpenEXR {part.Compression} compression is not supported.");
+        }
     }
 
     /// <summary>Gets the scratch bytes <see cref="Decompress"/> needs for a block of <paramref name="unpacked"/> bytes.</summary>
@@ -166,7 +196,7 @@ internal static class ExrCodec
                 return true;
             }
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or InvalidDataException)
         {
             return false;
         }
@@ -201,7 +231,7 @@ internal static class ExrCodec
                 return total;
             }
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or InvalidDataException)
         {
             return -1;
         }
