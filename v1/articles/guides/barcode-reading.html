@@ -269,9 +269,14 @@ frame.Metadata.ColorSpace = ColorSpaceHint.Linear;
 IReadOnlyList&lt;BarcodePrintCheck&gt; checks = frame.CheckBarcodePrint(new BarcodePrintCheckOptions
 {
     BarWidthMillimeters = 0.33,
+    Edition = BarcodePrintEdition.Edition2016, // The default; Edition2025 takes the 2025 rules.
     Calibration = new BarcodePrintCalibration(WhiteValue: 240, WhiteReflectance: 0.89, BlackValue: 12, BlackReflectance: 0.04),
 });
-</code></pre><h2 id="speed">Speed</h2>
+</code></pre>
+<p><code>Edition</code> picks the rules of ISO/IEC 15416:2016 (the default) or 2025, and each result says which were used. The 2025 rules set
+the threshold where it best separates light from dark, average the lightest and darkest 3% of a scan line, and round grades
+down. Their numbers rest on one published source, a verifier maker's guide. Either way the score is not an ISO grade.</p>
+<h2 id="speed">Speed</h2>
 <p>The reader allocates per call only and can run on many threads at once. On one thread it reads the ZXing test images in
 about the time zxing-cpp takes (0.9 times over 817 images, each read for its own symbology). These settle how long a call takes:</p>
 <ul>

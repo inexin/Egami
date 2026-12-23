@@ -581,6 +581,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintEdition.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintEdition.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintEdition",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintEdition.yml\" sourcestartlinenumber=\"1\">Which edition of ISO/IEC 15416 the rules of <xref href=\"Egami.Barcodes.BarcodePrintChecker.CheckBarcodePrint%60%601(Egami.Raster%7b%60%600%7d%2cEgami.Barcodes.BarcodePrintCheckOptions)\" data-throw-if-not-resolved=\"false\"></xref> follow. Either way\nthe score is Egami's own check, not an ISO grade. It changes linear barcodes only, not 2D symbols (ISO/IEC 15415).</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Barcodes.BarcodePrintIssue.yml",
       "output": {
         ".html": {

@@ -2357,6 +2357,19 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodePrintCheck.Calibrated
   nameWithType: BarcodePrintCheck.Calibrated
+- uid: Egami.Barcodes.BarcodePrintCheck.Edition
+  name: Edition
+  href: api/Egami.Barcodes.BarcodePrintCheck.html#Egami_Barcodes_BarcodePrintCheck_Edition
+  commentId: P:Egami.Barcodes.BarcodePrintCheck.Edition
+  fullName: Egami.Barcodes.BarcodePrintCheck.Edition
+  nameWithType: BarcodePrintCheck.Edition
+- uid: Egami.Barcodes.BarcodePrintCheck.Edition*
+  name: Edition
+  href: api/Egami.Barcodes.BarcodePrintCheck.html#Egami_Barcodes_BarcodePrintCheck_Edition_
+  commentId: Overload:Egami.Barcodes.BarcodePrintCheck.Edition
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodePrintCheck.Edition
+  nameWithType: BarcodePrintCheck.Edition
 - uid: Egami.Barcodes.BarcodePrintCheck.Issue
   name: Issue
   href: api/Egami.Barcodes.BarcodePrintCheck.html#Egami_Barcodes_BarcodePrintCheck_Issue
@@ -2519,6 +2532,19 @@ references:
   isSpec: "True"
   fullName: Egami.Barcodes.BarcodePrintCheckOptions.DotsPerInch
   nameWithType: BarcodePrintCheckOptions.DotsPerInch
+- uid: Egami.Barcodes.BarcodePrintCheckOptions.Edition
+  name: Edition
+  href: api/Egami.Barcodes.BarcodePrintCheckOptions.html#Egami_Barcodes_BarcodePrintCheckOptions_Edition
+  commentId: P:Egami.Barcodes.BarcodePrintCheckOptions.Edition
+  fullName: Egami.Barcodes.BarcodePrintCheckOptions.Edition
+  nameWithType: BarcodePrintCheckOptions.Edition
+- uid: Egami.Barcodes.BarcodePrintCheckOptions.Edition*
+  name: Edition
+  href: api/Egami.Barcodes.BarcodePrintCheckOptions.html#Egami_Barcodes_BarcodePrintCheckOptions_Edition_
+  commentId: Overload:Egami.Barcodes.BarcodePrintCheckOptions.Edition
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodePrintCheckOptions.Edition
+  nameWithType: BarcodePrintCheckOptions.Edition
 - uid: Egami.Barcodes.BarcodePrintCheckOptions.Reader
   name: Reader
   href: api/Egami.Barcodes.BarcodePrintCheckOptions.html#Egami_Barcodes_BarcodePrintCheckOptions_Reader
@@ -2554,6 +2580,24 @@ references:
   fullName.vb: Egami.Barcodes.BarcodePrintChecker.CheckBarcodePrint(Of TPixel)(Egami.Raster(Of TPixel), Egami.Barcodes.BarcodePrintCheckOptions)
   nameWithType: BarcodePrintChecker.CheckBarcodePrint<TPixel>(Raster<TPixel>, BarcodePrintCheckOptions?)
   nameWithType.vb: BarcodePrintChecker.CheckBarcodePrint(Of TPixel)(Raster(Of TPixel), BarcodePrintCheckOptions)
+- uid: Egami.Barcodes.BarcodePrintEdition
+  name: BarcodePrintEdition
+  href: api/Egami.Barcodes.BarcodePrintEdition.html
+  commentId: T:Egami.Barcodes.BarcodePrintEdition
+  fullName: Egami.Barcodes.BarcodePrintEdition
+  nameWithType: BarcodePrintEdition
+- uid: Egami.Barcodes.BarcodePrintEdition.Edition2016
+  name: Edition2016
+  href: api/Egami.Barcodes.BarcodePrintEdition.html#Egami_Barcodes_BarcodePrintEdition_Edition2016
+  commentId: F:Egami.Barcodes.BarcodePrintEdition.Edition2016
+  fullName: Egami.Barcodes.BarcodePrintEdition.Edition2016
+  nameWithType: BarcodePrintEdition.Edition2016
+- uid: Egami.Barcodes.BarcodePrintEdition.Edition2025
+  name: Edition2025
+  href: api/Egami.Barcodes.BarcodePrintEdition.html#Egami_Barcodes_BarcodePrintEdition_Edition2025
+  commentId: F:Egami.Barcodes.BarcodePrintEdition.Edition2025
+  fullName: Egami.Barcodes.BarcodePrintEdition.Edition2025
+  nameWithType: BarcodePrintEdition.Edition2025
 - uid: Egami.Barcodes.BarcodePrintIssue
   name: BarcodePrintIssue
   href: api/Egami.Barcodes.BarcodePrintIssue.html

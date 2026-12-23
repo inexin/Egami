@@ -34,7 +34,8 @@ and no `Configuration`.
 - `raster.ReadBarcodes(options)` and `raster.ReadBarcode(options)`: find and decode; `BarcodeReaderOptions.Formats` limits what
   is looked for.
 - `raster.CheckBarcodePrint(options)`: how well each linear barcode is printed, 0.0 to 4.0. It is Egami's own check, not an
-  ISO/IEC 15416 grade, so don't call it one.
+  ISO/IEC 15416 grade, so don't call it one. `Edition` picks the 2016 rules (default) or the 2025 ones, which rest on one
+  published source.
 
 ## Samples
 
