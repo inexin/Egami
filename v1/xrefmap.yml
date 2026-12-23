@@ -57702,6 +57702,12 @@ references:
   commentId: F:Egami.Formats.Exr.ExrCompression.Htj2k32
   fullName: Egami.Formats.Exr.ExrCompression.Htj2k32
   nameWithType: ExrCompression.Htj2k32
+- uid: Egami.Formats.Exr.ExrCompression.Lj2k
+  name: Lj2k
+  href: api/Egami.Formats.Exr.ExrCompression.html#Egami_Formats_Exr_ExrCompression_Lj2k
+  commentId: F:Egami.Formats.Exr.ExrCompression.Lj2k
+  fullName: Egami.Formats.Exr.ExrCompression.Lj2k
+  nameWithType: ExrCompression.Lj2k
 - uid: Egami.Formats.Exr.ExrCompression.None
   name: None
   href: api/Egami.Formats.Exr.ExrCompression.html#Egami_Formats_Exr_ExrCompression_None

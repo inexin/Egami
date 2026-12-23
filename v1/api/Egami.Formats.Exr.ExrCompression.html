@@ -133,13 +133,17 @@ Enum ExrCompression  <a class="header-action link-secondary" title="View source"
   
   <dd><p>DreamWorks' DCT compression, 256 scanlines a block. Lossy.</p>
 </dd>
-    <dt id="Egami_Formats_Exr_ExrCompression_Htj2k256"><code>Htj2k256 = 11</code></dt>
+    <dt id="Egami_Formats_Exr_ExrCompression_Htj2k256"><code>Htj2k256 = 10</code></dt>
   
   <dd><p>High-throughput JPEG 2000 at 256 scanlines a block, new in OpenEXR 3.4. Egami reads the header but not the pixels.</p>
 </dd>
-    <dt id="Egami_Formats_Exr_ExrCompression_Htj2k32"><code>Htj2k32 = 12</code></dt>
+    <dt id="Egami_Formats_Exr_ExrCompression_Htj2k32"><code>Htj2k32 = 11</code></dt>
   
   <dd><p>High-throughput JPEG 2000 at 32 scanlines a block, new in OpenEXR 3.4. Egami reads the header but not the pixels.</p>
+</dd>
+    <dt id="Egami_Formats_Exr_ExrCompression_Lj2k"><code>Lj2k = 12</code></dt>
+  
+  <dd><p>Lossy high-throughput JPEG 2000 at 256 scanlines a block, new in OpenEXR 3.5. Egami reads the header but not the pixels.</p>
 </dd>
     <dt id="Egami_Formats_Exr_ExrCompression_None"><code>None = 0</code></dt>
   
@@ -165,9 +169,9 @@ Enum ExrCompression  <a class="header-action link-secondary" title="View source"
   
   <dd><p>Deflate of byte differences, one scanline a block. Lossless.</p>
 </dd>
-    <dt id="Egami_Formats_Exr_ExrCompression_Zstd"><code>Zstd = 10</code></dt>
+    <dt id="Egami_Formats_Exr_ExrCompression_Zstd"><code>Zstd = 13</code></dt>
   
-  <dd><p>Zstandard, new in OpenEXR 3.4. Egami reads the header but not the pixels.</p>
+  <dd><p>Zstandard, one scanline a block, new in OpenEXR 3.5. Lossless.</p>
 </dd>
   </dl>
 
