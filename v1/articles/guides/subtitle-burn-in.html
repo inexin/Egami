@@ -346,7 +346,8 @@ foreach (YuvVideoFrame frame in reader.ReadFrames())
 }
 </code></pre><h2 id="from-the-command-line">From the command line</h2>
 <p><code>egami-video subs burn</code> decodes a video, draws the subtitles into its frames and encodes it again, copying the sound and the
-subtitle tracks; <code>egami-video ffmpeg</code> takes FFmpeg's <code>-vf subtitles=</code> and <code>-vf ass=</code> lines and runs the same command. The CLI
+subtitle tracks; <code>egami-video ffmpeg</code> takes FFmpeg's <code>-vf subtitles=</code> and <code>-vf ass=</code> lines, and for picture subtitles
+<code>-filter_complex &quot;[0:v][0:s]overlay&quot;</code>, and runs the same command. The CLI
 turns Egami.Fonts.Substitutes on (<code>--no-substitutes</code> leaves it out).</p>
 <pre><code class="lang-sh">egami-video subs burn film.mkv film.srt burned.mkv --fonts-dir fonts
 egami-video subs burn film.mkv -o burned.mkv --subtitle-track 1
@@ -398,6 +399,11 @@ egami-video ffmpeg -i film.mkv -vf &quot;subtitles=film.ass:fontsdir=fonts:force
 <td><code>-filter_complex &quot;[0:v][0:s]overlay&quot;</code></td>
 <td><code>SubtitleRenderer.FromTrack(&quot;in.mkv&quot;)</code></td>
 <td><code>subs burn in.mkv -o out.mkv</code></td>
+</tr>
+<tr>
+<td><code>-i in.mkv -i film.sup -filter_complex &quot;[0:v][1:s]overlay&quot;</code></td>
+<td><code>new SubtitleRenderer(PictureSubtitles.Load(&quot;film.sup&quot;))</code></td>
+<td><code>subs burn in.mkv film.sup out.mkv</code></td>
 </tr>
 <tr>
 <td><code>-forced_subs_only 1</code></td>

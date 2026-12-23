@@ -278,7 +278,13 @@ as ffmpeg wants it: <code>force_style='FontSize=24,Outline=1'</code>, <code>'C\:
 <pre><code class="lang-sh">egami-video ffmpeg -i in.mkv -vf subtitles=in.srt burned.mkv
 egami-video ffmpeg -i in.mkv -vf &quot;subtitles=in.srt:force_style='FontSize=24,PrimaryColour=&amp;H0000FFFF'&quot; -c:v ffv1 yellow.mkv
 </code></pre>
-<p>With yadif or bwdif in front it deinterlaces first. With other filters (scale, fade, overlay …), or in <code>-filter_complex</code>, the
+<p>FFmpeg burns in picture subtitles (Blu-ray, DVD, DVB) by overlaying the subtitle stream, and that line becomes <code>subs burn</code>
+too: <code>-filter_complex &quot;[0:v][0:s]overlay&quot;</code>, <code>[0:s:1]</code> for the second track, or <code>[1:s]</code> for a <code>.sup</code> or <code>.idx</code> file given as a
+second <code>-i</code>. <code>overlay</code> takes no position or scaling there, since egami-video places the pictures itself. As in FFmpeg, a line
+with <code>-map</code> keeps only what it maps: <code>-map &quot;[v]&quot; -map 0:a</code> leaves the subtitle tracks out.</p>
+<pre><code class="lang-sh">egami-video ffmpeg -i in.mkv -i film.sup -filter_complex &quot;[0:v][1:s]overlay[v]&quot; -map &quot;[v]&quot; -map 0:a overlaid.mkv
+</code></pre>
+<p>With yadif or bwdif in front of subtitles or ass it deinterlaces first. With other filters (scale, fade, overlay …), or in <code>-filter_complex</code>, the
 line is an edit (below) with the subtitles effect, drawn on the edit's frames after the filters before it.</p>
 <h2 id="deinterlacing">Deinterlacing</h2>
 <p><code>-vf yadif</code> and <code>-vf bwdif</code> become <code>--deinterlace adaptive</code>, Egami.Video's motion-adaptive deinterlacer. Their options map as

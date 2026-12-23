@@ -432,7 +432,10 @@ moves it to 0), <code>--sort</code> puts cues in order and <code>--fix-overlaps<
 first. <code>subs sync</code> takes sync points, each a time in the subtitles and where it should be in the video: one moves everything, two
 far apart also fix a speed difference. Times are exact, so nothing drifts over a long film.</p>
 <p><code>subs extract</code> writes a media file's text subtitle tracks as files, each in its own format unless <code>--format</code> says otherwise
-(mov_text becomes SRT). <code>subs embed</code> adds subtitle files to a media file as tracks and copies its other tracks: Matroska keeps SRT,
+(mov_text becomes SRT). Blu-ray, DVD and DVB subtitles are pictures: they are written as PNG files, <code>name-0001.png</code> and on,
+with <code>name.json</code> listing each subtitle's start, end, forced flag and each picture's place on the video, and a <code>.sup</code> file or an
+<code>.idx</code> and <code>.sub</code> pair is read the same way. <code>-o copy.sup</code> (or <code>--format sup</code>) instead copies a Blu-ray track into a <code>.sup</code>
+file. Picture subtitles are not turned into text. <code>subs embed</code> adds subtitle files to a media file as tracks and copies its other tracks: Matroska keeps SRT,
 WebVTT and ASS as they are, WebM takes WebVTT and MP4 mov_text or WebVTT, converted as needed. Give a language after <code>=</code>, name
 tracks with <code>--name 1=Commentary</code>, pick the default with <code>--default 1</code>, and leave out the file's own subtitles with <code>--replace</code>.
 Files without a byte order mark that are not UTF-8 are read as Windows-1252, or the code page <code>--encoding</code> names; <code>--strict</code>
@@ -443,11 +446,13 @@ egami-video subs shift in.srt --fps 23.976:25 -o pal.srt
 egami-video subs sync in.srt --map 0:01=0:01.2 --map 0:05=0:05.6 -o synced.srt
 egami-video subs embed in.webm --add in.srt=eng -o subtitled.mkv
 egami-video subs extract subtitled.mkv -o subs/{name}.{format}
+egami-video subs extract bluray.mkv --track s:0 -o copy.sup
+egami-video subs extract bluray.mkv --track s:0 -o pictures/
 egami-video info in.srt
 </code></pre>
 <p><code>subs burn</code> draws subtitles into the picture, as ffmpeg's <code>subtitles</code> and <code>ass</code> filters do, and encodes the video again (in its
 own codec when Egami.Video encodes it, else Motion JPEG, or the one <code>--codec</code> names), copying the sound and the subtitle tracks
-(<code>-sn</code> leaves them out). The subtitles are a file, or a text subtitle track of a media file (<code>--subtitle-track</code> counts them from
+(<code>-sn</code> leaves them out). The subtitles are a file (a <code>.sup</code> file or <code>.idx</code> and <code>.sub</code> pair for pictures), or a subtitle track of a media file (<code>--subtitle-track</code> counts them from
 0, as ffmpeg's <code>si</code>), the video's own when no file is named; fonts attached to a Matroska file are used first. Fonts are found
 by family name in <code>--fonts-dir</code> folders, then the system's; Egami.Fonts.Substitutes stands in for Arial, Times New Roman,
 Courier New, Calibri and Cambria at the same widths where they are missing (<code>--no-substitutes</code> leaves it out).

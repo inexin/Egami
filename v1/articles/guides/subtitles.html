@@ -349,7 +349,8 @@ TrackInfo track = demuxer.Tracks.First(t =&gt; PictureSubtitles.IsPictureCodec(t
 PictureSubtitles subtitles = PictureSubtitles.ReadTrack(demuxer, track);
 int forced = subtitles.Cues.Count(cue =&gt; cue.Forced);
 </code></pre>
-<p>To draw them onto video, see <a href="subtitle-burn-in.html#picture-subtitles">Burning in subtitles</a>.</p>
+<p>To draw them onto video, see <a href="subtitle-burn-in.html#picture-subtitles">Burning in subtitles</a>. From a shell, <code>egami-video subs extract</code> writes them as PNG files with their times and places, or a Blu-ray track as a <code>.sup</code> file (see
+<a href="../video-cli/index.html">the egami-video command</a>). Nothing reads the text out of the pictures.</p>
 <h2 id="encodings-and-diagnostics">Encodings and diagnostics</h2>
 <p>Files are read by their byte order mark (UTF-8, UTF-16 little or big-endian), then as UTF-8 when the bytes are valid UTF-8,
 then in <code>SubtitleReaderOptions.Encoding</code> when it is set. Without one, WebVTT is UTF-8 (as its spec says), and other files
