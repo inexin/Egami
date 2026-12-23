@@ -472,6 +472,7 @@ internal sealed class J2kDecoder
         int w = res.Width;
         int from = Math.Max(0, originY - res.Y0);
         int to = Math.Min(res.Height, originY + image.Heights[c] - res.Y0);
+        int complement = component.BinaryComplement ? (1 << (precision - 1)) - 1 : 0;
         for (int y = from; y < to; y++)
         {
             Span<int> target = plane.AsSpan(((res.Y0 - originY + y) * planeWidth) + res.X0 - originX, w);
@@ -483,10 +484,35 @@ internal sealed class J2kDecoder
             {
                 StoreRow(floats!.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
             }
+
+            if (complement != 0)
+            {
+                FlipNegatives(target, complement);
+            }
         }
     }
 
     private static int FloorDiv(int a, int b) => a >= 0 ? a / b : -((-a + b - 1) / b);
+
+    /// <summary>NLT type 3: flips the bits below the sign of each negative sample.</summary>
+    private static void FlipNegatives(Span<int> samples, int mask)
+    {
+        int x = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            Vector<int> bits = new(mask);
+            for (; x <= samples.Length - Vector<int>.Count; x += Vector<int>.Count)
+            {
+                Vector<int> v = new(samples[x..]);
+                (v ^ (Vector.ShiftRightArithmetic(v, 31) & bits)).CopyTo(samples[x..]);
+            }
+        }
+
+        for (; x < samples.Length; x++)
+        {
+            samples[x] ^= (samples[x] >> 31) & mask;
+        }
+    }
 
     /// <summary>Level-shifts and clamps a row of integer samples.</summary>
     private static void StoreRow(ReadOnlySpan<int> source, Span<int> target, int shift, int min, int max)

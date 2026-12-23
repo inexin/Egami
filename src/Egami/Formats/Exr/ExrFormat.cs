@@ -58,10 +58,10 @@ public enum ExrCompression
     /// <summary>DreamWorks' DCT compression, 256 scanlines a block. Lossy.</summary>
     Dwab = 9,
 
-    /// <summary>High-throughput JPEG 2000 at 256 scanlines a block, new in OpenEXR 3.4. Egami reads the header but not the pixels.</summary>
+    /// <summary>High-throughput JPEG 2000 at 256 scanlines a block, new in OpenEXR 3.4. Egami reads half channels, not float or uint ones.</summary>
     Htj2k256 = 10,
 
-    /// <summary>High-throughput JPEG 2000 at 32 scanlines a block, new in OpenEXR 3.4. Egami reads the header but not the pixels.</summary>
+    /// <summary>High-throughput JPEG 2000 at 32 scanlines a block, new in OpenEXR 3.4. Egami reads half channels, not float or uint ones.</summary>
     Htj2k32 = 11,
 
     /// <summary>Lossy high-throughput JPEG 2000 at 256 scanlines a block, new in OpenEXR 3.5. Egami reads the header but not the pixels.</summary>

@@ -4,7 +4,11 @@ using System.Text;
 namespace Egami.Formats.Jpeg2000;
 
 /// <summary>One image component as SIZ describes it (T.800 A.5.1).</summary>
-internal readonly record struct J2kComponent(int Precision, bool Signed, int Dx, int Dy);
+internal readonly record struct J2kComponent(int Precision, bool Signed, int Dx, int Dy)
+{
+    /// <summary>Gets whether an NLT marker of type 3 (T.801) flips the other bits of the component's negative samples.</summary>
+    internal bool BinaryComplement { get; init; }
+}
 
 /// <summary>The coding style of one component, from COD and COC (T.800 A.6.1 and A.6.2).</summary>
 internal sealed class J2kCodingStyle
@@ -112,6 +116,7 @@ internal sealed class J2kCodestream
 {
     internal const ushort Soc = 0xFF4F;
     internal const ushort Cap = 0xFF50;
+    internal const ushort Nlt = 0xFF76;
     internal const ushort Siz = 0xFF51;
     internal const ushort Cod = 0xFF52;
     internal const ushort Coc = 0xFF53;
@@ -132,6 +137,8 @@ internal sealed class J2kCodestream
     internal const ushort Eph = 0xFF92;
     internal const ushort Sod = 0xFF93;
     internal const ushort Eoc = 0xFFD9;
+
+    private bool _openExr;
 
     private J2kCodestream()
     {
@@ -205,11 +212,12 @@ internal sealed class J2kCodestream
     /// <summary>
     /// Reads the main header and, unless <paramref name="headerOnly"/>, every tile-part. Malformed data throws
     /// <see cref="InvalidDataException"/>; data that ends early throws <see cref="EndOfStreamException"/> in the main header and
-    /// marks <see cref="Truncated"/> after it.
+    /// marks <see cref="Truncated"/> after it. <paramref name="openExr"/> accepts what OpenEXR's HTJ2K blocks take from Part 2: the
+    /// NLT marker of type 3.
     /// </summary>
-    internal static J2kCodestream Parse(ReadOnlyMemory<byte> data, SafetyLimits limits, bool headerOnly = false)
+    internal static J2kCodestream Parse(ReadOnlyMemory<byte> data, SafetyLimits limits, bool headerOnly = false, bool openExr = false)
     {
-        J2kCodestream stream = new();
+        J2kCodestream stream = new() { _openExr = openExr };
         stream.Read(data, limits, headerOnly);
         return stream;
     }
@@ -290,6 +298,10 @@ internal sealed class J2kCodestream
                     break;
                 case Cap:
                     ReadCap(body);
+                    break;
+                case Nlt when _openExr:
+                    Require(sizSeen);
+                    ReadNlt(body);
                     break;
                 case Cpf:
                     ReadCpf(body);
@@ -386,6 +398,37 @@ internal sealed class J2kCodestream
         }
     }
 
+    /// <summary>
+    /// Reads NLT (T.801 A.3.10): the component (65,535 for all), its bit depth as SIZ gives it, and the transformation type.
+    /// Only type 3, binary complement to sign magnitude, on signed components.
+    /// </summary>
+    private void ReadNlt(ReadOnlySpan<byte> body)
+    {
+        if (body.Length != 4 || body[3] != 3)
+        {
+            throw new UnsupportedFormatException("The codestream uses a non-linearity other than NLT type 3, which Egami does not read.");
+        }
+
+        int component = BinaryPrimitives.ReadUInt16BigEndian(body);
+        int first = component == 0xFFFF ? 0 : component;
+        int last = component == 0xFFFF ? Components.Length - 1 : component;
+        if (last >= Components.Length)
+        {
+            throw new InvalidDataException($"NLT names component {component}, which SIZ does not have.");
+        }
+
+        for (int c = first; c <= last; c++)
+        {
+            J2kComponent named = Components[c];
+            if (!named.Signed || body[2] != (byte)(0x80 | (named.Precision - 1)))
+            {
+                throw new InvalidDataException("NLT does not fit the component's bit depth.");
+            }
+
+            Components[c] = named with { BinaryComplement = true };
+        }
+    }
+
     /// <summary>Reads CPF (T.814 A.6): CPFnum, from 16-bit Pcpf words, least significant first, less one.</summary>
     private void ReadCpf(ReadOnlySpan<byte> body)
     {
@@ -411,7 +454,8 @@ internal sealed class J2kCodestream
         }
 
         Profile = BinaryPrimitives.ReadUInt16BigEndian(body);
-        if ((Profile & 0x8000) != 0)
+        // Rsiz 0x8200 says Part 2 for NLT alone.
+        if ((Profile & 0x8000) != 0 && !(_openExr && (Profile & 0x3FFF) == 0x0200))
         {
             throw new UnsupportedFormatException("The codestream uses JPEG 2000 Part 2 extensions (SIZ Rsiz bit 15), which Egami does not read.");
         }
