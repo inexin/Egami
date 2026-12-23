@@ -280,6 +280,10 @@ Pictures" are the references, with Kodak's published printing-density to linear 
 0.002 density a code, film gamma 0.6). ImageMagick and FFmpeg run only as black-box tools, to make test files and to compare
 code values and speed; their DPX and Cineon code is never read.
 
+For adaptive HDR metadata (`AdaptiveToneMap`), SMPTE ST 2094-50:2026 is the reference for the bytes, the limits, the maths
+and the ready-made curve. Its text is free to read but never committed. Skia (BSD-3) runs in egami-compare as a check of the
+curves and gains.
+
 For FITS, the FITS Standard 4.0 (IAU FITS Working Group, 2016), the tiled image compression convention (Pence, Seaman and
 White, "Lossless astronomical image compression and the effects of noise", PASP 2009, and the FITS registry's tiled image
 convention 2.3, with its Rice, PLIO and subtractive dither descriptions) and IRAF's documented zscale algorithm are the

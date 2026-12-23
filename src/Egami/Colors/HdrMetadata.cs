@@ -23,4 +23,10 @@ public sealed record HdrMetadata
 
     /// <summary>Gets the maximum frame-average light level (MaxFALL), or <see langword="null"/>.</summary>
     public double? MaxFrameAverageLightLevel { get; init; }
+
+    /// <summary>
+    /// Gets the adaptive HDR metadata of SMPTE ST 2094-50, or <see langword="null"/>. Image files are not read into it or
+    /// written from it yet.
+    /// </summary>
+    public AdaptiveToneMap? AdaptiveToneMap { get; init; }
 }
