@@ -88,8 +88,9 @@
 <h1 id="openexr">OpenEXR</h1>
 
 <p><code>ExrFormat</code> reads scanline and tiled files, single and multi-part (<code>ExrPartKind</code>), with every compression of OpenEXR 3
-(<code>ExrCompression</code>: NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB and ZSTD; HTJ2K and LJ2K are refused), half, float and uint channels
-(<code>ExrPixelType</code>), and luminance-chroma images. Pixels match OpenEXR's own decode bit for bit, DWA within one half-float step.
+(<code>ExrCompression</code>: NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB, ZSTD, HTJ2K256 and HTJ2K32; LJ2K is refused), half,
+float and uint channels (<code>ExrPixelType</code>), and luminance-chroma images. HTJ2K is read for half channels only: a part that uses it
+with a float or uint channel throws <code>UnsupportedFormatException</code>, which names the channel. Pixels match OpenEXR's own decode bit for bit, DWA within one half-float step.
 A load gives the first part's R, G, B and A (or Y, YA or the luminance-chroma channels) as linear light; a tiled part loads its
 full-resolution level (<code>ExrLevelMode</code> says which levels it has). Deep parts throw <code>UnsupportedFormatException</code>.</p>
 <p><code>ExrDetails</code> lists every part as an <code>ExrPart</code>: its name, channels (<code>ExrChannel</code>), layers, data and display windows, tile size,
