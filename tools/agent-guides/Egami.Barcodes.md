@@ -17,6 +17,8 @@ Namespaces: `Egami.Barcodes`, with `Egami`, `Egami.Pixels` and `Egami.Drawing`.
 - `canvas.DrawBarcode(barcode, rect, paint)`, and `barcode.ToPath()`: as vectors.
 - `raster.ReadBarcodes(options)` and `raster.ReadBarcode(options)`: find and decode; `BarcodeReaderOptions.Formats` limits what
   is looked for.
+- `raster.CheckBarcodePrint(options)`: how well each linear barcode is printed, 0.0 to 4.0. It is Egami's own check, not an
+  ISO/IEC 15416 grade, so don't call it one.
 
 ## Samples
 
@@ -39,6 +41,10 @@ On a canvas:
 Reading:
 
 {{sample Barcodes.cs#barcode-read}}
+
+Checking a print:
+
+{{sample Barcodes.cs#barcode-print-check}}
 
 ## Common mistakes
 

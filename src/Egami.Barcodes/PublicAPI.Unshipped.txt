@@ -1,1 +1,88 @@
 #nullable enable
+Egami.Barcodes.BarcodePrintCalibration
+Egami.Barcodes.BarcodePrintCalibration.BarcodePrintCalibration() -> void
+Egami.Barcodes.BarcodePrintCalibration.BarcodePrintCalibration(byte WhiteValue, double WhiteReflectance, byte BlackValue, double BlackReflectance) -> void
+Egami.Barcodes.BarcodePrintCalibration.BlackReflectance.get -> double
+Egami.Barcodes.BarcodePrintCalibration.BlackReflectance.init -> void
+Egami.Barcodes.BarcodePrintCalibration.BlackValue.get -> byte
+Egami.Barcodes.BarcodePrintCalibration.BlackValue.init -> void
+Egami.Barcodes.BarcodePrintCalibration.Deconstruct(out byte WhiteValue, out double WhiteReflectance, out byte BlackValue, out double BlackReflectance) -> void
+Egami.Barcodes.BarcodePrintCalibration.Equals(Egami.Barcodes.BarcodePrintCalibration other) -> bool
+Egami.Barcodes.BarcodePrintCalibration.WhiteReflectance.get -> double
+Egami.Barcodes.BarcodePrintCalibration.WhiteReflectance.init -> void
+Egami.Barcodes.BarcodePrintCalibration.WhiteValue.get -> byte
+Egami.Barcodes.BarcodePrintCalibration.WhiteValue.init -> void
+Egami.Barcodes.BarcodePrintCheck
+Egami.Barcodes.BarcodePrintCheck.Barcode.get -> Egami.Barcodes.BarcodeResult!
+Egami.Barcodes.BarcodePrintCheck.BarWidth.get -> double
+Egami.Barcodes.BarcodePrintCheck.Calibrated.get -> bool
+Egami.Barcodes.BarcodePrintCheck.Issue.get -> Egami.Barcodes.BarcodePrintIssue
+Egami.Barcodes.BarcodePrintCheck.Lowest.get -> Egami.Barcodes.BarcodePrintParameter?
+Egami.Barcodes.BarcodePrintCheck.Measurements.get -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.BarcodePrintMeasurement>!
+Egami.Barcodes.BarcodePrintCheck.ScanLines.get -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.BarcodePrintScanLine!>!
+Egami.Barcodes.BarcodePrintCheck.Score.get -> double?
+Egami.Barcodes.BarcodePrintCheck.SpotDiameter.get -> double
+Egami.Barcodes.BarcodePrintCheck.SpotEstimated.get -> bool
+Egami.Barcodes.BarcodePrintChecker
+Egami.Barcodes.BarcodePrintCheckOptions
+Egami.Barcodes.BarcodePrintCheckOptions.<Clone>$() -> Egami.Barcodes.BarcodePrintCheckOptions!
+Egami.Barcodes.BarcodePrintCheckOptions.AcceptClipped.get -> bool
+Egami.Barcodes.BarcodePrintCheckOptions.AcceptClipped.init -> void
+Egami.Barcodes.BarcodePrintCheckOptions.BarcodePrintCheckOptions() -> void
+Egami.Barcodes.BarcodePrintCheckOptions.BarWidthMillimeters.get -> double?
+Egami.Barcodes.BarcodePrintCheckOptions.BarWidthMillimeters.init -> void
+Egami.Barcodes.BarcodePrintCheckOptions.Calibration.get -> Egami.Barcodes.BarcodePrintCalibration?
+Egami.Barcodes.BarcodePrintCheckOptions.Calibration.init -> void
+Egami.Barcodes.BarcodePrintCheckOptions.DotsPerInch.get -> double?
+Egami.Barcodes.BarcodePrintCheckOptions.DotsPerInch.init -> void
+Egami.Barcodes.BarcodePrintCheckOptions.Equals(Egami.Barcodes.BarcodePrintCheckOptions? other) -> bool
+Egami.Barcodes.BarcodePrintCheckOptions.Reader.get -> Egami.Barcodes.BarcodeReaderOptions?
+Egami.Barcodes.BarcodePrintCheckOptions.Reader.init -> void
+Egami.Barcodes.BarcodePrintIssue
+Egami.Barcodes.BarcodePrintIssue.Clipped = 3 -> Egami.Barcodes.BarcodePrintIssue
+Egami.Barcodes.BarcodePrintIssue.LightOnDark = 1 -> Egami.Barcodes.BarcodePrintIssue
+Egami.Barcodes.BarcodePrintIssue.None = 0 -> Egami.Barcodes.BarcodePrintIssue
+Egami.Barcodes.BarcodePrintIssue.NotMeasurable = 4 -> Egami.Barcodes.BarcodePrintIssue
+Egami.Barcodes.BarcodePrintIssue.TooFewPixels = 2 -> Egami.Barcodes.BarcodePrintIssue
+Egami.Barcodes.BarcodePrintMeasurement
+Egami.Barcodes.BarcodePrintMeasurement.BarcodePrintMeasurement() -> void
+Egami.Barcodes.BarcodePrintMeasurement.BarcodePrintMeasurement(Egami.Barcodes.BarcodePrintParameter Parameter, double Value, double Score) -> void
+Egami.Barcodes.BarcodePrintMeasurement.Deconstruct(out Egami.Barcodes.BarcodePrintParameter Parameter, out double Value, out double Score) -> void
+Egami.Barcodes.BarcodePrintMeasurement.Equals(Egami.Barcodes.BarcodePrintMeasurement other) -> bool
+Egami.Barcodes.BarcodePrintMeasurement.Parameter.get -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintMeasurement.Parameter.init -> void
+Egami.Barcodes.BarcodePrintMeasurement.Score.get -> double
+Egami.Barcodes.BarcodePrintMeasurement.Score.init -> void
+Egami.Barcodes.BarcodePrintMeasurement.Value.get -> double
+Egami.Barcodes.BarcodePrintMeasurement.Value.init -> void
+Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.Decodability = 7 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.Decode = 0 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.Defects = 6 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.MinimumEdgeContrast = 2 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.MinimumReflectance = 1 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.Modulation = 5 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.QuietZone = 3 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.SymbolContrast = 4 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintScanLine
+Egami.Barcodes.BarcodePrintScanLine.End.get -> System.Numerics.Vector2
+Egami.Barcodes.BarcodePrintScanLine.Measurements.get -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.BarcodePrintMeasurement>!
+Egami.Barcodes.BarcodePrintScanLine.Score.get -> double
+Egami.Barcodes.BarcodePrintScanLine.Start.get -> System.Numerics.Vector2
+override Egami.Barcodes.BarcodePrintCalibration.GetHashCode() -> int
+override Egami.Barcodes.BarcodePrintCheckOptions.Equals(object? obj) -> bool
+override Egami.Barcodes.BarcodePrintCheckOptions.GetHashCode() -> int
+override Egami.Barcodes.BarcodePrintCheckOptions.ToString() -> string!
+override Egami.Barcodes.BarcodePrintMeasurement.GetHashCode() -> int
+static Egami.Barcodes.BarcodePrintCalibration.operator !=(Egami.Barcodes.BarcodePrintCalibration left, Egami.Barcodes.BarcodePrintCalibration right) -> bool
+static Egami.Barcodes.BarcodePrintCalibration.operator ==(Egami.Barcodes.BarcodePrintCalibration left, Egami.Barcodes.BarcodePrintCalibration right) -> bool
+static Egami.Barcodes.BarcodePrintChecker.CheckBarcodePrint<TPixel>(this Egami.Raster<TPixel>! raster, Egami.Barcodes.BarcodePrintCheckOptions? options = null) -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.BarcodePrintCheck!>!
+static Egami.Barcodes.BarcodePrintCheckOptions.Default.get -> Egami.Barcodes.BarcodePrintCheckOptions!
+static Egami.Barcodes.BarcodePrintCheckOptions.operator !=(Egami.Barcodes.BarcodePrintCheckOptions? left, Egami.Barcodes.BarcodePrintCheckOptions? right) -> bool
+static Egami.Barcodes.BarcodePrintCheckOptions.operator ==(Egami.Barcodes.BarcodePrintCheckOptions? left, Egami.Barcodes.BarcodePrintCheckOptions? right) -> bool
+static Egami.Barcodes.BarcodePrintMeasurement.operator !=(Egami.Barcodes.BarcodePrintMeasurement left, Egami.Barcodes.BarcodePrintMeasurement right) -> bool
+static Egami.Barcodes.BarcodePrintMeasurement.operator ==(Egami.Barcodes.BarcodePrintMeasurement left, Egami.Barcodes.BarcodePrintMeasurement right) -> bool
+~override Egami.Barcodes.BarcodePrintCalibration.Equals(object obj) -> bool
+~override Egami.Barcodes.BarcodePrintCalibration.ToString() -> string
+~override Egami.Barcodes.BarcodePrintMeasurement.Equals(object obj) -> bool
+~override Egami.Barcodes.BarcodePrintMeasurement.ToString() -> string

@@ -3,6 +3,7 @@ using System.Numerics;
 using Egami.Barcodes;
 using Egami.Drawing;
 using Egami.Fonts;
+using Egami.Metadata;
 using Egami.Pixels;
 
 using Path = Egami.Drawing.Path;
@@ -755,5 +756,54 @@ public class Barcodes
         Assert.Equal("261231", expiry);
         Assert.Equal("AB12", batch);
         Assert.Equal("(01)09501101530003(17)261231(10)AB12", code?.Text);
+    }
+
+    [Fact]
+    public void CheckPrint()
+    {
+        using Raster<Gray8> photo = Barcode.Ean13("978020137962").ToRaster(pixelsPerModule: 4);
+        photo.Apply(o => o.Blur(0.8f), TestContext.Current.CancellationToken);
+        #region barcode-print-check
+        // Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+        foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
+        {
+            if (check.Score is not double score)
+            {
+                Console.WriteLine($"{check.Barcode.Text}: no score, {check.Issue}");
+                continue;
+            }
+
+            Console.WriteLine($"{check.Barcode.Text}: {score:F1}, lowest {check.Lowest?.ToString() ?? "none"}");
+            foreach (BarcodePrintMeasurement measurement in check.Measurements)
+            {
+                Console.WriteLine($"  {measurement.Parameter}: {measurement.Value:F1} scores {measurement.Score:F1}");
+            }
+        }
+        #endregion
+        Assert.NotEmpty(photo.CheckBarcodePrint());
+    }
+
+    [Fact]
+    public void CheckPrintWithOptions()
+    {
+        using Raster<Gray8> frame = Barcode.Ean13("978020137962").ToRaster(pixelsPerModule: 4);
+        for (int y = 0; y < frame.Height; y++)
+        {
+            foreach (ref Gray8 pixel in frame.Row(y))
+            {
+                pixel = new Gray8((byte)(pixel.L == 0 ? 12 : 240));
+            }
+        }
+
+        #region barcode-print-check-options
+        // A camera frame proportional to light, of bars 0.33 mm wide, with a gray card's white and black measured.
+        frame.Metadata.ColorSpace = ColorSpaceHint.Linear;
+        IReadOnlyList<BarcodePrintCheck> checks = frame.CheckBarcodePrint(new BarcodePrintCheckOptions
+        {
+            BarWidthMillimeters = 0.33,
+            Calibration = new BarcodePrintCalibration(WhiteValue: 240, WhiteReflectance: 0.89, BlackValue: 12, BlackReflectance: 0.04),
+        });
+        #endregion
+        Assert.Equal(BarcodePrintIssue.None, Assert.Single(checks).Issue);
     }
 }

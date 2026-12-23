@@ -33,6 +33,8 @@ and no `Configuration`.
 - `canvas.DrawBarcode(barcode, rect, paint)`, and `barcode.ToPath()`: as vectors.
 - `raster.ReadBarcodes(options)` and `raster.ReadBarcode(options)`: find and decode; `BarcodeReaderOptions.Formats` limits what
   is looked for.
+- `raster.CheckBarcodePrint(options)`: how well each linear barcode is printed, 0.0 to 4.0. It is Egami's own check, not an
+  ISO/IEC 15416 grade, so don't call it one.
 
 ## Samples
 
@@ -100,6 +102,26 @@ Reading:
 foreach (BarcodeResult result in scan.ReadBarcodes())
 {
     Console.WriteLine($"{result.Format}: {result.Text} at {result.Corners[0]}");
+}
+```
+
+Checking a print:
+
+```csharp
+// Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
+{
+    if (check.Score is not double score)
+    {
+        Console.WriteLine($"{check.Barcode.Text}: no score, {check.Issue}");
+        continue;
+    }
+
+    Console.WriteLine($"{check.Barcode.Text}: {score:F1}, lowest {check.Lowest?.ToString() ?? "none"}");
+    foreach (BarcodePrintMeasurement measurement in check.Measurements)
+    {
+        Console.WriteLine($"  {measurement.Parameter}: {measurement.Value:F1} scores {measurement.Score:F1}");
+    }
 }
 ```
 
