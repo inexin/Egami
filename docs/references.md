@@ -184,7 +184,8 @@ references, with the LZMA SDK and XZ Utils as the listed libraries. The xz CLI r
 For High-Throughput JPEG 2000 (DICOM Build Plan task 23), ITU-T T.814 | ISO/IEC 15444-15 (2019) is the reference, with Taubman
 et al., "High throughput block coding in the HTJ2K compression standard" (ICIP 2019) as background. OpenJPH and OpenJPEG (both
 BSD-2) run only as black-box tools in Docker: ojph_compress makes the corpus and opj_decompress the references
-(`tools/make-htj2k-references.py`); their code is not read. Kakadu is never used. The ISO/IEC 15444-4 HTJ2K conformance
+(`tools/make-htj2k-references.py`); their code is not read, except OpenJPH's NLT type 4 marker and table, which OpenEXR's LJ2K uses and no standard describes (see
+`THIRD-PARTY-NOTICES.md`). Kakadu is never used. The ISO/IEC 15444-4 HTJ2K conformance
 codestreams (gitlab.com/wg1/htj2k-codestreams) may be used only for conformance testing, so they stay under `.cache` and are
 never committed.
 

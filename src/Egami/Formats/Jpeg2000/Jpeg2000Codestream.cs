@@ -186,6 +186,12 @@ internal sealed class J2kCodestream
     /// <summary>Gets the main header's COC for each component, or <see langword="null"/>.</summary>
     internal J2kCodingStyle?[] MainCoc { get; private set; } = [];
 
+    /// <summary>
+    /// Gets each component's table of an NLT marker of type 4, applied before the binary complement. Apart from
+    /// <see cref="Components"/>, whose elements are passed by value for every sample.
+    /// </summary>
+    internal J2kNltTable?[] NltTables { get; private set; } = [];
+
     internal J2kQuantization MainQcd { get; private set; } = new();
 
     internal J2kQuantization?[] MainQcc { get; private set; } = [];
@@ -407,9 +413,14 @@ internal sealed class J2kCodestream
     /// </summary>
     private void ReadNlt(ReadOnlySpan<byte> body)
     {
-        if (body.Length != 4 || body[3] != 3)
+        J2kNltTable? table = null;
+        if (body.Length >= 4 && body[3] == 4)
         {
-            throw new UnsupportedFormatException("The codestream uses a non-linearity other than NLT type 3, which Egami does not read.");
+            table = J2kNltTable.Read(body);
+        }
+        else if (body.Length != 4 || body[3] != 3)
+        {
+            throw new UnsupportedFormatException("The codestream uses a non-linearity other than NLT types 3 and 4, which Egami does not read.");
         }
 
         int component = BinaryPrimitives.ReadUInt16BigEndian(body);
@@ -429,6 +440,7 @@ internal sealed class J2kCodestream
             }
 
             Components[c] = named with { BinaryComplement = true };
+            NltTables[c] = table;
         }
     }
 
@@ -517,6 +529,7 @@ internal sealed class J2kCodestream
         }
 
         MainCoc = new J2kCodingStyle?[csiz];
+        NltTables = new J2kNltTable?[csiz];
         MainQcc = new J2kQuantization?[csiz];
         RoiShifts = new int[csiz];
     }

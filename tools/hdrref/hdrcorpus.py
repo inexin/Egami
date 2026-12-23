@@ -630,6 +630,48 @@ def exr35():
             reference(path, f"{refs}/{os.path.basename(path)}.ref.gz")
             print(os.path.basename(path), os.path.getsize(path))
 
+    lj2k(images, refs)
+
+
+# Writes a file with the OpenEXR 3.5.1 bindings, in a process of its own: two versions cannot share one.
+LEGACY = """
+import sys, numpy as np, OpenEXR
+channels = dict(np.load(sys.argv[1]))
+with OpenEXR.File({"compression": OpenEXR.LJ2K_COMPRESSION, "type": OpenEXR.scanlineimage}, channels) as f:
+    f.write(sys.argv[2])
+"""
+
+
+def lj2k(images, refs):
+    """Lossy high-throughput JPEG 2000: R, G and B through the 9/7 wavelet and a table (NLT type 4), the rest lossless."""
+    COMPRESSIONS["lj2k"] = OpenEXR.LJ2K_COMPRESSION
+    y, x = np.mgrid[0:75, 0:91]
+    ramp = (x / 91 + y / 75).astype(np.float32)
+    noise = np.random.default_rng(5).normal(0, 0.01, ramp.shape).astype(np.float32)
+    linear = {"R": ramp + noise, "G": ramp * 0.5 - noise, "B": 1 - ramp / 2 + noise}
+    half = {n: c.astype(np.float16) for n, c in linear.items()}
+    # Above one, where the transfer curve is logarithmic, and below zero; then above half's range, which gets its own table.
+    bright = {"R": linear["R"] * 40, "G": linear["G"] - 0.5, "B": linear["B"] * 1000}
+    huge = {n: c * 1e6 for n, c in linear.items()}
+    mixed = {**half, "A": np.full(ramp.shape, 0.5, np.float16), "Z": (ramp * 1000).astype(np.float32),
+             "id": (x // 8 + y // 8 * 100).astype(np.uint32) * np.uint32(65537)}
+    sets = {"rgb": half, "bright": bright, "float": dict(linear), "huge": huge, "mixed": mixed}
+    for name, channels in sets.items():
+        write_exr(f"{images}/lj2k-{name}.exr", dict(channels), "lj2k")
+    window = (np.array([-7, -5], np.int32), np.array([83, 69], np.int32))
+    write_exr(f"{images}/lj2k-window.exr", dict(mixed), "lj2k", dataWindow=window, displayWindow=window)
+    write_exr("/tmp/even.exr", {n: c[:74, :90] for n, c in half.items()}, "lj2k")
+    subprocess.run(["exrref", "yca", "/tmp/even.exr", f"{images}/lj2k-yca.exr", str(int(OpenEXR.LJ2K_COMPRESSION.value))], check=True)
+    subprocess.run(["exrmaketiled", "-o", "-t", "48", "40", "-z", "lj2k", f"{images}/lj2k-mixed.exr",
+                    f"{images}/lj2k-tiled.exr"], check=True, capture_output=True)
+    env = dict(os.environ, PYTHONPATH="/opt/openexr351")
+    for name in ("rgb", "float", "mixed"):
+        np.savez("/tmp/legacy.npz", **sets[name])
+        subprocess.run(["python3", "-c", LEGACY, "/tmp/legacy.npz", f"{images}/lj2k-legacy-{name}.exr"], check=True, env=env)
+    for path in sorted(glob.glob(f"{images}/lj2k-*.exr")):
+        reference(path, f"{refs}/{os.path.basename(path)}.ref.gz")
+        print(os.path.basename(path), os.path.getsize(path))
+
 
 # --- Gain maps -------------------------------------------------------------------------------------------------------------
 

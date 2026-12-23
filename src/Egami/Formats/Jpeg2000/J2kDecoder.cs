@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 
 namespace Egami.Formats.Jpeg2000;
@@ -223,13 +224,18 @@ internal sealed class J2kDecoder
                 : null;
             int stride = highest.Width;
             long size = (long)highest.Width * highest.Height;
-            if (Wide(c))
+            if (_stream.NltTables[c] is not null && tc.Style.Reversible)
             {
-                if (!tc.Style.Reversible || tc.RoiShift != 0)
-                {
-                    throw new UnsupportedFormatException($"Component {c} has samples of more than 30 bits with the irreversible wavelet or a region of interest, which Egami does not read.");
-                }
+                throw new InvalidDataException($"Component {c} has an NLT table and the reversible wavelet, which cannot undo it.");
+            }
 
+            if (Wide(c) && (tc.RoiShift != 0 || (!tc.Style.Reversible && !component.Signed)))
+            {
+                throw new UnsupportedFormatException($"Component {c} has samples of more than 30 bits with a region of interest, or unsigned with the irreversible wavelet, which Egami does not read.");
+            }
+
+            if (Wide(c) && tc.Style.Reversible)
+            {
                 wide ??= new long[count][];
                 wide[c] = Rent<long>(size);
             }
@@ -386,7 +392,10 @@ internal sealed class J2kDecoder
         return true;
     }
 
-    /// <summary>Whether a component's coefficients can need more than 32 bits, as OpenEXR's float and uint channels do.</summary>
+    /// <summary>
+    /// Whether a component has more than 30 bits, as OpenEXR's float and uint channels do: with the reversible wavelet its
+    /// coefficients can then need more than 32.
+    /// </summary>
     private bool Wide(int c) => _stream.OpenExr && _stream.Components[c].Precision > 30;
 
     private void RunTier1(List<(J2kCodeBlock Block, J2kBand Band, int Component, int Offset)> work, J2kTileComponent[] components, int[]?[] integers, float[]?[] floats, long[]?[]? wide, int[] tops)
@@ -512,7 +521,7 @@ internal sealed class J2kDecoder
         int w = res.Width;
         int from = Math.Max(0, originY - res.Y0);
         int to = Math.Min(res.Height, originY + image.Heights[c] - res.Y0);
-        int complement = component.BinaryComplement ? (1 << (precision - 1)) - 1 : 0;
+        int complement = component.BinaryComplement ? (int)((1L << (component.Precision - 1)) - 1) : 0;
         for (int y = from; y < to; y++)
         {
             Span<int> target = plane.AsSpan(((res.Y0 - originY + y) * planeWidth) + res.X0 - originX, w);
@@ -522,13 +531,38 @@ internal sealed class J2kDecoder
             }
             else
             {
-                StoreRow(floats!.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
+                StoreFloats(component, _stream.NltTables[c], floats!.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
             }
 
             if (complement != 0)
             {
                 FlipNegatives(target, complement);
             }
+        }
+    }
+
+    /// <summary>
+    /// Stores a row the irreversible wavelet gave. Kept out of <see cref="Store(J2kTileComponent, int, int, int[], float[], J2kImage)"/>,
+    /// whose loop over integer rows gets slower with more in it.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void StoreFloats(J2kComponent component, J2kNltTable? table, ReadOnlySpan<float> source, Span<int> target, int shift, int min, int max)
+    {
+        if (table is not null)
+        {
+            table.Map(source, target);
+        }
+        else if (component.Precision > 30)
+        {
+            // Signed, so no level shift; the conversion saturates.
+            for (int x = 0; x < source.Length; x++)
+            {
+                target[x] = (int)MathF.Round(source[x]);
+            }
+        }
+        else
+        {
+            StoreRow(source, target, shift, min, max);
         }
     }
 

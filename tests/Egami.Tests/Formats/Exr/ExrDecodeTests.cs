@@ -11,7 +11,8 @@ namespace Egami.Tests.Formats.Exr;
 
 /// <summary>
 /// OpenEXR decoding (Phase 2.9.1 tasks 4 to 7): every channel of every part of tests/images/exr equals OpenEXR 3.5.2's decode
-/// bit for bit (DWAA and DWAB within one half-float step), and the RGBA Egami loads equals RgbaInputFile's for every layer.
+/// bit for bit (DWAA, DWAB and LJ2K within the tolerances of <c>Close</c>), and the RGBA Egami loads equals RgbaInputFile's for
+/// every layer.
 /// When .cache/exr-ref exists (tools/make-hdr-references.py exr), the openexr-images set is checked the same way.
 /// </summary>
 public class ExrDecodeTests
@@ -110,14 +111,14 @@ public class ExrDecodeTests
                 continue;
             }
 
-            bool lossy = part.GetProperty("compression").GetInt32() is 8 or 9;
+            int compression = part.GetProperty("compression").GetInt32();
             foreach (JsonElement channel in part.GetProperty("channels").EnumerateArray())
             {
                 string channelName = channel.GetProperty("name").GetString()!;
                 using Raster<GrayF32> raster = ExrImage.ReadChannel(new MemoryStream(file), channelName, new ExrReaderOptions { Part = index });
                 Assert.Equal((channel.GetProperty("width").GetInt32(), channel.GetProperty("height").GetInt32()), (raster.Width, raster.Height));
                 float[] expected = reference.Channel(channel);
-                bool half = channel.GetProperty("type").GetInt32() == 1;
+                int type = channel.GetProperty("type").GetInt32();
                 for (int y = 0; y < raster.Height; y++)
                 {
                     ReadOnlySpan<float> row = MemoryMarshal.Cast<GrayF32, float>(raster.Row(y));
@@ -126,7 +127,7 @@ public class ExrDecodeTests
                         float want = expected[(y * raster.Width) + x];
                         if (BitConverter.SingleToInt32Bits(row[x]) != BitConverter.SingleToInt32Bits(want) && !(float.IsNaN(row[x]) && float.IsNaN(want)))
                         {
-                            Assert.True(lossy && half && HalfSteps(row[x], want) <= 1, $"{name} part {index} channel {channelName} ({x}, {y}): {row[x]} for {want}");
+                            Assert.True(Close(compression, name, type, row[x], want), $"{name} part {index} channel {channelName} ({x}, {y}): {row[x]} for {want}");
                         }
                     }
                 }
@@ -144,7 +145,10 @@ public class ExrDecodeTests
             return;
         }
 
-        bool lossy = part.GetProperty("compression").GetInt32() is 8 or 9;
+        int compression = part.GetProperty("compression").GetInt32();
+
+        // RgbaInputFile gives halves. Near zero they are far finer than the float tolerance, so float colour channels pass by either.
+        int type = part.GetProperty("channels").EnumerateArray().Any(c => c.GetProperty("name").GetString() == "R" && c.GetProperty("type").GetInt32() == 2) ? 2 : 1;
         foreach (JsonElement entry in entries.EnumerateArray())
         {
             string layer = entry.GetProperty("layer").GetString()!;
@@ -172,12 +176,34 @@ public class ExrDecodeTests
                         if (got != want && !(Half.IsNaN(BitConverter.UInt16BitsToHalf(got)) && Half.IsNaN(BitConverter.UInt16BitsToHalf(want))))
                         {
                             float w = (float)BitConverter.UInt16BitsToHalf(want);
-                            Assert.True(lossy && HalfSteps(mine[c], w) <= 1, $"{name} layer '{layer}' ({x}, {y}) channel {c}: {mine[c]} for {w} (channels {channels})");
+                            Assert.True(Close(compression, name, 1, mine[c], w) || (type == 2 && Close(compression, name, 2, (float)(Half)mine[c], w)), $"{name} layer '{layer}' ({x}, {y}) channel {c}: {mine[c]} for {w} (channels {channels})");
                         }
                     }
                 }
             }
         }
+    }
+
+    /// <summary>
+    /// Whether a sample that differs from OpenEXR's is within tolerance. Only lossy compression may differ: DWA halves by one
+    /// half step, as before. LJ2K is new here: halves one step, three for files of OpenEXR 3.5.0 and 3.5.1, which go back
+    /// through a curve; floats one ten-thousandth, or 0.00005 near zero. The LJ2K figures are from measurements against
+    /// OpenEXR 3.5.2 (largest seen: 1 and 3 half steps, 8e-5 relative, 3.1e-5 near zero).
+    /// </summary>
+    private static bool Close(int compression, string name, int type, float got, float want)
+    {
+        bool lj2k = compression == (int)ExrCompression.Lj2k;
+        if (!lj2k && compression is not (8 or 9))
+        {
+            return false;
+        }
+
+        return type switch
+        {
+            1 => HalfSteps(got, want) <= (name.Contains("legacy", StringComparison.Ordinal) ? 3 : 1),
+            2 => lj2k && Math.Abs(got - want) <= Math.Max(5e-5f, 1e-4f * Math.Abs(want)),
+            _ => false,
+        };
     }
 
     /// <summary>Counts the half values between two floats that are halves.</summary>

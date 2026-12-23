@@ -83,7 +83,7 @@ internal static class ExrCodec
             ExrCompression.B44 or ExrCompression.B44A => ExrB44.Decompress(block, source, destination),
             ExrCompression.Dwaa or ExrCompression.Dwab => ExrDwa.Decompress(block, source, destination),
             ExrCompression.Zstd => ExrZstd.Decompress(block, source, destination, scratch),
-            ExrCompression.Htj2k256 or ExrCompression.Htj2k32 => ExrHtj2k.Decompress(block, source, destination),
+            ExrCompression.Htj2k256 or ExrCompression.Htj2k32 or ExrCompression.Lj2k => ExrHtj2k.Decompress(block, source, destination),
             _ => false,
         };
     }
@@ -93,7 +93,7 @@ internal static class ExrCodec
     /// </summary>
     public static void CheckSupported(ExrPartHeader part)
     {
-        if (part.Compression is not (<= ExrCompression.Dwab or ExrCompression.Zstd or ExrCompression.Htj2k256 or ExrCompression.Htj2k32))
+        if (part.Compression > ExrCompression.Zstd)
         {
             throw new UnsupportedFormatException($"OpenEXR {part.Compression} compression is not supported.");
         }
