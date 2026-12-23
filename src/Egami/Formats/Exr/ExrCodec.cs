@@ -74,6 +74,7 @@ internal static class ExrCodec
             ExrCompression.Pxr24 => ExrPxr24.Decompress(block, source, destination, scratch),
             ExrCompression.B44 or ExrCompression.B44A => ExrB44.Decompress(block, source, destination),
             ExrCompression.Dwaa or ExrCompression.Dwab => ExrDwa.Decompress(block, source, destination),
+            ExrCompression.Zstd => ExrZstd.Decompress(block, source, destination, scratch),
             _ => throw new UnsupportedFormatException($"OpenEXR {block.Part.Compression} compression is not supported."),
         };
     }

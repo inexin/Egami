@@ -284,8 +284,9 @@ HarfBuzz is distributed under the "Old MIT" license:
 Egami's OpenEXR reader and writer are written from the OpenEXR file layout documentation, but closely follow OpenEXR's
 decompressors so the pixels match its decode bit for bit: the PIZ wavelet and Huffman coder, PXR24, the B44 and B44A block
 packing with their log table, DWAA and DWAB (the channel rules, zigzag order, AVX-ordered inverse DCT and the nonlinear
-lookup), and RgbaInputFile's luminance-chroma to RGB filter and saturation fix were studied in OpenEXR 3.5.2. OpenEXR is
-distributed under the BSD 3-clause license:
+lookup), and RgbaInputFile's luminance-chroma to RGB filter and saturation fix were studied in OpenEXR 3.5.2, and the ZSTD
+block layout in OpenEXR 3.5.5. OpenEXR is distributed under the BSD
+3-clause license:
 
     Copyright (c) Contributors to the OpenEXR Project. All rights reserved.
 
