@@ -1,7 +1,7 @@
 # OpenEXR
 
 `ExrFormat` reads scanline and tiled files, single and multi-part (`ExrPartKind`), with every compression of OpenEXR 3
-(`ExrCompression`: NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA and DWAB; HTJ2K is refused), half, float and uint channels
+(`ExrCompression`: NONE, RLE, ZIPS, ZIP, PIZ, PXR24, B44, B44A, DWAA, DWAB and ZSTD; HTJ2K and LJ2K are refused), half, float and uint channels
 (`ExrPixelType`), and luminance-chroma images. Pixels match OpenEXR's own decode bit for bit, DWA within one half-float step.
 A load gives the first part's R, G, B and A (or Y, YA or the luminance-chroma channels) as linear light; a tiled part loads its
 full-resolution level (`ExrLevelMode` says which levels it has). Deep parts throw `UnsupportedFormatException`.

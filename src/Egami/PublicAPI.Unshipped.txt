@@ -526,3 +526,10 @@ static Egami.Raster.VerifyContentCredentials(System.IO.Stream! stream, Egami.Con
 static Egami.Raster.VerifyContentCredentials(System.ReadOnlyMemory<byte> data, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null) -> Egami.ContentCredentials.C2paVerification?
 static Egami.Raster.VerifyContentCredentialsAsync(string! path, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!
 static Egami.Raster.VerifyContentCredentialsAsync(System.IO.Stream! stream, Egami.ContentCredentials.ContentCredentialsOptions? options = null, Egami.EgamiContext? context = null, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Egami.ContentCredentials.C2paVerification?>!
+*REMOVED*Egami.Formats.Exr.ExrCompression.Htj2k256 = 11 -> Egami.Formats.Exr.ExrCompression
+*REMOVED*Egami.Formats.Exr.ExrCompression.Htj2k32 = 12 -> Egami.Formats.Exr.ExrCompression
+*REMOVED*Egami.Formats.Exr.ExrCompression.Zstd = 10 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Htj2k256 = 10 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Htj2k32 = 11 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Lj2k = 12 -> Egami.Formats.Exr.ExrCompression
+Egami.Formats.Exr.ExrCompression.Zstd = 13 -> Egami.Formats.Exr.ExrCompression
