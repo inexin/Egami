@@ -8,9 +8,6 @@ internal readonly record struct J2kComponent(int Precision, bool Signed, int Dx,
 {
     /// <summary>Gets whether an NLT marker of type 3 (T.801) flips the other bits of the component's negative samples.</summary>
     internal bool BinaryComplement { get; init; }
-
-    /// <summary>Gets the table of an NLT marker of type 4, applied before the binary complement.</summary>
-    internal J2kNltTable? Table { get; init; }
 }
 
 /// <summary>The coding style of one component, from COD and COC (T.800 A.6.1 and A.6.2).</summary>
@@ -188,6 +185,12 @@ internal sealed class J2kCodestream
 
     /// <summary>Gets the main header's COC for each component, or <see langword="null"/>.</summary>
     internal J2kCodingStyle?[] MainCoc { get; private set; } = [];
+
+    /// <summary>
+    /// Gets each component's table of an NLT marker of type 4, applied before the binary complement. Apart from
+    /// <see cref="Components"/>, whose elements are passed by value for every sample.
+    /// </summary>
+    internal J2kNltTable?[] NltTables { get; private set; } = [];
 
     internal J2kQuantization MainQcd { get; private set; } = new();
 
@@ -436,7 +439,8 @@ internal sealed class J2kCodestream
                 throw new InvalidDataException("NLT does not fit the component's bit depth.");
             }
 
-            Components[c] = named with { BinaryComplement = true, Table = table };
+            Components[c] = named with { BinaryComplement = true };
+            NltTables[c] = table;
         }
     }
 
@@ -525,6 +529,7 @@ internal sealed class J2kCodestream
         }
 
         MainCoc = new J2kCodingStyle?[csiz];
+        NltTables = new J2kNltTable?[csiz];
         MainQcc = new J2kQuantization?[csiz];
         RoiShifts = new int[csiz];
     }

@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Collections.Concurrent;
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.ExceptionServices;
 
 namespace Egami.Formats.Jpeg2000;
@@ -223,7 +224,7 @@ internal sealed class J2kDecoder
                 : null;
             int stride = highest.Width;
             long size = (long)highest.Width * highest.Height;
-            if (component.Table is not null && tc.Style.Reversible)
+            if (_stream.NltTables[c] is not null && tc.Style.Reversible)
             {
                 throw new InvalidDataException($"Component {c} has an NLT table and the reversible wavelet, which cannot undo it.");
             }
@@ -528,28 +529,40 @@ internal sealed class J2kDecoder
             {
                 StoreRow(integers.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
             }
-            else if (component.Table is { } table)
-            {
-                table.Map(floats!.AsSpan(y * w, w), target);
-            }
-            else if (component.Precision > 30)
-            {
-                // Signed, so no level shift; the conversion saturates.
-                ReadOnlySpan<float> source = floats!.AsSpan(y * w, w);
-                for (int x = 0; x < w; x++)
-                {
-                    target[x] = (int)MathF.Round(source[x]);
-                }
-            }
             else
             {
-                StoreRow(floats!.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
+                StoreFloats(component, _stream.NltTables[c], floats!.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
             }
 
             if (complement != 0)
             {
                 FlipNegatives(target, complement);
             }
+        }
+    }
+
+    /// <summary>
+    /// Stores a row the irreversible wavelet gave. Kept out of <see cref="Store(J2kTileComponent, int, int, int[], float[], J2kImage)"/>,
+    /// whose loop over integer rows gets slower with more in it.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void StoreFloats(J2kComponent component, J2kNltTable? table, ReadOnlySpan<float> source, Span<int> target, int shift, int min, int max)
+    {
+        if (table is not null)
+        {
+            table.Map(source, target);
+        }
+        else if (component.Precision > 30)
+        {
+            // Signed, so no level shift; the conversion saturates.
+            for (int x = 0; x < source.Length; x++)
+            {
+                target[x] = (int)MathF.Round(source[x]);
+            }
+        }
+        else
+        {
+            StoreRow(source, target, shift, min, max);
         }
     }
 
