@@ -149,7 +149,9 @@ scored lowest, a `BarcodePrintMeasurement` for each, and each `BarcodePrintScanL
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check)]
 
 `BarcodePrintCheckOptions` takes the real bar width, and a `BarcodePrintCalibration` of a white and a black of known
-reflectance. Set `Metadata.ColorSpace` to linear for camera frames whose values are proportional to light:
+reflectance. Set `Metadata.ColorSpace` to linear for camera frames whose values are proportional to light. The check
+measures the picture, so blur and too few pixels count against the print: use a sharp picture with about 6 pixels or more a
+narrow bar.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check-options)]
 

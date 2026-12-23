@@ -66,13 +66,11 @@ All six series A to F run the right way in the linear run; in the sRGB run modul
 ### Differences and their causes
 
 - **Modulation reads about 13 points low** wherever the print is not faulted in modulation (the series that is, UPC#08-12,
-  is within 5). Modulation and defects both depend on the size of the measuring spot, which the spreadsheet does not name.
-  The estimate, 0.8 of the narrowest bar, is wider than the spot GS1 names for EAN/UPC, and a wider spot smooths narrow
-  elements.
+  is within 5). See [Why modulation reads low](#why-modulation-reads-low): most of it is in the pictures themselves.
 - **Defects read low** on the spot and void series (UPC#15-17 and #20-22, EAN-13 and EAN128 defects), in order but about
-  0.6 of the spreadsheet's values: the same spot. As a check of that cause only, a run with `BarWidthMillimeters = 0.26`
-  (spot 0.125 mm, about half a bar) puts 46 of 49 defect values and 17 of 52 modulation values within the bounds. The size of
-  these prints is not known, and nothing was changed to use it.
+  0.6 of the spreadsheet's values. The likely cause is the measuring spot, which the spreadsheet does not name: the estimate,
+  0.8 of the narrowest bar, is wide. With a spot of 0.35 to 0.5 of the narrowest bar 46 or 47 of 49 are within the bounds.
+  Nothing was changed to use this.
 - **Code 39 decodability** (three of four) reads 22 to 31 points low, and **interleaved 2 of 5** reads 19 to 23 points low on
   the master, defects and contrast pictures and 17 high on the low-decodability one. Egami measures two-width symbologies by
   its own rule (see the checklist); the spreadsheet's formula is not published in a source Egami uses.
@@ -86,3 +84,45 @@ All six series A to F run the right way in the linear run; in the sRGB run modul
   UPC#01 sits at the limit of 8. These measured values are Egami's; the marks are visible in the pictures.
 
 The spreadsheet's values are not repeated here: like the pictures, they are for local testing only.
+
+## Why modulation reads low
+
+Measured 2026-12-23, all pictures taken as linear.
+
+**Not the measuring spot.** Modulation with the spot set to each share of the narrowest bar (by a temporary change, not an
+option):
+
+| Spot | 0.02 | 0.2 | 0.35 | 0.5 | 0.65 | 0.8 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mean, Egami minus spreadsheet, points | -11.5 | -10.6 | -10.4 | -10.1 | -11.2 | -13.0 |
+| Within 10 points, of 52 | 17 | 20 | 21 | 17 | 16 | 12 |
+
+**The pictures do not hold the values.** A separate script, with none of Egami's code and no spot, took modulation from the
+raw values along single rows (51 pictures; UPC#07 is too faint for it). On the 46 not faulted in modulation the raw pixels
+are on average 11 points under the spreadsheet, 29 of them more than 10 under, and one above. Egami with almost no spot
+agrees with the script within a point on eight of nine pictures tried (4 points on the ninth). Any spot only lowers the
+value, so no setting of this check could reach the spreadsheet's from these pixels. In the pictures a narrow space does not
+return to the level of the paper: blur of the camera's optics, or of the print as photographed. The spreadsheet's column is
+headed "TestChart", so its values probably describe the printed chart, measured with other optics.
+
+Also ruled out:
+
+- **Too few pixels.** The pictures have about 4 to 9 pixels a narrow bar, and the gap does not shrink with more of them
+  (correlation -0.37 the other way).
+- **A wrong edge.** On 456 of 520 scan lines the weakest edge is a narrow space beside its bar; on 50 a wider space; on 14 a
+  space under 0.6 of a bar, all in the two Code 39 pictures with faults, where the spaces really are that narrow. None is a
+  quiet zone or an alignment mark.
+
+**What pixels cost.** Drawn EAN-13 and Code 128 with a known Gaussian blur match, within 1.5 points, a round spot laid over
+the drawing blurred by two one-pixel squares: the camera's pixel, and the square Egami takes each pixel to be. The second is
+Egami's own. It lowers modulation by about 3.5 points at 3 pixels a narrow bar, 2 at 4, 1 at 6 and 0.5 at 8. Against an
+instrument with no pixels at all the whole loss is up to 8, 4, 2 and 1 points. At the size of these pictures it explains
+about 1 of the 13. It is left as it is: no source Egami uses says how to take it out.
+
+## When to trust the modulation score
+
+It is the modulation of the **picture**, which is the print's less what the camera lost. It can be trusted as a measure of
+the print when the picture is sharp, is linear or says so, and has about 6 pixels or more a narrow bar. A soft picture, or a
+small one, reads low: a score can then be a grade's width (1.0) under what a verifier would give the same print. In these
+pictures the error is nearly always on the strict side.
+

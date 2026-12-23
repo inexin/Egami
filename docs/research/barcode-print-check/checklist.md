@@ -67,7 +67,8 @@ No source Egami uses states these.
 - **Spot size without a real size**: 0.8 of the narrowest bar, and the result says so. The narrowest bar is the width an
   eighth of the elements stay under, so that a sliver from a void does not set it.
 - **No score under 2 pixels a narrow bar.** Measured with drawn EAN-13, Code 128, Code 39, ITF and DataBar at eight phases:
-  from 1.8 pixels up every score is 4.0; at 1.6 it falls to 3.9; at 1.4 to 3.2; at 1.2 to 0.
+  from 1.8 pixels up every score is 4.0; at 1.6 it falls to 3.9; at 1.4 to 3.2; at 1.2 to 0. Those were sharp drawings: a
+  blurred picture of small bars reads lower in modulation than a larger one (see [comparison.md](comparison.md)).
 - **Clipped** (paper 255 and ink 0) gives no score unless `AcceptClipped` is set.
 - **Light bars on a dark background** give no score.
 - The bar direction is straightened from the edges of nearby lines, and the bar height found where lines stop matching; the
