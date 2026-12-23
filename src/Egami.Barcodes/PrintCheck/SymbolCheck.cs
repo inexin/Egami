@@ -20,6 +20,8 @@ internal sealed class SymbolCheck
     // How far the bars reach from the origin along the reading direction, and the first and last edges' tolerance.
     private float _length;
 
+    private BarcodePrintEdition _edition;
+
     private SymbolCheck(ReflectanceImage image) => _image = image;
 
     public static BarcodePrintCheck Run(ReflectanceImage image, BarcodeResult barcode, BarcodePrintCheckOptions options, double? dotsPerInch)
@@ -77,6 +79,10 @@ internal sealed class SymbolCheck
         double spotMillimeters = millimeters is double x ? PrintLimits.Spot(x) : 0;
         bool estimated = spotMillimeters == 0;
         double spot = estimated ? PrintLimits.EstimatedSpot * narrowest : spotMillimeters / millimeters!.Value * width;
+
+        // The bars are found the same way in both editions; the lines that are measured are cut by the edition's rules.
+        _edition = options.Edition;
+        _profile.Edition = _edition;
         var lines = new BarcodePrintScanLine[Lines];
         var paper = new List<byte>();
         var ink = new List<byte>();
@@ -126,10 +132,10 @@ internal sealed class SymbolCheck
                 mean += line.Measurements[m].Score;
             }
 
-            measurements[m] = new BarcodePrintMeasurement((BarcodePrintParameter)m, value / Lines, PrintLimits.Round(mean / Lines));
+            measurements[m] = new BarcodePrintMeasurement((BarcodePrintParameter)m, value / Lines, PrintLimits.Round(mean / Lines, _edition));
         }
 
-        return new BarcodePrintCheck(barcode, lines, measurements, PrintLimits.Round(score / Lines))
+        return new BarcodePrintCheck(barcode, lines, measurements, PrintLimits.Round(score / Lines, _edition))
         {
             BarWidth = width,
             SpotDiameter = spot,
@@ -445,10 +451,10 @@ internal sealed class SymbolCheck
             (darkestShare, darkestShare <= PrintLimits.MaximumBarShare ? 4 : 0),
             (lowestEdge, lowestEdge >= PrintLimits.MinimumEdgeContrast ? 4 : 0),
             (Math.Min(quietBefore, quietAfter), quiet ? 4 : 0),
-            (contrast, PrintLimits.Score(BarcodePrintParameter.SymbolContrast, contrast)),
-            (modulation, PrintLimits.Score(BarcodePrintParameter.Modulation, modulation)),
-            (defects, PrintLimits.Score(BarcodePrintParameter.Defects, defects)),
-            (room, PrintLimits.Score(BarcodePrintParameter.Decodability, room)),
+            (contrast, PrintLimits.Score(BarcodePrintParameter.SymbolContrast, contrast, _edition)),
+            (modulation, PrintLimits.Score(BarcodePrintParameter.Modulation, modulation, _edition)),
+            (defects, PrintLimits.Score(BarcodePrintParameter.Defects, defects, _edition)),
+            (room, PrintLimits.Score(BarcodePrintParameter.Decodability, room, _edition)),
         ];
         double score = 4;
         for (int i = 0; i < Parameters; i++)

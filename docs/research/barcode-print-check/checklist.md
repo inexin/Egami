@@ -14,15 +14,32 @@ or text was copied from any source; only facts and limits were taken.
 | Keyence | Barcode verification guide, <https://www.keyence.com/resources/barcode-2d-code-verification-guide_689418001.jsp> |
 | Preview | ISO/IEC 15416:2025, the free preview, <https://standards.iteh.ai/catalog/standards/iso/e8905f73-7cc2-40c2-96e3-26e0c27717c1/iso-iec-15416-2025> |
 
-## Which edition the limits follow
+## The two editions
 
-The limits and the measurement follow ISO/IEC 15416:2016 as Axicon and Cognex describe it: the threshold halfway between the
-lightest and darkest reflectance, symbol contrast as their difference, and straight lines between the limits.
+`BarcodePrintCheckOptions.Edition` picks the rules: **2016**, the default (the maintainer's decision, 2026-12-23), or **2025**.
 
-The 2025 edition changed this. The preview confirms a new threshold, new highest and lowest reflectance and continuous
-grades; Keyence alone, of the sources here, gives numbers for it: a threshold that best separates the two groups of values,
-the highest and lowest taken as the average of the top and bottom 3%, and limits of 62.5/47.5/30/17.5 (symbol contrast),
-65/55/45/35 (modulation) and 17.5/22.5/27.5/30 (defects). Egami stays on 2016 (the maintainer's decision, 2026-12-23); 2025 can follow when a second source publishes its numbers.
+- **2016** is ISO/IEC 15416:2016 as Axicon and Cognex describe it: the threshold halfway between the lightest and darkest
+  reflectance, symbol contrast as their difference, and straight lines between the limits (fractional grading, Axicon).
+- **2025** rests on **one source**: Keyence, a verifier maker's guide. The free preview of the standard confirms that the
+  threshold, the highest and lowest reflectance and the grading changed, but gives no numbers for them.
+
+| 2025 rule | What Egami does | Basis |
+| --- | --- | --- |
+| Threshold | The value leaving the least variance within the light and within the dark samples of a scan line, each weighted by their number | Keyence: least sum of the variances within the two groups. The weighting is Egami's reading. |
+| Highest and lowest reflectance | The averages of the highest and lowest 3% of a scan line's samples, quiet zones included | Keyence: 3% of the code area. Taking the scan line with its quiet zones as that area is Egami's. |
+| Where those are used | Symbol contrast, modulation, defects, minimum reflectance | Egami: they are what the highest and lowest reflectance are. |
+| Grades of symbol contrast | 3.5, 2.5, 1.5, 0.5 reached at 62.5, 47.5, 30, 17.5 % | Keyence |
+| Grades of modulation | the same at 65, 55, 45, 35 % | Keyence |
+| Grades of defects | the same at 17.5, 22.5, 27.5 %; over 30 % scores 0 | Keyence, which puts exactly 30 % in its lowest grade; Egami scores it 1.0 as in 2016. |
+| Scores | Values are not rounded first; scores are rounded down to a tenth | Keyence's example (50 % contrast scores 2.6) and its boundaries, which only come out exactly so |
+
+Keyence's boundaries lie halfway between the 2016 limits: they are where the same straight lines between the same limits
+reach each half grade. So the limits themselves do not differ between the editions.
+
+**Keyence says nothing about these, so 2025 keeps the 2016 rule**: decodability and its limits, decode, minimum reflectance
+(at most half), minimum edge contrast (15), quiet zones, the ten scan lines, the spot sizes, defects and modulation as
+measurements, and averaging the lines. Finding the bars and their height also stays as it is: the edition decides only how the
+measured lines are cut and scored.
 
 ## Rules
 
@@ -33,12 +50,12 @@ Sample tests are in `tests/Egami.Barcodes.Tests/PrintCheckTests.cs`.
 | Red light, 660 nm: the red channel is measured | | GS1 (symbol quality, wavelength) | `RedInkIsInvisibleToTheCheck` |
 | sRGB to linear reflectance, unless the picture says linear | | IEC 61966-2-1 | all drawn pictures |
 | Ten scan lines over the middle 80% of the bar height | | Axicon, Cognex, Preview | `CleanDrawnBarcodesScoreFour` |
-| One threshold, halfway between lightest and darkest | | Cognex, Axicon (2016) | `Decodability` |
+| One threshold, halfway between lightest and darkest (2016) | | Cognex, Axicon (2016) | `Decodability` |
 | Symbol contrast, score 4/3/2/1 | 70/55/40/20 %, 0 at 15 | Axicon, Cognex | `SymbolContrast` |
 | Modulation: weakest edge contrast over symbol contrast | 70/60/50/40 %, 0 at 30 | Axicon, Cognex | `Modulation` |
 | Defects: largest peak-to-valley in an element or quiet zone over symbol contrast | 15/20/25/30 %, 0 above 30 | Axicon; definitions from Preview | `Defects` |
 | Decodability | 62/50/37/25 %, 0 at 20 | Axicon, Cognex | `Decodability` |
-| Values are rounded to whole percent before scoring | | Axicon | the limit tests |
+| Values are rounded to whole percent before scoring (2016) | | Axicon | the limit tests |
 | Minimum reflectance: darkest at most half the lightest | pass/fail | Cognex, Axicon | `MinimumReflectance` |
 | Minimum edge contrast | 15 %, pass/fail | Cognex, Axicon | `MinimumEdgeContrast` |
 | Decode | pass/fail | Cognex, Axicon | `ClippedPictureHasNoScoreUnlessAccepted` and the others |
@@ -54,7 +71,7 @@ Sample tests are in `tests/Egami.Barcodes.Tests/PrintCheckTests.cs`.
 
 No source Egami uses states these.
 
-- **Score from 0.0 to 4.0 in steps of 0.1**, and each measurement of a symbol is the average of its lines.
+- **Score from 0.0 to 4.0 in steps of 0.1** (2016 rounds to the nearest, 2025 down), and each measurement of a symbol is the average of its lines.
 - **Straight lines between the limits** also for defects and decodability.
 - **Two-width symbologies** (Code 39, Codabar, ITF other than 14 digits, and the start and stop of ITF-14): decodability is how
   far each element is from the point halfway between the symbol's average narrow and wide widths, as a share of half their

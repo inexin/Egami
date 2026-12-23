@@ -8,7 +8,10 @@ namespace Egami.Barcodes;
 /// </example>
 public enum BarcodePrintParameter
 {
-    /// <summary>The scan line reads with one fixed threshold, halfway between its lightest and darkest reflectance. Pass or fail.</summary>
+    /// <summary>
+    /// The scan line reads with one fixed threshold, halfway between its lightest and darkest reflectance (in the 2025 edition,
+    /// the one that best separates light from dark). Pass or fail.
+    /// </summary>
     Decode,
 
     /// <summary>The darkest bar reflects at most half as much light as the lightest space. Pass or fail.</summary>
@@ -138,6 +141,9 @@ public sealed class BarcodePrintCheck
 
     /// <summary>Gets the score from 0.0 to 4.0, the average of the scan lines' scores, or <see langword="null"/> when there is none (see <see cref="Issue"/>).</summary>
     public double? Score { get; }
+
+    /// <summary>Gets the edition of ISO/IEC 15416 whose rules were used (<see cref="BarcodePrintCheckOptions.Edition"/>).</summary>
+    public BarcodePrintEdition Edition { get; internal set; }
 
     /// <summary>Gets why there is no score, or <see cref="BarcodePrintIssue.None"/>.</summary>
     public BarcodePrintIssue Issue { get; }

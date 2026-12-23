@@ -60,6 +60,7 @@ public static class BarcodePrintChecker
         for (int i = 0; i < checks.Length; i++)
         {
             checks[i] = SymbolCheck.Run(image, found[i], options, dotsPerInch);
+            checks[i].Edition = options.Edition;
         }
 
         return checks;
