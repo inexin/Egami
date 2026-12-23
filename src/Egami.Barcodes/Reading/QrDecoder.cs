@@ -28,6 +28,9 @@ internal static class QrDecoder
         return DecodeOnce(Transpose(grid)) is DecodedData mirrored ? mirrored with { Mirrored = true } : null;
     }
 
+    /// <summary>Decodes the grid as it is and fills <paramref name="trace"/>, for the print check.</summary>
+    internal static DecodedData? Decode(BarcodeModules grid, PrintTrace trace) => DecodeOnce(grid, trace);
+
     internal static BarcodeModules Transpose(BarcodeModules grid)
     {
         int n = grid.Width;
@@ -113,7 +116,7 @@ internal static class QrDecoder
         return s_placements[version]!;
     }
 
-    private static DecodedData? DecodeOnce(BarcodeModules grid)
+    private static DecodedData? DecodeOnce(BarcodeModules grid, PrintTrace? trace = null)
     {
         int size = grid.Width;
         if (size != grid.Height || size < 21 || size > 177 || (size - 17) % 4 != 0)
@@ -178,12 +181,19 @@ internal static class QrDecoder
 
         byte[] data = new byte[dataCount];
         int corrected = 0, d = 0;
-        foreach (int[] b in block)
+        int[]? errors = trace is null ? null : new int[blocks];
+        for (int number = 0; number < blocks; number++)
         {
+            int[] b = block[number];
             int fixedCount = ReedSolomon.Decode(GaloisField.Qr, b, checkCount);
             if (fixedCount < 0)
             {
                 return null;
+            }
+
+            if (errors is not null)
+            {
+                errors[number] = fixedCount;
             }
 
             corrected += fixedCount;
@@ -193,9 +203,66 @@ internal static class QrDecoder
             }
         }
 
+        if (trace is not null)
+        {
+            Trace(trace, version, level, mask, block, checkCount, errors!);
+        }
+
         return Parse(data, version) is DecodedData parsed
             ? parsed with { ErrorsCorrected = corrected, Version = version, ErrorLevel = LevelNames[level], SymbolSize = new Size(size, size) }
             : null;
+    }
+
+    /// <summary>The blocks' codewords in their places in the symbol, and the symbol the corrected codewords make.</summary>
+    private static void Trace(PrintTrace trace, int version, int level, int mask, int[][] block, int checkCount, int[] errors)
+    {
+        int size = 17 + (4 * version), blocks = block.Length, longest = 0;
+        int[] placement = Placement(version);
+        byte[] codewords = new byte[QrTables.TotalCodewords[version - 1]];
+        var modules = new int[blocks][];
+        for (int b = 0; b < blocks; b++)
+        {
+            modules[b] = new int[block[b].Length * 8];
+            longest = Math.Max(longest, block[b].Length - checkCount);
+        }
+
+        int k = 0;
+        void Place(int b, int i)
+        {
+            codewords[k] = (byte)block[b][i];
+            for (int bit = 0; bit < 8; bit++)
+            {
+                int at = placement[(k * 8) + bit];
+                modules[b][(i * 8) + bit] = ((at >> 8) * size) + (at & 0xFF);
+            }
+
+            k++;
+        }
+
+        for (int i = 0; i < longest; i++)
+        {
+            for (int b = 0; b < blocks; b++)
+            {
+                if (i < block[b].Length - checkCount)
+                {
+                    Place(b, i);
+                }
+            }
+        }
+
+        for (int i = 0; i < checkCount; i++)
+        {
+            for (int b = 0; b < blocks; b++)
+            {
+                Place(b, block[b].Length - checkCount + i);
+            }
+        }
+
+        trace.Dark = QrMatrix.Build(version, level, codewords, mask).Modules;
+        for (int b = 0; b < blocks; b++)
+        {
+            trace.Blocks.Add(new PrintBlock(modules[b], checkCount, errors[b]));
+        }
     }
 
     /// <summary>Reads both copies of the format information and returns the level and mask of the nearest valid word (at most 3 bits off).</summary>

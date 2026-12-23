@@ -8,7 +8,10 @@ namespace Egami.Barcodes;
 /// </example>
 public enum BarcodePrintParameter
 {
-    /// <summary>The scan line reads with one fixed threshold, halfway between its lightest and darkest reflectance. Pass or fail.</summary>
+    /// <summary>
+    /// The scan line, or the 2D symbol, reads with one fixed threshold, halfway between its lightest and darkest reflectance.
+    /// Pass or fail.
+    /// </summary>
     Decode,
 
     /// <summary>The darkest bar reflects at most half as much light as the lightest space. Pass or fail.</summary>
@@ -23,7 +26,10 @@ public enum BarcodePrintParameter
     /// <summary>The lightest reflectance minus the darkest, in percent.</summary>
     SymbolContrast,
 
-    /// <summary>The weakest edge's contrast as a share of the symbol contrast, in percent.</summary>
+    /// <summary>
+    /// In a linear barcode the weakest edge's contrast as a share of the symbol contrast, in percent; in a 2D symbol how far
+    /// its weakest codeword that counts is from the threshold, as a share of half the contrast, allowing for error correction.
+    /// </summary>
     Modulation,
 
     /// <summary>The largest spot in a space or void in a bar as a share of the symbol contrast, in percent. Less is better.</summary>
@@ -31,6 +37,27 @@ public enum BarcodePrintParameter
 
     /// <summary>How much of the width tolerance is left before a bar or space reads as another width, in percent.</summary>
     Decodability,
+
+    /// <summary>The error correction a 2D symbol has left in its worst block, in percent.</summary>
+    UnusedErrorCorrection,
+
+    /// <summary>
+    /// Damage to the parts of a 2D symbol that are the same in every symbol (finder, timing, alignment and format patterns,
+    /// solid sides, clock tracks and quiet zones): the share of their modules that read wrong, in percent.
+    /// </summary>
+    FixedPatternDamage,
+
+    /// <summary>How much wider than tall, or taller than wide, a 2D symbol's modules are, in percent. Less is better.</summary>
+    AxialNonuniformity,
+
+    /// <summary>The largest distance of a part of a 2D symbol's grid from even spacing, in percent of a module. Less is better.</summary>
+    GridNonuniformity,
+
+    /// <summary>
+    /// By how much a 2D symbol's dark modules are too large (positive) or too small (negative), in percent of a module. Near
+    /// zero is better.
+    /// </summary>
+    PrintGrowth,
 }
 
 /// <summary>Why a barcode got no print check score.</summary>
@@ -61,8 +88,8 @@ public enum BarcodePrintIssue
 /// <summary>One measurement: its value and its score from 0.0 (worst) to 4.0 (best). Pass or fail measurements score 4.0 or 0.0.</summary>
 /// <param name="Parameter">What was measured.</param>
 /// <param name="Value">
-/// The measured value: percent for contrast, modulation, defects, decodability, minimum reflectance (the darkest as a share of the
-/// lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole barcode is the
+/// The measured value: percent for contrast, modulation, defects, decodability, the 2D measurements, minimum reflectance (the
+/// darkest as a share of the lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole barcode is the
 /// average over its scan lines.
 /// </param>
 /// <param name="Score">The score; a value of a whole barcode is the average over its scan lines.</param>
@@ -145,20 +172,24 @@ public sealed class BarcodePrintCheck
     /// <summary>Gets the measurement with the lowest average score, or <see langword="null"/> when all are 4.0 or there is no score.</summary>
     public BarcodePrintParameter? Lowest { get; }
 
-    /// <summary>Gets each measurement averaged over the scan lines, in <see cref="BarcodePrintParameter"/> order; empty without a score.</summary>
+    /// <summary>
+    /// Gets the measurements in <see cref="BarcodePrintParameter"/> order: for a linear barcode those from decode to
+    /// decodability, each averaged over the scan lines; for a 2D symbol decode, symbol contrast, modulation and those after
+    /// decodability (only the first two when the symbol's content could not be read back). Empty without a score.
+    /// </summary>
     public IReadOnlyList<BarcodePrintMeasurement> Measurements { get; }
 
-    /// <summary>Gets the ten scan lines, from one end of the bars to the other; empty without a score.</summary>
+    /// <summary>Gets a linear barcode's ten scan lines, from one end of the bars to the other; empty for a 2D symbol and without a score.</summary>
     public IReadOnlyList<BarcodePrintScanLine> ScanLines { get; }
 
-    /// <summary>Gets the measured width of a narrow bar (the X dimension) in pixels.</summary>
+    /// <summary>Gets the measured width of a narrow bar or a module (the X dimension) in pixels.</summary>
     public double BarWidth { get; internal init; }
 
     /// <summary>Gets the diameter in pixels of the round measuring spot the picture was read through.</summary>
     public double SpotDiameter { get; internal init; }
 
     /// <summary>
-    /// Gets a value indicating whether the spot size is an estimate, 80% of the narrowest bar, because neither the picture's
+    /// Gets a value indicating whether the spot size is an estimate, 80% of the narrowest bar or of a module, because neither the picture's
     /// resolution nor <see cref="BarcodePrintCheckOptions.BarWidthMillimeters"/> gave a real size.
     /// </summary>
     public bool SpotEstimated { get; internal init; }

@@ -56,14 +56,19 @@ Egami.Barcodes.BarcodePrintMeasurement.Score.init -> void
 Egami.Barcodes.BarcodePrintMeasurement.Value.get -> double
 Egami.Barcodes.BarcodePrintMeasurement.Value.init -> void
 Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.AxialNonuniformity = 10 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.Decodability = 7 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.Decode = 0 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.Defects = 6 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.FixedPatternDamage = 9 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.GridNonuniformity = 11 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.MinimumEdgeContrast = 2 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.MinimumReflectance = 1 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.Modulation = 5 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.PrintGrowth = 12 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.QuietZone = 3 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintParameter.SymbolContrast = 4 -> Egami.Barcodes.BarcodePrintParameter
+Egami.Barcodes.BarcodePrintParameter.UnusedErrorCorrection = 8 -> Egami.Barcodes.BarcodePrintParameter
 Egami.Barcodes.BarcodePrintScanLine
 Egami.Barcodes.BarcodePrintScanLine.End.get -> System.Numerics.Vector2
 Egami.Barcodes.BarcodePrintScanLine.Measurements.get -> System.Collections.Generic.IReadOnlyList<Egami.Barcodes.BarcodePrintMeasurement>!

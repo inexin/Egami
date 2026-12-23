@@ -339,7 +339,7 @@ public class PrintCheckTests
     }
 
     /// <summary>The picture turned about its middle, on white, between pixels.</summary>
-    private static Raster<Gray8> Turn(Raster<Gray8> raster, float degrees)
+    internal static Raster<Gray8> Turn(Raster<Gray8> raster, float degrees)
     {
         int size = (int)Math.Ceiling(Math.Sqrt((raster.Width * raster.Width) + (raster.Height * raster.Height)));
         Raster<Gray8> turned = Raster.Create<Gray8>(size, size);
