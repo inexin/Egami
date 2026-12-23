@@ -157,6 +157,10 @@ narrow bar, or 4 or more a module of a 2D symbol.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check-options)]
 
+`Edition` picks the rules of ISO/IEC 15416:2016 (the default) or 2025, and each result says which were used. The 2025 rules set
+the threshold where it best separates light from dark, average the lightest and darkest 3% of a scan line, and round grades
+down. Their numbers rest on one published source, a verifier maker's guide. Either way the score is not an ISO grade.
+
 ## Speed
 
 The reader allocates per call only and can run on many threads at once. On one thread it reads the ZXing test images in

@@ -27,26 +27,28 @@ internal static class ToneCurves
     /// <summary>
     /// Maps one linear value (relative to reference white) to 0..1 for a source whose brightest light is
     /// <paramref name="sourcePeak"/>, also relative to reference white. A peak at or below 1 needs no mapping.
+    /// <paramref name="target"/> maps to 0..target instead, for a screen with room above white.
     /// </summary>
-    public static double Map(ToneMapping method, double value, double sourcePeak)
+    public static double Map(ToneMapping method, double value, double sourcePeak, double target = 1)
     {
         if (!(value > 0))
         {
             return 0;
         }
 
-        if (method == ToneMapping.Clip || sourcePeak <= 1)
+        if (method == ToneMapping.Clip || sourcePeak <= target)
         {
-            return Math.Min(value, 1);
+            return Math.Min(value, target);
         }
 
         if (method == ToneMapping.Reinhard)
         {
-            double white = sourcePeak * sourcePeak;
-            return Math.Min(value * (1 + (value / white)) / (1 + value), 1);
+            double v = value / target, peak = sourcePeak / target;
+            double white = peak * peak;
+            return Math.Min(v * (1 + (v / white)) / (1 + v), 1) * target;
         }
 
-        return Bt2390(value * ReferenceWhite, sourcePeak * ReferenceWhite, ReferenceWhite) / ReferenceWhite;
+        return Bt2390(value * ReferenceWhite, sourcePeak * ReferenceWhite, target * ReferenceWhite) / ReferenceWhite;
     }
 
     /// <summary>

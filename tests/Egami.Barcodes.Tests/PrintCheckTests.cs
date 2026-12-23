@@ -22,7 +22,7 @@ public class PrintCheckTests
 
     public static TheoryData<string> Kinds => ["ean13", "ean13-addon", "ean8", "upca", "upce", "code128", "gs1-128", "itf14", "itf", "code39", "code93", "codabar", "databar", "databar-truncated", "databar-limited", "databar-expanded"];
 
-    private static Barcode Make(string kind) => kind switch
+    internal static Barcode Make(string kind) => kind switch
     {
         "ean13" => Barcode.Ean13("978020137962"),
         "ean13-addon" => Barcode.Ean13("978020137962", new EanUpcOptions { AddOn = "51295" }),
@@ -82,7 +82,7 @@ public class PrintCheckTests
     }
 
     /// <summary>Paper at sRGB 245 and ink at 30, as a good print scans: nothing is clipped.</summary>
-    private static void Recolor(Raster<Gray8> raster)
+    internal static void Recolor(Raster<Gray8> raster)
     {
         for (int y = 0; y < raster.Height; y++)
         {

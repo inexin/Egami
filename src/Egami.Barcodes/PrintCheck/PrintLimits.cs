@@ -38,8 +38,14 @@ internal static class PrintLimits
     /// <summary>The average of the five Data Matrix part grades: 4, 3.5, 3 and 2.5 score 4, 3, 2 and 1.</summary>
     public static double Average(double grades) => grades >= 4 ? 4 : grades < 2.5 ? 0 : 1 + ((grades - 2.5) * 2);
 
-    /// <summary>The score of a value in percent for one of the four graded measurements: 0.0 to 4.0 in steps of 0.1.</summary>
-    public static double Score(BarcodePrintParameter parameter, double value)
+    /// <summary>The share of a scan line's samples the 2025 edition averages for its highest and lowest reflectance.</summary>
+    public const double ExtremeShare = 0.03;
+
+    /// <summary>
+    /// The score of a value in percent for one of the four graded measurements: 0.0 to 4.0 in steps of 0.1. Both editions
+    /// draw the same straight lines between the same limits; 2016 rounds the value to whole percent first, 2025 takes it as it is.
+    /// </summary>
+    public static double Score(BarcodePrintParameter parameter, double value, BarcodePrintEdition edition = BarcodePrintEdition.Edition2016)
     {
         // The 2D values that run the other way, scored to a tenth.
         double tenths = Math.Round(value, 1, MidpointRounding.AwayFromZero);
@@ -53,7 +59,7 @@ internal static class PrintLimits
                 return Round(tenths >= 60 ? 0 : tenths <= 10 ? 4 : tenths <= 28 ? 4 - ((tenths - 10) / 18) : tenths <= 34 ? 3 - ((tenths - 28) / 6) : tenths <= 40 ? 2 - ((tenths - 34) / 6) : 1 - ((tenths - 40) / 20));
         }
 
-        int percent = (int)Math.Round(value, MidpointRounding.AwayFromZero);
+        double percent = edition == BarcodePrintEdition.Edition2016 ? Math.Round(value, MidpointRounding.AwayFromZero) : value;
         double score = parameter switch
         {
             // From the value that scores 0.0 up to the values that score 1.0, 2.0, 3.0 and 4.0.
@@ -66,10 +72,17 @@ internal static class PrintLimits
             BarcodePrintParameter.Defects => percent > 30 ? 0 : percent <= 15 ? 4 : 1 + ((30 - percent) / 5.0),
             _ => throw new ArgumentOutOfRangeException(nameof(parameter), parameter, "Not a graded measurement."),
         };
-        return Round(score);
+        return Round(score, edition);
     }
 
-    public static double Round(double score) => Math.Round(score, 1, MidpointRounding.AwayFromZero);
+    /// <summary>
+    /// A score to one decimal: to the nearest in the 2016 edition, down in the 2025 edition, which makes its guide's grade
+    /// boundaries (the points halfway between the limits) come out exactly.
+    /// </summary>
+    public static double Round(double score, BarcodePrintEdition edition = BarcodePrintEdition.Edition2016) =>
+        edition == BarcodePrintEdition.Edition2016
+            ? Math.Round(score, 1, MidpointRounding.AwayFromZero)
+            : Math.Floor((score * 10) + 1e-4) / 10;
 
     /// <summary>The score of a 2D symbol's modulation in percent.</summary>
     public static double MatrixModulation(double value) =>

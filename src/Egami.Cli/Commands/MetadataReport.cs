@@ -214,6 +214,11 @@ internal static class MetadataReport
             output.WriteLine("  hdr            yes");
         }
 
+        if (metadata.Hdr?.AdaptiveToneMap is { } toneMap)
+        {
+            output.WriteLine($"  hdr curve      {Describe(toneMap)}");
+        }
+
         if (metadata.GainMap is not null)
         {
             output.WriteLine("  gain map       yes");
@@ -343,7 +348,46 @@ internal static class MetadataReport
 
         json.WriteEndArray();
         json.WriteBoolean("hdr", metadata.Hdr is not null);
+        if (metadata.Hdr?.AdaptiveToneMap is { } toneMap)
+        {
+            WriteCurve(json, toneMap);
+        }
+
         json.WriteBoolean("gainMap", metadata.GainMap is not null);
+        json.WriteEndObject();
+    }
+
+    private static string Describe(AdaptiveToneMap toneMap)
+    {
+        string white = string.Create(CultureInfo.InvariantCulture, $"reference white {toneMap.ReferenceWhite:0.#} cd/m2");
+        if (toneMap.Curve is not { } curve)
+        {
+            return white + ", no curve";
+        }
+
+        string alternates = curve.Alternates.Count == 0
+            ? "none (clip only)"
+            : string.Join(", ", curve.Alternates.Select(a => a.Headroom.ToString("0.##", CultureInfo.InvariantCulture)));
+        return string.Create(CultureInfo.InvariantCulture, $"{white}, headroom {curve.BaselineHeadroom:0.##} stops, alternates {alternates}{(curve.IsStandard ? " (standard curve)" : "")}");
+    }
+
+    private static void WriteCurve(Utf8JsonWriter json, AdaptiveToneMap toneMap)
+    {
+        json.WriteStartObject("hdrCurve");
+        json.WriteNumber("referenceWhite", toneMap.ReferenceWhite);
+        if (toneMap.Curve is { } curve)
+        {
+            json.WriteNumber("baselineHeadroom", curve.BaselineHeadroom);
+            json.WriteBoolean("standard", curve.IsStandard);
+            json.WriteStartArray("alternateHeadrooms");
+            foreach (HeadroomAlternate alternate in curve.Alternates)
+            {
+                json.WriteNumberValue(alternate.Headroom);
+            }
+
+            json.WriteEndArray();
+        }
+
         json.WriteEndObject();
     }
 

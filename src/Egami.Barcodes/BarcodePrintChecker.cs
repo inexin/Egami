@@ -63,9 +63,15 @@ public static class BarcodePrintChecker
         var checks = new BarcodePrintCheck[found.Count];
         for (int i = 0; i < checks.Length; i++)
         {
-            checks[i] = (found[i].Format & Matrix) != 0
-                ? MatrixCheck.Run(image, found[i], options, dotsPerInch)
-                : SymbolCheck.Run(image, found[i], options, dotsPerInch);
+            if ((found[i].Format & Matrix) != 0)
+            {
+                checks[i] = MatrixCheck.Run(image, found[i], options, dotsPerInch);
+            }
+            else
+            {
+                checks[i] = SymbolCheck.Run(image, found[i], options, dotsPerInch);
+                checks[i].Edition = options.Edition;
+            }
         }
 
         return checks;

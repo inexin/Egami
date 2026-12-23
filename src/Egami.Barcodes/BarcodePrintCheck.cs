@@ -9,8 +9,8 @@ namespace Egami.Barcodes;
 public enum BarcodePrintParameter
 {
     /// <summary>
-    /// The scan line, or the 2D symbol, reads with one fixed threshold, halfway between its lightest and darkest reflectance.
-    /// Pass or fail.
+    /// The scan line, or the 2D symbol, reads with one fixed threshold, halfway between its lightest and darkest reflectance (for
+    /// a linear barcode in the 2025 edition, the one that best separates light from dark). Pass or fail.
     /// </summary>
     Decode,
 
@@ -165,6 +165,12 @@ public sealed class BarcodePrintCheck
 
     /// <summary>Gets the score from 0.0 to 4.0, the average of the scan lines' scores, or <see langword="null"/> when there is none (see <see cref="Issue"/>).</summary>
     public double? Score { get; }
+
+    /// <summary>
+    /// Gets the edition of ISO/IEC 15416 whose rules were used for a linear barcode (<see cref="BarcodePrintCheckOptions.Edition"/>).
+    /// A 2D symbol's check does not depend on it, and there it is always <see cref="BarcodePrintEdition.Edition2016"/>.
+    /// </summary>
+    public BarcodePrintEdition Edition { get; internal set; }
 
     /// <summary>Gets why there is no score, or <see cref="BarcodePrintIssue.None"/>.</summary>
     public BarcodePrintIssue Issue { get; }

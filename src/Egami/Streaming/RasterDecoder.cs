@@ -180,7 +180,7 @@ public sealed class RasterDecoder : IDisposable
                 if (target is not null)
                 {
                     // The rows are converted, so the metadata says what they now mean, as ConvertColor records it.
-                    _upkept.SetColorProfile(target);
+                    _upkept.SetColorProfile(target, Colors.ColorTransformOptions.Default);
                 }
             }
 

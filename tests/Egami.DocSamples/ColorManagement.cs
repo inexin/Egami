@@ -364,6 +364,28 @@ public class ColorManagement
     }
 
     [Fact]
+    public void FollowHeadroomCurve()
+    {
+        using Raster<RgbaF32> source = Raster.Create<RgbaF32>(8, 8, new RgbaF32(0.7f, 0.6f, 0.5f, 1));
+        source.Metadata.CodePoints = ColorCodePoints.Rec2100Pq;
+        source.Metadata.Hdr = new HdrMetadata { AdaptiveToneMap = new AdaptiveToneMap(HeadroomCurve.Standard(2.3)) };
+
+        #region follow-headroom-curve
+        // To SDR, as the picture's curve says.
+        using Raster<Rgb8> sdr = source.ConvertColor<Rgb8>(ColorProfile.Srgb);
+
+        // For a screen with one stop of room above white (twice as bright), still in PQ.
+        using Raster<Rgb16> oneStop = source.ConvertColor<Rgb16>(ColorProfile.Rec2100Pq, new ColorTransformOptions { TargetHeadroom = 1 });
+
+        // Ignoring the curve: Egami's own tone mapping.
+        using Raster<Rgb8> own = source.ConvertColor<Rgb8>(ColorProfile.Srgb, new ColorTransformOptions { FollowHeadroomCurve = false });
+        #endregion
+
+        Assert.NotEqual(own.Row(0)[0], sdr.Row(0)[0]);
+        Assert.Null(oneStop.Metadata.Hdr?.AdaptiveToneMap);
+    }
+
+    [Fact]
     public void CodePoints()
     {
         #region code-points

@@ -77,6 +77,20 @@ public class MatrixPrintCheckTests
     [InlineData("qr")]
     [InlineData("microqr")]
     [InlineData("dm")]
+    public void TheEditionOfLinearBarcodesChangesNothing(string kind)
+    {
+        MatrixPrintPicture picture = Picture(kind);
+        (picture.Paper, picture.Ink, picture.Blur) = (70, 8, 0.3);
+        BarcodePrintCheck unset = Check(picture);
+        BarcodePrintCheck set = Check(picture, PrintCheckPicture.Options with { Edition = BarcodePrintEdition.Edition2025 });
+        Assert.Equal(Report(unset), Report(set));
+        Assert.Equal(BarcodePrintEdition.Edition2016, set.Edition);
+    }
+
+    [Theory]
+    [InlineData("qr")]
+    [InlineData("microqr")]
+    [InlineData("dm")]
     public void SmallTurnLargerScaleAndJpegChangeLittle(string kind)
     {
         using Raster<Gray8> clean = Picture(kind, 6).Draw();
