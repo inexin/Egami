@@ -117,18 +117,31 @@ Enum BarcodePrintParameter  <a class="header-action link-secondary" title="View 
   <h2 id="fields">Fields
 </h2>
   <dl class="parameters">
+    <dt id="Egami_Barcodes_BarcodePrintParameter_AxialNonuniformity"><code>AxialNonuniformity = 10</code></dt>
+  
+  <dd><p>How much wider than tall, or taller than wide, a 2D symbol's modules are, in percent. Less is better.</p>
+</dd>
     <dt id="Egami_Barcodes_BarcodePrintParameter_Decodability"><code>Decodability = 7</code></dt>
   
   <dd><p>How much of the width tolerance is left before a bar or space reads as another width, in percent.</p>
 </dd>
     <dt id="Egami_Barcodes_BarcodePrintParameter_Decode"><code>Decode = 0</code></dt>
   
-  <dd><p>The scan line reads with one fixed threshold, halfway between its lightest and darkest reflectance (in the 2025 edition,
-the one that best separates light from dark). Pass or fail.</p>
+  <dd><p>The scan line, or the 2D symbol, reads with one fixed threshold, halfway between its lightest and darkest reflectance (for
+a linear barcode in the 2025 edition, the one that best separates light from dark). Pass or fail.</p>
 </dd>
     <dt id="Egami_Barcodes_BarcodePrintParameter_Defects"><code>Defects = 6</code></dt>
   
   <dd><p>The largest spot in a space or void in a bar as a share of the symbol contrast, in percent. Less is better.</p>
+</dd>
+    <dt id="Egami_Barcodes_BarcodePrintParameter_FixedPatternDamage"><code>FixedPatternDamage = 9</code></dt>
+  
+  <dd><p>Damage to the parts of a 2D symbol that are the same in every symbol (finder, timing, alignment and format patterns,
+solid sides, clock tracks and quiet zones): the share of their modules that read wrong, in percent.</p>
+</dd>
+    <dt id="Egami_Barcodes_BarcodePrintParameter_GridNonuniformity"><code>GridNonuniformity = 11</code></dt>
+  
+  <dd><p>The largest distance of a part of a 2D symbol's grid from even spacing, in percent of a module. Less is better.</p>
 </dd>
     <dt id="Egami_Barcodes_BarcodePrintParameter_MinimumEdgeContrast"><code>MinimumEdgeContrast = 2</code></dt>
   
@@ -140,7 +153,13 @@ the one that best separates light from dark). Pass or fail.</p>
 </dd>
     <dt id="Egami_Barcodes_BarcodePrintParameter_Modulation"><code>Modulation = 5</code></dt>
   
-  <dd><p>The weakest edge's contrast as a share of the symbol contrast, in percent.</p>
+  <dd><p>In a linear barcode the weakest edge's contrast as a share of the symbol contrast, in percent; in a 2D symbol how far
+its weakest codeword that counts is from the threshold, as a share of half the contrast, allowing for error correction.</p>
+</dd>
+    <dt id="Egami_Barcodes_BarcodePrintParameter_PrintGrowth"><code>PrintGrowth = 12</code></dt>
+  
+  <dd><p>By how much a 2D symbol's dark modules are too large (positive) or too small (negative), in percent of a module. Near
+zero is better.</p>
 </dd>
     <dt id="Egami_Barcodes_BarcodePrintParameter_QuietZone"><code>QuietZone = 3</code></dt>
   
@@ -150,10 +169,14 @@ the one that best separates light from dark). Pass or fail.</p>
   
   <dd><p>The lightest reflectance minus the darkest, in percent.</p>
 </dd>
+    <dt id="Egami_Barcodes_BarcodePrintParameter_UnusedErrorCorrection"><code>UnusedErrorCorrection = 8</code></dt>
+  
+  <dd><p>The error correction a 2D symbol has left in its worst block, in percent.</p>
+</dd>
   </dl>
 
   <h2 id="Egami_Barcodes_BarcodePrintParameter_examples">Examples</h2>
-  <pre><code class="lang-csharp">// Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+  <pre><code class="lang-csharp">// Egami's own print check of each barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
 foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 {
     if (check.Score is not double score)

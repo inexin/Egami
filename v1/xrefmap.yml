@@ -2704,6 +2704,12 @@ references:
   commentId: T:Egami.Barcodes.BarcodePrintParameter
   fullName: Egami.Barcodes.BarcodePrintParameter
   nameWithType: BarcodePrintParameter
+- uid: Egami.Barcodes.BarcodePrintParameter.AxialNonuniformity
+  name: AxialNonuniformity
+  href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_AxialNonuniformity
+  commentId: F:Egami.Barcodes.BarcodePrintParameter.AxialNonuniformity
+  fullName: Egami.Barcodes.BarcodePrintParameter.AxialNonuniformity
+  nameWithType: BarcodePrintParameter.AxialNonuniformity
 - uid: Egami.Barcodes.BarcodePrintParameter.Decodability
   name: Decodability
   href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_Decodability
@@ -2722,6 +2728,18 @@ references:
   commentId: F:Egami.Barcodes.BarcodePrintParameter.Defects
   fullName: Egami.Barcodes.BarcodePrintParameter.Defects
   nameWithType: BarcodePrintParameter.Defects
+- uid: Egami.Barcodes.BarcodePrintParameter.FixedPatternDamage
+  name: FixedPatternDamage
+  href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_FixedPatternDamage
+  commentId: F:Egami.Barcodes.BarcodePrintParameter.FixedPatternDamage
+  fullName: Egami.Barcodes.BarcodePrintParameter.FixedPatternDamage
+  nameWithType: BarcodePrintParameter.FixedPatternDamage
+- uid: Egami.Barcodes.BarcodePrintParameter.GridNonuniformity
+  name: GridNonuniformity
+  href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_GridNonuniformity
+  commentId: F:Egami.Barcodes.BarcodePrintParameter.GridNonuniformity
+  fullName: Egami.Barcodes.BarcodePrintParameter.GridNonuniformity
+  nameWithType: BarcodePrintParameter.GridNonuniformity
 - uid: Egami.Barcodes.BarcodePrintParameter.MinimumEdgeContrast
   name: MinimumEdgeContrast
   href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_MinimumEdgeContrast
@@ -2740,6 +2758,12 @@ references:
   commentId: F:Egami.Barcodes.BarcodePrintParameter.Modulation
   fullName: Egami.Barcodes.BarcodePrintParameter.Modulation
   nameWithType: BarcodePrintParameter.Modulation
+- uid: Egami.Barcodes.BarcodePrintParameter.PrintGrowth
+  name: PrintGrowth
+  href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_PrintGrowth
+  commentId: F:Egami.Barcodes.BarcodePrintParameter.PrintGrowth
+  fullName: Egami.Barcodes.BarcodePrintParameter.PrintGrowth
+  nameWithType: BarcodePrintParameter.PrintGrowth
 - uid: Egami.Barcodes.BarcodePrintParameter.QuietZone
   name: QuietZone
   href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_QuietZone
@@ -2752,6 +2776,12 @@ references:
   commentId: F:Egami.Barcodes.BarcodePrintParameter.SymbolContrast
   fullName: Egami.Barcodes.BarcodePrintParameter.SymbolContrast
   nameWithType: BarcodePrintParameter.SymbolContrast
+- uid: Egami.Barcodes.BarcodePrintParameter.UnusedErrorCorrection
+  name: UnusedErrorCorrection
+  href: api/Egami.Barcodes.BarcodePrintParameter.html#Egami_Barcodes_BarcodePrintParameter_UnusedErrorCorrection
+  commentId: F:Egami.Barcodes.BarcodePrintParameter.UnusedErrorCorrection
+  fullName: Egami.Barcodes.BarcodePrintParameter.UnusedErrorCorrection
+  nameWithType: BarcodePrintParameter.UnusedErrorCorrection
 - uid: Egami.Barcodes.BarcodePrintScanLine
   name: BarcodePrintScanLine
   href: api/Egami.Barcodes.BarcodePrintScanLine.html

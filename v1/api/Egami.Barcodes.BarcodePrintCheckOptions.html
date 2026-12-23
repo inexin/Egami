@@ -170,7 +170,7 @@ IReadOnlyList&lt;BarcodePrintCheck&gt; checks = frame.CheckBarcodePrint(new Barc
 
   <h3 id="Egami_Barcodes_BarcodePrintCheckOptions_AcceptClipped" data-uid="Egami.Barcodes.BarcodePrintCheckOptions.AcceptClipped">
   AcceptClipped
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L92"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether a picture with pure white paper and pure black ink is scored as it is. Use it for barcodes
@@ -203,11 +203,12 @@ drawn or rendered by software; a photo or scan with those values has lost the re
 
   <h3 id="Egami_Barcodes_BarcodePrintCheckOptions_BarWidthMillimeters" data-uid="Egami.Barcodes.BarcodePrintCheckOptions.BarWidthMillimeters">
   BarWidthMillimeters
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L66"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the real width of a narrow bar (the X dimension) in millimeters. It sizes the measuring spot; without it the
-picture's resolution does.</p>
+  <div class="markdown level1 summary"><p>Gets the real width of a narrow bar or module (the X dimension) in millimeters. It sizes the measuring spot; without it
+the picture's resolution does. For a 2D symbol give it with the resolution to size the spot from the smallest module an
+application allows; the spot is 80% of it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -236,7 +237,7 @@ picture's resolution does.</p>
 
   <h3 id="Egami_Barcodes_BarcodePrintCheckOptions_Calibration" data-uid="Egami.Barcodes.BarcodePrintCheckOptions.Calibration">
   Calibration
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L79"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L80"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the white and black references that turn picture values into reflectance; without them the result is uncalibrated.</p>
@@ -300,7 +301,7 @@ picture's resolution does.</p>
 
   <h3 id="Egami_Barcodes_BarcodePrintCheckOptions_DotsPerInch" data-uid="Egami.Barcodes.BarcodePrintCheckOptions.DotsPerInch">
   DotsPerInch
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L73"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the picture's resolution in pixels per inch, in place of the one the picture's metadata states.</p>
@@ -368,8 +369,8 @@ rules rest on one published source.</p>
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheckOptions.cs/#L59"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets how the barcodes are found: formats, region and effort. Only the linear formats are checked. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>
-means <a class="xref" href="Egami.Barcodes.BarcodeReaderOptions.html#Egami_Barcodes_BarcodeReaderOptions_Default">Default</a>.</p>
+  <div class="markdown level1 summary"><p>Gets how the barcodes are found: formats, region and effort. The linear formats, QR Code, Micro QR Code and Data Matrix
+are checked. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> means <a class="xref" href="Egami.Barcodes.BarcodeReaderOptions.html#Egami_Barcodes_BarcodeReaderOptions_Default">Default</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

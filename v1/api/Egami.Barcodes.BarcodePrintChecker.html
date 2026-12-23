@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class BarcodePrintChecker | Egami ">
       
-      <meta name="description" content="Checks how well linear barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar and one-row GS1 DataBar. This is Egami&#39;s own print check, built from published descriptions of how verifiers work. It is not an ISO/IEC 15416 grade and proves no compliance.">
+      <meta name="description" content="Checks how well barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar, one-row GS1 DataBar, QR Code, Micro QR Code and Data Matrix. This is Egami&#39;s own print check, built from published descriptions of how verifiers work. It is not an ISO/IEC 15415 or 15416 grade and proves no compliance.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -97,9 +97,9 @@ Class BarcodePrintChecker  <a class="header-action link-secondary" title="View s
   <dl><dt>Assembly</dt><dd>Egami.Barcodes.dll</dd></dl>
   </div>
 
-  <div class="markdown summary"><p>Checks how well linear barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar
-and one-row GS1 DataBar. This is Egami's own print check, built from published descriptions of how verifiers work. It is not
-an ISO/IEC 15416 grade and proves no compliance.</p>
+  <div class="markdown summary"><p>Checks how well barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar,
+one-row GS1 DataBar, QR Code, Micro QR Code and Data Matrix. This is Egami's own print check, built from published descriptions of how verifiers work. It is not
+an ISO/IEC 15415 or 15416 grade and proves no compliance.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -149,7 +149,7 @@ an ISO/IEC 15416 grade and proves no compliance.</p>
 
 
   <h2 id="Egami_Barcodes_BarcodePrintChecker_examples">Examples</h2>
-  <pre><code class="lang-csharp">// Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+  <pre><code class="lang-csharp">// Egami's own print check of each barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
 foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 {
     if (check.Score is not double score)
@@ -176,11 +176,12 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintChecker_CheckBarcodePrint__1_Egami_Raster___0__Egami_Barcodes_BarcodePrintCheckOptions_" data-uid="Egami.Barcodes.BarcodePrintChecker.CheckBarcodePrint``1(Egami.Raster{``0},Egami.Barcodes.BarcodePrintCheckOptions)">
   CheckBarcodePrint&lt;TPixel&gt;(Raster&lt;TPixel&gt;, BarcodePrintCheckOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintChecker.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintChecker.cs/#L36"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Finds the linear barcodes as <a class="xref" href="Egami.Barcodes.BarcodeReader.html#Egami_Barcodes_BarcodeReader_ReadBarcodes__1_Egami_Raster___0__Egami_Barcodes_BarcodeReaderOptions_">ReadBarcodes&lt;TPixel&gt;(Raster&lt;TPixel&gt;, BarcodeReaderOptions?)</a> does and scores each from 0.0 to 4.0 over
-ten scan lines in the picture's own pixels, read through a round spot in red light.</p>
+  <div class="markdown level1 summary"><p>Finds the barcodes as <a class="xref" href="Egami.Barcodes.BarcodeReader.html#Egami_Barcodes_BarcodeReader_ReadBarcodes__1_Egami_Raster___0__Egami_Barcodes_BarcodeReaderOptions_">ReadBarcodes&lt;TPixel&gt;(Raster&lt;TPixel&gt;, BarcodeReaderOptions?)</a> does and scores each from 0.0 to 4.0 in the
+picture's own pixels, read through a round spot in red light: a linear barcode over ten scan lines, a 2D symbol module
+by module.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -217,7 +218,7 @@ ten scan lines in the picture's own pixels, read through a round spot in red lig
 
 
   <h4 class="section" id="Egami_Barcodes_BarcodePrintChecker_CheckBarcodePrint__1_Egami_Raster___0__Egami_Barcodes_BarcodePrintCheckOptions__examples">Examples</h4>
-  <pre><code class="lang-csharp">// Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+  <pre><code class="lang-csharp">// Egami's own print check of each barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
 foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 {
     if (check.Score is not double score)

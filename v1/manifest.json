@@ -577,7 +577,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Barcodes.BarcodePrintChecker",
-      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintChecker.yml\" sourcestartlinenumber=\"1\">Checks how well linear barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar\nand one-row GS1 DataBar. This is Egami's own print check, built from published descriptions of how verifiers work. It is not\nan ISO/IEC 15416 grade and proves no compliance.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintChecker.yml\" sourcestartlinenumber=\"1\">Checks how well barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar,\none-row GS1 DataBar, QR Code, Micro QR Code and Data Matrix. This is Egami's own print check, built from published descriptions of how verifiers work. It is not\nan ISO/IEC 15415 or 15416 grade and proves no compliance.</p>\n"
     },
     {
       "type": "ManagedReference",

@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Barcodes_BarcodePrintCheck" data-uid="Egami.Barcodes.BarcodePrintCheck" class="text-break">
-Class BarcodePrintCheck  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L111"><i class="bi bi-code-slash"></i></a>
+Class BarcodePrintCheck  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L135"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -145,7 +145,7 @@ check, built from published descriptions of how verifiers work. It is not an ISO
 
 
   <h2 id="Egami_Barcodes_BarcodePrintCheck_examples">Examples</h2>
-  <pre><code class="lang-csharp">// Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+  <pre><code class="lang-csharp">// Egami's own print check of each barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
 foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 {
     if (check.Score is not double score)
@@ -172,10 +172,10 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_BarWidth" data-uid="Egami.Barcodes.BarcodePrintCheck.BarWidth">
   BarWidth
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L161"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L192"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the measured width of a narrow bar (the X dimension) in pixels.</p>
+  <div class="markdown level1 summary"><p>Gets the measured width of a narrow bar or a module (the X dimension) in pixels.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -204,7 +204,7 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_Barcode" data-uid="Egami.Barcodes.BarcodePrintCheck.Barcode">
   Barcode
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L140"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L164"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the barcode that was read.</p>
@@ -236,7 +236,7 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_Calibrated" data-uid="Egami.Barcodes.BarcodePrintCheck.Calibrated">
   Calibrated
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L173"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L204"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether white and black reference values were given; without them contrast values are uncalibrated.</p>
@@ -268,10 +268,11 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_Edition" data-uid="Egami.Barcodes.BarcodePrintCheck.Edition">
   Edition
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L146"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L173"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the edition of ISO/IEC 15416 whose rules were used (<a class="xref" href="Egami.Barcodes.BarcodePrintCheckOptions.html#Egami_Barcodes_BarcodePrintCheckOptions_Edition">Edition</a>).</p>
+  <div class="markdown level1 summary"><p>Gets the edition of ISO/IEC 15416 whose rules were used for a linear barcode (<a class="xref" href="Egami.Barcodes.BarcodePrintCheckOptions.html#Egami_Barcodes_BarcodePrintCheckOptions_Edition">Edition</a>).
+A 2D symbol's check does not depend on it, and there it is always <a class="xref" href="Egami.Barcodes.BarcodePrintEdition.html#Egami_Barcodes_BarcodePrintEdition_Edition2016">Edition2016</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -300,7 +301,7 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_Issue" data-uid="Egami.Barcodes.BarcodePrintCheck.Issue">
   Issue
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L149"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L176"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets why there is no score, or <a class="xref" href="Egami.Barcodes.BarcodePrintIssue.html#Egami_Barcodes_BarcodePrintIssue_None">None</a>.</p>
@@ -332,7 +333,7 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_Lowest" data-uid="Egami.Barcodes.BarcodePrintCheck.Lowest">
   Lowest
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L152"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L179"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the measurement with the lowest average score, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when all are 4.0 or there is no score.</p>
@@ -364,10 +365,12 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_Measurements" data-uid="Egami.Barcodes.BarcodePrintCheck.Measurements">
   Measurements
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L155"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets each measurement averaged over the scan lines, in <a class="xref" href="Egami.Barcodes.BarcodePrintParameter.html">BarcodePrintParameter</a> order; empty without a score.</p>
+  <div class="markdown level1 summary"><p>Gets the measurements in <a class="xref" href="Egami.Barcodes.BarcodePrintParameter.html">BarcodePrintParameter</a> order: for a linear barcode those from decode to
+decodability, each averaged over the scan lines; for a 2D symbol decode, symbol contrast, modulation and those after
+decodability (only the first two when the symbol's content could not be read back). Empty without a score.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -396,10 +399,10 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_ScanLines" data-uid="Egami.Barcodes.BarcodePrintCheck.ScanLines">
   ScanLines
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L158"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L189"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the ten scan lines, from one end of the bars to the other; empty without a score.</p>
+  <div class="markdown level1 summary"><p>Gets a linear barcode's ten scan lines, from one end of the bars to the other; empty for a 2D symbol and without a score.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -428,7 +431,7 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_Score" data-uid="Egami.Barcodes.BarcodePrintCheck.Score">
   Score
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L143"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L167"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the score from 0.0 to 4.0, the average of the scan lines' scores, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> when there is none (see <a class="xref" href="Egami.Barcodes.BarcodePrintCheck.html#Egami_Barcodes_BarcodePrintCheck_Issue">Issue</a>).</p>
@@ -460,7 +463,7 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_SpotDiameter" data-uid="Egami.Barcodes.BarcodePrintCheck.SpotDiameter">
   SpotDiameter
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L164"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L195"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the diameter in pixels of the round measuring spot the picture was read through.</p>
@@ -492,10 +495,10 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 
   <h3 id="Egami_Barcodes_BarcodePrintCheck_SpotEstimated" data-uid="Egami.Barcodes.BarcodePrintCheck.SpotEstimated">
   SpotEstimated
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L170"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L201"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets a value indicating whether the spot size is an estimate, 80% of the narrowest bar, because neither the picture's
+  <div class="markdown level1 summary"><p>Gets a value indicating whether the spot size is an estimate, 80% of the narrowest bar or of a module, because neither the picture's
 resolution nor <a class="xref" href="Egami.Barcodes.BarcodePrintCheckOptions.html#Egami_Barcodes_BarcodePrintCheckOptions_BarWidthMillimeters">BarWidthMillimeters</a> gave a real size.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -525,7 +528,7 @@ resolution nor <a class="xref" href="Egami.Barcodes.BarcodePrintCheckOptions.htm
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L111" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L135" class="edit-link">Edit this page</a>
         </div>
 
 
