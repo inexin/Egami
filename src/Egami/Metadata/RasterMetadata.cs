@@ -479,14 +479,12 @@ public sealed partial class RasterMetadata
     /// Records that the pixels are now in <paramref name="profile"/>: no ICC profile and the sRGB or linear hint for those two,
     /// otherwise the profile's ICC bytes. Format details that described the old encoding (PNG gAMA, cHRM, sRGB, cICP) are cleared.
     /// </summary>
-    internal void SetColorProfile(Colors.ColorProfile profile)
+    internal void SetColorProfile(Colors.ColorProfile profile, Colors.ColorTransformOptions? conversion = null)
     {
-        // A curve stays with the picture through a conversion, except from HDR to SDR.
-        Colors.AdaptiveToneMap? curve = Hdr?.AdaptiveToneMap;
-        bool keepCurve = curve is not null && !profile.IsHdr && !GetColorProfile().IsHdr;
+        Colors.HdrMetadata? hdr = Hdr is null ? null : Colors.HeadroomPlan.HdrAfter(Hdr, GetColorProfile(), profile, conversion);
         Gamma = null;
         Primaries = null;
-        Hdr = profile.IsHdr ? Hdr : keepCurve ? new Colors.HdrMetadata { AdaptiveToneMap = curve } : null;
+        Hdr = hdr;
         CodePoints = profile.Icc is null && !profile.IsEquivalentTo(Colors.ColorProfile.Srgb) ? profile.ToCodePoints() : null;
         FormatDetails?.ClearColorTags();
         Colors.ColorProfile? plain = profile.Model == Colors.ColorModel.Gray

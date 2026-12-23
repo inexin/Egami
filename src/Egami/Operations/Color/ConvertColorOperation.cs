@@ -14,6 +14,8 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
 
     public ColorProfile? Source => source;
 
+    public ColorTransformOptions Options => options;
+
     public ConvertColorOperation Bind(ColorProfile from, HdrMetadata? hdrMetadata) => new(target, options, from, hdrMetadata);
 
     public Size OutputSize(Size input) => input;
@@ -50,7 +52,7 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
         });
     }
 
-    public void UpdateMetadata(RasterMetadata metadata) => metadata.SetColorProfile(target);
+    public void UpdateMetadata(RasterMetadata metadata) => metadata.SetColorProfile(target, options);
 
     /// <summary>
     /// Returns the encoding as pixels of <paramref name="model"/> read it: gray pixels take an RGB encoding's curve and white.

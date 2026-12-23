@@ -57,15 +57,34 @@ there into the profile, so setting it adds a curve and clearing it removes one, 
   or CMYK picture is saved without the curve.
 - A profile holding a curve is marked as embedded and tied to its picture, and `OmitSrgbProfile` does not drop it.
 - A curve that is broken or needs a newer version is ignored; the profile keeps its bytes.
-- Crop, resize and color conversion keep the curve. Converting HDR to SDR, and tone mapping, remove it.
+- Crop, resize and color conversion keep the curve. Converting HDR to SDR, tone mapping and applying the curve remove it.
 - From PNG, Egami also reads the `haTM` chunk (the curve on its own, which wins over the profile's), `hRWL`
   (`HdrMetadata.ReferenceWhiteLevel`) and signed `cHRM` values. It writes none of the three.
 
-Loading, converting and saving do not apply the curve.
-
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#adaptive-tone-map-file)]
 
-The curve itself, its bytes and its maths:
+### Following the curve
+
+Color conversion (`ConvertColor`, `ColorTransformOptions`), `ToneMap` and `YuvRaster.ToneMap` follow a picture's curve by
+default. Loading and saving leave the pixels as they are.
+
+- `ColorTransformOptions.TargetHeadroom` is the screen converted for, in stops. Not set, it is 0 for an SDR target, and an
+  HDR target keeps the picture as stored, curve and all. A picture coded for SDR keeps its pixels and its curve too, unless a
+  headroom is given; linear light with a baseline headroom above 0 is brought down on its way to a coded SDR encoding.
+- The curve replaces `ToneMapping`: at a headroom the gains of the renderings around it are blended, and what is still above
+  it is clipped toward its luminance. `FollowHeadroomCurve = false`, or `ToneMapping.Clip`, turns the curve off.
+- The curve works around its own reference white. An HLG picture takes the BT.2100 system gamma on luminance on this path,
+  as the standard asks; without a curve Egami applies it to each channel.
+- `ToneMap` follows it where the pixels are linear light, such as after a conversion from PQ or HLG to a linear encoding with
+  `ToneMapping.Clip`, which keeps the curve.
+- `YuvRaster.ToneMap` follows it through the same steps; its result is SDR, so it takes no headroom.
+- A picture without a curve converts as before. `TargetHeadroom` tone maps an HDR one to that headroom.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#follow-headroom-curve)]
+
+### The curve itself
+
+Its bytes and its maths:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#adaptive-tone-map)]
 

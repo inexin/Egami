@@ -21,6 +21,14 @@ image.Save("photo-small.png");
 Start with [Getting started](https://inexin.github.io/Egami/v1/articles/getting-started.html), the [formats](https://inexin.github.io/Egami/v1/articles/formats/index.html) and the
 [guides](https://inexin.github.io/Egami/v1/articles/guides/index.html).
 
+## Patents
+
+The core package reads, writes and applies the adaptive HDR metadata of SMPTE ST 2094-50. SMPTE says patents are claimed for
+that standard, to be licensed on reasonable and non-discriminatory terms. On the forms filed with SMPTE
+(https://www.smpte.org/patent-statements), Google and NBCUniversal offer a licence free of charge; Apple offers one on
+reasonable terms, which are not promised to be free. Egami's authors grant no patent rights and are not lawyers. Conversions
+leave the curve alone with `ColorTransformOptions.FollowHeadroomCurve = false`.
+
 Egami is MIT-licensed, fully managed C# for .NET 10: no native binaries, no P/Invoke and no third-party dependencies, trimming
 and Native AOT clean. Documentation: [inexin.github.io/Egami](https://inexin.github.io/Egami/). Source and changelog:
 [github.com/inexin/Egami](https://github.com/inexin/Egami).

@@ -50,7 +50,7 @@ internal sealed class ExrWriter : IFormatWriter
         {
             if (profile.Transfer is TransferFunction transfer && !transfer.IsLinear)
             {
-                linear = raster.ConvertColor<RgbaF32>(ColorProfile.Create(primaries, TransferFunction.Linear, "Linear"), new ColorTransformOptions { ToneMapping = ToneMapping.Clip });
+                linear = raster.ConvertColor<RgbaF32>(ColorProfile.Create(primaries, TransferFunction.Linear, "Linear"), new ColorTransformOptions { ToneMapping = ToneMapping.Clip, ReferenceWhiteNits = 203 });
             }
 
             Write(raster, linear, output, exr, type, gray, alpha, primaries);
