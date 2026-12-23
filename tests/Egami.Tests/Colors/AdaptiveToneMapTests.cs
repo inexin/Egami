@@ -1,3 +1,4 @@
+using System.Globalization;
 using Egami.Colors;
 using Egami.Pixels;
 
@@ -269,7 +270,7 @@ public class AdaptiveToneMapTests
     [Fact]
     public void ThirtyTwoPoints()
     {
-        string x = string.Concat(Enumerable.Range(0, 32).Select(i => (i * 1000).ToString("X4")));
+        string x = string.Concat(Enumerable.Range(0, 32).Select(i => (i * 1000).ToString("X4", CultureInfo.InvariantCulture)));
         string y = string.Concat(Enumerable.Repeat("0000", 32));
         Assert.Equal(32, Parse("0040 0000 10 2710 00 FC" + x + y).Curve!.Alternates[0].Gain.Points.Count);
     }
