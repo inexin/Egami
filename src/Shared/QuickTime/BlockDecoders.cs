@@ -110,6 +110,17 @@ internal static class AnimationDecoder
 
                     x += (next - 1) * unitPixels;
                 }
+                else if (code > 0 && unitPixels == 1)
+                {
+                    int count = Math.Min(code, reader.Remaining / unitBytes);
+                    canvas.Row(x, y, reader.ReadBytes(count * unitBytes), depth, keepAlpha);
+                    if (count < code)
+                    {
+                        return;
+                    }
+
+                    x += count;
+                }
                 else if (code > 0)
                 {
                     for (int i = 0; i < code; i++, x += unitPixels)
@@ -130,6 +141,13 @@ internal static class AnimationDecoder
                     }
 
                     ReadOnlySpan<byte> unit = reader.ReadBytes(unitBytes);
+                    if (unitPixels == 1)
+                    {
+                        canvas.Fill(x, y, -code, QuickTimePixels.Pixel(unit, 0, depth, palette, keepAlpha));
+                        x -= code;
+                        continue;
+                    }
+
                     for (int i = 0; i < -code; i++, x += unitPixels)
                     {
                         PutUnit(canvas, x, y, unit, unitPixels, depth, palette, keepAlpha);
@@ -365,8 +383,9 @@ internal static class GraphicsDecoder
 
     public static int Blocks(int width, int height) => ((width + 3) / 4) * ((height + 3) / 4);
 
-    // indices holds 16 bytes for each of Blocks(width, height); data is at least 4 bytes.
-    public static void Decode(ReadOnlySpan<byte> data, byte[] indices, byte[] pairs, byte[] quads, byte[] octets)
+    // indices holds 16 bytes for each of Blocks(width, height); data is at least 4 bytes. changed, one flag a block,
+    // gets the blocks the frame writes.
+    public static void Decode(ReadOnlySpan<byte> data, byte[] indices, byte[] pairs, byte[] quads, byte[] octets, bool[]? changed = null)
     {
         int total = indices.Length / 16;
         int pairPos = 0, quadPos = 0, octetPos = 0;
@@ -376,6 +395,7 @@ internal static class GraphicsDecoder
         {
             int op = reader.ReadByte();
             int n = (op & 0x0F) + 1;
+            int start = block;
             switch (op & 0xF0)
             {
                 case 0x00:
@@ -555,23 +575,35 @@ internal static class GraphicsDecoder
 
                 default:
                     block = total;                              // 0xF0: undefined
+                    start = total;
                     break;
+            }
+
+            if (changed is not null && op >= 0x20 && start < total)
+            {
+                changed.AsSpan(start, Math.Min(block, total) - start).Fill(true);
             }
         }
     }
 
-    // Paints the whole picture the indices hold.
-    public static void Paint<TCanvas>(ReadOnlySpan<byte> indices, ReadOnlySpan<RgbaColor> palette, TCanvas canvas)
+    // Paints the picture the indices hold: all of it, or the blocks flagged in changed, clearing the flags.
+    public static void Paint<TCanvas>(ReadOnlySpan<byte> indices, ReadOnlySpan<RgbaColor> palette, TCanvas canvas, bool[]? changed = null)
         where TCanvas : struct, IQuickTimeCanvas
     {
         int blocksWide = (canvas.Width + 3) / 4, total = indices.Length / 16;
         for (int b = 0; b < total; b++)
         {
-            int bx = b % blocksWide * 4, by = b / blocksWide * 4;
-            for (int k = 0; k < 16; k++)
+            if (changed is not null)
             {
-                canvas.Set(bx + (k & 3), by + (k >> 2), palette[indices[(b * 16) + k] % palette.Length]);
+                if (!changed[b])
+                {
+                    continue;
+                }
+
+                changed[b] = false;
             }
+
+            canvas.Block(b % blocksWide * 4, b / blocksWide * 4, indices.Slice(b * 16, 16), palette);
         }
     }
 
@@ -607,6 +639,12 @@ internal static class RawPictureDecoder
         for (int y = 0; y < height && ((long)y * rowBytes) + minRow <= data.Length; y++)
         {
             ReadOnlySpan<byte> row = data.Slice(y * rowBytes, minRow);
+            if (depth is 16 or 24 or 32)
+            {
+                canvas.Row(0, y, row, depth, keepAlpha);
+                continue;
+            }
+
             for (int x = 0; x < width; x++)
             {
                 canvas.Set(x, y, QuickTimePixels.Pixel(row, x, depth, palette, keepAlpha));

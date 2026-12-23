@@ -451,6 +451,72 @@ public class QuickTimeVideoTests
         Assert.Throws<CorruptDataException>(() => decoder.Send(packet));
     }
 
+    // Literal and repeat runs are written a line at a time: they must stop at both edges of the picture.
+    [Fact]
+    public void AnimationRunsAreClippedToThePicture()
+    {
+        using IVideoDecoder decoder = Decoder("rle ", 5, 2, 32);
+
+        // Line 0: seven literal pixels on a line of five. Line 1: three pixels from x = -1, then two from x = 6.
+        byte[] literal = [.. Enumerable.Range(1, 7).SelectMany(i => new[] { (byte)(100 + i), (byte)(10 + i), (byte)(20 + i), (byte)(30 + i) })];
+        byte[] first = [0, 0, 0, 0, 0, 0, 1, 7, .. literal, 0xFF, 1, 0, 0, 0xFD, 200, 1, 2, 3, 0, 5, 0xFE, 201, 4, 5, 6, 0xFF];
+        using (YuvVideoFrame frame = Frame(decoder, first))
+        {
+            var planes = (YuvRaster<byte>)frame.Raster;
+            Assert.Equal([21, 22, 23, 24, 25], planes.Y.Row(0).ToArray());
+            Assert.Equal([31, 32, 33, 34, 35], planes.U!.Row(0).ToArray());
+            Assert.Equal([11, 12, 13, 14, 15], planes.V!.Row(0).ToArray());
+            Assert.Equal([101, 102, 103, 104, 105], planes.A!.Row(0).ToArray());
+            Assert.Equal([2, 2, 0, 0, 0], planes.Y.Row(1).ToArray());
+            Assert.Equal([200, 200, 0, 0, 0], planes.A!.Row(1).ToArray());
+        }
+
+        // Data that ends inside a literal run keeps the pixels it holds.
+        using YuvVideoFrame cut = Frame(decoder, [0, 0, 0, 0, 0, 0, 1, 3, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        Assert.Equal([3, 7, 23, 24, 25], ((YuvRaster<byte>)cut.Raster).Y.Row(0).ToArray());
+    }
+
+    // What a frame allocates beyond the frame handed out: nothing, but for PNG's reader and inflater.
+    [Theory]
+    [InlineData("rle-24", 0)]
+    [InlineData("rle-32", 0)]
+    [InlineData("rpza", 0)]
+    [InlineData("smc", 0)]
+    [InlineData("cvid", 0)]
+    [InlineData("raw-32", 0)]
+    [InlineData("yuv2", 0)]
+    [InlineData("png-24", 4096)]
+    [InlineData("png-8", 13 * 1024)]
+    public void DecodingAllocatesNothingBeyondTheFrame(string clip, int budget)
+    {
+        (VideoTrackInfo track, byte[][] packets) = Packets(clip);
+        using IVideoDecoder decoder = VideoCodecs.QuickTime.CreateDecoder(track, null, MediaContext.Default);
+        long beyond = long.MaxValue;
+        for (int run = 0; run < 4; run++)
+        {
+            foreach (byte[] data in packets)
+            {
+                using EncodedPacket packet = Packet(data);
+                long start = GC.GetAllocatedBytesForCurrentThread();
+                decoder.Send(packet);
+                Assert.True(decoder.TryReceive(out YuvVideoFrame? frame));
+                long used = GC.GetAllocatedBytesForCurrentThread() - start;
+                YuvRaster planes = frame.Raster;
+                (ChromaFormat chroma, var color, bool alpha) = (planes.ChromaFormat, planes.Color, planes.HasAlpha);
+                frame.Dispose();
+                start = GC.GetAllocatedBytesForCurrentThread();
+                new YuvVideoFrame(YuvRaster.Create(track.Width, track.Height, chroma, color, alpha, EgamiContext.Default), packet.Timestamp).Dispose();
+                long frameOnly = GC.GetAllocatedBytesForCurrentThread() - start;
+                if (run > 1)
+                {
+                    beyond = Math.Min(beyond, used - frameOnly);
+                }
+            }
+        }
+
+        Assert.True(beyond <= budget, $"{clip}: {beyond} bytes a frame beyond the frame");
+    }
+
     // A decoder for a sample description made here: its FourCC and depth.
     private static IVideoDecoder Decoder(string type, int width, int height, int depth)
     {
