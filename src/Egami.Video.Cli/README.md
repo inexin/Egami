@@ -20,7 +20,7 @@ egami-video ffmpeg -i in.avi -c copy out.mkv
 - `--deinterlace` turns interlaced video progressive on encode, run, frames and the editing commands.
 - `encode` turns images, image sequences or an animated SVG into a clip.
 - `subs burn` draws SRT, WebVTT and ASS subtitles into the picture, as ffmpeg's `subtitles` filter does, and Blu-ray, DVD
-  and DVB picture subtitles, as its `overlay` filter does.
+  and DVB picture subtitles, as its `overlay` filter does; `subs extract` writes subtitle tracks as files, pictures as PNG.
 - Reads AVI, Matroska and WebM, MP4 and QuickTime, IVF, YUV4MPEG2, raw AV1, WAV, FLAC and Ogg; decodes Motion JPEG, VP8, VP9, FFV1,
   AV1, PCM, FLAC, Opus and Vorbis; copies any track as packets, H.264 and HEVC included.
 - `run` applies any of egami's image steps to every frame. `egami video ...` runs it from the `egami` tool.

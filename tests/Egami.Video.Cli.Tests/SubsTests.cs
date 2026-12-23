@@ -1,3 +1,7 @@
+using System.Text.Json;
+
+using Egami.Pixels;
+using Egami.Video.Containers;
 using Egami.Video.Subtitles;
 
 namespace Egami.Video.Cli.Tests;
@@ -22,6 +26,100 @@ public sealed class SubsTests
         Third
 
         """;
+
+    [Theory]
+    [InlineData("pgs-1080p.mkv")]
+    [InlineData("dvd-pal.mkv")]
+    [InlineData("dvb-sd.ts")]
+    public void ExtractWritesPicturesAndTheirTimes(string file)
+    {
+        using Tool tool = new();
+        tool.Copy($"subtitles/pictures/{file}");
+        string name = Path.GetFileNameWithoutExtension(file);
+        ToolRun run = tool.Run("subs", "extract", file, "--track", "s:0", "-o", "out/");
+        Assert.True(run.Code == 0, run.Error);
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(tool.PathOf(file));
+        TrackInfo track = demuxer.Tracks.First(t => t.Kind == TrackKind.Subtitle);
+        AssertPictures(tool, $"out/{name}", PictureSubtitles.ReadTrack(demuxer, track));
+    }
+
+    [Theory]
+    [InlineData("pgs-sd.sup")]
+    [InlineData("dvd-pal.idx")]
+    public void ExtractReadsAPictureSubtitleFile(string file)
+    {
+        using Tool tool = new();
+        tool.Copy($"subtitles/pictures/{file}");
+        if (file.EndsWith(".idx", StringComparison.Ordinal))
+        {
+            tool.Copy("subtitles/pictures/dvd-pal.sub");
+        }
+
+        ToolRun run = tool.Run("subs", "extract", file, "-o", "pictures.png");
+        Assert.True(run.Code == 0, run.Error);
+        AssertPictures(tool, file.EndsWith(".idx", StringComparison.Ordinal) ? "pictures-1" : "pictures", PictureSubtitles.Load(tool.PathOf(file)));
+    }
+
+    [Fact]
+    public void ExtractWritesBluRaySubtitlesAsSup()
+    {
+        using Tool tool = new();
+        tool.Copy("subtitles/pictures/pgs-1080p.mkv");
+        ToolRun run = tool.Run("subs", "extract", "pgs-1080p.mkv", "-o", "copy.sup");
+        Assert.True(run.Code == 0, run.Error);
+        using IDemuxer demuxer = MediaFile.OpenDemuxer(tool.PathOf("pgs-1080p.mkv"));
+        PictureSubtitles original = PictureSubtitles.ReadTrack(demuxer, demuxer.Tracks.First(t => t.Kind == TrackKind.Subtitle));
+        PictureSubtitles copy = PictureSubtitles.Load(tool.PathOf("copy.sup"));
+        Assert.Equal(original.Canvas, copy.Canvas);
+        Assert.Equal(original.Cues.Select(c => (c.Start.Seconds, c.Forced)), copy.Cues.Select(c => (c.Start.Seconds, c.Forced)));
+    }
+
+    [Theory]
+    [InlineData("pgs-1080p.mkv", "out.srt", "cannot be written as text")]
+    [InlineData("dvd-pal.mkv", "out.sup", "only Blu-ray")]
+    [InlineData("pgs-1080p.mkv", "-", "give -o with a folder")]
+    public void ExtractRefusesWhatPicturesCannotBe(string file, string output, string why)
+    {
+        using Tool tool = new();
+        tool.Copy($"subtitles/pictures/{file}");
+        ToolRun run = tool.Run("subs", "extract", file, "--track", "s:0", "-o", output);
+        Assert.Equal(2, run.Code);
+        Assert.Contains(why, run.Error, StringComparison.Ordinal);
+    }
+
+    private static void AssertPictures(Tool tool, string basePath, PictureSubtitles expected)
+    {
+        using JsonDocument list = JsonDocument.Parse(File.ReadAllBytes(tool.PathOf(basePath + ".json")));
+        JsonElement root = list.RootElement;
+        Assert.Equal(expected.Canvas.Width, root.GetProperty("width").GetInt32());
+        JsonElement[] subtitles = [.. root.GetProperty("subtitles").EnumerateArray()];
+        Assert.Equal(expected.Cues.Count, subtitles.Length);
+        for (int i = 0; i < subtitles.Length; i++)
+        {
+            Assert.Equal(expected.Cues[i].Start.Seconds, subtitles[i].GetProperty("start").GetDouble(), 5);
+            Assert.Equal(expected.Cues[i].End.Seconds, subtitles[i].GetProperty("end").GetDouble(), 5);
+            Assert.Equal(expected.Cues[i].Forced, subtitles[i].GetProperty("forced").GetBoolean());
+            IReadOnlyList<SubtitlePicture> pictures = expected.Decode(i);
+            JsonElement[] listed = [.. subtitles[i].GetProperty("pictures").EnumerateArray()];
+            Assert.Equal(pictures.Count, listed.Length);
+            for (int p = 0; p < pictures.Count; p++)
+            {
+                using SubtitlePicture picture = pictures[p];
+                Assert.Equal(picture.Position.X, listed[p].GetProperty("x").GetInt32());
+                Assert.Equal(picture.Position.Y, listed[p].GetProperty("y").GetInt32());
+                string folder = Path.GetDirectoryName(tool.PathOf(basePath + ".json"))!;
+                using Raster<Rgba8> png = Raster.Load<Rgba8>(Path.Combine(folder, listed[p].GetProperty("file").GetString()!));
+                Assert.Equal((picture.Pixels.Width, picture.Pixels.Height), (png.Width, png.Height));
+                for (int y = 0; y < png.Height; y++)
+                {
+                    for (int x = 0; x < png.Width; x++)
+                    {
+                        Assert.Equal(picture.Pixels.GetPixel(x, y), png.GetPixel(x, y));
+                    }
+                }
+            }
+        }
+    }
 
     [Fact]
     public void ConvertWritesTheFormatTheExtensionNames()

@@ -32,6 +32,12 @@ internal static class FfmpegEdit
     /// <summary>Gets whether a line needs this mapping: it uses an editing filter, a timeline enable, or a looped image.</summary>
     public static bool Wants(FfmpegLine line)
     {
+        // A subtitle stream overlaid on the video is burn-in, which egami-video subs burn does.
+        if (FfmpegBurnIn.WantsOverlay(line))
+        {
+            return false;
+        }
+
         if (line.Inputs.Any(i => i.Loop is not null))
         {
             return true;

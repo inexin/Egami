@@ -225,3 +225,9 @@
 !! subtitles option shaping | ffmpeg -i in.mkv -vf subtitles=subs.srt:shaping=simple out.mkv
 !! -c:a aac with -vf subtitles | ffmpeg -i in.mkv -vf subtitles=subs.srt -c:a aac out.mp4
 !! -vf subtitles with -r | ffmpeg -i in.mkv -vf subtitles=subs.srt -r 30 out.mkv
+=> subs burn in.mkv in.mkv -o out.mkv | ffmpeg -i in.mkv -filter_complex "[0:v][0:s]overlay" out.mkv
+=> subs burn in.mkv in.mkv -o out.mkv --subtitle-track 1 --no-audio --no-subtitles | ffmpeg -i in.mkv -filter_complex "[0:v][0:s:1]overlay[v]" -map "[v]" out.mkv
+=> subs burn in.mkv in.mkv -o out.mkv --subtitle-track 0 --codec vp9 --no-subtitles | ffmpeg -i in.mkv -filter_complex "[0:v][0:s:0]overlay=0:0[v]" -map "[v]" -map 0:a -c:v libvpx-vp9 -c:a copy out.mkv
+=> subs burn in.mkv subs.sup -o out.mkv | ffmpeg -i in.mkv -i subs.sup -filter_complex "[0:v][1:s]overlay" out.mkv
+!! -filter_complex | ffmpeg -i in.mkv -filter_complex "[0:v][0:s]overlay=10:10" out.mkv
+!! -map | ffmpeg -i in.mkv -filter_complex "[0:v][0:s]overlay[v]" -map "[v]" -map 0:a:1 out.mkv
