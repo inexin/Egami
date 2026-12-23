@@ -119,8 +119,10 @@ internal static class IccToneMap
         {
             if (placed.TryAdd((offset, size), (int)length))
             {
+                // Tags that overlap without sharing would each be written out, and a hostile table of them would take far more
+                // memory than the profile does.
                 length += Align(size);
-                if (length > int.MaxValue / 2)
+                if (length > table + (2L * source.Length) || length > int.MaxValue / 2)
                 {
                     return profile;
                 }

@@ -45,8 +45,12 @@ internal sealed record HeifImageMetadata(ReadOnlyMemory<byte> Icc, ReadOnlyMemor
             return None with { Hdr = metadata.Hdr };
         }
 
-        ReadOnlyMemory<byte> icc = metadata.CodePoints is null || (metadata.Hdr?.AdaptiveToneMap is not null && !gray)
-            ? new AvifWriterOptions { OmitSrgbProfile = true }.ProfileToWrite(metadata, gray) : default;
+        bool curve = metadata.Hdr?.AdaptiveToneMap is not null && !gray;
+        ReadOnlyMemory<byte> icc = metadata.CodePoints is null || curve ? new AvifWriterOptions { OmitSrgbProfile = true }.ProfileToWrite(metadata, gray) : default;
+        if (metadata.CodePoints is not null && !Colors.IccToneMap.CanHold(icc.Span))
+        {
+            icc = default;
+        }
         return new HeifImageMetadata(icc, metadata.Exif?.ToBytes() ?? default, metadata.Xmp, metadata.Exif?.Orientation ?? ImageOrientation.Normal, metadata.Hdr);
     }
 }

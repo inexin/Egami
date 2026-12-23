@@ -205,6 +205,27 @@ public class AdaptiveToneMapFileTests
     }
 
     [Fact]
+    public void OverlappingTagsAreNotWrittenOutOneByOne()
+    {
+        // 1000 tags, each a different slice of nearly the whole profile.
+        byte[] profile = new byte[132 + (1000 * 12) + 4000];
+        BinaryPrimitives.WriteInt32BigEndian(profile, profile.Length);
+        "mntr"u8.CopyTo(profile.AsSpan(12));
+        "RGB "u8.CopyTo(profile.AsSpan(16));
+        "acsp"u8.CopyTo(profile.AsSpan(36));
+        BinaryPrimitives.WriteInt32BigEndian(profile.AsSpan(128), 1000);
+        for (int i = 0; i < 1000; i++)
+        {
+            Span<byte> entry = profile.AsSpan(132 + (i * 12), 12);
+            "text"u8.CopyTo(entry);
+            BinaryPrimitives.WriteInt32BigEndian(entry[4..], i);
+            BinaryPrimitives.WriteInt32BigEndian(entry[8..], profile.Length - 1000);
+        }
+
+        Assert.Equal(profile, IccToneMap.With(profile, Curve).ToArray());
+    }
+
+    [Fact]
     public void CropAndResizeKeepTheCurve()
     {
         using Raster<Rgb8> raster = Tagged();
