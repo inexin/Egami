@@ -169,7 +169,7 @@ transform.Apply&lt;Rgba8, RgbaF32&gt;(pixels, wide);   // float types keep value
 
   <h3 id="Egami_Colors_ColorTransformOptions_BlackPointCompensation" data-uid="Egami.Colors.ColorTransformOptions.BlackPointCompensation">
   BlackPointCompensation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L26"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L27"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether to map the source's black to the target's (Adobe's black point compensation), which keeps
@@ -203,7 +203,7 @@ saturation conversions into a version 4 ICC profile always compensate, as ICC re
 
   <h3 id="Egami_Colors_ColorTransformOptions_Default" data-uid="Egami.Colors.ColorTransformOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L16"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L17"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the defaults: perceptual, without black point compensation, as Little CMS and Pillow default to; BT.2390 for HDR.</p>
@@ -231,11 +231,55 @@ saturation conversions into a version 4 ICC profile always compensate, as ICC re
 
 
 
+  <a id="Egami_Colors_ColorTransformOptions_FollowHeadroomCurve_" data-uid="Egami.Colors.ColorTransformOptions.FollowHeadroomCurve*"></a>
+
+  <h3 id="Egami_Colors_ColorTransformOptions_FollowHeadroomCurve" data-uid="Egami.Colors.ColorTransformOptions.FollowHeadroomCurve">
+  FollowHeadroomCurve
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets a value indicating whether a picture's own headroom-adaptive curve (SMPTE ST 2094-50,
+<a class="xref" href="Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_AdaptiveToneMap">AdaptiveToneMap</a>) says how it is brought to <a class="xref" href="Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_TargetHeadroom">TargetHeadroom</a>, in place of
+<a class="xref" href="Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_ToneMapping">ToneMapping</a>. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">true</a>. <a class="xref" href="Egami.Colors.ToneMapping.html#Egami_Colors_ToneMapping_Clip">Clip</a> turns it off too.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public bool FollowHeadroomCurve { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a></dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Colors_ColorTransformOptions_FollowHeadroomCurve_examples">Examples</h4>
+  <pre><code class="lang-csharp">// To SDR, as the picture's curve says.
+using Raster&lt;Rgb8&gt; sdr = source.ConvertColor&lt;Rgb8&gt;(ColorProfile.Srgb);
+
+// For a screen with one stop of room above white (twice as bright), still in PQ.
+using Raster&lt;Rgb16&gt; oneStop = source.ConvertColor&lt;Rgb16&gt;(ColorProfile.Rec2100Pq, new ColorTransformOptions { TargetHeadroom = 1 });
+
+// Ignoring the curve: Egami's own tone mapping.
+using Raster&lt;Rgb8&gt; own = source.ConvertColor&lt;Rgb8&gt;(ColorProfile.Srgb, new ColorTransformOptions { FollowHeadroomCurve = false });</code></pre>
+
+
+
+
+
+
   <a id="Egami_Colors_ColorTransformOptions_Intent_" data-uid="Egami.Colors.ColorTransformOptions.Intent*"></a>
 
   <h3 id="Egami_Colors_ColorTransformOptions_Intent" data-uid="Egami.Colors.ColorTransformOptions.Intent">
   Intent
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L19"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L20"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rendering intent. Defaults to <a class="xref" href="Egami.Colors.RenderingIntent.html#Egami_Colors_RenderingIntent_Perceptual">Perceptual</a>.</p>
@@ -267,11 +311,13 @@ saturation conversions into a version 4 ICC profile always compensate, as ICC re
 
   <h3 id="Egami_Colors_ColorTransformOptions_ReferenceWhiteNits" data-uid="Egami.Colors.ColorTransformOptions.ReferenceWhiteNits">
   ReferenceWhiteNits
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L81"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the luminance an HDR encoding's reference white has, in cd/m², which becomes 1.0 in linear light and SDR white.
-Defaults to 203, as ITU-R BT.2408 recommends.</p>
+Defaults to 203, as ITU-R BT.2408 recommends. When not set, a picture with a curve that is followed
+(<a class="xref" href="Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_AdaptiveToneMap">AdaptiveToneMap</a>) takes the curve's reference white. A curve is always applied around its own
+reference white. PNG's <a class="xref" href="Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_ReferenceWhiteLevel">ReferenceWhiteLevel</a> is not applied: set it here to use it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -306,7 +352,7 @@ Defaults to 203, as ITU-R BT.2408 recommends.</p>
 
   <h3 id="Egami_Colors_ColorTransformOptions_SourcePeakNits" data-uid="Egami.Colors.ColorTransformOptions.SourcePeakNits">
   SourcePeakNits
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L40"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L42"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the brightest light in the source, in cd/m², or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> to take it from the raster's
@@ -341,16 +387,68 @@ Defaults to 203, as ITU-R BT.2408 recommends.</p>
 
 
 
+  <a id="Egami_Colors_ColorTransformOptions_TargetHeadroom_" data-uid="Egami.Colors.ColorTransformOptions.TargetHeadroom*"></a>
+
+  <h3 id="Egami_Colors_ColorTransformOptions_TargetHeadroom" data-uid="Egami.Colors.ColorTransformOptions.TargetHeadroom">
+  TargetHeadroom
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L58"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the headroom to convert for, in stops above reference white (the log2 of the brightest value over white: 0 is SDR,
+3 is eight times white), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>: 0 for an SDR target, and an HDR target as the picture is stored. A
+picture with a curve gets what the curve says for that headroom; an HDR one without is tone mapped to it with
+<a class="xref" href="Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_ToneMapping">ToneMapping</a>. Highlights above it are clipped.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double? TargetHeadroom { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+  <h4 class="section" id="Egami_Colors_ColorTransformOptions_TargetHeadroom_examples">Examples</h4>
+  <pre><code class="lang-csharp">// To SDR, as the picture's curve says.
+using Raster&lt;Rgb8&gt; sdr = source.ConvertColor&lt;Rgb8&gt;(ColorProfile.Srgb);
+
+// For a screen with one stop of room above white (twice as bright), still in PQ.
+using Raster&lt;Rgb16&gt; oneStop = source.ConvertColor&lt;Rgb16&gt;(ColorProfile.Rec2100Pq, new ColorTransformOptions { TargetHeadroom = 1 });
+
+// Ignoring the curve: Egami's own tone mapping.
+using Raster&lt;Rgb8&gt; own = source.ConvertColor&lt;Rgb8&gt;(ColorProfile.Srgb, new ColorTransformOptions { FollowHeadroomCurve = false });</code></pre>
+
+
+
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentoutofrangeexception">ArgumentOutOfRangeException</a></dt>
+    <dd><p>The value set is negative, above 16 or not a number.</p>
+</dd>
+  </dl>
+
+
+
   <a id="Egami_Colors_ColorTransformOptions_ToneMapping_" data-uid="Egami.Colors.ColorTransformOptions.ToneMapping*"></a>
 
   <h3 id="Egami_Colors_ColorTransformOptions_ToneMapping" data-uid="Egami.Colors.ColorTransformOptions.ToneMapping">
   ToneMapping
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/ColorTransformOptions.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how a conversion from an HDR encoding (PQ or HLG) to an SDR one brings highlights into range, then clips what is still
 out of the target's gamut toward each pixel's luminance, which keeps hue. Defaults to <a class="xref" href="Egami.Colors.ToneMapping.html#Egami_Colors_ToneMapping_Bt2390">Bt2390</a>;
-<a class="xref" href="Egami.Colors.ToneMapping.html#Egami_Colors_ToneMapping_Clip">Clip</a> turns it off. HDR to HDR and SDR conversions never tone map.</p>
+<a class="xref" href="Egami.Colors.ToneMapping.html#Egami_Colors_ToneMapping_Clip">Clip</a> turns it off. HDR to HDR and SDR conversions never tone map, except as
+<a class="xref" href="Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_TargetHeadroom">TargetHeadroom</a> and <a class="xref" href="Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_FollowHeadroomCurve">FollowHeadroomCurve</a> say.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

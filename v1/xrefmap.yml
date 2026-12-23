@@ -5940,6 +5940,19 @@ references:
   isSpec: "True"
   fullName: Egami.Colors.ColorTransformOptions.Default
   nameWithType: ColorTransformOptions.Default
+- uid: Egami.Colors.ColorTransformOptions.FollowHeadroomCurve
+  name: FollowHeadroomCurve
+  href: api/Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_FollowHeadroomCurve
+  commentId: P:Egami.Colors.ColorTransformOptions.FollowHeadroomCurve
+  fullName: Egami.Colors.ColorTransformOptions.FollowHeadroomCurve
+  nameWithType: ColorTransformOptions.FollowHeadroomCurve
+- uid: Egami.Colors.ColorTransformOptions.FollowHeadroomCurve*
+  name: FollowHeadroomCurve
+  href: api/Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_FollowHeadroomCurve_
+  commentId: Overload:Egami.Colors.ColorTransformOptions.FollowHeadroomCurve
+  isSpec: "True"
+  fullName: Egami.Colors.ColorTransformOptions.FollowHeadroomCurve
+  nameWithType: ColorTransformOptions.FollowHeadroomCurve
 - uid: Egami.Colors.ColorTransformOptions.Intent
   name: Intent
   href: api/Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_Intent
@@ -5979,6 +5992,19 @@ references:
   isSpec: "True"
   fullName: Egami.Colors.ColorTransformOptions.SourcePeakNits
   nameWithType: ColorTransformOptions.SourcePeakNits
+- uid: Egami.Colors.ColorTransformOptions.TargetHeadroom
+  name: TargetHeadroom
+  href: api/Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_TargetHeadroom
+  commentId: P:Egami.Colors.ColorTransformOptions.TargetHeadroom
+  fullName: Egami.Colors.ColorTransformOptions.TargetHeadroom
+  nameWithType: ColorTransformOptions.TargetHeadroom
+- uid: Egami.Colors.ColorTransformOptions.TargetHeadroom*
+  name: TargetHeadroom
+  href: api/Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_TargetHeadroom_
+  commentId: Overload:Egami.Colors.ColorTransformOptions.TargetHeadroom
+  isSpec: "True"
+  fullName: Egami.Colors.ColorTransformOptions.TargetHeadroom
+  nameWithType: ColorTransformOptions.TargetHeadroom
 - uid: Egami.Colors.ColorTransformOptions.ToneMapping
   name: ToneMapping
   href: api/Egami.Colors.ColorTransformOptions.html#Egami_Colors_ColorTransformOptions_ToneMapping
@@ -98639,6 +98665,12 @@ references:
   isSpec: "True"
   fullName: Egami.Operations.RasterOps.Tint
   nameWithType: RasterOps.Tint
+- uid: Egami.Operations.RasterOps.ToneMap(Egami.Colors.ColorTransformOptions)
+  name: ToneMap(ColorTransformOptions)
+  href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_ToneMap_Egami_Colors_ColorTransformOptions_
+  commentId: M:Egami.Operations.RasterOps.ToneMap(Egami.Colors.ColorTransformOptions)
+  fullName: Egami.Operations.RasterOps.ToneMap(Egami.Colors.ColorTransformOptions)
+  nameWithType: RasterOps.ToneMap(ColorTransformOptions)
 - uid: Egami.Operations.RasterOps.ToneMap(Egami.Colors.ToneMapping,System.Nullable{System.Double})
   name: ToneMap(ToneMapping, double?)
   href: api/Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_ToneMap_Egami_Colors_ToneMapping_System_Nullable_System_Double__
