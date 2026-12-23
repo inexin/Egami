@@ -78,7 +78,8 @@ internal static class JxlTransforms
         int count = p.Count;
 
         // One channel's own palette, every index in it and none a difference: the indices become the samples where they lie.
-        if (count == 1 && !index.Data.AsSpan().ContainsAnyExceptInRange(Math.Max(p.Deltas, 0), p.Colours - 1))
+        // With no colour that is not a difference there is no such index, and the range below would wrap round to every int.
+        if (count == 1 && p.Deltas < p.Colours && !index.Data.AsSpan().ContainsAnyExceptInRange(p.Deltas, p.Colours - 1))
         {
             int[] values = palette.Data;
             int[] samples = index.Data;
