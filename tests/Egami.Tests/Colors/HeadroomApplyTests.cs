@@ -198,16 +198,22 @@ public class HeadroomApplyTests
         }
     }
 
-    [Fact]
-    public void PngReferenceWhiteIsWhiteWhereNoneIsSet()
+    [Theory]
+    [InlineData(ToneMapping.Bt2390)]
+    [InlineData(ToneMapping.Clip)]
+    public void WithoutACurveTheMetadatasReferenceWhitesChangeNothing(ToneMapping method)
     {
-        using Raster<RgbaF32> pq = Greys(ColorCodePoints.Rec2100Pq, new HdrMetadata { ReferenceWhiteLevel = 100 });
-        ColorTransformOptions clip = new() { ToneMapping = ToneMapping.Clip };
-        using Raster<RgbaF32> own = pq.ConvertColor<RgbaF32>(Linear2020, clip);
-        using Raster<RgbaF32> set = pq.ConvertColor<RgbaF32>(Linear2020, clip with { ReferenceWhiteNits = 203 });
+        HdrMetadata hdr = new() { ReferenceWhiteLevel = 100, AdaptiveToneMap = new AdaptiveToneMap(null, 100) };
+        using Raster<RgbaF32> tagged = Greys(ColorCodePoints.Rec2100Pq, hdr);
+        using Raster<RgbaF32> plain = Greys(ColorCodePoints.Rec2100Pq, new HdrMetadata());
+        ColorTransformOptions options = new() { ToneMapping = method };
+        using Raster<RgbaF32> actual = tagged.ConvertColor<RgbaF32>(Linear2020, options);
+        using Raster<RgbaF32> expected = plain.ConvertColor<RgbaF32>(Linear2020, options);
 
-        Near(TransferFunction.Pq.ToLinear(0.7f) * 2.03, own.Row(0)[5].G);
-        Near(TransferFunction.Pq.ToLinear(0.7f), set.Row(0)[5].G);
+        for (int x = 0; x < Levels.Length; x++)
+        {
+            Assert.Equal(expected.Row(0)[x], actual.Row(0)[x]);
+        }
     }
 
     [Fact]

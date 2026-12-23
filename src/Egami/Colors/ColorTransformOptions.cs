@@ -73,9 +73,9 @@ public sealed record ColorTransformOptions
 
     /// <summary>
     /// Gets the luminance an HDR encoding's reference white has, in cd/m², which becomes 1.0 in linear light and SDR white.
-    /// Defaults to 203, as ITU-R BT.2408 recommends. When not set, a picture's own reference white is taken: that of its
-    /// <see cref="HdrMetadata.AdaptiveToneMap"/>, else PNG's <see cref="HdrMetadata.ReferenceWhiteLevel"/>. A curve is always
-    /// applied around its own reference white.
+    /// Defaults to 203, as ITU-R BT.2408 recommends. When not set, a picture with a curve that is followed
+    /// (<see cref="HdrMetadata.AdaptiveToneMap"/>) takes the curve's reference white. A curve is always applied around its own
+    /// reference white. PNG's <see cref="HdrMetadata.ReferenceWhiteLevel"/> is not applied: set it here to use it.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value set is not a positive finite number.</exception>
     public double ReferenceWhiteNits
@@ -85,14 +85,13 @@ public sealed record ColorTransformOptions
     }
 
     /// <summary>
-    /// Returns these options with the reference white of a picture with <paramref name="hdr"/>: the one set here, else its
-    /// adaptive metadata's (unless the curve is not followed), else its PNG one, else 203.
+    /// Returns these options with the reference white of a picture with <paramref name="hdr"/>: the one set here, else that of
+    /// its curve where it is followed, else 203.
     /// </summary>
     internal ColorTransformOptions For(HdrMetadata? hdr)
     {
-        double white = _referenceWhiteNits
-            ?? (FollowHeadroomCurve ? hdr?.AdaptiveToneMap?.ReferenceWhite : null)
-            ?? (hdr?.ReferenceWhiteLevel is > 0 and double level ? level : 203);
+        // Clip keeps the curve's white as 1.0 too: the curve stays with linear light, for a later ToneMap to apply.
+        double white = _referenceWhiteNits ?? (FollowHeadroomCurve && hdr?.AdaptiveToneMap is { Curve: not null } toneMap ? toneMap.ReferenceWhite : 203);
         return white == ReferenceWhiteNits ? this : this with { ReferenceWhiteNits = white };
     }
 
