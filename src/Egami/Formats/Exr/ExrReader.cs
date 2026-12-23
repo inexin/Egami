@@ -230,7 +230,7 @@ internal sealed class Selection
             return new Selection { Kind = SelectionKind.Rgba, Layer = layer, Roles = roles, Layout = AllHalf(channels, roles) ? RgbaF16.Layout : RgbaF32.Layout };
         }
 
-        if (y >= 0 && (ry >= 0 || by >= 0) && channels[y].Type == ExrPixelType.Half)
+        if (y >= 0 && (ry >= 0 || by >= 0) && IsLumaChroma(part, y, ry, by, a))
         {
             return new Selection { Kind = SelectionKind.Yca, Layer = layer, Roles = [y, ry, by, a], Layout = RgbaF16.Layout };
         }
@@ -256,6 +256,17 @@ internal sealed class Selection
         string prefix = layer.Length == 0 ? string.Empty : layer + ".";
         return channels.Any(c => c.Name.StartsWith(prefix, StringComparison.Ordinal) && c.Name.IndexOf('.', prefix.Length) < 0
             && c.Name[prefix.Length..] is "R" or "G" or "B" or "Y" or "A");
+    }
+
+    /// <summary>
+    /// Whether the channels are a luminance-chroma picture as OpenEXR stores one: an even data window, half Y and A at every
+    /// pixel, and half RY and BY at every second column and line. Anything else loads as its luminance.
+    /// </summary>
+    private static bool IsLumaChroma(ExrPartHeader part, int y, int ry, int by, int a)
+    {
+        return ((part.MinX | part.MinY | part.Width | part.Height) & 1) == 0 && AllHalf(part.Channels, [y, a]) && Chroma(ry) && Chroma(by);
+
+        bool Chroma(int i) => i < 0 || (part.Channels[i] is { Type: ExrPixelType.Half, XSampling: 2, YSampling: 2 });
     }
 
     private static bool AllHalf(ExrChannelInfo[] channels, int[] roles)
