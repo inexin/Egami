@@ -40,6 +40,19 @@ other options do. A plain load gives the HDR base with the map in `RasterMetadat
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write-jxl)]
 
+## Adaptive HDR metadata (SMPTE ST 2094-50)
+
+An HDR picture can carry a small curve, chosen by its maker, that says how to show it on a screen with less or more room above
+white. `HdrMetadata.AdaptiveToneMap` holds it: `AdaptiveToneMap` reads and writes the standard's bytes, and its
+`HeadroomCurve` tone maps a linear color to a screen's headroom (in stops above reference white: 0 is SDR). The curve is built
+from up to four `HeadroomAlternate` renderings, or is the standard's ready-made one (`HeadroomCurve.Standard`).
+Each rendering's gain is a `GainCurve` through `GainCurvePoint` values (a position, a gain in stops and a slope);
+`GainCurve.WithAutomaticSlopes` works the slopes out.
+
+Image files are not read into it or written from it yet, and color conversions do not apply it.
+
+[!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#adaptive-tone-map)]
+
 ## Saving HDR to an SDR format
 
 PNG, JPEG and the other 8 and 16-bit formats hold 0 to 1. Saving a floating-point raster to them clamps, as other libraries do;
