@@ -1,4 +1,5 @@
 using System.Globalization;
+
 using Egami.Colors;
 using Egami.Pixels;
 

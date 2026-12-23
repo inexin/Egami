@@ -46,6 +46,8 @@ An HDR picture can carry a small curve, chosen by its maker, that says how to sh
 white. `HdrMetadata.AdaptiveToneMap` holds it: `AdaptiveToneMap` reads and writes the standard's bytes, and its
 `HeadroomCurve` tone maps a linear color to a screen's headroom (in stops above reference white: 0 is SDR). The curve is built
 from up to four `HeadroomAlternate` renderings, or is the standard's ready-made one (`HeadroomCurve.Standard`).
+Each rendering's gain is a `GainCurve` through `GainCurvePoint` values (a position, a gain in stops and a slope);
+`GainCurve.WithAutomaticSlopes` works the slopes out.
 
 Image files are not read into it or written from it yet, and color conversions do not apply it.
 
