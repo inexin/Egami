@@ -25,6 +25,10 @@ internal sealed class MatrixCheck
     private bool _swap;
     private double _spot;
 
+    // The last module values the edges were looked for in, and those edges; each fit fills them again.
+    private readonly float[] _centers;
+    private readonly List<(bool Vertical, double Line, double Along, double At, int Sign)> _edges;
+
     private MatrixCheck(ReflectanceImage image, BarcodeResult barcode, Size size)
     {
         _image = image;
@@ -34,6 +38,8 @@ internal sealed class MatrixCheck
         _transform = Perspective.QuadToQuad(
             [new(0, 0), new(_width, 0), new(_width, _height), new(0, _height)],
             barcode.Corners.ToArray());
+        _centers = new float[_width * _height];
+        _edges = new(_width * _height * 5 / 4);
     }
 
     public static BarcodePrintCheck Run(ReflectanceImage image, BarcodeResult barcode, BarcodePrintCheckOptions options, double? dotsPerInch)
@@ -282,7 +288,7 @@ internal sealed class MatrixCheck
     /// </summary>
     private List<(bool Vertical, double Line, double Along, double At, int Sign)> Edges(double threshold)
     {
-        float[] values = new float[_width * _height];
+        float[] values = _centers;
         for (int y = 0; y < _height; y++)
         {
             for (int x = 0; x < _width; x++)
@@ -291,7 +297,8 @@ internal sealed class MatrixCheck
             }
         }
 
-        var edges = new List<(bool, double, double, double, int)>();
+        var edges = _edges;
+        edges.Clear();
         Span<float> samples = stackalloc float[9];
         for (int y = 0; y < _height; y++)
         {
@@ -507,12 +514,9 @@ internal sealed class MatrixCheck
     {
         var edges = Edges(threshold);
         Span<double> growth = stackalloc double[2], count = stackalloc double[2];
-        var offsets = new double[edges.Count];
-        for (int i = 0; i < edges.Count; i++)
+        foreach ((bool vertical, double line, _, double at, int sign) in edges)
         {
-            (bool vertical, double line, _, double at, int sign) = edges[i];
-            offsets[i] = at - line;
-            growth[vertical ? 0 : 1] += sign * offsets[i];
+            growth[vertical ? 0 : 1] += sign * (at - line);
             count[vertical ? 0 : 1]++;
         }
 
@@ -524,12 +528,11 @@ internal sealed class MatrixCheck
         // Averaged over cells of a few modules, so that one edge's noise is not taken for a misplaced module.
         int columns = (_width + Around - 1) / Around, rows = (_height + Around - 1) / Around;
         var sums = new (double U, double V, int Us, int Vs)[columns * rows];
-        for (int i = 0; i < edges.Count; i++)
+        foreach ((bool vertical, double line, double along, double at, int sign) in edges)
         {
-            (bool vertical, double line, double along, _, int sign) = edges[i];
             (double u, double v) = vertical ? (line, along) : (along, line);
             int cell = (Math.Min((int)v / Around, rows - 1) * columns) + Math.Min((int)u / Around, columns - 1);
-            double offset = offsets[i] - (sign * growth[vertical ? 0 : 1]);
+            double offset = at - line - (sign * growth[vertical ? 0 : 1]);
             sums[cell] = vertical
                 ? (sums[cell].U + offset, sums[cell].V, sums[cell].Us + 1, sums[cell].Vs)
                 : (sums[cell].U, sums[cell].V + offset, sums[cell].Us, sums[cell].Vs + 1);

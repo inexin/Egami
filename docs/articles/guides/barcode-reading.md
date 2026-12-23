@@ -139,19 +139,21 @@ any character set is applied.
 
 ## Checking a print
 
-`BarcodePrintChecker`'s `CheckBarcodePrint` scores how well each linear barcode in a picture is printed, from 0.0 to 4.0. It is Egami's own print
-check, built from published descriptions of how verifiers work: it is not an ISO/IEC 15416 grade and proves no compliance.
+`BarcodePrintChecker`'s `CheckBarcodePrint` scores how well each linear barcode, QR Code, Micro QR Code and Data Matrix in a
+picture is printed, from 0.0 to 4.0. It is Egami's own print check, built from published descriptions of how verifiers work:
+it is not an ISO/IEC 15416 or 15415 grade and proves no compliance.
 [How it measures](https://github.com/inexin/Egami/blob/main/docs/research/barcode-print-check/checklist.md) lists each rule.
 
 A `BarcodePrintCheck` holds the `Score`, or the `BarcodePrintIssue` that left it without one, the `BarcodePrintParameter` that
-scored lowest, a `BarcodePrintMeasurement` for each, and each `BarcodePrintScanLine`:
+scored lowest, a `BarcodePrintMeasurement` for each, and for a linear barcode each `BarcodePrintScanLine`. A 2D symbol is
+measured once, as a whole, so look its measurements up by `Parameter`:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check)]
 
 `BarcodePrintCheckOptions` takes the real bar width, and a `BarcodePrintCalibration` of a white and a black of known
 reflectance. Set `Metadata.ColorSpace` to linear for camera frames whose values are proportional to light. The check
 measures the picture, so blur and too few pixels count against the print: use a sharp picture with about 6 pixels or more a
-narrow bar.
+narrow bar, or 4 or more a module of a 2D symbol.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check-options)]
 

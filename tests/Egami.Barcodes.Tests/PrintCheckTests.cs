@@ -500,8 +500,45 @@ public class PrintCheckTests
             return fewest;
         }
 
-        long check = Fewest(() => raster.CheckBarcodePrint()) - Fewest(() => raster.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Linear }));
+        // One thread, so that what reading allocates does not vary from run to run.
+        var reader = new BarcodeReaderOptions
+        {
+            Formats = BarcodeFormat.Linear | BarcodeFormat.Qr | BarcodeFormat.MicroQr | BarcodeFormat.DataMatrix,
+            Context = new EgamiContext { MaxParallelism = 1 },
+        };
+        long check = Fewest(() => raster.CheckBarcodePrint(new BarcodePrintCheckOptions { Reader = reader })) - Fewest(() => raster.ReadBarcodes(reader));
         long budget = (raster.Width * raster.Height) + 200_000;
+        TestContext.Current.TestOutputHelper?.WriteLine($"{check} bytes on {raster.Width}x{raster.Height}, budget {budget}");
+        Assert.True(check < budget, $"{check} bytes, over the budget of {budget}.");
+    }
+
+    // In this class so that no other allocation test runs beside it.
+    [Theory]
+    [Trait("Category", "Allocation")]
+    [InlineData(4)]
+    [InlineData(8)]
+    public void MatrixAllocationsStayWithinBudget(int size)
+    {
+        Assert.SkipUnless(Environment.GetEnvironmentVariable("EGAMI_ALLOCATION_TESTS") == "1", "Allocation budgets run on demand: set EGAMI_ALLOCATION_TESTS=1.");
+        MatrixPrintPicture picture = MatrixPrintPicture.Of(Barcode.Qr(new string('A', 300), new QrOptions { ErrorCorrection = QrErrorCorrection.M }));
+        picture.Module = size;
+        using Raster<Gray8> raster = picture.Draw();
+        static long Fewest(Action action)
+        {
+            action();
+            long fewest = long.MaxValue;
+            for (int i = 0; i < 3; i++)
+            {
+                long before = GC.GetTotalAllocatedBytes(precise: true);
+                action();
+                fewest = Math.Min(fewest, GC.GetTotalAllocatedBytes(precise: true) - before);
+            }
+
+            return fewest;
+        }
+
+        long check = Fewest(() => raster.CheckBarcodePrint(PrintCheckPicture.Options)) - Fewest(() => raster.ReadBarcodes(new BarcodeReaderOptions { Formats = BarcodeFormat.Qr | BarcodeFormat.MicroQr | BarcodeFormat.DataMatrix | BarcodeFormat.Linear }));
+        long budget = (raster.Width * raster.Height) + 500_000;
         TestContext.Current.TestOutputHelper?.WriteLine($"{check} bytes on {raster.Width}x{raster.Height}, budget {budget}");
         Assert.True(check < budget, $"{check} bytes, over the budget of {budget}.");
     }

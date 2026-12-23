@@ -764,7 +764,7 @@ public class Barcodes
         using Raster<Gray8> photo = Barcode.Ean13("978020137962").ToRaster(pixelsPerModule: 4);
         photo.Apply(o => o.Blur(0.8f), TestContext.Current.CancellationToken);
         #region barcode-print-check
-        // Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+        // Egami's own print check of each barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
         foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
         {
             if (check.Score is not double score)

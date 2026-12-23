@@ -7,8 +7,8 @@ Egami.Barcodes writes and reads barcodes.
 - Writes and reads QR Code, Micro QR Code, Rectangular Micro QR Code (rMQR), Data Matrix, PDF417, MicroPDF417, Aztec Code,
   MaxiCode and the common linear symbologies.
 - Reads 1D and 2D barcodes from rasters, in photos too, with the symbol's version, level and size.
-- Checks how well a linear barcode is printed, scoring it from 0.0 to 4.0 (Egami's own check, not an ISO grade; it proves no
-  compliance).
+- Checks how well a linear barcode, QR Code, Micro QR Code or Data Matrix is printed, scoring it from 0.0 to 4.0 (Egami's
+  own check, not an ISO grade; it proves no compliance).
 - Splits a message over QR Code and Macro PDF417 sequences (structured append) and joins the parts it reads.
 
 See the [barcodes guide](https://inexin.github.io/Egami/v1/articles/guides/barcodes.html), and the
