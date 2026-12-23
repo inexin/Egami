@@ -5,7 +5,7 @@ using Egami.Formats.Exr;
 
 namespace Egami.Tests.Formats.Exr;
 
-/// <summary>HTJ2K blocks OpenEXR wrote, damaged. ExrDecodeTests checks what the undamaged files decode to.</summary>
+/// <summary>HTJ2K and LJ2K blocks OpenEXR wrote, damaged. ExrDecodeTests checks what the undamaged files decode to.</summary>
 public class ExrHtj2kTests
 {
     private static readonly byte[] Rgb = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "exr", "htj2k32-rgb.exr"));
@@ -21,6 +21,7 @@ public class ExrHtj2kTests
     [InlineData("image-width")]
     [InlineData("sample-depth")]
     [InlineData("nlt-type")]
+    [InlineData("version")]
     public void RefusesDamagedBlocks(string damage)
     {
         byte[] file = (byte[])Rgb.Clone();
@@ -61,12 +62,74 @@ public class ExrHtj2kTests
                 // SIZ's first Ssiz: signed 16 bits to signed 15.
                 data[codestream + 42] = 0x8E;
                 break;
+            case "version":
+                // HL is LJ2K's header only.
+                data[1] = (byte)'L';
+                break;
             default:
                 data[nlt + 7] = 4;
                 break;
         }
 
         Assert.Throws<CorruptDataException>(() => Raster.Load(file, options: new ExrReaderOptions { Recovery = RecoveryMode.Strict }).Dispose());
+    }
+
+    [Theory]
+    [InlineData("magic")]
+    [InlineData("padded-width")]
+    [InlineData("table-points")]
+    [InlineData("table-bits")]
+    [InlineData("table-range")]
+    [InlineData("table-depth")]
+    [InlineData("table-reversible")]
+    public void RefusesDamagedLj2kBlocks(string damage)
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "exr", "lj2k-rgb.exr"));
+        Span<byte> data = file.AsSpan(file.AsSpan().IndexOf("HL\0\0\0\u0008\0\u0003"u8));
+        const int Codestream = 14;
+
+        // The first NLT marker: length 1043, then Cnlt, BDnlt, Tnlt, points less one, both ends, the bits and the points.
+        int nlt = data.IndexOf(new byte[] { 0xFF, 0x76, 0x04, 0x13 });
+        switch (damage)
+        {
+            case "magic":
+                data[1] = (byte)'Q';
+                break;
+            case "padded-width":
+                data[Codestream + 11]--;
+                break;
+            case "table-points":
+                data[nlt + 9]++;
+                break;
+            case "table-bits":
+                data[nlt + 18] = 8;
+                break;
+            case "table-range":
+                data.Slice(nlt + 10, 4).Fill(0xFF);
+                break;
+            case "table-depth":
+                data[nlt + 6] = 0x8E;
+                break;
+            default:
+                // COD's last byte: the reversible wavelet, which cannot undo the table.
+                data[data.IndexOf(new byte[] { 0xFF, 0x52 }) + 13] = 1;
+                break;
+        }
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(file, options: new ExrReaderOptions { Recovery = RecoveryMode.Strict }).Dispose());
+    }
+
+    /// <summary>LJ2K pads its codestreams, 91 x 75 to 97 x 97 here: the limits are the picture's, not the padded one's.</summary>
+    [Fact]
+    public void LoadsLj2kAtThePicturesOwnLimits()
+    {
+        byte[] file = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "exr", "lj2k-rgb.exr"));
+        ExrReaderOptions options = new() { Recovery = RecoveryMode.Strict };
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxWidth = 91, MaxHeight = 75, MaxPixels = 91 * 75 } };
+
+        using Raster raster = Raster.Load(file, context, options);
+
+        Assert.Equal((91, 75), (raster.Width, raster.Height));
     }
 
     /// <summary>The codestream's samples must be of the channel's type, here 16 bits against a float channel.</summary>

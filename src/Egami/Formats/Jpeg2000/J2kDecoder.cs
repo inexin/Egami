@@ -223,13 +223,18 @@ internal sealed class J2kDecoder
                 : null;
             int stride = highest.Width;
             long size = (long)highest.Width * highest.Height;
-            if (Wide(c))
+            if (component.Table is not null && tc.Style.Reversible)
             {
-                if (!tc.Style.Reversible || tc.RoiShift != 0)
-                {
-                    throw new UnsupportedFormatException($"Component {c} has samples of more than 30 bits with the irreversible wavelet or a region of interest, which Egami does not read.");
-                }
+                throw new InvalidDataException($"Component {c} has an NLT table and the reversible wavelet, which cannot undo it.");
+            }
 
+            if (Wide(c) && (tc.RoiShift != 0 || (!tc.Style.Reversible && !component.Signed)))
+            {
+                throw new UnsupportedFormatException($"Component {c} has samples of more than 30 bits with a region of interest, or unsigned with the irreversible wavelet, which Egami does not read.");
+            }
+
+            if (Wide(c) && tc.Style.Reversible)
+            {
                 wide ??= new long[count][];
                 wide[c] = Rent<long>(size);
             }
@@ -386,7 +391,10 @@ internal sealed class J2kDecoder
         return true;
     }
 
-    /// <summary>Whether a component's coefficients can need more than 32 bits, as OpenEXR's float and uint channels do.</summary>
+    /// <summary>
+    /// Whether a component has more than 30 bits, as OpenEXR's float and uint channels do: with the reversible wavelet its
+    /// coefficients can then need more than 32.
+    /// </summary>
     private bool Wide(int c) => _stream.OpenExr && _stream.Components[c].Precision > 30;
 
     private void RunTier1(List<(J2kCodeBlock Block, J2kBand Band, int Component, int Offset)> work, J2kTileComponent[] components, int[]?[] integers, float[]?[] floats, long[]?[]? wide, int[] tops)
@@ -512,13 +520,26 @@ internal sealed class J2kDecoder
         int w = res.Width;
         int from = Math.Max(0, originY - res.Y0);
         int to = Math.Min(res.Height, originY + image.Heights[c] - res.Y0);
-        int complement = component.BinaryComplement ? (1 << (precision - 1)) - 1 : 0;
+        int complement = component.BinaryComplement ? (int)((1L << (component.Precision - 1)) - 1) : 0;
         for (int y = from; y < to; y++)
         {
             Span<int> target = plane.AsSpan(((res.Y0 - originY + y) * planeWidth) + res.X0 - originX, w);
             if (integers is not null)
             {
                 StoreRow(integers.AsSpan(y * w, w), target, (int)shift, (int)min, (int)max);
+            }
+            else if (component.Table is { } table)
+            {
+                table.Map(floats!.AsSpan(y * w, w), target);
+            }
+            else if (component.Precision > 30)
+            {
+                // Signed, so no level shift; the conversion saturates.
+                ReadOnlySpan<float> source = floats!.AsSpan(y * w, w);
+                for (int x = 0; x < w; x++)
+                {
+                    target[x] = (int)MathF.Round(source[x]);
+                }
             }
             else
             {

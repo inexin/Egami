@@ -14,7 +14,7 @@ import os
 import subprocess
 import sys
 
-IMAGE = "egami-hdrref:2.9.1"
+IMAGE = "egami-hdrref:2.9.1-lj2k"
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 images = os.path.join(ROOT, ".cache", "openexr-images")

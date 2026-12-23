@@ -64,7 +64,7 @@ public enum ExrCompression
     /// <summary>High-throughput JPEG 2000 at 32 scanlines a block, new in OpenEXR 3.4. Lossless.</summary>
     Htj2k32 = 11,
 
-    /// <summary>Lossy high-throughput JPEG 2000 at 256 scanlines a block, new in OpenEXR 3.5. Egami reads the header but not the pixels.</summary>
+    /// <summary>High-throughput JPEG 2000 at 256 scanlines a block, new in OpenEXR 3.5. Lossy on R, G and B.</summary>
     Lj2k = 12,
 
     /// <summary>Zstandard, one scanline a block, new in OpenEXR 3.5. Lossless.</summary>

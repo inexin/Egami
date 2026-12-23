@@ -8,6 +8,9 @@ internal readonly record struct J2kComponent(int Precision, bool Signed, int Dx,
 {
     /// <summary>Gets whether an NLT marker of type 3 (T.801) flips the other bits of the component's negative samples.</summary>
     internal bool BinaryComplement { get; init; }
+
+    /// <summary>Gets the table of an NLT marker of type 4, applied before the binary complement.</summary>
+    internal J2kNltTable? Table { get; init; }
 }
 
 /// <summary>The coding style of one component, from COD and COC (T.800 A.6.1 and A.6.2).</summary>
@@ -407,9 +410,14 @@ internal sealed class J2kCodestream
     /// </summary>
     private void ReadNlt(ReadOnlySpan<byte> body)
     {
-        if (body.Length != 4 || body[3] != 3)
+        J2kNltTable? table = null;
+        if (body.Length >= 4 && body[3] == 4)
         {
-            throw new UnsupportedFormatException("The codestream uses a non-linearity other than NLT type 3, which Egami does not read.");
+            table = J2kNltTable.Read(body);
+        }
+        else if (body.Length != 4 || body[3] != 3)
+        {
+            throw new UnsupportedFormatException("The codestream uses a non-linearity other than NLT types 3 and 4, which Egami does not read.");
         }
 
         int component = BinaryPrimitives.ReadUInt16BigEndian(body);
@@ -428,7 +436,7 @@ internal sealed class J2kCodestream
                 throw new InvalidDataException("NLT does not fit the component's bit depth.");
             }
 
-            Components[c] = named with { BinaryComplement = true };
+            Components[c] = named with { BinaryComplement = true, Table = table };
         }
     }
 

@@ -285,7 +285,8 @@ Egami's OpenEXR reader and writer are written from the OpenEXR file layout docum
 decompressors so the pixels match its decode bit for bit: the PIZ wavelet and Huffman coder, PXR24, the B44 and B44A block
 packing with their log table, DWAA and DWAB (the channel rules, zigzag order, AVX-ordered inverse DCT and the nonlinear
 lookup), and RgbaInputFile's luminance-chroma to RGB filter and saturation fix were studied in OpenEXR 3.5.2, and the ZSTD
-and HTJ2K block layouts in OpenEXR 3.5.5. OpenEXR is distributed under the BSD
+and HTJ2K block layouts in OpenEXR 3.5.5, as was the LJ2K block, with the curve its 3.5.0 and 3.5.1 files go back through.
+OpenEXR is distributed under the BSD
 3-clause license:
 
     Copyright (c) Contributors to the OpenEXR Project. All rights reserved.
@@ -304,6 +305,33 @@ and HTJ2K block layouts in OpenEXR 3.5.5. OpenEXR is distributed under the BSD
     USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT
     LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED
     OF THE POSSIBILITY OF SUCH DAMAGE.
+
+## OpenJPH
+
+The NLT marker of type 4 in OpenEXR's LJ2K blocks is in no published standard. Its layout and the table arithmetic in
+`J2kNltTable` follow OpenJPH 0.32 (`ojph_params.cpp` and `ojph_colour.cpp`), distributed under the BSD 2-clause license:
+
+    Copyright (c) 2019, Aous Naman
+    Copyright (c) 2019, Kakadu Software Pty Ltd, Australia
+    Copyright (c) 2019, The University of New South Wales, Sydney, Australia
+    All rights reserved.
+
+    Redistribution and use in source and binary forms, with or without modification, are permitted provided that the
+    following conditions are met:
+
+    1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following
+       disclaimer.
+
+    2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following
+       disclaimer in the documentation and/or other materials provided with the distribution.
+
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES,
+    INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+    DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+    SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY,
+    WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF
+    THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 ## libultrahdr
 

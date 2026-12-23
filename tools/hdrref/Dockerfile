@@ -24,4 +24,6 @@ COPY exrref.cpp /opt/exrref.cpp
 RUN g++ -O2 -std=c++17 -o /usr/local/bin/exrref /opt/exrref.cpp -I/usr/local/include/OpenEXR -I/usr/local/include/Imath         -L/usr/local/lib -lOpenEXR -lImath -lIex -lIlmThread
 COPY uhdrref.c /opt/uhdrref.c
 RUN gcc -O2 -o /usr/local/bin/uhdrref /opt/uhdrref.c -I/src/libultrahdr -L/usr/local/lib -luhdr && ldconfig
+# OpenEXR 3.5.1's Python bindings, only to write LJ2K files with the block header 3.5.0 and 3.5.1 used.
+RUN pip install --no-cache-dir --break-system-packages --no-deps --target /opt/openexr351 OpenEXR==3.5.1
 WORKDIR /work
