@@ -41,7 +41,7 @@ internal abstract class CompiledTransform
     /// <exception cref="UnsupportedFormatException">A profile has no tables for the direction it is used in.</exception>
     public static CompiledTransform Compile(ColorProfile from, ColorProfile to, ColorTransformOptions options, double sourcePeakNits)
     {
-        if (SameEncoding(from, to, options))
+        if (SameEncoding(from, to, options) && !(from.IsHdr && options.TargetHeadroom is not null))
         {
             return new IdentityTransform(Channels(from));
         }
@@ -216,7 +216,7 @@ internal sealed class MatrixTransform : CompiledTransform
         _encode8 = hdr.OutScale == 1 ? [.. _out.Select(EncodeTable)] : new byte[]?[_out.Length];
         if (hdr.Tone is ToneMapping tone)
         {
-            _tone = ToneTable.For(tone, hdr.PeakRelative);
+            _tone = ToneTable.For(tone, hdr.PeakRelative, hdr.TargetRelative);
             _luminance = form.Luminance is Vector3d l ? [(float)l.X, (float)l.Y, (float)l.Z] : null;
         }
     }
@@ -628,14 +628,15 @@ internal sealed class ToneTable
     private readonly float _high;
     private readonly ToneMapping _method;
     private readonly double _peak;
+    private readonly double _target;
 
     private const int Kept = 32;
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ToneMapping, double), ToneTable> Tables = new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(ToneMapping, double, double), ToneTable> Tables = new();
 
     /// <summary>Returns the table for a curve and peak, built once.</summary>
-    public static ToneTable For(ToneMapping method, double peak)
+    public static ToneTable For(ToneMapping method, double peak, double target = 1)
     {
-        if (Tables.TryGetValue((method, peak), out ToneTable? known))
+        if (Tables.TryGetValue((method, peak, target), out ToneTable? known))
         {
             return known;
         }
@@ -645,19 +646,19 @@ internal sealed class ToneTable
             Tables.Clear();
         }
 
-        return Tables.GetOrAdd((method, peak), key => new ToneTable(key.Item1, key.Item2));
+        return Tables.GetOrAdd((method, peak, target), key => new ToneTable(key.Item1, key.Item2, key.Item3));
     }
 
-    public ToneTable(ToneMapping method, double peak)
+    public ToneTable(ToneMapping method, double peak, double target = 1)
     {
-        (_method, _peak) = (method, peak);
+        (_method, _peak, _target) = (method, peak, target);
         _high = (float)Math.Log2(Math.Max(peak, 1) * 1.01);
         int n = (int)Math.Ceiling((_high - Low) * PerOctave) + 2;
         _ratios = new float[n];
         for (int i = 0; i < n; i++)
         {
             double m = Math.Pow(2, Low + ((double)i / PerOctave));
-            _ratios[i] = (float)(ToneCurves.Map(method, m, peak) / m);
+            _ratios[i] = (float)(ToneCurves.Map(method, m, peak, target) / m);
         }
     }
 
@@ -676,7 +677,7 @@ internal sealed class ToneTable
 
         if (p >= _ratios.Length - 1)
         {
-            return (float)(ToneCurves.Map(_method, max, _peak) / max);
+            return (float)(ToneCurves.Map(_method, max, _peak, _target) / max);
         }
 
         int i = (int)p;
@@ -903,14 +904,15 @@ internal static class TransformCache
     public static CompiledTransform Get(EgamiContext context, ColorProfile from, ColorProfile to, RenderingIntent intent, bool blackPointCompensation) =>
         Get(context, from, to, new ColorTransformOptions { Intent = intent, BlackPointCompensation = blackPointCompensation }, 1000);
 
-    public static CompiledTransform Get(EgamiContext context, ColorProfile from, ColorProfile to, ColorTransformOptions options, double sourcePeakNits)
+    public static CompiledTransform Get(EgamiContext context, ColorProfile from, ColorProfile to, ColorTransformOptions options, double sourcePeakNits, HeadroomPlan? curve = null)
     {
         Store store = Stores.GetValue(context, _ => new Store());
 
         // The peak and HDR options only matter for HDR ends; leaving them out of other keys lets those transforms be shared.
-        bool hdr = from.IsHdr || to.IsHdr;
+        bool hdr = from.IsHdr || to.IsHdr || curve is not null;
         Key key = new(ProfileKey.Of(from), ProfileKey.Of(to), options.Intent, options.BlackPointCompensation,
-            hdr ? options.ToneMapping : ToneMapping.Bt2390, hdr ? sourcePeakNits : 0, hdr ? options.ReferenceWhiteNits : 0);
+            hdr ? options.ToneMapping : ToneMapping.Bt2390, hdr ? sourcePeakNits : 0, hdr ? options.ReferenceWhiteNits : 0,
+            hdr ? options.TargetHeadroom : null, curve);
         lock (store)
         {
             if (store.Transforms.TryGetValue(key, out CompiledTransform? cached))
@@ -919,7 +921,7 @@ internal static class TransformCache
             }
         }
 
-        CompiledTransform compiled = CompiledTransform.Compile(from, to, options, sourcePeakNits);
+        CompiledTransform compiled = curve is null ? CompiledTransform.Compile(from, to, options, sourcePeakNits) : HeadroomTransform.Create(curve, from, to, options);
         lock (store)
         {
             if (store.Transforms.TryAdd(key, compiled))
@@ -945,7 +947,7 @@ internal static class TransformCache
         public Queue<Key> Order { get; } = new();
     }
 
-    private readonly record struct Key(ProfileKey From, ProfileKey To, RenderingIntent Intent, bool BlackPointCompensation, ToneMapping ToneMapping, double Peak, double ReferenceWhite);
+    private readonly record struct Key(ProfileKey From, ProfileKey To, RenderingIntent Intent, bool BlackPointCompensation, ToneMapping ToneMapping, double Peak, double ReferenceWhite, double? Headroom = null, HeadroomPlan? Curve = null);
 
     /// <summary>What a profile means: its ICC bytes when it came from a profile, else its model, primaries, white and curve.</summary>
     private sealed class ProfileKey : IEquatable<ProfileKey>

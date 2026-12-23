@@ -58,8 +58,15 @@ public sealed partial class YuvRaster<TSample>
         ColorCodePoints codes = source ?? Metadata.CodePoints ?? throw new ArgumentException("The planes' primaries and transfer are not known: pass them.", nameof(source));
         ColorProfile from = ColorProfile.FromCodePoints(codes with { MatrixCoefficients = 0, FullRange = true })
             ?? throw new ArgumentException($"Egami knows no primaries or transfer for {codes}.", nameof(source));
-        options ??= ColorTransformOptions.Default;
-        ToneKernel kernel = ToneKernel.For(from, options, options.PeakFor(hdr ?? Metadata.Hdr), Color, BitDepth);
+        hdr ??= Metadata.Hdr;
+        options = (options ?? ColorTransformOptions.Default).For(hdr);
+        if (options.TargetHeadroom is not null)
+        {
+            options = options with { TargetHeadroom = null };   // the result is SDR
+        }
+
+        ToneKernel kernel = ToneKernel.For(from, options, options.PeakFor(hdr), Color, BitDepth,
+            HeadroomPlan.For(hdr?.AdaptiveToneMap, from, ColorProfile.Srgb, options));
         YuvRaster<byte> result = YuvRaster<byte>.Allocate(Width, Height, ChromaFormat, 8, YuvColor.Bt709Limited, alpha: false, Metadata.Copy(), Context, ClearMode.None);
         try
         {
@@ -146,7 +153,7 @@ internal sealed unsafe class ToneKernel
 {
     private const int Size = 65536;
     private const int Kept = 16;
-    private static readonly ConcurrentDictionary<(ColorProfile, ColorTransformOptions, double, YuvColor, int), ToneKernel> Kernels = new();
+    private static readonly ConcurrentDictionary<(ColorProfile, ColorTransformOptions, double, YuvColor, int, HeadroomPlan?), ToneKernel> Kernels = new();
 
     private readonly float[] _decode = GC.AllocateArray<float>(Size + 1, pinned: true);
     private readonly float[] _ratio = GC.AllocateArray<float>(Size + 1, pinned: true);
@@ -155,9 +162,11 @@ internal sealed unsafe class ToneKernel
     private readonly bool _clip, _tone;
     private readonly float _k0, _k1, _k2;
     private readonly float _yOff, _yScale, _cOff, _cScale, _kr, _kgb, _kgr, _kb;
+    private readonly CompiledTransform? _curve;   // a file's curve takes the place of the tables after the matrix
 
-    private ToneKernel(ColorProfile from, ColorTransformOptions options, double peak, YuvColor color, int bitDepth)
+    private ToneKernel(ColorProfile from, ColorTransformOptions options, double peak, YuvColor color, int bitDepth, HeadroomPlan? curve)
     {
+        _curve = curve is null ? null : HeadroomTransform.Create(curve, from, ColorProfile.Srgb, options);
         LinearForm form = ColorPipeline.Create(from, ColorProfile.Srgb, options, peak).GetLinearForm()
             ?? throw new NotSupportedException("The conversion has no matrix form.");
         TransferFunction input = form.InCurves[0], output = form.OutCurves[0];
@@ -195,9 +204,9 @@ internal sealed unsafe class ToneKernel
         (_kgb, _kgr) = ((float)(2 * (1 - kb) * kb / kg), (float)(2 * (1 - kr) * kr / kg));
     }
 
-    public static ToneKernel For(ColorProfile from, ColorTransformOptions options, double peak, YuvColor color, int bitDepth)
+    public static ToneKernel For(ColorProfile from, ColorTransformOptions options, double peak, YuvColor color, int bitDepth, HeadroomPlan? curve)
     {
-        var key = (from, options, peak, color, bitDepth);
+        var key = (from, options, peak, color, bitDepth, curve);
         if (Kernels.TryGetValue(key, out ToneKernel? known))
         {
             return known;
@@ -208,7 +217,7 @@ internal sealed unsafe class ToneKernel
             Kernels.Clear();
         }
 
-        return Kernels.GetOrAdd(key, k => new ToneKernel(k.Item1, k.Item2, k.Item3, k.Item4, k.Item5));
+        return Kernels.GetOrAdd(key, k => new ToneKernel(k.Item1, k.Item2, k.Item3, k.Item4, k.Item5, k.Item6));
     }
 
     /// <summary>
@@ -287,9 +296,42 @@ internal sealed unsafe class ToneKernel
         }
     }
 
+    /// <summary>As <see cref="Row"/>, through the file's curve.</summary>
+    private void Curved(float* y, float* du, float* dv, float* dg, float* ro, float* go, float* bo, int width)
+    {
+        const int Count = 256;
+        Span<float> source = stackalloc float[Count * 3];
+        Span<float> mapped = stackalloc float[Count * 3];
+        for (int start = 0; start < width; start += Count)
+        {
+            int n = Math.Min(Count, width - start);
+            for (int i = 0; i < n; i++)
+            {
+                int x = start + i;
+                float yv = (y[x] - _yOff) * _yScale;
+                source[i * 3] = Math.Clamp(yv + dv[x], 0f, 1f);
+                source[(i * 3) + 1] = Math.Clamp(yv - dg[x], 0f, 1f);
+                source[(i * 3) + 2] = Math.Clamp(yv + du[x], 0f, 1f);
+            }
+
+            _curve!.Apply(source[..(n * 3)], mapped[..(n * 3)], n);
+            for (int i = 0; i < n; i++)
+            {
+                (ro[start + i], go[start + i], bo[start + i]) =
+                    (Math.Clamp(mapped[i * 3], 0f, 1f), Math.Clamp(mapped[(i * 3) + 1], 0f, 1f), Math.Clamp(mapped[(i * 3) + 2], 0f, 1f));
+            }
+        }
+    }
+
     /// <summary>Takes a row of luma with its chroma offsets to encoded sRGB.</summary>
     private void Row(float* y, float* du, float* dv, float* dg, float* ro, float* go, float* bo, int width, float* decode, float* ratio, float* encode)
     {
+        if (_curve is not null)
+        {
+            Curved(y, du, dv, dg, ro, go, bo, width);
+            return;
+        }
+
         int x = 0;
         if (Avx2.IsSupported)
         {

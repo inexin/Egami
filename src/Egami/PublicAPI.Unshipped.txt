@@ -65,6 +65,10 @@ Egami.Colors.AdaptiveToneMap.Curve.get -> Egami.Colors.HeadroomCurve?
 Egami.Colors.AdaptiveToneMap.Equals(Egami.Colors.AdaptiveToneMap? other) -> bool
 Egami.Colors.AdaptiveToneMap.ReferenceWhite.get -> double
 Egami.Colors.AdaptiveToneMap.ToBytes() -> System.ReadOnlyMemory<byte>
+Egami.Colors.ColorTransformOptions.FollowHeadroomCurve.get -> bool
+Egami.Colors.ColorTransformOptions.FollowHeadroomCurve.init -> void
+Egami.Colors.ColorTransformOptions.TargetHeadroom.get -> double?
+Egami.Colors.ColorTransformOptions.TargetHeadroom.init -> void
 Egami.Colors.ComponentMix
 Egami.Colors.ComponentMix.Blue.get -> double
 Egami.Colors.ComponentMix.Blue.init -> void
@@ -529,6 +533,7 @@ Egami.Metadata.MetadataEditSigning.MetadataEditSigning(Egami.ContentCredentials.
 Egami.Metadata.MetadataEditSigning.Options.get -> Egami.ContentCredentials.C2paSigningOptions?
 Egami.Metadata.MetadataEditSigning.Options.init -> void
 Egami.Metadata.MetadataEditSigning.Signer.get -> Egami.ContentCredentials.C2paSigner!
+Egami.Operations.RasterOps.ToneMap(Egami.Colors.ColorTransformOptions! options) -> Egami.Operations.RasterOps!
 override Egami.Colors.AdaptiveToneMap.Equals(object? obj) -> bool
 override Egami.Colors.AdaptiveToneMap.GetHashCode() -> int
 override Egami.Colors.ComponentMix.GetHashCode() -> int

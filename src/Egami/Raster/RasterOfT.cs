@@ -528,7 +528,7 @@ public sealed class Raster<TPixel> : Raster
         }
 
         RasterMetadata metadata = Metadata.Copy();
-        metadata.SetColorProfile(target);
+        metadata.SetColorProfile(target, options);
         return new Raster<TTo>(frames, metadata, Context);
     }
 
