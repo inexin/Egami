@@ -238,7 +238,40 @@ QR code, 2 around a Micro QR or rMQR code.</li>
 <li>A sharp image. Blur that merges neighbouring modules cannot be undone, although error correction fills in damaged parts of
 2D symbols.</li>
 </ul>
-<h2 id="speed">Speed</h2>
+<h2 id="checking-a-print">Checking a print</h2>
+<p><code>BarcodePrintChecker</code>'s <code>CheckBarcodePrint</code> scores how well each linear barcode in a picture is printed, from 0.0 to 4.0. It is Egami's own print
+check, built from published descriptions of how verifiers work: it is not an ISO/IEC 15416 grade and proves no compliance.
+<a href="https://github.com/inexin/Egami/blob/main/docs/research/barcode-print-check/checklist.md">How it measures</a> lists each rule.</p>
+<p>A <code>BarcodePrintCheck</code> holds the <code>Score</code>, or the <code>BarcodePrintIssue</code> that left it without one, the <code>BarcodePrintParameter</code> that
+scored lowest, a <code>BarcodePrintMeasurement</code> for each, and each <code>BarcodePrintScanLine</code>:</p>
+<pre><code class="lang-csharp">// Egami's own print check of each linear barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
+foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
+{
+    if (check.Score is not double score)
+    {
+        Console.WriteLine($&quot;{check.Barcode.Text}: no score, {check.Issue}&quot;);
+        continue;
+    }
+
+    Console.WriteLine($&quot;{check.Barcode.Text}: {score:F1}, lowest {check.Lowest?.ToString() ?? &quot;none&quot;}&quot;);
+    foreach (BarcodePrintMeasurement measurement in check.Measurements)
+    {
+        Console.WriteLine($&quot;  {measurement.Parameter}: {measurement.Value:F1} scores {measurement.Score:F1}&quot;);
+    }
+}
+</code></pre>
+<p><code>BarcodePrintCheckOptions</code> takes the real bar width, and a <code>BarcodePrintCalibration</code> of a white and a black of known
+reflectance. Set <code>Metadata.ColorSpace</code> to linear for camera frames whose values are proportional to light. The check
+measures the picture, so blur and too few pixels count against the print: use a sharp picture with about 6 pixels or more a
+narrow bar.</p>
+<pre><code class="lang-csharp">// A camera frame proportional to light, of bars 0.33 mm wide, with a gray card's white and black measured.
+frame.Metadata.ColorSpace = ColorSpaceHint.Linear;
+IReadOnlyList&lt;BarcodePrintCheck&gt; checks = frame.CheckBarcodePrint(new BarcodePrintCheckOptions
+{
+    BarWidthMillimeters = 0.33,
+    Calibration = new BarcodePrintCalibration(WhiteValue: 240, WhiteReflectance: 0.89, BlackValue: 12, BlackReflectance: 0.04),
+});
+</code></pre><h2 id="speed">Speed</h2>
 <p>The reader allocates per call only and can run on many threads at once. On one thread it reads the ZXing test images in
 about the time zxing-cpp takes (0.9 times over 817 images, each read for its own symbology). These settle how long a call takes:</p>
 <ul>

@@ -126,6 +126,29 @@ its quiet zone. A grid is immutable and safe to read from many threads.</p>
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintCheck.html">BarcodePrintCheck</a></dt>
+      <dd><p>How well one barcode is printed, from <a class="xref" href="Egami.Barcodes.BarcodePrintChecker.html#Egami_Barcodes_BarcodePrintChecker_CheckBarcodePrint__1_Egami_Raster___0__Egami_Barcodes_BarcodePrintCheckOptions_">CheckBarcodePrint&lt;TPixel&gt;(Raster&lt;TPixel&gt;, BarcodePrintCheckOptions?)</a>. This is Egami's own print
+check, built from published descriptions of how verifiers work. It is not an ISO/IEC 15416 grade and proves no compliance.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintCheckOptions.html">BarcodePrintCheckOptions</a></dt>
+      <dd><p>Options of <a class="xref" href="Egami.Barcodes.BarcodePrintChecker.html#Egami_Barcodes_BarcodePrintChecker_CheckBarcodePrint__1_Egami_Raster___0__Egami_Barcodes_BarcodePrintCheckOptions_">CheckBarcodePrint&lt;TPixel&gt;(Raster&lt;TPixel&gt;, BarcodePrintCheckOptions?)</a>.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintChecker.html">BarcodePrintChecker</a></dt>
+      <dd><p>Checks how well linear barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar
+and one-row GS1 DataBar. This is Egami's own print check, built from published descriptions of how verifiers work. It is not
+an ISO/IEC 15416 grade and proves no compliance.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintScanLine.html">BarcodePrintScanLine</a></dt>
+      <dd><p>One scan line across the bars.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Barcodes.BarcodeReader.html">BarcodeReader</a></dt>
       <dd><p>Reads barcodes from images: <code>raster.ReadBarcodes()</code> finds every symbol, <code>raster.ReadBarcode()</code> the first. The
 reader is thread-safe and allocates per call only.</p>
@@ -255,6 +278,19 @@ the postal code, country and class of service its primary message holds.</p>
 set back together.</p>
 </dd>
     </dl>
+    <h3 id="structs">
+Structs
+</h3>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintCalibration.html">BarcodePrintCalibration</a></dt>
+      <dd><p>The picture values of a white and a black reference patch and the reflectance each really has.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintMeasurement.html">BarcodePrintMeasurement</a></dt>
+      <dd><p>One measurement: its value and its score from 0.0 (worst) to 4.0 (best). Pass or fail measurements score 4.0 or 0.0.</p>
+</dd>
+    </dl>
     <h3 id="enums">
 Enums
 </h3>
@@ -272,6 +308,16 @@ Enums
       <dt><a class="xref" href="Egami.Barcodes.BarcodeFormat.html">BarcodeFormat</a></dt>
       <dd><p>A barcode symbology, or a set of them: <a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Format">Format</a> and <a class="xref" href="Egami.Barcodes.BarcodeResult.html#Egami_Barcodes_BarcodeResult_Format">Format</a> hold one, and
 <a class="xref" href="Egami.Barcodes.BarcodeReaderOptions.html#Egami_Barcodes_BarcodeReaderOptions_Formats">Formats</a> any combination.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintIssue.html">BarcodePrintIssue</a></dt>
+      <dd><p>Why a barcode got no print check score.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Barcodes.BarcodePrintParameter.html">BarcodePrintParameter</a></dt>
+      <dd><p>What a print check measures. All must be good: the lowest score decides a scan line's score.</p>
 </dd>
     </dl>
     <dl class="jumplist">

@@ -525,6 +525,118 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintCalibration.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintCalibration.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintCalibration",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintCalibration.yml\" sourcestartlinenumber=\"1\">The picture values of a white and a black reference patch and the reflectance each really has.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintCheck.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintCheck.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintCheck",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintCheck.yml\" sourcestartlinenumber=\"1\">How well one barcode is printed, from <xref href=\"Egami.Barcodes.BarcodePrintChecker.CheckBarcodePrint%60%601(Egami.Raster%7b%60%600%7d%2cEgami.Barcodes.BarcodePrintCheckOptions)\" data-throw-if-not-resolved=\"false\"></xref>. This is Egami's own print\ncheck, built from published descriptions of how verifiers work. It is not an ISO/IEC 15416 grade and proves no compliance.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintCheckOptions.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintCheckOptions.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintCheckOptions",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintCheckOptions.yml\" sourcestartlinenumber=\"1\">Options of <xref href=\"Egami.Barcodes.BarcodePrintChecker.CheckBarcodePrint%60%601(Egami.Raster%7b%60%600%7d%2cEgami.Barcodes.BarcodePrintCheckOptions)\" data-throw-if-not-resolved=\"false\"></xref>.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintChecker.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintChecker.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintChecker",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintChecker.yml\" sourcestartlinenumber=\"1\">Checks how well linear barcodes in an image are printed: EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar\nand one-row GS1 DataBar. This is Egami's own print check, built from published descriptions of how verifiers work. It is not\nan ISO/IEC 15416 grade and proves no compliance.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintIssue.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintIssue.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintIssue",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintIssue.yml\" sourcestartlinenumber=\"1\">Why a barcode got no print check score.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintMeasurement.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintMeasurement.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintMeasurement",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintMeasurement.yml\" sourcestartlinenumber=\"1\">One measurement: its value and its score from 0.0 (worst) to 4.0 (best). Pass or fail measurements score 4.0 or 0.0.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintParameter.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintParameter.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintParameter",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintParameter.yml\" sourcestartlinenumber=\"1\">What a print check measures. All must be good: the lowest score decides a scan line's score.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Barcodes.BarcodePrintScanLine.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Barcodes.BarcodePrintScanLine.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Barcodes.BarcodePrintScanLine",
+      "Summary": "<p sourcefile=\"api/Egami.Barcodes.BarcodePrintScanLine.yml\" sourcestartlinenumber=\"1\">One scan line across the bars.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Barcodes.BarcodeReader.yml",
       "output": {
         ".html": {
