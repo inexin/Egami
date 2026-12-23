@@ -42,3 +42,47 @@ And, whatever the values:
 
 A difference outside these bounds is listed below with its cause if one is found. No rule is changed to fit these
 pictures without a source.
+
+## Results
+
+Run 2026-12-23 with no options (spot estimated as 80% of the narrowest bar, no calibration).
+
+The pictures are a camera's frames whose values are proportional to light, but a BMP does not say so, and Egami takes a
+picture that says nothing as sRGB (IEC 61966-2-1). Run that way, the measured contrast falls far under the spreadsheet's and
+many pictures do not decode at one threshold. With `raster.Metadata.ColorSpace = ColorSpaceHint.Linear` it follows them
+closely. Both runs are counted below; the linear one is the comparison, and the gap is why the method's documentation tells a
+caller with linear camera frames to say so.
+
+| Within the bounds | Linear | Taken as sRGB |
+| --- | --- | --- |
+| Symbol contrast | 51 of 52 | 28 of 52 |
+| Modulation | 12 of 52 | 4 of 52 |
+| Defects | 41 of 49 | 29 of 49 |
+| Decodability | 38 of 52 | 16 of 52 |
+| Faulted measurement's score within 1.0 | 35 of 47 | 22 of 47 |
+
+All six series A to F run the right way in the linear run; in the sRGB run modulation and voids do not.
+
+### Differences and their causes
+
+- **Modulation reads about 13 points low** wherever the print is not faulted in modulation (the series that is, UPC#08-12,
+  is within 5). Modulation and defects both depend on the size of the measuring spot, which the spreadsheet does not name.
+  The estimate, 0.8 of the narrowest bar, is wider than the spot GS1 names for EAN/UPC, and a wider spot smooths narrow
+  elements.
+- **Defects read low** on the spot and void series (UPC#15-17 and #20-22, EAN-13 and EAN128 defects), in order but about
+  0.6 of the spreadsheet's values: the same spot. As a check of that cause only, a run with `BarWidthMillimeters = 0.26`
+  (spot 0.125 mm, about half a bar) puts 46 of 49 defect values and 17 of 52 modulation values within the bounds. The size of
+  these prints is not known, and nothing was changed to use it.
+- **Code 39 decodability** (three of four) reads 22 to 31 points low, and **interleaved 2 of 5** reads 19 to 23 points low on
+  the master, defects and contrast pictures and 17 high on the low-decodability one. Egami measures two-width symbologies by
+  its own rule (see the checklist); the spreadsheet's formula is not published in a source Egami uses.
+- **Code 128 and EAN128 decodability** reads 19 to 28 points low except on the low-decodability pictures. In EAN128-MASTER
+  the lowest value is the stop character's bar total (GS1's V2): its bars measure about a quarter module wide each, against
+  under a tenth in most of the symbol. A likely cause, not tested, is uneven light across the picture against the one
+  threshold; the other Code 128 pictures were not traced.
+- **UPC#11 and #12 decodability** reads 23 to 25 points low: pictures with very weak narrow elements. Cause not traced.
+- **Quiet zone** (not in the spreadsheet): the master charts print their alignment marks 5.5 to 8 modules from the symbol,
+  inside the quiet zone GS1 asks for, so the EAN-13, UPC-A, EAN128 and I25 masters lose the lines that cross a mark, and
+  UPC#01 sits at the limit of 8. These measured values are Egami's; the marks are visible in the pictures.
+
+The spreadsheet's values are not repeated here: like the pictures, they are for local testing only.

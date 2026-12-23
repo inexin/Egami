@@ -137,6 +137,22 @@ any character set is applied.
 - A sharp image. Blur that merges neighbouring modules cannot be undone, although error correction fills in damaged parts of
   2D symbols.
 
+## Checking a print
+
+`BarcodePrintChecker`'s `CheckBarcodePrint` scores how well each linear barcode in a picture is printed, from 0.0 to 4.0. It is Egami's own print
+check, built from published descriptions of how verifiers work: it is not an ISO/IEC 15416 grade and proves no compliance.
+[How it measures](https://github.com/inexin/Egami/blob/main/docs/research/barcode-print-check/checklist.md) lists each rule.
+
+A `BarcodePrintCheck` holds the `Score`, or the `BarcodePrintIssue` that left it without one, the `BarcodePrintParameter` that
+scored lowest, a `BarcodePrintMeasurement` for each, and each `BarcodePrintScanLine`:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check)]
+
+`BarcodePrintCheckOptions` takes the real bar width, and a `BarcodePrintCalibration` of a white and a black of known
+reflectance. Set `Metadata.ColorSpace` to linear for camera frames whose values are proportional to light:
+
+[!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-print-check-options)]
+
 ## Speed
 
 The reader allocates per call only and can run on many threads at once. On one thread it reads the ZXing test images in

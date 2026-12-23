@@ -1,0 +1,78 @@
+# Print check of linear barcodes: rules and sources
+
+`CheckBarcodePrint` in Egami.Barcodes is Egami's own print check, built from published descriptions of how barcode verifiers
+work. It is **not** an ISO/IEC 15416 grade, uses no verifier report format or letter grades and proves no compliance. No code
+or text was copied from any source; only facts and limits were taken.
+
+## Sources
+
+| Short name | Source |
+| --- | --- |
+| GS1 | GS1 General Specifications, release 26.0 (January 2026), <https://ref.gs1.org/standards/genspecs> |
+| Axicon | Fractional grading, <https://axicon.com/fractional-grading> |
+| Cognex | ISO/IEC 15416 parameters, <https://docs.cognex.com/is_630/web/EN/ise/Content/Reference/iso-iec-15416.htm> |
+| Keyence | Barcode verification guide, <https://www.keyence.com/resources/barcode-2d-code-verification-guide_689418001.jsp> |
+| Preview | ISO/IEC 15416:2025, the free preview, <https://standards.iteh.ai/catalog/standards/iso/e8905f73-7cc2-40c2-96e3-26e0c27717c1/iso-iec-15416-2025> |
+
+## Which edition the limits follow
+
+The limits and the measurement follow ISO/IEC 15416:2016 as Axicon and Cognex describe it: the threshold halfway between the
+lightest and darkest reflectance, symbol contrast as their difference, and straight lines between the limits.
+
+The 2025 edition changed this. The preview confirms a new threshold, new highest and lowest reflectance and continuous
+grades; Keyence alone, of the sources here, gives numbers for it: a threshold that best separates the two groups of values,
+the highest and lowest taken as the average of the top and bottom 3%, and limits of 62.5/47.5/30/17.5 (symbol contrast),
+65/55/45/35 (modulation) and 17.5/22.5/27.5/30 (defects). Egami does not use them yet.
+
+## Rules
+
+Sample tests are in `tests/Egami.Barcodes.Tests/PrintCheckTests.cs`.
+
+| Rule | Value | Source | Test |
+| --- | --- | --- | --- |
+| Red light, 660 nm: the red channel is measured | | GS1 (symbol quality, wavelength) | `RedInkIsInvisibleToTheCheck` |
+| sRGB to linear reflectance, unless the picture says linear | | IEC 61966-2-1 | all drawn pictures |
+| Ten scan lines over the middle 80% of the bar height | | Axicon, Cognex, Preview | `CleanDrawnBarcodesScoreFour` |
+| One threshold, halfway between lightest and darkest | | Cognex, Axicon (2016) | `Decodability` |
+| Symbol contrast, score 4/3/2/1 | 70/55/40/20 %, 0 at 15 | Axicon, Cognex | `SymbolContrast` |
+| Modulation: weakest edge contrast over symbol contrast | 70/60/50/40 %, 0 at 30 | Axicon, Cognex | `Modulation` |
+| Defects: largest peak-to-valley in an element or quiet zone over symbol contrast | 15/20/25/30 %, 0 above 30 | Axicon; definitions from Preview | `Defects` |
+| Decodability | 62/50/37/25 %, 0 at 20 | Axicon, Cognex | `Decodability` |
+| Values are rounded to whole percent before scoring | | Axicon | the limit tests |
+| Minimum reflectance: darkest at most half the lightest | pass/fail | Cognex, Axicon | `MinimumReflectance` |
+| Minimum edge contrast | 15 %, pass/fail | Cognex, Axicon | `MinimumEdgeContrast` |
+| Decode | pass/fail | Cognex, Axicon | `ClippedPictureHasNoScoreUnlessAccepted` and the others |
+| A line's score is its lowest measurement; the symbol's is the lines' average | | Axicon | |
+| Spot diameter by bar width X | 0.100-0.180 mm: 0.075; to 0.330: 0.125; to 0.635: 0.250; over: 0.500 | Preview, table of apertures | `SpotComesFromTheRealSizeOrIsAnEstimate` |
+| EAN/UPC decodability: reference decode and its thresholds | | GS1 5.2.4 | `Decodability`, `MovedEdgeLowersDecodability` |
+| Code 128 decodability, V1 (edge distances) and V2 (bar total); stop checked both ways | | GS1 5.4.5, 5.4.6 | `Decodability` |
+| ITF-14 decodability, V1 to V3 per digit pair | | GS1 5.3.2.3 | `MovedEdgeLowersDecodability` |
+| Quiet zones: EAN-13 10/6.2 X, EAN-8 6.2/6.2, UPC-A 8/8, UPC-E 8/6.2, add-on right 4.2 | | GS1 table 5-63 | `QuietZone` |
+| Quiet zones: GS1-128 and ITF-14 10 X; DataBar none | | GS1 table 5-63 | `QuietZone` |
+
+## Egami's own rules
+
+No source Egami uses states these.
+
+- **Score from 0.0 to 4.0 in steps of 0.1**, and each measurement of a symbol is the average of its lines.
+- **Straight lines between the limits** also for defects and decodability.
+- **Two-width symbologies** (Code 39, Codabar, ITF other than 14 digits, and the start and stop of ITF-14): decodability is how
+  far each element is from the point halfway between the symbol's average narrow and wide widths, as a share of half their
+  difference (half a narrow width at the least). The same point tells narrow from wide in Code 39 and Codabar.
+- **Code 93**: the edge distances of its nine-module characters, as GS1 does for Code 128's eleven.
+- **DataBar**: the edge distances against whole modules of the width that fits the line best; the reader's decoder must read it.
+- **EAN/UPC 1, 2, 7 and 8**: the bar total's distance to the point between the two digits, as a share of that room.
+- **Quiet zones of 10 X** for Code 39, Code 93, Codabar, ITF of other lengths and Code 128 without GS1 data (as GS1-128).
+- **Half a pixel of room** on a quiet zone, for where an edge falls.
+- **Spot size without a real size**: 0.8 of the narrowest bar, and the result says so. The narrowest bar is the width an
+  eighth of the elements stay under, so that a sliver from a void does not set it.
+- **No score under 2 pixels a narrow bar.** Measured with drawn EAN-13, Code 128, Code 39, ITF and DataBar at eight phases:
+  from 1.8 pixels up every score is 4.0; at 1.6 it falls to 3.9; at 1.4 to 3.2; at 1.2 to 0.
+- **Clipped** (paper 255 and ink 0) gives no score unless `AcceptClipped` is set.
+- **Light bars on a dark background** give no score.
+- The bar direction is straightened from the edges of nearby lines, and the bar height found where lines stop matching; the
+  picture is not resampled.
+
+## Comparison
+
+See [comparison.md](comparison.md).
