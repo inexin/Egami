@@ -167,11 +167,12 @@ bool pq = metadata.GetColorProfile().IsHdr;</code></pre>
 
   <h3 id="Egami_Colors_HdrMetadata_AdaptiveToneMap" data-uid="Egami.Colors.HdrMetadata.AdaptiveToneMap">
   AdaptiveToneMap
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/HdrMetadata.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/HdrMetadata.cs/#L38"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the adaptive HDR metadata of SMPTE ST 2094-50, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>. Image files are not read into it or
-written from it yet.</p>
+  <div class="markdown level1 summary"><p>Gets the adaptive HDR metadata of SMPTE ST 2094-50, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>. It is read from the <code>HAGC</code> tag of an
+embedded ICC profile and from PNG's haTM chunk, and saved in the ICC profile. A curve that is broken or needs a newer
+version is not read.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -337,6 +338,39 @@ written from it yet.</p>
 
   <div class="codewrapper">
     <pre><code class="lang-csharp hljs">public double? MaxFrameAverageLightLevel { get; init; }</code></pre>
+  </div>
+
+
+
+
+
+  <h4 class="section">Property Value</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a>?</dt>
+    <dd></dd>
+  </dl>
+
+
+
+
+
+
+
+
+  <a id="Egami_Colors_HdrMetadata_ReferenceWhiteLevel_" data-uid="Egami.Colors.HdrMetadata.ReferenceWhiteLevel*"></a>
+
+  <h3 id="Egami_Colors_HdrMetadata_ReferenceWhiteLevel" data-uid="Egami.Colors.HdrMetadata.ReferenceWhiteLevel">
+  ReferenceWhiteLevel
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/HdrMetadata.cs/#L31"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Gets the luminance of HDR reference white, in cd/m², as PNG's hRWL chunk gives it, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (203 is
+then usual). It is read only: Egami does not write it.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">public double? ReferenceWhiteLevel { get; init; }</code></pre>
   </div>
 
 

@@ -6666,6 +6666,19 @@ references:
   isSpec: "True"
   fullName: Egami.Colors.HdrMetadata.MaxFrameAverageLightLevel
   nameWithType: HdrMetadata.MaxFrameAverageLightLevel
+- uid: Egami.Colors.HdrMetadata.ReferenceWhiteLevel
+  name: ReferenceWhiteLevel
+  href: api/Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_ReferenceWhiteLevel
+  commentId: P:Egami.Colors.HdrMetadata.ReferenceWhiteLevel
+  fullName: Egami.Colors.HdrMetadata.ReferenceWhiteLevel
+  nameWithType: HdrMetadata.ReferenceWhiteLevel
+- uid: Egami.Colors.HdrMetadata.ReferenceWhiteLevel*
+  name: ReferenceWhiteLevel
+  href: api/Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_ReferenceWhiteLevel_
+  commentId: Overload:Egami.Colors.HdrMetadata.ReferenceWhiteLevel
+  isSpec: "True"
+  fullName: Egami.Colors.HdrMetadata.ReferenceWhiteLevel
+  nameWithType: HdrMetadata.ReferenceWhiteLevel
 - uid: Egami.Colors.HeadroomAlternate
   name: HeadroomAlternate
   href: api/Egami.Colors.HeadroomAlternate.html

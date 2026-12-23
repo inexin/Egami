@@ -153,7 +153,28 @@ white. <code>HdrMetadata.AdaptiveToneMap</code> holds it: <code>AdaptiveToneMap<
 from up to four <code>HeadroomAlternate</code> renderings, or is the standard's ready-made one (<code>HeadroomCurve.Standard</code>).
 Each rendering's gain is a <code>GainCurve</code> through <code>GainCurvePoint</code> values (a position, a gain in stops and a slope);
 <code>GainCurve.WithAutomaticSlopes</code> works the slopes out.</p>
-<p>Image files are not read into it or written from it yet, and color conversions do not apply it.</p>
+<p>JPEG, PNG, WebP, TIFF, JPEG XL, AVIF and HEIC files carry the curve in their ICC profile, in the <code>HAGC</code> tag of the ICC.1
+amendment &quot;Headroom Adaptive Gain Curve Tag and Type&quot;. Loading puts it in <code>Metadata.Hdr.AdaptiveToneMap</code>; saving writes what is
+there into the profile, so setting it adds a curve and clearing it removes one, with <code>Save</code> or <code>Raster.EditMetadata</code>.</p>
+<ul>
+<li>A raster with a curve and no ICC profile gets one made from its colors when saved. Only RGB profiles hold the tag, so a gray
+or CMYK picture is saved without the curve.</li>
+<li>A profile holding a curve is marked as embedded and tied to its picture, and <code>OmitSrgbProfile</code> does not drop it.</li>
+<li>A curve that is broken or needs a newer version is ignored; the profile keeps its bytes.</li>
+<li>Crop, resize and color conversion keep the curve. Converting HDR to SDR, and tone mapping, remove it.</li>
+<li>From PNG, Egami also reads the <code>haTM</code> chunk (the curve on its own, which wins over the profile's), <code>hRWL</code>
+(<code>HdrMetadata.ReferenceWhiteLevel</code>) and signed <code>cHRM</code> values. It writes none of the three.</li>
+</ul>
+<p>Loading, converting and saving do not apply the curve.</p>
+<pre><code class="lang-csharp">// Give a photo the standard's ready-made curve for 2 stops above white; the save puts it in the ICC profile.
+photo.Metadata.Hdr = new HdrMetadata { AdaptiveToneMap = new AdaptiveToneMap(HeadroomCurve.Standard(2)) };
+photo.Save(file, &quot;jpg&quot;);
+
+file.Position = 0;
+using Raster loaded = Raster.Load(file);
+AdaptiveToneMap? read = loaded.Metadata.Hdr?.AdaptiveToneMap;
+</code></pre>
+<p>The curve itself, its bytes and its maths:</p>
 <pre><code class="lang-csharp">// A curve of your own: the picture uses 2 stops above white. Its SDR rendering keeps colors up to half of white
 // and brings four times white down to white.
 GainCurve gain = GainCurve.WithAutomaticSlopes([(0.5, 0), (4, -2)]);
