@@ -46,7 +46,8 @@ or a JPEG XL still as far as it has arrived. Files that are decoded into a buffe
 [!code-csharp[](../../../tests/Egami.DocSamples/Streaming.cs#incremental)]
 
 On a server, `RasterDecoder.OpenAsync` reads an asynchronous stream the same way, and `LoadAsync` from a stream that cannot seek,
-such as a request body, no longer holds the whole file while it decodes:
+such as a request body, no longer holds the whole file while it decodes (except a multi-picture JPEG, such as a phone's HDR
+photo, which is read whole so that its gain map loads):
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Streaming.cs#async)]
 

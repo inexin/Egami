@@ -79,7 +79,8 @@ a 28-page scanned book, as generic regions and as symbols with globals), and in 
 JBIG2 decoders are a long-standing attack surface (FORCEDENTRY, in 2021, was an integer overflow in one), so every size is
 checked arithmetic and counted against `SafetyLimits` before memory is taken: page and region sizes against `MaxWidth`,
 `MaxHeight` and `MaxPixels`; symbols, patterns, tables and every bitmap together against `MaxTotalBytes`. A segment that refers to
-a segment that is not before it, in the stream or in the globals, always throws. In lenient mode a damaged region is skipped
+a segment that is not before it, in the stream or in the globals, always throws. What a page decode draws from symbols and
+patterns is capped at 64 times `MaxPixels` in all. In lenient mode a damaged region is skipped
 with a warning and the rest of the page decodes; strict mode throws `CorruptDataException`.
 
 The ITU's own conformance streams for T.88 mostly break the Recommendation (their text regions refer to no symbol dictionary),

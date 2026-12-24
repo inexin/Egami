@@ -18,6 +18,18 @@ public class CcittTests
 
     public static TheoryData<string> Shapes() => [.. Directory.GetFiles(Folder, "shapes-*.ccitt").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal)];
 
+    /// <summary>A one-dimensional row with more changes than pixels is damaged.</summary>
+    [Fact]
+    public void ARowOfEmptyRunsIsDamaged()
+    {
+        // White 0 (00110101) and black 0 (0000110111), twenty times.
+        string bits = string.Concat(Enumerable.Repeat("00110101" + "0000110111", 20));
+        byte[] data = [.. Enumerable.Range(0, (bits.Length + 7) / 8).Select(i => Convert.ToByte(bits.Substring(i * 8, Math.Min(8, bits.Length - (i * 8))).PadRight(8, '0'), 2))];
+        CcittReaderOptions options = new() { Parameters = new CcittFaxParameters { K = 0, Columns = 8 } };
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(data, CcittFormat.Info, options: options));
+    }
+
     [Theory]
     [MemberData(nameof(Shapes))]
     public void FilterDecodesToThePicture(string name)

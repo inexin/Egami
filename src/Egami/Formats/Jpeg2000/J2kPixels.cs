@@ -47,6 +47,8 @@ internal sealed class J2kPixels
     private readonly bool _premultiplied;
     private readonly Jp2Palette? _palette;
     private readonly int _depth;
+    private readonly double _neutralCb;
+    private readonly double _neutralCr;
     private readonly double[] _lab = [];
     private readonly Colors.Vector3d _labWhite;
     private readonly Colors.Matrix3d _labToRgb;
@@ -98,6 +100,13 @@ internal sealed class J2kPixels
             _ => J2kNatural.RgbaF32,
         };
 
+        if (model == J2kModel.Sycc)
+        {
+            // Chroma centres on 2^(p-1), as in the YUV planes, which is not half of the 0 to 1 the samples scale to.
+            _neutralCb = Neutral(color[1].Precision);
+            _neutralCr = Neutral(color[2].Precision);
+        }
+
         if (model == J2kModel.Lab)
         {
             // CIELab parameters (T.801 M.11.7.4): ranges and offsets of L, a and b, then the illuminant; defaults for an absent EP.
@@ -106,6 +115,8 @@ internal sealed class J2kPixels
             _labToRgb = Colors.ColorValueMath.XyzToRgb * Colors.Matrix3d.Bradford(_labWhite, Colors.Chromaticity.D65.ToXyz());
         }
     }
+
+    private static double Neutral(int precision) => (1L << (precision - 1)) / (double)((1L << precision) - 1);
 
     internal J2kModel Model { get; }
 
@@ -163,7 +174,7 @@ internal sealed class J2kPixels
     /// <summary>Gets whether a signed component was offset to unsigned.</summary>
     internal bool OffsetSigned { get; private set; }
 
-    /// <summary>Gets the number of channels dropped because they were neither color nor alpha.</summary>
+    /// <summary>Gets the number of channels dropped: those that are neither color nor alpha, and the alpha of CMYK.</summary>
     internal int Dropped { get; private set; }
 
     /// <summary>Works out the channels and color model from the file's boxes and the codestream's components.</summary>
@@ -303,6 +314,13 @@ internal sealed class J2kPixels
                 alpha = channels[colors];
                 used++;
             }
+        }
+
+        // No pixel type holds CMYK with alpha: the inks load as stored, and the alpha counts as dropped.
+        if (model == J2kModel.Cmyk && alpha is not null)
+        {
+            (alpha, premultiplied) = (null, false);
+            used--;
         }
 
         J2kPixels pixels = new(model, color, alpha, premultiplied, palette, file.LabParameters);
@@ -506,8 +524,8 @@ internal sealed class J2kPixels
             case J2kModel.Sycc:
                 {
                     double y = v[0];
-                    double cb = v[1] - 0.5;
-                    double cr = v[2] - 0.5;
+                    double cb = v[1] - _neutralCb;
+                    double cr = v[2] - _neutralCr;
                     v[0] = y + (1.402 * cr);
                     v[1] = y - (0.344136 * cb) - (0.714136 * cr);
                     v[2] = y + (1.772 * cb);
@@ -629,6 +647,8 @@ internal sealed class J2kGrid
         int count = stream.Components.Length;
         int[][] columns = new int[count][];
         int[][] rows = new int[count][];
+        // Components of one subsampling share their maps.
+        Dictionary<(int, int), (int[] Columns, int[] Rows)> maps = [];
         for (int c = 0; c < count; c++)
         {
             if (needed is not null && !needed[c])
@@ -638,11 +658,18 @@ internal sealed class J2kGrid
             }
 
             J2kComponent component = stream.Components[c];
+            if (maps.TryGetValue((component.Dx, component.Dy), out (int[] Columns, int[] Rows) map))
+            {
+                (columns[c], rows[c]) = map;
+                continue;
+            }
+
             (int w, int h) = J2kDecoder.ComponentSize(stream, c, reduce);
             int cx0 = J2kTier2.CeilShift(J2kTier2.CeilDiv(stream.OffsetX, component.Dx), reduce);
             int cy0 = J2kTier2.CeilShift(J2kTier2.CeilDiv(stream.OffsetY, component.Dy), reduce);
             columns[c] = Map(x0, width, component.Dx, cx0, w);
             rows[c] = Map(y0, height, component.Dy, cy0, h);
+            maps.Add((component.Dx, component.Dy), (columns[c], rows[c]));
         }
 
         return new J2kGrid { Width = width, Height = height, Columns = columns, Rows = rows };

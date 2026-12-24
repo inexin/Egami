@@ -63,7 +63,7 @@ internal sealed class Jbig2Bitmap
     /// <summary>Sets every pixel to <paramref name="value"/>, keeping the bits past the width zero.</summary>
     internal void Fill(int value)
     {
-        if (value == 0)
+        if (value == 0 || Stride == 0)
         {
             Array.Clear(Words);
             return;
@@ -96,7 +96,7 @@ internal sealed class Jbig2Bitmap
         int old = Height;
         Words = words;
         Height = height;
-        if (value != 0)
+        if (value != 0 && Stride > 0)
         {
             for (int y = old; y < height; y++)
             {
@@ -155,15 +155,20 @@ internal sealed class Jbig2Bitmap
     private void Compose<TOp>(Jbig2Bitmap source, int x, int y, int clipLeft, int clipTop, int clipRight, int clipBottom)
         where TOp : struct, ICombineOp
     {
-        int sx0 = (int)Math.Max(0, (long)clipLeft - x);
-        int sy0 = (int)Math.Max(0, (long)clipTop - y);
-        int sx1 = (int)Math.Min(source.Width, (long)clipRight - x);
-        int sy1 = (int)Math.Min(source.Height, (long)clipBottom - y);
-        if (sx0 >= sx1 || sy0 >= sy1)
+        // In long until the rectangle is known not to be empty: x and y may be anywhere in an int.
+        long left = Math.Max(0, (long)clipLeft - x);
+        long top = Math.Max(0, (long)clipTop - y);
+        long right = Math.Min(source.Width, (long)clipRight - x);
+        long bottom = Math.Min(source.Height, (long)clipBottom - y);
+        if (left >= right || top >= bottom)
         {
             return;
         }
 
+        int sx0 = (int)left;
+        int sy0 = (int)top;
+        int sx1 = (int)right;
+        int sy1 = (int)bottom;
         int dx0 = x + sx0;
         int dx1 = x + sx1;
         int firstWord = dx0 >> 6;

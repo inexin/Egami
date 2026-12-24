@@ -37,6 +37,9 @@ internal static class JpegGainMap
         }
 
         GainMap? best = null;
+
+        // The images lie one after another: what is read of them all is bounded by the file's length.
+        long left = input.Length is long size ? 2 * size : long.MaxValue;
         try
         {
             foreach (MpfImage image in images.Skip(1).Where(i => i.DataFormat == 0 && i.Offset > 0).OrderBy(i => i.Offset))
@@ -47,33 +50,38 @@ internal static class JpegGainMap
                 }
 
                 // A seekable stream is read at the offset; another one only forward, as long as the decoder has not passed it.
-                byte[] bytes = new byte[image.Length];
-                int read;
+                byte[] bytes;
+                bool whole;
                 if (input.Length is long length)
                 {
-                    read = image.Offset + image.Length <= length ? input.ReadAt(image.Offset, bytes) : 0;
+                    whole = image.Offset + image.Length <= length;
+                    if (whole && image.Length > left)
+                    {
+                        metadata.WarningList.Add("Jpeg.GainMapDropped", "The images of the Multi-Picture index overlap; the rest of them were not read.", image.Offset);
+                        break;
+                    }
+
+                    // Checked first: the length comes from the index.
+                    if (whole)
+                    {
+                        input.CheckMemory(image.Length);
+                        left -= image.Length;
+                    }
+
+                    bytes = whole ? new byte[image.Length] : [];
+                    whole = whole && input.ReadAt(image.Offset, bytes) == bytes.Length;
                 }
                 else if (image.Offset >= input.Position)
                 {
                     input.Skip(image.Offset - input.Position);
-                    read = 0;
-                    while (read < bytes.Length)
-                    {
-                        int n = input.Read(bytes.AsSpan(read));
-                        if (n == 0)
-                        {
-                            break;
-                        }
-
-                        read += n;
-                    }
+                    bytes = ReadForward(input, (int)image.Length, out whole);
                 }
                 else
                 {
                     continue;
                 }
 
-                if (read < bytes.Length)
+                if (!whole)
                 {
                     metadata.WarningList.Add("Jpeg.GainMapDropped", "The file ends inside an image of its Multi-Picture index; no gain map was read.", image.Offset);
                     break;
@@ -98,6 +106,35 @@ internal static class JpegGainMap
         }
 
         metadata.GainMap = best;
+    }
+
+    /// <summary>
+    /// Reads <paramref name="length"/> bytes of a stream that cannot say how long it is, growing the buffer as they arrive.
+    /// </summary>
+    private static byte[] ReadForward(EgamiInput input, int length, out bool whole)
+    {
+        byte[] bytes = new byte[Math.Min(length, 64 * 1024)];
+        int read = 0;
+        while (read < length)
+        {
+            if (read == bytes.Length)
+            {
+                int grown = (int)Math.Min(length, 2L * bytes.Length);
+                input.CheckMemory(grown);
+                Array.Resize(ref bytes, grown);
+            }
+
+            int n = input.Read(bytes.AsSpan(read));
+            if (n == 0)
+            {
+                break;
+            }
+
+            read += n;
+        }
+
+        whole = read == length;
+        return bytes;
     }
 
     /// <summary>Returns the gain map an MP image holds, or null when it is not one.</summary>
@@ -159,16 +196,28 @@ internal static class JpegGainMap
         }
 
         int width = header.Width, height = header.Height;
+        try
+        {
+            context.Limits.CheckFrameSize(width, height);
+        }
+        catch (LimitExceededException e)
+        {
+            metadata.WarningList.Add("Jpeg.GainMapDropped", $"The gain map is too large ({e.Message}); the image loads as SDR only.");
+            return null;
+        }
+
         return new GainMap(info, width, height, channels, bytes, () => Decode(bytes, channels, width, height));
     }
 
     /// <summary>Decodes the gain map JPEG to 8-bit gray or RGB rows.</summary>
     private static byte[] Decode(byte[] bytes, int channels, int width, int height)
     {
-        byte[] pixels = new byte[width * height * channels];
+        // The load checks the size against its limits before anything is allocated for it.
+        byte[] pixels;
         if (channels == 1)
         {
             using Raster<Gray8> gray = Raster.Load<Gray8>(bytes, options: new ReaderOptions { ReadMetadata = false, Format = JpegFormat.Info });
+            pixels = new byte[checked(width * height)];
             for (int y = 0; y < height; y++)
             {
                 System.Runtime.InteropServices.MemoryMarshal.AsBytes(gray.Row(y)).CopyTo(pixels.AsSpan(y * width));
@@ -177,6 +226,7 @@ internal static class JpegGainMap
         else
         {
             using Raster<Rgb8> rgb = Raster.Load<Rgb8>(bytes, options: new ReaderOptions { ReadMetadata = false, Format = JpegFormat.Info });
+            pixels = new byte[checked(width * height * 3)];
             for (int y = 0; y < height; y++)
             {
                 System.Runtime.InteropServices.MemoryMarshal.AsBytes(rgb.Row(y)).CopyTo(pixels.AsSpan(y * width * 3));
@@ -428,7 +478,7 @@ internal static class JpegGainMap
             int tag = BinaryPrimitives.ReadUInt16BigEndian(note[at..]);
             int type = BinaryPrimitives.ReadUInt16BigEndian(note[(at + 2)..]);
             uint offset = BinaryPrimitives.ReadUInt32BigEndian(note[(at + 8)..]);
-            if ((tag == 33 || tag == 48) && type == 10 && offset + 8 <= note.Length)
+            if ((tag == 33 || tag == 48) && type == 10 && (long)offset + 8 <= note.Length)
             {
                 int numerator = BinaryPrimitives.ReadInt32BigEndian(note[(int)offset..]);
                 uint denominator = BinaryPrimitives.ReadUInt32BigEndian(note[((int)offset + 4)..]);

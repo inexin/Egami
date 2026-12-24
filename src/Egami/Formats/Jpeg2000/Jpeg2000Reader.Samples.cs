@@ -23,9 +23,11 @@ internal sealed partial class Jpeg2000Reader : ISampleFormatReader
                 }
             }
 
-            J2kGrid grid = J2kGrid.Create(stream, 0);
             int count = components.Length;
-            int[] samples = SampleImage.Allocate(input, grid.Width, grid.Height, count);
+
+            // The samples are checked against the limits before anything is built for the components.
+            int[] samples = SampleImage.Allocate(input, stream.Width - stream.OffsetX, stream.Height - stream.OffsetY, count);
+            J2kGrid grid = J2kGrid.Create(stream, 0);
             J2kImage image = Decode(input, stream, options, needed: null);
             try
             {

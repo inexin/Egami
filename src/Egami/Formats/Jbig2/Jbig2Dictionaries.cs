@@ -41,6 +41,18 @@ internal static class Jbig2Dictionaries
         Jbig2Bitmap[] newSymbols = new Jbig2Bitmap[p.NewSymbols];
         int[]? widths = p.Huffman && !p.RefAgg ? new int[p.NewSymbols] : null;
 
+        // The symbols an aggregate symbol may be made of: the input ones, then each new one as it is decoded.
+        Jbig2Bitmap[] defined = [];
+        if (p.RefAgg)
+        {
+            budget.Charge(total * 8);
+            defined = new Jbig2Bitmap[total];
+            for (int i = 0; i < p.Input.Count; i++)
+            {
+                defined[i] = p.Input[i];
+            }
+        }
+
         // 6.5.8.2.3: symbol IDs within a dictionary are coded with a fixed length for all symbols it could refer to.
         int codeLength = CeilLog2(total);
         if (!p.Huffman && p.RefAgg)
@@ -53,6 +65,7 @@ internal static class Jbig2Dictionaries
         while (decoded < p.NewSymbols)
         {
             arith.CheckExhausted(bits);
+            budget.ThrowIfCancellationRequested();
             height += p.Huffman ? p.HuffDh!.DecodeInt(bits!) : arith.Iadh.DecodeInt(arith.Mq);
             if (height < 0 || height > budget.Limits.MaxHeight)
             {
@@ -89,12 +102,17 @@ internal static class Jbig2Dictionaries
                 else
                 {
                     newSymbols[decoded] = p.RefAgg
-                        ? RefAggSymbol(p, arith, bits, newSymbols, decoded, (int)width, (int)height, codeLength, budget)
+                        ? RefAggSymbol(p, arith, bits, new ArraySegment<Jbig2Bitmap>(defined, 0, p.Input.Count + decoded), (int)width, (int)height, codeLength, budget)
                         : DirectSymbol(p, arith, (int)width, (int)height, budget);
+                    if (p.RefAgg)
+                    {
+                        defined[p.Input.Count + decoded] = newSymbols[decoded];
+                    }
                 }
 
                 decoded++;
                 arith.CheckExhausted(bits);
+                budget.ThrowIfCancellationRequested();
             }
 
             if (widths is not null)
@@ -168,16 +186,9 @@ internal static class Jbig2Dictionaries
     }
 
     private static Jbig2Bitmap RefAggSymbol(
-        Jbig2SymbolParams p, Jbig2ArithState arith, Jbig2BitReader? bits, Jbig2Bitmap[] newSymbols, int decoded, int width, int height, int codeLength, Jbig2Budget budget)
+        Jbig2SymbolParams p, Jbig2ArithState arith, Jbig2BitReader? bits, IReadOnlyList<Jbig2Bitmap> symbols, int width, int height, int codeLength, Jbig2Budget budget)
     {
         int instances = p.Huffman ? p.HuffAggInst!.DecodeInt(bits!) : arith.Iaai.DecodeInt(arith.Mq);
-        Jbig2Bitmap[] symbols = new Jbig2Bitmap[p.Input.Count + decoded];
-        for (int i = 0; i < p.Input.Count; i++)
-        {
-            symbols[i] = p.Input[i];
-        }
-
-        Array.Copy(newSymbols, 0, symbols, p.Input.Count, decoded);
         if (instances > 1)
         {
             Jbig2TextParams text = new()
@@ -213,7 +224,7 @@ internal static class Jbig2Dictionaries
 
         // 6.5.8.2.2: one instance, refined.
         int id = p.Huffman ? (int)bits!.ReadBits(Math.Max(codeLength, 1)) : arith.Iaid!.Decode(arith.Mq);
-        if ((uint)id >= (uint)symbols.Length)
+        if ((uint)id >= (uint)symbols.Count)
         {
             throw new InvalidDataException("A refined symbol names a symbol that is not defined yet.");
         }

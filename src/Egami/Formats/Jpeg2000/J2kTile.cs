@@ -32,9 +32,6 @@ internal sealed class J2kCodeBlock
     internal int X1;
     internal int Y1;
 
-    /// <summary>Whether a packet has included the code-block yet.</summary>
-    internal bool Included;
-
     /// <summary>The number of missing most significant bit-planes, from the zero bit-plane tag tree.</summary>
     internal int ZeroPlanes;
 
@@ -76,25 +73,32 @@ internal sealed class J2kCodeBlock
 /// <summary>The part of one subband a precinct covers: its code-blocks and their tag trees (T.800 B.6 and B.10.2).</summary>
 internal sealed class J2kPrecinctBand
 {
-    internal J2kPrecinctBand(J2kCodeBlock[] blocks, int blocksWide, int blocksHigh)
+    internal J2kPrecinctBand(int blocksWide, int blocksHigh)
     {
-        Blocks = blocks;
         BlocksWide = blocksWide;
-        BlocksHigh = blocksHigh;
+        Blocks = blocksHigh == 0 ? [] : new J2kCodeBlock?[blocksWide * blocksHigh];
         Inclusion = new J2kTagTree(blocksWide, blocksHigh);
         ZeroPlanes = new J2kTagTree(blocksWide, blocksHigh);
     }
 
-    /// <summary>The code-blocks in raster order.</summary>
-    internal J2kCodeBlock[] Blocks { get; }
+    /// <summary>The code-blocks in raster order, <see langword="null"/> until a packet includes one.</summary>
+    internal J2kCodeBlock?[] Blocks { get; }
 
     internal int BlocksWide { get; }
-
-    internal int BlocksHigh { get; }
 
     internal J2kTagTree Inclusion { get; }
 
     internal J2kTagTree ZeroPlanes { get; }
+}
+
+/// <summary>A precinct's tier-2 state.</summary>
+internal struct J2kPrecinct
+{
+    /// <summary>The precinct's part of each band; built when a packet first has something for it.</summary>
+    internal J2kPrecinctBand[]? Bands;
+
+    /// <summary>The next layer the precinct's packet carries, so a progression that passes a packet twice reads it once.</summary>
+    internal int NextLayer;
 }
 
 /// <summary>A subband of one resolution of a tile-component (T.800 B.5).</summary>
@@ -148,11 +152,37 @@ internal sealed class J2kResolution
     /// <summary>The subbands: LL alone at resolution 0, else HL, LH and HH.</summary>
     internal J2kBand[] Bands = [];
 
-    /// <summary>Each precinct's part of each band, by precinct index then band; built when a packet first needs it.</summary>
-    internal J2kPrecinctBand[]?[] Precincts = [];
+    /// <summary>The number of layers every precinct has had its packet of, by the progressions that have run.</summary>
+    internal int LayersRead;
 
-    /// <summary>The next layer each precinct's packet carries, so a progression that passes a packet twice reads it once.</summary>
-    internal int[] NextLayer = [];
+    // Precincts are held in pages, each made when a packet first reaches it.
+    private const int PageSize = 256;
+    private J2kPrecinct[]? _first;
+    private Dictionary<int, J2kPrecinct[]>? _others;
+
+    /// <summary>Returns precinct <paramref name="k"/>'s state.</summary>
+    internal ref J2kPrecinct State(int k)
+    {
+        if (k < PageSize)
+        {
+            _first ??= new J2kPrecinct[Math.Min(PrecinctCount, PageSize)];
+            return ref _first[k];
+        }
+
+        _others ??= [];
+        if (!_others.TryGetValue(k / PageSize, out J2kPrecinct[]? page))
+        {
+            _others.Add(k / PageSize, page = new J2kPrecinct[PageSize]);
+        }
+
+        return ref page[k % PageSize];
+    }
+
+    /// <summary>Gets the first page of precinct states, empty before a packet reaches it.</summary>
+    internal J2kPrecinct[] FirstPage => _first ?? [];
+
+    /// <summary>Gets the later pages that packets have reached, or <see langword="null"/>.</summary>
+    internal Dictionary<int, J2kPrecinct[]>? LaterPages => _others;
 
     internal int Width => X1 - X0;
 
