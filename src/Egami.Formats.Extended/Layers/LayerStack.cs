@@ -32,12 +32,13 @@ internal static class LayerStack
 {
     public static bool Is16Bit(Raster pixels) => pixels.Layout.ChannelType == PixelChannelType.Unorm16;
 
-    public static Raster Flatten(int width, int height, int depth, List<LayerNode> nodes, EgamiContext context, WarningList warnings, bool gray = false, bool linear = false)
+    public static Raster Flatten(int width, int height, int depth, List<LayerNode> nodes, EgamiContext context, WarningList warnings, bool gray = false, bool linear = false, CancellationToken cancellationToken = default)
     {
-        StackFlattener flattener = new(width, height, context, warnings, linear, depth == 32);
+        StackFlattener flattener = new(width, height, context, warnings, linear, depth == 32) { CancellationToken = cancellationToken };
+        LayerWork filtering = LayerWork.Filtering(context.Limits, cancellationToken);
         try
         {
-            Add(flattener, nodes, new Rect(0, 0, width, height), context);
+            Add(flattener, nodes, new Rect(0, 0, width, height), context, filtering);
             return flattener.Finish(depth, gray);
         }
         finally
@@ -48,7 +49,7 @@ internal static class LayerStack
 
     // share: the opacity of the pass-through groups around, which each layer takes.
     // clipAll: a pass-through group around inherits alpha, so each layer in it does.
-    private static void Add(StackFlattener flattener, List<LayerNode> nodes, Rect canvas, EgamiContext context, float share = 1, bool clipAll = false)
+    private static void Add(StackFlattener flattener, List<LayerNode> nodes, Rect canvas, EgamiContext context, LayerWork filtering, float share = 1, bool clipAll = false)
     {
         for (int i = 0; i < nodes.Count; i++)
         {
@@ -57,7 +58,7 @@ internal static class LayerStack
             {
                 if (node.Layer.IsVisible && node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] backdrop, out _))
                 {
-                    Filter(backdrop, canvas, canvas, share == 1 ? node.Filters : [.. node.Filters.Select(f => f with { Opacity = f.Opacity * share })], node.Mask, context);
+                    Filter(backdrop, canvas, canvas, share == 1 ? node.Filters : [.. node.Filters.Select(f => f with { Opacity = f.Opacity * share })], node.Mask, context, filtering);
                 }
 
                 continue;
@@ -77,10 +78,10 @@ internal static class LayerStack
                     Opacity = shares ? 1 : node.Layer.Opacity * share,
                 };
                 flattener.BeginGroup(group, shares ? null : node.Mask);
-                Add(flattener, children, canvas, context, shares ? share * node.Layer.Opacity : 1, shares && (clipAll || node.Layer.IsClipped));
+                Add(flattener, children, canvas, context, filtering, shares ? share * node.Layer.Opacity : 1, shares && (clipAll || node.Layer.IsClipped));
                 if (!shares && node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] inside, out Rect drawn) && drawn.Width > 0)
                 {
-                    Filter(inside, canvas, drawn, node.Filters, null, context);
+                    Filter(inside, canvas, drawn, node.Filters, null, context, filtering);
                 }
 
                 flattener.EndGroup();
@@ -92,7 +93,7 @@ internal static class LayerStack
             try
             {
                 (int x, int y, StackMask? mask) = (node.X, node.Y, node.Mask);
-                if (pixels is not null && node.Filters is { Count: > 0 } && Filtered(pixels, x, y, node, canvas, context) is (Raster made, Rect bounds))
+                if (pixels is not null && node.Filters is { Count: > 0 } && Filtered(pixels, x, y, node, canvas, context, filtering) is (Raster made, Rect bounds))
                 {
                     filtered = made;
                     (x, y) = (bounds.X, bounds.Y);
@@ -118,7 +119,7 @@ internal static class LayerStack
     /// Returns a layer's pixels with its filters applied, and where they are on the canvas; <see langword="null"/> for a layer
     /// too far off the canvas to show.
     /// </summary>
-    private static (Raster, Rect)? Filtered(Raster pixels, int left, int top, LayerNode node, Rect canvas, EgamiContext context)
+    private static (Raster, Rect)? Filtered(Raster pixels, int left, int top, LayerNode node, Rect canvas, EgamiContext context, LayerWork filtering)
     {
         IReadOnlyList<LayerFilter> filters = node.Filters!;
         long reach = filters.Sum(f => (long)f.Reach);
@@ -148,7 +149,7 @@ internal static class LayerStack
             Cover(buffer, bounds, new FilterRegion(mask.Pixels, mask.Bounds, mask.Outside));
         }
 
-        (buffer, bounds) = Run(buffer, bounds, canvas, filters, context);
+        (buffer, bounds) = Run(buffer, bounds, canvas, filters, context, filtering);
 
         Raster<RgbaF32> made = Raster.Create<RgbaF32>(bounds.Width, bounds.Height, context);
         for (int y = 0; y < bounds.Height; y++)
@@ -171,7 +172,7 @@ internal static class LayerStack
     }
 
     /// <summary>Applies filters to the <paramref name="part"/> of a premultiplied canvas, where the <paramref name="mask"/> shows.</summary>
-    private static void Filter(float[] target, Rect canvas, Rect part, IReadOnlyList<LayerFilter> filters, StackMask? mask, EgamiContext context)
+    private static void Filter(float[] target, Rect canvas, Rect part, IReadOnlyList<LayerFilter> filters, StackMask? mask, EgamiContext context, LayerWork filtering)
     {
         FilterPixels buffer = Buffer(part, context);
         for (int y = 0; y < part.Height; y++)
@@ -179,7 +180,7 @@ internal static class LayerStack
             target.AsSpan(4 * (((part.Y + y) * canvas.Width) + part.X), 4 * part.Width).CopyTo(buffer.Data.AsSpan(4 * y * part.Width));
         }
 
-        (buffer, Rect bounds) = Run(buffer, part, canvas, filters, context);
+        (buffer, Rect bounds) = Run(buffer, part, canvas, filters, context, filtering);
         FilterRegion? region = mask is null ? null : new FilterRegion(mask.Pixels, mask.Bounds, mask.Outside);
         int x0 = Math.Max(bounds.X, 0), x1 = Math.Min(bounds.Right, canvas.Width);
         float[] weights = new float[Math.Max(x1 - x0, 0)];
@@ -196,7 +197,7 @@ internal static class LayerStack
     }
 
     /// <summary>Runs each filter on the pixels in turn, giving it the room it asks for.</summary>
-    private static (FilterPixels, Rect) Run(FilterPixels buffer, Rect bounds, Rect canvas, IReadOnlyList<LayerFilter> filters, EgamiContext context)
+    private static (FilterPixels, Rect) Run(FilterPixels buffer, Rect bounds, Rect canvas, IReadOnlyList<LayerFilter> filters, EgamiContext context, LayerWork filtering)
     {
         foreach (LayerFilter filter in filters)
         {
@@ -210,6 +211,7 @@ internal static class LayerStack
             }
 
             Rect wider = new(x0, y0, x1 - x0, y1 - y0);
+            filtering.Add((long)wider.Width * wider.Height);
             if (wider != bounds)
             {
                 FilterPixels more = Buffer(wider, context);

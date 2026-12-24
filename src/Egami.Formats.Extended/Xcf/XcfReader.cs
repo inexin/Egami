@@ -120,7 +120,7 @@ internal sealed class XcfReader : IFormatReader
     public Raster Read(EgamiInput input, ReaderOptions options)
     {
         using XcfSource source = XcfSource.Open(input);
-        XcfDocument document = XcfDocument.Read(source, input.Context, options.Recovery == RecoveryMode.Lenient);
+        XcfDocument document = XcfDocument.Read(source, input.Context, options.Recovery == RecoveryMode.Lenient, cancellationToken: input.CancellationToken);
         WarningList warnings = new();
         Warn(document, warnings);
         List<Raster> masks = [];
@@ -128,7 +128,7 @@ internal sealed class XcfReader : IFormatReader
         try
         {
             List<LayerNode> nodes = Nodes(document.Layers);
-            Raster flat = LayerStack.Flatten(document.Width, document.Height, Depth(document), nodes, input.Context, warnings, document.BaseType == XcfBaseType.Gray, document.Precision.IsLinear);
+            Raster flat = LayerStack.Flatten(document.Width, document.Height, Depth(document), nodes, input.Context, warnings, document.BaseType == XcfBaseType.Gray, document.Precision.IsLinear, input.CancellationToken);
             flat.Metadata.ReplaceWith(MetadataOf(document));
             flat.Metadata.WarningList.AddRange(warnings);
             return flat;
@@ -138,6 +138,16 @@ internal sealed class XcfReader : IFormatReader
             foreach (Raster mask in masks)
             {
                 mask.Dispose();
+            }
+        }
+
+        // The masks and selections stay in memory until the flattening is done.
+        void Hold(Raster raster)
+        {
+            held += (long)raster.Width * raster.Height * raster.Layout.BytesPerPixel;
+            if (held > input.Context.Limits.MaxTotalBytes)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Context.Limits.MaxTotalBytes, held);
             }
         }
 
@@ -158,6 +168,7 @@ internal sealed class XcfReader : IFormatReader
                 if (layer.Mask != 0 && layer.ApplyMask && Mask(document, source, layer, input, options, warnings) is Raster pixels)
                 {
                     masks.Add(pixels);
+                    Hold(pixels);
                     mask = new StackMask(pixels, new Rect(layer.X, layer.Y, layer.Width, layer.Height), 0);
                 }
 
@@ -172,12 +183,7 @@ internal sealed class XcfReader : IFormatReader
                     if (Region(document, source, filter, input, options, warnings) is FilterRegion region)
                     {
                         masks.Add(region.Pixels);
-                        held += (long)region.Pixels.Width * region.Pixels.Height * region.Pixels.Layout.BytesPerPixel;
-                        if (held > input.Context.Limits.MaxTotalBytes)
-                        {
-                            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Context.Limits.MaxTotalBytes, held);
-                        }
-
+                        Hold(region.Pixels);
                         made = made with { Region = region };
                     }
 
@@ -197,7 +203,7 @@ internal sealed class XcfReader : IFormatReader
     public static LayeredDocument ReadLayers(EgamiInput input, XcfSource source, ReaderOptions options)
     {
         EgamiContext context = input.Context;
-        XcfDocument document = XcfDocument.Read(source, context, options.Recovery == RecoveryMode.Lenient);
+        XcfDocument document = XcfDocument.Read(source, context, options.Recovery == RecoveryMode.Lenient, cancellationToken: input.CancellationToken);
         WarningList warnings = new();
         Warn(document, warnings);
         List<LayeredLayer> layers = [];

@@ -19,6 +19,8 @@ with the limit's name, before any large allocation. `MaxPixels` counts the pixel
 `Region` or `MinimumSize` read of a TIFF, which decodes only the tiles or strips the read touches (in the overview it reads),
 so a window of a huge Cloud Optimized GeoTIFF loads with the defaults. Formats that decode from the first pixel on (PNG, JPEG,
 QOI and the rest) check the whole size for any read. `Raster.Probe` of a TIFF checks only `MaxWidth` and `MaxHeight`.
+A layered file may name one picture, mask or filter many times, so what the layers and masks of one load decode or cover
+may together come to 256 times `MaxPixels`, and what filters work through to 64 times it.
 
 ## Damaged files
 
