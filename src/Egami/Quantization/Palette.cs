@@ -165,6 +165,9 @@ internal sealed class PaletteMapper : IDisposable
     private readonly Rgba8[] _palette;
     private readonly int _transparent;
     private readonly bool _withAlpha;
+
+    // Pixels with a lower alpha than this map to the transparent entry; 0 where there is none.
+    private readonly int _clearBelow;
     private readonly byte _threshold;
     private readonly byte[] _cache;
     private readonly ulong[] _filled;
@@ -180,6 +183,7 @@ internal sealed class PaletteMapper : IDisposable
         _palette = palette;
         _transparent = transparentIndex;
         _withAlpha = withAlpha;
+        _clearBelow = transparentIndex < 0 ? 0 : withAlpha ? 1 : threshold;
         _threshold = threshold;
         _cacheLength = withAlpha ? 1 << 20 : 1 << 18;
         // An index per cell (palettes have at most 256 entries), and a bit per cell saying whether it is known yet: half the
@@ -244,7 +248,7 @@ internal sealed class PaletteMapper : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int Map(Rgba8 pixel)
     {
-        if (_transparent >= 0 && IsTransparent(pixel))
+        if (pixel.A < _clearBelow)
         {
             return _transparent;
         }

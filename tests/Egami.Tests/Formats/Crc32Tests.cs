@@ -11,8 +11,8 @@ public class Crc32Tests
     [InlineData(64, 64, 127, false)]
     [InlineData(int.MaxValue - 127, 64, int.MaxValue, true)]
     [InlineData(int.MaxValue - 63, 64, int.MaxValue, false)]
-    [InlineData(int.MaxValue - 15, 16, int.MaxValue, true)]
-    [InlineData(int.MaxValue - 14, 16, int.MaxValue, false)]
+    [InlineData(int.MaxValue - 16, 16, int.MaxValue, true)]
+    [InlineData(int.MaxValue - 15, 16, int.MaxValue, false)]
     public void TheBlockGuardHoldsUpToTheLongestSpan(int offset, int width, int length, bool fits)
     {
         Assert.Equal(fits, Crc32.Fits((nuint)offset, (uint)width, length));
