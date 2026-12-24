@@ -102,6 +102,8 @@ internal sealed class TiffPage
     /// <summary>Gets the units the offsets give, which may be fewer than the geometry needs in a damaged file.</summary>
     public long UnitCount { get; private set; }
 
+    private long[]? _sortedOffsets;
+
     /// <summary>Gets what each extra sample is.</summary>
     public int[] Extra { get; private set; } = [];
 
@@ -737,20 +739,54 @@ internal sealed class TiffPage
         else
         {
             // Up to the nearest later unit, or the end of the file.
-            long end = File.Source.Length;
-            for (long i = 0; i < UnitCount && i < 1 << 20; i++)
-            {
-                long other = (long)Math.Min(Offsets[i], (ulong)long.MaxValue);
-                if (other > offset && other < end)
-                {
-                    end = other;
-                }
-            }
-
-            count = end - offset;
+            count = NextOffset(offset) - offset;
         }
 
         return (offset, Math.Max(0, Math.Min(count, File.Source.Length - offset)));
+    }
+
+    /// <summary>Returns the lowest offset of a unit past <paramref name="offset"/>, or the file's length.</summary>
+    private long NextOffset(long offset)
+    {
+        long[]? sorted = _sortedOffsets;
+        if (sorted is null)
+        {
+            // Sorted once for the page, so a page of many units does not scan every offset for each of them.
+            sorted = new long[(int)Math.Min(UnitCount, 1 << 20)];
+            for (int i = 0; i < sorted.Length; i++)
+            {
+                sorted[i] = (long)Math.Min(Offsets[i], (ulong)long.MaxValue);
+            }
+
+            Array.Sort(sorted);
+            _sortedOffsets = sorted;
+        }
+
+        int low = 0, high = sorted.Length;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (sorted[middle] <= offset)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low < sorted.Length ? Math.Min(sorted[low], File.Source.Length) : File.Source.Length;
+    }
+
+    /// <summary>
+    /// Returns the length of one buffer for <paramref name="units"/> units' decoded bytes.
+    /// </summary>
+    /// <exception cref="LimitExceededException">No buffer is that long.</exception>
+    public int BufferBytes(long units)
+    {
+        long bytes = UnitBytes * units;
+        return bytes <= Array.MaxLength ? (int)bytes : throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, bytes);
     }
 
     /// <summary>Gets the bytes a unit decodes to.</summary>

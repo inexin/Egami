@@ -41,6 +41,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
     private readonly bool _inPlace;
     private readonly long[]? _offsets;
     private Raster<TNatural>? _whole;
+    private bool _wholeTried;
     private int _bandIndex = -1;
     private int _frame = -1;
     private int _shortUnits;
@@ -60,8 +61,10 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         _convert = new TiffConvert(page);
         _stride = page.Width * TNatural.Layout.BytesPerPixel;
         _done = new bool[page.Across];
-        _unitBytes = Encoded ? 0 : checked((int)page.UnitBytes);
         _inPlace = InPlace(image, page);
+
+        // A page read where it lies in memory needs no buffer of a unit's size.
+        _unitBytes = Encoded || _inPlace ? 0 : page.BufferBytes(1);
         try
         {
             if (Banded(page))
@@ -75,7 +78,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
             }
             else if (!Encoded)
             {
-                _raw = input.RentScratch(checked(_unitBytes * page.Planes * (page.Subsampled ? 1 : page.Across)));
+                _raw = input.RentScratch(page.BufferBytes((long)page.Planes * (page.Subsampled ? 1 : page.Across)));
             }
 
             if (!Encoded)
@@ -276,14 +279,24 @@ internal sealed partial class TiffRows<TNatural> : RowSource
     {
         _bandIndex = band;
         Array.Clear(_done);
-        if (_whole is not null || (_page.Compression == TiffCodes.OldJpeg && TiffJpeg.Interchange(_page) is byte[] whole && LoadWhole(whole)))
+        if (_whole is null && !_wholeTried && _page.Compression == TiffCodes.OldJpeg)
+        {
+            // Once for the page: a stream that does not decode would fail the same way for every band.
+            _wholeTried = true;
+            if (TiffJpeg.Interchange(_page) is byte[] whole)
+            {
+                LoadWhole(whole);
+            }
+        }
+
+        if (_whole is not null)
         {
             CopyWhole(band);
         }
     }
 
     /// <summary>Decodes an old-style JPEG page whose JPEGInterchangeFormat holds one stream for the whole page.</summary>
-    private bool LoadWhole(byte[] stream)
+    private void LoadWhole(byte[] stream)
     {
         try
         {
@@ -295,12 +308,10 @@ internal sealed partial class TiffRows<TNatural> : RowSource
                     _convert.YCbCrInPlace(MemoryMarshal.AsBytes(_whole.Row(y)));
                 }
             }
-
-            return true;
         }
         catch (Exception e) when (!_strict && e is EgamiException or InvalidDataException)
         {
-            return false;
+            // The strips are read on their own.
         }
     }
 
