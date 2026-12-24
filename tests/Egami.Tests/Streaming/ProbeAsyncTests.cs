@@ -1,0 +1,102 @@
+using Egami.Formats;
+using Egami.Formats.Tiff;
+using Egami.Pixels;
+
+namespace Egami.Tests.Streaming;
+
+/// <summary>ProbeAsync says of a file longer than its first read what Probe says of it.</summary>
+public class ProbeAsyncTests
+{
+    private static CancellationToken Ct => TestContext.Current.CancellationToken;
+
+    [Fact]
+    public async Task ADirectoryAfterThePixelsIsFound()
+    {
+        byte[] data = Tiff(1);
+        RasterInfo expected = Raster.Probe(data);
+
+        using AsyncOnlyStream seekable = new(data);
+        RasterInfo info = await Raster.ProbeAsync(seekable, cancellationToken: Ct);
+        Assert.Equal((expected.Width, expected.Height, expected.FrameCount), (info.Width, info.Height, info.FrameCount));
+        Assert.InRange(seekable.Position, 0, data.Length);
+
+        info = await Raster.ProbeAsync(new AsyncTests.TrickleStream(data, 4096), cancellationToken: Ct);
+        Assert.Equal((expected.Width, expected.Height), (info.Width, info.Height));
+    }
+
+    [Fact]
+    public async Task ImagesPastTheFirstReadAreCounted()
+    {
+        byte[] data = Tiff(4);
+        RasterInfo info = await Raster.ProbeAsync(new MemoryStream(data), cancellationToken: Ct);
+        Assert.Equal(Raster.Probe(data).ImageCount, info.ImageCount);
+        Assert.Equal(4, info.ImageCount);
+    }
+
+    [Fact]
+    public async Task AFooterAtTheEndIsRead()
+    {
+        using Raster<Rgb8> raster = Raster.Create<Rgb8>(300, 300);
+        Random random = new(1);
+        for (int y = 0; y < raster.Height; y++)
+        {
+            random.NextBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(raster.Row(y)));
+        }
+
+        raster.Metadata.Exif = new Egami.Metadata.ExifData();
+        raster.Metadata.Exif.Set(Egami.Metadata.ExifKey.Artist, "someone");
+        using MemoryStream file = new();
+        raster.Save(file, "tga");
+        byte[] data = file.ToArray();
+        Assert.True(data.Length > 100_000);
+
+        RasterInfo info = await Raster.ProbeAsync(new MemoryStream(data), cancellationToken: Ct);
+        Assert.True(Raster.Probe(data).HasMetadata);
+        Assert.True(info.HasMetadata);
+    }
+
+    [Fact]
+    public async Task ADamagedLongFileStillThrows()
+    {
+        byte[] data = Tiff(1);
+        BitConverter.GetBytes(data.Length + 10).CopyTo(data, 4);
+        await Assert.ThrowsAsync<CorruptDataException>(() => Raster.ProbeAsync(new MemoryStream(data), cancellationToken: Ct));
+    }
+
+    private static byte[] Tiff(int images)
+    {
+        Raster[] rasters = [.. Enumerable.Range(0, images).Select(_ => Raster.Create(300, 300, new Rgb8(1, 2, 3)))];
+        using MemoryStream file = new();
+        Raster.SaveAll(rasters, file, TiffFormat.Info, new TiffWriterOptions { Compression = TiffCompression.None });
+        foreach (Raster raster in rasters)
+        {
+            raster.Dispose();
+        }
+
+        return file.ToArray();
+    }
+
+    // Seekable, and readable only asynchronously.
+    private sealed class AsyncOnlyStream : MemoryStream
+    {
+        private readonly byte[] _data;
+
+        public AsyncOnlyStream(byte[] data)
+            : base(data, writable: false)
+        {
+            _data = data;
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new InvalidOperationException();
+
+        public override int Read(Span<byte> buffer) => throw new InvalidOperationException();
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            int n = (int)Math.Min(buffer.Length, Length - Position);
+            _data.AsSpan((int)Position, n).CopyTo(buffer.Span);
+            Position += n;
+            return ValueTask.FromResult(n);
+        }
+    }
+}
