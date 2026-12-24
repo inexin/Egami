@@ -120,6 +120,29 @@ internal static class GdiPlusBrushes
     public static Rgba8 Lerp(Rgba8 a, Rgba8 b, float t) =>
         new((byte)(a.R + ((b.R - a.R) * t) + 0.5f), (byte)(a.G + ((b.G - a.G) * t) + 0.5f), (byte)(a.B + ((b.B - a.B) * t) + 0.5f), (byte)(a.A + ((b.A - a.A) * t) + 0.5f));
 
+    /// <summary>The most vertices a path gradient's mesh has, its center aside; more boundary points or rings are thinned.</summary>
+    public const int MaxMeshVertices = 1 << 18;
+
+    // The most boundary points of a mesh, which leaves room for four rings.
+    private const int MaxMeshBoundary = MaxMeshVertices / 4;
+
+    // count of the items, evenly spaced, the first and last among them.
+    private static T[] Thin<T>(T[] items, int count)
+    {
+        if (items.Length <= count)
+        {
+            return items;
+        }
+
+        T[] thinned = new T[count];
+        for (int i = 0; i < count; i++)
+        {
+            thinned[i] = items[(int)((long)i * (items.Length - 1) / (count - 1))];
+        }
+
+        return thinned;
+    }
+
     /// <summary>
     /// A path gradient as a Gouraud mesh in device space: rings from the boundary (position 0) to the center (position 1) at the
     /// blend's positions, each boundary point with its surrounding color, the center with its own. Null when the boundary has
@@ -134,10 +157,30 @@ internal static class GdiPlusBrushes
     /// <param name="presetColors">Whether the stops' own colors are the rings' colors (preset colors), rather than mixes from the surround to the center.</param>
     public static Mesh? PathGradient(Vector2[] boundary, Vector2 center, Rgba8 centerColor, Rgba8[] surround, GradientStop[]? stops, Matrix3x2 local, bool presetColors = false)
     {
+        if (boundary.Length > MaxMeshBoundary)
+        {
+            if (surround.Length > 0)
+            {
+                // One color a point, so each thinned point keeps its own.
+                Rgba8[] each = new Rgba8[boundary.Length];
+                for (int i = 0; i < each.Length; i++)
+                {
+                    each[i] = surround[Math.Min(i, surround.Length - 1)];
+                }
+
+                surround = Thin(each, MaxMeshBoundary);
+            }
+
+            boundary = Thin(boundary, MaxMeshBoundary);
+        }
+
         if (presetColors && stops is { Length: > 1 })
         {
             Rgba8[] ringColors = [.. stops.OrderBy(s => s.Offset).Select(s => s.Color.ToRgba8())];
             float[] ringPositions = [.. stops.OrderBy(s => s.Offset).Select(s => s.Offset)];
+            int most = MaxRings(boundary.Length);
+            ringColors = Thin(ringColors, most);
+            ringPositions = Thin(ringPositions, most);
             return Rings(boundary, center, local, ringPositions, (ring, _) => ringColors[ring], ringColors[^1]);
         }
 
@@ -152,6 +195,7 @@ internal static class GdiPlusBrushes
         (float Position, float Mix)[] rings = stops is { Length: > 1 }
             ? [.. stops.Select(s => (s.Offset, Mix(s.Color.ToRgba8(), Surround(0), centerColor))).OrderBy(r => r.Offset)]
             : [(0f, 0f), (1f, 1f)];
+        rings = Thin(rings, MaxRings(boundary.Length));
         if (rings[0].Position > 0)
         {
             rings = [(0f, rings[0].Mix), .. rings];
@@ -195,6 +239,9 @@ internal static class GdiPlusBrushes
 
         return new Mesh(MeshMode.Triangles, positions.ToArray(), colors.ToArray(), indices: indices.ToArray());
     }
+
+    // The rings a boundary of so many points may have, one of them kept for a ring added at the boundary.
+    private static int MaxRings(int points) => (MaxMeshVertices / Math.Max(1, points)) - 1;
 
     /// <summary>Rings from the boundary to the center at positions, each point colored by its ring and boundary index, and the center.</summary>
     private static Mesh Rings(Vector2[] boundary, Vector2 center, Matrix3x2 local, float[] rings, Func<int, int, Rgba8> color, Rgba8 centerColor)

@@ -69,7 +69,7 @@ internal static class TiffBands
     private static int Decode(EgamiInput input, TiffPage page, int band, Raster<GrayF32> raster, bool strict)
     {
         using TiffDecoder decoder = new(page);
-        int unitBytes = checked((int)page.UnitBytes);
+        int unitBytes = page.BufferBytes(1);
         int rowBytes = (int)page.UnitRowBytes;
         int plane = page.Planar ? band : 0;
         int sample = page.Planar ? 0 : band;

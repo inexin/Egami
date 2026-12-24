@@ -390,9 +390,16 @@ internal static class JxlImageDecoder
     }
 
     /// <summary>Gets how long a frame shows, from its duration in ticks.</summary>
-    private static TimeSpan Delay(JxlFrameHeader f, JxlImageHeader h)
+    internal static TimeSpan Delay(JxlFrameHeader f, JxlImageHeader h)
     {
-        return h.Animation is JxlAnimation a && a.TicksNumerator != 0 ? TimeSpan.FromSeconds((double)f.Duration * a.TicksDenominator / a.TicksNumerator) : TimeSpan.Zero;
+        if (h.Animation is not JxlAnimation a || a.TicksNumerator == 0)
+        {
+            return TimeSpan.Zero;
+        }
+
+        // Few ticks a second and a long duration can pass what a TimeSpan holds.
+        double seconds = (double)f.Duration * a.TicksDenominator / a.TicksNumerator;
+        return seconds < TimeSpan.MaxValue.TotalSeconds ? TimeSpan.FromSeconds(seconds) : TimeSpan.MaxValue;
     }
 
     /// <summary>
@@ -439,6 +446,7 @@ internal static class JxlImageDecoder
 
             bool referenced = !f.IsLast && f.Type != JxlFrameType.Lf && (f.Duration == 0 || f.SaveAsReference != 0);
             JxlFrameDecoder decoder = new(codestream, h, f, toc, offset, input.Limits) { Parallel = file.Parallel, Needed = f.IsLast && file.DisplayedFrames == 1 && !lfOnly && !layers ? file.Needed(f) : null, Arrived = arrived };
+            input.CheckMemory(decoder.PlaneBytes);
             if (lfOnly && f.Type != JxlFrameType.Lf)
             {
                 // From the LF frame when the frame has one, from its own LF groups otherwise.
@@ -447,6 +455,11 @@ internal static class JxlImageDecoder
                 int lh = (int)((f.Height + 7L) / 8);
                 if ((f.Flags & 0x20) != 0 && lfFrames[0] is float[][] fromFrame)
                 {
+                    if (fromFrame[0].Length != (long)lw * lh)
+                    {
+                        throw new CorruptDataException(JxlFormat.Info.Name, -1, "A frame's LF frame is not the size the frame needs.");
+                    }
+
                     lf = [.. fromFrame.Select(p => (float[])p.Clone())];
                 }
                 else
@@ -606,6 +619,7 @@ internal static class JxlImageDecoder
             }
         }
 
+        JxlFeatures.CheckPatchArea(patches, frame.Width, frame.Height);
         foreach (JxlPatch patch in patches)
         {
             JxlFrameChannels source = references[patch.Reference]!.Value.Frame;

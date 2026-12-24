@@ -174,7 +174,16 @@ internal sealed partial class Vp8Decoder : IDisposable
             _main.RowC = ChromaTail * _strideC;
         }
 
-        Begin(data, offset, length, header);
+        try
+        {
+            Begin(data, offset, length, header);
+        }
+        catch
+        {
+            // No one else can reach a decoder that was never returned.
+            Dispose();
+            throw;
+        }
     }
 
     /// <summary>

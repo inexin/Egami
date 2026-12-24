@@ -164,7 +164,10 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
         {
             _streaming = true;
             ReadScreen();
-            (_first, _end) = KeptRange();
+
+            // Streaming takes no range counted from the end except "to the end", so the start is kept as it is.
+            Range range = _options.Frames;
+            (_first, _end) = (range.Start.Value, range.End.IsFromEnd ? int.MaxValue : range.End.Value);
         }
 
         /// <summary>
@@ -515,9 +518,13 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
                 return preview;
             }
 
+            // The frame's size answers to the limits here as when it is decoded, before anything its size is rented.
+            _input.Limits.CheckFrameSize(width, height);
+            using IMemoryOwner<byte> scratch = _input.RentScratch(width * height);
+            Span<byte> indices = scratch.Memory.Span[..(width * height)];
+
             // The sub-blocks that have arrived, without their lengths.
             byte[] data = ArrayPool<byte>.Shared.Rent(4096);
-            byte[] indices = ArrayPool<byte>.Shared.Rent(width * height);
             try
             {
                 int length = 0;
@@ -545,7 +552,7 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
                 }
 
                 _previewLzw ??= new LzwDecoder();
-                _previewLzw.Decode(minCode[0], data.AsSpan(0, length), indices.AsSpan(0, width * height), out int written);
+                _previewLzw.Decode(minCode[0], data.AsSpan(0, length), indices, out int written);
                 Rgba8[] colors = new Rgba8[256];
                 Rgb8[] palette = tableBytes > 0 ? ReadTable(table[..tableBytes]) : _global;
                 for (int i = 0; i < palette.Length; i++)
@@ -557,7 +564,7 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
                 for (int r = 0; (r + 1) * width <= written; r++)
                 {
                     (int y, int rows) = interlaced ? InterlacedBlock(r, height) : (r, 1);
-                    ReadOnlySpan<byte> row = indices.AsSpan(r * width, width);
+                    ReadOnlySpan<byte> row = indices.Slice(r * width, width);
                     for (int k = 0; k < rows && y + k < height; k++)
                     {
                         int target = top + y + k;
@@ -578,7 +585,6 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
             finally
             {
                 ArrayPool<byte>.Shared.Return(data);
-                ArrayPool<byte>.Shared.Return(indices);
             }
 
             return preview;

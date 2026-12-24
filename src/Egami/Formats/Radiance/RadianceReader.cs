@@ -228,8 +228,8 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
         bool xyze = header.Format == RadiancePixelFormat.Xyze;
         Matrix3x3f toRgb = xyze ? Matrix3x3f.From((Usable(details.Primaries) ?? StandardPrimaries).ToXyz().Inverse()) : default;
 
-        // Column-major files are decoded into a whole RGB image first, then turned into rows.
-        RgbF32[]? whole = header.Columns ? ArrayPool<RgbF32>.Shared.Rent(checked(header.Width * header.Height)) : null;
+        // A column-major scanline is converted on its own and scattered over the rows.
+        TPixel[]? column = header.Columns ? ArrayPool<TPixel>.Shared.Rent(length) : null;
         byte[] rgbe = ArrayPool<byte>.Shared.Rent(length * 4);
         RgbF32[] line = ArrayPool<RgbF32>.Shared.Rent(length);
         ScanReader reader = new(input);
@@ -259,12 +259,23 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
                     target.Reverse();
                 }
 
-                if (whole is not null)
+                if (column is not null)
                 {
                     // A scanline is column `major`, top to bottom.
-                    for (int y = 0; y < length; y++)
+                    PixelConvert.Convert<RgbF32, TPixel>(target, column.AsSpan(0, length));
+                    if (raster.TryGetContiguous(out Span<TPixel> all))
                     {
-                        whole[(y * header.Width) + major] = target[y];
+                        for (int y = 0, at = major; y < length; y++, at += header.Width)
+                        {
+                            all[at] = column[y];
+                        }
+                    }
+                    else
+                    {
+                        for (int y = 0; y < length; y++)
+                        {
+                            raster.Row(y)[major] = column[y];
+                        }
                     }
                 }
                 else if (!direct)
@@ -276,16 +287,8 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
             reader.Finish();
             if (scan < scans)
             {
-                Missing(raster, header, scan, whole);
+                Missing(raster, header, scan);
                 raster.Metadata.WarningList.Add("Radiance.RowsMissing", $"The file ends after {scan} of {scans} scanlines; the rest is left black.", input.Position);
-            }
-
-            if (whole is not null)
-            {
-                for (int y = 0; y < header.Height; y++)
-                {
-                    PixelConvert.Convert<RgbF32, TPixel>(whole.AsSpan(y * header.Width, header.Width), raster.Row(y));
-                }
             }
 
             return peak;
@@ -294,21 +297,21 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
         {
             ArrayPool<byte>.Shared.Return(rgbe);
             ArrayPool<RgbF32>.Shared.Return(line);
-            if (whole is not null)
+            if (column is not null)
             {
-                ArrayPool<RgbF32>.Shared.Return(whole);
+                ArrayPool<TPixel>.Shared.Return(column);
             }
         }
     }
 
     /// <summary>Clears what the missing scanlines would have filled.</summary>
-    private static void Missing<TPixel>(Raster<TPixel> raster, Header header, int decoded, RgbF32[]? whole)
+    private static void Missing<TPixel>(Raster<TPixel> raster, Header header, int decoded)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         for (int scan = decoded; scan < header.ScanCount; scan++)
         {
             int major = header.MajorForward ? scan : header.ScanCount - 1 - scan;
-            if (whole is null)
+            if (!header.Columns)
             {
                 raster.Row(major).Clear();
             }
@@ -316,7 +319,7 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
             {
                 for (int y = 0; y < header.Height; y++)
                 {
-                    whole[(y * header.Width) + major] = default;
+                    raster.Row(y)[major] = default;
                 }
             }
         }

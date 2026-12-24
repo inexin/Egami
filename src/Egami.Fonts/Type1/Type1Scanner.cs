@@ -27,6 +27,9 @@ internal ref struct Type1Scanner(ReadOnlySpan<byte> data, int position)
 {
     private readonly ReadOnlySpan<byte> _data = data;
 
+    // Made at the first string that does not end: bit i is set when a string whose bytes start at i ends.
+    private ulong[]? _ending;
+
     public int Position = position;
 
     public ReadOnlySpan<byte> Token { get; private set; }
@@ -151,7 +154,8 @@ internal ref struct Type1Scanner(ReadOnlySpan<byte> data, int position)
     {
         int start = Position;
         int depth = 1;
-        while (Position < _data.Length)
+        bool ends = _ending is null || (_ending[start >> 6] & (1UL << start)) != 0;
+        while (ends && Position < _data.Length)
         {
             byte c = _data[Position++];
             if (c == '\\')
@@ -170,8 +174,41 @@ internal ref struct Type1Scanner(ReadOnlySpan<byte> data, int position)
         }
 
         // A string that does not end: give up on the parenthesis and go on after it.
+        _ending ??= Endings(_data);
         Position = start;
         Token = _data.Slice(start - 1, 1);
         return Kind = Type1TokenKind.Delimiter;
+    }
+
+    // One pass from the end, counting the closing parentheses that no later opening one takes. A parenthesis after an odd
+    // number of backslashes is escaped, as ReadString reads one that starts after a parenthesis.
+    private static ulong[] Endings(ReadOnlySpan<byte> data)
+    {
+        var ending = new ulong[(data.Length >> 6) + 1];
+        int open = 0;
+        for (int i = data.Length - 1; i >= 0; i--)
+        {
+            byte c = data[i];
+            if (c is (byte)'(' or (byte)')')
+            {
+                int backslashes = 0;
+                while (i > backslashes && data[i - backslashes - 1] == '\\')
+                {
+                    backslashes++;
+                }
+
+                if ((backslashes & 1) == 0)
+                {
+                    open = c == ')' ? open + 1 : Math.Max(0, open - 1);
+                }
+            }
+
+            if (open > 0)
+            {
+                ending[i >> 6] |= 1UL << i;
+            }
+        }
+
+        return ending;
     }
 }

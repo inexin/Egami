@@ -328,6 +328,9 @@ public sealed class Type1Font
     private int ReadClearText(ReadOnlySpan<byte> program, FontLoadOptions options)
     {
         var scanner = new Type1Scanner(program, 0);
+
+        // Where a scan for an /Encoding that named nothing ended: a key before that would find nothing either.
+        int encodingScanned = 0;
         while (scanner.Next() != Type1TokenKind.End)
         {
             if (scanner.Is("eexec"u8))
@@ -409,9 +412,9 @@ public sealed class Type1Font
                     FontBox = Array.AsReadOnly(box);
                 }
             }
-            else if (key.SequenceEqual("Encoding"u8))
+            else if (key.SequenceEqual("Encoding"u8) && after > encodingScanned)
             {
-                ReadEncoding(ref scanner, options);
+                encodingScanned = ReadEncoding(ref scanner, options);
             }
 
             // What a key does not take is read again: it may be the next key.
@@ -462,13 +465,14 @@ public sealed class Type1Font
     }
 
     // Section 2.3: StandardEncoding, or an array filled with "dup code /name put".
-    private void ReadEncoding(ref Type1Scanner scanner, FontLoadOptions options)
+    // Returns where a scan that named no character ended, the scanner back after the key; else 0.
+    private int ReadEncoding(ref Type1Scanner scanner, FontLoadOptions options)
     {
         int at = scanner.Position;
         scanner.Next();
         if (scanner.Is("StandardEncoding"u8))
         {
-            return;
+            return 0;
         }
 
         var names = new string[256];
@@ -521,12 +525,13 @@ public sealed class Type1Font
         {
             Encoding = Array.AsReadOnly(names);
             UsesStandardEncoding = false;
+            return 0;
         }
-        else
-        {
-            scanner.Position = at;
-            Typeface.Report(options, "Font.BadType1", "The Encoding names no character; StandardEncoding is taken.", at);
-        }
+
+        int end = scanner.Position;
+        scanner.Position = at;
+        Typeface.Report(options, "Font.BadType1", "The Encoding names no character; StandardEncoding is taken.", at);
+        return end;
     }
 
     // Chapters 2, 5 and 7: lenIV, Subrs and CharStrings of the Private and CharStrings dictionaries.
