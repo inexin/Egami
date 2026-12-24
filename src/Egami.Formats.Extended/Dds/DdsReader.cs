@@ -36,17 +36,7 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
         int width = header.MipWidth(mip);
         int height = header.MipHeight(mip);
         input.CheckFrameSize(width, height);
-        long offset;
-        try
-        {
-            offset = header.Offset(surface, mip);
-        }
-        catch (OverflowException)
-        {
-            throw input.Corrupt(DdsHeader.Length, "The surfaces the header describes do not fit in a file.");
-        }
-
-        input.Skip(offset - input.Position);
+        input.Skip(header.Offset(surface, mip) - input.Position);
         bool z = options is DdsReaderOptions { ReconstructNormalZ: true } && header.Format.IsTwoChannel;
         Source source = new(header, surface, mip, z);
         return header.Format.Natural switch

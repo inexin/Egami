@@ -321,7 +321,15 @@ internal static class Bc6hEncoder
             float largest = Math.Max(Math.Abs(nx), Math.Max(Math.Abs(ny), Math.Abs(nz)));
             if (largest < 1e-6f)
             {
-                break;
+                if (it > 0)
+                {
+                    break;
+                }
+
+                // The start is at right angles to the colours: go on from the covariance column of the widest spread, which
+                // is not unless every colour is the same.
+                (ax, ay, az) = xx >= yy && xx >= zz ? (xx, xy, xz) : yy >= zz ? (xy, yy, yz) : (xz, yz, zz);
+                continue;
             }
 
             (ax, ay, az) = (nx / largest, ny / largest, nz / largest);

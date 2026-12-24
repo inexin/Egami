@@ -304,4 +304,24 @@ public class HeicWriterTests
 
         return 10 * Math.Log10(255.0 * 255 * 3 * a.Width * a.Height / Math.Max(sse, 1e-9));
     }
+
+    [Fact]
+    public void GridCellsGrowOnlyToHoldTheColumnsAndRows()
+    {
+        Assert.Equal((66, 64), HeicWriter.GridCells(16448, 64, ChromaFormat.Yuv420, new Size(64, 64)));
+        Assert.Equal((65, 64), HeicWriter.GridCells(16448, 64, ChromaFormat.Yuv444, new Size(64, 64)));
+        Assert.Equal((64, 66), HeicWriter.GridCells(64, 16448, ChromaFormat.Yuv420, new Size(64, 64)));
+        Assert.Equal((64, 64), HeicWriter.GridCells(16384, 64, ChromaFormat.Yuv420, new Size(64, 64)));
+        Assert.Equal((514, 512), HeicWriter.GridCells(131200, 16, ChromaFormat.Yuv420, null));
+    }
+
+    [Fact]
+    public void AGridOfManyColumnsLoadsBack()
+    {
+        using Raster<Gray8> source = Pattern<Gray8>(16448, 64, (x, y) => new Gray8((byte)(x / 80)));
+        byte[] file = Save(source, new HeicWriterOptions { GridTileSize = new Size(64, 64), Effort = 0 });
+        using Raster loaded = Raster.Load(file, Context);
+        Assert.Equal((16448, 64), (loaded.Width, loaded.Height));
+        Assert.InRange(((HeicDetails)loaded.Metadata.FormatDetails!).GridColumns, 2, 256);
+    }
 }
