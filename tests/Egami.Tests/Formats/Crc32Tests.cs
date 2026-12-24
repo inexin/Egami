@@ -7,6 +7,18 @@ namespace Egami.Tests.Formats;
 public class Crc32Tests
 {
     [Theory]
+    [InlineData(0, 64, 64, true)]
+    [InlineData(64, 64, 127, false)]
+    [InlineData(int.MaxValue - 127, 64, int.MaxValue, true)]
+    [InlineData(int.MaxValue - 63, 64, int.MaxValue, false)]
+    [InlineData(int.MaxValue - 15, 16, int.MaxValue, true)]
+    [InlineData(int.MaxValue - 14, 16, int.MaxValue, false)]
+    public void TheBlockGuardHoldsUpToTheLongestSpan(int offset, int width, int length, bool fits)
+    {
+        Assert.Equal(fits, Crc32.Fits((nuint)offset, (uint)width, length));
+    }
+
+    [Theory]
     [InlineData("", 0x00000000u)]
     [InlineData("a", 0xE8B7BE43u)]
     [InlineData("123456789", 0xCBF43926u)]

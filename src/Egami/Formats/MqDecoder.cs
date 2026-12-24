@@ -26,7 +26,7 @@ internal struct MqRegisters
 /// </summary>
 /// <remarks>
 /// Past the end of the data the decoder sees 0xFF bytes that read as a marker, so it feeds 1-bits as T.88 E.3.4 says for a
-/// terminating marker; <see cref="Overrun"/> counts how many bytes it would have read beyond the end, for damage checks. Hot
+/// terminating marker; <see cref="Overrun"/> counts how many bytes it would have read past a marker or the end, for damage checks. Hot
 /// loops take the registers into a local with <see cref="Registers"/>, decode with <see cref="Decode(ref MqRegisters, ref byte)"/>
 /// and put them back.
 /// </remarks>
@@ -44,8 +44,14 @@ internal sealed class MqDecoder
     /// <summary>The registers, which hot loops copy out and back.</summary>
     internal MqRegisters Registers;
 
-    /// <summary>Gets or sets how many bytes the decoder asked for beyond the end of its data; a loop that inlines BYTEIN adds to it.</summary>
-    internal int Overrun { get; set; }
+    /// <summary>Gets or sets how many times BYTEIN met a marker and fed 1-bits instead; a loop that inlines BYTEIN adds to it.</summary>
+    internal int MarkerFills { get; set; }
+
+    /// <summary>
+    /// Gets how many bytes the decoder asked for beyond its coded data, which ends at the first marker or at the end of the data:
+    /// every fill there but the first, which an intact stream needs too.
+    /// </summary>
+    internal int Overrun => Math.Max(0, MarkerFills - 1);
 
     /// <summary>Gets the data being decoded, for loops that inline BYTEIN.</summary>
     internal byte[] Data => _data;
@@ -64,7 +70,7 @@ internal sealed class MqDecoder
     {
         _data = data;
         _end = start + length;
-        Overrun = 0;
+        MarkerFills = 0;
         Registers.Position = start;
         Registers.C = (uint)Byte(start) << 16;
         ByteIn(ref Registers);
@@ -160,10 +166,7 @@ internal sealed class MqDecoder
             {
                 r.C += 0xFF00;
                 r.Ct = 8;
-                if (position >= _end)
-                {
-                    Overrun++;
-                }
+                MarkerFills++;
             }
             else
             {

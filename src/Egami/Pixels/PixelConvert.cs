@@ -48,8 +48,25 @@ public static class PixelConvert
             return;
         }
 
-        int done = PixelKernels.Convert(source, destination, PixelKernels.HardwareBits);
-        ConvertScalar(source[done..], destination[done..]);
+        ConvertInBlocks(source, destination, BlockPixels);
+    }
+
+    // The kernels count the bytes of what they are given in an int, so they get a bounded run of pixels at a time.
+    private const int BlockPixels = 1 << 24;
+
+    /// <summary>Converts <paramref name="blockPixels"/> pixels at a time, so the kernels never see more.</summary>
+    internal static void ConvertInBlocks<TFrom, TTo>(ReadOnlySpan<TFrom> source, Span<TTo> destination, int blockPixels)
+        where TFrom : unmanaged, IPixelType<TFrom>
+        where TTo : unmanaged, IPixelType<TTo>
+    {
+        for (int at = 0; at < source.Length;)
+        {
+            ReadOnlySpan<TFrom> from = source.Slice(at, Math.Min(blockPixels, source.Length - at));
+            Span<TTo> to = destination.Slice(at, from.Length);
+            int done = PixelKernels.Convert(from, to, PixelKernels.HardwareBits);
+            ConvertScalar(from[done..], to[done..]);
+            at += from.Length;
+        }
     }
 
     /// <summary>Converts with the scalar path only. SIMD kernels must match its output exactly.</summary>

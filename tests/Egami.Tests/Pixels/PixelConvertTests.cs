@@ -44,6 +44,26 @@ public class PixelConvertTests
         return data;
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(7)]
+    [InlineData(64)]
+    [InlineData(1000)]
+    public void ConvertingInBlocksGivesTheSamePixels(int blockPixels)
+    {
+        Rgba8[] source = new Rgba8[333];
+        for (int i = 0; i < source.Length; i++)
+        {
+            source[i] = new Rgba8((byte)i, (byte)(i * 3), (byte)(i * 7), (byte)(i * 11));
+        }
+
+        Bgra8[] expected = new Bgra8[source.Length];
+        PixelConvert.ConvertScalar<Rgba8, Bgra8>(source, expected);
+        Bgra8[] converted = new Bgra8[source.Length];
+        PixelConvert.ConvertInBlocks<Rgba8, Bgra8>(source, converted, blockPixels);
+        Assert.Equal(expected, converted);
+    }
+
     [Fact]
     public void AllPairsCoversEveryCombination()
     {
