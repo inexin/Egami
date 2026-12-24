@@ -361,7 +361,7 @@ internal static class Jbig2Generic
                             {
                                 c += 0xFF00;
                                 ct = 8;
-                                overrun += position >= end ? 1 : 0;
+                                overrun++;
                             }
                         }
 
@@ -383,7 +383,7 @@ internal static class Jbig2Generic
         }
 
         mq.Registers = new MqRegisters { A = a, C = c, Ct = ct, Position = position };
-        mq.Overrun += overrun;
+        mq.MarkerFills += overrun;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

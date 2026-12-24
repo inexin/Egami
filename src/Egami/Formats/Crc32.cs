@@ -121,7 +121,7 @@ internal static class Crc32
         Vector128<ulong> x3 = Vector128.LoadUnsafe(ref p, 48).AsUInt64();
         nuint offset = 64;
 
-        for (; (int)offset + 64 <= length; offset += 64)
+        for (; Fits(offset, 64, length); offset += 64)
         {
             x0 = Fold(x0, fold4, Vector128.LoadUnsafe(ref p, offset).AsUInt64());
             x1 = Fold(x1, fold4, Vector128.LoadUnsafe(ref p, offset + 16).AsUInt64());
@@ -133,7 +133,7 @@ internal static class Crc32
         x = Fold(x, fold1, x2);
         x = Fold(x, fold1, x3);
 
-        for (; (int)offset + 16 <= length; offset += 16)
+        for (; Fits(offset, 16, length); offset += 16)
         {
             x = Fold(x, fold1, Vector128.LoadUnsafe(ref p, offset).AsUInt64());
         }
@@ -152,6 +152,10 @@ internal static class Crc32
         t = Pclmulqdq.CarrylessMultiply(t, barrett, 0x00);
         return (x ^ t).AsUInt32().GetElement(1);
     }
+
+    /// <summary>Returns whether <paramref name="width"/> bytes from <paramref name="offset"/> lie within <paramref name="length"/>, for any length.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    internal static bool Fits(nuint offset, uint width, int length) => offset + width <= (uint)length;
 
     /// <summary>Folds <paramref name="x"/> forward by the distance <paramref name="k"/> encodes and adds <paramref name="next"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

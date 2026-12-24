@@ -13,7 +13,7 @@ namespace Egami.Metadata;
 /// </example>
 public class XmpStruct
 {
-    private readonly List<XmpField> _fields = [];
+    private readonly XmpFieldList _fields = new();
 
     /// <summary>Creates an empty structure.</summary>
     public XmpStruct()
@@ -28,7 +28,7 @@ public class XmpStruct
 
     internal IXmpOwner? Owner { get; set; }
 
-    internal List<XmpField> Fields => _fields;
+    internal XmpFieldList Fields => _fields;
 
     /// <summary>Returns a field's value: a <see cref="string"/>, an <see cref="XmpArray"/> or an <see cref="XmpStruct"/>.</summary>
     /// <param name="name">The field.</param>
@@ -163,7 +163,7 @@ public class XmpStruct
         }
     }
 
-    internal XmpField? Find(XmpName name) => _fields.Find(f => f.Name == name);
+    internal XmpField? Find(XmpName name) => _fields.Find(name);
 
     internal void Touch() => Owner?.Touch();
 
@@ -171,16 +171,7 @@ public class XmpStruct
     internal void AddParsed(XmpName name, object value, XmpQualifiers? qualifiers)
     {
         XmpValues.Adopt(value, this);
-        int at = _fields.FindIndex(f => f.Name == name);
-        XmpField field = new(name, value, qualifiers);
-        if (at >= 0)
-        {
-            _fields[at] = field;
-        }
-        else
-        {
-            _fields.Add(field);
-        }
+        _fields.Put(new XmpField(name, value, qualifiers));
     }
 
     private void Put(XmpName name, object value)
@@ -191,16 +182,7 @@ public class XmpStruct
         }
 
         XmpValues.Adopt(value, this);
-        int at = _fields.FindIndex(f => f.Name == name);
-        XmpField field = new(name, value, null);
-        if (at >= 0)
-        {
-            _fields[at] = field;
-        }
-        else
-        {
-            _fields.Add(field);
-        }
+        _fields.Put(new XmpField(name, value, null));
 
         Touch();
     }

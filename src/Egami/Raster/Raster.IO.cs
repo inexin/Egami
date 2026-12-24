@@ -594,6 +594,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
+        CheckSave(format);
         WriteFile(path, stream => Save(stream, format, options), options);
         WorldFileSidecar.Write(path, Metadata, asked);
     }
@@ -619,6 +620,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
+        CheckSave(format, cancellationToken);
         WriteFile(path, stream => Save(stream, format, options, progress, cancellationToken), options);
         WorldFileSidecar.Write(path, Metadata, asked);
     }
@@ -716,6 +718,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
+        CheckSave(format, cancellationToken);
         await WriteFileAsync(path, stream => SaveAsync(stream, format, options, progress, cancellationToken), options).ConfigureAwait(false);
 
         WorldFileSidecar.Write(path, Metadata, asked);
@@ -758,6 +761,7 @@ public abstract partial class Raster
         FormatInfo format = FormatPipeline.FormatForPath(Context, path);
         WriterOptions? asked = options;
         options = FormatPipeline.OptionsForPath(format, path, options);
+        CheckSave(format, cancellationToken);
         await WriteFileAsync(path, stream => SaveAsync(stream, format, options, cancellationToken), options).ConfigureAwait(false);
 
         WorldFileSidecar.Write(path, Metadata, asked);
@@ -776,15 +780,27 @@ public abstract partial class Raster
             : new MemoryStream(data.ToArray(), 0, data.Length, writable: false, publiclyVisible: true);
     }
 
+    // What a save refuses before it writes anything, checked before the file at the path is opened: a save that cannot start leaves
+    // the file that is there as it was.
+    private void CheckSave(FormatInfo format, CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        _ = FormatPipeline.WriterFor(format);
+        cancellationToken.ThrowIfCancellationRequested();
+    }
+
     internal static void WriteFile(string path, Action<Stream> write, WriterOptions? options = null)
     {
         // A file that is signed as it is saved may be signed from the file it replaces (C2paSaveSigning.ParentPath): it is written
         // beside the target and replaces it only when it is whole, so a failure leaves what was there.
         bool beside = options?.ContentCredentials is not null;
         string target = beside ? TemporaryBeside(path) : path;
+
+        // Outside the try: a file that cannot be opened has not been written to, so it must not be deleted.
+        FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None);
         try
         {
-            using (FileStream stream = new(target, beside ? FileMode.CreateNew : FileMode.Create, FileAccess.Write, FileShare.None))
+            using (stream)
             {
                 write(stream);
             }

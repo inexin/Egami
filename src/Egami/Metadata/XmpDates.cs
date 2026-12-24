@@ -5,6 +5,16 @@ namespace Egami.Metadata;
 /// <summary>XMP dates: the ISO 8601 subset the XMP specification part 1 allows.</summary>
 internal static class XmpDates
 {
+    /// <summary>The widest offset from UTC a <see cref="DateTimeOffset"/> takes, 14:00.</summary>
+    internal const int MaxOffsetMinutes = 14 * 60;
+
+    /// <summary>Returns whether the UTC time of <paramref name="local"/> at <paramref name="offset"/> is a date .NET holds.</summary>
+    internal static bool Fits(DateTime local, TimeSpan offset)
+    {
+        long utc = local.Ticks - offset.Ticks;
+        return utc >= DateTime.MinValue.Ticks && utc <= DateTime.MaxValue.Ticks;
+    }
+
     public static bool TryParse(string text, out DateTimeOffset value)
     {
         value = default;
@@ -79,7 +89,7 @@ internal static class XmpDates
                     at++;
                 }
                 else if (s[at] is '+' or '-' && s.Length >= at + 6 && s[at + 3] == ':'
-                    && Int(s.Slice(at + 1, 2), out int oh) && Int(s.Slice(at + 4, 2), out int om) && oh <= 14 && om < 60)
+                    && Int(s.Slice(at + 1, 2), out int oh) && Int(s.Slice(at + 4, 2), out int om) && om < 60 && (oh * 60) + om <= MaxOffsetMinutes)
                 {
                     offset = new TimeSpan(oh, om, 0) * (s[at] == '-' ? -1 : 1);
                     at += 6;
@@ -96,7 +106,13 @@ internal static class XmpDates
             return false;
         }
 
-        value = new DateTimeOffset(year, month, day, hour, minute, second, offset).AddTicks(ticks);
+        DateTime local = new DateTime(year, month, day, hour, minute, second).AddTicks(ticks);
+        if (!Fits(local, offset))
+        {
+            return false;
+        }
+
+        value = new DateTimeOffset(local, offset);
         return true;
     }
 

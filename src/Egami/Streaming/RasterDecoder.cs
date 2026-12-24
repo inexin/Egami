@@ -36,6 +36,10 @@ public sealed class RasterDecoder : IDisposable
     private RowSource? _source;
     private ReadPlan? _plan;
     private RowStage? _stage;
+
+    // The raster ReadFrame<TPixel>() was filling when the bytes ran out, and how many rows of the frame it holds.
+    private Raster? _partial;
+    private int _partialRows;
     private RasterInfo? _info;
     private FrameMetadata? _frame;
     private RasterMetadata? _upkept;
@@ -949,7 +953,10 @@ public sealed class RasterDecoder : IDisposable
         return frame;
     }
 
-    /// <summary>Decodes the rest of the current frame into a new raster and moves to the next frame. See <see cref="ReadFrame{TPixel}(Raster{TPixel})"/>.</summary>
+    /// <summary>
+    /// Decodes the rest of the current frame into a new raster and moves to the next frame. Rows that ReadRows or SkipRows took
+    /// before are left clear. See <see cref="ReadFrame{TPixel}(Raster{TPixel})"/>.
+    /// </summary>
     /// <typeparam name="TPixel">The pixel type to produce.</typeparam>
     /// <returns>The frame, with a copy of <see cref="Metadata"/>, or <see langword="null"/> after the last frame. The caller must dispose it.</returns>
     /// <exception cref="LimitExceededException">The raster would break <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
@@ -981,10 +988,29 @@ public sealed class RasterDecoder : IDisposable
             return null;
         }
 
-        PixelPlane<TPixel> plane = Allocate<TPixel>();
-        Raster<TPixel> raster = new([new Frame<TPixel>(plane, FrameOut(_frame))], Metadata.Copy(), _context);
+        Raster<TPixel>? raster = _partial as Raster<TPixel>;
+        int held = raster is null ? 0 : _partialRows;
+        if (raster is null)
+        {
+            DropPartial();
+            PixelPlane<TPixel> plane = Allocate<TPixel>();
+            raster = new([new Frame<TPixel>(plane, FrameOut(_frame))], Metadata.Copy(), _context);
+        }
+        else
+        {
+            // Metadata that arrived after the raster was made belongs on it too.
+            raster = new([raster.Frames[0]], Metadata.Copy(), _context);
+        }
+
+        _partial = null;
         try
         {
+            // Rows that other calls took are not in this raster: they are left clear, not as the memory came.
+            for (int y = held; y < _stage!.Row; y++)
+            {
+                raster.Row(y).Clear();
+            }
+
             if (!Run(() =>
             {
                 while (_stage!.Remaining > 0)
@@ -993,8 +1019,9 @@ public sealed class RasterDecoder : IDisposable
                 }
             }))
             {
-                // An incremental decode keeps its place; ReadFrame(target) gives the rows already read.
-                raster.Dispose();
+                // An incremental decode keeps its place, so the rows read are kept for the next call.
+                _partial = raster;
+                _partialRows = _stage.Row;
                 return null;
             }
         }
@@ -1067,6 +1094,7 @@ public sealed class RasterDecoder : IDisposable
             }
 
             RasterMetadata? warnings = Quiet ? null : _warnings;
+            DropPartial();
             _source?.Dispose();
             _input?.Dispose();
             _append?.Dispose();
@@ -1264,6 +1292,13 @@ public sealed class RasterDecoder : IDisposable
 
         _stage!.Reset();
         _advancing = false;
+        DropPartial();
+    }
+
+    private void DropPartial()
+    {
+        _partial?.Dispose();
+        _partial = null;
     }
 
     /// <summary>Opens the source of an incremental decode once the format can be told and its header has arrived.</summary>

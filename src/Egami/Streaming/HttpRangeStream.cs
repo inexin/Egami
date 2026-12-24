@@ -490,7 +490,7 @@ public sealed class HttpRangeStream : Stream, IRangeSource
             throw new IOException($"{Uri} did not give the file's length in its Content-Range ('{range}'), which a seekable stream needs.");
         }
 
-        if (range.From != 0 || range.To is not long last || last < 0 || last >= length)
+        if (range.From != 0 || range.To is not long last || last < 0 || last >= length || last >= wanted)
         {
             throw new IOException($"{Uri} answered bytes 0 to {wanted - 1} with bytes {range}.");
         }

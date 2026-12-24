@@ -210,7 +210,8 @@ internal static class OperationPipeline
     /// dispose when it replaces them (the caller's own frames, for Apply; none at first, for Derive).
     /// </summary>
     internal static void RunFrames<TPixel>(
-        Plan plan, PixelPlane<TPixel>[] planes, bool[] owned, EgamiContext context, BudgetedMemorySource memory, CancellationToken cancellationToken)
+        Plan plan, PixelPlane<TPixel>[] planes, bool[] owned, EgamiContext context, BudgetedMemorySource memory, CancellationToken cancellationToken,
+        PixelPlane<TPixel>?[]? before = null)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int from = 0;
@@ -224,7 +225,15 @@ internal static class OperationPipeline
                 {
                     if (owned[i])
                     {
-                        planes[i].Dispose();
+                        // A caller that asks keeps the last plane of the frame's first size.
+                        if (before is not null && before[i] is null && (result.Width != planes[i].Width || result.Height != planes[i].Height))
+                        {
+                            before[i] = planes[i];
+                        }
+                        else
+                        {
+                            planes[i].Dispose();
+                        }
                     }
 
                     planes[i] = result;

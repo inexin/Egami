@@ -47,6 +47,20 @@ public class MqDecoderTests
         Assert.True(mq.Overrun > 0);
     }
 
+    [Fact]
+    public void CountsTheOverrunPastAMarkerInsideTheData()
+    {
+        MqDecoder mq = new();
+        mq.Start([0x00, 0xFF, 0xAC], 0, 3);
+        byte context = 0;
+        for (int i = 0; i < 2_000_000 && mq.Overrun <= Jbig2Generic.MqDecoderExhausted; i++)
+        {
+            mq.Decode(ref context);
+        }
+
+        Assert.True(mq.Overrun > Jbig2Generic.MqDecoderExhausted);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(1)]

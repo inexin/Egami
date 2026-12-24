@@ -53,16 +53,31 @@ public static class RasterEncoder
             FormatInfo format = FormatPipeline.FormatForPath(context, path);
             options = FormatPipeline.OptionsForPath(format, path, options);
             CheckSize(width, height);
-            FileStream stream = new(path, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+            _ = FormatPipeline.WriterFor(format);
+
+            // An existing file is emptied only once the format has taken the options; until then what it writes is held.
+            bool existed = File.Exists(path);
+            FileStream stream = new(path, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
             try
             {
                 trace?.Watch(stream);
-                return new RasterEncoder<TPixel>(stream, format, width, height, options ?? WriterOptions.Default, metadata, context, path, trace);
+                RasterEncoder<TPixel> encoder = new(stream, format, width, height, options ?? WriterOptions.Default, metadata, context, path, trace, hold: true);
+                if (stream.CanSeek)
+                {
+                    stream.SetLength(0);
+                }
+
+                encoder.Hold = false;
+                return encoder;
             }
             catch
             {
                 stream.Dispose();
-                File.Delete(path);
+                if (!existed)
+                {
+                    File.Delete(path);
+                }
+
                 throw;
             }
         }
@@ -161,7 +176,7 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     private bool _disposed;
     private TraceSession? _trace;
 
-    internal RasterEncoder(Stream target, FormatInfo format, int width, int height, WriterOptions options, RasterMetadata? metadata, EgamiContext context, string? path, TraceSession? trace = null)
+    internal RasterEncoder(Stream target, FormatInfo format, int width, int height, WriterOptions options, RasterMetadata? metadata, EgamiContext context, string? path, TraceSession? trace = null, bool hold = false)
     {
         _trace = trace;
         trace?.Header(format.Name, width, height);
@@ -174,7 +189,7 @@ public sealed class RasterEncoder<TPixel> : IDisposable
         Format = format;
         Width = width;
         Height = height;
-        _output = new EncodeOutput(target);
+        _output = new EncodeOutput(target) { Hold = hold };
         SaveReporter.Current?.Watch(target);
         try
         {

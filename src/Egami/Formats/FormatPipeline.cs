@@ -459,9 +459,17 @@ internal static class FormatPipeline
         }
     }
 
-    private static async Task SaveAllCore(IReadOnlyList<Raster> rasters, Stream output, FormatInfo format, WriterOptions options, bool sync, CancellationToken cancellationToken)
+    /// <summary>Returns the format's writer.</summary>
+    /// <exception cref="UnsupportedFormatException">The format has no writer.</exception>
+    internal static IFormatWriter WriterFor(FormatInfo format)
     {
-        IFormatWriter writer = format.Writer ?? throw new UnsupportedFormatException(format.MissingWriter ?? $"The {format.Name} format has no writer.");
+        return format.Writer ?? throw new UnsupportedFormatException(format.MissingWriter ?? $"The {format.Name} format has no writer.");
+    }
+
+    /// <summary>Returns the writer, having checked what can be checked of the rasters before anything is written.</summary>
+    internal static IFormatWriter CheckSaveAll(IReadOnlyList<Raster> rasters, FormatInfo format)
+    {
+        IFormatWriter writer = WriterFor(format);
         if (rasters.Count == 0)
         {
             throw new ArgumentException("SaveAll needs at least one raster.", nameof(rasters));
@@ -470,8 +478,20 @@ internal static class FormatPipeline
         foreach (Raster raster in rasters)
         {
             ArgumentNullException.ThrowIfNull(raster, nameof(rasters));
+            raster.ThrowIfDisposed();
         }
 
+        if (writer is not IMultiImageWriter && rasters.Count > 1)
+        {
+            throw new ArgumentException($"The {format.Name} format holds one image; {rasters.Count} rasters were given. Save each to its own file, or use a format that holds several, such as TIFF.", nameof(rasters));
+        }
+
+        return writer;
+    }
+
+    private static async Task SaveAllCore(IReadOnlyList<Raster> rasters, Stream output, FormatInfo format, WriterOptions options, bool sync, CancellationToken cancellationToken)
+    {
+        IFormatWriter writer = CheckSaveAll(rasters, format);
         if (writer is IMultiImageWriter multi)
         {
             if (options.ContentCredentials is { } signing)
@@ -490,11 +510,6 @@ internal static class FormatPipeline
 
             multi.WriteAll(rasters, output, options);
             return;
-        }
-
-        if (rasters.Count > 1)
-        {
-            throw new ArgumentException($"The {format.Name} format holds one image; {rasters.Count} rasters were given. Save each to its own file, or use a format that holds several, such as TIFF.", nameof(rasters));
         }
 
         if (!sync && options.ContentCredentials is not null)
@@ -815,6 +830,12 @@ internal static class FormatPipeline
                     length += n;
                 }
 
+                // A file longer than this first read can keep what the header needs anywhere, its end included.
+                if (!ended && start >= 0 && stream.Length - start > length)
+                {
+                    return await ProbeSeekableAsync(stream, start, buffer.AsSpan(0, length).ToArray(), context, options, cancellationToken).ConfigureAwait(false);
+                }
+
                 using MemoryStream memory = new(buffer, 0, length, writable: false);
                 try
                 {
@@ -826,7 +847,8 @@ internal static class FormatPipeline
 
                     return info;
                 }
-                catch (CorruptDataException e) when (e.IsTruncation && !ended)
+                // A reader that needs the end of the file cannot say so of a stream that cannot seek: read on for any damage.
+                catch (CorruptDataException e) when ((e.IsTruncation || start < 0) && !ended)
                 {
                     if (buffer.Length >= Math.Min(context.Limits.MaxTotalBytes, Array.MaxLength / 2))
                     {
@@ -843,6 +865,47 @@ internal static class FormatPipeline
         finally
         {
             ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    // Probes a seekable stream as Probe would, with every read asynchronous: what a reader asks for and has not been read is read
+    // here, and the probe starts over. Its result counts only when it asked for nothing missing, even if it went on without.
+    private static async Task<RasterInfo> ProbeSeekableAsync(Stream stream, long start, byte[] first, EgamiContext context, ReaderOptions options, CancellationToken cancellationToken)
+    {
+        long limit = context.Limits.MaxTotalBytes;
+        using HeldStream held = new(stream.Length - start);
+        held.Add(0, first, first.Length);
+        for (long block = first.Length; ; block = Math.Min(block * 2, Array.MaxLength / 2))
+        {
+            held.Restart();
+            try
+            {
+                RasterInfo info = Probe(held, context, options, cancellationToken);
+                if (held.Missing is null)
+                {
+                    stream.Position = start + held.Position;
+                    return info;
+                }
+            }
+            catch (Exception) when (held.Missing is not null)
+            {
+            }
+
+            (long at, int count) = held.Wanted(block);
+            if (held.Held + count > limit)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limit, held.Held + count);
+            }
+
+            byte[] bytes = new byte[count];
+            stream.Position = start + at;
+            int read = await stream.ReadAtLeastAsync(bytes, count, throwOnEndOfStream: false, cancellationToken).ConfigureAwait(false);
+            if (read < count)
+            {
+                Array.Resize(ref bytes, read);
+            }
+
+            held.Add(at, bytes, count);
         }
     }
 

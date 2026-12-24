@@ -132,6 +132,39 @@ public sealed class Raster<TPixel> : Raster
         using OperationPipeline.StepTiming timing = OperationPipeline.TimeSteps(plan, ticks);
 
         BudgetedMemorySource memory = new(Context.Memory, Context.Limits.MaxTotalBytes);
+        try
+        {
+            RunInPlace(plan, memory, cancellationToken);
+        }
+        catch
+        {
+            // A step failed or was canceled after the frames took a new size: the raster takes it too, so rows stay as long as Width says.
+            PixelPlane<TPixel> first = _frames[0].Plane;
+            if (first.Width != Width || first.Height != Height)
+            {
+                Width = first.Width;
+                Height = first.Height;
+                ClearStoredLayout(_frames);
+            }
+
+            throw;
+        }
+
+        plan.UpdateMetadata(Metadata, new Size(Width, Height), Context);
+        if (plan.ChangesGeometry(new Size(Width, Height)))
+        {
+            ClearStoredLayout(_frames);
+        }
+
+        Size size = plan.FinalSize(new Size(Width, Height));
+        Width = size.Width;
+        Height = size.Height;
+        span.Chain(names, ticks, input, size, _frames.Count, typeof(TPixel).Name);
+    }
+
+    // Runs a planned chain on the frames. Every frame takes a new size or none does.
+    private void RunInPlace(OperationPipeline.Plan plan, BudgetedMemorySource memory, CancellationToken cancellationToken)
+    {
         if (plan.HasFrameSteps)
         {
             List<FrameSlot<TPixel>> slots = [.. _frames.Select(frame => new FrameSlot<TPixel>(frame.Plane, frame.Metadata, owned: true))];
@@ -149,44 +182,83 @@ public sealed class Raster<TPixel> : Raster
             // Measured steps need every frame run up to them before the rest of the chain can be sized.
             PixelPlane<TPixel>[] planes = [.. _frames.Select(frame => frame.Plane)];
             bool[] owned = [.. planes.Select(_ => true)];
+
+            // With more than one frame, the last plane of each frame's first size is kept until every frame has finished.
+            PixelPlane<TPixel>?[]? before = planes.Length > 1 ? new PixelPlane<TPixel>?[planes.Length] : null;
+            bool finished = false;
             try
             {
-                OperationPipeline.RunFrames(plan, planes, owned, Context, memory, cancellationToken);
+                OperationPipeline.RunFrames(plan, planes, owned, Context, memory, cancellationToken, before);
+                finished = true;
             }
             finally
             {
-                // Each frame takes the plane it reached, so nothing leaks if a step fails part way.
+                // Each frame takes the plane it reached, or goes back to its first size, so nothing leaks if a step fails part way.
                 for (int i = 0; i < planes.Length; i++)
                 {
+                    if (before?[i] is PixelPlane<TPixel> kept)
+                    {
+                        if (finished)
+                        {
+                            kept.Dispose();
+                        }
+                        else
+                        {
+                            planes[i].Dispose();
+                            planes[i] = kept;
+                        }
+                    }
+
                     _frames[i].Plane = planes[i];
                 }
             }
         }
         else
         {
-            for (int i = 0; i < _frames.Count; i++)
+            // Planes of a new size wait here until every frame has one.
+            PixelPlane<TPixel>?[] resized = new PixelPlane<TPixel>?[_frames.Count];
+            try
             {
-                Frame<TPixel> frame = _frames[i];
-                PixelPlane<TPixel> result = OperationPipeline.RunFrame(plan, frame.Plane, inPlace: true, Context, memory, i, cancellationToken);
-                if (!ReferenceEquals(result, frame.Plane))
+                for (int i = 0; i < _frames.Count; i++)
                 {
-                    PixelPlane<TPixel> old = frame.Plane;
-                    frame.Plane = result;
-                    old.Dispose();
+                    Frame<TPixel> frame = _frames[i];
+                    PixelPlane<TPixel> result = OperationPipeline.RunFrame(plan, frame.Plane, inPlace: true, Context, memory, i, cancellationToken);
+                    if (ReferenceEquals(result, frame.Plane))
+                    {
+                        continue;
+                    }
+
+                    if (result.Width == frame.Plane.Width && result.Height == frame.Plane.Height)
+                    {
+                        PixelPlane<TPixel> old = frame.Plane;
+                        frame.Plane = result;
+                        old.Dispose();
+                    }
+                    else
+                    {
+                        resized[i] = result;
+                    }
+                }
+
+                for (int i = 0; i < resized.Length; i++)
+                {
+                    if (resized[i] is PixelPlane<TPixel> result)
+                    {
+                        PixelPlane<TPixel> old = _frames[i].Plane;
+                        _frames[i].Plane = result;
+                        resized[i] = null;
+                        old.Dispose();
+                    }
+                }
+            }
+            finally
+            {
+                foreach (PixelPlane<TPixel>? left in resized)
+                {
+                    left?.Dispose();
                 }
             }
         }
-
-        plan.UpdateMetadata(Metadata, new Size(Width, Height), Context);
-        if (plan.ChangesGeometry(new Size(Width, Height)))
-        {
-            ClearStoredLayout(_frames);
-        }
-
-        Size size = plan.FinalSize(new Size(Width, Height));
-        Width = size.Width;
-        Height = size.Height;
-        span.Chain(names, ticks, input, size, _frames.Count, typeof(TPixel).Name);
     }
 
     /// <summary>
@@ -603,7 +675,7 @@ public sealed class Raster<TPixel> : Raster
         }
     }
 
-    internal void ThrowIfDisposed()
+    internal override void ThrowIfDisposed()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
     }
