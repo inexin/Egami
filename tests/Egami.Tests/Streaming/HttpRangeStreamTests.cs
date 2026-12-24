@@ -185,6 +185,11 @@ public sealed class HttpRangeStreamTests
         shifted.Position = 80_000;
         Assert.Throws<IOException>(() => shifted.Read(new byte[10]));
 
+        // More bytes than the first request asked for.
+        Server more = new(new byte[100_000]) { AnswerToTheEnd = true };
+        using HttpRangeStream longer = more.Open();
+        Assert.Throws<IOException>(() => longer.Read(new byte[10]));
+
         // A body cut short.
         Server cut = new(new byte[100_000]) { CutBodies = true };
         using HttpRangeStream cutShort = cut.Open();
@@ -257,6 +262,8 @@ public sealed class HttpRangeStreamTests
 
         public int ShiftRanges { get; init; }
 
+        public bool AnswerToTheEnd { get; init; }
+
         public HttpStatusCode? Status { get; init; }
 
         public string? ETag { get; set; }
@@ -302,7 +309,7 @@ public sealed class HttpRangeStreamTests
                 return Task.FromResult(response);
             }
 
-            long to = Math.Min(range.To ?? file.Length - 1, file.Length - 1);
+            long to = Math.Min((AnswerToTheEnd ? null : range.To) ?? file.Length - 1, file.Length - 1);
             byte[] body = file.AsSpan((int)from, (int)(to - from + 1)).ToArray();
             response.StatusCode = HttpStatusCode.PartialContent;
             response.Content = new ByteArrayContent(CutBodies ? body[..(body.Length / 2)] : body);
