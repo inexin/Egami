@@ -519,7 +519,13 @@ internal sealed class Av1Encoder
             TxModeSelect = !settings.Lossless && settings.QIndex > 0,
         };
         (bool tools, bool intrabc) = Av1ScreenContent.Detect(input.Planes[0], input.Width, input.Height, input.BitDepth);
-        f.AllowScreenContentTools = settings.ScreenContent ?? tools;
+        // A sequence header may force the tools on or off for every frame.
+        f.AllowScreenContentTools = sequence.ForceScreenContentTools switch
+        {
+            0 => false,
+            1 => true,
+            _ => settings.ScreenContent ?? tools,
+        };
         f.AllowIntrabc = f.AllowScreenContentTools && (settings.IntraBlockCopy ?? (intrabc && settings.Effort >= 2));
         if (f.BaseQIdx > 0 && !settings.Video)
         {

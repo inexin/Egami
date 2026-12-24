@@ -80,6 +80,12 @@ internal static class AvifProperties
     /// <summary>HEVC's alpha URN, which some AVIF writers used.</summary>
     internal const string HevcAlphaUrn = "urn:mpeg:hevc:2015:auxid:1";
 
+    /// <summary>Gets <see cref="AlphaUrn"/> as bytes.</summary>
+    internal static ReadOnlySpan<byte> AlphaUrnUtf8 => "urn:mpeg:mpegB:cicp:systems:auxiliary:alpha"u8;
+
+    /// <summary>Gets <see cref="HevcAlphaUrn"/> as bytes.</summary>
+    internal static ReadOnlySpan<byte> HevcAlphaUrnUtf8 => "urn:mpeg:hevc:2015:auxid:1"u8;
+
     internal static Av1Config ReadAv1Config(HeifFile file, HeifProperty property)
     {
         ReadOnlySpan<byte> c = file.Content(property);
@@ -157,6 +163,25 @@ internal static class AvifProperties
     /// <summary>Reads auxC's auxiliary type URN.</summary>
     internal static string ReadAuxiliaryType(HeifFile file, HeifProperty property)
     {
+        ReadOnlySpan<byte> text = AuxiliaryTypeBytes(file, property);
+        return Encoding.UTF8.GetString(text);
+    }
+
+    /// <summary>Gets whether auxC names <paramref name="urn"/>, without decoding its string.</summary>
+    internal static bool IsAuxiliaryType(HeifFile file, HeifProperty property, ReadOnlySpan<byte> urn)
+    {
+        ReadOnlySpan<byte> c = file.Content(property);
+        if (c.Length < 4)
+        {
+            throw Corrupt(file, property, "is shorter than 4 bytes");
+        }
+
+        ReadOnlySpan<byte> text = c[4..];
+        return text.StartsWith(urn) && (text.Length == urn.Length || text[urn.Length] == 0);
+    }
+
+    private static ReadOnlySpan<byte> AuxiliaryTypeBytes(HeifFile file, HeifProperty property)
+    {
         ReadOnlySpan<byte> c = file.Content(property);
         if (c.Length < 4)
         {
@@ -165,7 +190,7 @@ internal static class AvifProperties
 
         ReadOnlySpan<byte> text = c[4..];
         int end = text.IndexOf((byte)0);
-        return Encoding.UTF8.GetString(end < 0 ? text : text[..end]);
+        return end < 0 ? text : text[..end];
     }
 
     /// <summary>Reads clli: the maximum content light level and maximum frame-average light level, in cd/m².</summary>

@@ -272,7 +272,7 @@ internal sealed class AvifSequence : IHeifSequence
     }
 
     /// <summary>Gets whether a sample lies within the file.</summary>
-    private static bool Fits(HeifFile heif, HeifSample sample) => sample.Offset >= 0 && sample.Size >= 0 && sample.Offset + sample.Size <= heif.Bytes.Length;
+    private static bool Fits(HeifFile heif, HeifSample sample) => sample.Offset >= 0 && sample.Size >= 0 && sample.Offset <= heif.Bytes.Length - sample.Size;
 
     /// <summary>A sample's bytes, after <paramref name="prefix"/> (the configuration OBUs and sequence header).</summary>
     private byte[] Sample(HeifTrack track, int index, byte[] prefix)

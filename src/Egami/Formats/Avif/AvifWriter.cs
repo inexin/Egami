@@ -325,8 +325,21 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
         HeifGainMapImage? map = gainMap is null ? null
             : new HeifGainMapImage(new HeifCodedItem(gainMap.Stream.Stream, ConfigurationBox(gainMap.Stream)), gainMap.Width, gainMap.Height,
                 gainMap.Stream.Sequence.Monochrome, gainMap.Info, gainMap.AlternatePrimaries, gainMap.AlternateTransfer);
+        // A grid of subsampled chroma has even sides (MIAF 7.3.11.4.2): an odd image gets one more column or row, cropped off by clap.
+        byte[]? clap = null;
+        if (color.IsGrid)
+        {
+            int gridWidth = width + (width & (sequence.Chroma is ChromaFormat.Yuv420 or ChromaFormat.Yuv422 ? 1 : 0));
+            int gridHeight = height + (height & (sequence.Chroma == ChromaFormat.Yuv420 ? 1 : 0));
+            if (gridWidth != width || gridHeight != height)
+            {
+                clap = HeifImageLayout.CleanAperture(gridWidth, gridHeight, width, height);
+                (width, height) = (gridWidth, gridHeight);
+            }
+        }
+
         HeifImageLayout.WriteFile(output, Codec, "avif", brands, width, height, sequence.Monochrome, sequence.FullRange, color.Layout(), alpha?.Layout(), primaries,
-            transfer, matrix, metadata, map);
+            transfer, matrix, metadata, map, clap: clap);
     }
 
     /// <summary>Adds an image's items (<see cref="HeifImageLayout.AddImage"/>) for AV1 cells.</summary>

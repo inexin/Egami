@@ -163,7 +163,9 @@ internal sealed partial class Av1TileEncoder
     {
         (_, _, int rows, int cols) = BlockDimensions(plane);
         int ssx = plane > 0 ? _ssx : 0, ssy = plane > 0 ? _ssy : 0;
-        int x0 = (_miCol * 4) >> ssx, y0 = (_miRow * 4) >> ssy;
+        // The plane's block: a narrow or flat chroma block of subsampled chroma starts at the block left of or above it.
+        (int col4, int row4) = PlaneOrigin(plane);
+        int x0 = col4 * 4, y0 = row4 * 4;
         int stride = _frame.Strides[plane];
         ushort[] first = _source.Planes[plane];
         ushort[]? second = uv ? _source.Planes[2] : null;
@@ -361,7 +363,8 @@ internal sealed partial class Av1TileEncoder
         int n = b.PaletteSize[plane];
         (int width, int height, int rows, int cols) = BlockDimensions(plane);
         int ssx = plane > 0 ? _ssx : 0, ssy = plane > 0 ? _ssy : 0;
-        int x0 = (_miCol * 4) >> ssx, y0 = (_miRow * 4) >> ssy;
+        (int col4, int row4) = PlaneOrigin(plane);
+        int x0 = col4 * 4, y0 = row4 * 4;
         int stride = _frame.Strides[plane];
         byte[] map = ColorMaps[plane];
         ushort[] first = _source.Planes[plane];

@@ -111,31 +111,24 @@ internal sealed class Av1BlockHash
         return h;
     }
 
-    /// <summary>Gets the places, packed as <c>y &lt;&lt; 16 | x</c>, of the blocks with a hash.</summary>
+    /// <summary>
+    /// Gets the places, packed as <c>y &lt;&lt; 16 | x</c> and in that order, of the blocks with a hash. A repeating picture gives
+    /// millions of them: both ends are found by binary search, and callers look only at those they need.
+    /// </summary>
     internal ReadOnlySpan<(ulong Hash, int Position)> Find(int level, ulong hash)
     {
         (ulong Hash, int Position)[] entries = _entries[level];
-        int lo = 0, hi = entries.Length;
-        while (lo < hi)
-        {
-            int mid = (lo + hi) >>> 1;
-            if (entries[mid].Hash < hash)
-            {
-                lo = mid + 1;
-            }
-            else
-            {
-                hi = mid;
-            }
-        }
+        int lo = LowerBound(entries, (hash, int.MinValue));
+        ReadOnlySpan<(ulong Hash, int Position)> rest = entries.AsSpan(lo);
+        int hi = hash == ulong.MaxValue ? rest.Length : LowerBound(rest, (hash + 1, int.MinValue));
+        return rest[..hi];
+    }
 
-        int end = lo;
-        while (end < entries.Length && entries[end].Hash == hash)
-        {
-            end++;
-        }
-
-        return entries.AsSpan(lo, end - lo);
+    /// <summary>Gets the index of the first of <paramref name="entries"/> not before <paramref name="key"/>.</summary>
+    internal static int LowerBound(ReadOnlySpan<(ulong Hash, int Position)> entries, (ulong Hash, int Position) key)
+    {
+        int at = entries.BinarySearch(key);
+        return at < 0 ? ~at : at;
     }
 
     /// <summary>Gets whether the source blocks at two places are the same.</summary>

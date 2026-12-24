@@ -105,10 +105,16 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
                 return HeaderState.WaitsForEnd;
             }
 
-            long total = item.Extents.Sum(e => e.Length), last = item.Extents.Max(e => e.Offset + e.Length);
-            if (total > Array.MaxLength || last > Array.MaxLength)
+            // Lengths and offsets as the file claims them, summed so nothing overflows.
+            long total = 0;
+            foreach (HeifExtent extent in item.Extents)
             {
-                return HeaderState.WaitsForEnd;
+                if (extent.Length > Array.MaxLength - total || extent.Offset > Array.MaxLength - extent.Length)
+                {
+                    return HeaderState.WaitsForEnd;
+                }
+
+                total += extent.Length;
             }
 
             (int _, int first) = AvifCodec.LayerRanges(meta, a1lx, (int)total)[0];
@@ -117,13 +123,21 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
                 return HeaderState.NotYet;
             }
 
-            byte[] bytes = new byte[last];
-            if (!input.TryPeekAt(0, bytes.AsSpan(0, (int)Math.Min(last, input.Available))))
+            // The meta box and the first layer are all the still needs, so nothing is allocated for where the file says the rest lies.
+            byte[] layer = new byte[first];
+            int at = 0;
+            foreach (HeifExtent extent in item.Extents)
             {
-                return HeaderState.NotYet;
+                int length = (int)Math.Min(extent.Length, first - at);
+                if (length > 0 && !input.TryPeekAt(extent.Offset, layer.AsSpan(at, length)))
+                {
+                    return HeaderState.NotYet;
+                }
+
+                at += length;
             }
 
-            AvifFile still = AvifFile.Open(HeifFile.Parse(bytes, input.FormatName), SampleTransforms(options));
+            AvifFile still = AvifFile.Open(meta, SampleTransforms(options), layer);
             if (still.SampleTransform is not null || !still.Progressive || still.Primary != still.Cells[0] || still.Overlay is not null || still.Alpha is not null || still.ToneMap is not null)
             {
                 return HeaderState.WaitsForEnd;
@@ -167,7 +181,8 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
         private readonly AvifCodec _codec;
         private readonly Av1Stream _stream;
         private readonly RasterMetadata _metadata;
-        private readonly byte[] _item;
+        private readonly int _length;
+        private byte[] _item = [];
         private readonly List<(int Offset, int Length)> _layers;
         private readonly int _width;
         private readonly int _height;
@@ -195,13 +210,14 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
             }
 
             input.CheckMemory(length + HeifImageReader.WorkingBytes(head));
-            _item = new byte[length];
-            _layers = AvifCodec.LayerRanges(heif, heif.Property(item, AvifProperties.A1lx)!, _item.Length);
+            _length = (int)length;
+            _layers = AvifCodec.LayerRanges(heif, heif.Property(item, AvifProperties.A1lx)!, _length);
             int point = heif.Property(item, AvifProperties.A1op) is HeifProperty a1op && heif.Content(a1op) is [byte op, ..] ? op : 0;
             _stream = new Av1Stream(input.FormatName)
             {
                 OperatingPoint = Math.Min(point, 31),
                 OutputAllLayers = true,
+                MaxShown = AvifCodec.MaxLayerFrames,
                 Parallelism = input.Context.MaxParallelism,
                 Limits = input.Limits,
                 MemorySource = input.Context.Memory,
@@ -235,7 +251,7 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
 
         public override RasterAccess Access => RasterAccess.Streamed;
 
-        public override long WorkingBytes => _item.Length + HeifImageReader.WorkingBytes(_head);
+        public override long WorkingBytes => _length + HeifImageReader.WorkingBytes(_head);
 
         public override bool CanPreview
         {
@@ -328,7 +344,17 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
                         break;
                     }
 
+                    if (_shownLayers > AvifCodec.MaxLayerFrames)
+                    {
+                        throw _input.Corrupt(-1, $"The layered AV1 item shows more than {AvifCodec.MaxLayerFrames} frames.");
+                    }
+
                     HeifPlanes planes = _codec.Planes(frame);
+                    if (planes.BitDepth != _head.BitDepth || planes.Monochrome != _head.Monochrome)
+                    {
+                        // As Load checks: the preview's rows are sized by the configuration.
+                        throw _input.Corrupt(-1, $"The layer is {planes.BitDepth}-bit{(planes.Monochrome ? " monochrome" : "")}, but the configuration says {_head.BitDepth}-bit{(_head.Monochrome ? " monochrome" : "")}.");
+                    }
                     if ((planes.Width, planes.Height) != (_head.Width, _head.Height))
                     {
                         planes = AvifCodec.Scale(planes, _head.Width, _head.Height, _input);
@@ -349,6 +375,12 @@ internal sealed partial class AvifReader : IIncrementalFormatReader
                 int length = (int)Math.Clamp(_received - extent.Offset, 0, extent.Length);
                 if (length > 0)
                 {
+                    // The item's buffer grows with what has arrived, not to the size the file claims.
+                    if (_item.Length < at + length)
+                    {
+                        Array.Resize(ref _item, (int)Math.Min(_length, Math.Max(2L * _item.Length, at + length)));
+                    }
+
                     _bytes.AsSpan((int)extent.Offset, length).CopyTo(_item.AsSpan(at));
                 }
 

@@ -8,6 +8,12 @@ namespace Egami.Formats.Av1;
 internal sealed partial class Av1TileEncoder
 {
     private const int IntrabcDelaySb64 = 4;
+
+    /// <summary>The first value a vector component may not reach, in eighth samples (is_mv_valid), and the largest difference from the reference vector the syntax codes.</summary>
+    private const int VectorLimit = 1 << 14;
+
+    /// <summary>The most places of a block's hash one search looks at, so a repeating picture costs no more than another.</summary>
+    private const int IntrabcLooks = 1024;
     private readonly List<(long Cost, int Row, int Col)> _vectors = [];
 
     /// <summary>Gets whether a block may use intra block copy: the frame allows it, and 8x8 to 64x64.</summary>
@@ -35,17 +41,37 @@ internal sealed partial class Av1TileEncoder
         if (level >= 0)
         {
             Av1BlockHash hash = _source.Hash!;
+            ulong key = hash.Hash(level, x0, y0);
+            ReadOnlySpan<(ulong Hash, int Position)> places = hash.Find(level, key);
+
+            // Only places a vector can reach: within its range, inside the tile and no lower than the superblock row.
+            int reach = (VectorLimit / 8) - 1, sbSize = _sbMi * 4;
+            int top = Math.Max(MiRowStart * 4, y0 - reach), bottom = ((((_miRow * 4) / sbSize) + 1) * sbSize) - bh;
+            int left = Math.Max(MiColStart * 4, x0 - reach), right = Math.Min((MiColEnd * 4) - bw, x0 + reach);
             int checkedCount = 0;
-            foreach ((_, int position) in hash.Find(level, hash.Hash(level, x0, y0)))
+            int at = Av1BlockHash.LowerBound(places, (key, (top << 16) | left));
+            for (int looks = 0; looks < IntrabcLooks && at < places.Length && checkedCount < 16; looks++)
             {
+                int position = places[at].Position;
                 int x = position & 0xffff, y = position >> 16;
-                if ((x != x0 || y != y0) && DvValid((y - y0) * 8, (x - x0) * 8, bsize) && hash.Same(level, x, y, x0, y0))
+                if (y > bottom)
                 {
-                    AddVector((y - y0) * 8, (x - x0) * 8);
-                    if (++checkedCount >= 16)
-                    {
-                        break;
-                    }
+                    break;
+                }
+
+                if (x < left || x > right)
+                {
+                    // Jump to where the row's window starts, or the next row's.
+                    at = Av1BlockHash.LowerBound(places, (key, ((x < left ? y : y + 1) << 16) | left));
+                    continue;
+                }
+
+                at++;
+                int row = (y - y0) * 8, col = (x - x0) * 8;
+                if ((x != x0 || y != y0) && Codable(row, col) && DvValid(row, col, bsize) && hash.Same(level, x, y, x0, y0))
+                {
+                    AddVector(row, col);
+                    checkedCount++;
                 }
             }
         }
@@ -93,9 +119,12 @@ internal sealed partial class Av1TileEncoder
         b.Skip = false;
         return best;
 
+        // The difference from the reference vector is coded in at most 11 bits of whole samples.
+        bool Codable(int row, int col) => Math.Abs(row - refRow) <= VectorLimit && Math.Abs(col - refCol) <= VectorLimit;
+
         void AddVector(int row, int col)
         {
-            if ((row != 0 || col != 0) && DvValid(row, col, bsize) && !_vectors.Exists(v => v.Row == row && v.Col == col))
+            if ((row != 0 || col != 0) && Codable(row, col) && DvValid(row, col, bsize) && !_vectors.Exists(v => v.Row == row && v.Col == col))
             {
                 _vectors.Add((0, row, col));
             }
@@ -183,7 +212,7 @@ internal sealed partial class Av1TileEncoder
     private bool DvValid(int row, int col, int bsize)
     {
         int bw = Av1Tables.BlockSizeWide[bsize], bh = Av1Tables.BlockSizeHigh[bsize];
-        if ((row & 7) != 0 || (col & 7) != 0)
+        if ((row & 7) != 0 || (col & 7) != 0 || Math.Abs(row) >= VectorLimit || Math.Abs(col) >= VectorLimit)
         {
             return false;
         }

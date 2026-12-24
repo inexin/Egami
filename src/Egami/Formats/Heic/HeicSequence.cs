@@ -28,8 +28,11 @@ internal interface IHevcTrackDecoder
     /// <summary>Lets the pictures still waiting out, at the end of the track.</summary>
     void Flush();
 
-    /// <summary>Takes the next picture in output order, cropped to its conformance window.</summary>
+    /// <summary>Takes the next picture in output order, cropped to its conformance window. The planes are the caller's.</summary>
     bool TryTake(out HeifPlanes planes);
+
+    /// <summary>Drops the next picture in output order, if there is one, without making its planes.</summary>
+    bool TrySkip();
 }
 
 /// <summary>
@@ -242,14 +245,16 @@ internal sealed class HeicSequence : IHeifSequence
         {
             while (true)
             {
-                if (decoder.TryTake(out HeifPlanes planes))
+                if (Next < index && decoder.TrySkip())
                 {
-                    if (Next++ == index)
-                    {
-                        return planes;
-                    }
-
+                    Next++;
                     continue;
+                }
+
+                if (Next == index && decoder.TryTake(out HeifPlanes planes))
+                {
+                    Next++;
+                    return planes;
                 }
 
                 if (_sample < track.Samples.Count)
@@ -274,7 +279,7 @@ internal sealed class HeicSequence : IHeifSequence
     private ReadOnlyMemory<byte> Sample(HeifTrack track, int index)
     {
         HeifSample sample = track.Samples[index];
-        if (sample.Offset < 0 || sample.Size < 0 || sample.Offset + sample.Size > Heif.Bytes.Length)
+        if (sample.Offset < 0 || sample.Size < 0 || sample.Offset > Heif.Bytes.Length - sample.Size)
         {
             throw new CorruptDataException(Heif.FormatName, sample.Offset, "A sample of the HEIC sequence lies past the end of the file.") { IsTruncation = true };
         }
