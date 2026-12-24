@@ -16,5 +16,9 @@ The writer writes RGBE, top row first, with per-channel run-length scanlines (`R
 flat) and an `EXPOSURE` line only when `RadianceWriterOptions.Exposure` is set. Reading a file and writing it again gives the same
 floats, and the same bytes once written by Egami.
 
+Saving a raster that is not linear converts it: 8- and 16-bit pixels from their color profile (sRGB when the file said nothing),
+and float pixels when their metadata names another encoding, to linear Rec. 709. Float pixels that say nothing are written as
+they are.
+
 Pixels are linear light with 1.0 as reference white; the [HDR guide](../guides/hdr.md) explains the scale, and `ToneMap` in
 [color management](../guides/color-management.md) turns them into SDR.
