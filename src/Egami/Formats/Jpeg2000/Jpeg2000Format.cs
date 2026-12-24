@@ -60,7 +60,7 @@ public enum Jpeg2000Components
 {
     /// <summary>
     /// Color: palettes applied, channels ordered and alpha found by the channel definitions, sYCC and CIELab converted to RGB;
-    /// gray, RGB or CMYK, with alpha when there is one.
+    /// gray, RGB or CMYK, with alpha when there is one, except that CMYK loads without it.
     /// </summary>
     Color,
 

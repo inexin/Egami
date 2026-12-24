@@ -170,6 +170,42 @@ public class Jpeg2000LimitTests
         Assert.Equal(new Rgb8(128, 128, 128), raster.GetPixel(0, 0));
     }
 
+    [Theory]
+    [InlineData(8, 1)]
+    [InlineData(8, 2)]
+    [InlineData(16, 1)]
+    [InlineData(16, 2)]
+    public void CmykWithAlphaLoadsTheStoredInksAndWarns(int precision, int type)
+    {
+        // Four inks, then a channel the definitions call opacity (type 1) or premultiplied opacity (type 2).
+        byte[] codestream = new Stream(16, 16) { Precision = precision, Components = [.. Enumerable.Repeat((1, 1), 5)], Data = new byte[64] }.Build();
+        byte[] definitions = [0, 5, 0, 0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 2, 0, 2, 0, 0, 0, 3, 0, 3, 0, 0, 0, 4, 0, 4, 0, (byte)type, 0, 0];
+        byte[] file =
+        [
+            .. Signature,
+            .. Box("jp2h",
+            [
+                .. Box("ihdr", [0, 0, 0, 16, 0, 0, 0, 16, 0, 5, (byte)(precision - 1), 7, 0, 0]),
+                .. Box("colr", [1, 0, 0, 0, 0, 0, 12]),
+                .. Box("cdef", definitions),
+            ]),
+            .. Box("jp2c", codestream),
+        ];
+
+        using Raster raster = Raster.Load(file);
+
+        if (precision == 8)
+        {
+            Assert.Equal(new Cmyk8(128, 128, 128, 128), Assert.IsType<Raster<Cmyk8>>(raster).GetPixel(15, 15));
+        }
+        else
+        {
+            Assert.Equal(new Cmyk16(32768, 32768, 32768, 32768), Assert.IsType<Raster<Cmyk16>>(raster).GetPixel(15, 15));
+        }
+
+        Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Jpeg2000.ChannelsDropped");
+    }
+
     [Fact]
     public void ABoxLengthNear64BitsEndsAtTheData()
     {
@@ -201,12 +237,14 @@ public class Jpeg2000LimitTests
         return bytes;
     }
 
-    /// <summary>A lossless 8-bit codestream of one quality layer, every tile with the same header markers and data.</summary>
+    /// <summary>A lossless codestream of one quality layer, every tile with the same header markers and data.</summary>
     private sealed class Stream(int width, int height)
     {
         internal (int Dx, int Dy)[] Components { get; init; } = [(1, 1)];
 
         internal int Offset { get; init; }
+
+        internal int Precision { get; init; } = 8;
 
         /// <summary>Gets the tile height, and the width unless <see cref="TileWidth"/> is given; 0 for one tile.</summary>
         internal int TileSize { get; init; }
@@ -240,10 +278,10 @@ public class Jpeg2000LimitTests
                 0, 0, .. BigEndian(width), .. BigEndian(height), .. BigEndian(Offset), .. BigEndian(Offset),
                 .. BigEndian(tileWidth), .. BigEndian(tileHeight), 0, 0, 0, 0, 0, 0, 0, 0,
                 (byte)(Components.Length >> 8), (byte)Components.Length,
-                .. Components.SelectMany(c => new byte[] { 7, (byte)c.Dx, (byte)c.Dy }),
+                .. Components.SelectMany(c => new byte[] { (byte)(Precision - 1), (byte)c.Dx, (byte)c.Dy }),
             ]));
             bytes.AddRange(Marker(0x52, [(byte)(Precincts.Length > 0 ? 1 : 0), (byte)Order, 0, 1, 0, (byte)Levels, block, block, 0, 1, .. Precincts]));
-            bytes.AddRange(Marker(0x5C, [0x40, .. Enumerable.Repeat((byte)(8 << 3), 1 + (3 * Levels))]));
+            bytes.AddRange(Marker(0x5C, [0x40, .. Enumerable.Repeat((byte)(Precision << 3), 1 + (3 * Levels))]));
             bytes.AddRange(Main);
             long tiles = width == int.MaxValue ? 1 : (((long)width + tileWidth - 1) / tileWidth) * ((height + tileHeight - 1) / tileHeight);
             for (int t = 0; t < tiles; t++)

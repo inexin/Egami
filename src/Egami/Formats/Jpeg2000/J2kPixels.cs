@@ -174,7 +174,7 @@ internal sealed class J2kPixels
     /// <summary>Gets whether a signed component was offset to unsigned.</summary>
     internal bool OffsetSigned { get; private set; }
 
-    /// <summary>Gets the number of channels dropped because they were neither color nor alpha.</summary>
+    /// <summary>Gets the number of channels dropped: those that are neither color nor alpha, and the alpha of CMYK.</summary>
     internal int Dropped { get; private set; }
 
     /// <summary>Works out the channels and color model from the file's boxes and the codestream's components.</summary>
@@ -314,6 +314,13 @@ internal sealed class J2kPixels
                 alpha = channels[colors];
                 used++;
             }
+        }
+
+        // No pixel type holds CMYK with alpha: the inks load as stored, and the alpha counts as dropped.
+        if (model == J2kModel.Cmyk && alpha is not null)
+        {
+            (alpha, premultiplied) = (null, false);
+            used--;
         }
 
         J2kPixels pixels = new(model, color, alpha, premultiplied, palette, file.LabParameters);

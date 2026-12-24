@@ -373,7 +373,7 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
 
             if (_pixels.Dropped > 0)
             {
-                Metadata.WarningList.Add("Jpeg2000.ChannelsDropped", $"{_pixels.Dropped} channels that are neither color nor alpha were not loaded.");
+                Metadata.WarningList.Add("Jpeg2000.ChannelsDropped", $"{_pixels.Dropped} channels were not loaded: neither color nor alpha, or the alpha of a CMYK image.");
             }
 
             foreach ((string id, string message) in _file.Warnings)

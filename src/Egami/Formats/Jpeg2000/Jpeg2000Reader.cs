@@ -387,7 +387,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
 
         if (pixels.Dropped > 0)
         {
-            input.Warn(raster, "Jpeg2000.ChannelsDropped", $"{pixels.Dropped} channels that are neither color nor alpha were not loaded.");
+            input.Warn(raster, "Jpeg2000.ChannelsDropped", $"{pixels.Dropped} channels were not loaded: neither color nor alpha, or the alpha of a CMYK image.");
         }
     }
 
