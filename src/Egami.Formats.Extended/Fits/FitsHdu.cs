@@ -144,6 +144,9 @@ public sealed class FitsHdu
             }
 
             length = checked(Math.Abs(bitpix) / 8 * gcount * (pcount + count));
+
+            // Where the data ends, padded to a whole block, must be a number too.
+            _ = checked(dataStart + length + FitsHeaderReader.Block);
         }
         catch (OverflowException)
         {
@@ -158,7 +161,13 @@ public sealed class FitsHdu
         bool compressed = kind == FitsHduKind.CompressedImage;
         FitsHeader own = compressed ? ImageHeader(header) : header;
         int imageBitpix = compressed ? Bitpix0(header, "ZBITPIX", headerStart, input) : bitpix;
-        return new FitsHdu(index, kind, own, imageBitpix, compressed ? Axes0(header, "ZNAXIS", headerStart, input) : axes)
+        long[] image = compressed ? Axes0(header, "ZNAXIS", headerStart, input) : axes;
+        if (kind is FitsHduKind.Primary or FitsHduKind.Image or FitsHduKind.CompressedImage)
+        {
+            CheckPixels(image, headerStart, input);
+        }
+
+        return new FitsHdu(index, kind, own, imageBitpix, image)
         {
             Compression = compressed ? header.GetString("ZCMPTYPE")?.Trim() : null,
             Table = compressed ? FitsTable.Read(header, axes, pcount, headerStart, input) : null,
@@ -169,6 +178,29 @@ public sealed class FitsHdu
             Zero = own.GetReal("BZERO") ?? 0,
             Blank = imageBitpix > 0 ? own.GetInteger("BLANK") : null,
         };
+    }
+
+    /// <summary>
+    /// Checks that the image's values, 8 bytes each at most, can be counted: a compressed image's size is not bounded by its
+    /// data's length.
+    /// </summary>
+    private static void CheckPixels(long[] axes, long at, EgamiInput input)
+    {
+        if (axes.Contains(0))
+        {
+            return;
+        }
+
+        long bytes = sizeof(double);
+        foreach (long axis in axes)
+        {
+            if (axis > long.MaxValue / bytes)
+            {
+                throw input.Corrupt(at, "The image is larger than any file can hold.");
+            }
+
+            bytes *= axis;
+        }
     }
 
     /// <summary>

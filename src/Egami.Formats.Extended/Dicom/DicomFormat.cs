@@ -116,6 +116,7 @@ internal sealed class DicomReader : ExtendedReader, IMultiImageReader, IFormatRe
         DicomReaderOptions dicom = Options(options);
         DicomFile file = dicom.File ?? DicomFile.Read(input, options);
         int frames = DicomImageInfo.Read(file).Frames;
+        input.CheckFrameCount(frames);
         return [.. Enumerable.Range(0, frames).Select(f => dicom with { Frame = f, File = file })];
     }
 

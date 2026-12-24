@@ -28,6 +28,8 @@ internal sealed class DicomParser
     private readonly bool _strict;
     private readonly List<EgamiDiagnostic> _warnings = [];
     private readonly HashSet<string> _warned = [];
+    private readonly HashSet<string> _damaged = [];
+    private long _skipped;
     private long _elements;
     private long _budgetBase;
     private bool _stopped;
@@ -53,6 +55,24 @@ internal sealed class DicomParser
     {
         DicomParser parser = new(input, options.Recovery == RecoveryMode.Strict) { _budgetBase = data.Length };
         return parser.ParseFile(data);
+    }
+
+    /// <summary>
+    /// Reads a value as a sequence's items in implicit VR little endian, as PS3.5 6.2.2 says a UN value holding a sequence is
+    /// coded, at <paramref name="depth"/> levels of nesting, or returns <see langword="null"/> when it does not read as one.
+    /// </summary>
+    public static List<DicomDataset>? TryReadItems(ReadOnlyMemory<byte> value, DicomCharacterSet characters, int depth, EgamiInput input)
+    {
+        DicomParser parser = new(input, strict: true) { _budgetBase = value.Length };
+        int pos = 0;
+        try
+        {
+            return parser.ReadItems(value, ref pos, value.Length, false, new Mode(false, false), characters, depth);
+        }
+        catch (CorruptDataException)
+        {
+            return null;
+        }
     }
 
     private Result ParseFile(ReadOnlyMemory<byte> data)
@@ -188,6 +208,7 @@ internal sealed class DicomParser
 
                 Damage("Dicom.StrayDelimiter", "An item delimiter outside an item was skipped.", pos);
                 pos += 8;
+                Skipped();
                 continue;
             }
 
@@ -202,6 +223,7 @@ internal sealed class DicomParser
 
                 Damage("Dicom.StrayDelimiter", "A sequence delimiter or item outside a sequence was skipped.", pos);
                 pos += 8;
+                Skipped();
                 continue;
             }
 
@@ -372,6 +394,7 @@ internal sealed class DicomParser
                 if (!undefined)
                 {
                     Note("Dicom.StrayDelimiter", "A sequence of defined length had a sequence delimiter; it was skipped.", pos - 8);
+                    Skipped();
                     continue;
                 }
 
@@ -490,6 +513,15 @@ internal sealed class DicomParser
         _ = offset;
     }
 
+    /// <summary>Checks for cancellation now and then while skipping delimiters, which take no memory.</summary>
+    private void Skipped()
+    {
+        if ((++_skipped & 1023) == 0)
+        {
+            _input.CancellationToken.ThrowIfCancellationRequested();
+        }
+    }
+
     private ReadOnlyMemory<byte> Inflate(ReadOnlySpan<byte> compressed, int offset)
     {
         byte[] copy = compressed.ToArray();
@@ -547,7 +579,8 @@ internal sealed class DicomParser
 
         if (tag.IsPrivate)
         {
-            return tag.Element is >= 0x0010 and <= 0x00FF ? DicomVR.LO : DicomVR.UN;
+            // Only a sequence has an undefined length (PS3.5 6.2.2), a private one as any other.
+            return tag.Element is >= 0x0010 and <= 0x00FF ? DicomVR.LO : length == Undefined ? DicomVR.SQ : DicomVR.UN;
         }
 
         DicomDictionaryEntry? entry = DicomDictionary.Find(tag);
@@ -635,7 +668,7 @@ internal sealed class DicomParser
         }
     }
 
-    /// <summary>Notes damage a lenient read recovered from; a strict read throws.</summary>
+    /// <summary>Notes damage a lenient read recovered from, once for each id; a strict read throws.</summary>
     private void Damage(string id, string message, long offset)
     {
         if (_strict)
@@ -643,7 +676,10 @@ internal sealed class DicomParser
             throw new CorruptDataException("DICOM", offset, message);
         }
 
-        _warnings.Add(new EgamiDiagnostic(DiagnosticLevel.Warning, "Dicom", id, message, offset, null));
+        if (_damaged.Add(id))
+        {
+            _warnings.Add(new EgamiDiagnostic(DiagnosticLevel.Warning, "Dicom", id, message, offset, null));
+        }
     }
 
     private readonly record struct Mode(bool Explicit, bool BigEndian);

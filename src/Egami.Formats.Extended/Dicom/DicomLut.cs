@@ -90,7 +90,8 @@ internal sealed class DicomLut(int first, int bits, int[] entries)
 
         int count = d[0] == 0 ? 65536 : d[0];
         List<int> table = new(count);
-        Expand(words, 0, words.Length, table, count, 0);
+        SegmentWalk walk = new(words, table, count);
+        walk.Expand(0, words.Length, 0);
         if (table.Count == 0)
         {
             return null;
@@ -99,85 +100,106 @@ internal sealed class DicomLut(int first, int bits, int[] entries)
         return new DicomLut(signedFirst ? (short)d[1] : d[1], Math.Clamp(d[2], 1, 16), [.. table]);
     }
 
-    /// <summary>Runs the segments of words[start..end) into <paramref name="table"/>, at most <paramref name="count"/> entries.</summary>
-    private static void Expand(int[] words, int start, int end, List<int> table, int count, int depth)
+    /// <summary>Runs the segments of a segmented table's words into its entries.</summary>
+    private sealed class SegmentWalk(int[] words, List<int> table, int count)
     {
-        int at = start;
-        while (at + 1 < end && table.Count < count)
+        /// <summary>
+        /// The segments the indirect segments may still copy. A segment that copies adds at least one entry unless it is empty,
+        /// so a table of 65536 entries needs far fewer than this.
+        /// </summary>
+        private int _copies = 2 * 65536;
+
+        /// <summary>Where each segment starts, found on the first indirect segment.</summary>
+        private List<int>? _starts;
+
+        /// <summary>Runs the segments of words[start..end) into the table, at most <c>count</c> entries.</summary>
+        public void Expand(int start, int end, int depth)
         {
-            int opcode = words[at];
-            int length = words[at + 1];
-            switch (opcode)
+            int at = start;
+            while (at + 1 < end && table.Count < count)
             {
-                case 0:
-                    for (int i = 0; i < length && at + 2 + i < end && table.Count < count; i++)
-                    {
-                        table.Add(words[at + 2 + i]);
-                    }
+                int opcode = words[at];
+                int length = words[at + 1];
+                switch (opcode)
+                {
+                    case 0:
+                        for (int i = 0; i < length && at + 2 + i < end && table.Count < count; i++)
+                        {
+                            table.Add(words[at + 2 + i]);
+                        }
 
-                    at += 2 + length;
-                    break;
-                case 1:
-                    if (at + 2 >= end)
-                    {
+                        at += 2 + length;
+                        break;
+                    case 1:
+                        if (at + 2 >= end)
+                        {
+                            return;
+                        }
+
+                        double from = table.Count > 0 ? table[^1] : 0;
+                        double to = words[at + 2];
+                        for (int i = 1; i <= length && table.Count < count; i++)
+                        {
+                            table.Add((int)Math.Round(from + ((to - from) * i / length)));
+                        }
+
+                        at += 3;
+                        break;
+                    case 2:
+                        if (at + 3 >= end || depth > 0)
+                        {
+                            return;
+                        }
+
+                        // The offset is the word index of a segment in the data, its low word first.
+                        int offset = Math.Max(0, words[at + 2] | (words[at + 3] << 16));
+                        List<int> starts = _starts ??= Starts();
+                        for (int i = 0; i < length && offset < starts.Count - i && table.Count < count; i++)
+                        {
+                            if (_copies-- <= 0)
+                            {
+                                return;
+                            }
+
+                            int position = starts[offset + i];
+                            Expand(position, Math.Min(Next(position), words.Length), depth + 1);
+                        }
+
+                        at += 4;
+                        break;
+                    default:
                         return;
-                    }
-
-                    double from = table.Count > 0 ? table[^1] : 0;
-                    double to = words[at + 2];
-                    for (int i = 1; i <= length && table.Count < count; i++)
-                    {
-                        table.Add((int)Math.Round(from + ((to - from) * i / length)));
-                    }
-
-                    at += 3;
-                    break;
-                case 2:
-                    if (at + 3 >= end || depth > 0)
-                    {
-                        return;
-                    }
-
-                    // The offset is the word index of a segment in the data, its low word first.
-                    int offset = words[at + 2] | (words[at + 3] << 16);
-                    int segment = 0;
-                    int position = 0;
-                    while (position < words.Length && segment < offset)
-                    {
-                        position = Next(words, position);
-                        segment++;
-                    }
-
-                    for (int i = 0; i < length && position < words.Length; i++)
-                    {
-                        int next = Next(words, position);
-                        Expand(words, position, next, table, count, depth + 1);
-                        position = next;
-                    }
-
-                    at += 4;
-                    break;
-                default:
-                    return;
+                }
             }
         }
-    }
 
-    /// <summary>Returns where the segment after the one at <paramref name="at"/> starts.</summary>
-    private static int Next(int[] words, int at)
-    {
-        if (at + 1 >= words.Length)
+        private List<int> Starts()
         {
-            return words.Length;
+            List<int> starts = [];
+            for (int at = 0; at < words.Length; at = Next(at))
+            {
+                starts.Add(at);
+            }
+
+            return starts;
         }
 
-        return words[at] switch
+        /// <summary>Returns where the segment after the one at <paramref name="at"/> starts.</summary>
+        private int Next(int at)
         {
-            0 => at + 2 + words[at + 1],
-            1 => at + 3,
-            2 => at + 4,
-            _ => words.Length,
-        };
+            if (at + 1 >= words.Length)
+            {
+                return words.Length;
+            }
+
+            return words[at] switch
+            {
+                0 => at + 2 + words[at + 1],
+                1 => at + 3,
+                2 => at + 4,
+                _ => words.Length,
+            };
+        }
     }
 
     /// <summary>Returns the 16-bit words of an element (US, SS, OW, or bytes of OB and UN).</summary>
@@ -274,11 +296,13 @@ internal sealed class DicomFrameParameters
         p.PresentationShape = DicomImageInfo.Text(data, 0x2050, 0x0020)?.ToUpperInvariant();
 
         // Cine: Frame Time (ms), or this frame's Frame Time Vector entry (the time since the frame before; the first is 0).
-        if (DicomImageInfo.Number(data, 0x0018, 0x1063) is double ms && ms > 0)
+        // A time no TimeSpan holds (far past the thousands of years used as the bound) is left out.
+        const double Longest = 1e14;
+        if (DicomImageInfo.Number(data, 0x0018, 0x1063) is double ms && ms > 0 && ms < Longest)
         {
             p.FrameTime = TimeSpan.FromMilliseconds(ms);
         }
-        else if (DicomImageInfo.Numbers(data, 0x0018, 0x1065) is { } vector && frame + 1 < vector.Length && vector[frame + 1] >= 0)
+        else if (DicomImageInfo.Numbers(data, 0x0018, 0x1065) is { } vector && frame + 1 < vector.Length && vector[frame + 1] is >= 0 and < Longest)
         {
             p.FrameTime = TimeSpan.FromMilliseconds(vector[frame + 1]);
         }

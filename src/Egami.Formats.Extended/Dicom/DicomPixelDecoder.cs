@@ -124,6 +124,34 @@ internal sealed class DicomPixelDecoder
         }
     }
 
+    /// <summary>
+    /// Throws <see cref="CorruptDataException"/> when the pixel data is too short for the frames the dataset says it has: native
+    /// data needs each frame's bits, encapsulated data at least a fragment a frame. For a caller that sizes work by the count.
+    /// </summary>
+    public void CheckFramesPresent()
+    {
+        CheckSupported();
+        DicomElement pixels = PixelData();
+        long held;
+        if (Codec != DicomCodec.Native)
+        {
+            held = Fragments(pixels).Fragments.Count;
+        }
+        else if (pixels.Fragments is null)
+        {
+            held = (long)pixels.RawValue.Length * 8 / FrameBits();
+        }
+        else
+        {
+            return;
+        }
+
+        if (_info.Frames > held)
+        {
+            throw _input.Corrupt(pixels.Offset, $"The dataset says {_info.Frames} frames, but the pixel data holds at most {held}.");
+        }
+    }
+
     /// <summary>Decodes frame <paramref name="frame"/>.</summary>
     public DicomSamples Decode(int frame)
     {
@@ -173,13 +201,22 @@ internal sealed class DicomPixelDecoder
     /// <summary>
     /// Decodes an 8-bit JPEG frame coded in YBR_FULL or YBR_FULL_422 straight to RGB through the JPEG reader, whose JFIF
     /// conversion is the full-range one PS3.3 C.7.6.3.1.2 gives, or returns <see langword="null"/> for any other frame. With
-    /// <paramref name="clean"/>, a frame the codec recovered from damage gives <see langword="null"/> too.
+    /// <paramref name="clean"/>, a frame the codec recovered from damage gives <see langword="null"/> too. A lossless frame also
+    /// gives <see langword="null"/>: the JPEG reader takes it as RGB unless a marker says otherwise, so its samples are converted
+    /// by the photometric interpretation instead.
     /// </summary>
     public Raster<Pixels.Rgb8>? DecodeJpegRgb(int frame, bool clean = false)
     {
-        return Codec == DicomCodec.Jpeg && _info.SamplesPerPixel == 3 && _info.BitsStored <= 8 && _info.Photometric is "YBR_FULL" or "YBR_FULL_422"
-            ? Decode<Pixels.Rgb8>(JpegFrame(frame), JpegFormat.Info, clean)
-            : null;
+        if (Codec != DicomCodec.Jpeg || _info.SamplesPerPixel != 3 || _info.BitsStored > 8 || _info.Photometric is not ("YBR_FULL" or "YBR_FULL_422"))
+        {
+            return null;
+        }
+
+        ReadOnlyMemory<byte> codestream = JpegFrame(frame);
+        ReadOnlySpan<byte> data = codestream.Span;
+        int header = JpegFrameHeader(data);
+        bool lossless = header >= 0 && data[header] is 0xC3 or 0xC7 or 0xCB or 0xCF;
+        return lossless ? null : Decode<Pixels.Rgb8>(codestream, JpegFormat.Info, clean);
     }
 
     /// <summary>
@@ -392,12 +429,19 @@ internal sealed class DicomPixelDecoder
     /// <summary>Returns the sample precision of a JPEG or JPEG-LS codestream's first frame header (ITU-T T.81 B.2.2, T.87 C.2.2), or 0.</summary>
     private static int JpegPrecision(ReadOnlySpan<byte> data)
     {
+        int header = JpegFrameHeader(data);
+        return header < 0 ? 0 : data[header + 3];
+    }
+
+    /// <summary>Returns where the marker code of a JPEG or JPEG-LS codestream's first frame header is, or −1.</summary>
+    private static int JpegFrameHeader(ReadOnlySpan<byte> data)
+    {
         int i = 2;
         while (i + 4 < data.Length)
         {
             if (data[i] != 0xFF)
             {
-                return 0;
+                return -1;
             }
 
             byte marker = data[i + 1];
@@ -409,7 +453,7 @@ internal sealed class DicomPixelDecoder
 
             if (marker is (>= 0xC0 and <= 0xCF and not 0xC4 and not 0xC8 and not 0xCC) or 0xF7)
             {
-                return data[i + 4];
+                return i + 1;
             }
 
             if (marker is 0x01 or (>= 0xD0 and <= 0xD9))
@@ -421,7 +465,7 @@ internal sealed class DicomPixelDecoder
             i += 2 + BinaryPrimitives.ReadUInt16BigEndian(data[(i + 2)..]);
         }
 
-        return 0;
+        return -1;
     }
 
     private DicomElement PixelData()

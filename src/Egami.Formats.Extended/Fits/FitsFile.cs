@@ -134,9 +134,9 @@ public sealed class FitsFile
     public double[] ReadValues(FitsHdu hdu)
     {
         long count = Check(hdu);
-        _limits.CheckMemory(count * 8);
+        _limits.CheckMemory(FitsTiles.Add(count * 8, hdu.Kind == FitsHduKind.CompressedImage ? FitsTiles.DecodingBytes(hdu) : 0));
         double[] values = new double[count];
-        Decode<double>(hdu, values);
+        Decode<double>(hdu, values, 0, hdu.Planes);
         return values;
     }
 
@@ -152,18 +152,19 @@ public sealed class FitsFile
     /// <exception cref="UnsupportedFormatException">The image uses a tile compression Egami does not read.</exception>
     public Raster<GrayF32> ReadPlane(FitsHdu hdu, int plane = 0)
     {
-        long count = Check(hdu);
+        _ = Check(hdu);
         ArgumentOutOfRangeException.ThrowIfNegative(plane);
         ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(plane, hdu.Planes);
         _limits.CheckFrameSize(hdu.Width, hdu.Height);
-        _limits.CheckMemory(count * 4);
-        float[] values = new float[count];
-        Decode<float>(hdu, values);
-        Raster<GrayF32> raster = Raster.Create<GrayF32>(hdu.Width, hdu.Height, _context);
         long pixels = (long)hdu.Width * hdu.Height;
+        long decoding = hdu.Kind == FitsHduKind.CompressedImage ? FitsTiles.DecodingBytes(hdu) : 0;
+        _limits.CheckMemory(FitsTiles.Add(pixels * 4, Math.Max(pixels * 4, decoding)));
+        float[] values = new float[pixels];
+        Decode<float>(hdu, values, plane, 1);
+        Raster<GrayF32> raster = Raster.Create<GrayF32>(hdu.Width, hdu.Height, _context);
         for (int y = 0; y < hdu.Height; y++)
         {
-            ReadOnlySpan<float> row = values.AsSpan((int)((plane * pixels) + ((long)(hdu.Height - 1 - y) * hdu.Width)), hdu.Width);
+            ReadOnlySpan<float> row = values.AsSpan((int)((long)(hdu.Height - 1 - y) * hdu.Width), hdu.Width);
             System.Runtime.InteropServices.MemoryMarshal.Cast<float, GrayF32>(row).CopyTo(raster.Row(y));
         }
 
@@ -196,18 +197,20 @@ public sealed class FitsFile
         return checked((long)hdu.Width * hdu.Height * hdu.Planes);
     }
 
-    private void Decode<T>(FitsHdu hdu, Span<T> values)
+    /// <summary>Decodes <paramref name="planes"/> planes from <paramref name="first"/> into <paramref name="values"/>.</summary>
+    private void Decode<T>(FitsHdu hdu, Span<T> values, long first, long planes)
         where T : unmanaged, System.Numerics.IFloatingPointIeee754<T>
     {
         long start = Math.Min(hdu.DataStart, _data.Length);
         ReadOnlySpan<byte> data = _data.Span.Slice((int)start, (int)Math.Min(hdu.DataLength, _data.Length - start));
         if (hdu.Kind == FitsHduKind.CompressedImage)
         {
-            FitsTiles.Decode(data, hdu, values);
+            FitsTiles.Decode(data, hdu, values, first, planes, default);
         }
         else
         {
-            FitsData.Decode(data, hdu.Bitpix, hdu.Scale, hdu.Zero, hdu.Blank, values);
+            long skip = first * hdu.Width * hdu.Height * (Math.Abs(hdu.Bitpix) / 8);
+            FitsData.Decode(data[(int)Math.Min(skip, data.Length)..], hdu.Bitpix, hdu.Scale, hdu.Zero, hdu.Blank, values);
         }
     }
 }
