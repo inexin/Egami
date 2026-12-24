@@ -365,7 +365,7 @@ medium preset in about its time.</p>
 
   <h3 id="Egami_Heic_HeicWriterOptions_GainMapQuality" data-uid="Egami.Heic.HeicWriterOptions.GainMapQuality">
   GainMapQuality
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L122"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L123"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the quality of a gain map, 0 to 100 on the same scale as <a class="xref" href="Egami.Heic.HeicWriterOptions.html#Egami_Heic_HeicWriterOptions_Quality">Quality</a> (100 is lossless), or
@@ -404,12 +404,13 @@ medium preset in about its time.</p>
 
   <h3 id="Egami_Heic_HeicWriterOptions_GridTileSize" data-uid="Egami.Heic.HeicWriterOptions.GridTileSize">
   GridTileSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L97"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L98"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the size of the cells of a grid image, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to write one picture up to 8,912,896
 samples (HEVC level 5.1, which phone and PC decoders take) and a grid of 512 x 512 cells, as iPhones write, for larger
-images.</p>
+images. A grid holds at most 256 columns and 256 rows: the cells of an image that would need more are made only as much
+larger as needed.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -517,7 +518,7 @@ lossless images.</p>
 
   <h3 id="Egami_Heic_HeicWriterOptions_TargetSize" data-uid="Egami.Heic.HeicWriterOptions.TargetSize">
   TargetSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L111"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L112"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the largest size the file may have, in bytes, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to code at <a class="xref" href="Egami.Heic.HeicWriterOptions.html#Egami_Heic_HeicWriterOptions_Quality">Quality</a>:
@@ -558,7 +559,7 @@ says so. Ignored for lossless images.</p>
 
   <h3 id="Egami_Heic_HeicWriterOptions_ThumbnailSize" data-uid="Egami.Heic.HeicWriterOptions.ThumbnailSize">
   ThumbnailSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L134"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Heic/HeicWriterOptions.cs/#L135"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the size of the square a thumbnail fits in, 16 to 1024 samples, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for no
