@@ -93,6 +93,13 @@ Some things are reported or left out rather than checked:
 - Identity assertions of other specifications, such as CAWG's, are hashed like any assertion but not validated.
 - Soft bindings (watermarks, fingerprints) are not looked up.
 
+A store or a file that holds far more than real ones do is refused or reported as malformed. Past
+`SafetyLimits.MaxMetadataBytes` this throws `LimitExceededException`; it bounds the store, what compressed manifests
+decompress to and what action templates add to actions. Claims and assertions of more than 100,000 entries throw
+`CorruptDataException`, as do more than 500,000 ingredient status codes. A BMFF hash may have 100 exclusions that cover
+1,000,000 ranges, and a multi-asset hash 1,000 parts. Redactions and the changed bindings of update manifests count only
+when the manifest that states them is signed and named by a matching hash.
+
 The specification is strict where some older files and tools are not, so another validator may accept what Egami calls
 `Invalid`: actions of a version 1 claim that name no ingredient, ingredient hashes as early drafts made them, a data hash
 that leaves out metadata beside the store, or an update manifest with a thumbnail.

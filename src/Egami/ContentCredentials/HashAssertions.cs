@@ -74,7 +74,9 @@ internal static class ByteHashes
     /// <param name="value">The assertion.</param>
     /// <param name="asset">The asset.</param>
     /// <param name="store">The ranges that carry the manifest store.</param>
-    /// <param name="padding">Boxes whose zeroed content an exclusion may take in beside the store.</param>
+    /// <param name="padding">
+    /// The headers of free boxes, which an exclusion may take in beside the store; their content must then be zero.
+    /// </param>
     /// <param name="updated">Whether update manifests have grown the store since the hash was made.</param>
     /// <param name="exactLength">Whether the exclusion of the store must be exactly its length (JPEG).</param>
     /// <param name="scope">Where the codes go.</param>
@@ -228,6 +230,13 @@ internal static class ByteHashes
 
         List<AssetBox> boxes = [.. found];
         long covered = boxes.Count > 0 ? boxes.Max(b => b.End) : 0;
+
+        // A part has no c2pa.after box, so its boxes must reach its end.
+        if (!wholeAsset && asset.Length > covered)
+        {
+            return null;
+        }
+
         if (wholeAsset && asset.Length > covered)
         {
             boxes.Add(new AssetBox(AssetBoxes.After, covered, asset.Length - covered));

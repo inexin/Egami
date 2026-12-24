@@ -17,6 +17,10 @@ internal sealed class BmffHash
 
     // A Merkle proof box holds a few hashes; a tree has at most this many leaves here.
     private const long MaxLeaves = 1_000_000;
+
+    // Claim generators write a handful of exclusions, each for a few boxes.
+    private const int MaxExclusions = 100;
+    private const int MaxExcludedRanges = 1_000_000;
     private const int MaxProofBytes = 65_536;
 
     private readonly AssetReader _asset;
@@ -55,6 +59,11 @@ internal sealed class BmffHash
         if (fragmented && whole is not null && trees is not null)
         {
             return Malformed("A fragmented file has both a hash and Merkle trees.");
+        }
+
+        if (exclusions.Length > MaxExclusions)
+        {
+            return Malformed($"The assertion has more than {MaxExclusions} exclusions.");
         }
 
         foreach (JsonElement exclusion in exclusions)
@@ -137,6 +146,12 @@ internal sealed class BmffHash
             if (!Matches(box, exclusion))
             {
                 continue;
+            }
+
+            if (_excluded.Count + Math.Max(1, subsets.Count) > MaxExcludedRanges)
+            {
+                Malformed($"The exclusions leave out more than {MaxExcludedRanges} ranges.");
+                return false;
             }
 
             if (subsets.Count == 0)
@@ -305,6 +320,11 @@ internal sealed class BmffHash
         {
             JsonElement tree = trees.FirstOrDefault(t => HashFields.Unsigned(t, "localId") == i);
             tree = tree.ValueKind == JsonValueKind.Object ? tree : trees[i];
+            if (tree.ValueKind != JsonValueKind.Object)
+            {
+                return Malformed("A Merkle tree is not a map.");
+            }
+
             if (tree.TryGetProperty("initHash", out _))
             {
                 return Malformed("A file that is not fragmented has an initialization hash.");

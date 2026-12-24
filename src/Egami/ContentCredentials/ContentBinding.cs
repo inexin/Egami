@@ -12,6 +12,9 @@ internal sealed class ContentBinding(
 {
     private const string MultiAsset = "c2pa.hash.multi-asset";
 
+    // A file of several parts has one for each of its images or tracks.
+    private const int MaxParts = 1_000;
+
     private readonly IReadOnlyList<(long Offset, long Length)> _store = found?.Ranges ?? [];
 
     /// <summary>Returns whether an assertion binds a manifest to content. Version 1 BMFF hashes are ignored (16.3.2).</summary>
@@ -102,8 +105,7 @@ internal sealed class ContentBinding(
         List<Range> padding = [];
         if (head is [0, 0, 0, 12, (byte)'J', (byte)'X', (byte)'L', (byte)' ', ..] || head is [_, _, _, _, (byte)'f', (byte)'t', (byte)'y', (byte)'p', ..])
         {
-            padding.AddRange(BmffBoxes.Read(of).Where(b => b.Type is "free" or "skip")
-                .Select(b => new Range(b.Offset + b.Header, b.Size - b.Header)));
+            padding.AddRange(BmffBoxes.Read(of).Where(b => b.Type is "free" or "skip").Select(b => new Range(b.Offset, b.Header)));
         }
 
         return ByteHashes.Data(value, of, store, padding, grown, jpeg, scope);
@@ -120,6 +122,15 @@ internal sealed class ContentBinding(
             return;
         }
 
+        if (parts.Length > MaxParts)
+        {
+            Malformed($"The assertion lists more than {MaxParts} parts.");
+            return;
+        }
+
+        // Parts may name one hash assertion, and one tree of boxes; each is read once.
+        BoxHashes hashes = new();
+        List<BmffBox>? tree = null;
         List<(Range Range, C2paAssertion Hash, bool Truncated)> located = [];
         foreach (JsonElement part in parts)
         {
@@ -142,7 +153,7 @@ internal sealed class ContentBinding(
                 return;
             }
 
-            if (!CryptographicOperations.HashData(algorithm, hash.BoxData.Span).AsSpan().SequenceEqual(uri.Hash.Span))
+            if (!hashes.Matches(algorithm, hash.BoxData, uri.Hash))
             {
                 scope.Add("hashedURI.mismatch", "A part's hash assertion does not match its reference.");
                 return;
@@ -159,7 +170,7 @@ internal sealed class ContentBinding(
             long length;
             if (location.TryGetProperty("bmffBox", out JsonElement path))
             {
-                if (path.ValueKind != JsonValueKind.String || BmffBoxes.Find(BmffBoxes.Read(asset), path.GetString()!) is not [var box, ..])
+                if (path.ValueKind != JsonValueKind.String || BmffBoxes.Find(tree ??= BmffBoxes.Read(asset), path.GetString()!) is not [var box, ..])
                 {
                     Malformed("A part's box is not in the file.");
                     return;
@@ -241,6 +252,13 @@ internal sealed class ContentBinding(
 
         if (scope.Algorithm(AssertionDecoder.Text(value, "alg")) is not HashAlgorithmName algorithm)
         {
+            return;
+        }
+
+        // The files a collection lists do not include the one that carries the store, so only a sidecar can rest on it.
+        if (found is { Sidecar: false })
+        {
+            scope.Add("assertion.collectionHash.mismatch", "A collection hash in an embedded store does not cover the file that holds it.");
             return;
         }
 

@@ -12,6 +12,13 @@ internal sealed class ContentValidator
     private const int MaxIngredients = 10_000;
     private const int MaxRedactingManifests = 1_000;
 
+    // Each ingredient has the codes of the manifest it names, so many ingredients of one manifest repeat them.
+    private const int MaxIngredientCodes = 500_000;
+
+    private readonly BoxHashes _hashes = new();
+    private readonly Dictionary<C2paAssertion, bool> _blank = [];
+    private int _ingredientCodes;
+
     private readonly C2paManifestStore _store;
     private readonly Dictionary<C2paManifest, C2paSignatureVerification> _signatures;
     private readonly HashSet<string> _redacted = new(StringComparer.Ordinal);
@@ -53,7 +60,7 @@ internal sealed class ContentValidator
             return new Manifests(status, [], _checked, false, new BoundContent(null, false, false, _redacted));
         }
 
-        Collect(active, [active]);
+        Collect(active);
         Vouch(active);
         Redact(active);
         status.AddRange(Check(active));
@@ -225,12 +232,44 @@ internal sealed class ContentValidator
             : null;
     }
 
-    // Steps 4 to 7 of the recursion of 14.11.3.3: the ingredient manifests of the whole history.
-    private void Collect(C2paManifest manifest, HashSet<C2paManifest> path)
+    // Steps 4 to 7 of the recursion of 14.11.3.3: the ingredient manifests of the whole history. A history may be thousands of
+    // manifests long, so it is walked with a stack of its own.
+    private void Collect(C2paManifest active)
+    {
+        HashSet<C2paManifest> path = [active];
+        HashSet<C2paManifest> named = [];
+        Stack<(C2paManifest Manifest, IEnumerator<Ingredient> Next)> open = new();
+        open.Push((active, IngredientsOf(active).GetEnumerator()));
+        while (open.TryPeek(out (C2paManifest Manifest, IEnumerator<Ingredient> Next) at))
+        {
+            if (!at.Next.MoveNext())
+            {
+                open.Pop();
+                path.Remove(at.Manifest);
+                continue;
+            }
+
+            if (_ingredients.Count == MaxIngredients)
+            {
+                throw new CorruptDataException("C2PA", 0, $"The history holds more than {MaxIngredients} ingredients.");
+            }
+
+            Ingredient ingredient = at.Next.Current;
+            _ingredients.Add(ingredient);
+
+            // Each manifest's ingredients are collected once, and a manifest in its own history is not followed again.
+            if (ingredient.Target is C2paManifest target && named.Add(target) && path.Add(target))
+            {
+                open.Push((target, IngredientsOf(target).GetEnumerator()));
+            }
+        }
+    }
+
+    private IEnumerable<Ingredient> IngredientsOf(C2paManifest manifest)
     {
         if (manifest.Claim is not C2paClaim claim)
         {
-            return;
+            yield break;
         }
 
         string prefix = "self#jumbf=/c2pa/" + manifest.Label + "/c2pa.assertions/";
@@ -240,37 +279,33 @@ internal sealed class ContentValidator
             if (!url.StartsWith(prefix, StringComparison.Ordinal)
                 || manifest.FindAssertion(url[prefix.Length..]) is not C2paIngredientAssertion assertion
                 || ManifestValidator.Hash(reference.Algorithm ?? claim.Algorithm) is not { } algorithm
-                || !ManifestValidator.Matches(algorithm, assertion.BoxData, reference.Hash)
-                || ManifestValidator.IsBlank(assertion)
+                || !_hashes.Matches(algorithm, assertion.BoxData, reference.Hash)
+                || IsBlank(assertion)
                 || assertion.ActiveManifest is null
                 || (manifest.Kind == C2paManifestKind.Update && assertion.Relationship != "parentOf"))
             {
                 continue;
             }
 
-            if (_ingredients.Count == MaxIngredients)
-            {
-                throw new CorruptDataException("C2PA", 0, $"The history holds more than {MaxIngredients} ingredients.");
-            }
-
-            C2paManifest? target = Named(_store, manifest, assertion);
-            bool seen = target is not null && _ingredients.Exists(i => i.Target == target);
-            _ingredients.Add(new Ingredient(manifest, assertion, target));
-
-            // Each manifest's ingredients are collected once, and a manifest in its own history is not followed again.
-            if (target is not null && !seen && path.Add(target))
-            {
-                Collect(target, path);
-                path.Remove(target);
-            }
+            yield return new Ingredient(manifest, assertion, Named(_store, manifest, assertion));
         }
     }
 
-    private List<C2paStatus> Check(C2paManifest manifest)
+    private bool IsBlank(C2paAssertion assertion)
+    {
+        if (!_blank.TryGetValue(assertion, out bool blank))
+        {
+            _blank[assertion] = blank = ManifestValidator.IsBlank(assertion);
+        }
+
+        return blank;
+    }
+
+    private IReadOnlyList<C2paStatus> Check(C2paManifest manifest)
     {
         if (_checked.TryGetValue(manifest, out IReadOnlyList<C2paStatus>? done))
         {
-            return [.. done];
+            return done;
         }
 
         List<C2paStatus> status = [.. manifest.Status];
@@ -279,7 +314,7 @@ internal sealed class ContentValidator
             status.AddRange(signature.Status);
         }
 
-        new ManifestValidator(_store, manifest, _redacted, status).Validate();
+        new ManifestValidator(_store, manifest, _redacted, status, _hashes).Validate();
         _checked[manifest] = status;
         return status;
     }
@@ -341,11 +376,19 @@ internal sealed class ContentValidator
             return (computed, recorded);
         }
 
-        computed.AddRange(Check(ingredient.Target!));
-        foreach (string hidden in _redactedIn.GetValueOrDefault(ingredient.Target!) ?? [])
+        IReadOnlyList<C2paStatus> codes = Check(ingredient.Target!);
+        List<string> redactedThere = _redactedIn.GetValueOrDefault(ingredient.Target!) ?? [];
+        _ingredientCodes += codes.Count + redactedThere.Count;
+        if (_ingredientCodes > MaxIngredientCodes)
+        {
+            throw new CorruptDataException("C2PA", 0, $"The history gives more than {MaxIngredientCodes} status codes for its ingredients.");
+        }
+
+        computed.AddRange(codes);
+        foreach (string hidden in redactedThere)
         {
             string label = hidden[(hidden.LastIndexOf('/') + 1)..];
-            if (ingredient.Target!.FindAssertion(label) is C2paAssertion kept && !ManifestValidator.IsBlank(kept))
+            if (ingredient.Target!.FindAssertion(label) is C2paAssertion kept && !IsBlank(kept))
             {
                 computed.Add(new C2paStatus("assertion.notRedacted", hidden, "A redacted assertion still has its content."));
             }
@@ -354,7 +397,7 @@ internal sealed class ContentValidator
         return (computed, recorded);
     }
 
-    private static bool Matches(
+    private bool Matches(
         C2paManifest parent, C2paHashedUri reference, ReadOnlyMemory<byte> box, List<C2paStatus> status, string url)
     {
         if (ManifestValidator.Hash(reference.Algorithm ?? parent.Claim?.Algorithm) is not { } algorithm)
@@ -363,7 +406,7 @@ internal sealed class ContentValidator
             return false;
         }
 
-        return ManifestValidator.Matches(algorithm, box, reference.Hash);
+        return _hashes.Matches(algorithm, box, reference.Hash);
     }
 
     // The delta results an ingredient assertion records for the ingredient assertions of the history it covers, by their URIs.

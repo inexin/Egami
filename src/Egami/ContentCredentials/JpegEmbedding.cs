@@ -147,11 +147,18 @@ internal sealed class JpegEmbedding : StoreEmbedding
             }
         }
 
-        ushort instance = 1;
-        while (instances.Contains(instance))
+        int free = 1;
+        while (free <= ushort.MaxValue && instances.Contains((ushort)free))
         {
-            instance++;
+            free++;
         }
+
+        if (free > ushort.MaxValue)
+        {
+            throw new CorruptDataException("JPEG", 0, "Every box instance number of the JPEG's APP11 segments is taken.");
+        }
+
+        ushort instance = (ushort)free;
 
         long insertAt = removed.Count > 0 ? removed.Min(r => r.Offset) : leading;
         return new JpegEmbedding(length, removed, insertAt, instance, mpf);

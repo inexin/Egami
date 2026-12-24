@@ -285,6 +285,9 @@ internal sealed class ContentCredentialsLocator
         return count == 1 && early ? ReadWhole(data, size) with { Ranges = [(data - 8, size + 12)] } : null;
     }
 
+    /// <summary>The most entries read over all of a TIFF's directories.</summary>
+    internal const long MaxTiffEntries = 4_000_000;
+
     // A.3.8: tag 0xCD41 in the first or the last IFD of the main chain (14.5.2.7).
     private Found? Tiff()
     {
@@ -309,6 +312,9 @@ internal sealed class ContentCredentialsLocator
         Span<byte> entry = stackalloc byte[20];
         int entrySize = big ? 20 : 12;
         int word = big ? 8 : 4;
+
+        // Directories that do not overlap hold no more entries than fit the file.
+        ulong entriesLeft = (ulong)Math.Min(_length / entrySize, MaxTiffEntries);
         while (next != 0 && next < (ulong)_length && visited.Add(next) && ifds < MaxIfds)
         {
             long position = (long)next;
@@ -320,10 +326,12 @@ internal sealed class ContentCredentialsLocator
 
             ulong entries = Number(entry, countSize, little);
             position += countSize;
-            if (entries > (ulong)((_length - position) / entrySize))
+            if (entries > (ulong)((_length - position) / entrySize) || entries > entriesLeft)
             {
                 break;
             }
+
+            entriesLeft -= entries;
 
             (long, long, long)? found = null;
             for (ulong i = 0; i < entries; i++, position += entrySize)

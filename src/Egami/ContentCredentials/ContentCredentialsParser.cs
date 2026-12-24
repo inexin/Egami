@@ -18,10 +18,15 @@ internal sealed class ContentCredentialsParser
     internal const int MaxManifests = 10_000;
 
     private readonly long _maxBytes;
+    private readonly DecodeBudget _budget;
     private long _decompressed;
     private int _boxes;
 
-    private ContentCredentialsParser(long maxBytes) => _maxBytes = maxBytes;
+    private ContentCredentialsParser(long maxBytes)
+    {
+        _maxBytes = maxBytes;
+        _budget = new DecodeBudget(maxBytes);
+    }
 
     internal static C2paManifestStore Parse(ReadOnlyMemory<byte> data, SafetyLimits limits, C2paStoreLocation location)
     {
@@ -233,6 +238,8 @@ internal sealed class ContentCredentialsParser
                     System.Array.Resize(ref output, (int)Math.Min(Math.Min(output.Length * 2L, _maxBytes + 1), Array.MaxLength));
                     break;
                 default:
+                    // What a broken stream gave up to here was still decompressed.
+                    _decompressed += written;
                     return null;
             }
         }
@@ -394,7 +401,7 @@ internal sealed class ContentCredentialsParser
         return true;
     }
 
-    private static C2paAssertion ReadAssertion(
+    private C2paAssertion ReadAssertion(
         ReadOnlyMemory<byte> data, Box box, string label, int position, string manifestUri, List<C2paStatus> status)
     {
         ReadOnlySpan<byte> bytes = data.Span;
@@ -455,7 +462,7 @@ internal sealed class ContentCredentialsParser
             return new C2paEmbeddedDataAssertion(parts) { MediaType = media, FileName = name };
         }
 
-        C2paAssertion assertion = AssertionDecoder.Decode(parts);
+        C2paAssertion assertion = AssertionDecoder.Decode(parts, _budget);
         if (value.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Object)
             && assertion.Type is "c2pa.actions" or "c2pa.ingredient")
         {
@@ -538,7 +545,7 @@ internal sealed class ContentCredentialsParser
         return (media, name);
     }
 
-    private static C2paClaim? ReadClaim(
+    private C2paClaim? ReadClaim(
         ReadOnlyMemory<byte> data, Box box, string label, int position, string manifestUri, List<C2paStatus> status)
     {
         string uri = manifestUri + "/" + label;
@@ -566,6 +573,7 @@ internal sealed class ContentCredentialsParser
             }
             else if (info.ValueKind == JsonValueKind.Array)
             {
+                _budget.Take(info.GetArrayLength());
                 foreach (JsonElement one in info.EnumerateArray())
                 {
                     generators.Add(AssertionDecoder.Generator(one));
@@ -574,7 +582,7 @@ internal sealed class ContentCredentialsParser
         }
 
         List<string> redacted = [];
-        foreach (JsonElement item in AssertionDecoder.Array(value, "redacted_assertions"))
+        foreach (JsonElement item in AssertionDecoder.List(value, "redacted_assertions", _budget))
         {
             if (item.ValueKind == JsonValueKind.String)
             {
@@ -613,10 +621,10 @@ internal sealed class ContentCredentialsParser
         return claim;
     }
 
-    private static C2paHashedUri[] References(JsonElement value, string name)
+    private C2paHashedUri[] References(JsonElement value, string name)
     {
         List<C2paHashedUri> list = [];
-        foreach (JsonElement item in AssertionDecoder.Array(value, name))
+        foreach (JsonElement item in AssertionDecoder.List(value, name, _budget))
         {
             if (AssertionDecoder.HashedUri(item) is C2paHashedUri reference)
             {

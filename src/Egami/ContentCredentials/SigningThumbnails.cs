@@ -1,3 +1,4 @@
+using Egami.Colors;
 using Egami.Formats.Jpeg;
 using Egami.Pixels;
 
@@ -15,7 +16,7 @@ internal static class SigningThumbnails
         long start = stream.Position;
         try
         {
-            using Raster<Rgb8> image = Raster.Load<Rgb8>(stream, context);
+            using Raster image = Raster.Load(stream, context);
             return FromRaster(image);
         }
         catch (Exception exception) when (exception is EgamiException or ArgumentException or InvalidOperationException or NotSupportedException or IOException)
@@ -32,8 +33,9 @@ internal static class SigningThumbnails
     /// <summary>Returns a thumbnail of a raster's first frame.</summary>
     internal static byte[] FromRaster(Raster raster)
     {
-        using Raster<Rgb8> rgb = raster as Raster<Rgb8> is { } same ? same.Derive(o => { }) : raster.As<Rgb8>();
-        using Raster small = rgb.Derive(o => o.Fit(LongEdge, LongEdge, enlarge: false));
+        // The thumbnail carries no metadata, so what the picture's says about colors and orientation is applied to the pixels.
+        using Raster<Rgb8> rgb = raster.ConvertColor<Rgb8>(ColorProfile.Srgb);
+        using Raster small = rgb.Derive(o => o.AutoOrient().Fit(LongEdge, LongEdge, enlarge: false));
         using MemoryStream output = new();
         small.Save(output, JpegFormat.Info, new JpegWriterOptions { Quality = Quality, StripMetadata = true });
         return output.ToArray();

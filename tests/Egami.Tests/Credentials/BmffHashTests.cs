@@ -40,7 +40,7 @@ public sealed class BmffHashTests
     }
 
     // The file type box, the manifest's box and what follows; the store is rebuilt until it states where the rest lies.
-    private static byte[] File(Func<long, (string Label, byte[] Box)> binding, params byte[][] rest)
+    internal static byte[] File(Func<long, (string Label, byte[] Box)> binding, params byte[][] rest)
     {
         int length = 0;
         while (true)
