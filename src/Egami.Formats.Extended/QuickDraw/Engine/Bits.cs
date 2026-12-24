@@ -298,6 +298,34 @@ internal static class Bits
         bool any = false;
         long rowBits = src.RowBytes * 8L, totalBits = src.Data.Length * 8L;
 
+        // The usual copy, one source row a destination row: nothing is read twice, and the area copied counts it.
+        if (rows.Length == 1)
+        {
+            int row = rows[0];
+            if (!scaled && (row < 0 || row >= src.Height))
+            {
+                return false;
+            }
+
+            long start = (row * rowBits) + srcLeft;
+            long from = Math.Max(first, -start), to = Math.Min(Math.Min(end, cap), totalBits - start);
+            if (!scaled)
+            {
+                from = Math.Max(from, -(long)srcLeft);
+                to = Math.Min(to, (long)src.Width - srcLeft);
+            }
+
+            for (long address = start + from; address < start + to; address++)
+            {
+                if (((src.Data[address >> 3] >> (7 - (int)(address & 7))) & 1) != 0)
+                {
+                    return bit = true;
+                }
+            }
+
+            return from < to;
+        }
+
         // Rows less apart than the width read their neighbours' bits again: what has been read, all 0, is skipped.
         long covered = long.MinValue, examined = 0;
         foreach (int row in rows)
@@ -357,7 +385,12 @@ internal static class Bits
         alpha = 255;
         int maxIndex = -1, columns = 0;
         int sumR = 0, sumG = 0, sumB = 0;
-        PictureWork.Current?.Spend((long)rows.Length * Math.Max(0, Math.Min(srcLeft + end, src.Width) - Math.Max(srcLeft + first, 0)));
+        // One pixel a pixel is counted with the area copied: only merging adds to that.
+        if (rows.Length > 1 || end - first > 1)
+        {
+            PictureWork.Current?.Spend((long)rows.Length * Math.Max(0, Math.Min(srcLeft + end, src.Width) - Math.Max(srcLeft + first, 0)));
+        }
+
         for (int x = Math.Max(srcLeft + first, 0); x < Math.Min(srcLeft + end, src.Width); x++)
         {
             int n = 0, r = 0, g = 0, b = 0;
