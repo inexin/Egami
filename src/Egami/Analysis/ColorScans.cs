@@ -61,20 +61,21 @@ internal static class ColorScans
         {
             4 => Count<TPixel, uint>(plane, context, cancellationToken),
             <= 8 => Count<TPixel, ulong>(plane, context, cancellationToken),
-            _ => Count<TPixel, UInt128>(plane, context, cancellationToken),
+            <= 16 => Count<TPixel, UInt128>(plane, context, cancellationToken),
+            _ => Count<TPixel, TPixel>(plane, context, cancellationToken, new ByBytes<TPixel>()),
         };
     }
 
-    private static long Count<TPixel, TKey>(PixelPlane<TPixel> plane, EgamiContext context, CancellationToken cancellationToken)
+    private static long Count<TPixel, TKey>(PixelPlane<TPixel> plane, EgamiContext context, CancellationToken cancellationToken, IEqualityComparer<TKey>? comparer = null)
         where TPixel : unmanaged, IPixelType<TPixel>
         where TKey : unmanaged, IEquatable<TKey>
     {
         int size = Unsafe.SizeOf<TPixel>();
-        HashSet<TKey> all = [];
+        HashSet<TKey> all = new(comparer);
         object gate = new();
         RowRunner.Run(plane.Height, (long)plane.Width * size, context.MaxParallelism, (start, end) =>
         {
-            HashSet<TKey> band = [];
+            HashSet<TKey> band = new(comparer);
             for (int y = start; y < end; y++)
             {
                 foreach (TPixel pixel in plane.Row(y))
@@ -89,6 +90,20 @@ internal static class ColorScans
             }
         }, cancellationToken);
         return all.Count;
+    }
+
+    // Pixels wider than the widest number: told apart by their bytes, as the narrower ones are.
+    private sealed class ByBytes<TPixel> : IEqualityComparer<TPixel>
+        where TPixel : unmanaged
+    {
+        public bool Equals(TPixel x, TPixel y) => MemoryMarshal.AsBytes(new ReadOnlySpan<TPixel>(in x)).SequenceEqual(MemoryMarshal.AsBytes(new ReadOnlySpan<TPixel>(in y)));
+
+        public int GetHashCode(TPixel pixel)
+        {
+            HashCode hash = default;
+            hash.AddBytes(MemoryMarshal.AsBytes(new ReadOnlySpan<TPixel>(in pixel)));
+            return hash.ToHashCode();
+        }
     }
 
     /// <summary>Returns a pixel's bytes as a key, zero-extended.</summary>

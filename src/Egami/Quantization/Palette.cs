@@ -244,6 +244,11 @@ internal sealed class PaletteMapper : IDisposable
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     internal int Map(Rgba8 pixel)
     {
+        if (_transparent >= 0 && IsTransparent(pixel))
+        {
+            return _transparent;
+        }
+
         int key;
         if (_withAlpha)
         {
@@ -251,11 +256,6 @@ internal sealed class PaletteMapper : IDisposable
         }
         else
         {
-            if (pixel.A < _threshold && _transparent >= 0)
-            {
-                return _transparent;
-            }
-
             key = ((pixel.R >> 2) << 12) | ((pixel.G >> 2) << 6) | (pixel.B >> 2);
         }
 

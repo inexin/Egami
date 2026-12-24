@@ -217,7 +217,11 @@ public abstract partial class Raster
                         Raster source = image;
                         if (!ReferenceEquals(own, profile) && (own.Name != profile.Name || own.Model != profile.Model))
                         {
-                            converted = image.Derive(ops => ops.ConvertColor(profile));
+                            // In place where the image's pixels can hold the profile's model, else straight to the canvas's type.
+                            Colors.ColorModel pixels = image.Accept(new PixelModel());
+                            converted = Operations.Color.ConvertColorOperation.ForPixels(profile, pixels).Model == pixels
+                                ? image.Derive(ops => ops.ConvertColor(profile))
+                                : image.ConvertColor<TPixel>(profile);
                             source = converted;
                         }
 
@@ -241,6 +245,16 @@ public abstract partial class Raster
             }
 
             return canvas;
+        }
+    }
+
+    private sealed class PixelModel : IRasterVisitor<Colors.ColorModel>
+    {
+        public Colors.ColorModel Visit<TPixel>(Raster<TPixel> raster)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            // An alpha mask has no color, and the in-place step leaves it alone.
+            return Colors.ColorTransform.ModelOf<TPixel>() ?? Colors.ColorModel.Rgb;
         }
     }
 }
