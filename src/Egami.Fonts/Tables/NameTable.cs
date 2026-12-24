@@ -57,6 +57,11 @@ internal sealed class NameTable
         int count = r.ReadUInt16();
         int storage = r.ReadUInt16();
         var records = new List<FontNameRecord>(count);
+
+        // Records may share their bytes. Once more has been decoded than the table holds, strings are shared by where they lie,
+        // and the total stops at four tables' worth.
+        long decoded = 0, maxDecoded = (4L * data.Length) + 65536;
+        Dictionary<(int Encoding, int Offset, int Length), string?>? shared = null;
         for (int i = 0; i < count; i++)
         {
             ushort platform = r.ReadUInt16();
@@ -71,7 +76,23 @@ internal sealed class NameTable
                 continue;
             }
 
-            string? value = Decode(platform, encoding, language, data.Slice(storage + stringOffset, length));
+            string? value = null;
+            (int, int, int) key = (Decoder(platform, encoding, language), stringOffset, length);
+            if (shared is null || !shared.TryGetValue(key, out value))
+            {
+                if (decoded + length > maxDecoded)
+                {
+                    continue;
+                }
+
+                value = Decode(platform, encoding, language, data.Slice(storage + stringOffset, length));
+                decoded += value is null ? 0 : length;
+                if (decoded > data.Length)
+                {
+                    (shared ??= [])[key] = value;
+                }
+            }
+
             if (value is not null)
             {
                 records.Add(new FontNameRecord(nameId, platform, encoding, language, value));
@@ -82,6 +103,12 @@ internal sealed class NameTable
         return new NameTable([.. records]);
     }
 
+    // Which decoder a record's bytes go through: -1 for UTF-16BE, a MacEncoding, or -2 for none.
+    private static int Decoder(int platform, int encoding, int language) =>
+        platform == 0 || (platform == 3 && encoding is 0 or 1 or 10) ? -1
+        : platform == 1 && MacScripts.Encoding(encoding, language) is MacEncoding mac ? (int)mac
+        : -2;
+
     /// <summary>
     /// Decodes one name string: UTF-16BE for the Unicode and Windows platforms, and for the Macintosh platform the Mac OS encoding of
     /// its script and language (Roman, Japanese, Chinese, Korean, Arabic, Hebrew, Greek, Cyrillic, Thai, Central European and the
@@ -89,17 +116,13 @@ internal sealed class NameTable
     /// </summary>
     private static string? Decode(int platform, int encoding, int language, ReadOnlySpan<byte> bytes)
     {
-        if (platform == 0 || (platform == 3 && encoding is 0 or 1 or 10))
+        int decoder = Decoder(platform, encoding, language);
+        return decoder switch
         {
-            return Encoding.BigEndianUnicode.GetString(bytes[..(bytes.Length & ~1)]);
-        }
-
-        if (platform == 1)
-        {
-            return MacScripts.Encoding(encoding, language) is MacEncoding mac ? MacCodeTable.For(mac).Decode(bytes) : null;
-        }
-
-        return null;
+            -1 => Encoding.BigEndianUnicode.GetString(bytes[..(bytes.Length & ~1)]),
+            -2 => null,
+            _ => MacCodeTable.For((MacEncoding)decoder).Decode(bytes),
+        };
     }
 }
 

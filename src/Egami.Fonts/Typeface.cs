@@ -324,7 +324,10 @@ public sealed partial class Typeface
     }
 
     /// <summary>Gets every decoded string of the naming table, in every language present.</summary>
-    /// <returns>The records, in table order; empty when the font has no name table.</returns>
+    /// <returns>
+    /// The records, in table order; empty when the font has no name table. Records that share bytes may share a string, and a
+    /// table whose overlapping records would decode to more than about four times its size keeps only the first ones.
+    /// </returns>
     public IReadOnlyList<FontNameRecord> GetNames() => Name.Records;
 
     /// <summary>Gets a table's bytes as stored in the font, without parsing them.</summary>
