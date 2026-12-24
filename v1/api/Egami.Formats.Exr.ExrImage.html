@@ -236,7 +236,7 @@ using Raster&lt;GrayF32&gt; depth = ExrImage.ReadChannel("aov.exr", "Z");</code>
 
   <div class="markdown level1 summary"><p>Reads one channel, such as &quot;Z&quot; or &quot;diffuse.R&quot;, into a gray raster at the channel's stored resolution (smaller than the
 data window when the channel is subsampled). Half and uint samples convert to float; uint values above 2^24 lose
-their lowest bits.</p>
+their lowest bits. Samples are as stored: a color channel stays premultiplied by alpha, which a load divides out.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
