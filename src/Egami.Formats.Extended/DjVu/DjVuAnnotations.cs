@@ -3,6 +3,41 @@ using System.Text;
 namespace Egami.Formats.Extended.DjVu;
 
 /// <summary>
+/// The metadata pairs read so far, in the order their keys were last set; a later value for a key replaces the earlier one.
+/// </summary>
+internal sealed class DjVuPairs
+{
+    private readonly List<(string Key, string? Value)> _pairs = [];
+    private readonly Dictionary<string, int> _at = new(StringComparer.Ordinal);
+
+    public void Set(string key, string value)
+    {
+        if (_at.TryGetValue(key, out int old))
+        {
+            // The earlier pair is left empty in place, so that no pair moves.
+            _pairs[old] = (key, null);
+        }
+
+        _at[key] = _pairs.Count;
+        _pairs.Add((key, value));
+    }
+
+    public List<KeyValuePair<string, string>> ToList()
+    {
+        List<KeyValuePair<string, string>> list = new(_at.Count);
+        foreach ((string key, string? value) in _pairs)
+        {
+            if (value is not null)
+            {
+                list.Add(new(key, value));
+            }
+        }
+
+        return list;
+    }
+}
+
+/// <summary>
 /// The metadata a page's annotations hold (DjVu v3 specification 8.3.4): the annotation text is a list of parenthesized
 /// expressions; <c>(metadata (key "value") ...)</c> gives key and value pairs, <c>(xmp "...")</c> an XMP packet and
 /// <c>(maparea url comment area ...)</c> a hyperlink or highlighted area, when asked for. The view settings (background, zoom,
@@ -18,7 +53,7 @@ internal static class DjVuAnnotations
     /// for a key replaces an earlier one) and setting <paramref name="xmp"/> to the last packet. Returns false when the text is
     /// not well formed; what read before stays.
     /// </summary>
-    public static bool Read(ReadOnlySpan<byte> text, List<KeyValuePair<string, string>> metadata, ref string? xmp)
+    public static bool Read(ReadOnlySpan<byte> text, DjVuPairs metadata, ref string? xmp)
         => Read(text, metadata, ref xmp, null, 0);
 
     /// <summary>
@@ -26,7 +61,7 @@ internal static class DjVuAnnotations
     /// turned from the page's bottom left (as annotations give them) to its top left with <paramref name="pageHeight"/>. A
     /// maparea whose area is not one of the five shapes, or whose numbers do not read, is skipped.
     /// </summary>
-    public static bool Read(ReadOnlySpan<byte> text, List<KeyValuePair<string, string>> metadata, ref string? xmp, List<DjVuLink>? links, int pageHeight)
+    public static bool Read(ReadOnlySpan<byte> text, DjVuPairs metadata, ref string? xmp, List<DjVuLink>? links, int pageHeight)
     {
         Parser parser = new(text);
         while (parser.SkipSpace())
@@ -47,8 +82,7 @@ internal static class DjVuAnnotations
                 {
                     if (entry is List<object> { Count: >= 2 } pair && pair[0] is string key && pair[1] is Value value)
                     {
-                        metadata.RemoveAll(p => p.Key == key);
-                        metadata.Add(new(key, value.Text));
+                        metadata.Set(key, value.Text);
                     }
                 }
             }

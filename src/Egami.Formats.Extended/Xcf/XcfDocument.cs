@@ -87,11 +87,16 @@ internal sealed class XcfDocument
     private readonly XcfSource _source;
     private readonly EgamiContext _context;
     private long _metadataBytes;
+    private int _filterCount;
 
-    private XcfDocument(XcfSource source, EgamiContext context)
+    private XcfDocument(XcfSource source, EgamiContext context, CancellationToken cancellationToken)
     {
         (_source, _context) = (source, context);
+        Decoded = LayerWork.Decoding(context.Limits, cancellationToken);
     }
+
+    /// <summary>Gets the count of the pixels decoded from this file's layers, masks and selections.</summary>
+    public LayerWork Decoded { get; }
 
     public int Version { get; private set; }
 
@@ -138,9 +143,10 @@ internal sealed class XcfDocument
     /// <param name="context">The context whose limits apply.</param>
     /// <param name="lenient">Whether a layer that cannot be read is left out, and a newer version tried.</param>
     /// <param name="layers">Whether to read the layers' own headers; without them only the image's are read.</param>
-    public static XcfDocument Read(XcfSource source, EgamiContext context, bool lenient, bool layers = true)
+    /// <param name="cancellationToken">Stops the reading of pixels.</param>
+    public static XcfDocument Read(XcfSource source, EgamiContext context, bool lenient, bool layers = true, CancellationToken cancellationToken = default)
     {
-        XcfDocument document = new(source, context);
+        XcfDocument document = new(source, context, cancellationToken);
         document.Read(lenient, layers);
         return document;
     }
@@ -310,12 +316,15 @@ internal sealed class XcfDocument
     {
         Dictionary<string, XcfLayer> groups = [];
         int top = 0; // The layers read so far that are in no group.
+        HashSet<long> seen = [];
         foreach (long offset in offsets)
         {
+            Decoded.Add(0); // Stops a cancelled load.
             XcfLayer layer;
             try
             {
-                layer = Layer(offset);
+                // Each layer has its own place in the file.
+                layer = seen.Add(offset) ? Layer(offset) : throw Corrupt(offset, "a layer is listed twice.");
             }
             catch (Exception e) when (lenient && e is CorruptDataException or UnsupportedFormatException)
             {
@@ -463,11 +472,15 @@ internal sealed class XcfDocument
         layer.Mask = Pointer(ref at);
         if (Version >= 20)
         {
-            foreach (long effect in Pointers(ref at, _context.Limits.CheckFrameCount))
+            // The filters of all layers count together.
+            foreach (long effect in Pointers(ref at, count => _context.Limits.CheckFrameCount(_filterCount + count)))
             {
-                // The file has the filter applied last first.
-                layer.Filters.Insert(0, Filter(effect));
+                _filterCount++;
+                layer.Filters.Add(Filter(effect));
             }
+
+            // The file has the filter applied last first.
+            layer.Filters.Reverse();
         }
 
         return layer;

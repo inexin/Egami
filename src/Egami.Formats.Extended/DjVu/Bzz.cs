@@ -14,7 +14,15 @@ internal static class Bzz
     /// <paramref name="problem"/> when the stream is damaged; <paramref name="partial"/> then holds the blocks decoded before.
     /// </summary>
     public static byte[]? Decode(byte[] data, int offset, int length, long maxLength, EgamiInput? input, out byte[] partial, out string? problem)
+        => Decode(data, offset, length, maxLength, input, out partial, out problem, out _);
+
+    /// <summary>
+    /// Decodes a BZZ stream as the other overload does; <paramref name="past"/> is the length the output would have reached when
+    /// it stopped at a block that passed <paramref name="maxLength"/>, and 0 otherwise.
+    /// </summary>
+    public static byte[]? Decode(byte[] data, int offset, int length, long maxLength, EgamiInput? input, out byte[] partial, out string? problem, out long past)
     {
+        past = 0;
         ZpDecoder zp = new(data, offset, length);
         byte[] contexts = new byte[262];
         using MemoryStream output = new();
@@ -36,8 +44,11 @@ internal static class Bzz
             {
                 problem = size > MaxBlock ? $"A BZZ block of {size} bytes is larger than the 4 MiB the format allows."
                     : zp.Overrun > 8 ? "The BZZ data ends before its last block." : "The BZZ data decodes to more bytes than the chunk can hold.";
+                past = size <= MaxBlock && zp.Overrun <= 8 ? output.Length + size - 1 : 0;
                 break;
             }
+
+            input?.CancellationToken.ThrowIfCancellationRequested();
 
             // The block's buffers (the ranks, the sort's links and the output, about 6 bytes a byte) with what decoded before.
             input?.CheckMemory(output.Length + ((long)size * 6));

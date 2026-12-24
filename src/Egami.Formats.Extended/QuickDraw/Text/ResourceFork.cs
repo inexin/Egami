@@ -11,7 +11,11 @@ namespace Egami.Formats.Extended.QuickDraw;
 // type's reference list (id, name offset, attributes, 24-bit data offset) and the name list (Pascal strings).
 internal static class ResourceFork
 {
-    public static IEnumerable<(string type, int id, string? name, byte[] data)> Read(byte[] fork)
+    // A well-formed fork's resources never share data, so their copies together are no longer than the fork; this many
+    // times over leaves room for one that is not.
+    private const int MaxCopies = 4;
+
+    public static IEnumerable<(string type, int id, string? name, byte[] data)> Read(byte[] fork, Func<string, bool> wanted)
     {
         if (fork.Length < 16)
         {
@@ -37,14 +41,26 @@ internal static class ResourceFork
 
         int types = reader.ReadUInt16At(typeList) + 1;
         var result = new List<(string, int, string?, byte[])>();
+        long references = 0, copied = 0;
         for (int t = 0; t < types && typeList + 2 + 8 * (t + 1) <= fork.Length; t++)
         {
             int entry = typeList + 2 + 8 * t;
             string type = Encoding.Latin1.GetString(fork, entry, 4);
+            if (!wanted(type))
+            {
+                continue;
+            }
+
             int count = reader.ReadUInt16At(entry + 4) + 1;
             int refs = typeList + reader.ReadUInt16At(entry + 6);
             for (int r = 0; r < count && refs + 12 * (r + 1) <= fork.Length; r++)
             {
+                // Each reference takes 12 bytes of the fork: more than that many are lists laid over one another.
+                if (++references > fork.Length / 12)
+                {
+                    throw new ArgumentException("Not a resource fork: its reference lists overlap.", nameof(fork));
+                }
+
                 int re = refs + 12 * r;
                 int id = reader.ReadInt16At(re);
                 int nameOffset = reader.ReadUInt16At(re + 2);
@@ -58,6 +74,12 @@ internal static class ResourceFork
                 if (length < 0 || dataAt + 4 + length > fork.Length)
                 {
                     continue;
+                }
+
+                copied += length;
+                if (copied > (long)MaxCopies * fork.Length)
+                {
+                    throw new ArgumentException("Not a resource fork: its resources overlap.", nameof(fork));
                 }
 
                 string? name = null;

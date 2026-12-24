@@ -77,7 +77,7 @@ internal sealed class FontFamily
         out ushort[] rawWidthWords)
     {
         rawWidthWords = [];
-        if (offset <= 0 || lastChar == 0 || offset + 2 > reader.Length)
+        if (offset <= 0 || lastChar == 0 || offset > reader.Length - 2)
         {
             return [];
         }
@@ -218,7 +218,7 @@ internal sealed class FontFamily
         var entries = lastChar - firstChar + 3;
         if (widthOffset > 0 && lastChar != 0 && entries > 0)
         {
-            if (widthOffset + 2 > fields.Length)
+            if (widthOffset > fields.Length - 2)
             {
                 shortData = true;
             }
@@ -251,7 +251,7 @@ internal sealed class FontFamily
         var kernOffset = fields.ReadInt32At(20);
         if (kernOffset > 0)
         {
-            if (kernOffset + 2 > fields.Length)
+            if (kernOffset > fields.Length - 2)
             {
                 shortData = true;
             }
@@ -293,7 +293,7 @@ internal sealed class FontFamily
         var styleOffset = fields.ReadInt32At(24);
         if (styleOffset > 0)
         {
-            if (styleOffset + 58 > fields.Length)
+            if (styleOffset > fields.Length - 58)
             {
                 shortData = true;
             }
@@ -349,8 +349,8 @@ internal sealed class FontFamily
         var offsetTable = 54 + 6 * Math.Max(0, count);
         if (version >= 1 && offsetTable + 6 <= fields.Length)
         {
-            var boxes = offsetTable + fields.ReadInt32At(offsetTable + 2);
-            if (boxes > offsetTable && boxes + 2 <= fields.Length)
+            var boxes = unchecked(offsetTable + fields.ReadInt32At(offsetTable + 2));
+            if (boxes > offsetTable && boxes <= fields.Length - 2)
             {
                 var boxCount = fields.ReadInt16At(boxes) + 1;
                 for (var i = 0; i < boxCount; i++)

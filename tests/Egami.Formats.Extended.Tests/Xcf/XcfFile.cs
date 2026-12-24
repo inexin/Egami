@@ -84,6 +84,9 @@ internal sealed class XcfFile(int width, int height)
     /// <summary>Whether to list one channel that is no layer's mask.</summary>
     public bool Channel { get; set; }
 
+    /// <summary>How many more times the layer table lists the first layer.</summary>
+    public int Repeats { get; set; }
+
     /// <summary>Gets the bytes of one channel value.</summary>
     public int ValueBytes => Version < 4 ? 1 : Version == 4 ? (Precision == 0 ? 1 : Precision is 1 or 3 ? 2 : 4)
         : Precision < 200 ? 1 : Precision < 300 ? 2 : Precision < 400 ? 4
@@ -117,7 +120,7 @@ internal sealed class XcfFile(int width, int height)
         Property(file, 0, []);
 
         long layerTable = file.Position;
-        for (int i = 0; i <= Layers.Count; i++)
+        for (int i = 0; i <= Layers.Count + Repeats; i++)
         {
             Pointer(file, 0);
         }
@@ -144,6 +147,11 @@ internal sealed class XcfFile(int width, int height)
         for (int i = 0; i < offsets.Count; i++)
         {
             Patch(file, layerTable + (i * PointerSize), offsets[i]);
+        }
+
+        for (int i = 0; i < Repeats; i++)
+        {
+            Patch(file, layerTable + ((offsets.Count + i) * PointerSize), offsets[0]);
         }
 
         return file.ToArray();
