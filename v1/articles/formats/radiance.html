@@ -111,6 +111,9 @@ hdr.Save(&quot;labeled.hdr&quot;, new RadianceWriterOptions { Exposure = 1.5 });
 <p>The writer writes RGBE, top row first, with per-channel run-length scanlines (<code>RadianceWriterOptions.Compress = false</code> writes them
 flat) and an <code>EXPOSURE</code> line only when <code>RadianceWriterOptions.Exposure</code> is set. Reading a file and writing it again gives the same
 floats, and the same bytes once written by Egami.</p>
+<p>Saving a raster that is not linear converts it: 8- and 16-bit pixels from their color profile (sRGB when the file said nothing),
+and float pixels when their metadata names another encoding, to linear Rec. 709. Float pixels that say nothing are written as
+they are.</p>
 <p>Pixels are linear light with 1.0 as reference white; the <a href="../guides/hdr.html">HDR guide</a> explains the scale, and <code>ToneMap</code> in
 <a href="../guides/color-management.html">color management</a> turns them into SDR.</p>
 
