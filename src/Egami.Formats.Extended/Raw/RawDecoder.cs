@@ -69,6 +69,9 @@ internal static class RawDecoder
                 MaxDegreeOfParallelism = Math.Max(1, input.Context.MaxParallelism),
                 CancellationToken = input.CancellationToken,
             };
+            // Each unit that runs at once holds a buffer of its own size; a tight memory budget lets fewer run together.
+            long unitBytes = (long)sensor.UnitWidth * sensor.UnitHeight * sensor.Samples * 2;
+            parallel.MaxDegreeOfParallelism = (int)Math.Clamp(input.Limits.MaxTotalBytes / unitBytes, 1, parallel.MaxDegreeOfParallelism);
             if (units == 1 || parallel.MaxDegreeOfParallelism == 1)
             {
                 for (int u = 0; u < units; u++)
@@ -80,20 +83,13 @@ internal static class RawDecoder
             {
                 // Damage is reported after the units have run, in unit order, so a strict read throws the first as it is.
                 List<(int Unit, string Message)> reports = [];
-                try
+                RawParallel.For(0, units, parallel, u => Unit(sensor, tiff, input, pixels, u, fields, (i, m) =>
                 {
-                    RawParallel.For(0, units, parallel, u => Unit(sensor, tiff, input, pixels, u, fields, (i, m) =>
+                    lock (reports)
                     {
-                        lock (reports)
-                        {
-                            reports.Add((i, m));
-                        }
-                    }));
-                }
-                catch (AggregateException e) when (e.InnerExceptions.Count > 0)
-                {
-                    System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
-                }
+                        reports.Add((i, m));
+                    }
+                }));
 
                 foreach ((int unit, string message) in reports.OrderBy(r => r.Unit))
                 {
@@ -159,7 +155,7 @@ internal static class RawDecoder
             return;
         }
 
-        if (offset + count > tiff.Length)
+        if (count > tiff.Length - offset)
         {
             damaged(u, $"Strip or tile {u} runs past the end of the file; what is missing reads as black.");
             count = tiff.Length - offset;
@@ -176,7 +172,7 @@ internal static class RawDecoder
                 Stored(sensor, tiff, input, pixels, (int)offset, (int)count, x0, y0, cols, rows, damaged, u);
             }
         }
-        catch (Exception e) when (e is InvalidDataException or EgamiException)
+        catch (Exception e) when (e is InvalidDataException or EgamiException and not LimitExceededException)
         {
             damaged(u, $"Strip or tile {u} is damaged ({e.Message}); what did not decode reads as black.");
         }
@@ -199,7 +195,7 @@ internal static class RawDecoder
                 Deflated(sensor, tiff.Data.AsMemory(offset, count), pixels, x0, y0, cols, rows, input, damaged, u);
                 break;
             case CompressionJpeg when IsLossless(data):
-                Lossless(sensor, tiff.Data, offset, count, pixels, x0, y0, cols, rows, damaged, u);
+                Lossless(sensor, tiff.Data, offset, count, pixels, x0, y0, cols, rows, input, damaged, u);
                 break;
             case CompressionJpeg:
             case CompressionLossyJpeg:
@@ -617,7 +613,7 @@ internal static class RawDecoder
         }
     }
 
-    private static void Lossless(RawSensor sensor, byte[] file, int offset, int count, RawPixels pixels, int x0, int y0, int cols, int rows, Action<int, string> damaged, int u)
+    private static void Lossless(RawSensor sensor, byte[] file, int offset, int count, RawPixels pixels, int x0, int y0, int cols, int rows, EgamiInput input, Action<int, string> damaged, int u)
     {
         LosslessJpeg jpeg = LosslessJpeg.OpenReused(file, offset, count);
         long samples = jpeg.SampleCount;
@@ -627,6 +623,7 @@ internal static class RawDecoder
             throw new InvalidDataException("The lossless JPEG is larger than its strip or tile.");
         }
 
+        input.CheckMemory(Math.Max(samples, unitSamples) * sizeof(ushort));
         ushort[] buffer = ArrayPool<ushort>.Shared.Rent((int)Math.Max(samples, unitSamples));
         try
         {
@@ -672,6 +669,13 @@ internal static class RawDecoder
         if (samples is not (1 or 3))
         {
             throw new NotSupportedException($"Egami reads lossy raw data with 1 or 3 samples, not {samples}.");
+        }
+
+        // The size is read from the header first: a unit's image is never larger than the unit.
+        RasterInfo info = Raster.Probe(data, format, context, options);
+        if (info.Width > sensor.UnitWidth || info.Height > sensor.UnitHeight)
+        {
+            throw new InvalidDataException($"The strip's or tile's image is {info.Width} × {info.Height}, larger than the {sensor.UnitWidth} × {sensor.UnitHeight} it stands for.");
         }
 
         if (sensor.Float)

@@ -205,11 +205,21 @@ internal static class DngSources
         if (raster.Metadata.FormatDetails is RawDetails { Output: RawOutput.Mosaic, CfaPattern: string pattern } details
             && (typeof(TPixel) == typeof(Gray16) || typeof(TPixel) == typeof(GrayF32)))
         {
-            return Mosaic(raster, details, pattern, input, warnings);
+            Rect whole = new(0, 0, raster.Width, raster.Height);
+            if (!details.Moved && Inside(details.ActiveArea, whole) && Inside(details.CropArea, whole))
+            {
+                return Mosaic(raster, details, pattern, input, warnings);
+            }
+
+            warnings.Add("DngMosaicMoved", "The RAW mosaic was cropped, resized or turned, or its areas do not lie in it, so its colour filter array no longer says what each pixel holds; the DNG is written as LinearRaw.");
         }
 
         return LinearRaw(raster, input);
     }
+
+    /// <summary>Gets whether an area is unset or lies in the image.</summary>
+    private static bool Inside(Rect area, Rect image) =>
+        area.Width <= 0 || (area.X >= 0 && area.Y >= 0 && area.Height > 0 && area.X <= image.Width - area.Width && area.Y <= image.Height - area.Height);
 
     private static RawFrame Frame(int width, int height, int samples, bool isFloat)
     {

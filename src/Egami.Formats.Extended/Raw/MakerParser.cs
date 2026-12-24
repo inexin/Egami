@@ -342,6 +342,12 @@ internal static class MakerParser
                 }
             }
 
+            if (frame.OwnBlackOnly && row.White > 0)
+            {
+                bool otherDepth = row.Bits > 0 && frame.Sensor.Bits is > 0 and <= 16 && frame.Sensor.Bits != row.Bits;
+                frame.White = [row.White * (otherDepth ? Math.Pow(2, frame.Sensor.Bits - row.Bits) : 1)];
+            }
+
             if (!frame.HasOwnLevels && row.White > 0)
             {
                 frame.BlackRows = row.BlackRepeat.Rows;
@@ -390,13 +396,13 @@ internal static class MakerParser
         long at = ifd.Int(RawTags.JpegInterchangeFormat);
         long length = ifd.Int(RawTags.JpegInterchangeFormatLength);
         int width = (int)ifd.Int(RawTags.ImageWidth), height = (int)ifd.Int(RawTags.ImageLength);
-        if (at > 0 && length > 0)
+        if (DngParser.Placed(at, length))
         {
             return new RawPreviewSource(width, height, true, ifd.File.Origin + at, length, ifd);
         }
 
         if (ifd.Int(RawTags.Compression, 1) == 6 && ifd.Ints(RawTags.StripOffsets, 1) is { Length: 1 } o && ifd.Ints(RawTags.StripByteCounts, 1) is { Length: 1 } n
-            && ifd.Int(RawTags.Photometric, 6) is 2 or 6 && ifd.Int(RawTags.BitsPerSample, 8) == 8)
+            && ifd.Int(RawTags.Photometric, 6) is 2 or 6 && ifd.Int(RawTags.BitsPerSample, 8) == 8 && DngParser.Placed(o[0], n[0]))
         {
             return new RawPreviewSource(width, height, true, ifd.File.Origin + o[0], n[0], ifd);
         }
@@ -407,8 +413,8 @@ internal static class MakerParser
     /// <summary>A sensor description for a strip-stored maker raw IFD, with the codec that decodes it.</summary>
     internal static RawSensor Sensor(RawIfd ifd, RawCodec codec, int width, int height, int bits, object? data = null, long offset = -1, long count = -1)
     {
-        long[] offsets = offset >= 0 ? [offset] : ifd.Ints(RawTags.StripOffsets) ?? ifd.Ints(RawTags.TileOffsets) ?? [];
-        long[] counts = count >= 0 ? [count] : ifd.Ints(RawTags.StripByteCounts) ?? ifd.Ints(RawTags.TileByteCounts) ?? [];
+        long[] offsets = DngParser.InFile(offset >= 0 ? [offset] : ifd.Ints(RawTags.StripOffsets) ?? ifd.Ints(RawTags.TileOffsets) ?? []);
+        long[] counts = DngParser.InFile(count >= 0 ? [count] : ifd.Ints(RawTags.StripByteCounts) ?? ifd.Ints(RawTags.TileByteCounts) ?? []);
         bool tiled = offset < 0 && ifd.Has(RawTags.TileOffsets);
         return new RawSensor
         {
@@ -618,6 +624,7 @@ internal static class MakerParser
         object? table = compression == 65535 ? PentaxTable(note) : null;
         RawFrame frame = new() { Sensor = Sensor(raw, compression == 65535 ? RawCodec.PentaxHuffman : RawCodec.Tiff, width, height, bits, table) };
         frame.Cfa = TiffEpCfa(raw) ?? ExifCfa(exif) ?? Bayer("RGGB");
+        frame.White = [(1 << Math.Clamp(bits, 1, 16)) - 1];
         if (note is not null)
         {
             // Tag 0x0200 does not hold the sensor's black on every body (a K-5 says 65 for about 512): black comes from the camera table.
@@ -818,12 +825,12 @@ internal static class MakerParser
             {
                 frame.BlackRows = frame.BlackColumns = 2;
                 frame.Black = black;
-                frame.HasOwnLevels = true;
+                frame.HasOwnLevels = frame.OwnBlackOnly = true;
             }
 
             if (processing.Ints(0x0612, 1) is { Length: 1 } left && processing.Ints(0x0613, 1) is { Length: 1 } top
                 && processing.Ints(0x0614, 1) is { Length: 1 } cw && processing.Ints(0x0615, 1) is { Length: 1 } ch
-                && cw[0] > 0 && ch[0] > 0 && left[0] + cw[0] <= width && top[0] + ch[0] <= height)
+                && left[0] >= 0 && top[0] >= 0 && cw[0] > 0 && ch[0] > 0 && left[0] + cw[0] <= width && top[0] + ch[0] <= height)
             {
                 frame.Active = new Rect((int)left[0], (int)top[0], (int)cw[0], (int)ch[0]);
                 frame.Crop = (0, 0, cw[0], ch[0]);
@@ -1097,7 +1104,7 @@ internal static class MakerParser
     private static Rect? RecordedByPanasonic(RawIfd ifd0) =>
         ifd0.Ints(0x0004, 1) is { Length: 1 } top && ifd0.Ints(0x0005, 1) is { Length: 1 } left
             && ifd0.Ints(0x0006, 1) is { Length: 1 } bottom && ifd0.Ints(0x0007, 1) is { Length: 1 } right
-            && bottom[0] > top[0] && right[0] > left[0]
+            && top[0] >= 0 && left[0] >= 0 && bottom[0] > top[0] && right[0] > left[0]
             ? new Rect((int)left[0], (int)top[0], (int)(right[0] - left[0]), (int)(bottom[0] - top[0]))
             : null;
 
@@ -1149,7 +1156,7 @@ internal static class MakerParser
 
         if (ifd0.Ints(0x0004, 1) is { Length: 1 } top && ifd0.Ints(0x0005, 1) is { Length: 1 } left
             && ifd0.Ints(0x0006, 1) is { Length: 1 } bottom && ifd0.Ints(0x0007, 1) is { Length: 1 } right
-            && bottom[0] > top[0] && right[0] > left[0] && bottom[0] <= height && right[0] <= width)
+            && top[0] >= 0 && left[0] >= 0 && bottom[0] > top[0] && right[0] > left[0] && bottom[0] <= height && right[0] <= width)
         {
             // The sensor borders (RW2 spec, section 1) are the image's crop. Every row above and below is sensor data, and to
             // the right as many columns as the left border holds (past them some bodies store no image): the active area, as
@@ -1238,12 +1245,7 @@ internal static class MakerParser
         bool setA = model.EndsWith("5D Mark II", StringComparison.OrdinalIgnoreCase) || model.EndsWith("EOS 7D", StringComparison.OrdinalIgnoreCase)
             || model.EndsWith("EOS 50D", StringComparison.OrdinalIgnoreCase) || model.EndsWith("1D Mark IV", StringComparison.OrdinalIgnoreCase)
             || model.EndsWith("EOS 60D", StringComparison.OrdinalIgnoreCase);
-        long firmware = 0;
-        if (note?.Ifd.Ascii(0x0007) is string text && Regex.Match(text, @"(\d+)\.(\d+)\.(\d+)") is { Success: true } version)
-        {
-            firmware = (long.Parse(version.Groups[1].Value, CultureInfo.InvariantCulture) * 1_000_000)
-                + (long.Parse(version.Groups[2].Value, CultureInfo.InvariantCulture) * 1000) + long.Parse(version.Groups[3].Value, CultureInfo.InvariantCulture);
-        }
+        long firmware = CanonFirmware(note?.Ifd.Ascii(0x0007));
 
         int hue = CanonSrawHue(model, firmware, h, v);
 
@@ -1286,6 +1288,19 @@ internal static class MakerParser
         return frame;
     }
 
+    /// <summary>Returns a firmware version string's a.b.c as a × 10⁶ + b × 10³ + c, or 0.</summary>
+    internal static long CanonFirmware(string? text)
+    {
+        // The tag says "Firmware Version 1.0.7" or the like: its start is all that is looked at, and each number is short.
+        if (text is null || Regex.Match(text[..Math.Min(text.Length, 64)], @"([0-9]{1,6})\.([0-9]{1,6})\.([0-9]{1,6})") is not { Success: true } version)
+        {
+            return 0;
+        }
+
+        return (long.Parse(version.Groups[1].Value, CultureInfo.InvariantCulture) * 1_000_000)
+            + (long.Parse(version.Groups[2].Value, CultureInfo.InvariantCulture) * 1000) + long.Parse(version.Groups[3].Value, CultureInfo.InvariantCulture);
+    }
+
     /// <summary>
     /// Gets the hue offset formula set A adds to an sRAW or mRAW file's chroma, as Adobe DNG Converter applies it (measured by
     /// changing only a file's firmware string): four times a group's luma samples for the 50D before firmware 1.0.6 and the
@@ -1326,11 +1341,13 @@ internal static class MakerParser
         RawSensor sensor = Sensor(raw, RawCodec.Canon, width, height, 14, new CanonSlices(slices));
         RawFrame frame = new() { Sensor = sensor };
         frame.Cfa = Bayer("RGGB");
+        // Without a camera table line, clipping is at the depth of the coded samples.
+        frame.White = [(1 << header.Precision) - 1];
         if (note?.Ifd.Ints(0x00E0, 17) is { Length: >= 9 } info && info[1] > 0 && info[2] > 0)
         {
             // SensorInfo: sensor width and height, then the active area's left, top, right and bottom, inclusive.
             int left = (int)info[5], top = (int)info[6], right = (int)info[7], bottom = (int)info[8];
-            if (right > left && bottom > top && right < info[1] && bottom < info[2])
+            if (left >= 0 && top >= 0 && right > left && bottom > top && right < info[1] && bottom < info[2] && right < width && bottom < height)
             {
                 frame.Active = new Rect(left, top, right - left + 1, bottom - top + 1);
                 frame.Crop = (0, 0, frame.Active.Width, frame.Active.Height);

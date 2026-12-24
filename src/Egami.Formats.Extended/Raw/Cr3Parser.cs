@@ -413,7 +413,9 @@ internal static class Cr3Parser
                     }
 
                 case "co64" when c.Length >= 16 && BinaryPrimitives.ReadUInt32BigEndian(c[4..]) > 0:
-                    offset = (long)Math.Min(BinaryPrimitives.ReadUInt64BigEndian(c[8..]), long.MaxValue);
+                    // No file Egami reads reaches past 2 GB: a sample placed there is left out.
+                    ulong wide = BinaryPrimitives.ReadUInt64BigEndian(c[8..]);
+                    offset = wide <= int.MaxValue ? (long)wide : -1;
                     break;
                 case "stco" when c.Length >= 12 && BinaryPrimitives.ReadUInt32BigEndian(c[4..]) > 0:
                     offset = BinaryPrimitives.ReadUInt32BigEndian(c[8..]);

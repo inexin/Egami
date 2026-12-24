@@ -55,10 +55,10 @@ internal sealed class RawSensor
     public object? CodecData { get; init; }
 
     /// <summary>Gets the number of units across.</summary>
-    public int UnitsAcross => (Width + UnitWidth - 1) / UnitWidth;
+    public int UnitsAcross => (int)(((long)Width + UnitWidth - 1) / UnitWidth);
 
     /// <summary>Gets the number of units down.</summary>
-    public int UnitsDown => (Height + UnitHeight - 1) / UnitHeight;
+    public int UnitsDown => (int)(((long)Height + UnitHeight - 1) / UnitHeight);
 }
 
 /// <summary>The colour filter array: which colour plane each position of the repeating pattern samples.</summary>
@@ -292,6 +292,11 @@ internal sealed class RawFrame
 
     /// <summary>Gets or sets whether the file gave its own black levels, which the camera table must not replace.</summary>
     public bool HasOwnLevels { get; set; }
+
+    /// <summary>
+    /// Gets or sets whether the file's own levels are a black level only, so the white level still comes from the camera table.
+    /// </summary>
+    public bool OwnBlackOnly { get; set; }
 
     /// <summary>Gets or sets masked sensor pixels to measure black from when no black level is known, or <see langword="null"/>.</summary>
     public Rect? MaskedArea { get; set; }

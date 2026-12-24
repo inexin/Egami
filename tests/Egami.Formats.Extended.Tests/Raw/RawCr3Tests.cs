@@ -61,6 +61,23 @@ public class RawCr3Tests
         Assert.True(error is EgamiException or NotSupportedException, error?.ToString());
     }
 
+    [Fact]
+    public void APreviewTrackPlacedPastAnyFileIsLeftOut()
+    {
+        byte[] file = Cr3(jpegAt: long.MaxValue);
+        RasterInfo info = Raster.Probe(file, Context, new RawReaderOptions { Output = RawOutput.Preview, PreviewIndex = 0 });
+        Assert.Equal((24, 16), (info.Width, info.Height));
+        using Raster<Rgb8> preview = Raster.Load<Rgb8>(file, Context, new RawReaderOptions { Output = RawOutput.Preview, PreviewIndex = 0 });
+        Assert.Equal((24, 16), (preview.Width, preview.Height));
+    }
+
+    [Fact]
+    public void ATimedMetadataTrackPlacedPastAnyFileIsLeftOut()
+    {
+        using Raster<Rgb8> preview = Raster.Load<Rgb8>(Cr3(metadataAt: long.MaxValue), Context, new RawReaderOptions { Output = RawOutput.Preview });
+        Assert.Equal((48, 32), (preview.Width, preview.Height));
+    }
+
     private static byte[] Jpeg(int width, int height)
     {
         using Raster<Rgb8> raster = Raster.Create<Rgb8>(width, height);
@@ -113,7 +130,7 @@ public class RawCr3Tests
         BinaryPrimitives.WriteUInt16BigEndian(entry.AsSpan(6), 1);
         BinaryPrimitives.WriteUInt16BigEndian(entry.AsSpan(24), (ushort)width);
         BinaryPrimitives.WriteUInt16BigEndian(entry.AsSpan(26), (ushort)height);
-        byte[] craw = Box("CRAW", entry, Box(kind, new byte[kind == "CMP1" ? 52 : 4]));
+        byte[] craw = kind == "CTMD" ? Box("CTMD", new byte[8]) : Box("CRAW", entry, Box(kind, new byte[kind == "CMP1" ? 52 : 4]));
         byte[] stsd = Box("stsd", U32(0), U32(1), craw);
         byte[] stsz = Box("stsz", U32(0), U32(0), U32(1), U32(size));
         byte[] co64 = Box("co64", U32(0), U32(1), U64(offset));
@@ -123,7 +140,7 @@ public class RawCr3Tests
     private static byte[] Tiff(TiffBuilder.Ifd ifd) => TiffBuilder.Write(ifd);
 
     /// <summary>Builds the file twice: once to learn where mdat's samples land, once with those offsets.</summary>
-    private static byte[] Cr3()
+    private static byte[] Cr3(long? jpegAt = null, long? metadataAt = null)
     {
         byte[] full = Jpeg(48, 32), prvw = Jpeg(24, 16), thumb = Jpeg(16, 12);
         byte[] raw = new byte[64];
@@ -142,7 +159,8 @@ public class RawCr3Tests
         {
             byte[] canon = Uuid("85c0b687820f11e08111f4ce462b6a48",
                 Box("CMT1", Tiff(ifd0)), Box("CMT2", Tiff(exif)), Box("CMT3", new byte[16]), Box("CMT4", Tiff(gps)), Box("THMB", thmbHeader, thumb));
-            byte[] moov = Box("moov", canon, Track(48, 32, "JPEG", fullAt, full.Length), Track(96, 64, "CMP1", rawAt, raw.Length));
+            byte[][] timed = metadataAt is long at ? [Track(0, 0, "CTMD", at, 100)] : [];
+            byte[] moov = Box("moov", [canon, Track(48, 32, "JPEG", jpegAt ?? fullAt, full.Length), Track(96, 64, "CMP1", rawAt, raw.Length), .. timed]);
             byte[] preview = Uuid("eaf42b5e1c984b88b9fbb7dc406e4d16", new byte[8], Box("PRVW", prvwHeader, prvw));
             byte[] ftyp = Box("ftyp", "crx "u8.ToArray(), U32(1), "crx isom"u8.ToArray());
             byte[] mdat = Box("mdat", full, raw);

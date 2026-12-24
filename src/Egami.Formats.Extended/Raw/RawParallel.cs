@@ -1,3 +1,5 @@
+using System.Runtime.ExceptionServices;
+
 namespace Egami.Formats.Extended.Raw;
 
 /// <summary>
@@ -10,7 +12,16 @@ internal static class RawParallel
     {
         if (options.MaxDegreeOfParallelism != 1)
         {
-            Parallel.For(from, to, options, body);
+            try
+            {
+                Parallel.For(from, to, options, body);
+            }
+            catch (AggregateException e) when (e.InnerExceptions.Count > 0)
+            {
+                // Callers see what the body threw, whatever the thread count.
+                ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
+            }
+
             return;
         }
 

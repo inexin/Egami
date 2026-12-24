@@ -307,15 +307,23 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
         {
             file.Source.Ensure(end);
         }
-        return RawDecoder.Decode(sensor, file.Tiff, input, (unit, message) =>
+        try
         {
-            if (strict)
+            return RawDecoder.Decode(sensor, file.Tiff, input, (unit, message) =>
             {
-                throw input.Corrupt(unit >= 0 && unit < units ? sensor.Offsets[unit] : 0, message);
-            }
+                if (strict)
+                {
+                    throw input.Corrupt(unit >= 0 && unit < units ? sensor.Offsets[unit] : 0, message);
+                }
 
-            warnings.Add("DataDamaged", message);
-        });
+                warnings.Add("DataDamaged", message);
+            });
+        }
+        catch (InvalidDataException e)
+        {
+            // The maker decoders report data they cannot read this way; loads and conversions throw the same exception.
+            throw input.Corrupt(0, e.Message);
+        }
     }
 
     private static Raster<TPixel> Mosaic<TPixel>(RawFile file, EgamiInput input, bool strict, RawWarnings warnings)
@@ -508,7 +516,7 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
             RawFrame frame = file.Frame;
             RawSensor sensor = frame.Sensor;
             List<RawPreviewSource> previews = file.Previews;
-            long sensorBytes = (long)sensor.Width * sensor.Height * sensor.Samples * (sensor.Float ? 4 : 2);
+            long sensorBytes = Math.Min(RawPixels.ByteCount(sensor.Width, sensor.Height, sensor.Samples, sensor.Float), long.MaxValue / 2);
             RawOutput output = raw.Output;
             int previewIndex = raw.PreviewIndex ?? 0;
             if (output == RawOutput.Developed && options.MinimumSize is Size minimum && options.Region is null)

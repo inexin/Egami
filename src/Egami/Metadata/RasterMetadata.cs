@@ -93,6 +93,11 @@ public abstract class FormatDetails
     {
     }
 
+    /// <summary>Notes that pixels moved or the size changed (a resize, crop, turn, flip and the like), for details tied to places.</summary>
+    internal virtual void PixelsMoved()
+    {
+    }
+
     internal virtual void ClearColorTags()
     {
     }
