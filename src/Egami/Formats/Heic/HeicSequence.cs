@@ -28,7 +28,8 @@ internal interface IHevcTrackDecoder
     /// <summary>Lets the pictures still waiting out, at the end of the track.</summary>
     void Flush();
 
-    /// <summary>Takes the next picture in output order, cropped to its conformance window. The planes are the caller's.</summary>
+    /// <summary>Takes the next picture in output order, cropped to its conformance window. The planes may be the
+    /// decoder's own picture: they hold until the next <see cref="TryTake"/> or <see cref="TrySkip"/>.</summary>
     bool TryTake(out HeifPlanes planes);
 
     /// <summary>Drops the next picture in output order, if there is one, without making its planes.</summary>

@@ -82,7 +82,7 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
     }
 
     /// <summary>The planes inside the conformance window, as HM writes them.</summary>
-    private static HeifPlanes Planes(HevcPicture picture, bool copy = false)
+    private static HeifPlanes Planes(HevcPicture picture)
     {
         HevcSps sps = picture.Sps;
         int planes = sps.ChromaArrayType == 0 ? 1 : 3;
@@ -95,7 +95,7 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             int width = sps.OutputWidth / sx, height = sps.OutputHeight / sy;
             ushort[] source = picture.Planes[c];
             int stride = picture.Widths[c];
-            if (!copy && left == 0 && top == 0 && width == stride && height == picture.Heights[c])
+            if (left == 0 && top == 0 && width == stride && height == picture.Heights[c])
             {
                 samples[c] = source;
             }
@@ -122,6 +122,7 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
         private readonly EgamiInput _input;
         private readonly List<(HevcDpbPicture Picture, int Poc)> _output = [];
         private readonly Queue<HevcDpbPicture> _pictures = new();
+        private HevcDpbPicture? _taken;
 
         private readonly HevcCodec _codec;
 
@@ -155,12 +156,14 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
 
         public bool TryTake(out HeifPlanes planes)
         {
+            // The caller is done with the planes it had, so their picture can be used again: a track holds only what its
+            // references need, and one picture whose planes are lent out.
+            ReleaseTaken();
             if (_pictures.TryDequeue(out HevcDpbPicture? output))
             {
-                // A copy, so the decoder can use the picture again: a track holds only what its references need.
                 _codec.TakeColor(output.Picture.Sps);
-                planes = Planes(output.Picture, copy: true);
-                HevcSequenceDecoder.Release(output);
+                planes = Planes(output.Picture);
+                _taken = output;
                 return true;
             }
 
@@ -170,6 +173,7 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
 
         public bool TrySkip()
         {
+            ReleaseTaken();
             if (!_pictures.TryDequeue(out HevcDpbPicture? output))
             {
                 return false;
@@ -178,6 +182,15 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             _codec.TakeColor(output.Picture.Sps);
             HevcSequenceDecoder.Release(output);
             return true;
+        }
+
+        private void ReleaseTaken()
+        {
+            if (_taken is not null)
+            {
+                HevcSequenceDecoder.Release(_taken);
+                _taken = null;
+            }
         }
 
         /// <summary>Gets how many pictures the decoder holds, for tests.</summary>

@@ -302,9 +302,12 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
     /// <summary>The AV1 codec's part of the HEIF item layout.</summary>
     internal static readonly HeifImageCodec Codec = new("av01", AvifProperties.AlphaUrn);
 
-    /// <summary>Writes the HEIF file of an image coded whole or as a grid.</summary>
+    /// <summary>
+    /// Writes the HEIF file of an image coded whole or as a grid. With <paramref name="evenGrid"/>, a subsampled grid of an odd
+    /// size is described with even sides and cropped back; without it, the size given is written as it is.
+    /// </summary>
     internal static void WriteFile(Stream output, int width, int height, CodedImage color, CodedImage? alpha, int primaries, int transfer, int matrix,
-        FileMetadata? metadata = null, GainMapItem? gainMap = null)
+        FileMetadata? metadata = null, GainMapItem? gainMap = null, bool evenGrid = false)
     {
         Av1SequenceHeader sequence = color.First.Sequence;
         List<string> brands = ["avif", "mif1", "miaf"];
@@ -327,7 +330,7 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
                 gainMap.Stream.Sequence.Monochrome, gainMap.Info, gainMap.AlternatePrimaries, gainMap.AlternateTransfer);
         // A grid of subsampled chroma has even sides (MIAF 7.3.11.4.2): an odd image gets one more column or row, cropped off by clap.
         byte[]? clap = null;
-        if (color.IsGrid)
+        if (evenGrid && color.IsGrid)
         {
             int gridWidth = width + (width & (sequence.Chroma is ChromaFormat.Yuv420 or ChromaFormat.Yuv422 ? 1 : 0));
             int gridHeight = height + (height & (sequence.Chroma == ChromaFormat.Yuv420 ? 1 : 0));
