@@ -81,8 +81,8 @@ internal sealed class StackFlattener : LayerFlattener
             return;
         }
 
-        float[] buffer = clipped ? Scratch() : Allocate((long)_stride * _width * _height);
-        float[]? clip = clipped ? null : Allocate((long)_width * _height);
+        float[] buffer = clipped ? Scratch() : LayerCanvas();
+        float[]? clip = clipped ? null : LayerPlane();
         Rect area = Render(pixels, x, y, mask, buffer, clip);
         if (clipped)
         {
@@ -107,6 +107,12 @@ internal sealed class StackFlattener : LayerFlattener
         }
 
         (canvas, drawn) = (frame.Canvas, frame.Drawing);
+        if (!frame.Hidden)
+        {
+            // The caller may change any of it.
+            frame.Content = Canvas;
+        }
+
         return !frame.Hidden;
     }
 
@@ -122,7 +128,11 @@ internal sealed class StackFlattener : LayerFlattener
 
         bool hidden = parent.Hidden || !group.IsVisible || (clipped && parent.Pending!.Hidden);
         bool passThrough = group.IsPassThrough && !clipped;
-        _frames.Add(new GroupFrame(GroupCanvas(parent, hidden, passThrough), hidden, group, mask, passThrough) { Drawn = passThrough && parent.Drawn });
+        _frames.Add(new GroupFrame(GroupCanvas(parent, hidden, passThrough), hidden, group, mask, passThrough)
+        {
+            Drawn = passThrough && parent.Drawn,
+            Content = passThrough ? parent.Content : default,
+        });
     }
 
     /// <summary>Closes the group <see cref="BeginGroup"/> opened last.</summary>
@@ -168,13 +178,20 @@ internal sealed class StackFlattener : LayerFlattener
         Flush(frame);
         _frames.RemoveAt(_frames.Count - 1);
         GroupFrame parent = (GroupFrame)_frames[^1];
+        StackLayer group = frame.Layer;
+        bool toBasis = group.IsClipped && !group.ClipsToBackdrop && parent.Pending is not null;
         if (frame.Hidden)
         {
+            // What is clipped to a hidden group is hidden with it.
+            if (!toBasis)
+            {
+                parent.Pending = new LayerPending(null, null, default, group, hidden: true);
+            }
+
             return;
         }
 
         parent.Drawing = Union(parent.Drawing, frame.Drawing);
-        StackLayer group = frame.Layer;
         if (frame.PassThrough)
         {
             MixPassThrough(frame, parent, group.Opacity, _stride == 4 ? group.Compositing?.CompositeIn : null);
@@ -182,16 +199,29 @@ internal sealed class StackFlattener : LayerFlattener
             return;
         }
 
-        float[] clip = CutGroup(frame, 1);
-        if (group.IsClipped && !group.ClipsToBackdrop && parent.Pending is { Hidden: false } basis)
+        // A group nothing was drawn in shows nothing, unless its mode changes what is under it where it is transparent.
+        if (!Unbounded(group) && frame.Content.Width <= 0)
         {
-            BlendDown(frame.Canvas, Unbounded(group) ? Canvas : basis.Area, Blend(group), basis.Buffer!, basis.Clip);
-            Release(frame.Canvas);
-            Release(clip);
+            Recycle(frame.Canvas, frame.Content);
+            if (!toBasis)
+            {
+                parent.Drawn = true;
+                parent.Pending = new LayerPending(null, null, default, group, hidden: true);
+            }
+
             return;
         }
 
-        parent.Pending = new LayerPending(frame.Canvas, clip, Canvas, group, hidden: false);
+        float[] clip = CutGroup(frame, 1);
+        if (group.IsClipped && !group.ClipsToBackdrop && parent.Pending is { Hidden: false } basis)
+        {
+            BlendDown(frame.Canvas, Intersect(Unbounded(group) ? Canvas : basis.Area, basis.Area), Blend(group), basis.Buffer!, basis.Clip);
+            Recycle(frame.Canvas, frame.Content);
+            RecyclePlane(clip, frame.Content);
+            return;
+        }
+
+        parent.Pending = new LayerPending(frame.Canvas, clip, frame.Content, group, hidden: false);
     }
 
     private protected override void Draw(Frame frame, Pending pending)
@@ -233,25 +263,11 @@ internal sealed class StackFlattener : LayerFlattener
 
     private Rect Canvas => new(0, 0, _width, _height);
 
-    private static Rect Union(Rect a, Rect b)
-    {
-        if (a.Width <= 0 || a.Height <= 0)
-        {
-            return b;
-        }
-
-        if (b.Width <= 0 || b.Height <= 0)
-        {
-            return a;
-        }
-
-        int x = Math.Min(a.X, b.X), y = Math.Min(a.Y, b.Y);
-        return new Rect(x, y, Math.Max(a.Right, b.Right) - x, Math.Max(a.Bottom, b.Bottom) - y);
-    }
-
     /// <summary>Returns whether a mode changes the backdrop where the source is transparent, so it works on the whole canvas.</summary>
     private static bool Unbounded(in StackLayer layer) => layer.Compositing?.Unbounded ?? layer.BlendMode is BlendMode.Clear or BlendMode.Source
         or BlendMode.SourceIn or BlendMode.DestinationIn or BlendMode.SourceOut or BlendMode.DestinationAtop or BlendMode.Modulate;
+
+    private protected override Rect DrawnArea(Pending pending) => Unbounded(((LayerPending)pending).Layer) ? Canvas : pending.Area;
 
     protected override string Message(string id, List<string> names) => id == "Layers.BlendModeUnknown"
         ? $"Layers with a blend mode Egami does not have were blended Normal: {Listed(names)}."

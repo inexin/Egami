@@ -26,6 +26,23 @@ internal abstract class LayerFlattener
     private protected long _bytes;
     private readonly Dictionary<string, List<string>> _skipped = new(StringComparer.Ordinal);
     private readonly Dictionary<float[], long> _rented = new(ReferenceEqualityComparer.Instance);
+    private long _work;
+
+    // Cleared buffers kept for the next layer, a canvas and a coverage plane, so that a layer costs what it covers.
+    private float[]? _spareCanvas;
+    private float[]? _sparePlane;
+
+    /// <summary>
+    /// How many times <see cref="SafetyLimits.MaxPixels"/> one flattening's layers, groups and masks may cover together.
+    /// </summary>
+    internal const int WorkPerPixelLimit = 256;
+
+    /// <summary>Gets the token that cancels the flattening.</summary>
+    public CancellationToken CancellationToken { get; init; }
+
+    /// <summary>Returns the pixels a flattening, or the layers of one file, may cover together within the limits.</summary>
+    internal static long WorkLimit(SafetyLimits limits) =>
+        limits.MaxPixels > long.MaxValue / WorkPerPixelLimit ? long.MaxValue : limits.MaxPixels * WorkPerPixelLimit;
 
     /// <summary>Starts a flattening; the derived class adds the frame everything flattens into, a canvas of <see cref="NewCanvas"/>.</summary>
     /// <param name="width">The canvas width.</param>
@@ -43,6 +60,66 @@ internal abstract class LayerFlattener
     /// <summary>Returns a clear canvas.</summary>
     private protected float[] NewCanvas() => Allocate((long)_stride * _width * _height);
 
+    /// <summary>Returns a clear canvas, one kept by <see cref="Recycle"/> when there is one.</summary>
+    private protected float[] LayerCanvas()
+    {
+        float[]? spare = _spareCanvas;
+        _spareCanvas = null;
+        return spare ?? NewCanvas();
+    }
+
+    /// <summary>Returns a clear coverage plane of the canvas's size, one kept by <see cref="RecyclePlane"/> when there is one.</summary>
+    private protected float[] LayerPlane()
+    {
+        float[]? spare = _sparePlane;
+        _sparePlane = null;
+        return spare ?? Allocate((long)_width * _height);
+    }
+
+    /// <summary>Takes back a canvas that is 0 outside <paramref name="content"/>, to clear and use again.</summary>
+    private protected void Recycle(float[] canvas, Rect content)
+    {
+        if (_spareCanvas is null)
+        {
+            Clear(canvas, content);
+            _spareCanvas = canvas;
+        }
+        else
+        {
+            Release(canvas);
+        }
+    }
+
+    /// <summary>Takes back a coverage plane that is 0 outside <paramref name="content"/>, to clear and use again.</summary>
+    private protected void RecyclePlane(float[] plane, Rect content)
+    {
+        if (_sparePlane is null)
+        {
+            for (int y = content.Y; y < content.Bottom; y++)
+            {
+                plane.AsSpan((y * _width) + content.X, content.Width).Clear();
+            }
+
+            _sparePlane = plane;
+        }
+        else
+        {
+            Release(plane);
+        }
+    }
+
+    /// <summary>Counts <paramref name="pixels"/> of work against the limit, and stops when cancelled.</summary>
+    private protected void Charge(long pixels)
+    {
+        CancellationToken.ThrowIfCancellationRequested();
+        _work += pixels;
+        long limit = WorkLimit(_context.Limits);
+        if (_work > limit)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limit, _work);
+        }
+    }
+
     /// <summary>Returns every buffer the flattening still holds to the pool; the flattener cannot be used after.</summary>
     public virtual void ReleaseAll()
     {
@@ -51,7 +128,7 @@ internal abstract class LayerFlattener
             Release(buffer);
         }
 
-        _scratch = null;
+        _scratch = _spareCanvas = _sparePlane = null;
         _frames.Clear();
     }
 
@@ -108,10 +185,16 @@ internal abstract class LayerFlattener
             return parent.Canvas;
         }
 
-        float[] canvas = Allocate((long)_stride * _width * _height);
+        float[] canvas = LayerCanvas();
         if (passThrough)
         {
-            parent.Canvas.AsSpan(0, _stride * _width * _height).CopyTo(canvas);
+            Rect content = parent.Content;
+            Charge((long)content.Width * content.Height);
+            for (int y = content.Y; y < content.Bottom; y++)
+            {
+                int at = _stride * ((y * _width) + content.X);
+                parent.Canvas.AsSpan(at, _stride * content.Width).CopyTo(canvas.AsSpan(at));
+            }
         }
 
         return canvas;
@@ -125,7 +208,11 @@ internal abstract class LayerFlattener
     {
         float[] before = parent.Canvas;
         float[] after = group.Canvas;
-        for (int y = 0; y < _height; y++)
+
+        // Outside what either canvas holds, both are 0.
+        Rect content = group.Content = Union(group.Content, parent.Content);
+        Charge((long)content.Width * content.Height);
+        for (int y = content.Y; y < content.Bottom; y++)
         {
             Span<float> shape = _row.AsSpan(0, _width);
             GroupMaskRow(group, y, shape);
@@ -152,7 +239,8 @@ internal abstract class LayerFlattener
             }
         }
 
-        Release(after);
+        parent.Content = content;
+        Recycle(after, content);
     }
 
     /// <summary>
@@ -162,13 +250,14 @@ internal abstract class LayerFlattener
     private protected float[] CutGroup(Frame group, float fill)
     {
         float[] buffer = group.Canvas;
-        float[] clip = Allocate((long)_width * _height);
-        for (int y = 0; y < _height; y++)
+        float[] clip = LayerPlane();
+        Rect held = group.Content;
+        for (int y = held.Y; y < held.Bottom; y++)
         {
             Span<float> shape = _row.AsSpan(0, _width);
             GroupMaskRow(group, y, shape);
             int row = y * _width;
-            for (int x = 0; x < _width; x++)
+            for (int x = held.X; x < held.Right; x++)
             {
                 int at = _stride * (row + x);
                 float s = shape[x];
@@ -192,11 +281,13 @@ internal abstract class LayerFlattener
     {
         if (frame.Pending is { Hidden: false, Buffer: not null } pending)
         {
+            Rect drawn = DrawnArea(pending);
+            frame.Content = Union(frame.Content, drawn);
             Draw(frame, pending);
-            Release(pending.Buffer);
+            Recycle(pending.Buffer, drawn);
             if (pending.Clip is not null)
             {
-                Release(pending.Clip);
+                RecyclePlane(pending.Clip, pending.Area);
             }
         }
 
@@ -206,13 +297,19 @@ internal abstract class LayerFlattener
     /// <summary>Blends a waiting layer onto its frame's canvas.</summary>
     private protected abstract void Draw(Frame frame, Pending pending);
 
+    /// <summary>Returns the part of the canvas drawing a waiting layer may change, outside which its buffer is 0.</summary>
+    private protected virtual Rect DrawnArea(Pending pending) => pending.Area;
+
     /// <summary>
     /// Blends a clipped layer onto its base's content within the base's coverage, which stays the clipping group's, and clears
     /// it from the scratch buffer it was rendered into.
     /// </summary>
     private protected void BlendClipped(float[] buffer, Rect area, in LayerBlend layer, Pending basis)
     {
-        BlendDown(buffer, Intersect(area, basis.Area), layer, basis.Buffer!, basis.Clip);
+        // The part outside the base was rendered too.
+        Rect inside = Intersect(area, basis.Area);
+        Charge(((long)area.Width * area.Height) - ((long)inside.Width * inside.Height));
+        BlendDown(buffer, inside, layer, basis.Buffer!, basis.Clip);
         Clear(buffer, area);
     }
 
@@ -235,6 +332,7 @@ internal abstract class LayerFlattener
             return;
         }
 
+        Charge((long)area.Width * area.Height);
         BlendMode mode = layer.Compositing is null && layer.Formula is null ? ModeOf(layer) : BlendMode.SourceOver;
         float[] row = ArrayPool<float>.Shared.Rent(_stride * area.Width);
         try
@@ -359,6 +457,21 @@ internal abstract class LayerFlattener
     private protected float[] Allocate(long floats)
     {
         long bytes = floats * 4;
+        if (_bytes + bytes > _context.Limits.MaxTotalBytes)
+        {
+            // The buffers kept for reuse are not needed: give them back first.
+            foreach (float[]? spare in (float[]?[])[_spareCanvas, _sparePlane])
+            {
+                if (spare is not null)
+                {
+                    Release(spare);
+                }
+            }
+
+            _spareCanvas = _sparePlane = null;
+        }
+
+        Charge(floats / _stride);
         if (floats > Array.MaxLength || _bytes + bytes > _context.Limits.MaxTotalBytes)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _context.Limits.MaxTotalBytes, _bytes + bytes);
@@ -395,6 +508,23 @@ internal abstract class LayerFlattener
     {
         int x0 = Math.Max(a.X, b.X), y0 = Math.Max(a.Y, b.Y), x1 = Math.Min(a.Right, b.Right), y1 = Math.Min(a.Bottom, b.Bottom);
         return x1 > x0 && y1 > y0 ? new Rect(x0, y0, x1 - x0, y1 - y0) : default;
+    }
+
+    /// <summary>Returns the smallest area holding both.</summary>
+    private protected static Rect Union(Rect a, Rect b)
+    {
+        if (a.Width <= 0 || a.Height <= 0)
+        {
+            return b;
+        }
+
+        if (b.Width <= 0 || b.Height <= 0)
+        {
+            return a;
+        }
+
+        int x = Math.Min(a.X, b.X), y = Math.Min(a.Y, b.Y);
+        return new Rect(x, y, Math.Max(a.Right, b.Right) - x, Math.Max(a.Bottom, b.Bottom) - y);
     }
 
     /// <summary>
@@ -480,6 +610,9 @@ internal abstract class LayerFlattener
         public bool PassThrough { get; } = passThrough;
 
         public Pending? Pending { get; set; }
+
+        /// <summary>Gets or sets the area outside which the canvas is 0.</summary>
+        public Rect Content { get; set; }
     }
 
     /// <summary>A layer rendered and waiting to blend down: its premultiplied content, its coverage (the clip of what is clipped to it) and its area.</summary>

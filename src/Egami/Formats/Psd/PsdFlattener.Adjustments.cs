@@ -20,11 +20,14 @@ internal sealed partial class PsdFlattener
         {
             ReleaseVector();
             _vectorFor = record;
-            _vectorPlane = record.Blocks.TryGetValue("vmsk", out byte[]? data) || record.Blocks.TryGetValue("vsms", out data)
-                ? PsdVectorMask.Rasterize(data, _width, _height)
-                : null;
+            _vectorPlane = null;
+            if (record.Blocks.TryGetValue("vmsk", out byte[]? data) || record.Blocks.TryGetValue("vsms", out data))
+            {
+                _vectorPlane = PsdVectorMask.Rasterize(data, _width, _height, Charge, _context.Limits.MaxTotalBytes);
+            }
             if (_vectorPlane is not null && record.VectorMaskFeather > 0)
             {
+                Charge((long)_width * _height);
                 Blur(_vectorPlane, _width, _height, record.VectorMaskFeather * FeatherSigma);
             }
         }
@@ -102,7 +105,14 @@ internal sealed partial class PsdFlattener
         }
 
         float[] target = basis?.Buffer ?? frame.Canvas;
-        Rect area = basis?.Area ?? new Rect(0, 0, _width, _height);
+        // Where the canvas holds nothing there is nothing to adjust.
+        Rect area = basis?.Area ?? frame.Content;
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return;
+        }
+
+        Charge((long)area.Width * area.Height);
         BlendMode mode = ModeOf(info);
         float opacity = info.Opacity * info.FillOpacity;
         bool gray = IsGray(_file);

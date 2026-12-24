@@ -54,6 +54,7 @@ internal sealed partial class PsdFlattener
         }
 
         float[] plane = Allocate((long)_width * _height);
+        Charge((long)_width * _height);
         for (int y = 0; y < _height; y++)
         {
             MaskRow(record, user ? mask : null, y, 0, plane.AsSpan(y * _width, _width), vector);
@@ -80,8 +81,8 @@ internal sealed partial class PsdFlattener
             return;
         }
 
-        int reach = effects.Reach;
-        Rect area = Intersect(new Rect(p.Area.X - reach, p.Area.Y - reach, p.Area.Width + (2 * reach), p.Area.Height + (2 * reach)), new Rect(0, 0, _width, _height));
+        Rect area = EffectArea(effects, p.Area);
+        Charge((long)area.Width * area.Height * (1 + effects.Items.Count));
         Fx c = new(this, area, p, effects);
         float[]? before = null, backdrop = null;
         try
@@ -132,10 +133,14 @@ internal sealed partial class PsdFlattener
 
             List<PsdEffect> interior = effects.Items.FindAll(e => e.IsInterior);
             List<PsdEffect> strokes = effects.Items.FindAll(e => e.Kind == PsdEffectKind.Stroke);
-            if (effects.InteriorAsGroup && interior.Count > 0)
+            if (effects.InteriorAsGroup)
             {
                 // The interior effects go onto the content, unfilled; the fill opacity then takes both.
-                Atop(c, p.Buffer!, null, interior);
+                if (interior.Count > 0)
+                {
+                    Atop(c, p.Buffer!, null, interior);
+                }
+
                 float fill = info.FillOpacity;
                 for (int y = area.Y; y < area.Bottom && fill < 1; y++)
                 {
@@ -187,6 +192,18 @@ internal sealed partial class PsdFlattener
 
             c.Release();
         }
+    }
+
+    /// <summary>Returns the part of the canvas the effects of a layer covering <paramref name="area"/> may draw in.</summary>
+    private Rect EffectArea(PsdEffects effects, Rect area)
+    {
+        if (area.Width <= 0 || area.Height <= 0)
+        {
+            return default;
+        }
+
+        int reach = effects.Reach;
+        return Intersect(new Rect(area.X - reach, area.Y - reach, area.Width + (2 * reach), area.Height + (2 * reach)), new Rect(0, 0, _width, _height));
     }
 
     /// <summary>Copies the target within <paramref name="area"/> into a new pooled buffer of the area's size.</summary>

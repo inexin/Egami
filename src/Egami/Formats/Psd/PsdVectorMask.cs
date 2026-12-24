@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 
 namespace Egami.Formats.Psd;
 
@@ -18,7 +19,12 @@ internal static class PsdVectorMask
     /// pool, which the caller returns), or <see langword="null"/> when the mask is disabled or its data is unreadable. An inverted
     /// mask comes back inverted.
     /// </summary>
-    public static float[]? Rasterize(ReadOnlySpan<byte> data, int width, int height)
+    /// <param name="data">The block's data.</param>
+    /// <param name="width">The canvas width.</param>
+    /// <param name="height">The canvas height.</param>
+    /// <param name="charge">Called with the work about to be done, in pixels; it throws to stop.</param>
+    /// <param name="maxBytes">The memory the path's line segments may take.</param>
+    public static float[]? Rasterize(ReadOnlySpan<byte> data, int width, int height, Action<long>? charge = null, long maxBytes = long.MaxValue)
     {
         if (data.Length < 8 || BinaryPrimitives.ReadUInt32BigEndian(data) != 3)
         {
@@ -69,39 +75,123 @@ internal static class PsdVectorMask
         }
 
         int count = width * height;
+        charge?.Invoke(count);
         float[] mask = ArrayPool<float>.Shared.Rent(count);
-        Array.Fill(mask, startFilled && groups.Count == 0 ? 1f : 0f, 0, count);
         float[] plane = ArrayPool<float>.Shared.Rent(count);
+        bool done = false;
+        try
+        {
+            Combine(groups, startFilled, mask, plane, width, height, charge, maxBytes);
+            if ((flags & 1) != 0)
+            {
+                for (int i = 0; i < count; i++)
+                {
+                    mask[i] = 1 - mask[i];
+                }
+            }
+
+            done = true;
+            return mask;
+        }
+        finally
+        {
+            ArrayPool<float>.Shared.Return(plane);
+            if (!done)
+            {
+                ArrayPool<float>.Shared.Return(mask);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Combines the subpath groups into <paramref name="mask"/>, each over no more of the canvas than its operation changes: a
+    /// file may hold very many groups.
+    /// </summary>
+    private static void Combine(
+        List<(int Operation, List<List<Knot>> Paths)> groups, bool startFilled, float[] mask, float[] plane, int width, int height, Action<long>? charge, long maxBytes)
+    {
+        bool filled = startFilled && groups.Count == 0;
+        Array.Fill(mask, filled ? 1f : 0f, 0, width * height);
+
+        // The mask is 0 outside this.
+        Box used = filled ? new Box(0, 0, width, height) : default;
+        List<Edge> edges = [];
         bool first = true;
         foreach ((int operation, List<List<Knot>> paths) in groups)
         {
-            Array.Clear(plane, 0, count);
-            Fill(paths, plane, width, height);
-            for (int i = 0; i < count; i++)
+            Box box = Edges(paths, edges, width, height, maxBytes);
+            if (first && operation is 2 or 3)
             {
-                float m = mask[i], p = plane[i];
-                mask[i] = operation switch
+                // Taking from nothing starts from everything.
+                charge?.Invoke((long)width * height);
+                for (int i = 0; i < width * height; i++)
                 {
-                    0 => m + p - (2 * m * p),
-                    2 => Math.Max(0, (first ? 1 - m : m) - p),
-                    3 => (first ? 1 - m : m) * p,
-                    _ => m + p - (m * p),
-                };
+                    mask[i] = 1 - mask[i];
+                }
+
+                used = new Box(0, 0, width, height);
             }
 
             first = false;
-        }
-
-        ArrayPool<float>.Shared.Return(plane);
-        if ((flags & 1) != 0)
-        {
-            for (int i = 0; i < count; i++)
+            if (operation == 3)
             {
-                mask[i] = 1 - mask[i];
+                // Nothing stays outside the group.
+                Box kept = used.Intersect(box);
+                if (kept != used)
+                {
+                    charge?.Invoke(used.Area);
+                    for (int y = used.Top; y < used.Bottom; y++)
+                    {
+                        Span<float> row = mask.AsSpan(y * width, width);
+                        if (y < kept.Top || y >= kept.Bottom)
+                        {
+                            row[used.Left..used.Right].Clear();
+                        }
+                        else
+                        {
+                            row[used.Left..kept.Left].Clear();
+                            row[kept.Right..used.Right].Clear();
+                        }
+                    }
+
+                    used = kept;
+                }
+
+                box = kept;
+            }
+
+            if (box.Area == 0)
+            {
+                continue;
+            }
+
+            charge?.Invoke(box.Area + Crossings(edges, height));
+            for (int y = box.Top; y < box.Bottom; y++)
+            {
+                plane.AsSpan((y * width) + box.Left, box.Right - box.Left).Clear();
+            }
+
+            Fill(edges, plane, width, box);
+            for (int y = box.Top; y < box.Bottom; y++)
+            {
+                for (int i = (y * width) + box.Left; i < (y * width) + box.Right; i++)
+                {
+                    float m = mask[i], p = plane[i];
+                    mask[i] = operation switch
+                    {
+                        0 => m + p - (2 * m * p),
+                        2 => Math.Max(0, m - p),
+                        3 => m * p,
+                        _ => m + p - (m * p),
+                    };
+                }
+            }
+
+            if (operation is not (2 or 3))
+            {
+                used = used.Union(box);
             }
         }
-
-        return mask;
     }
 
     /// <summary>
@@ -139,10 +229,13 @@ internal static class PsdVectorMask
         return (x, y);
     }
 
-    /// <summary>Fills the closed outlines of <paramref name="paths"/> with the non-zero rule into <paramref name="plane"/>, antialiased.</summary>
-    private static void Fill(List<List<Knot>> paths, float[] plane, int width, int height)
+    /// <summary>
+    /// Flattens the closed outlines of <paramref name="paths"/> into <paramref name="edges"/>, those that cross the canvas's
+    /// rows, sorted by their tops. Returns the part of the canvas they can fill.
+    /// </summary>
+    private static Box Edges(List<List<Knot>> paths, List<Edge> edges, int width, int height, long maxBytes)
     {
-        List<Edge> edges = [];
+        edges.Clear();
         foreach (List<Knot> path in paths)
         {
             if (path.Count < 2)
@@ -153,19 +246,58 @@ internal static class PsdVectorMask
             for (int i = 0; i < path.Count; i++)
             {
                 Knot a = path[i], b = path[(i + 1) % path.Count];
-                Flatten(a.Anchor, a.Leaving, b.Preceding, b.Anchor, edges);
+                Flatten(a.Anchor, a.Leaving, b.Preceding, b.Anchor, width, height, edges);
+                long bytes = (long)edges.Count * Unsafe.SizeOf<Edge>();
+                if (bytes > maxBytes)
+                {
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), maxBytes, bytes);
+                }
             }
         }
 
-        edges.RemoveAll(e => e.Y0 == e.Y1);
+        if (edges.Count == 0)
+        {
+            return default;
+        }
+
+        double left = double.MaxValue, top = double.MaxValue, right = double.MinValue, bottom = double.MinValue;
+        foreach (Edge e in edges)
+        {
+            left = Math.Min(left, Math.Min(e.X0, e.X1));
+            right = Math.Max(right, Math.Max(e.X0, e.X1));
+            top = Math.Min(top, e.Top);
+            bottom = Math.Max(bottom, e.Bottom);
+        }
+
         edges.Sort((a, b) => a.Top.CompareTo(b.Top));
-        double[] row = new double[width + 1];
+        Box box = new(
+            (int)Math.Clamp(Math.Floor(left), 0, width), (int)Math.Clamp(Math.Floor(top), 0, height),
+            (int)Math.Clamp(Math.Ceiling(right), 0, width), (int)Math.Clamp(Math.Ceiling(bottom), 0, height));
+        return box.Area == 0 ? default : box;
+    }
+
+    /// <summary>Returns how many times the sub-scanlines cross the edges, which is what filling them costs.</summary>
+    private static long Crossings(List<Edge> edges, int height)
+    {
+        double rows = 0;
+        foreach (Edge e in edges)
+        {
+            rows += Math.Min(e.Bottom, height) - Math.Max(e.Top, 0);
+        }
+
+        return (long)(rows * SubScanlines);
+    }
+
+    /// <summary>Fills <paramref name="edges"/> with the non-zero rule into <paramref name="plane"/> within <paramref name="box"/>, antialiased.</summary>
+    private static void Fill(List<Edge> edges, float[] plane, int width, Box box)
+    {
+        double[] row = new double[box.Right + 1];
         List<(double X, int Winding)> crossings = [];
         List<Edge> active = [];
         int next = 0;
-        for (int y = 0; y < height; y++)
+        for (int y = box.Top; y < box.Bottom; y++)
         {
-            Array.Clear(row);
+            row.AsSpan(box.Left).Clear();
             bool any = false;
             for (int k = 0; k < SubScanlines; k++)
             {
@@ -197,7 +329,7 @@ internal static class PsdVectorMask
                     winding += crossings[c].Winding;
                     if (winding != 0)
                     {
-                        Span(row, crossings[c].X, crossings[c + 1].X, width);
+                        Span(row, crossings[c].X, crossings[c + 1].X, box.Right);
                         any = true;
                     }
                 }
@@ -209,7 +341,7 @@ internal static class PsdVectorMask
             }
 
             int at = y * width;
-            for (int x = 0; x < width; x++)
+            for (int x = box.Left; x < box.Right; x++)
             {
                 plane[at + x] = (float)Math.Clamp(row[x], 0, 1);
             }
@@ -246,9 +378,24 @@ internal static class PsdVectorMask
         }
     }
 
-    /// <summary>Flattens a cubic Bézier into line segments, more of them the longer its control polygon.</summary>
-    private static void Flatten((double X, double Y) p0, (double X, double Y) p1, (double X, double Y) p2, (double X, double Y) p3, List<Edge> edges)
+    /// <summary>
+    /// Flattens a cubic Bézier into line segments, more of them the longer its control polygon, keeping those that cross the
+    /// canvas's rows. A curve wholly to one side of the canvas fills as its chord does.
+    /// </summary>
+    private static void Flatten(
+        (double X, double Y) p0, (double X, double Y) p1, (double X, double Y) p2, (double X, double Y) p3, int width, int height, List<Edge> edges)
     {
+        if (Math.Max(Math.Max(p0.Y, p1.Y), Math.Max(p2.Y, p3.Y)) <= 0 || Math.Min(Math.Min(p0.Y, p1.Y), Math.Min(p2.Y, p3.Y)) >= height)
+        {
+            return;
+        }
+
+        if (Math.Max(Math.Max(p0.X, p1.X), Math.Max(p2.X, p3.X)) <= 0 || Math.Min(Math.Min(p0.X, p1.X), Math.Min(p2.X, p3.X)) >= width)
+        {
+            Keep(p0, p3);
+            return;
+        }
+
         double length = Distance(p0, p1) + Distance(p1, p2) + Distance(p2, p3);
         int steps = Math.Clamp((int)Math.Ceiling(Math.Sqrt(length) * 2), 1, 256);
         (double X, double Y) previous = p0;
@@ -257,8 +404,16 @@ internal static class PsdVectorMask
             double t = (double)i / steps, u = 1 - t;
             double a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
             (double X, double Y) point = ((a * p0.X) + (b * p1.X) + (c * p2.X) + (d * p3.X), (a * p0.Y) + (b * p1.Y) + (c * p2.Y) + (d * p3.Y));
-            edges.Add(new Edge(previous.X, previous.Y, point.X, point.Y));
+            Keep(previous, point);
             previous = point;
+        }
+
+        void Keep((double X, double Y) from, (double X, double Y) to)
+        {
+            if (from.Y != to.Y && Math.Max(from.Y, to.Y) > 0 && Math.Min(from.Y, to.Y) < height)
+            {
+                edges.Add(new Edge(from.X, from.Y, to.X, to.Y));
+            }
         }
 
         static double Distance((double X, double Y) a, (double X, double Y) b) => Math.Sqrt(((a.X - b.X) * (a.X - b.X)) + ((a.Y - b.Y) * (a.Y - b.Y)));
@@ -266,6 +421,21 @@ internal static class PsdVectorMask
 
     /// <summary>A path point: the control point before it, the anchor and the control point after it, in pixels.</summary>
     private readonly record struct Knot((double X, double Y) Preceding, (double X, double Y) Anchor, (double X, double Y) Leaving);
+
+    /// <summary>A part of the canvas, in pixels.</summary>
+    private readonly record struct Box(int Left, int Top, int Right, int Bottom)
+    {
+        public long Area => Right > Left && Bottom > Top ? (long)(Right - Left) * (Bottom - Top) : 0;
+
+        public Box Intersect(Box other)
+        {
+            Box both = new(Math.Max(Left, other.Left), Math.Max(Top, other.Top), Math.Min(Right, other.Right), Math.Min(Bottom, other.Bottom));
+            return both.Area == 0 ? default : both;
+        }
+
+        public Box Union(Box other) => Area == 0 ? other : other.Area == 0 ? this
+            : new(Math.Min(Left, other.Left), Math.Min(Top, other.Top), Math.Max(Right, other.Right), Math.Max(Bottom, other.Bottom));
+    }
 
     private readonly record struct Edge(double X0, double Y0, double X1, double Y1)
     {
