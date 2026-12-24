@@ -104,7 +104,7 @@ internal sealed class Jbig2Decoder
 
         if (!info.HeightUnknown)
         {
-            return info.Height > int.MaxValue ? throw new InvalidDataException("The page is too tall.") : ((int)info.Width, (int)info.Height);
+            return info.Height > int.MaxValue ? throw new InvalidDataException("The page is too tall.") : NotEmpty((int)info.Width, (int)info.Height);
         }
 
         uint page = _segments[pageSegment].Page;
@@ -127,7 +127,9 @@ internal sealed class Jbig2Decoder
             }
         }
 
-        return ((int)info.Width, (int)Math.Min(height, int.MaxValue));
+        return NotEmpty((int)info.Width, (int)Math.Min(height, int.MaxValue));
+
+        static (int, int) NotEmpty(int width, int height) => width > 0 && height > 0 ? (width, height) : throw new InvalidDataException("The page has no pixels.");
     }
 
     /// <summary>Gets whether any segment of the page refers to the globals.</summary>
@@ -455,6 +457,11 @@ internal sealed class Jbig2Decoder
         /// <summary>Combines a region with the page buffer at page coordinates, growing the window to hold it if it must.</summary>
         internal void Compose(Jbig2Bitmap bitmap, int x, int y, Jbig2Combine op)
         {
+            if ((long)y + bitmap.Height <= Top)
+            {
+                return;
+            }
+
             long bottom = Math.Min((long)y + bitmap.Height, Height);
             if (bottom - Top > Window.Height)
             {
@@ -956,9 +963,8 @@ internal sealed class Jbig2Decoder
         uint created = BinaryPrimitives.ReadUInt32BigEndian(_data.AsSpan(at + 4));
         at += 8;
 
-        List<Jbig2Bitmap> input = [];
+        List<Jbig2SymbolDictionary> dictionaries = [];
         List<Jbig2HuffmanTable> tables = [];
-        Jbig2SymbolDictionary? last = null;
         long inputCount = 0;
         foreach (uint number in segment.References)
         {
@@ -971,8 +977,7 @@ internal sealed class Jbig2Decoder
                     throw new InvalidDataException("A symbol dictionary refers to more symbols than can exist.");
                 }
 
-                input.AddRange(dictionary.Symbols);
-                last = dictionary;
+                dictionaries.Add(dictionary);
             }
             else if (referred is Jbig2HuffmanTable table)
             {
@@ -985,6 +990,16 @@ internal sealed class Jbig2Decoder
         {
             throw new InvalidDataException("A symbol dictionary's symbol counts are impossible.");
         }
+
+        // A dictionary may be referred to any number of times: count the list before making it.
+        _budget.Charge(inputCount * 8);
+        List<Jbig2Bitmap> input = new((int)inputCount);
+        foreach (Jbig2SymbolDictionary dictionary in dictionaries)
+        {
+            input.AddRange(dictionary.Symbols);
+        }
+
+        Jbig2SymbolDictionary? last = dictionaries.Count > 0 ? dictionaries[^1] : null;
 
         Jbig2ArithState arith = new()
         {
