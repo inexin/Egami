@@ -73,18 +73,7 @@ public sealed partial class IndexedImage
     {
         ArgumentNullException.ThrowIfNull(stream);
         ArgumentNullException.ThrowIfNull(format);
-        IFormatWriter writer = format.Writer ?? throw new UnsupportedFormatException(format.MissingWriter ?? $"The {format.Name} format has no writer.");
-        if (writer is not IIndexedFormatWriter indexed)
-        {
-            throw new NotSupportedException($"{format.Name} cannot store palette indices; save ToRaster() instead. PNG, GIF, BMP, TGA and TIFF can.");
-        }
-
-        _ = Indices;
-        if (HighestIndex() >= Palette.Count)
-        {
-            throw new InvalidOperationException($"The image holds index {HighestIndex()}, past the end of its {Palette.Count}-color palette.");
-        }
-
+        IIndexedFormatWriter indexed = CheckSave(format);
         WriterOptions used = options ?? WriterOptions.Default;
         if (used.ContentCredentials is { } signing)
         {
@@ -122,7 +111,26 @@ public sealed partial class IndexedImage
     {
         FormatInfo format = FormatPipeline.FormatForPath(_context, path);
         options = FormatPipeline.OptionsForPath(format, path, options);
+        _ = CheckSave(format);
         Raster.WriteFile(path, stream => Save(stream, format, options), options);
+    }
+
+    // What a save refuses before it writes anything; a path is checked before its file is opened.
+    private IIndexedFormatWriter CheckSave(FormatInfo format)
+    {
+        IFormatWriter writer = FormatPipeline.WriterFor(format);
+        if (writer is not IIndexedFormatWriter indexed)
+        {
+            throw new NotSupportedException($"{format.Name} cannot store palette indices; save ToRaster() instead. PNG, GIF, BMP, TGA and TIFF can.");
+        }
+
+        _ = Indices;
+        if (HighestIndex() >= Palette.Count)
+        {
+            throw new InvalidOperationException($"The image holds index {HighestIndex()}, past the end of its {Palette.Count}-color palette.");
+        }
+
+        return indexed;
     }
 
     /// <summary>Returns the highest index in the image, 0 for an image without pixels.</summary>

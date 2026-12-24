@@ -603,7 +603,7 @@ public sealed class Raster<TPixel> : Raster
         }
     }
 
-    internal void ThrowIfDisposed()
+    internal override void ThrowIfDisposed()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
     }

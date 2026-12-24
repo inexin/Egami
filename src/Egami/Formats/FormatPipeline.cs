@@ -459,9 +459,17 @@ internal static class FormatPipeline
         }
     }
 
-    private static async Task SaveAllCore(IReadOnlyList<Raster> rasters, Stream output, FormatInfo format, WriterOptions options, bool sync, CancellationToken cancellationToken)
+    /// <summary>Returns the format's writer.</summary>
+    /// <exception cref="UnsupportedFormatException">The format has no writer.</exception>
+    internal static IFormatWriter WriterFor(FormatInfo format)
     {
-        IFormatWriter writer = format.Writer ?? throw new UnsupportedFormatException(format.MissingWriter ?? $"The {format.Name} format has no writer.");
+        return format.Writer ?? throw new UnsupportedFormatException(format.MissingWriter ?? $"The {format.Name} format has no writer.");
+    }
+
+    /// <summary>Returns the writer, having checked what can be checked of the rasters before anything is written.</summary>
+    internal static IFormatWriter CheckSaveAll(IReadOnlyList<Raster> rasters, FormatInfo format)
+    {
+        IFormatWriter writer = WriterFor(format);
         if (rasters.Count == 0)
         {
             throw new ArgumentException("SaveAll needs at least one raster.", nameof(rasters));
@@ -470,8 +478,20 @@ internal static class FormatPipeline
         foreach (Raster raster in rasters)
         {
             ArgumentNullException.ThrowIfNull(raster, nameof(rasters));
+            raster.ThrowIfDisposed();
         }
 
+        if (writer is not IMultiImageWriter && rasters.Count > 1)
+        {
+            throw new ArgumentException($"The {format.Name} format holds one image; {rasters.Count} rasters were given. Save each to its own file, or use a format that holds several, such as TIFF.", nameof(rasters));
+        }
+
+        return writer;
+    }
+
+    private static async Task SaveAllCore(IReadOnlyList<Raster> rasters, Stream output, FormatInfo format, WriterOptions options, bool sync, CancellationToken cancellationToken)
+    {
+        IFormatWriter writer = CheckSaveAll(rasters, format);
         if (writer is IMultiImageWriter multi)
         {
             if (options.ContentCredentials is { } signing)
@@ -490,11 +510,6 @@ internal static class FormatPipeline
 
             multi.WriteAll(rasters, output, options);
             return;
-        }
-
-        if (rasters.Count > 1)
-        {
-            throw new ArgumentException($"The {format.Name} format holds one image; {rasters.Count} rasters were given. Save each to its own file, or use a format that holds several, such as TIFF.", nameof(rasters));
         }
 
         if (!sync && options.ContentCredentials is not null)

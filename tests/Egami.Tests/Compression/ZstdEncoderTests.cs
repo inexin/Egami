@@ -39,6 +39,54 @@ public class ZstdEncoderTests
         Assert.True(differs == data.Length, $"The output differs from byte {differs}.");
     }
 
+    [Theory]
+    [InlineData(13)]
+    [InlineData(16)]
+    [InlineData(19)]
+    [InlineData(22)]
+    public void RoundTripsRepeatingRowsOverSeveralBlocks(int level)
+    {
+        for (int seed = 1; seed <= 4; seed++)
+        {
+            byte[] data = RepeatingRows(400_000, seed);
+            byte[] packed = new byte[ZstdEncoder.MaxEncodedLength(data.Length)];
+            int size = ZstdEncoder.Encode(data, packed, level);
+            byte[] back = new byte[data.Length];
+            Assert.Equal(data.Length, ZstdDecoder.Decode(packed.AsSpan(0, size), back));
+            int differs = back.AsSpan().CommonPrefixLength(data);
+            Assert.True(differs == data.Length, $"Seed {seed}: the output differs from byte {differs}.");
+        }
+    }
+
+    // One random row of 256 bytes repeated, with about one byte in 200 changed.
+    private static byte[] RepeatingRows(int length, int seed)
+    {
+        uint state = (uint)seed;
+        int Next()
+        {
+            state = unchecked((state * 1103515245) + 12345);
+            return (int)((state >> 16) & 0x7FFF);
+        }
+
+        byte[] row = new byte[256];
+        for (int i = 0; i < row.Length; i++)
+        {
+            row[i] = (byte)Next();
+        }
+
+        byte[] data = new byte[length];
+        for (int i = 0; i < data.Length; i++)
+        {
+            data[i] = row[i % row.Length];
+            if (Next() % 200 == 0)
+            {
+                data[i] = (byte)Next();
+            }
+        }
+
+        return data;
+    }
+
     [Fact]
     public void WritesOneSingleSegmentFrameWithItsSizeAndNoChecksum()
     {

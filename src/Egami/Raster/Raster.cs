@@ -222,6 +222,8 @@ public abstract partial class Raster : IDisposable
     /// <summary>Calls <paramref name="visitor"/> with this raster as its own pixel type.</summary>
     internal abstract TResult Accept<TResult>(IRasterVisitor<TResult> visitor);
 
+    internal abstract void ThrowIfDisposed();
+
     /// <summary>Returns whether one of this raster's frames is <paramref name="plane"/>.</summary>
     internal abstract bool HasPlane(object plane);
 

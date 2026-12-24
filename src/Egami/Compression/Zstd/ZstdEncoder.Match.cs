@@ -561,9 +561,10 @@ internal sealed partial class ZstdEncoder
 
             if (length >= limit)
             {
-                // The whole rest matches, so this position's place in the order is the match's: take over its children.
-                smaller = pair;
-                larger = Unsafe.Add(ref pair, 1);
+                // The rest of the block matches, but what follows it has not been compared, so which side the match's children
+                // belong on for this position is unknown: leave them out of the tree.
+                smaller = -1;
+                larger = -1;
                 break;
             }
 
