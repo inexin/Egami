@@ -1758,7 +1758,7 @@ are one activity each.</p>
 <tr>
 <td><code>Jxl.BoxDropped</code></td>
 <td>Warning</td>
-<td>A JPEG XL metadata box (Exif, xml, jumb, jhgm, jbrd, jxli or brob) is over SafetyLimits.MaxMetadataBytes, or opens to more; it was skipped</td>
+<td>A JPEG XL metadata box (Exif, xml, jumb, jhgm, jbrd, jxli or brob) is over SafetyLimits.MaxMetadataBytes, or opens to more; it was skipped. After many dropped <code>brob</code> boxes the rest are not opened</td>
 </tr>
 <tr>
 <td><code>Jxl.BrobDropped</code></td>
@@ -1774,6 +1774,11 @@ are one activity each.</p>
 <td><code>Jxl.GainMapDropped</code></td>
 <td>Warning</td>
 <td>A JPEG XL jhgm gain map box is damaged, or its metadata or map cannot be read; the SDR image loads without it</td>
+</tr>
+<tr>
+<td><code>Jxl.IccProfileIgnored</code></td>
+<td>Warning</td>
+<td>A JPEG XL ICC profile is for neither RGB nor gray and the image has no black channel; it was left aside</td>
 </tr>
 <tr>
 <td><code>Jxl.LevelInvalid</code></td>

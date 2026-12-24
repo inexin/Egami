@@ -127,7 +127,8 @@ image at a lower resolution. Floating-point rasters are refused.</p>
   
   <dd><p>VarDCT in XYB, tuned to what the eye sees (adaptive quantization, Gaborish, the edge-preserving filter), as cjxl codes
 lossy files by default: the smallest files for photos at a given look. The decoder gives the colors back in the file's
-color space, through XYB.</p>
+color space, through XYB. A CMYK raster (<code>Cmyk8</code> or <code>Cmyk16</code> with a CMYK ICC profile) is the exception: its inks
+are coded as they are, as <a class="xref" href="Egami.Formats.Jxl.JxlLossyMode.html#Egami_Formats_Jxl_JxlLossyMode_Rgb">Rgb</a> does, in files that are not progressive.</p>
 </dd>
     <dt id="Egami_Formats_Jxl_JxlLossyMode_Rgb"><code>Rgb = 1</code></dt>
   
