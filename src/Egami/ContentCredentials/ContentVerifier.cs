@@ -19,7 +19,7 @@ internal static class ContentVerifier
         List<C2paStatus> status = result.Status;
         if (store.ActiveManifest is C2paManifest active)
         {
-            CheckContent(store, active, new AssetReader(stream, limits), found, directory, status);
+            CheckContent(result.Content, active, new AssetReader(stream, limits), found, directory, status);
         }
 
         return new C2paVerification(
@@ -27,28 +27,33 @@ internal static class ContentVerifier
     }
 
     private static void CheckContent(
-        C2paManifestStore store, C2paManifest active, AssetReader asset, ContentCredentialsLocator.Found? found, string? directory,
+        ContentValidator.BoundContent content, C2paManifest active, AssetReader asset, ContentCredentialsLocator.Found? found, string? directory,
         List<C2paStatus> status)
     {
-        (C2paManifest? bound, bool updated) = ContentValidator.BoundManifest(store);
+        (C2paManifest? bound, bool updated, bool signed, IReadOnlySet<string> redacted) = content;
         C2paAssertion? binding = bound?.Claim is C2paClaim claim
             ? ManifestValidator.Referenced(bound, claim.CreatedAssertions).FirstOrDefault(ContentBinding.IsHardBinding)
             : null;
-        if (binding is null)
+        // A binding counts only when it was not redacted and, under update manifests, signatures lead to it.
+        string? unusable = binding is null ? "There is no hard binding the signer created."
+            : !signed ? "The hard binding is in a manifest that no signature vouches for."
+            : redacted.Contains("self#jumbf=/c2pa/" + bound!.Label + "/c2pa.assertions/" + binding.Label) ? "The hard binding was redacted."
+            : null;
+        if (unusable is not null)
         {
             string uri = "self#jumbf=/c2pa/" + active.Label;
             if (!status.Any(s => s.Code == "claim.hardBindings.missing" && s.Uri == uri))
             {
-                status.Add(new C2paStatus("claim.hardBindings.missing", uri, "There is no hard binding the signer created."));
+                status.Add(new C2paStatus("claim.hardBindings.missing", uri, unusable));
             }
 
             return;
         }
 
         // A sidecar given as the file is not the content it speaks of; only a collection names its files.
-        if (found is not { Sidecar: true } || binding.Type == "c2pa.hash.collection.data")
+        if (found is not { Sidecar: true } || binding!.Type == "c2pa.hash.collection.data")
         {
-            new ContentBinding(bound!, asset, found, updated, directory, status).Check(binding);
+            new ContentBinding(bound!, asset, found, updated, directory, status).Check(binding!);
         }
     }
 
