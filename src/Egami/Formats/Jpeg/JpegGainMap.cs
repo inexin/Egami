@@ -38,7 +38,7 @@ internal static class JpegGainMap
 
         GainMap? best = null;
 
-        // The images of a sound file lie one after another, so reading them all takes less than the file holds.
+        // The images lie one after another: what is read of them all is bounded by the file's length.
         long left = input.Length is long size ? 2 * size : long.MaxValue;
         try
         {
@@ -61,7 +61,7 @@ internal static class JpegGainMap
                         break;
                     }
 
-                    // Asked first: the length is only what the index says.
+                    // Checked first: the length comes from the index.
                     if (whole)
                     {
                         input.CheckMemory(image.Length);

@@ -44,7 +44,7 @@ internal sealed partial class JpegReader : IRowSourceReader, IIncrementalFormatR
                 return HeaderState.Arrived;
             }
 
-            // The markers the header reader takes as having no length, a second SOI among them.
+            // The markers the header reader takes as having no length, SOI among them.
             if (marker == 0x00 || JpegMarker.IsStandalone((byte)marker))
             {
                 continue;

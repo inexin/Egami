@@ -158,7 +158,7 @@ internal static class Jbig2Text
                     y -= h - 1;
                 }
 
-                // Every instance counts, drawn or not: a few bytes can name millions of them.
+                // Every instance counts, drawn or not.
                 budget.Compose(Math.Max(0, Math.Min(x + w, p.Width) - Math.Max(x, 0)) * Math.Max(0, Math.Min(y + h, p.Height) - Math.Max(y, 0)));
                 if (x > -w && x < p.Width && y > -h && y < p.Height)
                 {

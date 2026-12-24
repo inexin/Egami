@@ -640,7 +640,7 @@ internal sealed class J2kGrid
         int count = stream.Components.Length;
         int[][] columns = new int[count][];
         int[][] rows = new int[count][];
-        // Components of one subsampling share their maps: thousands of components would otherwise hold thousands of copies.
+        // Components of one subsampling share their maps.
         Dictionary<(int, int), (int[] Columns, int[] Rows)> maps = [];
         for (int c = 0; c < count; c++)
         {

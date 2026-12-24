@@ -251,28 +251,45 @@ internal sealed class J2kDecoder
             for (int r = 0; r <= top; r++)
             {
                 J2kResolution res = tc.Resolutions[r];
-                foreach (J2kPrecinctBand[] precinct in res.Built())
+                AddBlocks(res.FirstPage);
+                if (res.LaterPages is { } pages)
                 {
-                    for (int b = 0; b < precinct.Length; b++)
+                    foreach (J2kPrecinct[] page in pages.Values)
                     {
-                        J2kBand band = res.Bands[b];
-                        foreach (J2kCodeBlock? block in precinct[b].Blocks)
+                        AddBlocks(page);
+                    }
+                }
+
+                void AddBlocks(J2kPrecinct[] states)
+                {
+                    foreach (J2kPrecinct state in states)
+                    {
+                        if (state.Bands is not { } precinct)
                         {
-                            if (block is null || block.Bytes == 0)
-                            {
-                                continue;
-                            }
+                            continue;
+                        }
 
-                            // The band's level below the decoded resolution: LL at resolution 0 lies top levels down, a
-                            // detail band of resolution r one level below resolution r.
-                            int halvings = r == 0 ? top : top - r + 1;
-                            if (local is { } l && !Reaches(block, halvings, l))
+                        for (int b = 0; b < precinct.Length; b++)
+                        {
+                            J2kBand band = res.Bands[b];
+                            foreach (J2kCodeBlock? block in precinct[b].Blocks)
                             {
-                                continue;
-                            }
+                                if (block is null || block.Bytes == 0)
+                                {
+                                    continue;
+                                }
 
-                            int offset = ((band.BufferY + block.Y0 - band.Y0) * stride) + band.BufferX + block.X0 - band.X0;
-                            work.Add((block, band, c, offset));
+                                // The band's level below the decoded resolution: LL at resolution 0 lies top levels down, a
+                                // detail band of resolution r one level below resolution r.
+                                int halvings = r == 0 ? top : top - r + 1;
+                                if (local is { } l && !Reaches(block, halvings, l))
+                                {
+                                    continue;
+                                }
+
+                                int offset = ((band.BufferY + block.Y0 - band.Y0) * stride) + band.BufferX + block.X0 - band.X0;
+                                work.Add((block, band, c, offset));
+                            }
                         }
                     }
                 }

@@ -7,7 +7,7 @@ using Egami.Pixels;
 
 namespace Egami.Tests.Formats.Jpeg2000;
 
-/// <summary>Codestreams whose headers say much more than their data holds, and other edges of the decoder.</summary>
+/// <summary>Size and memory bounds of the decoder, and other edges of it.</summary>
 public class Jpeg2000LimitTests
 {
     [Fact]

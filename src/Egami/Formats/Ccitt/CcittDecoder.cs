@@ -460,7 +460,7 @@ internal sealed class CcittDecoder
 
             if (at < width)
             {
-                // Runs of length 0 repeat a change, so a row can name more changes than it has pixels.
+                // A row holds at most one change for each pixel, and one at its end.
                 if (count > width + 1)
                 {
                     return -1;

@@ -220,30 +220,52 @@ internal sealed class J2kTier2
         return band;
     }
 
-    /// <summary>Builds precinct <paramref name="k"/>'s code-blocks in each band of a resolution (B.6 and B.7).</summary>
+    /// <summary>Builds precinct <paramref name="k"/>'s code-block grids and tag trees in each band of a resolution.</summary>
     private static J2kPrecinctBand[] Precinct(J2kTileComponent tc, int r, int k)
     {
-        J2kResolution res = tc.Resolutions[r];
-        int px = k % res.PrecinctsWide;
-        int py = k / res.PrecinctsWide;
-        int ppx = r == 0 ? res.PrecinctWidth : res.PrecinctWidth - 1;
-        int ppy = r == 0 ? res.PrecinctHeight : res.PrecinctHeight - 1;
-        int xcb = Math.Min(tc.Style.BlockWidth, ppx);
-        int ycb = Math.Min(tc.Style.BlockHeight, ppy);
-        long startX = ((long)(res.X0 >> res.PrecinctWidth) + px) << ppx;
-        long startY = ((long)(res.Y0 >> res.PrecinctHeight) + py) << ppy;
-        J2kPrecinctBand[] bands = new J2kPrecinctBand[res.Bands.Length];
+        J2kPrecinctBand[] bands = new J2kPrecinctBand[tc.Resolutions[r].Bands.Length];
         for (int b = 0; b < bands.Length; b++)
         {
-            J2kBand band = res.Bands[b];
-            long x0 = Math.Max(startX, band.X0);
-            long y0 = Math.Max(startY, band.Y0);
-            long x1 = Math.Min(startX + (1L << ppx), band.X1);
-            long y1 = Math.Min(startY + (1L << ppy), band.Y1);
-            bands[b] = x0 >= x1 || y0 >= y1 ? new J2kPrecinctBand(0, 0, 0, 0, xcb, ycb) : new J2kPrecinctBand((int)x0, (int)y0, (int)x1, (int)y1, xcb, ycb);
+            (long x0, long y0, long x1, long y1, int xcb, int ycb) = PrecinctRect(tc, r, k, b);
+            bands[b] = x0 >= x1 || y0 >= y1
+                ? new J2kPrecinctBand(0, 0)
+                : new J2kPrecinctBand((int)(((x1 - 1) >> xcb) - (x0 >> xcb) + 1), (int)(((y1 - 1) >> ycb) - (y0 >> ycb) + 1));
         }
 
         return bands;
+    }
+
+    /// <summary>Returns precinct <paramref name="k"/>'s rectangle in band <paramref name="b"/> and the code-block exponents (B.6 and B.7).</summary>
+    private static (long X0, long Y0, long X1, long Y1, int Xcb, int Ycb) PrecinctRect(J2kTileComponent tc, int r, int k, int b)
+    {
+        J2kResolution res = tc.Resolutions[r];
+        J2kBand band = res.Bands[b];
+        int ppx = r == 0 ? res.PrecinctWidth : res.PrecinctWidth - 1;
+        int ppy = r == 0 ? res.PrecinctHeight : res.PrecinctHeight - 1;
+        long startX = ((long)(res.X0 >> res.PrecinctWidth) + (k % res.PrecinctsWide)) << ppx;
+        long startY = ((long)(res.Y0 >> res.PrecinctHeight) + (k / res.PrecinctsWide)) << ppy;
+        return (
+            Math.Max(startX, band.X0),
+            Math.Max(startY, band.Y0),
+            Math.Min(startX + (1L << ppx), band.X1),
+            Math.Min(startY + (1L << ppy), band.Y1),
+            Math.Min(tc.Style.BlockWidth, ppx),
+            Math.Min(tc.Style.BlockHeight, ppy));
+    }
+
+    /// <summary>Makes code-block <paramref name="index"/> of that rectangle, clipped to it.</summary>
+    private static J2kCodeBlock CodeBlock(J2kTileComponent tc, int r, int k, int b, int index, int blocksWide)
+    {
+        (long x0, long y0, long x1, long y1, int xcb, int ycb) = PrecinctRect(tc, r, k, b);
+        long x = ((x0 >> xcb) + (index % blocksWide)) << xcb;
+        long y = ((y0 >> ycb) + (index / blocksWide)) << ycb;
+        return new J2kCodeBlock
+        {
+            X0 = (int)Math.Max(x, x0),
+            Y0 = (int)Math.Max(y, y0),
+            X1 = (int)Math.Min(x + (1L << xcb), x1),
+            Y1 = (int)Math.Min(y + (1L << ycb), y1),
+        };
     }
 
     /// <summary>Reads every packet of the tile in its progression order, then those any progression order change left out.</summary>
@@ -307,8 +329,7 @@ internal sealed class J2kTier2
         le = Math.Min(le, _components[0].Style.Layers);
         ce = Math.Min(ce, _components.Length);
 
-        // Only the component and resolution pairs with packets left below layer le: a progression over the others reads
-        // nothing, so it must not walk their precincts.
+        // The component and resolution pairs with packets left below layer le.
         List<(int C, int R)> pairs = [];
         for (int c = cs; c < ce; c++)
         {
@@ -503,8 +524,9 @@ internal sealed class J2kTier2
         if (bits.Bit() != 0)
         {
             J2kPrecinctBand[] precinct = state.Bands ??= Precinct(tc, r, k);
-            foreach (J2kPrecinctBand band in precinct)
+            for (int b = 0; b < precinct.Length; b++)
             {
+                J2kPrecinctBand band = precinct[b];
                 for (int i = 0; i < band.Blocks.Length; i++)
                 {
                     J2kCodeBlock? block = band.Blocks[i];
@@ -525,7 +547,7 @@ internal sealed class J2kTier2
                             }
                         }
 
-                        block = band.Add(i);
+                        block = band.Blocks[i] = CodeBlock(tc, r, k, b, i, band.BlocksWide);
                         block.ZeroPlanes = band.ZeroPlanes.Value(i);
                     }
 

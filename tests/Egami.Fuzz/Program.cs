@@ -2234,7 +2234,7 @@ static void DecodeJpeg2000Codec(Stream stream)
     int style = data[3] & 0x3F;
     int planes = 1 + (data[4] % 30);
     byte[] coded = data[8..];
-    Egami.Formats.Jpeg2000.J2kCodeBlock block = new() { X0 = 0, Y0 = 0, X1 = width, Y1 = height, Included = true };
+    Egami.Formats.Jpeg2000.J2kCodeBlock block = new() { X0 = 0, Y0 = 0, X1 = width, Y1 = height };
     int passes = Math.Min((3 * planes) - 2, 1 + data[5]);
     int segments = 0;
     int used = 0;

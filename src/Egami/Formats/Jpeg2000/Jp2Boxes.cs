@@ -167,7 +167,7 @@ internal sealed class Jp2File
                 throw new InvalidDataException($"A box ('{TypeName(type)}') is shorter than its header.");
             }
 
-            // Compared, not added: a 64-bit length near the top would wrap.
+            // A box ends where its length says, or at the end of the data.
             int end = length > (ulong)(span.Length - at) ? span.Length : at + (int)length;
             boxes.Add((type, data[(at + head)..end]));
             at = end;

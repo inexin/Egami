@@ -991,7 +991,7 @@ internal sealed class Jbig2Decoder
             throw new InvalidDataException("A symbol dictionary's symbol counts are impossible.");
         }
 
-        // A dictionary may be referred to any number of times: count the list before making it.
+        // The list of input symbols is charged before it is made.
         _budget.Charge(inputCount * 8);
         List<Jbig2Bitmap> input = new((int)inputCount);
         foreach (Jbig2SymbolDictionary dictionary in dictionaries)

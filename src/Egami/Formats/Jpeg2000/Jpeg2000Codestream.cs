@@ -842,7 +842,7 @@ internal sealed class J2kCodestream
                         tileData.Cod = ReadCod(body);
                         break;
                     case Coc when first:
-                        // Only the components named: an array of all of them in every tile would dwarf the file.
+                        // A tile holds only the components it names.
                         tileData.Coc ??= [];
                         (int cc, J2kCodingStyle cs) = ReadCoc(body);
                         tileData.Coc[cc] = cs;

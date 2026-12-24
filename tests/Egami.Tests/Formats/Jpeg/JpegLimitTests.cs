@@ -9,7 +9,7 @@ using Egami.Pixels;
 
 namespace Egami.Tests.Formats.Jpeg;
 
-/// <summary>Multi-picture indexes, gain maps and markers that say more than the file holds.</summary>
+/// <summary>Size and range checks of multi-picture indexes, gain maps and markers.</summary>
 public class JpegLimitTests
 {
     private static readonly string GainMaps = Path.Combine(AppContext.BaseDirectory, "images", "gainmap");

@@ -18,7 +18,7 @@ public class CcittTests
 
     public static TheoryData<string> Shapes() => [.. Directory.GetFiles(Folder, "shapes-*.ccitt").Select(f => Path.GetFileNameWithoutExtension(f)!).Order(StringComparer.Ordinal)];
 
-    /// <summary>A one-dimensional row of nothing but runs of length 0 names more changes than it has pixels.</summary>
+    /// <summary>A one-dimensional row with more changes than pixels is damaged.</summary>
     [Fact]
     public void ARowOfEmptyRunsIsDamaged()
     {
