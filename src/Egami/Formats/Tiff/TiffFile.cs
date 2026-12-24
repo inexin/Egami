@@ -171,6 +171,9 @@ internal sealed class TiffIfd(long offset, Dictionary<int, TiffEntry> entries, l
 
     public long Next { get; } = next;
 
+    /// <summary>Gets the bytes the IFD takes in the file: its count, its entries and the link to the next.</summary>
+    public long Length { get; init; }
+
     public bool TryGet(int tag, out TiffEntry entry) => Entries.TryGetValue(tag, out entry);
 
     public bool Has(int tag) => Entries.ContainsKey(tag);
@@ -324,7 +327,7 @@ internal sealed class TiffFile
                 next = value > long.MaxValue ? -1 : (long)value;
             }
 
-            return new TiffIfd(offset, entries, next);
+            return new TiffIfd(offset, entries, next) { Length = countSize + ((long)count * entrySize) + OffsetSize };
         }
         finally
         {

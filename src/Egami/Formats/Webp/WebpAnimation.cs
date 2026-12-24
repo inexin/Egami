@@ -64,26 +64,34 @@ internal sealed class WebpAnimation : IDisposable
     /// </summary>
     internal FrameMetadata? Next()
     {
-        if (!MoveToFrame(out long size))
+        long at;
+        byte[]? payload;
+        while (true)
         {
-            return null;
-        }
+            if (!MoveToFrame(out long size))
+            {
+                return null;
+            }
 
-        long at = _input.Position;
-        _input.CheckMemory(size);
-        byte[]? payload = _parser.ReadPayload(size, "ANMF chunk");
-        if (payload is null)
-        {
-            Finished = true;
-            return null;
-        }
+            at = _input.Position;
 
-        FramesSeen++;
-        _input.Limits.CheckFrameCount(FramesSeen);
-        if (payload.Length < 16)
-        {
+            // A chunk that claims more than the file holds is not read, so only what is there counts.
+            _input.CheckMemory(_parser.Held(size));
+            payload = _parser.ReadPayload(size, "ANMF chunk");
+            if (payload is null)
+            {
+                Finished = true;
+                return null;
+            }
+
+            FramesSeen++;
+            _input.Limits.CheckFrameCount(FramesSeen);
+            if (payload.Length >= 16)
+            {
+                break;
+            }
+
             _parser.Problem("Webp.AnmfShort", at, $"The ANMF chunk has {payload.Length} bytes, too few for its header; the frame was skipped.");
-            return Next();
         }
 
         int x = 2 * U24(payload, 0), y = 2 * U24(payload, 3);
@@ -160,7 +168,15 @@ internal sealed class WebpAnimation : IDisposable
             switch (type)
             {
                 case WebpContainer.Alph:
-                    alpha = payload.AsSpan(start, length).ToArray();
+                    if (length == 0)
+                    {
+                        _parser.Problem("Webp.AlphaEmpty", at + start, "The ALPH chunk is empty; the frame is read as opaque.");
+                    }
+                    else
+                    {
+                        alpha = payload.AsSpan(start, length).ToArray();
+                    }
+
                     break;
                 case WebpContainer.Vp8:
                     return (DecodeLossy(payload, start, length, alpha, at + start, width, height), false, alpha is not null);

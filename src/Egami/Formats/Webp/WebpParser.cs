@@ -16,6 +16,9 @@ internal sealed class WebpParser
     /// <summary>The largest canvas side VP8X can hold (24 bits plus one).</summary>
     internal const int MaxCanvasSide = 1 << 24;
 
+    /// <summary>The first array for a payload of a file whose length is not known.</summary>
+    private const int Step = 64 * 1024;
+
     private readonly EgamiInput _input;
     private readonly bool _strict;
     private readonly bool _readMetadata;
@@ -360,6 +363,13 @@ internal sealed class WebpParser
         SkipAvailable(Math.Min(size + (size & 1), _riffEnd - _input.Position));
     }
 
+    /// <summary>
+    /// Returns how much of a chunk that claims <paramref name="size"/> bytes to count before reading it: no more than the file
+    /// holds, or the first step where its length is not known.
+    /// </summary>
+    internal long Held(long size) =>
+        _input.Length is long total ? Math.Min(size, Math.Max(0, total - _input.Position)) : Math.Min(size, Step);
+
     /// <summary>Reads a whole chunk payload (and its padding byte) into a new array, for small chunks such as metadata and ALPH.</summary>
     internal byte[]? ReadPayload(long size, string what)
     {
@@ -368,8 +378,35 @@ internal sealed class WebpParser
             throw new Streaming.NeedsInputException();
         }
 
-        byte[] data = new byte[size];
+        // The size is what the chunk claims: a file of known length must hold it, and another is read in steps.
+        long? length = _input.Length;
+        if (length is long total && size > total - _input.Position)
+        {
+            SkipAvailable(total - _input.Position);
+            Problem("Webp.ChunkTruncated", _input.Position, $"The file ends inside the {what}.", truncation: true);
+            return null;
+        }
+
+        if (length is not null && size > Array.MaxLength)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, size);
+        }
+
+        byte[] data = new byte[length is null ? Math.Min(size, Step) : size];
         int read = _input.Read(data);
+        while (read == data.Length && read < size)
+        {
+            int larger = (int)Math.Min(Math.Min(size, data.Length * 2L), Array.MaxLength);
+            if (larger == data.Length)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, size);
+            }
+
+            _input.CheckMemory(larger);
+            Array.Resize(ref data, larger);
+            read += _input.Read(data.AsSpan(read));
+        }
+
         if (read < size)
         {
             Problem("Webp.ChunkTruncated", _input.Position, $"The file ends inside the {what}.", truncation: true);
@@ -540,7 +577,7 @@ internal sealed class WebpParser
             return;
         }
 
-        _input.CheckMemory(size);
+        _input.CheckMemory(Held(size));
         Alpha = ReadPayload(size, "ALPH chunk");
     }
 

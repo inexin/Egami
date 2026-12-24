@@ -40,6 +40,9 @@ public sealed record IcnsReaderOptions : ReaderOptions
     /// reduction.
     /// </summary>
     public int? Entry { get; init; }
+
+    /// <summary>Gets the family LoadAll parsed, so that each of its loads need not parse it again.</summary>
+    internal ParsedDirectory<IcnsDirectory>? Parsed { get; init; }
 }
 
 /// <summary>

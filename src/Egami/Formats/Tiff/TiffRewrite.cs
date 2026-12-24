@@ -745,35 +745,43 @@ internal sealed class TiffRewrite : RangeRewrite
     // Takes out of the dead ranges whatever the edited file still points at.
     private void Referenced(IfdEdit edit, Ranges dead)
     {
-        HashSet<long> seen = [];
-        Stack<long> next = new();
+        PointerWalk walk = new((2 * SourceLength) + (1 << 20));
         for (int i = 0; i < _image.Chain.Count; i++)
         {
             if (i != _index)
             {
-                next.Push(_image.Chain[i].Offset);
+                walk.Push(_image.Chain[i].Offset);
             }
         }
 
         // The edited IFDs first: what they keep, and the IFDs they keep pointing at.
-        Kept(edit, dead, next);
-        while (next.TryPop(out long offset))
+        Kept(edit, dead, walk);
+        while (walk.TryPop(out long offset))
         {
             Input.CancellationToken.ThrowIfCancellationRequested();
-            if (!seen.Add(offset) || TryReadTable(offset) is not Table table)
+            if (TryReadTable(offset) is not Table table)
             {
                 continue;
             }
 
+            Spend(walk, offset, table.Length);
             dead.Subtract(table.Offset, table.Length);
             foreach (Entry entry in table.Entries)
             {
-                Reference(table, entry, dead, next);
+                Reference(table, entry, dead, walk);
             }
         }
     }
 
-    private void Kept(IfdEdit edit, Ranges dead, Stack<long> next)
+    private void Spend(PointerWalk walk, long at, long bytes)
+    {
+        if (!walk.Spend(bytes))
+        {
+            throw Input.Corrupt(at, "The IFDs and their arrays overlap: together they are longer than the file.");
+        }
+    }
+
+    private void Kept(IfdEdit edit, Ranges dead, PointerWalk walk)
     {
         foreach (Entry entry in edit.Old?.Entries ?? [])
         {
@@ -784,29 +792,29 @@ internal sealed class TiffRewrite : RangeRewrite
                 {
                     if (!edit.SubIfds.ContainsKey(index++))
                     {
-                        next.Push((long)offset);
+                        walk.Push((long)offset);
                     }
                 }
             }
             else if (edit.Relocated.Contains(entry.Tag))
             {
                 // The value moves; what it points at stays.
-                Reference(edit.Old!, entry, dead, next, moved: true);
+                Reference(edit.Old!, entry, dead, walk, moved: true);
             }
             else if (!edit.Changes.ContainsKey(entry.Tag) && !edit.Children.ContainsKey(entry.Tag))
             {
-                Reference(edit.Old!, entry, dead, next);
+                Reference(edit.Old!, entry, dead, walk);
             }
         }
 
         foreach (IfdEdit child in edit.Below)
         {
-            Kept(child, dead, next);
+            Kept(child, dead, walk);
         }
     }
 
     // A value out of line, the pixel data an offset tag points at, and the IFDs a pointer tag names.
-    private void Reference(Table table, Entry entry, Ranges dead, Stack<long> next, bool moved = false)
+    private void Reference(Table table, Entry entry, Ranges dead, PointerWalk walk, bool moved = false)
     {
         if (entry.OutOfLine && !moved)
         {
@@ -820,9 +828,13 @@ internal sealed class TiffRewrite : RangeRewrite
 
         if (entry.Tag is TiffTags.SubIfds or TiffTags.ExifIfd or TiffTags.GpsIfd or TiffTags.InteroperabilityIfd || entry.Type is 13 or 18)
         {
-            foreach (ulong offset in _file.Integers(entry.AsTiffEntry(), 65536))
+            if (walk.First(new ArrayKey(entry.ValueAt, entry.Count, entry.Type, -1, 0, 0, 0, Pointers: true)))
             {
-                next.Push((long)offset);
+                Spend(walk, entry.ValueAt, entry.OutOfLine ? entry.ByteCount : 0);
+                foreach (ulong offset in _file.Integers(entry.AsTiffEntry(), 65536))
+                {
+                    walk.Push((long)offset);
+                }
             }
 
             return;
@@ -843,10 +855,22 @@ internal sealed class TiffRewrite : RangeRewrite
             return;
         }
 
+        Entry? found = table.Find(lengths) is Entry count && count.ValueAt >= 0 ? count : null;
+        if (!walk.First(new ArrayKey(entry.ValueAt, entry.Count, entry.Type, found?.ValueAt ?? -1, found?.Count ?? 0, found?.Type ?? 0, fixedLength, Pointers: false)))
+        {
+            return;
+        }
+
+        Spend(walk, entry.ValueAt, entry.OutOfLine ? entry.ByteCount : 0);
         TiffArray offsets = new(_file, entry.AsTiffEntry());
-        TiffArray? counts = table.Find(lengths) is Entry count && count.ValueAt >= 0 ? new TiffArray(_file, count.AsTiffEntry()) : null;
+        TiffArray? counts = found is Entry sizes ? new TiffArray(_file, sizes.AsTiffEntry()) : null;
         for (long i = 0; i < offsets.Count; i++)
         {
+            if ((i & 4095) == 0)
+            {
+                Input.CancellationToken.ThrowIfCancellationRequested();
+            }
+
             ulong start = offsets[i];
             ulong length = fixedLength > 0 ? (ulong)fixedLength : counts?[i] ?? 0;
             if (start < (ulong)SourceLength)
@@ -1079,6 +1103,38 @@ internal sealed class TiffRewrite : RangeRewrite
     private readonly record struct Entry(int Tag, int Type, long Count, long ValueAt, long ByteCount, bool OutOfLine, byte[] Record)
     {
         public TiffEntry AsTiffEntry() => new(Tag, Type, Count, ValueAt);
+    }
+
+    // An array of offsets as walked: where it lies and what goes with it.
+    private readonly record struct ArrayKey(long At, long Count, int Type, long SizesAt, long SizesCount, int SizesType, long FixedLength, bool Pointers);
+
+    // What following the edited file's pointers has seen. Each IFD is read once and each array walked once, and what is read
+    // is held to twice the file's size and some: in a sound file none of it overlaps, and a stray pointer or two is allowed for.
+    private sealed class PointerWalk(long budget)
+    {
+        private readonly HashSet<long> _seen = [];
+        private readonly HashSet<ArrayKey> _arrays = [];
+        private readonly Stack<long> _next = new();
+        private long _left = budget;
+
+        public void Push(long offset)
+        {
+            // No IFD lies in the header, so an offset of 0 or a few names none.
+            if (offset >= 8 && _seen.Add(offset))
+            {
+                _next.Push(offset);
+            }
+        }
+
+        public bool TryPop(out long offset) => _next.TryPop(out offset);
+
+        public bool First(ArrayKey array) => _arrays.Add(array);
+
+        public bool Spend(long bytes)
+        {
+            _left -= bytes;
+            return _left >= 0;
+        }
     }
 
     private sealed record Table(long Offset, long Length, List<Entry> Entries, ulong Next)

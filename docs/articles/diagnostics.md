@@ -637,6 +637,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Tiff.GeoTransformInvalid` | Warning | The geo tags give a transform that is not finite; it was skipped |
 | `Tiff.IfdDamaged` | Warning | An IFD in the chain is damaged; the pages before it were read |
 | `Tiff.IfdLoop` | Warning | The IFD chain loops; it was read up to there |
+| `Tiff.IfdOverlap` | Warning | The chain's IFDs overlap and together are longer than the file; it was read up to there |
 | `Tiff.IfdOutside` | Warning | The next IFD lies outside the file; the pages before it were read |
 | `Tiff.InksNotCmyk` | Warning | A page has inks that are not CMYK; only the first was read, as gray |
 | `Tiff.OffsetsMissing` | Warning | A page has fewer strip or tile offsets than it needs; the rest is black |

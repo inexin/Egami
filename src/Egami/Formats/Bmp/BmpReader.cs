@@ -237,6 +237,7 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
             {
                 header.ProfileOffset = FileHeaderLength + (long)BinaryPrimitives.ReadUInt32LittleEndian(info.AsSpan(112));
                 header.ProfileSize = (int)Math.Min(BinaryPrimitives.ReadUInt32LittleEndian(info.AsSpan(116)), int.MaxValue);
+                header.KeepProfile = options.ReadMetadata;
                 if (header.ProfileSize > 0 && options.ReadMetadata)
                 {
                     input.Limits.CheckMetadataBytes(header.ProfileSize);
@@ -340,7 +341,7 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
             return;
         }
 
-        if (header.ProfileSize > 0 && header.ProfileOffset >= input.Position && header.ProfileOffset + header.ProfileSize <= header.DataOffset)
+        if (header.KeepProfile && header.ProfileSize > 0 && header.ProfileOffset >= input.Position && header.ProfileOffset + header.ProfileSize <= header.DataOffset)
         {
             input.Skip(header.ProfileOffset - input.Position);
             header.Profile = new byte[header.ProfileSize];
@@ -674,6 +675,9 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
         public long ProfileOffset { get; set; }
 
         public int ProfileSize { get; set; }
+
+        /// <summary>Gets or sets whether the profile is read; its size is then within the metadata limit.</summary>
+        public bool KeepProfile { get; set; }
 
         public byte[]? Profile { get; set; }
 
@@ -1024,7 +1028,8 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
                                 _x = x;
                             }
 
-                            _x += dx;
+                            // Held to the row's end, past which nothing is drawn.
+                            _x = Math.Min(header.Width, _x + dx);
                             break;
                         default:
                             Literal(value);
@@ -1153,14 +1158,12 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
         {
             if (_x < header.Width)
             {
-                _row[_x] = color;
+                _row[_x++] = color;
             }
             else
             {
                 _clipped = true;
             }
-
-            _x++;
         }
 
         private void NextRow()

@@ -14,6 +14,12 @@ namespace Egami.Formats.Webp;
 /// </content>
 internal sealed partial class WebpReader : IRowSourceReader, IIncrementalFormatReader
 {
+    /// <summary>The zeros kept after the bytes of a VP8 chunk that ends early.</summary>
+    private const int ZeroMargin = 1 << 20;
+
+    /// <summary>The longest VP8 chunk taken at its word where the bytes left in the file are not known.</summary>
+    private const int ClaimTrusted = 64 << 20;
+
     public RowSource Open(EgamiInput input, ReaderOptions options)
     {
         WebpParser parser = WebpParser.Open(input, options);
@@ -71,6 +77,12 @@ internal sealed partial class WebpReader : IRowSourceReader, IIncrementalFormatR
 
             if (type == WebpContainer.Vp8)
             {
+                // An array for a chunk this long is sized by what the file holds, known once it has all arrived.
+                if (size > ClaimTrusted)
+                {
+                    return HeaderState.WaitsForEnd;
+                }
+
                 // The frame header, the first partition (every macroblock's modes) and the token partition sizes.
                 Span<byte> tag = stackalloc byte[3];
                 if (!input.TryPeekAt(at + 8, tag))
@@ -109,6 +121,7 @@ internal sealed partial class WebpReader : IRowSourceReader, IIncrementalFormatR
         private readonly bool _strict;
         private readonly byte[] _payload;
         private readonly int _payloadLength;
+        private readonly int _claimed;
         private readonly Vp8Decoder _decoder;
         private readonly WebpAlpha? _alpha;
         private readonly WebpYuvToRgb _converter;
@@ -135,12 +148,26 @@ internal sealed partial class WebpReader : IRowSourceReader, IIncrementalFormatR
                 throw new LimitExceededException("MaxTotalBytes", int.MaxValue, parser.ImageSize);
             }
 
-            _payloadLength = (int)parser.ImageSize;
+            _claimed = (int)parser.ImageSize;
             _width = parser.Width;
             _chromaWidth = (_width + 1) >> 1;
-            input.CheckMemory(_payloadLength);
-            _payload = ArrayPool<byte>.Shared.Rent(Math.Max(_payloadLength, 16));
-            _payload.AsSpan(0, _payloadLength).Clear();
+
+            // The chunk's size is a claim. Where the bytes left are known the array holds no more than them and a margin of
+            // zeros; where they are not, a long chunk is read now into an array that grows with it.
+            bool arriving = input.Incremental && !input.AtEndOfInput;
+            long? left = arriving ? null : input.Incremental ? input.Available : input.Length - input.Position;
+            if (left is null && !arriving && _claimed > ClaimTrusted)
+            {
+                (_payload, _payloadLength, _filled) = ReadImage(input, _claimed);
+            }
+            else
+            {
+                _payloadLength = left is long held ? (int)Math.Min(_claimed, held + ZeroMargin) : _claimed;
+                input.CheckMemory(_payloadLength);
+                _payload = ArrayPool<byte>.Shared.Rent(Math.Max(_payloadLength, 16));
+                _payload.AsSpan(0, _payloadLength).Clear();
+            }
+
             _ring = input.RentScratch((_width * (LumaRing + (parser.Alpha is null ? 0 : LumaRing))) + (2 * _chromaWidth * ChromaRing));
             _rgba = ArrayPool<Rgba8>.Shared.Rent(_width);
             try
@@ -276,7 +303,7 @@ internal sealed partial class WebpReader : IRowSourceReader, IIncrementalFormatR
                 _filled += n;
             }
 
-            _parser.ReadToEnd(Math.Min(_filled, _payloadLength));
+            _parser.ReadToEnd(_filled >= _payloadLength ? _claimed : _filled);
             if (_decoder.PastEnd && _filled >= _payloadLength && _warning is null)
             {
                 Problem("Webp.LossyDataEnded", "The lossy image data ends early; the rest of the image is decoded from zeros.");

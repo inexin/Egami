@@ -654,7 +654,7 @@ public sealed class EpsFile
             || (parts.Length >= 2 && parts[1] == "Binary" && (parts.Length < 3 || parts[2] == "Bytes"));
         if (binary && parts.Length >= 1 && long.TryParse(parts[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out long count) && count >= 0)
         {
-            return (int)Math.Min(ps.Length, start + count);
+            return start + (int)Math.Min(count, ps.Length - start);
         }
 
         return start;

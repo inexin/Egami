@@ -44,7 +44,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
                 Encoding = entry.Encoding,
                 BitsPerPixel = entry.Bits,
                 Hotspot = entry.Hotspot,
-                Entries = [.. directory.Entries.Select(e => e.Public)],
+                Entries = directory.PublicEntries,
             };
             metadata.WarningList.Prepend(directory.Warnings);
             return metadata;
@@ -103,7 +103,9 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
 
     public IReadOnlyList<ReaderOptions> Images(EgamiInput input, ReaderOptions options)
     {
-        IReadOnlyList<int> indices = Run(input, options, (directory, _) => (IReadOnlyList<int>)[.. directory.Entries.Select(e => e.Index)]);
+        (IReadOnlyList<int> indices, ParsedDirectory<IcoDirectory>? parsed) = Run(input, options, (directory, data) => (
+            (IReadOnlyList<int>)[.. directory.Entries.Select(e => e.Index)],
+            ParsedDirectory<IcoDirectory>.Keep(directory, directory.Entries.Count, data.Span, options)));
         IcoReaderOptions ico = options as IcoReaderOptions ?? new IcoReaderOptions
         {
             Recovery = options.Recovery,
@@ -114,6 +116,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
             Region = options.Region,
             Format = options.Format,
         };
+        ico = ico with { Parsed = parsed };
         return [.. indices.Select(i => ico with { Entry = i })];
     }
 
@@ -123,7 +126,9 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
         (byte[] data, int length, bool pooled) = InputBytes.ReadAll(input);
         try
         {
-            IcoDirectory directory = IcoDirectory.Parse(input, data.AsSpan(0, length), _type, options.Recovery == RecoveryMode.Strict);
+            IcoDirectory directory = (options as IcoReaderOptions)?.Parsed?.Match(data.AsSpan(0, length), options) is IcoDirectory kept && kept.Type == _type
+                ? kept
+                : IcoDirectory.Parse(input, data.AsSpan(0, length), _type, options.Recovery == RecoveryMode.Strict);
             return action(directory, data.AsMemory(0, length));
         }
         finally
@@ -180,7 +185,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
             BitsPerPixel = entry.Bits,
             Hotspot = entry.Hotspot,
             Palette = palette,
-            Entries = [.. directory.Entries.Select(e => e.Public)],
+            Entries = directory.PublicEntries,
         };
         metadata.WarningList.Prepend(directory.Warnings);
         metadata.WarningList.AddRange(skipped);

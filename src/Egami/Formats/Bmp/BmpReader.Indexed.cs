@@ -145,7 +145,8 @@ internal sealed partial class BmpReader : IIndexedFormatReader
                             fileRow = header.Height;
                             break;
                         case 2:
-                            x += bytes.Next();
+                            // Held to the row's end, past which nothing is drawn.
+                            x = Math.Min(header.Width, x + bytes.Next());
                             fileRow += bytes.Next();
                             break;
                         default:
@@ -184,13 +185,12 @@ internal sealed partial class BmpReader : IIndexedFormatReader
                     int at = (header.RowOf(fileRow) * header.Width) + x;
                     indices[at] = (byte)index;
                     missing[at] = 0;
+                    x++;
                 }
                 else
                 {
                     clipped = true;
                 }
-
-                x++;
             }
 
             void Literal(int length)

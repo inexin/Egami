@@ -26,7 +26,8 @@ internal sealed partial class WebpWriter : IFormatWriter, IRowFormatWriter
     public RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        WebpWriterOptions webp = start.Options as WebpWriterOptions ?? WebpWriterOptions.Default;
+        WebpWriterOptions webp = start.Options as WebpWriterOptions
+            ?? new WebpWriterOptions { StripMetadata = start.Options.StripMetadata, OmitSrgbProfile = start.Options.OmitSrgbProfile };
         bool lossless = webp.Lossless ?? start.Metadata.FormatDetails is WebpDetails { Lossless: true };
         int max = lossless ? Vp8lEncoder.MaxSide : 16383;
         if (start.Width > max || start.Height > max)

@@ -19,6 +19,8 @@ internal sealed class IcoDirectory
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
+    private IcoEntry[]? _publicEntries;
+
     private IcoDirectory(int type, int count, IReadOnlyList<Entry> entries, WarningList warnings)
     {
         Type = type;
@@ -35,6 +37,9 @@ internal sealed class IcoDirectory
 
     /// <summary>Gets the entries that could be read, in directory order.</summary>
     public IReadOnlyList<Entry> Entries { get; }
+
+    /// <summary>Gets the entries as <see cref="IcoDetails.Entries"/> lists them: one list for every raster of this directory.</summary>
+    public IcoEntry[] PublicEntries => _publicEntries ??= [.. Entries.Select(e => e.Public)];
 
     /// <summary>Gets what was wrong with the directory, for the loaded raster's warnings.</summary>
     public WarningList Warnings { get; }
@@ -101,20 +106,25 @@ internal sealed class IcoDirectory
 
         WarningList warnings = new();
         List<Entry> entries = new(count);
+
+        // The accepted entries' data by offset; none overlaps another, so a new one needs only its two neighbors.
+        List<(int Offset, int End, int Index)> taken = new(count);
         for (int i = 0; i < count; i++)
         {
             ReadOnlySpan<byte> raw = data.Slice(HeaderLength + (EntryLength * i), EntryLength);
             int at = HeaderLength + (EntryLength * i);
             string? problem = TryEntry(raw, data, i, type, directoryEnd, out Entry? entry);
+            int place = 0;
             if (problem is null)
             {
-                foreach (Entry other in entries)
+                int end = entry!.Offset + entry.Size;
+                place = ~taken.BinarySearch((entry.Offset, int.MaxValue, int.MaxValue));
+                int? other = place > 0 && taken[place - 1].End > entry.Offset ? taken[place - 1].Index
+                    : place < taken.Count && taken[place].Offset < end ? taken[place].Index
+                    : null;
+                if (other is not null)
                 {
-                    if (entry!.Offset < other.Offset + other.Size && other.Offset < entry.Offset + entry.Size)
-                    {
-                        problem = $"Entry {i}'s data overlaps entry {other.Index}'s.";
-                        break;
-                    }
+                    problem = $"Entry {i}'s data overlaps entry {other}'s.";
                 }
             }
 
@@ -134,6 +144,7 @@ internal sealed class IcoDirectory
                 warnings.Add("Ico.DirectoryMismatch", hint, at);
             }
 
+            taken.Insert(place, (entry.Offset, entry.Offset + entry.Size, i));
             entries.Add(entry);
         }
 
@@ -257,7 +268,7 @@ internal sealed class IcoDirectory
                 .OrderBy(e => e.Area).ThenByDescending(e => e.RankBits).ThenBy(e => e.Index)];
             if (enough.Count > 0)
             {
-                return [.. enough, .. best.Where(e => !enough.Contains(e))];
+                return [.. enough, .. best.Where(e => !Fits(e, minimum, region))];
             }
         }
 

@@ -90,6 +90,8 @@ internal sealed class IcnsDirectory
 
     private readonly Dictionary<string, (int Offset, int Length)> _elements = [];
 
+    private IcnsEntry[]? _publicEntries;
+
     private IcnsDirectory()
     {
     }
@@ -107,6 +109,9 @@ internal sealed class IcnsDirectory
 
     /// <summary>Gets the image entries, in file order.</summary>
     public List<Entry> Entries { get; } = [];
+
+    /// <summary>Gets the entries as <see cref="IcnsDetails.Entries"/> lists them: one list for every raster of this family.</summary>
+    public IcnsEntry[] PublicEntries => _publicEntries ??= [.. Entries.Select(e => e.Public)];
 
     /// <summary>Gets the warnings parsing gave.</summary>
     public WarningList Warnings { get; } = new();
@@ -175,9 +180,10 @@ internal sealed class IcnsDirectory
             throw new CorruptDataException(IcnsFormat.Info.Name, HeaderLength, "The icon family has no image the reader knows.");
         }
 
-        foreach (Entry entry in directory.Entries)
+        for (int index = 0; index < directory.Entries.Count; index++)
         {
-            entry.Index = directory.Entries.IndexOf(entry);
+            Entry entry = directory.Entries[index];
+            entry.Index = index;
             if (entry.Kind == Kind.Rgb)
             {
                 entry.AlphaMask = directory.Element(AlphaMasks[entry.Type]);
@@ -218,7 +224,7 @@ internal sealed class IcnsDirectory
                 .OrderBy(e => (long)e.Width * e.Height).ThenByDescending(e => e.Bits).ThenBy(e => e.Index)];
             if (enough.Count > 0)
             {
-                return [.. enough, .. best.Where(e => !enough.Contains(e))];
+                return [.. enough, .. best.Where(e => e.Width < minimum.Width || e.Height < minimum.Height)];
             }
         }
 

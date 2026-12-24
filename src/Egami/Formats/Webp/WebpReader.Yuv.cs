@@ -150,12 +150,9 @@ internal sealed partial class WebpReader : IYuvFormatReader
             throw new LimitExceededException("MaxTotalBytes", int.MaxValue, parser.ImageSize);
         }
 
-        int size = (int)parser.ImageSize;
-        input.CheckMemory(size);
-        byte[] payload = ArrayPool<byte>.Shared.Rent(Math.Max(size, 16));
-        int read = input.Read(payload.AsSpan(0, size));
+        (byte[] payload, int length, int read) = ReadImage(input, (int)parser.ImageSize);
         EgamiDiagnostic? warning = null;
-        if (read < size)
+        if (read < length)
         {
             if (strict)
             {
@@ -163,10 +160,55 @@ internal sealed partial class WebpReader : IYuvFormatReader
                 throw new CorruptDataException(WebpFormat.Info.Name, input.Position, "The lossy image data ends unexpectedly.") { IsTruncation = true };
             }
 
-            payload.AsSpan(read, size - read).Clear();
             warning = EgamiDiagnostic.Create(DiagnosticLevel.Warning, "Webp.LossyDataEnded", "The lossy image data ends early; the rest of the image is decoded from zeros.");
         }
 
-        return (payload, size, warning);
+        return (payload, length, warning);
+    }
+
+    /// <summary>
+    /// Reads a VP8 chunk that claims <paramref name="size"/> bytes into a pooled array. The array grows with what the file
+    /// holds, not with the claim: a file that ends early gives the bytes it has and up to <see cref="ZeroMargin"/> zeros.
+    /// </summary>
+    private static (byte[] Payload, int Length, int Read) ReadImage(EgamiInput input, int size)
+    {
+        int capacity = input.Length is long total
+            ? (int)Math.Min(size, Math.Max(0, total - input.Position) + ZeroMargin)
+            : Math.Min(size, ZeroMargin);
+        input.CheckMemory(capacity);
+        byte[] payload = ArrayPool<byte>.Shared.Rent(Math.Max(capacity, 16));
+        try
+        {
+            int read = input.Read(payload.AsSpan(0, capacity));
+            while (read == capacity && capacity < size)
+            {
+                capacity = (int)Math.Min(size, capacity * 2L);
+                Grow(input, ref payload, read, capacity);
+                read += input.Read(payload.AsSpan(read, capacity - read));
+            }
+
+            int length = (int)Math.Min(size, read + (long)ZeroMargin);
+            if (length > payload.Length)
+            {
+                Grow(input, ref payload, read, length);
+            }
+
+            payload.AsSpan(read, length - read).Clear();
+            return (payload, length, read);
+        }
+        catch
+        {
+            ArrayPool<byte>.Shared.Return(payload);
+            throw;
+        }
+    }
+
+    private static void Grow(EgamiInput input, ref byte[] payload, int kept, int size)
+    {
+        input.CheckMemory(size);
+        byte[] larger = ArrayPool<byte>.Shared.Rent(size);
+        payload.AsSpan(0, kept).CopyTo(larger);
+        ArrayPool<byte>.Shared.Return(payload);
+        payload = larger;
     }
 }

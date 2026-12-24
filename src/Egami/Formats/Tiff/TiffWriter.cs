@@ -387,9 +387,10 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
         bool ccitt = compression is TiffCodes.CcittGroup3 or TiffCodes.CcittGroup4;
         TiffStore store = StoreFor<TPixel>();
         Rgb8[] palette = [];
-        if (ccitt && tiff.Compression is null && !tiff.Reduce && source is { BitsPerSample: 1, Unchanged: true })
+        if (ccitt && tiff.Compression is null && !tiff.Reduce && source is { BitsPerSample: 1, Unchanged: true } && whole is null)
         {
-            // A 1-bit source unchanged since loading is bilevel without looking, so Save and a streamed encode agree.
+            // A streamed encode cannot look at its pixels: a 1-bit source unchanged since loading is bilevel. With the whole
+            // raster they are looked at, as they may have been drawn on since.
             store = TiffStore.Bilevel;
         }
         else if ((tiff.Reduce || ccitt) && whole is not null)

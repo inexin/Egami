@@ -301,7 +301,24 @@ internal static class InkTiff
         }
 
         long rowBytes = (long)width * unitSamples * bytes;
-        byte[] decoded = new byte[checked(rowBytes * rowsPerStrip)];
+        long size = checked(rowBytes * rowsPerStrip);
+        if (size > Array.MaxLength)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, size);
+        }
+
+        // Bytes past these add nothing to a strip's rows: PackBits takes two for one at worst, the others less.
+        long most = compression == 1 ? size : Math.Min((2 * size) + 1024, Array.MaxLength);
+        long longest = 0;
+        for (int strip = 0; strip < stripsPerPlane * planes; strip++)
+        {
+            longest = Math.Max(longest, (long)Math.Min(counts[strip], (ulong)file.Source.Length));
+        }
+
+        int packedLength = (int)Math.Min(longest, most);
+        input.CheckMemory(size + packedLength);
+        byte[] decoded = new byte[size];
+        byte[] packed = new byte[packedLength];
         for (int p = 0; p < planes; p++)
         {
             for (int s = 0; s < stripsPerPlane; s++)
@@ -313,8 +330,7 @@ internal static class InkTiff
                     throw file.OutOfFile(ifd.Offset, $"Strip {strip} lies outside the file.");
                 }
 
-                byte[] packed = new byte[(int)counts[strip]];
-                int got = file.Source.Read((long)offsets[strip], packed);
+                int got = file.Source.Read((long)offsets[strip], packed.AsSpan(0, (int)Math.Min(counts[strip], (ulong)packed.Length)));
                 Span<byte> target = decoded.AsSpan(0, (int)(rowBytes * rows));
                 target.Clear();
                 Decode(compression, packed.AsSpan(0, got), target);

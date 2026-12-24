@@ -742,7 +742,25 @@ internal sealed class TiffPage
             count = NextOffset(offset) - offset;
         }
 
-        return (offset, Math.Max(0, Math.Min(count, File.Source.Length - offset)));
+        return (offset, Math.Max(0, Math.Min(Math.Min(count, LongestUnit), File.Source.Length - offset)));
+    }
+
+    /// <summary>
+    /// Gets the most bytes a unit is read for, whatever its byte count says: uncompressed, the bytes of its rows; compressed,
+    /// eight times them and some for headers, which is more than any of the compressions expands to.
+    /// </summary>
+    private long LongestUnit
+    {
+        get
+        {
+            long rows = UnitRowBytes * UnitHeight;
+            if (rows < 0 || rows > long.MaxValue / 16)
+            {
+                return long.MaxValue;
+            }
+
+            return Compression == TiffCodes.None && !Subsampled ? rows : (8 * rows) + (Encoded ? 65536 : 4096);
+        }
     }
 
     /// <summary>Returns the lowest offset of a unit past <paramref name="offset"/>, or the file's length.</summary>
