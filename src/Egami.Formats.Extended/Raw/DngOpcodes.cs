@@ -569,6 +569,7 @@ internal sealed class RawWarnings
 
     public IReadOnlyList<(string Id, string Message)> List => _list;
 
+    /// <summary>Adds a warning, unless it is there already or the list is full.</summary>
     /// <param name="id">The warning's id.</param>
     /// <param name="message">What happened.</param>
     /// <param name="always">Keeps a warning that says others were left out, however many came before it.</param>
