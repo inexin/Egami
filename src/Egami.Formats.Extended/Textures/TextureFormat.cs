@@ -237,7 +237,7 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
     {
         long row = RowBytes(width);
         long half = (height + 1) / 2;
-        return Codec switch
+        return checked(Codec switch
         {
             _ when IsBlock => row * Math.Max(1, (height + BlockHeight - 1) / BlockHeight),
             TextureCodec.Nv12 or TextureCodec.P016 => row * (height + half),
@@ -245,7 +245,7 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
             TextureCodec.V208 => row * (height + (half * 2)),
             TextureCodec.V408 => row * (height + ((height / 2) * 4)),
             _ => row * height,
-        };
+        });
     }
 
     /// <summary>Returns the format a DX10 header's DXGI format number names, or <see langword="null"/> if Egami cannot read it.</summary>

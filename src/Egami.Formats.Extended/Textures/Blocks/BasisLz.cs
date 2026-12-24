@@ -622,7 +622,8 @@ internal sealed class BasisHuffman
     {
         if (_single >= 0)
         {
-            bits.Skip(Size);
+            // Read, not Skip: only a read refills the buffer, and a run of these symbols has no other.
+            bits.Read(Size);
             return _single;
         }
 

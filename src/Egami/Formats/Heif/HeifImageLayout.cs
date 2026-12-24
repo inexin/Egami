@@ -64,6 +64,9 @@ internal sealed record HeifImageMetadata(ReadOnlyMemory<byte> Icc, ReadOnlyMemor
 /// </summary>
 internal static class HeifImageLayout
 {
+    /// <summary>The most columns, or rows, a grid holds: ImageGrid stores each count less one in a byte.</summary>
+    internal const int MaxGridCount = 256;
+
     /// <summary>Writes the file of an image coded whole or as a grid.</summary>
     internal static void WriteFile(Stream output, HeifImageCodec codec, string majorBrand, IReadOnlyList<string> brands, int width, int height, bool monochrome,
         bool fullRange, HeifCodedImage color, HeifCodedImage? alpha, int primaries, int transfer, int matrix, HeifImageMetadata? metadata = null,

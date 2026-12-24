@@ -386,6 +386,22 @@ internal static class EtcEncoder
             // Differential mode (5-bit colours, the second within −4 to 3 of the first).
             int na = Search(px, clear, left, 5, effort, opaque, first);
             int nb = Search(px, clear, right, 5, effort, opaque, second);
+
+            // A subblock with no opaque texel codes any base without error: it takes the other's best, so the difference
+            // between the two bases does not hold the other one near black.
+            if (left.N == 0 && right.N != 0)
+            {
+                Candidate other = BestOf(second[..nb]);
+                first[0] = Evaluate(px, clear, left, other.R, other.G, other.B, 5, opaque);
+                na = 1;
+            }
+            else if (right.N == 0 && left.N != 0)
+            {
+                Candidate other = BestOf(first[..na]);
+                second[0] = Evaluate(px, clear, right, other.R, other.G, other.B, 5, opaque);
+                nb = 1;
+            }
+
             Candidate bestA = default, bestB = default;
             long pair = Impossible;
             for (int i = 0; i < na; i++)

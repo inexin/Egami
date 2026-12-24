@@ -329,4 +329,12 @@ public class AvifWriterTests
         double mse = sse / (3.0 * a.Width * a.Height);
         return mse == 0 ? 99 : 10 * Math.Log10(255 * 255 / mse);
     }
+
+    [Fact]
+    public void GridCellsGrowOnlyToHoldTheColumnsAndRows()
+    {
+        Assert.Equal((66, 64), AvifWriter.GridCells(16448, 64, ChromaFormat.Yuv420, new Size(64, 64)));
+        Assert.Equal((64, 65), AvifWriter.GridCells(64, 16448, ChromaFormat.Yuv444, new Size(64, 64)));
+        Assert.Equal((8204, 16), AvifWriter.GridCells(2_100_000, 16, ChromaFormat.Yuv420, null));
+    }
 }

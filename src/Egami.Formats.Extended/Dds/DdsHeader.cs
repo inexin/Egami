@@ -220,6 +220,16 @@ internal sealed class DdsHeader
             result.Repairs.Add(("MipCountRepaired", $"The file claims more mip levels than its size allows; {maxMips} were read."));
         }
 
+        // Every surface at every mip fits in a file, so the sizes and offsets worked out from the header cannot wrap.
+        try
+        {
+            result.CheckTotalBytes();
+        }
+        catch (OverflowException)
+        {
+            throw input.Corrupt(12, "The surfaces the header describes do not fit in a file.");
+        }
+
         return result;
     }
 
@@ -269,6 +279,19 @@ internal sealed class DdsHeader
 
     /// <summary>Returns how many surfaces mip <paramref name="mip"/> has: its depth slices for a volume, else all surfaces.</summary>
     public int SurfacesAt(int mip) => Dimension == DdsDimension.Texture3D ? MipDepth(mip) : Surfaces;
+
+    /// <summary>Throws <see cref="OverflowException"/> when the end of the last surface is past the largest file offset.</summary>
+    private void CheckTotalBytes()
+    {
+        long chain = 0;
+        for (int m = 0; m < MipLevels; m++)
+        {
+            chain = checked(chain + (MipDepth(m) * MipBytes(m)));
+        }
+
+        long elements = Dimension == DdsDimension.Texture3D ? 1 : (long)ArraySize * Faces;
+        _ = checked(DataOffset + (chain * elements));
+    }
 
     private DdsHeader WithMips(int mips)
     {

@@ -452,7 +452,25 @@ internal static class Bc7Encoder
 
             if (largest < 1e-6f)
             {
-                break;
+                if (it > 0)
+                {
+                    break;
+                }
+
+                // The start is at right angles to the colours: go on from the covariance column of the widest spread, which
+                // is not unless every colour is the same.
+                int widest = 0;
+                for (int c = 1; c < channels; c++)
+                {
+                    widest = cov[(c * 4) + c] > cov[(widest * 4) + widest] ? c : widest;
+                }
+
+                for (int c = 0; c < channels; c++)
+                {
+                    axis[c] = cov[(c * 4) + widest];
+                }
+
+                continue;
             }
 
             for (int c = 0; c < channels; c++)
