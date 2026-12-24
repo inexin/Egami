@@ -26,6 +26,9 @@ internal sealed class JxlContainer : IJxlByteSource
     /// <summary>The 12-byte signature box that starts the container.</summary>
     internal static ReadOnlySpan<byte> Signature => [0, 0, 0, 12, (byte)'J', (byte)'X', (byte)'L', (byte)' ', 13, 10, 0x87, 10];
 
+    // Real files have no brob box to drop; past this many, the rest are skipped unopened.
+    private const int MaxDroppedBrobs = 256;
+
     private readonly EgamiInput _input;
     private long _remaining;
     private bool _ended;
@@ -33,6 +36,10 @@ internal sealed class JxlContainer : IJxlByteSource
     private bool _sawJxlc;
     private bool _lastPart;
     private long _metadataBytes;
+
+    // What the brob boxes dropped so far opened to, and how many there were: the work they cost is bounded like the data kept.
+    private long _droppedBytes;
+    private int _droppedBrobs;
 
     private JxlContainer(EgamiInput input, bool container)
     {
@@ -453,10 +460,22 @@ internal sealed class JxlContainer : IJxlByteSource
         }
     }
 
+    private void CountDropped(int opened)
+    {
+        _droppedBytes += opened;
+        _droppedBrobs++;
+    }
+
     /// <summary>Opens Brotli data with the BCL decoder, at most the metadata limit; null (and a problem noted) if it is broken.</summary>
     private byte[]? Decompress(ReadOnlySpan<byte> data, long offset)
     {
         long limit = Math.Min(_input.Limits.MaxMetadataBytes, Array.MaxLength);
+        if (_droppedBytes >= limit || _droppedBrobs >= MaxDroppedBrobs)
+        {
+            Problems.Add(new JxlProblem("Jxl.BoxDropped", "A brob box was not opened: the brob boxes dropped before it already used up what this file may open in vain.", offset));
+            return null;
+        }
+
         byte[] output = ArrayPool<byte>.Shared.Rent((int)Math.Min(Math.Max(data.Length * 4L, 4096), limit));
         int written = 0;
         using BrotliDecoder decoder = new();
@@ -477,12 +496,14 @@ internal sealed class JxlContainer : IJxlByteSource
                 if (status != OperationStatus.DestinationTooSmall)
                 {
                     Problems.Add(new JxlProblem("Jxl.BrobDropped", status == OperationStatus.NeedMoreData ? "A brob box's Brotli data ends early; it was dropped." : "A brob box's Brotli data is invalid; it was dropped.", offset));
+                    CountDropped(written);
                     return null;
                 }
 
                 if (output.Length >= limit)
                 {
                     Problems.Add(new JxlProblem("Jxl.BoxDropped", $"A brob box opens to more than the metadata limit of {_input.Limits.MaxMetadataBytes} bytes; it was dropped.", offset));
+                    CountDropped(written);
                     return null;
                 }
 

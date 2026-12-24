@@ -46,7 +46,13 @@ internal static class JxlGainMap
                 // encoding is kept as the alternate profile.
                 at += (int)iccSize;
                 byte[] codestream = bundle[at..];
-                if (JpegGainMapIso(iso, out problem) is GainMapInfo parsed)
+
+                // The format has the map as a bare codestream.
+                if (!codestream.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0x0A]))
+                {
+                    problem = "the map is not a bare JPEG XL codestream";
+                }
+                else if (JpegGainMapIso(iso, out problem) is GainMapInfo parsed)
                 {
                     GainMapInfo info = Direction(parsed) with { AlternateProfile = Alternate(colorEncoding) };
                     metadata.GainMap = Decode(context, info, codestream);

@@ -58,7 +58,7 @@ bytes so far (djxl `--allow_partial_files`), within one level at 8 bits of it. N
 LF groups have arrived. Then a lossy file shows its LF image upsampled 8 times, each 256-pixel group sharpening as its passes
 arrive (`Progressive` files in three steps). A lossless file fills in group by group, with the groups still missing black, or
 level by level when it is squeezed (cjxl `-R 1`). Rows come out once the last byte has, and are the same pixels as a whole-file
-load. Animations show nothing before the end.
+load. Animations show nothing before the end, and neither does any file opened with `MaxDownscale` 8 or more.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#partial-display)]
 
@@ -97,7 +97,7 @@ orientation. `JxlWriterOptions` follows cjxl's own knobs, so the same numbers gi
 | `Distance` | `null` | A distance as cjxl's `-d` instead of a quality, 0.1 to 25 |
 | `AlphaDistance` | 0 | Lossy files: 0 keeps alpha exact, larger values code it lossy |
 | `KeepTransparentColors` | `true` | Lossy files keep the color under fully transparent pixels; `false` gives smaller files |
-| `Progressive` | `false` | Lossy files as cjxl `-p` makes them: a coarse image first that sharpens |
+| `Progressive` | `false` | Lossy files as cjxl `-p` makes them: a coarse image first that sharpens (not CMYK files) |
 | `LossyMode` | `Perceptual` | Lossy files: `Perceptual` (VarDCT in XYB), `Rgb` (VarDCT in the image's own colors) or `Modular` (lossy Modular in the image's own colors); see [lossy without XYB](#lossy-without-xyb) |
 | `PhotonNoiseIso` | `null` | Film-like noise the decoder adds, as cjxl's `--photon_noise_iso` |
 | `FirstFrameOnly` | `false` | Writes only the first frame of a multi-frame raster, as a still |
@@ -112,7 +112,7 @@ palettes and color transforms, 8 and 9 learn from more properties, try more colo
 and find LZ77 copies, and 10 tries every predictor under one context tree for the whole image, for files within a few bytes of
 cjxl's at each effort. Effort 10 is slow, as cjxl's is (seconds a megapixel), and keeps the whole image in memory. From
 effort 5, shapes that repeat, such as the letters of a screenshot, are coded once as patches, in pictures of any size. The ICC profile (or an
-enumerated sRGB, linear or HDR space), EXIF, XMP and orientation are kept; EXIF and XMP go in Brotli-compressed (`brob`)
+enumerated space: sRGB, linear, HDR, or one named by code points, primaries or gamma), EXIF, XMP and orientation are kept; EXIF and XMP go in Brotli-compressed (`brob`)
 boxes, as cjxl writes them, in lossless and lossy files alike.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#save-lossy)]
@@ -126,6 +126,10 @@ bits where the distance asked for is exceeded and saves them elsewhere: two roun
 entropy coding; effort 10 also tries every 32 × 32 block position and, from distance 10, downsamples iteratively. These
 efforts cost several times effort 7, as cjxl's do. Large images are coded in 2048-pixel chunks, as cjxl does, so memory stays
 bounded, except at efforts 8 and 9 above distance 0.5 and always at 10, which code the whole image at once.
+
+A CMYK raster (`Cmyk8` or `Cmyk16` with a CMYK ICC profile) is the exception: XYB cannot hold its inks, so a lossy save codes
+them as they are, black as an extra channel, as [`LossyMode` `Rgb`](#lossy-without-xyb) does. Such files can be bigger, are
+not progressive whatever `Progressive` says, and are coded from the whole raster at once.
 
 From effort 8 the encoder also looks for thin curves, such as the strokes of line art, sketches and wires against the sky, and
 codes them as JPEG XL splines: a curve through a few control points with its color and width along it, which the decoder

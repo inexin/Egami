@@ -14,9 +14,10 @@ internal sealed partial class JxlReader : IIncrementalFormatReader
 {
     public HeaderState HeaderStatus(EgamiInput input, ReaderOptions options)
     {
-        if (options.Hdr is not null)
+        if (options.Hdr is not null || options is JxlReaderOptions { MaxDownscale: >= 8 })
         {
-            // A gain map rendition needs the boxes after the codestream: read whole.
+            // A gain map rendition needs the boxes after the codestream, and whether a downscaled load gives the LF image, an
+            // eighth of the header's size, is known from the frames: read whole.
             return HeaderState.WaitsForEnd;
         }
 

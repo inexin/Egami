@@ -546,7 +546,8 @@ internal sealed class JxlModularEncoder
         SortedDictionary<int, List<(int Lo, int Hi, int Q)>> runs = [];
         foreach ((int id, List<int> list) in channelsOf)
         {
-            if (_streams[id].Channels.Count == 0)
+            // The global stream can hold channels and code none of them.
+            if (_streams[id].Channels.Count == 0 || list.Count == 0)
             {
                 continue;
             }

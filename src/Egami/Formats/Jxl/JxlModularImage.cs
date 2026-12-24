@@ -106,6 +106,11 @@ internal sealed class JxlModularImage
 
     internal int BitDepth { get; }
 
+    // The samples a stream's transforms may make when undone, as a multiple of the samples it codes, plus some for small ones.
+    // Encoders make a few times as many: each channel goes through a color transform, a squeeze and a palette or two.
+    private const int TransformWorkPerSample = 16;
+    private const int TransformWorkAllowance = 1 << 22;
+
     /// <summary>
     /// Reads a Modular header (and its tree unless it uses the global one) for <paramref name="original"/>, the channels the
     /// stream codes, and lays out the transformed channels to decode into.
@@ -123,10 +128,16 @@ internal sealed class JxlModularImage
         int meta = 0;
         List<JxlTransform> transforms = new(header.Transforms.Count);
         long samples = 0;
+        long budget = TransformWorkAllowance;
+        foreach (JxlChannel c in original)
+        {
+            budget += (long)c.Width * c.Height * TransformWorkPerSample;
+        }
+
         foreach (JxlTransform t in header.Transforms)
         {
             JxlTransform applied = t is JxlSqueeze { Steps.Count: 0 } ? new JxlSqueeze(DefaultSqueeze(channels, meta, r)) : t;
-            meta = Forward(applied, channels, meta, r, limits);
+            meta = Forward(applied, channels, meta, r, limits, ref budget);
             transforms.Add(applied);
         }
 
@@ -172,7 +183,7 @@ internal sealed class JxlModularImage
     }
 
     /// <summary>Applies a transform to the channel list (H.6), allocating the channels it adds; returns the new meta channel count.</summary>
-    private static int Forward(JxlTransform t, List<JxlChannel> channels, int meta, JxlBitReader r, SafetyLimits limits)
+    private static int Forward(JxlTransform t, List<JxlChannel> channels, int meta, JxlBitReader r, SafetyLimits limits, ref long budget)
     {
         switch (t)
         {
@@ -189,6 +200,7 @@ internal sealed class JxlModularImage
                         throw r.Corrupt("An RCT's channels differ in size.");
                     }
 
+                    Spend(ref budget, 3L * a.Width * a.Height, r);
                     return meta;
                 }
 
@@ -224,6 +236,9 @@ internal sealed class JxlModularImage
                     }
 
                     CheckSamples(limits, (long)p.Colours * p.Count);
+
+                    // Deltas are predicted sample by sample, about four times the work of a plain lookup.
+                    Spend(ref budget, (long)first.Width * first.Height * p.Count * (p.Deltas > 0 ? 4 : 1), r);
                     channels.RemoveRange(p.Begin + 1, p.Count - 1);
                     channels[p.Begin] = new JxlChannel(first.Width, first.Height, first.HShift, first.VShift);
                     channels.Insert(0, new JxlChannel(p.Colours, p.Count, -1, -1));
@@ -258,6 +273,7 @@ internal sealed class JxlModularImage
                             throw r.Corrupt("A squeeze meets an empty or over-squeezed channel.");
                         }
 
+                        Spend(ref budget, (long)c.Width * c.Height, r);
                         int hs = c.HShift >= 0 && step.Horizontal ? c.HShift + 1 : c.HShift;
                         int vs = c.VShift >= 0 && !step.Horizontal ? c.VShift + 1 : c.VShift;
                         if (step.Horizontal)
@@ -336,6 +352,15 @@ internal sealed class JxlModularImage
     }
 
     private static bool SameSize(JxlChannel a, JxlChannel b) => a.Width == b.Width && a.Height == b.Height;
+
+    private static void Spend(ref long budget, long samples, JxlBitReader r)
+    {
+        budget -= samples;
+        if (budget < 0)
+        {
+            throw r.Corrupt("The transforms of a Modular stream make far more samples than it codes.");
+        }
+    }
 
     private static void CheckSamples(SafetyLimits limits, long samples)
     {

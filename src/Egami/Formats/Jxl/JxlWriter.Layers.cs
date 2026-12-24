@@ -65,9 +65,15 @@ internal sealed partial class JxlWriter
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         RasterMetadata metadata = layers[0].Raster.Metadata;
+        bool lossless = options.Lossless ?? options.Distance is null;
+        if (!lossless && options.LossyMode == JxlLossyMode.Rgb && options.Progressive)
+        {
+            throw new NotSupportedException("JPEG XL: JxlLossyMode.Rgb files are not written progressive.");
+        }
+
         bool animated = layers.Any(l => l.Duration > TimeSpan.Zero);
         JxlAnimation? animation = animated ? new JxlAnimation(TicksPerSecond, 1, 0, false) : null;
-        FrameCoder<TPixel> coder = new(metadata, options, context.MaxParallelism, width, height, alpha, options.Lossless ?? options.Distance is null, animation);
+        FrameCoder<TPixel> coder = new(metadata, options, context.MaxParallelism, width, height, alpha, lossless, animation);
         using MemoryStream codestream = new();
         for (int i = 0; i < layers.Count; i++)
         {

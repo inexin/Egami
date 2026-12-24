@@ -9,7 +9,8 @@ public enum JxlLossyMode
     /// <summary>
     /// VarDCT in XYB, tuned to what the eye sees (adaptive quantization, Gaborish, the edge-preserving filter), as cjxl codes
     /// lossy files by default: the smallest files for photos at a given look. The decoder gives the colors back in the file's
-    /// color space, through XYB.
+    /// color space, through XYB. A CMYK raster (<c>Cmyk8</c> or <c>Cmyk16</c> with a CMYK ICC profile) is the exception: its inks
+    /// are coded as they are, as <see cref="Rgb"/> does, in files that are not progressive.
     /// </summary>
     Perceptual,
 

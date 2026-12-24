@@ -319,6 +319,13 @@ internal sealed class JxlVarDct
     {
         JxlDequantMatrices matrices = JxlDequantMatrices.Read(r, tree, _image.BitDepth.BitsPerSample, 1 + (3 * numLf), _limits);
         int presets = 1 + (int)r.ReadBits(numGroups <= 1 ? 0 : JxlEntropyDecoder.CeilLog2Plus1((uint)numGroups - 1));
+        // Each pass keeps a context map of a byte per preset and context.
+        long contexts = 495L * presets * _global.BlockClusters * _frame.Passes;
+        if (contexts > _limits.MaxTotalBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _limits.MaxTotalBytes, contexts);
+        }
+
         JxlHfPass[] passes = new JxlHfPass[_frame.Passes];
         for (int p = 0; p < passes.Length; p++)
         {
