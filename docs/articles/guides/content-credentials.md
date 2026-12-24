@@ -102,7 +102,9 @@ when the manifest that states them is signed and named by a matching hash.
 
 The specification is strict where some older files and tools are not, so another validator may accept what Egami calls
 `Invalid`: actions of a version 1 claim that name no ingredient, ingredient hashes as early drafts made them, a data hash
-that leaves out metadata beside the store, or an update manifest with a thumbnail.
+that leaves out metadata beside the store, or an update manifest with a thumbnail. Egami is also stricter than the
+specification in one place: an ISO base media file (AVIF, HEIC, MP4) that is not fragmented needs a hash of the whole file.
+Merkle trees alone, which C2PA 2.5 allows there, are `assertion.bmffHash.mismatch`.
 
 ## Showing the result to people
 

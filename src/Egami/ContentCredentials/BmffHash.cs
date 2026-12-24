@@ -86,6 +86,13 @@ internal sealed class BmffHash
             return false;
         }
 
+        // Merkle trees alone cover the payload of each mdat box, not the boxes that say what it is.
+        if (whole is null && !fragmented)
+        {
+            _scope.Add("assertion.bmffHash.mismatch", "A file that is not fragmented needs a hash of the whole file.");
+            return false;
+        }
+
         _excluded.Sort((a, b) => a.Start.CompareTo(b.Start));
         if (whole is not null)
         {

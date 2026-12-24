@@ -104,6 +104,47 @@ public sealed class BmffHashTests
         Assert.Contains("assertion.bmffHash.mismatch", Check(file));
     }
 
+    [Theory]
+    [InlineData("c2pa.hash.bmff.v2")]
+    [InlineData("c2pa.hash.bmff.v3")]
+    public void AnUnfragmentedFileNeedsAHashOfTheWholeFile(string label)
+    {
+        byte[] media = C2paBuilder.Box("mdat", [.. Enumerable.Range(0, 30).Select(i => (byte)i)]);
+        byte[] file = File(
+            _ => Assertion(label,
+                ("exclusions", new object[] { ManifestBox }),
+                ("merkle", new object[]
+                {
+                    Map(("uniqueId", 1), ("localId", 0), ("count", 1), ("hashes", new object[] { SHA256.HashData(media.AsSpan(16)) })),
+                })),
+            media);
+
+        C2paVerification result = Verify(file);
+        Assert.Contains(result.Status, s => s.Code == "assertion.bmffHash.mismatch"
+            && s.Explanation.Contains("whole file", StringComparison.Ordinal));
+        Assert.False(result.IsContentValid);
+    }
+
+    [Theory]
+    [InlineData("c2pa.hash.bmff.v2")]
+    [InlineData("c2pa.hash.bmff.v3")]
+    public void AMerkleTreeThatIsNoMapIsMalformed(string label)
+    {
+        byte[] media = C2paBuilder.Box("mdat", new byte[32]);
+        byte[] file = File(
+            after => Assertion(label,
+                ("exclusions", new object[]
+                {
+                    ManifestBox,
+                    Map(("xpath", "/mdat"), ("subset", new object[] { Map(("offset", 16), ("length", 0)) })),
+                }),
+                ("hash", Hash((0, FileType), (after, media[..16]))),
+                ("merkle", new object[] { 1 })),
+            media);
+
+        Assert.Contains("assertion.bmffHash.malformed", Failures(Verify(file)));
+    }
+
     [Fact]
     public void FragmentsAreProvedByTheirBoxes()
     {

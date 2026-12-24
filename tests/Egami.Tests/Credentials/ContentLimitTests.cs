@@ -227,15 +227,6 @@ public sealed class ContentLimitTests
     }
 
     [Fact]
-    public void AMerkleTreeThatIsNoMapIsMalformed()
-    {
-        byte[] file = BmffHashTests.File(
-            _ => Assertion("c2pa.hash.bmff.v3", ("exclusions", new object[] { Map(("xpath", "/free")) }), ("merkle", new object[] { 1 })),
-            B.Box("mdat", new byte[32]));
-        Assert.Contains("assertion.bmffHash.malformed", Failures(Verify(file)));
-    }
-
-    [Fact]
     public void ExtentsWithoutBytesAreNotListedOneByOne()
     {
         // Extents with neither an offset nor a length take no bytes in the box.
