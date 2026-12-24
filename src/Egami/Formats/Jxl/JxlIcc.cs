@@ -157,9 +157,13 @@ internal static class JxlIcc
                     AddTag(output, "gXYZ", start + size, size);
                     AddTag(output, "bXYZ", start + (size * 2), size);
                 }
+
+                CheckSize(output, outputSize, r);
             }
         }
 
+        // One buffer for every predicted run: stack memory is only given back when the method returns.
+        Span<uint> previous = stackalloc uint[3];
         while (cmd < commands.Length)
         {
             byte command = commands[cmd++];
@@ -206,7 +210,6 @@ internal static class JxlIcc
                         int count = Count(Varint(commands, ref cmd, r), data, r);
                         byte[] bytes = width == 1 ? data[..count].ToArray() : Shuffle(data[..count], width);
                         data = data[count..];
-                        Span<uint> previous = stackalloc uint[3];
                         for (int i = 0; i < count; i += width)
                         {
                             for (int j = 0; j <= order; j++)
@@ -253,6 +256,8 @@ internal static class JxlIcc
                 default:
                     throw r.Corrupt($"ICC data command {command} is unknown.");
             }
+
+            CheckSize(output, outputSize, r);
         }
 
         if ((ulong)output.Count != outputSize)
@@ -367,6 +372,15 @@ internal static class JxlIcc
         }
 
         return value;
+    }
+
+    /// <summary>Stops the rebuilding as soon as the profile is longer than its header says, not after it has all been built.</summary>
+    private static void CheckSize(List<byte> output, ulong outputSize, JxlBitReader r)
+    {
+        if ((ulong)output.Count > outputSize)
+        {
+            throw r.Corrupt($"The ICC profile rebuilds to more than the {outputSize} bytes its header says.");
+        }
     }
 
     private static int Count(ulong count, ReadOnlySpan<byte> data, JxlBitReader r)

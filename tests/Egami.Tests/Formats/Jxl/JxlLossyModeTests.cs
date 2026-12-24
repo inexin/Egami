@@ -81,6 +81,7 @@ public class JxlLossyModeTests
     [Theory]
     [InlineData(JxlLossyMode.Rgb)]
     [InlineData(JxlLossyMode.Modular)]
+    [InlineData(JxlLossyMode.Perceptual)]
     public void CmykKeepsItsInksAndProfile(JxlLossyMode mode)
     {
         using Raster<Cmyk8> source = Raster.Create<Cmyk8>(96, 64);
@@ -109,6 +110,78 @@ public class JxlLossyModeTests
         }
 
         Assert.InRange(worst, 0, 12);
+    }
+
+    [Theory]
+    [InlineData(96, false, false, false)]
+    [InlineData(96, true, false, false)]
+    [InlineData(96, false, true, false)]
+    [InlineData(96, false, false, true)]
+    [InlineData(2200, false, false, false)]
+    public void APerceptualCmykSaveKeepsTheInks(int width, bool progressive, bool animated, bool stripped)
+    {
+        using Raster<Cmyk8> source = Inks(width);
+        if (animated)
+        {
+            using Raster<Cmyk8> second = Inks(width);
+            source.Frames.Add(second.Frames[0]);
+        }
+
+        using Raster loaded = Raster.Load(new MemoryStream(Save(source, new JxlWriterOptions { Progressive = progressive, StripMetadata = stripped })));
+        Assert.Equal(source.Frames.Count, loaded.FrameCount);
+        Raster<Cmyk8> back = Assert.IsType<Raster<Cmyk8>>(loaded);
+        for (int y = 0; y < source.Height; y++)
+        {
+            for (int x = 0; x < source.Width; x++)
+            {
+                (Cmyk8 a, Cmyk8 b) = (source.Row(y)[x], back.Row(y)[x]);
+                Assert.InRange(b.C - a.C, -16, 16);
+                Assert.InRange(b.M - a.M, -16, 16);
+                Assert.InRange(b.Y - a.Y, -16, 16);
+                Assert.InRange(b.K - a.K, -16, 16);
+            }
+        }
+    }
+
+    // RGB pixels converted from CMYK keep no CMYK color tag, lossy or lossless.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void CmykLayersLoadAsTheRgbTheyAreWrittenAs(bool lossless)
+    {
+        using Raster<Cmyk8> source = Inks(96);
+        using Raster<Rgb8> expected = source.As<Rgb8>();
+        using MemoryStream file = new();
+        JxlImage.WriteLayers(file, source.Width, source.Height, [new JxlLayer(source.As<Cmyk8>())], new JxlWriterOptions { Lossless = lossless });
+
+        using Raster loaded = Raster.Load(new MemoryStream(file.ToArray()));
+        Assert.True(loaded.Metadata.IccProfile.IsEmpty);
+        using Raster<Rgb8> back = loaded.As<Rgb8>();
+        for (int y = 0; y < source.Height; y++)
+        {
+            for (int x = 0; x < source.Width; x++)
+            {
+                (Rgb8 a, Rgb8 b) = (expected.Row(y)[x], back.Row(y)[x]);
+                Assert.InRange(b.R - a.R, -24, 24);
+                Assert.InRange(b.G - a.G, -24, 24);
+                Assert.InRange(b.B - a.B, -24, 24);
+            }
+        }
+    }
+
+    private static Raster<Cmyk8> Inks(int width)
+    {
+        Raster<Cmyk8> source = Raster.Create<Cmyk8>(width, 64);
+        for (int y = 0; y < source.Height; y++)
+        {
+            for (int x = 0; x < source.Width; x++)
+            {
+                source.Row(y)[x] = new Cmyk8((byte)(x * 192 / width), (byte)(y * 3), 40, (byte)(x < width / 2 ? 0 : 200));
+            }
+        }
+
+        source.Metadata.IccProfile = ColorProfile.Fogra39.ToIcc();
+        return source;
     }
 
     [Theory]

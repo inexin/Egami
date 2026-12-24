@@ -287,22 +287,23 @@ internal sealed partial class JxlWriter
         private byte[] Lossy(TPixel[] pixels, int stride, int x, int y, int w, int h, JxlFrameInfo info)
         {
             ColorProfile profile = metadata.GetColorProfile();
-            JxlLinearRows rows = new(w, h, profile, TPixel.Layout);
+
+            // In XYB through linear light, or for CMYK and with JxlLossyMode.Rgb (layers only) the samples as they are.
+            JxlOriginalRows? original = CodesSamples<TPixel>(options, metadata) ? new(w, h, profile, TPixel.Layout) : null;
+            JxlLinearRows? rows = original is null ? new(w, h, XybProfile(metadata), TPixel.Layout) : null;
             int alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
             int[]? alphaPlane = alpha ? new int[w * h] : null;
-            Cmyk16[]? inks = rows.HasBlack ? new Cmyk16[w] : null;
             Rgba16[] rgba = new Rgba16[w];
             for (int r = 0; r < h; r++)
             {
                 ReadOnlySpan<TPixel> now = pixels.AsSpan(((y + r) * stride) + x, w);
-                if (inks is not null)
+                if (original is not null)
                 {
-                    PixelConvert.Convert(now, inks.AsSpan());
-                    rows.Add<Cmyk16>(inks, r);
+                    original.Add(now, r);
                 }
                 else
                 {
-                    rows.Add(now, r);
+                    rows!.Add(now, r);
                 }
 
                 if (alphaPlane is not null)
@@ -315,8 +316,9 @@ internal sealed partial class JxlWriter
                 }
             }
 
-            JxlLinearImage image = rows.Image;
-            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, image.IsGray, lossy: true);
+            JxlLinearImage image = original?.Image ?? rows!.Image;
+            float intensityTarget = original?.IntensityTarget ?? rows!.IntensityTarget;
+            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, image.IsGray, lossy: original is null, black: image.Black is not null);
             JxlEncodeInput header = new()
             {
                 Width = width,
@@ -335,17 +337,17 @@ internal sealed partial class JxlWriter
                 Alpha = alphaPlane,
                 AlphaBitDepth = new JxlBitDepth(alphaBits, 0),
                 HasBlack = image.Black is not null,
-                IntensityTarget = rows.IntensityTarget,
+                IntensityTarget = intensityTarget,
                 Animation = animation,
             };
 
             JxlBitWriter bits = new();
             if (!_started)
             {
-                JxlVarDctEncoder.WriteHeaders(bits, header);
+                JxlVarDctEncoder.WriteHeaders(bits, header, xyb: original is null);
             }
 
-            return JxlVarDctEncoder.EncodeFrame(bits, image, header, LossySettings(options, parallelism), info, rows.IntensityTarget);
+            return JxlVarDctEncoder.EncodeFrame(bits, image, header, LossySettings(options, parallelism, original is not null), info, intensityTarget);
         }
     }
 }

@@ -44,9 +44,10 @@ internal sealed class JxlJbrd
     /// <summary>Gets the decompressed data section: APP data, COM data, unknown-marker data, then the tail.</summary>
     internal byte[] Data { get; private set; } = [];
 
-    internal int AppDataLength => AppMarkers.Where(m => m.Type == 0).Sum(m => m.Length);
+    // Sums as long: tens of thousands of segments of up to 65,536 bytes pass what an int holds.
+    internal long AppDataLength => AppMarkers.Where(m => m.Type == 0).Sum(m => (long)m.Length);
 
-    internal int IccLength => AppMarkers.Where(m => m.Type == 1).Sum(m => m.Length - 5 - IccHeader.Length);
+    internal long IccLength => AppMarkers.Where(m => m.Type == 1).Sum(m => (long)m.Length - 5 - IccHeader.Length);
 
     internal int ExifLength => AppMarkers.FirstOrDefault(m => m.Type == 2) is { Length: > 0 } m ? m.Length - 3 - ExifHeader.Length : 0;
 
@@ -76,7 +77,12 @@ internal sealed class JxlJbrd
                     coms++;
                     break;
                 case 0xDA:
-                    scans++;
+                    // The JPEG decoder's own cap: every scan walks every block.
+                    if (++scans > Jpeg.JpegDecoder<Pixels.Rgb8>.MaxScans)
+                    {
+                        throw r.Corrupt($"The jbrd box lists more than {Jpeg.JpegDecoder<Pixels.Rgb8>.MaxScans} scans.");
+                    }
+
                     break;
                 case 0xFF:
                     inter++;
@@ -92,7 +98,16 @@ internal sealed class JxlJbrd
         for (int i = 0; i < apps; i++)
         {
             uint type = r.ReadU32(new JxlU32(0, 0, 1, 0, 2, 1, 4, 2));
-            j.AppMarkers.Add((type, (int)r.ReadBits(16) + 1));
+            int length = (int)r.ReadBits(16) + 1;
+
+            // An ICC, Exif or XMP segment holds at least its marker byte, length and name (and, for ICC, the chunk numbers).
+            int header = type switch { 1 => 5 + IccHeader.Length, 2 => 3 + ExifHeader.Length, 3 => 3 + XmpHeader.Length, _ => 0 };
+            if (length < header)
+            {
+                throw r.Corrupt($"A jbrd APP marker of {length} bytes is shorter than its header.");
+            }
+
+            j.AppMarkers.Add((type, length));
         }
 
         for (int i = 0; i < coms; i++)
@@ -113,6 +128,12 @@ internal sealed class JxlJbrd
             2 => [(byte)'R', (byte)'G', (byte)'B'],
             _ => [.. Enumerable.Range(0, (int)r.ReadBits(2) + 1).Select(_ => (byte)r.ReadBits(8))],
         };
+        // Gray has one component and color three, as the format allows no other count.
+        if (ids.Length is not (1 or 3) || j.IsGray != (ids.Length == 1))
+        {
+            throw r.Corrupt($"The jbrd box has {ids.Length} components and says the image is {(j.IsGray ? "gray" : "color")}.");
+        }
+
         foreach (byte id in ids)
         {
             j.Components.Add((id, (int)r.ReadBits(2)));
@@ -166,8 +187,8 @@ internal sealed class JxlJbrd
 
         r.ZeroPadToByte();
         int start = (int)(r.BitPosition / 8);
-        long expected = (long)j.AppDataLength + j.ComLengths.Sum() + j.IntermarkerLengths.Sum() + j.TailLength;
-        if (expected > limits.MaxMetadataBytes)
+        long expected = j.AppDataLength + j.ComLengths.Sum(l => (long)l) + j.IntermarkerLengths.Sum(l => (long)l) + j.TailLength;
+        if (expected > Math.Min(limits.MaxMetadataBytes, Array.MaxLength))
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxMetadataBytes), limits.MaxMetadataBytes, expected);
         }
@@ -201,6 +222,11 @@ internal sealed class JxlJbrd
                 // BrotliStream reports a broken stream this way.
                 throw r.Corrupt("The jbrd box's data section is not valid Brotli data.");
             }
+            catch (InvalidDataException)
+            {
+                // And a stream that ends early this way.
+                throw r.Corrupt("The jbrd box's data section ends early.");
+            }
         }
 
         j.Data = data;
@@ -208,19 +234,23 @@ internal sealed class JxlJbrd
     }
 
     /// <summary>Writes the JPEG: the markers in order, each segment rebuilt from the header, the data section, the metadata boxes and the coefficients.</summary>
-    internal void Write(Stream output, JxlFrameHeader frame, JxlVarDct varDct, byte[]? icc, byte[]? exif, byte[]? xmp)
+    internal void Write(Stream output, JxlFrameHeader frame, JxlVarDct varDct, byte[]? icc, byte[]? exif, byte[]? xmp, SafetyLimits limits, CancellationToken cancellationToken)
     {
+        long maxBytes = Math.Min(limits.MaxTotalBytes, Array.MaxLength);
         icc ??= [];
         exif ??= [];
         xmp ??= [];
-        if ((IccLength > 0 && IccLength != icc.Length) || (ExifLength > 0 && ExifLength != exif.Length) || (XmpLength > 0 && XmpLength != xmp.Length))
+        if ((AppMarkers.Exists(m => m.Type == 1) && IccLength != icc.Length)
+            || (AppMarkers.Exists(m => m.Type == 2) && ExifLength != exif.Length)
+            || (AppMarkers.Exists(m => m.Type == 3) && XmpLength != xmp.Length))
         {
             throw new CorruptDataException(JxlFormat.Info.Name, -1, "The jbrd box's ICC, Exif or XMP sizes do not match the file's metadata.");
         }
 
         JpegCoefficients coefficients = new(frame, varDct, IsGray);
+        // All within Data, whose length Parse has checked.
         int appData = 0;
-        int comData = AppDataLength;
+        int comData = (int)AppDataLength;
         int interData = comData + ComLengths.Sum();
         int tailData = interData + IntermarkerLengths.Sum();
         int app = 0, com = 0, inter = 0, huffman = 0, quant = 0, scan = 0, iccMarker = 0, iccOffset = 0;
@@ -234,6 +264,9 @@ internal sealed class JxlJbrd
         output.Write([0xFF, 0xD8]);
         foreach (byte marker in Markers)
         {
+            // Each marker may write a whole segment or scan, so the size is watched as the file grows.
+            cancellationToken.ThrowIfCancellationRequested();
+            CheckSize(output.Length, maxBytes);
             switch (marker)
             {
                 case 0xC0 or 0xC1 or 0xC2 or 0xC9 or 0xCA:
@@ -322,7 +355,7 @@ internal sealed class JxlJbrd
                             throw new CorruptDataException(JxlFormat.Info.Name, -1, "A sequential JPEG scan of the jbrd box has progressive parameters.");
                         }
 
-                        JpegScanWriter.Write(output, s, type, frame, coefficients, dc, ac, restart, padding);
+                        JpegScanWriter.Write(output, s, type, frame, coefficients, dc, ac, restart, padding, maxBytes, cancellationToken);
                         break;
                     }
 
@@ -429,6 +462,14 @@ internal sealed class JxlJbrd
                 default:
                     throw new CorruptDataException(JxlFormat.Info.Name, -1, $"The jbrd box lists the unknown marker {marker:X2}.");
             }
+        }
+    }
+
+    internal static void CheckSize(long bytes, long maxBytes)
+    {
+        if (bytes > maxBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), maxBytes, bytes);
         }
     }
 
@@ -747,7 +788,7 @@ internal static class JpegScanWriter
     private static readonly int[] VSamples = [1, 2, 1, 2];
     private static readonly int[] RgbOrder = [1, 0, 2];
 
-    internal static void Write(Stream output, JbrdScan s, int type, JxlFrameHeader frame, JpegCoefficients data, HuffmanTable?[] dcTables, HuffmanTable?[] acTables, int restartInterval, JbrdPadding padding)
+    internal static void Write(Stream output, JbrdScan s, int type, JxlFrameHeader frame, JpegCoefficients data, HuffmanTable?[] dcTables, HuffmanTable?[] acTables, int restartInterval, JbrdPadding padding, long maxBytes, CancellationToken cancellationToken)
     {
         int[] up = JxlJbrd.Upsampling(frame);
         int count = s.Components.Count;
@@ -779,6 +820,8 @@ internal static class JpegScanWriter
         short[] acs = new short[Math.Max(0, se - ss)];
         for (int y8 = 0; y8 < h8; y8++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+            JxlJbrd.CheckSize(output.Length + state.Writer.Length, maxBytes);
             for (int x8 = 0; x8 < w8; x8++)
             {
                 int mcu = x8 + (w8 * y8);
@@ -1157,6 +1200,9 @@ internal sealed class JpegEntropyWriter
     private int _bits;
 
     internal int PaddingBits => (8 - (_bits % 8)) % 8;
+
+    /// <summary>Gets the whole bytes written so far.</summary>
+    internal int Length => _output.Count;
 
     /// <summary>Writes the top <paramref name="length"/> bits of <paramref name="code"/> (left-aligned).</summary>
     internal void WriteHuffman(ulong code, int length)

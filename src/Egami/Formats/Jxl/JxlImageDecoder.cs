@@ -141,7 +141,8 @@ internal static class JxlImageDecoder
 
         List<(JxlFrameHeader Header, JxlToc Toc, long Offset)> sequence = Sequence(file);
         if (sequence.Count != 1 || sequence[0].Header is not { Modular: false, Type: JxlFrameType.Regular } f || file.Header.XybEncoded
-            || (f.Flags & 0x20) != 0 || (f.Flags & 0x80) == 0)
+            || (f.Flags & 0x20) != 0 || (f.Flags & 0x80) == 0
+            || f.Upsampling != 1 || f.Width > ushort.MaxValue || f.Height > ushort.MaxValue)
         {
             throw new UnsupportedFormatException("The JPEG XL file's frames are not one recompressed JPEG frame, so the JPEG cannot be rebuilt.");
         }
@@ -149,7 +150,7 @@ internal static class JxlImageDecoder
         JxlJbrd jbrd = JxlJbrd.Parse(box, input.Limits);
         JxlFrameDecoder decoder = new(codestream, file.Header, f, sequence[0].Toc, sequence[0].Offset, input.Limits) { Parallel = new JxlParallel(Math.Max(1, input.Context.MaxParallelism), input.CancellationToken), CoefficientsOnly = true };
         JxlFrameChannels frame = decoder.Decode(null);
-        jbrd.Write(output, f, frame.VarDct!, file.Icc, file.Container.Exif, file.Container.Xmp);
+        jbrd.Write(output, f, frame.VarDct!, file.Icc, file.Container.Exif, file.Container.Xmp, input.Limits, input.CancellationToken);
     }
 
     /// <summary>
@@ -1061,7 +1062,7 @@ internal static class JxlImageDecoder
 
         // The space the pixels are in (design question 4): the file's ICC profile, sRGB or linear sRGB by hint, else a profile written for it.
         JxlOutput output = file.Output!;
-        if (file.Icc is byte[] icc && !output.Linear)
+        if (file.Icc is byte[] icc && !output.Linear && !output.IgnoresIcc)
         {
             metadata.IccProfile = icc;
             metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;

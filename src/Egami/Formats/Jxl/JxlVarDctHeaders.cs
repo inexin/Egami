@@ -195,6 +195,10 @@ internal sealed class JxlVarDctGlobal
             }
 
             map = JxlEntropyDecoder.ReadContextMap(r, size * 39, out clusters);
+            if (clusters > 16)
+            {
+                throw r.Corrupt($"The block context map has {clusters} clusters; at most 16 are allowed.");
+            }
         }
 
         JxlVarDctGlobal g = new() { GlobalScale = globalScale, QuantLf = quantLf, QfThresholds = qf, LfThresholds = lf, BlockContextMap = map, BlockClusters = clusters };

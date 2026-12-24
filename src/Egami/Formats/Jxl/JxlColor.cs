@@ -603,6 +603,9 @@ internal sealed class JxlOutput
     /// <summary>Gets the encoding whose transfer function XYB output takes, or <see langword="null"/> to stay linear.</summary>
     internal JxlColorEncoding? Curve { get; private init; }
 
+    /// <summary>Gets whether the file's ICC profile is left aside: it is for other channels than the image's color.</summary>
+    internal bool IgnoresIcc { get; private init; }
+
     /// <summary>Gets the luminance of each target primary, for the HLG OOTF.</summary>
     internal float[] Luminances { get; private init; } = [0.2126f, 0.7152f, 0.0722f];
 
@@ -617,25 +620,40 @@ internal sealed class JxlOutput
 
         JxlColorEncoding c = h.Color;
         bool gray = h.ColorChannels == 1;
-        ColorProfile own = JxlColor.Profile(c, file.Icc);
+        byte[]? icc = file.Icc;
+        ColorProfile own = JxlColor.Profile(c, icc);
+        bool ignoresIcc = icc is not null && own.Model is not (ColorModel.Rgb or ColorModel.Gray);
+        if (ignoresIcc)
+        {
+            // A profile of inks without a black channel says nothing about RGB or gray samples.
+            const string Id = "Jxl.IccProfileIgnored";
+            if (!file.Container.Problems.Exists(p => p.Id == Id))
+            {
+                file.Container.Problems.Add(new JxlProblem(Id, $"The ICC profile is {own.Model} but the image is {(gray ? "gray" : "RGB")}; it was ignored and the colors are read as the header describes them.", -1));
+            }
+
+            icc = null;
+            own = JxlColor.Profile(c, null);
+        }
+
         ColorProfile target = linear ? JxlColor.LinearOf(own) : own;
         ColorTransformOptions options = new()
         {
-            Intent = (RenderingIntent)(file.Icc is null ? c.RenderingIntent : 1),
+            Intent = (RenderingIntent)(icc is null ? c.RenderingIntent : 1),
             ToneMapping = ToneMapping.Clip,
             ReferenceWhiteNits = h.ToneMapping.IntensityTarget,
         };
         if (!h.XybEncoded)
         {
-            return new JxlOutput(target, linear) { Transform = linear && !own.IsEquivalentTo(target) ? ColorTransform.Create(own, target, options, context) : null };
+            return new JxlOutput(target, linear) { IgnoresIcc = ignoresIcc, Transform = linear && !own.IsEquivalentTo(target) ? ColorTransform.Create(own, target, options, context) : null };
         }
 
-        if (likeDjxl && (file.Icc is not null || (gray && c.WhitePoint != 1)))
+        if (likeDjxl && (icc is not null || (gray && c.WhitePoint != 1)))
         {
-            return new JxlOutput(gray ? ColorProfile.GrayLinear : ColorProfile.LinearSrgb, true) { Gray = gray };
+            return new JxlOutput(gray ? ColorProfile.GrayLinear : ColorProfile.LinearSrgb, true) { IgnoresIcc = ignoresIcc, Gray = gray };
         }
 
-        if (file.Icc is not null)
+        if (icc is not null)
         {
             return new JxlOutput(target, linear) { Transform = ColorTransform.Create(ColorProfile.LinearSrgb, target, options, context) };
         }
@@ -660,6 +678,6 @@ internal sealed class JxlOutput
             luminances = [(float)toXyz[1, 0], (float)toXyz[1, 1], (float)toXyz[1, 2]];
         }
 
-        return new JxlOutput(target, linear) { Matrix = matrix, Opsin = folds, Gray = gray, Curve = linear ? null : c, Luminances = luminances };
+        return new JxlOutput(target, linear) { IgnoresIcc = ignoresIcc, Matrix = matrix, Opsin = folds, Gray = gray, Curve = linear ? null : c, Luminances = luminances };
     }
 }

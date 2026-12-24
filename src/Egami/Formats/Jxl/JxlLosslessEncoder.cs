@@ -17,8 +17,6 @@ internal sealed record JxlEncodeInput
 
     internal JxlBitDepth AlphaBitDepth { get; init; } = new(8, 0);
 
-    internal bool AlphaPremultiplied { get; init; }
-
     /// <summary>Gets whether the image has a black (K) extra channel, after alpha if there is one.</summary>
     internal bool HasBlack { get; init; }
 
@@ -226,7 +224,8 @@ internal static class JxlLosslessEncoder
         w.WriteU32(new JxlU32(0, 0, 1, 0, 2, 4, 1, 12), (uint)Extras(input));
         if (input.Alpha is not null)
         {
-            if (input.AlphaBitDepth == new JxlBitDepth(8, 0) && !input.AlphaPremultiplied)
+            // The alpha is straight: the rows are converted to straight color before they reach the planes.
+            if (input.AlphaBitDepth == new JxlBitDepth(8, 0))
             {
                 w.WriteBool(true);
             }
@@ -237,7 +236,7 @@ internal static class JxlLosslessEncoder
                 WriteBitDepth(w, input.AlphaBitDepth);
                 w.WriteU32(new JxlU32(0, 0, 3, 0, 4, 0, 1, 3), 0);
                 w.WriteU32(new JxlU32(0, 0, 0, 4, 16, 5, 48, 10), 0);
-                w.WriteBool(input.AlphaPremultiplied);
+                w.WriteBool(false); // not premultiplied
             }
         }
 

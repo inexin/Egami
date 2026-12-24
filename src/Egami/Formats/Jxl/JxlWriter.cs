@@ -86,7 +86,9 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         if (!jxl.WritesLossless(start.Metadata))
         {
             // Large images go in chunks as libjxl's streaming mode codes them, so they can also come as rows.
-            JxlLossySettings settings = LossySettings(jxl, start.Context.MaxParallelism);
+            // XYB cannot hold inks: a CMYK raster is coded from its own samples, and so whole.
+            bool inks = HasInks<TPixel>(start.Metadata.GetColorProfile());
+            JxlLossySettings settings = LossySettings(jxl, start.Context.MaxParallelism, inks);
             bool chunked = extras.Count == 0 && JxlChunkedFrame.Applies(start.Width, start.Height, settings, TPixel.Layout.HasAlpha && jxl.AlphaDistance > 0);
             if (!chunked)
             {
@@ -94,13 +96,13 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             }
 
             SaveLosses.Report(start, "JPEG XL", SaveKeeps.Alpha | SaveKeeps.Wide | SaveKeeps.FloatingPoint | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Icc | SaveKeeps.GainMap | frames);
-            if (!chunked)
+            if (!chunked || inks)
             {
                 // The rows are only gathered; the encode at the end counts its own stages.
                 SaveReporter.Current?.Claim();
             }
 
-            return chunked ? new ChunkedLossyEncoder<TPixel>(output, start, jxl, settings) : new LossyEncoder<TPixel>(output, start, jxl, extras);
+            return chunked && !inks ? new ChunkedLossyEncoder<TPixel>(output, start, jxl, settings) : new LossyEncoder<TPixel>(output, start, jxl, extras);
         }
 
         start.Refuse("JPEG XL", "Lossless encoding", "Save from a whole raster.");
@@ -239,30 +241,29 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     /// Gets the color encoding to write: enumerated when the space is one JPEG XL names, else the ICC profile; a lossy file
     /// (<paramref name="lossy"/>) also names Display P3 and Rec. 2020 by enum, as libjxl does from their ICC.
     /// </summary>
-    internal static (JxlColorEncoding Encoding, byte[]? Icc) ColorOf(RasterMetadata metadata, WriterOptions options, bool gray, bool lossy = false)
+    internal static (JxlColorEncoding Encoding, byte[]? Icc) ColorOf(RasterMetadata metadata, WriterOptions options, bool gray, bool lossy = false, bool black = false)
     {
+        // A CMYK profile describes inks: pixels written as RGB, without a black channel, are sRGB.
+        if (!black && metadata.GetColorProfile().Model == ColorModel.Cmyk)
+        {
+            return (new JxlColorEncoding(), null);
+        }
+
         // A curve is saved in an ICC profile, so a picture with one names its colors by that profile.
         if (!gray && !options.StripMetadata && metadata.Hdr?.AdaptiveToneMap is not null && options.ProfileToWrite(metadata) is var curved && IccToneMap.CanHold(curved.Span))
         {
             return (new JxlColorEncoding(), curved.ToArray());
         }
 
+        // Code points come before every other color tag, as in RasterMetadata.GetColorProfile.
         if (metadata.CodePoints is ColorCodePoints codes && ColorProfile.FromCodePoints(codes) is ColorProfile coded)
         {
-            if (coded.IsEquivalentTo(ColorProfile.Rec2100Pq))
-            {
-                return (new JxlColorEncoding { Primaries = 9, TransferFunction = 16 }, null);
-            }
-
-            if (coded.IsEquivalentTo(ColorProfile.Rec2100Hlg))
-            {
-                return (new JxlColorEncoding { Primaries = 9, TransferFunction = 18 }, null);
-            }
+            return EncodingOf(coded, gray);
         }
 
         if (metadata.ColorSpace == ColorSpaceHint.Linear)
         {
-            return (new JxlColorEncoding { TransferFunction = 8 }, null);
+            return metadata.IccProfile.IsEmpty ? EncodingOf(metadata.GetColorProfile(), gray) : (new JxlColorEncoding { TransferFunction = 8 }, null);
         }
 
         ReadOnlyMemory<byte> icc = options.ProfileToWrite(metadata, gray);
@@ -300,7 +301,69 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             return (new JxlColorEncoding(), icc.ToArray());
         }
 
-        return (new JxlColorEncoding(), null);
+        // Without an ICC profile the primaries and gamma say what the colors are; a stripped profile leaves sRGB.
+        return metadata.IccProfile.IsEmpty ? EncodingOf(metadata.GetColorProfile(), gray) : (new JxlColorEncoding(), null);
+    }
+
+    /// <summary>
+    /// Gets <paramref name="profile"/> as an enumerated color encoding (a gray file takes its white point and curve), or as an
+    /// ICC profile when its curve or colorants have no JPEG XL form.
+    /// </summary>
+    private static (JxlColorEncoding Encoding, byte[]? Icc) EncodingOf(ColorProfile profile, bool gray)
+    {
+        if (profile.Transfer is not TransferFunction transfer || (!gray && profile.Primaries is null))
+        {
+            return (new JxlColorEncoding(), profile.ToIcc());
+        }
+
+        uint curve = 0, gamma = 0;
+        switch (transfer.Shape)
+        {
+            case TransferFunction.Kind.Srgb:
+                curve = 13;
+                break;
+            case TransferFunction.Kind.Linear:
+                curve = 8;
+                break;
+            case TransferFunction.Kind.Rec709:
+                curve = 1;
+                break;
+            case TransferFunction.Kind.Pq:
+                curve = 16;
+                break;
+            case TransferFunction.Kind.Hlg:
+                curve = 18;
+                break;
+            case TransferFunction.Kind.Gamma when transfer.ParametricValues!.Value.G is >= 1 and <= 8192:
+                // Stored as 1/γ in ten millionths.
+                gamma = (uint)Math.Round(1e7 / transfer.ParametricValues!.Value.G);
+                break;
+            default:
+                return (new JxlColorEncoding(), profile.ToIcc());
+        }
+
+        Chromaticity white = profile.White;
+        uint whitePoint = Near(white, Chromaticity.D65) ? 1u : Near(white, new Chromaticity(1.0 / 3, 1.0 / 3)) ? 10u : Near(white, new Chromaticity(0.314, 0.351)) ? 11u : 2u;
+        JxlColorEncoding encoding = new() { WhitePoint = whitePoint, WhiteXy = whitePoint == 2 ? (white.X, white.Y) : null, TransferFunction = curve, Gamma = gamma };
+        if (!gray)
+        {
+            ColorPrimaries p = profile.Primaries!;
+            uint primaries = p.IsCloseTo(ColorPrimaries.Rec709 with { White = p.White }) ? 1u
+                : p.IsCloseTo(ColorPrimaries.DisplayP3 with { White = p.White }) ? 11u
+                : p.IsCloseTo(ColorPrimaries.Rec2020 with { White = p.White }) ? 9u
+                : 2u;
+            Chromaticity[] corners = [p.Red, p.Green, p.Blue];
+            if (primaries == 2 && corners.Any(c => Math.Abs(c.X) > 2 || Math.Abs(c.Y) > 2))
+            {
+                return (new JxlColorEncoding(), profile.ToIcc());
+            }
+
+            encoding = encoding with { Primaries = primaries, PrimariesXy = primaries == 2 ? [.. corners.Select(c => (c.X, c.Y))] : null };
+        }
+
+        return (encoding, null);
+
+        static bool Near(Chromaticity a, Chromaticity b) => Math.Abs(a.X - b.X) < 1e-4 && Math.Abs(a.Y - b.Y) < 1e-4;
     }
 
     /// <summary>
@@ -596,7 +659,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             bool strip = options.StripMetadata;
             // The planes are this encoder's own and not used after: the encode may transform them in place.
             JxlEncodeInput input = _planes.ToInput(options.Effort, options.KeepOpaqueAlpha ? true : null) with { Parallelism = start.Context.MaxParallelism, Extras = extras, OwnsPlanes = true, LossyDistance = lossyDistance, AlphaDistance = lossyDistance > 0 ? options.AlphaDistance : 0 };
-            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, input.Color.Count == 1);
+            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, input.Color.Count == 1, black: _black is not null);
             int orientation = metadata.Exif?.Orientation is ImageOrientation o && (int)o is >= 1 and <= 8 ? (int)o : 1;
             input = input with { ColorEncoding = color, Icc = icc, Orientation = orientation };
             if (_black is not null)
@@ -621,12 +684,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     private sealed class LossyEncoder<TPixel>(Stream output, EncodeStart<TPixel> start, JxlWriterOptions options, List<JxlExtraPlane> extras) : RowEncoder<TPixel>
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        // In XYB through linear light, or with JxlLossyMode.Rgb the samples as they are.
-        private readonly JxlLinearRows? _rows = options.LossyMode == JxlLossyMode.Perceptual ? new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout) : null;
-        private readonly JxlOriginalRows? _original = options.LossyMode == JxlLossyMode.Perceptual ? null : new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout);
+        // In XYB through linear light, or with JxlLossyMode.Rgb and for CMYK the samples as they are.
+        private readonly JxlLinearRows? _rows = CodesSamples<TPixel>(options, start.Metadata) ? null : new(start.Width, start.Height, XybProfile(start.Metadata), TPixel.Layout);
+        private readonly JxlOriginalRows? _original = CodesSamples<TPixel>(options, start.Metadata) ? new(start.Width, start.Height, start.Metadata.GetColorProfile(), TPixel.Layout) : null;
         private readonly int _alphaBits = TPixel.Layout.ChannelType == PixelChannelType.Unorm8 ? 8 : 16;
         private readonly int[]? _alpha = TPixel.Layout.Alpha != AlphaKind.None ? new int[start.Width * start.Height] : null;
-        private Cmyk16[]? _inks;
         private Rgba8[]? _rgba8;
         private Rgba16[]? _rgba16;
         private int _written;
@@ -642,15 +704,9 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             {
                 _original.Add(row, _written);
             }
-            else if (_rows!.HasBlack)
-            {
-                _inks ??= new Cmyk16[start.Width];
-                PixelConvert.Convert(row, _inks.AsSpan());
-                _rows.Add<Cmyk16>(_inks, _written);
-            }
             else
             {
-                _rows.Add(row, _written);
+                _rows!.Add(row, _written);
             }
 
             if (_alpha is not null)
@@ -692,7 +748,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             JxlLinearImage image = _original?.Image ?? _rows!.Image;
             float intensityTarget = _original?.IntensityTarget ?? _rows!.IntensityTarget;
             // Without XYB the decoder gives the samples in the color space the header names: the profile as it is.
-            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, image.IsGray, lossy: _original is null);
+            (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, image.IsGray, lossy: _original is null, black: image.Black is not null);
             int orientation = metadata.Exif?.Orientation is ImageOrientation o && (int)o is >= 1 and <= 8 ? (int)o : 1;
             int opaque = (1 << _alphaBits) - 1;
             int[]? alpha = _alpha is not null && (options.KeepOpaqueAlpha || !Array.TrueForAll(_alpha, v => v == opaque)) ? _alpha : null;
@@ -717,7 +773,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 IntensityTarget = intensityTarget,
                 Extras = extras,
             };
-            JxlLossySettings settings = LossySettings(options, start.Context.MaxParallelism) with { Report = SaveReporter.Current };
+            JxlLossySettings settings = LossySettings(options, start.Context.MaxParallelism, _original is not null) with { Report = SaveReporter.Current };
             byte[] codestream = JxlVarDctEncoder.Encode(image, header, settings, intensityTarget);
             _rows?.Release();
             byte[]? exif = strip || metadata.Exif is null ? null : metadata.Exif.ToBytes().ToArray();
@@ -728,17 +784,31 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
     }
 
     /// <summary>Gets the lossy encoder's settings from the options.</summary>
-    private static JxlLossySettings LossySettings(JxlWriterOptions options, int parallelism) => new()
+    private static JxlLossySettings LossySettings(JxlWriterOptions options, int parallelism, bool samples) => new()
     {
         Distance = options.EffectiveDistance,
         Effort = options.Effort,
         Parallelism = parallelism,
         PhotonNoiseIso = options.PhotonNoiseIso ?? 0,
-        SimplifyInvisible = !options.KeepTransparentColors && options.LossyMode == JxlLossyMode.Perceptual,
+        SimplifyInvisible = !options.KeepTransparentColors && !samples,
         AlphaDistance = options.AlphaDistance,
-        Progressive = options.Progressive,
-        Original = options.LossyMode == JxlLossyMode.Rgb,
+        Progressive = options.Progressive && !samples,
+        Original = samples,
     };
+
+    /// <summary>Gets whether the pixels are inks: CMYK pixels with a CMYK profile.</summary>
+    private static bool HasInks<TPixel>(ColorProfile profile)
+        where TPixel : unmanaged, IPixelType<TPixel>
+        => profile.Model == ColorModel.Cmyk && (TPixel.Layout == Cmyk8.Layout || TPixel.Layout == Cmyk16.Layout);
+
+    /// <summary>Gets whether lossy VarDCT codes the samples as they are rather than in XYB.</summary>
+    private static bool CodesSamples<TPixel>(JxlWriterOptions options, RasterMetadata metadata)
+        where TPixel : unmanaged, IPixelType<TPixel>
+        => options.LossyMode != JxlLossyMode.Perceptual || HasInks<TPixel>(metadata.GetColorProfile());
+
+    /// <summary>Gets the profile XYB coding reads pixels by: RGB or gray pixels under a CMYK profile are sRGB.</summary>
+    private static ColorProfile XybProfile(RasterMetadata metadata)
+        => metadata.GetColorProfile() is { Model: not ColorModel.Cmyk } profile ? profile : ColorProfile.Srgb;
 
     /// <summary>
     /// Encodes a large image lossy in chunks (Phase 2.9.7 task 14): rows are kept only until the LF groups they touch, with a
@@ -765,7 +835,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         {
             (_output, _start, _options) = (output, start, options);
             _parallel = new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, start.Context.MaxParallelism) };
-            _profile = start.Metadata.GetColorProfile();
+            _profile = XybProfile(start.Metadata);
             JxlLinearRows probe = new(1, 1, _profile, TPixel.Layout);
             RasterMetadata metadata = start.Metadata;
             (JxlColorEncoding color, byte[]? icc) = ColorOf(metadata, options, probe.Image.IsGray, lossy: true);
@@ -787,10 +857,9 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 },
                 Alpha = TPixel.Layout.HasAlpha ? [] : null,
                 AlphaBitDepth = new JxlBitDepth(_alphaBits, 0),
-                HasBlack = probe.HasBlack,
                 IntensityTarget = probe.IntensityTarget,
             };
-            int extras = (TPixel.Layout.HasAlpha ? 1 : 0) + (probe.HasBlack ? 1 : 0);
+            int extras = TPixel.Layout.HasAlpha ? 1 : 0;
             _frame = new JxlChunkedFrame(start.Width, start.Height, header, settings, probe.IntensityTarget, extras);
         }
 
@@ -838,21 +907,11 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 int pw = right - left, ph = bottom - top;
                 JxlLinearRows rows = new(pw, ph, _profile, TPixel.Layout);
                 int[]? alpha = TPixel.Layout.HasAlpha ? new int[pw * ph] : null;
-                bool black = rows.HasBlack;
                 int first = _first;
                 Parallel.For(top, bottom, _parallel, y =>
                 {
                     ReadOnlySpan<TPixel> row = _rows[y - first].AsSpan(left, pw);
-                    if (black)
-                    {
-                        Cmyk16[] inks = new Cmyk16[pw];
-                        PixelConvert.Convert(row, inks.AsSpan());
-                        rows.Add<Cmyk16>(inks, y - top);
-                    }
-                    else
-                    {
-                        rows.Add(row, y - top);
-                    }
+                    rows.Add(row, y - top);
 
                     if (alpha is not null)
                     {
@@ -867,7 +926,7 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 });
 
                 int index = (cy * _frame.LfGroupsX) + cx;
-                JxlVarDctEncoder.EncodeChunk(_frame, index, rows.Image, (x0 - left, y0 - top, right - x1, bottom - y1), alpha, _alphaBits, rows.Image.Black);
+                JxlVarDctEncoder.EncodeChunk(_frame, index, rows.Image, (x0 - left, y0 - top, right - x1, bottom - y1), alpha, _alphaBits, null);
                 rows.Release();
             }
 
@@ -902,7 +961,6 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         private readonly int _height;
         private readonly int[][] _color;
         private readonly int[]? _alpha;
-        private readonly bool _premultiplied;
 
         internal Planes(PixelLayoutInfo layout, int width, int height)
         {
@@ -913,7 +971,6 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
             // a large image's planes on one thread took as long as filling them on all.
             _color = [.. Enumerable.Range(0, gray ? 1 : 3).Select(_ => GC.AllocateUninitializedArray<int>(width * height))];
             _alpha = layout.Alpha != AlphaKind.None ? GC.AllocateUninitializedArray<int>(width * height) : null;
-            _premultiplied = layout.Alpha == AlphaKind.Premultiplied;
             Kind = layout.ChannelType switch
             {
                 PixelChannelType.Unorm8 or PixelChannelType.Float32 or PixelChannelType.Float16 => layout.ChannelType,
@@ -1051,7 +1108,6 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
                 Alpha = alpha,
                 BitDepth = depth,
                 AlphaBitDepth = depth,
-                AlphaPremultiplied = _premultiplied,
                 Effort = effort,
             };
         }
@@ -1191,12 +1247,14 @@ public sealed class JxlWriterOptions : WriterOptions
     /// <summary>
     /// Gets whether lossy files are progressive as cjxl -p makes them: the LF image in a frame of its own (squeezed, so a 1:8
     /// and smaller preview comes first) and the HF coefficients in three passes by frequency, so a partial file shows a
-    /// coarse image that sharpens. Files grow slightly. Defaults to <see langword="false"/>. Lossless files ignore it.
+    /// coarse image that sharpens. Files grow slightly. Defaults to <see langword="false"/>. Lossless files ignore it, and so
+    /// does a <see cref="JxlLossyMode.Perceptual"/> save of a CMYK raster.
     /// </summary>
     public bool Progressive { get; init; }
 
     /// <summary>
-    /// Gets how lossy files code their color: <see cref="JxlLossyMode.Perceptual"/> (the default) in XYB, tuned to the eye;
+    /// Gets how lossy files code their color: <see cref="JxlLossyMode.Perceptual"/> (the default) in XYB, tuned to the eye
+    /// (CMYK rasters, which XYB cannot hold, as <see cref="JxlLossyMode.Rgb"/> does);
     /// <see cref="JxlLossyMode.Rgb"/> VarDCT on the raster's own samples in its own color space, tuned for the squared error;
     /// <see cref="JxlLossyMode.Modular"/> lossy Modular on them. Both of the latter keep the ICC profile as it is and take
     /// gray and CMYK rasters (black as an extra channel), and are coded whole (no rows) and not as animations; with them
