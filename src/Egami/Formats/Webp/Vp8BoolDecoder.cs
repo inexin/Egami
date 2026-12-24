@@ -29,7 +29,8 @@ internal struct Vp8BoolDecoder
         _bits = -8;
         _range = 255 - 1;
         _eof = false;
-        Load();
+
+        // Nothing is read until the first bit: fed in pieces, a partition may not have arrived yet.
     }
 
     /// <summary>Gets how far into the data the decoder has loaded bytes (up to seven ahead of the bits it has used).</summary>

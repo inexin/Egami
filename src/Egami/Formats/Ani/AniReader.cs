@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 using Egami.Formats.Bmp;
@@ -101,7 +102,17 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
 
     public IReadOnlyList<ReaderOptions> Images(EgamiInput input, ReaderOptions options)
     {
-        IReadOnlyList<Size> sizes = Run(input, options, file => file.Sizes());
+        IReadOnlyList<Size> sizes = Run(input, options, file =>
+        {
+            IReadOnlyList<Size> found = file.Sizes();
+
+            // Every size decodes every stored frame and lists its entries, so the two together are held to the frame limit, the
+            // entries at a hundred to a frame.
+            long entries = file.Pictures.Sum(picture => (long)(picture.Directory?.Entries.Count ?? 1));
+            input.CheckFrameCount((long)found.Count * file.Pictures.Count);
+            input.CheckFrameCount((found.Count * entries) / 100);
+            return found;
+        });
         return [.. sizes.Select(size => new AniSizeOptions(options) { Size = size })];
     }
 
@@ -183,14 +194,24 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
         Raster<TPixel>? raster = null;
         try
         {
+            // The decoded frames are all held until the steps are laid out, so together they count against the memory budget,
+            // whether or not the reader that decoded them used this load's memory.
+            long frameBytes = (long)target.Width * target.Height * 4;
+            long held = 0;
             for (int step = offset; step < offset + length; step++)
             {
                 int index = file.Sequence[step];
                 if (!decoded.ContainsKey(index))
                 {
-                    decoded[index] = Decode(input, file, file.Pictures[index], target, options, warnings);
+                    input.CheckMemory(Math.Max(0, held + frameBytes - input.Memory.LiveBytes));
+                    Decoded? picture = Decode(input, file, file.Pictures[index], target, options, warnings);
+                    decoded[index] = picture;
+                    held += picture is null ? 0 : frameBytes;
                 }
             }
+
+            long output = (long)target.Width * target.Height * Unsafe.SizeOf<TPixel>() * length;
+            input.CheckMemory(Math.Max(0, held - input.Memory.LiveBytes) + output);
 
             for (int step = offset; step < offset + length; step++)
             {

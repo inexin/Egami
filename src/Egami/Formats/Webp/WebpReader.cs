@@ -271,32 +271,33 @@ internal sealed partial class WebpReader : IFormatReader, IMetadataReader, IMeta
             return true;
         }
 
-        int at = 12;
+        long at = 12;
         bool alpha = false;
         while (at + 8 <= data.Length)
         {
-            uint type = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[at..]);
-            long size = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[(at + 4)..]);
+            int here = (int)at;
+            uint type = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[here..]);
+            long size = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[(here + 4)..]);
             switch (type)
             {
                 case WebpContainer.Vp8X:
-                    if (at + 9 <= data.Length)
+                    if (here + 9 <= data.Length)
                     {
-                        alpha |= (data[at + 8] & 0x10) != 0;
+                        alpha |= (data[here + 8] & 0x10) != 0;
                     }
 
                     break;
                 case WebpContainer.Alph:
                     return true;
                 case WebpContainer.Vp8L:
-                    return alpha || (at + 13 <= data.Length && (data[at + 12] & 0x10) != 0);
+                    return alpha || (here + 13 <= data.Length && (data[here + 12] & 0x10) != 0);
                 case WebpContainer.Vp8:
                     return alpha;
                 case WebpContainer.Anmf:
                     return true;
             }
 
-            at += 8 + (int)Math.Min(size + (size & 1), int.MaxValue - at);
+            at += 8 + size + (size & 1);
         }
 
         return alpha;

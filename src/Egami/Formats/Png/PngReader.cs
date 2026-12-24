@@ -893,6 +893,7 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
         int first = fromEnd ? 0 : range.Start.Value;
         int end = fromEnd ? int.MaxValue : range.End.Value;
         List<Frame<TPixel>> frames = [];
+        input.CheckFrameSize(header.Width, header.Height);
         using AnimationCanvas<TCanvas> canvas = new(header.Width, header.Height, input.Memory);
         try
         {

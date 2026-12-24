@@ -86,11 +86,12 @@ internal sealed class AniFile
     public IReadOnlyList<Size> Sizes()
     {
         List<Size> sizes = [];
+        HashSet<Size> seen = [];
         foreach (Picture picture in Pictures)
         {
             foreach (Size size in picture.Sizes)
             {
-                if (!sizes.Contains(size))
+                if (seen.Add(size))
                 {
                     sizes.Add(size);
                 }
@@ -496,15 +497,20 @@ internal sealed record RawFrame(RawFrameKind Kind, int Width, int Height, int Bi
         if (bytes.Length >= 26 && bytes.StartsWith("BM"u8))
         {
             uint dibSize = BinaryPrimitives.ReadUInt32LittleEndian(bytes[14..]);
+            if (dibSize != 12 && bytes.Length < 30)
+            {
+                return $"Frame {index} is a BMP file that ends inside its header";
+            }
+
             int width = dibSize == 12 ? BinaryPrimitives.ReadUInt16LittleEndian(bytes[18..]) : BinaryPrimitives.ReadInt32LittleEndian(bytes[18..]);
-            int height = dibSize == 12 ? BinaryPrimitives.ReadUInt16LittleEndian(bytes[20..]) : Math.Abs(BinaryPrimitives.ReadInt32LittleEndian(bytes[22..]));
+            long height = dibSize == 12 ? BinaryPrimitives.ReadUInt16LittleEndian(bytes[20..]) : Math.Abs((long)BinaryPrimitives.ReadInt32LittleEndian(bytes[22..]));
             int bits = BinaryPrimitives.ReadUInt16LittleEndian(bytes[(dibSize == 12 ? 24 : 28)..]);
-            if (width < 1 || height < 1)
+            if (width < 1 || height < 1 || height > int.MaxValue)
             {
                 return $"Frame {index} is a BMP file of size {width}×{height}";
             }
 
-            frame = new RawFrame(RawFrameKind.BmpFile, width, height, bits, null);
+            frame = new RawFrame(RawFrameKind.BmpFile, width, (int)height, bits, null);
             return null;
         }
 

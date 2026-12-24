@@ -181,6 +181,12 @@ public sealed class RasterDecoder : IDisposable
                     GeoUpkeep.Apply(_upkept, StoredToOutput(source), new Size(source.StoredWidth, source.StoredHeight));
                 }
 
+                if (_plan.Factor > 1 || _plan.NativeScale > 1 || target is not null)
+                {
+                    // The pixels are not the source's own any more, so what is said of them there (1-bit, say) no longer holds.
+                    _upkept.FormatDetails?.PixelsChanged();
+                }
+
                 if (target is not null)
                 {
                     // The rows are converted, so the metadata says what they now mean, as ConvertColor records it.

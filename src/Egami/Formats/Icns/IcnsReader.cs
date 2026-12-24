@@ -50,7 +50,7 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
                 Type = entry.Type,
                 Encoding = entry.Encoding,
                 BitsPerPixel = entry.Bits,
-                Entries = [.. directory.Entries.Select(e => e.Public)],
+                Entries = directory.PublicEntries,
             };
             metadata.WarningList.Prepend(directory.Warnings);
             return metadata;
@@ -91,7 +91,9 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
 
     public IReadOnlyList<ReaderOptions> Images(EgamiInput input, ReaderOptions options)
     {
-        int count = Run(input, options, (directory, _) => directory.Entries.Count);
+        (int count, ParsedDirectory<IcnsDirectory>? parsed) = Run(input, options, (directory, data) => (
+            directory.Entries.Count,
+            ParsedDirectory<IcnsDirectory>.Keep(directory, directory.Entries.Count, data.Span, options)));
         IcnsReaderOptions icns = options as IcnsReaderOptions ?? new IcnsReaderOptions
         {
             Recovery = options.Recovery,
@@ -102,6 +104,7 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
             Region = options.Region,
             Format = options.Format,
         };
+        icns = icns with { Parsed = parsed };
         return [.. Enumerable.Range(0, count).Select(i => icns with { Entry = i })];
     }
 
@@ -111,7 +114,8 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
         (byte[] data, int length, bool pooled) = InputBytes.ReadAll(input);
         try
         {
-            IcnsDirectory directory = IcnsDirectory.Parse(data.AsSpan(0, length), options.Recovery == RecoveryMode.Strict);
+            IcnsDirectory directory = (options as IcnsReaderOptions)?.Parsed?.Match(data.AsSpan(0, length), options)
+                ?? IcnsDirectory.Parse(data.AsSpan(0, length), options.Recovery == RecoveryMode.Strict);
             return action(directory, data.AsMemory(0, length));
         }
         finally
@@ -151,7 +155,7 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
                     Type = entry.Type,
                     Encoding = entry.Encoding,
                     BitsPerPixel = entry.Bits,
-                    Entries = [.. directory.Entries.Select(e => e.Public)],
+                    Entries = directory.PublicEntries,
                 };
                 raster.Metadata.WarningList.Prepend(directory.Warnings);
                 raster.Metadata.WarningList.AddRange(skipped);

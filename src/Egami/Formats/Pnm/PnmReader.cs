@@ -290,7 +290,7 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
             }
 
             int width = -1, height = -1, depth = -1, max = -1;
-            string? tuple = null;
+            StringBuilder? tupleType = null;
             while (true)
             {
                 at = input.Position;
@@ -317,6 +317,7 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
                             throw input.Corrupt(at, "The PAM header lacks WIDTH, HEIGHT, DEPTH or MAXVAL.");
                         }
 
+                        string? tuple = tupleType?.ToString();
                         return new Header(7, width, height, CheckDepth(depth, tuple, at), max, tuple, Comments, Warnings);
                     case "WIDTH":
                         width = Number(value, key, at);
@@ -331,7 +332,9 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
                         max = Number(value, key, at);
                         break;
                     case "TUPLTYPE":
-                        tuple = tuple is null ? value : $"{tuple} {value}";
+                        // The lines join with spaces; together with the comments they count against the metadata limit.
+                        tupleType = tupleType is null ? new StringBuilder(value) : tupleType.Append(' ').Append(value);
+                        input.Limits.CheckMetadataBytes(_commentBytes + tupleType.Length);
                         break;
                     default:
                         Warnings.Add("Pnm.UnknownHeaderLine", $"The PAM header line '{Shorten(line)}' is unknown and was ignored.");

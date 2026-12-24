@@ -456,6 +456,8 @@ internal sealed class Vp8lDecoder : IDisposable
         uint[] scratch = ArrayPool<uint>.Shared.Rent(1 << 15);
         try
         {
+            // Five tables of at least 256 entries each, held as a list and then as the array copied from it.
+            _input.CheckMemory((long)kept * 5 * 256 * 4 * 2);
             List<uint> tables = new(kept * 5 * 256);
             for (int g = 0; g < count; g++)
             {
@@ -484,6 +486,7 @@ internal sealed class Vp8lDecoder : IDisposable
                         groups.Single[(g * 5) + c] = Vp8lPrefixCode.IsSingle(code) ? FirstSymbol(code) : -1;
                     }
 
+                    _input.CheckMemory((long)(tables.Count + size) * 4 * 2);
                     foreach (uint entry in table)
                     {
                         tables.Add(entry);

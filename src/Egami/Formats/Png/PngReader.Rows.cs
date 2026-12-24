@@ -736,6 +736,7 @@ internal sealed partial class PngReader
             Range range = state.Options.Frames;
             _first = range.Start.Value;
             _end = range.End.IsFromEnd ? int.MaxValue : range.End.Value;
+            state.Input.CheckFrameSize(state.Header.Width, state.Header.Height);
             _canvas = new AnimationCanvas<TCanvas>(state.Header.Width, state.Header.Height, state.Input.Memory);
             Publish(complete: false, state.Plays);
         }

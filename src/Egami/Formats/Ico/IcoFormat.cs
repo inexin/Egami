@@ -60,6 +60,9 @@ public sealed record IcoReaderOptions : ReaderOptions
     /// and no entry named, the smallest entry at least that big is chosen before any reduction.
     /// </summary>
     public int? Entry { get; init; }
+
+    /// <summary>Gets the directory LoadAll parsed, so that each of its loads need not parse it again.</summary>
+    internal ParsedDirectory<IcoDirectory>? Parsed { get; init; }
 }
 
 /// <summary>

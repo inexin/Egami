@@ -57,6 +57,7 @@ internal sealed class TiffContainer : IDisposable
         HashSet<long> seen = [];
         long offset = File.FirstIfd;
         long limit = File.Input.Limits.MaxFrames;
+        long declared = 0;
         while (offset != 0)
         {
             if (!seen.Add(offset))
@@ -89,6 +90,15 @@ internal sealed class TiffContainer : IDisposable
             catch (CorruptDataException) when (!Strict && _chain.Count > 0)
             {
                 Warnings.Add("Tiff.IfdDamaged", $"The IFD at {offset} is damaged; the pages before it were read.", offset);
+                return;
+            }
+
+            // The chain's directories do not share bytes in a sound file, so together they are no longer than it (with room for
+            // one that runs past an end).
+            declared += ifd.Length;
+            if (declared > Source.Length + 65536)
+            {
+                Problem("Tiff.IfdOverlap", offset, $"The IFD at {offset} overlaps others, together longer than the file; the pages before it were read.");
                 return;
             }
 
