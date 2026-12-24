@@ -12,6 +12,9 @@ internal sealed class NalBitReader
     private readonly int _end;
     private long _bit;
 
+    // The last byte that is not 0, which holds rbsp_stop_one_bit: -1 when there is none, int.MinValue until looked for.
+    private int _stopByte = int.MinValue;
+
     /// <summary>Initializes a reader over an RBSP, from <paramref name="start"/> (in bytes) to the end of the array.</summary>
     internal NalBitReader(byte[] rbsp, int start = 0)
     {
@@ -98,10 +101,16 @@ internal sealed class NalBitReader
         }
 
         // The last 1 bit of the RBSP is rbsp_stop_one_bit; there is more data when a 1 bit comes before it.
-        int last = _end - 1;
-        while (last >= 0 && _data[last] == 0)
+        int last = _stopByte;
+        if (last == int.MinValue)
         {
-            last--;
+            last = _end - 1;
+            while (last >= 0 && _data[last] == 0)
+            {
+                last--;
+            }
+
+            _stopByte = last;
         }
 
         if (last < 0)

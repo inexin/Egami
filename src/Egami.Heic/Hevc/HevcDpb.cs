@@ -135,6 +135,12 @@ internal sealed class HevcDpb
             // C.5.2.2: an IRAP picture that starts a sequence outputs or drops what waits (a CRA infers NoOutputOfPriorPicsFlag 1).
             if (nal.Type == HevcNal.CraNut || h.NoOutputOfPriorPics)
             {
+                // These never come out, so their samples are free for later pictures.
+                foreach (HevcDpbPicture dropped in _buffer.PicturesWaiting())
+                {
+                    dropped.PicOutput = false;
+                }
+
                 _buffer.Clear();
             }
             else
@@ -402,11 +408,28 @@ internal sealed class HevcDpb
 
     /// <summary>
     /// A picture for a missing reference (8.3.3.2): every sample the middle value, intra, not output. A stream that starts at a
-    /// CRA or BLA picture has these; elsewhere they stand in for lost pictures.
+    /// CRA or BLA picture has these; elsewhere they stand in for lost pictures. Nothing writes to one, so those of the same
+    /// parameter sets share their samples.
     /// </summary>
     private HevcDpbPicture Generate(HevcPicture current, int poc, int marking)
     {
+        HevcPicture picture = MissingSamples(current);
+        HevcDpbPicture generated = new(picture, poc, _nextId++) { Marking = marking, Generated = true };
+        _buffer.Insert(generated, poc, needsOutput: false);
+        return generated;
+    }
+
+    private HevcPicture MissingSamples(HevcPicture current)
+    {
         HevcSps sps = current.Sps;
+        foreach (HevcDpbPicture p in _buffer.Pictures())
+        {
+            if (p.Generated && p.Picture.Sps == sps && p.Picture.Pps == current.Pps && p.Picture.Narrow == current.Narrow)
+            {
+                return p.Picture;
+            }
+        }
+
         HevcPicture picture = new(sps, current.Pps, bytePlanes: current.Narrow);
         for (int c = 0; c < picture.Components; c++)
         {
@@ -414,8 +437,6 @@ internal sealed class HevcDpb
             picture.Fill(c, 0, 0, picture.Widths[c] * picture.Heights[c], gray);
         }
 
-        HevcDpbPicture generated = new(picture, poc, _nextId++) { Marking = marking, Generated = true };
-        _buffer.Insert(generated, poc, needsOutput: false);
-        return generated;
+        return picture;
     }
 }

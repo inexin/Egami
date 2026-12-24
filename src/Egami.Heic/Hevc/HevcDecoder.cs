@@ -59,6 +59,10 @@ internal static class HevcDecoder
                 limits.CheckFrameSize(sps.Width, sps.Height);
                 picture = new HevcPicture(sps, pps);
             }
+            else if (store.Active(header.PpsId).Pps != picture.Pps)
+            {
+                throw HevcErrors.Corrupt("The slice segments of a picture name different parameter sets.");
+            }
 
             if (!header.Dependent)
             {

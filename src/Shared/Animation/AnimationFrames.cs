@@ -225,7 +225,7 @@ internal static class AnimationFrames
         {
             Parallel.For(0, n, new ParallelOptions { MaxDegreeOfParallelism = n }, k => batch[k] = draw(plan.TimeOf(first + k)));
         }
-        catch (AggregateException e) when (e.InnerExceptions.Count == 1)
+        catch (AggregateException e) when (e.InnerExceptions.Count > 0)
         {
             ExceptionDispatchInfo.Capture(e.InnerExceptions[0]).Throw();
         }

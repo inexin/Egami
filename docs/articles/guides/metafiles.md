@@ -226,7 +226,7 @@ idioms as one masked image; others draw as a copy with a `Metafile.RasterOperati
 
 EMF+ records play as GDI+ plays them: the world and page transforms, containers, clips with all six combine modes,
 smoothing, pixel offset and compositing; solid, hatch, texture, linear and path gradient brushes (path gradients as a
-Gouraud mesh); pens with dashes, compound lines, inset alignment and anchor and arrow caps; cardinal curves; images, with
+Gouraud mesh of at most 262,144 vertices, past which boundary points and blend positions are thinned evenly); pens with dashes, compound lines, inset alignment and anchor and arrow caps; cardinal curves; images, with
 JPEG and PNG handed to the canvas unchanged so a PDF page embeds them as they are, and metafile images played as vectors up to
 eight levels deep; GDI+ 1.1 image effects; `DrawString` laid out in its rectangle and `DrawDriverString`. In a dual file the
 GDI records play only where GDI+ hands drawing to GDI (EmfPlusGetDC).

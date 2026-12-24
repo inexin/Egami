@@ -206,7 +206,8 @@ own. Arcs are cubic Beziers of 90 degrees of the ellipse's own angle from the st
 points or three) replace the figures; `Reverse` keeps each segment's kind, the closes and the markers. `GetBounds` with a matrix
 transforms the bounds' corners and grows them for a pen as GDI+ does, and `IsVisible` and `IsOutlineVisible` test the pixel a
 point rounds to. `GraphicsPathIterator` walks figures, runs of one type and markers. A path also makes a `Region`, a clip, and a
-path gradient's boundary.
+path gradient's boundary. A path gradient's mesh has at most 262,144 vertices: past that, boundary points and blend
+positions are thinned evenly.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#paths)]
 

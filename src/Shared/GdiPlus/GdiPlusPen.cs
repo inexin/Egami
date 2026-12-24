@@ -160,14 +160,27 @@ internal static class GdiPlusPens
         return dashes;
     }
 
+    // The shape a line cap gives the end of a stroke; anchors of other shapes and custom caps draw their own on a flat end.
+    private static int EndShape(int cap) => cap switch
+    {
+        GdiPlusPen.CapSquare or GdiPlusPen.CapSquareAnchor => GdiPlusPen.CapSquare,
+        GdiPlusPen.CapRound or GdiPlusPen.CapRoundAnchor => GdiPlusPen.CapRound,
+        GdiPlusPen.CapTriangle => GdiPlusPen.CapTriangle,
+        _ => GdiPlusPen.CapFlat,
+    };
+
+    // Whether a solid pen's two ends need shapes a stroke, which has one cap for both, cannot give.
+    private static bool SeparateEnds(GdiPlusPen pen) =>
+        (EndShape(pen.StartCap) != EndShape(pen.EndCap) || EndShape(pen.StartCap) == GdiPlusPen.CapTriangle) && DashArray(pen) is null;
+
     /// <summary>The Egami stroke for a pen at a width in world units.</summary>
     public static Stroke ToStroke(GdiPlusPen pen, float width)
     {
         float[]? dashes = DashArray(pen);
-        LineCap cap = (dashes is not null ? pen.DashCap : pen.StartCap) switch
+        LineCap cap = EndShape(dashes is not null ? pen.DashCap : pen.StartCap) switch
         {
-            GdiPlusPen.CapSquare or GdiPlusPen.CapSquareAnchor => LineCap.Square,
-            GdiPlusPen.CapRound or GdiPlusPen.CapRoundAnchor => LineCap.Round,
+            GdiPlusPen.CapSquare => LineCap.Square,
+            GdiPlusPen.CapRound => LineCap.Round,
             _ => LineCap.Butt,
         };
         return new Stroke(width)
@@ -206,6 +219,13 @@ internal static class GdiPlusPens
             clip = world;
             outline = (stroke with { Width = width * 2 }).ToPath(world);
         }
+        else if (SeparateEnds(pen))
+        {
+            // One path, so a cap and the flat end it lies against fill without a seam.
+            PathBuilder builder = new PathBuilder().AddPath((stroke with { Cap = LineCap.Butt }).ToPath(world));
+            AddEnds(builder, world, pen, width);
+            outline = builder.ToPath();
+        }
         else
         {
             outline = stroke.ToPath(world);
@@ -232,6 +252,86 @@ internal static class GdiPlusPens
         }
 
         return strips.Count == 1 ? strips[0] : Path.Combine(strips, PathOp.Union);
+    }
+
+    // The square, round and triangle caps of each open figure's two ends, for a pen whose ends differ.
+    private static void AddEnds(PathBuilder builder, Path world, GdiPlusPen pen, float width)
+    {
+        ReadOnlySpan<Vector2> p = world.Points;
+        int at = 0, first = 0;
+        bool closed = false;
+        foreach (PathVerb verb in world.Verbs)
+        {
+            if (verb == PathVerb.Move)
+            {
+                AddFigure(builder, p[first..at], closed, pen, width);
+                first = at;
+                closed = false;
+            }
+
+            closed |= verb == PathVerb.Close;
+            at += verb switch { PathVerb.Move or PathVerb.Line => 1, PathVerb.Quad => 2, PathVerb.Cubic => 3, _ => 0 };
+        }
+
+        AddFigure(builder, p[first..at], closed, pen, width);
+
+        static void AddFigure(PathBuilder builder, ReadOnlySpan<Vector2> figure, bool closed, GdiPlusPen pen, float width)
+        {
+            if (closed || figure.Length < 2)
+            {
+                return;
+            }
+
+            // The direction at an end comes from the nearest point that is not on it.
+            int start = 1, end = figure.Length - 2;
+            while (start < figure.Length && figure[start] == figure[0])
+            {
+                start++;
+            }
+
+            while (end >= 0 && figure[end] == figure[^1])
+            {
+                end--;
+            }
+
+            if (start == figure.Length)
+            {
+                return;
+            }
+
+            AddEnd(builder, pen.StartCap, figure[0], figure[start], width);
+            AddEnd(builder, pen.EndCap, figure[^1], figure[end], width);
+        }
+
+        static void AddEnd(PathBuilder builder, int cap, Vector2 end, Vector2 toward, float width)
+        {
+            // Anchors are drawn by Caps.
+            int shape = EndShape(cap);
+            if (shape == GdiPlusPen.CapFlat || cap > GdiPlusPen.CapTriangle)
+            {
+                return;
+            }
+
+            // Wound as the stroker winds an outline: from the normal's side, round the outside, to the other side.
+            Vector2 dir = Vector2.Normalize(end - toward) * (width / 2);
+            Vector2 normal = new(-dir.Y, dir.X);
+            builder.MoveTo(end + normal);
+            if (shape == GdiPlusPen.CapRound)
+            {
+                Vector2 radii = new(width / 2);
+                builder.ArcTo(radii, 0, largeArc: false, clockwise: false, end + dir).ArcTo(radii, 0, largeArc: false, clockwise: false, end - normal);
+            }
+            else if (shape == GdiPlusPen.CapSquare)
+            {
+                builder.LineTo(end + normal + dir).LineTo(end - normal + dir).LineTo(end - normal);
+            }
+            else
+            {
+                builder.LineTo(end + dir).LineTo(end - normal);
+            }
+
+            builder.Close();
+        }
     }
 
     /// <summary>The anchor caps (square, round, diamond, arrow) and custom caps at the open ends of the path, start first.</summary>
