@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Buffers.Binary;
 using System.IO.Compression;
 
+using Egami.Formats.Layers;
 using Egami.Metadata;
 
 namespace Egami.Formats.Psd;
@@ -13,6 +14,10 @@ namespace Egami.Formats.Psd;
 /// </summary>
 internal static class PsdChannels
 {
+    // A channel's data is read into one buffer of its declared length only when the input is known to hold it; else the buffer
+    // starts at this size and grows as the data arrives.
+    private const int PayloadStep = 1 << 20;
+
     /// <summary>
     /// Reads every layer's channels from <paramref name="input"/>, positioned at the first, and hands each layer's decoded planes
     /// to <paramref name="each"/> in file order. Damage is a warning outside <see cref="RecoveryMode.Strict"/>: the damaged
@@ -26,11 +31,22 @@ internal static class PsdChannels
     public static void Read(EgamiInput input, PsdFile file, long end, ReaderOptions options, Action<int, PsdPlaneSet> each)
     {
         bool strict = options.Recovery == RecoveryMode.Strict;
+        long decoded = 0, most = LayerFlattener.WorkLimit(input.Limits);
         for (int i = 0; i < file.Records.Count; i++)
         {
             input.CancellationToken.ThrowIfCancellationRequested();
             PsdLayerRecord record = file.Records[i];
             using PsdPlaneSet planes = new(file, record);
+
+            // The layers and masks of one file together are limited, however small each and its data are.
+            (int layerWidth, int layerHeight) = record.Size;
+            (int maskWidth, int maskHeight) = record.Mask?.Size ?? (0, 0);
+            decoded += ((long)Math.Max(0, layerWidth) * Math.Max(0, layerHeight)) + ((long)Math.Max(0, maskWidth) * Math.Max(0, maskHeight));
+            if (decoded > most)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), most, decoded);
+            }
+
             foreach (PsdChannel channel in record.Channels)
             {
                 long available = Math.Max(0, end - input.Position);
@@ -55,10 +71,9 @@ internal static class PsdChannels
 
                 long at = input.Position;
                 int compression = input.ReadUInt16BigEndian();
-                byte[] payload = ArrayPool<byte>.Shared.Rent((int)(length - 2));
+                byte[] payload = ReadPayload(input, (int)(length - 2));
                 try
                 {
-                    input.ReadExactly(payload.AsSpan(0, (int)(length - 2)));
                     byte[] plane = planes.Allocate(channel.Id, input);
                     if (length < channel.Length)
                     {
@@ -84,6 +99,38 @@ internal static class PsdChannels
             }
 
             each(i, planes);
+        }
+    }
+
+    /// <summary>Reads <paramref name="count"/> bytes into a buffer from the pool, which the caller returns.</summary>
+    private static byte[] ReadPayload(EgamiInput input, int count)
+    {
+        input.CheckMemory(count);
+        bool held = input.Length is long total && total - input.Position >= count;
+        byte[] buffer = ArrayPool<byte>.Shared.Rent(held ? count : Math.Min(count, PayloadStep));
+        int read = 0;
+        try
+        {
+            while (true)
+            {
+                int upTo = Math.Min(count, buffer.Length);
+                input.ReadExactly(buffer.AsSpan(read, upTo - read));
+                read = upTo;
+                if (read == count)
+                {
+                    return buffer;
+                }
+
+                byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(count, 2L * buffer.Length));
+                buffer.AsSpan(0, read).CopyTo(larger);
+                ArrayPool<byte>.Shared.Return(buffer);
+                buffer = larger;
+            }
+        }
+        catch
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+            throw;
         }
     }
 
@@ -165,6 +212,11 @@ internal static class PsdChannels
     private static unsafe int Inflate(ReadOnlySpan<byte> data, Span<byte> destination)
     {
         int total = 0;
+        if (data.IsEmpty)
+        {
+            return total;
+        }
+
         fixed (byte* compressed = data)
         {
             using UnmanagedMemoryStream source = new(compressed, data.Length);
@@ -262,6 +314,7 @@ internal static class PsdChannels
 internal sealed class PsdPlaneSet : IDisposable
 {
     private readonly PsdFile _file;
+    private long _held;
 
     public PsdPlaneSet(PsdFile file, PsdLayerRecord record)
     {
@@ -316,7 +369,9 @@ internal sealed class PsdPlaneSet : IDisposable
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, size);
         }
 
-        input.CheckMemory(size);
+        // The layer's planes are held together, so they count together.
+        _held += size;
+        input.CheckMemory(_held);
         byte[] plane = ArrayPool<byte>.Shared.Rent((int)size);
         Array.Clear(plane, 0, (int)size);
         switch (id)

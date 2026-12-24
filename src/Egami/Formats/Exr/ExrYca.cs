@@ -12,9 +12,14 @@ namespace Egami.Formats.Exr;
 /// over-saturated pixels pulled back toward their neighbors' saturation. Every intermediate value is rounded to half where
 /// OpenEXR's is. Translated from OpenEXR's ImfRgbaYca.cpp and ImfRgbaFile.cpp (BSD-3-Clause; see THIRD-PARTY-NOTICES).
 /// </summary>
-internal static class ExrYca
+internal sealed class ExrYca
 {
     private const int N2 = 13;
+
+    /// <summary>
+    /// The lines held: a row of output needs those up to 14 above and below it, 29 in all, so this many never collide.
+    /// </summary>
+    private const int Held = 32;
 
     /// <summary>The reconstruction filter's taps, at offsets −13, −11, …, 13 (only samples that carry chroma).</summary>
     private static readonly float[] Taps =
@@ -29,56 +34,101 @@ internal static class ExrYca
         public Half A;
     }
 
-    /// <summary>Returns the data window's pixels, top row first.</summary>
-    public static RgbaF16[] Convert(ExrPlanes planes, ExrPartHeader part, Selection selection)
+    private readonly ExrPlanes _planes;
+    private readonly ExrPartHeader _part;
+    private readonly Selection _selection;
+    private readonly float _wx;
+    private readonly float _wy;
+    private readonly float _wz;
+
+    // The lines as OpenEXR buffers them (chroma reconstructed across on the lines that carry it), made as they are needed.
+    private readonly Rgba[]?[] _lines = new Rgba[]?[Held];
+    private readonly int[] _lineAt = new int[Held];
+    private readonly Rgba[] _padded;
+    private readonly Rgba[][] _taps = new Rgba[14][];
+
+    // The lines converted to RGB around the output row.
+    private Rgba[] _above;
+    private Rgba[] _here;
+    private Rgba[] _below;
+    private int _hereAt = int.MinValue;
+    private readonly RgbaF16[] _output;
+
+    /// <summary>Initializes a new instance of the <see cref="ExrYca"/> class, which converts the data window row by row.</summary>
+    public ExrYca(ExrPlanes planes, ExrPartHeader part, Selection selection)
     {
-        int width = part.Width, height = part.Height;
-        (float wx, float wy, float wz) = Weights(part);
+        _planes = planes;
+        _part = part;
+        _selection = selection;
+        (_wx, _wy, _wz) = Weights(part);
+        int width = part.Width;
+        _padded = new Rgba[width + (2 * N2)];
+        _above = new Rgba[width];
+        _here = new Rgba[width];
+        _below = new Rgba[width];
+        _output = new RgbaF16[width];
+    }
 
-        // The lines as OpenEXR buffers them: chroma reconstructed across on the lines that carry it.
-        Rgba[][] lines = new Rgba[height][];
-        for (int y = 0; y < height; y++)
+    /// <summary>Returns the data window's line <paramref name="y"/>; the span holds until the next call.</summary>
+    public ReadOnlySpan<RgbaF16> Row(int y)
+    {
+        if (y == _hereAt + 1)
         {
-            lines[y] = ReadLine(planes, part, selection, part.MinY + y);
+            (_above, _here, _below) = (_here, _below, _above);
+        }
+        else
+        {
+            ToRgb(y - 1, _above);
+            ToRgb(y, _here);
         }
 
-        RgbaF16[] output = new RgbaF16[width * height];
-        Rgba[] above = new Rgba[width], here = new Rgba[width], below = new Rgba[width];
-        for (int y = part.MinY; y <= part.MaxY; y++)
+        ToRgb(y + 1, _below);
+        _hereAt = y;
+        FixSaturation(_wx, _wy, _wz, _above, _here, _below, MemoryMarshal.Cast<RgbaF16, Rgba>(_output.AsSpan()));
+        return _output;
+    }
+
+    /// <summary>Returns line <paramref name="y"/>, reading it when it is not held.</summary>
+    private Rgba[] Line(int y)
+    {
+        int index = y - _part.MinY, slot = index % Held;
+        if (_lines[slot] is not Rgba[] line)
         {
-            ToRgb(lines, part, y - 1, wx, wy, wz, above);
-            ToRgb(lines, part, y, wx, wy, wz, here);
-            ToRgb(lines, part, y + 1, wx, wy, wz, below);
-            Span<Rgba> target = MemoryMarshal.Cast<RgbaF16, Rgba>(output.AsSpan((y - part.MinY) * width, width));
-            FixSaturation(wx, wy, wz, above, here, below, target);
+            _lines[slot] = line = new Rgba[_part.Width];
+        }
+        else if (_lineAt[slot] == index)
+        {
+            return line;
         }
 
-        return output;
+        ReadLine(y, line);
+        _lineAt[slot] = index;
+        return line;
     }
 
     /// <summary>Reads line <paramref name="y"/>: luminance and alpha, and on even lines chroma reconstructed horizontally.</summary>
-    private static Rgba[] ReadLine(ExrPlanes planes, ExrPartHeader part, Selection selection, int y)
+    private void ReadLine(int y, Rgba[] line)
     {
-        int width = part.Width;
-        int yIndex = selection.Roles[0], ryIndex = selection.Roles[1], byIndex = selection.Roles[2], aIndex = selection.Roles[3];
-        Rgba[] tmp = new Rgba[width + (2 * N2)];
-        ReadOnlySpan<ushort> lum = Row(planes, yIndex, y - part.MinY, width);
-        ReadOnlySpan<ushort> alpha = aIndex >= 0 ? Row(planes, aIndex, y - part.MinY, width) : [];
+        int width = _part.Width;
+        int yIndex = _selection.Roles[0], ryIndex = _selection.Roles[1], byIndex = _selection.Roles[2], aIndex = _selection.Roles[3];
+        Rgba[] tmp = _padded;
+        ReadOnlySpan<ushort> lum = PlaneRow(_planes, yIndex, y - _part.MinY, width);
+        ReadOnlySpan<ushort> alpha = aIndex >= 0 ? PlaneRow(_planes, aIndex, y - _part.MinY, width) : [];
         for (int x = 0; x < width; x++)
         {
-            tmp[N2 + x].G = BitConverter.UInt16BitsToHalf(lum[x]);
-            tmp[N2 + x].A = aIndex >= 0 ? BitConverter.UInt16BitsToHalf(alpha[x]) : (Half)1f;
+            tmp[N2 + x] = new Rgba { G = BitConverter.UInt16BitsToHalf(lum[x]), A = aIndex >= 0 ? BitConverter.UInt16BitsToHalf(alpha[x]) : (Half)1f };
         }
 
         if ((y & 1) != 0)
         {
-            return tmp[N2..(N2 + width)];
+            tmp.AsSpan(N2, width).CopyTo(line);
+            return;
         }
 
         // Chroma samples sit on the even columns of even lines.
-        int chromaRow = (y - planes.FirstY[Math.Max(ryIndex, byIndex)]) / 2;
-        ReadOnlySpan<ushort> ry = ryIndex >= 0 ? Row(planes, ryIndex, chromaRow, planes.Widths[ryIndex]) : [];
-        ReadOnlySpan<ushort> by = byIndex >= 0 ? Row(planes, byIndex, chromaRow, planes.Widths[byIndex]) : [];
+        int chromaRow = (y - _planes.FirstY[Math.Max(ryIndex, byIndex)]) / 2;
+        ReadOnlySpan<ushort> ry = ryIndex >= 0 ? PlaneRow(_planes, ryIndex, chromaRow, _planes.Widths[ryIndex]) : [];
+        ReadOnlySpan<ushort> by = byIndex >= 0 ? PlaneRow(_planes, byIndex, chromaRow, _planes.Widths[byIndex]) : [];
         for (int x = 0; x < width; x += 2)
         {
             tmp[N2 + x].R = ryIndex >= 0 ? BitConverter.UInt16BitsToHalf(ry[x / 2]) : default;
@@ -92,7 +142,6 @@ internal static class ExrYca
             tmp[width + N2 + i] = tmp[width + N2 - 2];
         }
 
-        Rgba[] line = new Rgba[width];
         for (int j = 0; j < width; j++)
         {
             int i = N2 + j;
@@ -118,24 +167,23 @@ internal static class ExrYca
             line[j].G = tmp[i].G;
             line[j].A = tmp[i].A;
         }
-
-        return line;
     }
 
     /// <summary>
     /// Converts nominal line <paramref name="n"/>, which may lie past the window (lines are fetched clamped as OpenEXR
     /// does), to RGB: odd lines get their chroma from the even lines around them.
     /// </summary>
-    private static void ToRgb(Rgba[][] lines, ExrPartHeader part, int n, float wx, float wy, float wz, Rgba[] target)
+    private void ToRgb(int n, Rgba[] target)
     {
-        int width = part.Width;
-        Rgba[] center = Fetch(lines, part, n);
+        int width = _part.Width;
+        float wx = _wx, wy = _wy, wz = _wz;
+        Rgba[] center = Fetch(n);
         if ((n & 1) != 0)
         {
-            Rgba[][] taps = new Rgba[14][];
+            Rgba[][] taps = _taps;
             for (int k = 0; k < 14; k++)
             {
-                taps[k] = Fetch(lines, part, n - 13 + (2 * k));
+                taps[k] = Fetch(n - 13 + (2 * k));
             }
 
             for (int i = 0; i < width; i++)
@@ -161,11 +209,7 @@ internal static class ExrYca
     }
 
     /// <summary>Returns line <paramref name="n"/> as OpenEXR reads it: above the window the first line, below it the last but one.</summary>
-    private static Rgba[] Fetch(Rgba[][] lines, ExrPartHeader part, int n)
-    {
-        int y = n < part.MinY ? part.MinY : n > part.MaxY ? part.MaxY - 1 : n;
-        return lines[y - part.MinY];
-    }
+    private Rgba[] Fetch(int n) => Line(n < _part.MinY ? _part.MinY : n > _part.MaxY ? _part.MaxY - 1 : n);
 
     /// <summary>YCAtoRGBA: (RY + 1) × Y and (BY + 1) × Y, green from the luminance weights; no chroma gives gray.</summary>
     private static Rgba ToRgba(Rgba yca, float wx, float wy, float wz)
@@ -290,6 +334,6 @@ internal static class ExrYca
         static float F(ReadOnlySpan<byte> v, int at) => BinaryPrimitives.ReadSingleLittleEndian(v[at..]);
     }
 
-    private static ReadOnlySpan<ushort> Row(ExrPlanes planes, int channel, int row, int width) =>
+    private static ReadOnlySpan<ushort> PlaneRow(ExrPlanes planes, int channel, int row, int width) =>
         MemoryMarshal.Cast<byte, ushort>(planes.Plane(channel)).Slice(row * width, width);
 }

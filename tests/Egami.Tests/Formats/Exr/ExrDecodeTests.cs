@@ -169,9 +169,17 @@ public class ExrDecodeTests
                 {
                     int i = ((y * rgba.Width) + x) * 4;
                     float[] mine = [row[x].R, row[x].G, row[x].B, row[x].A];
+                    float alpha = (float)BitConverter.UInt16BitsToHalf(expected[i + 3]);
                     for (int c = 0; c < 4; c++)
                     {
+                        // RgbaInputFile's color is premultiplied; Egami's is straight.
                         ushort want = expected[i + c];
+                        float stored = (float)BitConverter.UInt16BitsToHalf(want);
+                        if (c < 3 && alpha != 1 && alpha > 0 && float.IsFinite(alpha) && float.IsFinite(stored))
+                        {
+                            want = BitConverter.HalfToUInt16Bits((Half)Math.Clamp(stored / alpha, (float)Half.MinValue, (float)Half.MaxValue));
+                        }
+
                         ushort got = BitConverter.HalfToUInt16Bits((Half)mine[c]);
                         if (got != want && !(Half.IsNaN(BitConverter.UInt16BitsToHalf(got)) && Half.IsNaN(BitConverter.UInt16BitsToHalf(want))))
                         {

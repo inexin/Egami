@@ -19,6 +19,12 @@ internal static class ExrHuffman
     private const int TableBits = 14;
     private const int ShortFlag = 1 << 30;
 
+    /// <summary>
+    /// The longest code decoded: the bit buffer is sure to hold 56 bits after a refill. A longer one needs more words in a
+    /// block than a block can have, so no encoder makes it.
+    /// </summary>
+    private const int MaxCodeLength = 56;
+
     /// <summary>Decodes a compressed block into exactly <paramref name="output"/>.Length words; false when damaged.</summary>
     public static bool Decode(ReadOnlySpan<byte> compressed, Span<ushort> output)
     {
@@ -245,7 +251,7 @@ internal static class ExrHuffman
 
         for (int i = im; i <= iM; i++)
         {
-            if (lengths[i] > 58)
+            if (lengths[i] > MaxCodeLength)
             {
                 return false;
             }
@@ -354,6 +360,11 @@ internal static class ExrHuffman
 
             lc -= 6;
             ulong l = (c >> lc) & 63;
+            if (l is > MaxCodeLength and < ShortZeroCodeRun)
+            {
+                return false;
+            }
+
             if (l is > 0 and < ShortZeroCodeRun)
             {
                 hcode[im] = l;
@@ -694,6 +705,11 @@ internal static class ExrHuffman
             // A run: the next 8 bits repeat the last word.
             if (buffered < 8)
             {
+                if (inPos > length + 8)
+                {
+                    return false;
+                }
+
                 buffer |= BinaryPrimitives.ReverseEndianness(Unsafe.ReadUnaligned<ulong>(ref Unsafe.Add(ref inRef, inPos))) >> buffered;
                 inPos += (63 - buffered) >> 3;
                 buffered |= 56;

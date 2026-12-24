@@ -11,7 +11,7 @@ public static class ExrImage
     /// <summary>
     /// Reads one channel, such as "Z" or "diffuse.R", into a gray raster at the channel's stored resolution (smaller than the
     /// data window when the channel is subsampled). Half and uint samples convert to float; uint values above 2^24 lose
-    /// their lowest bits.
+    /// their lowest bits. Samples are as stored: a color channel stays premultiplied by alpha, which a load divides out.
     /// </summary>
     /// <param name="path">The file.</param>
     /// <param name="channel">The channel's full name.</param>

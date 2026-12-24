@@ -128,7 +128,8 @@ internal sealed partial class PsdFlattener : LayerFlattener
 
             if (!clipped)
             {
-                frame.Pending = null;
+                // What is clipped to a hidden adjustment layer is hidden with it.
+                frame.Pending = hidden ? new PsdPending(null, null, default, info, record, hidden: true) : null;
             }
 
             return;
@@ -145,8 +146,8 @@ internal sealed partial class PsdFlattener : LayerFlattener
         }
 
         PsdEffects? effects = EffectsOf(info, record);
-        float[] buffer = clipped ? Scratch() : Allocate((long)_stride * _width * _height);
-        float[]? clip = clipped && effects is null ? null : Allocate((long)_width * _height);
+        float[] buffer = clipped ? Scratch() : LayerCanvas();
+        float[]? clip = clipped && effects is null ? null : LayerPlane();
         float[]? hide = effects is null ? null : HidePlane(record, mask, effects);
         Rect area = Render(info, record, pixels, ink, mask, buffer, clip, effects);
         if (clipped)
@@ -155,14 +156,15 @@ internal sealed partial class PsdFlattener : LayerFlattener
             PsdPending b = basis!;
             if (effects is not null)
             {
-                DrawEffects(new EffectPending(buffer, clip, area, info, record, effects, hide), b.Buffer!, b.Clip);
-                Release(clip!);
+                EffectPending drawn = new(buffer, clip, area, info, record, effects, hide);
+                DrawEffects(drawn, b.Buffer!, b.Clip);
+                RecyclePlane(clip!, area);
                 if (hide is not null)
                 {
                     Release(hide);
                 }
 
-                Clear(buffer, new Rect(0, 0, _width, _height));
+                Clear(buffer, DrawnArea(drawn));
             }
             else
             {
@@ -247,7 +249,10 @@ internal sealed partial class PsdFlattener : LayerFlattener
         // A pass-through group with effects is isolated, as Photoshop draws it: the effects need its contents as one layer.
         bool passThrough = info is not null && info.BlendMode is null && info.BlendModeKey == "pass" && !clipped && !IsClipBase(group)
             && !(_options.ApplyEffects && PsdEffects.Of(_file.Records[group], _file) is not null);
-        _frames.Add(new PsdFrame(GroupCanvas(parent, hidden, passThrough), group, info, hidden, passThrough));
+        _frames.Add(new PsdFrame(GroupCanvas(parent, hidden, passThrough), group, info, hidden, passThrough)
+        {
+            Content = passThrough ? parent.Content : default,
+        });
     }
 
     /// <summary>Returns whether something above the group record at <paramref name="group"/> is clipped to it, which isolates a pass-through group.</summary>
@@ -279,16 +284,24 @@ internal sealed partial class PsdFlattener : LayerFlattener
         Flush(frame);
         _frames.RemoveAt(_frames.Count - 1);
         PsdFrame parent = (PsdFrame)_frames[^1];
+        bool toBasis = frame.Info is { IsClipped: true } && parent.Pending is not null;
         if (frame.Hidden)
         {
+            // What is clipped to a hidden group is hidden with it.
+            if (frame.Info is not null && !toBasis)
+            {
+                parent.Pending = new PsdPending(null, null, default, frame.Info, _file.Records[frame.GroupIndex], hidden: true);
+            }
+
             return;
         }
 
         if (frame.Info is null)
         {
             // A group start with no group record: its contents go down as they are.
-            BlendDown(frame.Canvas, new Rect(0, 0, _width, _height), Blend(PlainNormal, []), parent.Canvas);
-            Release(frame.Canvas);
+            BlendDown(frame.Canvas, frame.Content, Blend(PlainNormal, []), parent.Canvas);
+            parent.Content = Union(parent.Content, frame.Content);
+            Recycle(frame.Canvas, frame.Content);
             return;
         }
 
@@ -304,8 +317,21 @@ internal sealed partial class PsdFlattener : LayerFlattener
 
         // An isolated group is a layer whose pixels are its contents flattened.
         PsdEffects? effects = EffectsOf(info, record);
+        // A group nothing was drawn in shows nothing; its effects may still, drawn over the whole canvas.
+        if (effects is null && frame.Content.Width <= 0)
+        {
+            Recycle(frame.Canvas, default);
+            if (!toBasis)
+            {
+                parent.Pending = new PsdPending(null, null, default, info, record, hidden: true);
+            }
+
+            return;
+        }
+
         float[] buffer = frame.Canvas;
         float[] clip = CutGroup(frame, effects is { InteriorAsGroup: true } ? 1 : info.FillOpacity);
+        Rect area = effects is null ? frame.Content : all;
         if (info.IsClipped && parent.Pending is PsdPending { Hidden: false } basis)
         {
             if (effects is not null)
@@ -314,16 +340,19 @@ internal sealed partial class PsdFlattener : LayerFlattener
             }
             else
             {
-                BlendDown(buffer, Intersect(all, basis.Area), Blend(info, record.BlendRanges), basis.Buffer!, basis.Clip);
+                BlendDown(buffer, Intersect(area, basis.Area), Blend(info, record.BlendRanges), basis.Buffer!, basis.Clip);
             }
 
-            Release(buffer);
-            Release(clip);
+            Recycle(buffer, area);
+            RecyclePlane(clip, area);
             return;
         }
 
-        parent.Pending = effects is null ? new PsdPending(buffer, clip, all, info, record, hidden: false) : new EffectPending(buffer, clip, all, info, record, effects, null);
+        parent.Pending = effects is null ? new PsdPending(buffer, clip, area, info, record, hidden: false) : new EffectPending(buffer, clip, area, info, record, effects, null);
     }
+
+    private protected override Rect DrawnArea(Pending pending) =>
+        pending is EffectPending effects ? EffectArea(effects.Effects, effects.Area) : pending.Area;
 
     private protected override void GroupMaskRow(Frame group, int y, Span<float> shape)
     {
