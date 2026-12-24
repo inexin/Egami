@@ -98,6 +98,20 @@ internal sealed class JxlFrameDecoder
         _limits = limits;
     }
 
+    /// <summary>
+    /// Gets the bytes of the whole-frame integer planes <see cref="Decode(float[][])"/> allocates: a Modular frame's color and
+    /// every frame's extra channels, at four bytes a sample. One copy is counted, for the memory budget.
+    /// </summary>
+    internal long PlaneBytes
+    {
+        get
+        {
+            (long width, long height) = _frame.CodedSize;
+            int color = !_frame.Modular ? 0 : !_image.XybEncoded && !_frame.YCbCr && _image.ColorChannels == 1 ? 1 : 3;
+            return width * height * (color + _image.ExtraChannels.Count) * sizeof(int);
+        }
+    }
+
     /// <summary>Gets the global MA tree, or <see langword="null"/>.</summary>
     internal JxlTree? GlobalTree { get; private set; }
 
@@ -456,7 +470,7 @@ internal sealed class JxlFrameDecoder
         float[][] planes = varDct.Reconstruct(useLfFrame ? lfFrame : null, Parallel);
         if (!Complete)
         {
-            FillFromLf(varDct, planes, done, hfGlobal, groupDim, groupsPerRow, (int)Ceil(width, 8), (int)Ceil(height, 8));
+            FillFromLf(varDct, planes, done, hfGlobal, groupDim, groupsPerRow);
         }
 
         return new JxlFrameChannels(width, height, global.Channels, 3, _extraStart)
@@ -538,11 +552,10 @@ internal sealed class JxlFrameDecoder
     /// Gives each pass group that has no pass yet (every group when HF global has not arrived) the LF image upsampled 8 times by
     /// the decoder's upsampling, as libjxl's progressive flush shows such groups.
     /// </summary>
-    private void FillFromLf(JxlVarDct varDct, float[][] planes, int[] done, bool hfGlobal, int groupDim, int groupsPerRow, int lw, int lh)
+    private void FillFromLf(JxlVarDct varDct, float[][] planes, int[] done, bool hfGlobal, int groupDim, int groupsPerRow)
     {
         float[][] lf = varDct.PreparedLfImage();
-        float[][] up = [.. lf.Select(p => JxlFilters.Upsample(p, lw, lh, lw, 8, _image, Parallel))];
-        int uw = lw * 8;
+        float[][] up = [.. lf.Select((p, c) => JxlFilters.Upsample(p, varDct.LfSize(c).Width, varDct.LfSize(c).Height, varDct.LfSize(c).Width, 8, _image, Parallel))];
         for (int g = 0; g < done.Length; g++)
         {
             if (hfGlobal && done[g] > 0)
@@ -550,11 +563,15 @@ internal sealed class JxlFrameDecoder
                 continue;
             }
 
-            int x0 = g % groupsPerRow * groupDim, y0 = g / groupsPerRow * groupDim;
             for (int c = 0; c < 3; c++)
             {
+                // The group's place and size in the channel's own samples.
+                (int lw, int lh) = varDct.LfSize(c);
+                int uw = lw * 8;
+                int gw = groupDim >> varDct.HShift(c), gh = groupDim >> varDct.VShift(c);
+                int x0 = g % groupsPerRow * gw, y0 = g / groupsPerRow * gh;
                 int stride = varDct.PlaneBlocksX(c) * 8;
-                int x1 = Math.Min(x0 + groupDim, Math.Min(stride, uw)), y1 = Math.Min(y0 + groupDim, lh * 8);
+                int x1 = Math.Min(x0 + gw, Math.Min(stride, uw)), y1 = Math.Min(y0 + gh, lh * 8);
                 for (int y = y0; y < y1; y++)
                 {
                     up[c].AsSpan((y * uw) + x0, x1 - x0).CopyTo(planes[c].AsSpan((y * stride) + x0));

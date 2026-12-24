@@ -337,26 +337,63 @@ internal sealed class JxlEntropyDecoder
             previous = value;
         }
 
-        List<int> remaining = new(size - skip);
-        for (int i = skip; i < size; i++)
-        {
-            remaining.Add(i);
-        }
-
         int[] permutation = new int[size];
         for (int i = 0; i < skip; i++)
         {
             permutation[i] = i;
         }
 
-        for (int i = 0; i < lehmer.Length; i++)
+        ApplyLehmer(lehmer, permutation.AsSpan(skip), skip);
+        return permutation;
+    }
+
+    /// <summary>
+    /// Fills <paramref name="target"/> with the values from <paramref name="first"/> up in the order the Lehmer code names: each
+    /// entry takes that one of the values still left, and the rest follow in order. A Fenwick tree counts the values left, so
+    /// the whole takes n log n.
+    /// </summary>
+    internal static void ApplyLehmer(ReadOnlySpan<int> lehmer, Span<int> target, int first)
+    {
+        int n = target.Length;
+
+        // Node i counts the values left among the i & -i ending at i; all are there to begin with.
+        int[] tree = new int[n + 1];
+        for (int i = 1; i <= n; i++)
         {
-            permutation[skip + i] = remaining[lehmer[i]];
-            remaining.RemoveAt(lehmer[i]);
+            tree[i] = i & -i;
         }
 
-        remaining.CopyTo(permutation, skip + lehmer.Length);
-        return permutation;
+        bool[] taken = new bool[n];
+        int top = n == 0 ? 0 : 1 << System.Numerics.BitOperations.Log2((uint)n);
+        for (int k = 0; k < lehmer.Length; k++)
+        {
+            // The position of the value with lehmer[k] values left before it.
+            int at = 0;
+            int before = lehmer[k];
+            for (int step = top; step > 0; step >>= 1)
+            {
+                if (at + step <= n && tree[at + step] <= before)
+                {
+                    at += step;
+                    before -= tree[at];
+                }
+            }
+
+            target[k] = first + at;
+            taken[at] = true;
+            for (int i = at + 1; i <= n; i += i & -i)
+            {
+                tree[i]--;
+            }
+        }
+
+        for (int i = 0, next = lehmer.Length; i < n; i++)
+        {
+            if (!taken[i])
+            {
+                target[next++] = first + i;
+            }
+        }
     }
 
     internal static int CeilLog2Plus1(uint x) => x >= 0x80000000 ? 32 : 32 - System.Numerics.BitOperations.LeadingZeroCount(x);
