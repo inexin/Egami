@@ -85,7 +85,7 @@ internal static class JpegSegmentReader
             {
                 if (!readMetadata)
                 {
-                    input.Skip(length);
+                    SkipMetadata(input, header, marker, length);
                     continue;
                 }
 
@@ -311,6 +311,28 @@ internal static class JpegSegmentReader
         }
 
         input.Skip(offset - input.Position);
+    }
+
+    /// <summary>Skips a metadata segment, noting what JFIF's and Adobe's say about the colors of the samples.</summary>
+    private static void SkipMetadata(EgamiInput input, JpegHeader header, byte marker, int length)
+    {
+        if (marker is JpegMarker.App0 or JpegMarker.App14)
+        {
+            Span<byte> start = stackalloc byte[14];
+            int read = Math.Min(length, start.Length);
+            input.ReadExactly(start[..read]);
+            length -= read;
+            if (marker == JpegMarker.App0)
+            {
+                header.HasJfif |= read == 14 && start.StartsWith(JfifId);
+            }
+            else if (read >= 12 && start.StartsWith(AdobeId))
+            {
+                header.AdobeTransform = start[11];
+            }
+        }
+
+        input.Skip(length);
     }
 
     private static bool IsMetadata(byte marker)
