@@ -1,7 +1,41 @@
 using System.Globalization;
+using System.Runtime.InteropServices;
 using System.Text.Json;
 
 namespace Egami.ContentCredentials;
+
+/// <summary>
+/// What decoding one store may still produce: a few bytes of CBOR make one typed entry, and a template repeats its values in
+/// every action, so neither is bounded by the store's own size.
+/// </summary>
+internal sealed class DecodeBudget(long maxBytes)
+{
+    /// <summary>The most typed entries one store's claims and assertions are decoded into.</summary>
+    internal const int MaxEntries = 100_000;
+
+    private int _entries;
+    private long _merged;
+
+    internal void Take(int count)
+    {
+        if (count > MaxEntries - _entries)
+        {
+            throw new CorruptDataException("C2PA", 0, $"The store holds more than {MaxEntries} claim and assertion entries.");
+        }
+
+        _entries += count;
+    }
+
+    /// <summary>Counts bytes of template values that actions repeat, against the metadata limit.</summary>
+    internal void Merge(long bytes)
+    {
+        _merged += bytes;
+        if (_merged > maxBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxMetadataBytes), maxBytes, _merged);
+        }
+    }
+}
 
 /// <summary>
 /// Fills the typed assertion classes from their JSON form. It reads what is there and leaves the rest unset: validators do not
@@ -9,7 +43,7 @@ namespace Egami.ContentCredentials;
 /// </summary>
 internal static class AssertionDecoder
 {
-    internal static C2paAssertion Decode(C2paAssertionContent content)
+    internal static C2paAssertion Decode(C2paAssertionContent content, DecodeBudget budget)
     {
         JsonElement value = content.Value;
         C2paAssertion plain = new(content);
@@ -27,15 +61,15 @@ internal static class AssertionDecoder
 
         return type switch
         {
-            "c2pa.actions" => Actions(content, value),
+            "c2pa.actions" => Actions(content, value, budget),
             "c2pa.ingredient" => Ingredient(content, value),
             "c2pa.alternative-content-representation" => Alternative(content, value),
-            "c2pa.soft-binding" => SoftBinding(content, value),
-            "c2pa.time-stamp" => TimeStamps(content, value),
-            "c2pa.certificate-status" => new C2paCertificateStatusAssertion(content) { OcspResponses = Bytes(value, "ocspVals") },
-            "c2pa.ai-disclosure" => AiDisclosure(content, value),
-            "c2pa.training-mining" or "cawg.training-mining" => TrainingMining(content, value),
-            "c2pa.asset-type" => AssetType(content, value),
+            "c2pa.soft-binding" => SoftBinding(content, value, budget),
+            "c2pa.time-stamp" => TimeStamps(content, value, budget),
+            "c2pa.certificate-status" => new C2paCertificateStatusAssertion(content) { OcspResponses = Bytes(value, "ocspVals", budget) },
+            "c2pa.ai-disclosure" => AiDisclosure(content, value, budget),
+            "c2pa.training-mining" or "cawg.training-mining" => TrainingMining(content, value, budget),
+            "c2pa.asset-type" => AssetType(content, value, budget),
             "stds.exif" or "stds.iptc" or "stds.iptc.photo-metadata" or "stds.schema-org" or "stds.schema-org.CreativeWork" =>
                 new C2paMetadataAssertion(content),
             _ when type.EndsWith(".metadata", StringComparison.Ordinal) || type.EndsWith(".metadata.ingredient", StringComparison.Ordinal) =>
@@ -44,14 +78,16 @@ internal static class AssertionDecoder
         };
     }
 
-    private static C2paActionsAssertion Actions(C2paAssertionContent content, JsonElement value)
+    private static C2paActionsAssertion Actions(C2paAssertionContent content, JsonElement value, DecodeBudget budget)
     {
         List<C2paAction> actions = [];
-        JsonElement[] templates = Array(value, "templates");
-        JsonElement[] agents = Array(value, "softwareAgents");
-        foreach (JsonElement item in Array(value, "actions"))
+        Templates templates = new(List(value, "templates", budget), budget);
+        JsonElement[] agents = List(value, "softwareAgents", budget);
+        C2paGenerator?[] generators = new C2paGenerator?[agents.Length];
+        C2paGenerator Agent(int at) => generators[at] ??= Generator(agents[at]);
+        foreach (JsonElement item in List(value, "actions", budget))
         {
-            actions.Add(Action(Merge(item, templates), agents));
+            actions.Add(Action(Merge(item, templates, budget), agents.Length, Agent, budget));
         }
 
         return new C2paActionsAssertion(content) { Actions = actions, AllActionsIncluded = Bool(value, "allActionsIncluded") };
@@ -59,29 +95,91 @@ internal static class AssertionDecoder
 
     // 16.4.1.6.1: a consumer takes the template's values and overlays the action's own, and treats templateParameters as
     // parameters. A template for "*" applies to every action, and one for the action's name after it.
-    private static Dictionary<string, JsonElement> Merge(JsonElement action, JsonElement[] templates)
+    private static Dictionary<string, JsonElement> Merge(JsonElement action, Templates templates, DecodeBudget budget)
     {
-        Dictionary<string, JsonElement> merged = new(StringComparer.Ordinal);
-        string? name = Text(action, "action");
-        if (templates.Length > 0)
-        {
-            foreach (string? match in (string?[])["*", name])
-            {
-                foreach (JsonElement template in templates)
-                {
-                    if (match is not null && Text(template, "action") == match)
-                    {
-                        Overlay(merged, template);
-                    }
-                }
-            }
-        }
-
-        Overlay(merged, action);
+        (Dictionary<string, JsonElement> fields, long bytes) = templates.For(Text(action, "action"));
+        budget.Merge(bytes);
+        Dictionary<string, JsonElement> merged = new(fields, StringComparer.Ordinal);
+        Overlay(merged, action, budget);
         return merged;
     }
 
-    private static void Overlay(Dictionary<string, JsonElement> merged, JsonElement source)
+    // The templates of one assertion, merged once for each name they are for.
+    private sealed class Templates
+    {
+        // Real assertions have a template or two for each kind of action they hold.
+        private const int MaxTemplates = 100;
+        private const int MaxFields = 1_000;
+
+        private readonly Dictionary<string, List<JsonElement>> _byName = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, (Dictionary<string, JsonElement> Fields, long Bytes)> _merged = new(StringComparer.Ordinal);
+        private readonly DecodeBudget _budget;
+
+        internal Templates(JsonElement[] templates, DecodeBudget budget)
+        {
+            _budget = budget;
+            if (templates.Length > MaxTemplates)
+            {
+                throw new CorruptDataException("C2PA", 0, $"An actions assertion holds more than {MaxTemplates} templates.");
+            }
+
+            int fields = 0;
+            foreach (JsonElement template in templates)
+            {
+                if (Text(template, "action") is not string name)
+                {
+                    continue;
+                }
+
+                foreach (JsonProperty property in template.EnumerateObject())
+                {
+                    fields += 1 + (property.Name is "parameters" or "templateParameters" && property.Value.ValueKind == JsonValueKind.Object
+                        ? property.Value.GetPropertyCount()
+                        : 0);
+                }
+
+                if (fields > MaxFields)
+                {
+                    throw new CorruptDataException("C2PA", 0, $"The templates of an actions assertion hold more than {MaxFields} fields.");
+                }
+
+                if (!_byName.TryGetValue(name, out List<JsonElement>? list))
+                {
+                    _byName[name] = list = [];
+                }
+
+                list.Add(template);
+            }
+        }
+
+        internal (Dictionary<string, JsonElement> Fields, long Bytes) For(string? name)
+        {
+            string key = name is not null && _byName.ContainsKey(name) ? name : "*";
+            if (_merged.TryGetValue(key, out (Dictionary<string, JsonElement> Fields, long Bytes) done))
+            {
+                return done;
+            }
+
+            Dictionary<string, JsonElement> fields = new(StringComparer.Ordinal);
+            foreach (string match in key == "*" ? (string[])["*"] : ["*", key])
+            {
+                foreach (JsonElement template in _byName.GetValueOrDefault(match) ?? [])
+                {
+                    Overlay(fields, template, _budget);
+                }
+            }
+
+            long bytes = 0;
+            foreach (JsonElement field in fields.Values)
+            {
+                bytes += JsonMarshal.GetRawUtf8Value(field).Length;
+            }
+
+            return _merged[key] = (fields, bytes);
+        }
+    }
+
+    private static void Overlay(Dictionary<string, JsonElement> merged, JsonElement source, DecodeBudget budget)
     {
         if (source.ValueKind != JsonValueKind.Object)
         {
@@ -93,13 +191,18 @@ internal static class AssertionDecoder
             string name = property.Name == "templateParameters" ? "parameters" : property.Name;
             merged[name] = name == "parameters" && merged.TryGetValue(name, out JsonElement old) && old.ValueKind == JsonValueKind.Object
                 && property.Value.ValueKind == JsonValueKind.Object
-                    ? MergeObjects(old, property.Value)
+                    ? MergeObjects(old, property.Value, budget)
                     : property.Value;
         }
     }
 
-    private static JsonElement MergeObjects(JsonElement under, JsonElement over)
+    private static JsonElement MergeObjects(JsonElement under, JsonElement over, DecodeBudget budget)
     {
+        if (over.GetPropertyCount() == 0)
+        {
+            return under;
+        }
+
         Dictionary<string, JsonElement> all = new(StringComparer.Ordinal);
         foreach (JsonProperty property in under.EnumerateObject())
         {
@@ -124,11 +227,13 @@ internal static class AssertionDecoder
             writer.WriteEndObject();
         }
 
+        budget.Merge(buffer.WrittenCount);
         Utf8JsonReader reader = new(buffer.WrittenSpan, new JsonReaderOptions { MaxDepth = Cbor.MaxDepth + 8 });
         return JsonElement.ParseValue(ref reader);
     }
 
-    private static C2paAction Action(Dictionary<string, JsonElement> fields, JsonElement[] agents)
+    private static C2paAction Action(
+        Dictionary<string, JsonElement> fields, int agents, Func<int, C2paGenerator> shared, DecodeBudget budget)
     {
         fields.TryGetValue("parameters", out JsonElement parameters);
         C2paGenerator? agent = null;
@@ -138,15 +243,15 @@ internal static class AssertionDecoder
             agent = own.ValueKind == JsonValueKind.String ? new C2paGenerator { Name = own.GetString(), Value = own } : Generator(own);
         }
         else if (fields.TryGetValue("softwareAgentIndex", out JsonElement index) && index.ValueKind == JsonValueKind.Number
-            && index.TryGetInt32(out int at) && at >= 0 && at < agents.Length)
+            && index.TryGetInt32(out int at) && at >= 0 && at < agents)
         {
-            agent = Generator(agents[at]);
+            agent = shared(at);
         }
 
         List<C2paHashedUri> ingredients = [];
         if (parameters.ValueKind == JsonValueKind.Object)
         {
-            foreach (JsonElement reference in Array(parameters, "ingredients"))
+            foreach (JsonElement reference in List(parameters, "ingredients", budget))
             {
                 Add(ingredients, reference);
             }
@@ -160,9 +265,10 @@ internal static class AssertionDecoder
         List<C2paRegion> changes = [];
         if (fields.TryGetValue("changes", out JsonElement regions) && regions.ValueKind == JsonValueKind.Array)
         {
+            budget.Take(regions.GetArrayLength());
             foreach (JsonElement region in regions.EnumerateArray())
             {
-                changes.Add(Region(region));
+                changes.Add(Region(region, budget));
             }
         }
 
@@ -215,14 +321,14 @@ internal static class AssertionDecoder
         };
     }
 
-    private static C2paSoftBindingAssertion SoftBinding(C2paAssertionContent content, JsonElement value)
+    private static C2paSoftBindingAssertion SoftBinding(C2paAssertionContent content, JsonElement value, DecodeBudget budget)
     {
         List<C2paSoftBindingBlock> blocks = [];
-        foreach (JsonElement block in Array(value, "blocks"))
+        foreach (JsonElement block in List(value, "blocks", budget))
         {
             C2paRegion? region = block.ValueKind == JsonValueKind.Object && block.TryGetProperty("scope", out JsonElement scope)
                 && scope.ValueKind == JsonValueKind.Object && scope.TryGetProperty("region", out JsonElement r)
-                    ? Region(r)
+                    ? Region(r, budget)
                     : null;
             blocks.Add(new C2paSoftBindingBlock(Base64(block, "value"), region));
         }
@@ -230,8 +336,9 @@ internal static class AssertionDecoder
         return new C2paSoftBindingAssertion(content) { Algorithm = Text(value, "alg"), Blocks = blocks };
     }
 
-    private static C2paTimeStampAssertion TimeStamps(C2paAssertionContent content, JsonElement value)
+    private static C2paTimeStampAssertion TimeStamps(C2paAssertionContent content, JsonElement value, DecodeBudget budget)
     {
+        budget.Take(value.GetPropertyCount());
         Dictionary<string, ReadOnlyMemory<byte>> tokens = new(StringComparer.Ordinal);
         foreach (JsonProperty property in value.EnumerateObject())
         {
@@ -244,11 +351,11 @@ internal static class AssertionDecoder
         return new C2paTimeStampAssertion(content) { Tokens = tokens };
     }
 
-    private static C2paAiDisclosureAssertion AiDisclosure(C2paAssertionContent content, JsonElement value)
+    private static C2paAiDisclosureAssertion AiDisclosure(C2paAssertionContent content, JsonElement value, DecodeBudget budget)
     {
         value.TryGetProperty("contentProfile", out JsonElement profile);
         List<string> domains = [];
-        foreach (JsonElement domain in Array(value, "scientificDomain"))
+        foreach (JsonElement domain in List(value, "scientificDomain", budget))
         {
             if (domain.ValueKind == JsonValueKind.String)
             {
@@ -266,10 +373,11 @@ internal static class AssertionDecoder
         };
     }
 
-    private static C2paTrainingMiningAssertion TrainingMining(C2paAssertionContent content, JsonElement value)
+    private static C2paTrainingMiningAssertion TrainingMining(C2paAssertionContent content, JsonElement value, DecodeBudget budget)
     {
         JsonElement entries = value.TryGetProperty("entries", out JsonElement inner) && inner.ValueKind == JsonValueKind.Object ? inner : value;
         List<C2paTrainingMiningEntry> list = [];
+        budget.Take(entries.GetPropertyCount());
         foreach (JsonProperty property in entries.EnumerateObject())
         {
             if (property.Value.ValueKind == JsonValueKind.Object && property.Value.TryGetProperty("use", out _))
@@ -281,10 +389,10 @@ internal static class AssertionDecoder
         return new C2paTrainingMiningAssertion(content) { Entries = list };
     }
 
-    private static C2paAssetTypeAssertion AssetType(C2paAssertionContent content, JsonElement value)
+    private static C2paAssetTypeAssertion AssetType(C2paAssertionContent content, JsonElement value, DecodeBudget budget)
     {
         List<C2paAssetType> types = [];
-        foreach (JsonElement type in Array(value, "types"))
+        foreach (JsonElement type in List(value, "types", budget))
         {
             types.Add(new C2paAssetType(Text(type, "type"), Text(type, "version")));
         }
@@ -292,14 +400,14 @@ internal static class AssertionDecoder
         return new C2paAssetTypeAssertion(content) { Format = Text(value, "dc:format"), Types = types };
     }
 
-    internal static C2paRegion Region(JsonElement value)
+    private static C2paRegion Region(JsonElement value, DecodeBudget budget)
     {
         List<C2paRange> ranges = [];
-        foreach (JsonElement range in Array(value, "region"))
+        foreach (JsonElement range in List(value, "region", budget))
         {
             C2paShape? shape = range.ValueKind == JsonValueKind.Object && range.TryGetProperty("shape", out JsonElement s)
                 && s.ValueKind == JsonValueKind.Object
-                    ? Shape(s)
+                    ? Shape(s, budget)
                     : null;
             ranges.Add(new C2paRange { Type = Text(range, "type"), Shape = shape, Value = range });
         }
@@ -314,10 +422,10 @@ internal static class AssertionDecoder
         };
     }
 
-    private static C2paShape Shape(JsonElement value)
+    private static C2paShape Shape(JsonElement value, DecodeBudget budget)
     {
         List<(double, double)> vertices = [];
-        foreach (JsonElement point in Array(value, "vertices"))
+        foreach (JsonElement point in List(value, "vertices", budget))
         {
             if (Point(point) is { } p)
             {
@@ -383,6 +491,17 @@ internal static class AssertionDecoder
         return items;
     }
 
+    // Array for entries that are decoded into objects: they are counted before anything is made of them.
+    internal static JsonElement[] List(JsonElement value, string name, DecodeBudget budget)
+    {
+        if (value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out JsonElement array) && array.ValueKind == JsonValueKind.Array)
+        {
+            budget.Take(array.GetArrayLength());
+        }
+
+        return Array(value, name);
+    }
+
     internal static string? Text(JsonElement value, string name) =>
         value.ValueKind == JsonValueKind.Object && value.TryGetProperty(name, out JsonElement text) && text.ValueKind == JsonValueKind.String
             ? text.GetString()
@@ -409,10 +528,10 @@ internal static class AssertionDecoder
                 ? bytes
                 : default;
 
-    private static ReadOnlyMemory<byte>[] Bytes(JsonElement value, string name)
+    private static ReadOnlyMemory<byte>[] Bytes(JsonElement value, string name, DecodeBudget budget)
     {
         List<ReadOnlyMemory<byte>> list = [];
-        foreach (JsonElement item in Array(value, name))
+        foreach (JsonElement item in List(value, name, budget))
         {
             if (item.ValueKind == JsonValueKind.String && item.TryGetBytesFromBase64(out byte[]? bytes))
             {

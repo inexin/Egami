@@ -91,6 +91,15 @@ internal static class AssetBoxes
         long storeStart = store.Count > 0 ? store[0].Offset : -1;
         long storeLength = store.Count > 0 ? store[^1].Offset + store[^1].Length - storeStart : 0;
         long position = 0;
+
+        // Fill bytes before a marker belong to a box like every other byte: to the segment they precede, or to the one before
+        // them when what follows is the store, which no hash covers.
+        void AddSegment(string name, long length, int skip = 0)
+        {
+            long from = boxes.Count > 0 ? boxes[^1].End : position;
+            Add(boxes, name, from, position - from + length, skip == 0 ? 0 : skip + (int)Math.Min(position - from, int.MaxValue / 2));
+        }
+
         while (asset.TryRead(position, head[..2]) && head[0] == 0xFF)
         {
             byte code = head[1];
@@ -102,6 +111,11 @@ internal static class AssetBoxes
 
             if (position == storeStart)
             {
+                if (boxes.Count > 0)
+                {
+                    boxes[^1] = boxes[^1] with { Length = position - boxes[^1].Start };
+                }
+
                 Add(boxes, Store, position, storeLength);
                 position += storeLength;
                 continue;
@@ -110,12 +124,12 @@ internal static class AssetBoxes
             string name = JpegName(code);
             if (code is 0xD8 or 0x01)
             {
-                Add(boxes, name, position, 2);
+                AddSegment(name, 2);
                 position += 2;
             }
             else if (code == 0xD9)
             {
-                Add(boxes, name, position, 2);
+                AddSegment(name, 2);
                 position += 2;
 
                 // Another image of a multi-picture file starts right here; anything else is data after the last box.
@@ -127,7 +141,7 @@ internal static class AssetBoxes
             else if (code is >= 0xD0 and <= 0xD7)
             {
                 long end = EndOfScan(asset, position + 2);
-                Add(boxes, name, position, end - position);
+                AddSegment(name, end - position);
                 position = end;
             }
             else
@@ -160,7 +174,7 @@ internal static class AssetBoxes
                 }
 
                 long end = code == 0xDA ? EndOfScan(asset, position + length) : position + length;
-                Add(boxes, name, position, end - position, skip);
+                AddSegment(name, end - position, skip);
                 position = end;
             }
         }
@@ -328,7 +342,10 @@ internal static class AssetBoxes
         while (asset.TryRead(position, head) && head.StartsWith("RIFF"u8))
         {
             long end = position + 8 + BinaryPrimitives.ReadUInt32LittleEndian(head[4..]);
-            Add(boxes, Encoding.Latin1.GetString(head[8..]), position, 12);
+
+            // Bytes between the last chunk and this RIFF go with this RIFF's header.
+            long from = boxes.Count > 0 ? boxes[^1].End : position;
+            Add(boxes, Encoding.Latin1.GetString(head[8..]), from, position - from + 12);
             position += 12;
             while (position + 8 <= end && asset.Read(position, head) >= 8)
             {

@@ -66,27 +66,27 @@ public sealed class C2paManifest
     /// <summary>Gets what was wrong with this manifest, such as <c>claim.malformed</c>.</summary>
     public IReadOnlyList<C2paStatus> Status { get; }
 
+    private Dictionary<string, C2paAssertion?>? _byLabel;
+
     /// <summary>Gets the assertion with a label, or <see langword="null"/> when there is none, or more than one.</summary>
     /// <param name="label">The label, such as <c>c2pa.actions.v2</c> or <c>c2pa.ingredient.v3__1</c>.</param>
     /// <returns>The assertion.</returns>
     public C2paAssertion? FindAssertion(string label)
     {
         ArgumentNullException.ThrowIfNull(label);
-        C2paAssertion? found = null;
-        foreach (C2paAssertion assertion in Assertions)
+        if (_byLabel is not { } index)
         {
-            if (string.Equals(assertion.Label, label, StringComparison.Ordinal))
+            index = new Dictionary<string, C2paAssertion?>(StringComparer.Ordinal);
+            foreach (C2paAssertion assertion in Assertions)
             {
-                if (found is not null)
-                {
-                    return null;
-                }
-
-                found = assertion;
+                // A label that occurs twice names nothing.
+                index[assertion.Label] = index.ContainsKey(assertion.Label) ? null : assertion;
             }
+
+            _byLabel = index;
         }
 
-        return found;
+        return index.GetValueOrDefault(label);
     }
 }
 

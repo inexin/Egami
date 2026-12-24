@@ -174,27 +174,26 @@ public sealed class C2paManifestStore
         return new SignatureValidator(this, options, answers).Validate();
     }
 
+    private Dictionary<string, C2paManifest?>? _byLabel;
+
     /// <summary>Gets the manifest with a label, or <see langword="null"/> when there is none, or more than one (the reference is then ambiguous).</summary>
     /// <param name="label">The label, such as <c>urn:c2pa:...</c>.</param>
     /// <returns>The manifest.</returns>
     public C2paManifest? FindManifest(string label)
     {
         ArgumentNullException.ThrowIfNull(label);
-        C2paManifest? found = null;
-        foreach (C2paManifest manifest in Manifests)
+        if (_byLabel is not { } index)
         {
-            if (string.Equals(manifest.Label, label, StringComparison.Ordinal))
+            index = new Dictionary<string, C2paManifest?>(StringComparer.Ordinal);
+            foreach (C2paManifest manifest in Manifests)
             {
-                if (found is not null)
-                {
-                    return null;
-                }
-
-                found = manifest;
+                index[manifest.Label] = index.ContainsKey(manifest.Label) ? null : manifest;
             }
+
+            _byLabel = index;
         }
 
-        return found;
+        return index.GetValueOrDefault(label);
     }
 
     /// <summary>

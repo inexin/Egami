@@ -158,6 +158,9 @@ internal sealed class TiffEmbedding : StoreEmbedding
         List<Directory> directories = [];
         HashSet<long> visited = [];
         long previousNextAt = pointerAt;
+
+        // Directories that do not overlap hold no more entries than fit the file.
+        long entriesLeft = Math.Min(length / entrySize, ContentCredentialsLocator.MaxTiffEntries);
         Span<byte> entry = stackalloc byte[20];
         while (next != 0 && next < length && visited.Add(next) && directories.Count < MaxDirectories)
         {
@@ -166,12 +169,20 @@ internal sealed class TiffEmbedding : StoreEmbedding
                 break;
             }
 
-            long entries = (long)Read(entry, countSize);
+            ulong stated = Read(entry, countSize);
             long entriesAt = next + countSize;
-            if (entries > (length - entriesAt) / entrySize)
+            if (stated > (ulong)((length - entriesAt) / entrySize))
             {
                 break;
             }
+
+            long entries = (long)stated;
+            if (entries > entriesLeft)
+            {
+                throw new CorruptDataException("TIFF", next, "The directories hold more entries than the file has room for.");
+            }
+
+            entriesLeft -= entries;
 
             long found = -1;
             long dataAt = 0;

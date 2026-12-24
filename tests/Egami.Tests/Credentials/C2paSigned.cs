@@ -44,7 +44,7 @@ internal static class C2paSigned
     /// </summary>
     internal static byte[] Manifest(
         string label, (string Label, byte[] Box)[] assertions, Action<Dictionary<string, object>>? claim = null, bool update = false,
-        string[]? redacted = null)
+        string[]? redacted = null, byte[]? signatureBox = null)
     {
         Dictionary<string, object> map = Map(
             ("instanceID", "xmp:iid:1"),
@@ -67,7 +67,7 @@ internal static class C2paSigned
             label,
             C2paBuilder.Assertions([.. assertions.Where(a => redacted?.Contains(a.Label) != true).Select(a => a.Box)]),
             C2paBuilder.Claim(map),
-            C2paBuilder.Super("c2cs", "c2pa.signature", C2paBuilder.Box("cbor", signature)));
+            signatureBox ?? C2paBuilder.Super("c2cs", "c2pa.signature", C2paBuilder.Box("cbor", signature)));
     }
 
     // PNG.

@@ -37,7 +37,8 @@ internal static class Cbor
 
     /// <summary>
     /// Converts one well-formed data item to JSON: byte strings become Base64 text, tags become their content, map keys that are
-    /// not text become their JSON text, and NaN and infinities become text.
+    /// not text become their JSON text (arrays, maps and tags as keys become the Base64 of their CBOR bytes), and NaN and
+    /// infinities become text.
     /// </summary>
     internal static JsonElement ToJson(ReadOnlySpan<byte> data, bool wrapBytes = false)
     {
@@ -271,8 +272,16 @@ internal static class Cbor
 
         position = start;
         Skip(data, ref position, 0);
-        int again = start;
-        writer.WritePropertyName(ToJson(data[again..position]).GetRawText());
+
+        // The JSON text of a key that holds further keys would be escaped again at every level, doubling each time.
+        if (major is 4 or 5 or 6)
+        {
+            writer.WritePropertyName(Convert.ToBase64String(data[start..position]));
+        }
+        else
+        {
+            writer.WritePropertyName(ToJson(data[start..position]).GetRawText());
+        }
     }
 
     private static ReadOnlySpan<byte> ReadString(ReadOnlySpan<byte> data, ref int position, bool indefinite, ulong argument)

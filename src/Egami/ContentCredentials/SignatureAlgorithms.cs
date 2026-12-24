@@ -195,7 +195,8 @@ internal static class SignatureAlgorithms
                         mask = AlgorithmId.Read(new AsnReader(function.Parameters, AsnEncodingRules.DER)).Oid;
                         break;
                     case 2:
-                        salt = (int)BigInteger.Min(field.ReadInteger(), int.MaxValue);
+                        BigInteger stated = field.ReadInteger();
+                        salt = stated >= 0 && stated <= int.MaxValue ? (int)stated : -1;
                         break;
                     default:
                         if (field.ReadInteger() != 1)
@@ -210,7 +211,7 @@ internal static class SignatureAlgorithms
             int length = hash switch { Sha256 => 32, Sha384 => 48, Sha512 => 64, _ => 0 };
             return length != 0 && mask == hash && salt == length ? Hash(hash!) : null;
         }
-        catch (AsnContentException)
+        catch (Exception e) when (e is AsnContentException or ArgumentException or OverflowException)
         {
             return null;
         }

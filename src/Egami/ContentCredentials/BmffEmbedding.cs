@@ -393,6 +393,12 @@ internal sealed class BmffEmbedding : StoreEmbedding
             int extents = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(position));
             position += 2;
             List<(int At, long Offset)> offsets = [];
+            // Extents of no bytes are all alike, and nothing in the box bounds how many there are.
+            if (indexSize + offsetSize + lengthSize == 0)
+            {
+                extents = Math.Min(extents, 1);
+            }
+
             for (int e = 0; e < extents; e++)
             {
                 if (!Have(indexSize + offsetSize + lengthSize))

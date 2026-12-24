@@ -19,9 +19,17 @@ internal sealed class ManifestValidator
     private readonly IReadOnlySet<string> _redacted;
     private readonly List<C2paStatus> _status;
     private readonly string _uri;
+    private readonly BoxHashes _hashes;
+    private readonly HashSet<C2paStatus> _seen;
+    private HashSet<C2paAssertion>? _created;
+    private List<C2paAssertion>? _firstActions;
+    private bool? _hasSoftBinding;
 
-    internal ManifestValidator(C2paManifestStore store, C2paManifest manifest, IReadOnlySet<string> redacted, List<C2paStatus> status)
+    internal ManifestValidator(
+        C2paManifestStore store, C2paManifest manifest, IReadOnlySet<string> redacted, List<C2paStatus> status, BoxHashes hashes)
     {
+        _hashes = hashes;
+        _seen = [.. status];
         _store = store;
         _manifest = manifest;
         _redacted = redacted;
@@ -37,10 +45,6 @@ internal sealed class ManifestValidator
             ? prefix + "/c2pa/" + from.Label + "/" + url[prefix.Length..]
             : url;
     }
-
-    /// <summary>Returns the hash of the bytes a JUMBF box's hashed URI covers (9.4.2.3), with the algorithm a URI names.</summary>
-    internal static bool Matches(HashAlgorithmName algorithm, ReadOnlyMemory<byte> box, ReadOnlyMemory<byte> hash) =>
-        CryptographicOperations.HashData(algorithm, box.Span).AsSpan().SequenceEqual(hash.Span);
 
     internal static HashAlgorithmName? Hash(string? name) => name switch
     {
@@ -108,7 +112,7 @@ internal sealed class ManifestValidator
     private void Add(string code, string uri, string explanation)
     {
         C2paStatus added = new(code, uri, explanation);
-        if (!_status.Contains(added))
+        if (_seen.Add(added))
         {
             _status.Add(added);
         }
@@ -155,7 +159,7 @@ internal sealed class ManifestValidator
             {
                 Add("algorithm.unsupported", url, "No hash algorithm that C2PA allows is named.");
             }
-            else if (Matches(algorithm, assertion.BoxData, reference.Hash))
+            else if (_hashes.Matches(algorithm, assertion.BoxData, reference.Hash))
             {
                 Add("assertion.hashedURI.match", url, "The assertion matches its hash.");
             }
@@ -309,7 +313,7 @@ internal sealed class ManifestValidator
         {
             Add("algorithm.unsupported", url, "No hash algorithm that C2PA allows is named.");
         }
-        else if (hash is null || !Matches(name, box, hash))
+        else if (hash is null || !_hashes.Matches(name, box, hash))
         {
             Add("hashedURI.mismatch", url, "A reference's hash does not match what it refers to.");
         }
@@ -361,6 +365,8 @@ internal sealed class ManifestValidator
             ? time
             : null;
 
+    private HashSet<C2paAssertion> Created(C2paClaim claim) => _created ??= [.. Referenced(_manifest, claim.CreatedAssertions)];
+
     // 14.10.4.2.4.
     private void CheckActions(C2paClaim claim, C2paAssertion assertion)
     {
@@ -373,7 +379,7 @@ internal sealed class ManifestValidator
         }
 
         bool second = assertion.Version >= 2;
-        List<C2paAssertion> firsts =
+        List<C2paAssertion> firsts = _firstActions ??=
         [
             .. new[]
             {
@@ -426,7 +432,8 @@ internal sealed class ManifestValidator
                 CheckRelated(related, uri, "assertion.action.malformed", ingredientLabel: false);
             }
 
-            if (name is "c2pa.watermarked" or "c2pa.watermarked.bound" && !_manifest.Assertions.Any(a => a.Type == "c2pa.soft-binding"))
+            if (name is "c2pa.watermarked" or "c2pa.watermarked.bound"
+                && !(_hasSoftBinding ??= _manifest.Assertions.Any(a => a.Type == "c2pa.soft-binding")))
             {
                 Add("assertion.action.softBindingMissing", uri, "A watermarking action has no soft binding assertion.");
             }
@@ -502,8 +509,7 @@ internal sealed class ManifestValidator
             }
 
             if (claim.Version >= 2 && name is "c2pa.opened" or "c2pa.placed"
-                && Referenced(_manifest, claim.CreatedAssertions).Contains(assertion)
-                    != Referenced(_manifest, claim.CreatedAssertions).Contains((C2paAssertion)ingredient))
+                && Created(claim).Contains(assertion) != Created(claim).Contains(ingredient))
             {
                 Add("assertion.action.ingredientLocationMismatch", uri, "The action and its ingredient are not in the same list of the claim.");
             }
@@ -632,7 +638,7 @@ internal sealed class ManifestValidator
     {
         string uri = UriOf(assertion);
         void Malformed(string explanation) => Add("assertion.linkedResourceIntegrity.malformed", uri, explanation);
-        if (!Referenced(_manifest, claim.CreatedAssertions).Contains(assertion))
+        if (!Created(claim).Contains(assertion))
         {
             Add("assertion.linkedResourceIntegrity.notCreated", uri, "The assertion is not one the signer created.");
         }
@@ -802,7 +808,7 @@ internal sealed class ManifestValidator
 
                 if (Target(Absolute(_manifest, image.Url)) is not ReadOnlyMemory<byte> box
                     || Hash(image.Algorithm ?? _manifest.Claim!.Algorithm) is not HashAlgorithmName algorithm
-                    || !Matches(algorithm, box, image.Hash))
+                    || !_hashes.Matches(algorithm, box, image.Hash))
                 {
                     Add("assertion.alternativeContentRepresentation.hashMismatch", uri, "The embedded image does not match its hash.");
                     continue;
