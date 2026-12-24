@@ -1841,7 +1841,7 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
 
   <h3 id="Egami_Fonts_Typeface_GetNames" data-uid="Egami.Fonts.Typeface.GetNames">
   GetNames()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L328"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L331"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets every decoded string of the naming table, in every language present.</p>
@@ -1856,7 +1856,8 @@ past <a class="xref" href="Egami.Fonts.Typeface.html#Egami_Fonts_Typeface_GlyphC
   <h4 class="section">Returns</h4>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.collections.generic.ireadonlylist-1">IReadOnlyList</a>&lt;<a class="xref" href="Egami.Fonts.FontNameRecord.html">FontNameRecord</a>&gt;</dt>
-    <dd><p>The records, in table order; empty when the font has no name table.</p>
+    <dd><p>The records, in table order; empty when the font has no name table. Records that share bytes may share a string, and a
+table whose overlapping records would decode to more than about four times its size keeps only the first ones.</p>
 </dd>
   </dl>
 
@@ -2028,7 +2029,7 @@ it instead of adding one.</p>
 
   <h3 id="Egami_Fonts_Typeface_ToString" data-uid="Egami.Fonts.Typeface.ToString">
   ToString()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L351"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L354"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the full name, such as &quot;Noto Sans Bold&quot;.</p>
@@ -2329,7 +2330,7 @@ emoji.TryGetColorGlyph(emoji.GetGlyph(0x1F680), darkMode.Palette, out ColorGlyph
 
   <h3 id="Egami_Fonts_Typeface_TryGetTable_Egami_Fonts_FontTag_System_ReadOnlyMemory_System_Byte___" data-uid="Egami.Fonts.Typeface.TryGetTable(Egami.Fonts.FontTag,System.ReadOnlyMemory{System.Byte}@)">
   TryGetTable(FontTag, out ReadOnlyMemory&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L334"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/Typeface.cs/#L337"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a table's bytes as stored in the font, without parsing them.</p>

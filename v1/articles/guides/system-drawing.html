@@ -399,7 +399,8 @@ own. Arcs are cubic Beziers of 90 degrees of the ellipse's own angle from the st
 points or three) replace the figures; <code>Reverse</code> keeps each segment's kind, the closes and the markers. <code>GetBounds</code> with a matrix
 transforms the bounds' corners and grows them for a pen as GDI+ does, and <code>IsVisible</code> and <code>IsOutlineVisible</code> test the pixel a
 point rounds to. <code>GraphicsPathIterator</code> walks figures, runs of one type and markers. A path also makes a <code>Region</code>, a clip, and a
-path gradient's boundary.</p>
+path gradient's boundary. A path gradient's mesh has at most 262,144 vertices: past that, boundary points and blend
+positions are thinned evenly.</p>
 <pre><code class="lang-csharp">// Paths keep GDI+'s points and point types; lines, arcs and curves join the open figure, closed shapes are their own.
 using GraphicsPath path = new();
 path.AddLine(0, 0, 10, 10);
