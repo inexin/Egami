@@ -41,8 +41,10 @@ internal static class Painter
             pattern = QuickDrawPattern.Black;
         }
 
+        var work = PictureWork.Current;
         foreach (var r in area.Rectangles())
         {
+            work?.Spend((long)(r.Right - r.Left) * (r.Bottom - r.Top));
             for (int y = r.Top; y < r.Bottom; y++)
             {
                 for (int x = r.Left; x < r.Right; x++)
@@ -103,6 +105,7 @@ internal static class Painter
         int m = TransferModes.Normalize(mode, hilitePending);
         foreach (var r in area.Rectangles())
         {
+            PictureWork.Current?.Spend((long)(r.Right - r.Left) * (r.Bottom - r.Top));
             for (int y = r.Top; y < r.Bottom; y++)
             {
                 for (int x = r.Left; x < r.Right; x++)
@@ -135,6 +138,7 @@ internal static class Painter
         var pixels = pattern.Rgb == null ? pattern.Pixels : null;
         foreach (var r in area.Rectangles())
         {
+            PictureWork.Current?.Spend((long)(r.Right - r.Left) * (r.Bottom - r.Top));
             for (int y = r.Top; y < r.Bottom; y++)
             {
                 for (int x = r.Left; x < r.Right; x++)

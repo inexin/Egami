@@ -150,6 +150,8 @@ internal static class TextDrawer
         }
 
         canvas.Budget.Charge((long)bufWidth * height + 32);
+        var work = PictureWork.Current;
+        work?.Spend((long)bufWidth * height * (1 + (s.Bold & 0xFF)));
         int length = bufWidth * height;
         var buffer = new bool[length + 32];
 
@@ -189,9 +191,12 @@ internal static class TextDrawer
                 rowTop = (f.Heights[index] >> 8) & 0xFF;
                 rows = f.Heights[index] & 0xFF;
             }
-            for (int y = rowTop; y < rowTop + rows && y < height; y++)
+            // Only the glyph's part of the strike that the data holds.
+            int columns = Math.Min(bits, f.InkColumnCount - srcLeft), lastRow = Math.Min(Math.Min(rowTop + rows, height), f.InkRowCount);
+            work?.Spend((long)Math.Max(0, columns) * Math.Max(0, lastRow - rowTop));
+            for (int y = rowTop; y < lastRow; y++)
             {
-                for (int x = 0; x < bits; x++)
+                for (int x = 0; x < columns; x++)
                 {
                     if (f.StrikeBit(y, srcLeft + x))
                     {
@@ -274,7 +279,7 @@ internal static class TextDrawer
         int penFrac, int charExtra, Region? clip, bool hilitePending, in PortColors colors, out int advance)
     {
         var f = s.Font;
-        var strike = f.StrikeMap(s.Palette!);
+        var strike = f.StrikeMap(s.Palette!, canvas.Budget);
         int cx = CharExtra(s, charExtra), width = Measure(s, text, charExtra);
         bool stretch = s.Numer != s.Denom;
         var toRect = new PictRect(penV, penH, penV + s.Numer.v, penH + s.Numer.h);
@@ -400,16 +405,10 @@ internal static class TextDrawer
             int x = origin + ((ow >> 8) & 0xFF) + f.MaxKern;
             (left, right) = (Math.Min(left, x), Math.Max(right, x + bits));
             int srcLeft = f.Locations[index];
-            for (int y = 0; y < f.RectHeight; y++)
+            var (first, end) = f.InkRows(srcLeft, bits);
+            if (first < end)
             {
-                for (int b = 0; b < bits; b++)
-                {
-                    if (f.StrikeBit(y, srcLeft + b))
-                    {
-                        (top, bottom) = (Math.Min(top, y - f.Ascent), Math.Max(bottom, y - f.Ascent + 1));
-                        break;
-                    }
-                }
+                (top, bottom) = (Math.Min(top, first - f.Ascent), Math.Max(bottom, end - f.Ascent));
             }
         }
         if (top > bottom)
@@ -469,6 +468,7 @@ internal static class TextDrawer
         Bits.CopyBits(scratch, bits, srcRect, new PictRect(0, 0, dstRect.Height, dstRect.Width), TransferModes.SrcCopy,
             null, false, new PortColors(black, new RgbaColor(255, 255, 255), default, default, macOS9), false);
         var rows = new SortedDictionary<int, List<int>>();
+        PictureWork.Current?.Spend((long)scratch.Width * scratch.Height);
         for (int y = 0; y < scratch.Height; y++)
         {
             for (int x = 0; x < scratch.Width; x++)

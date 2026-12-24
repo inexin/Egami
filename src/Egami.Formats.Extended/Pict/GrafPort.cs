@@ -14,6 +14,9 @@ namespace Egami.Formats.Extended.Pict;
 internal sealed class GrafPort
 {
     private readonly QuickDrawEngine port;
+
+    // The bitmap drawn into.
+    internal RgbaBitmap Canvas => port.Canvas;
     private readonly PictDecodeOptions options;
     private PictRect fromRect;
     private readonly PictRect toRect;

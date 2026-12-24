@@ -142,13 +142,14 @@ internal static class QuickTimeImageFile
                 break;
             }
 
-            long end = Math.Min(data.Length, p + size);
+            // A 64-bit size may be far past the end: compared before it is added, so the position only moves forward.
+            long end = size >= data.Length - p ? data.Length : p + size;
             if (type == requestedType)
             {
                 content = data[(int)(p + header)..(int)end];
                 return true;
             }
-            p += size;
+            p = end;
         }
         content = default;
         return false;
