@@ -15,6 +15,7 @@ internal sealed class LayerWork(long limit, CancellationToken cancellationToken)
     public static LayerWork Filtering(SafetyLimits limits, CancellationToken cancellationToken = default) =>
         new(LayerFlattener.WorkLimit(limits) / 4, cancellationToken);
 
+    /// <summary>Counts <paramref name="pixels"/> more.</summary>
     /// <exception cref="LimitExceededException">The pixels counted so far are over the limit.</exception>
     public void Add(long pixels)
     {
