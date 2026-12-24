@@ -11,8 +11,12 @@ internal sealed class Jb2Shape
         Width = width;
         Height = height;
         Stride = width + (2 * Margin);
-        Pixels = new byte[(long)Stride * (height + Margin + 1) > Array.MaxLength ? throw new InvalidDataException("A JB2 shape is too large.") : Stride * (height + Margin + 1)];
+        long length = Length(width, height);
+        Pixels = length > Array.MaxLength ? throw new InvalidDataException("A JB2 shape is too large.") : length == 0 ? [] : new byte[length];
     }
+
+    /// <summary>Returns the bytes a shape's pixels and margin take: none for a shape with no pixels.</summary>
+    public static long Length(int width, int height) => width == 0 || height == 0 ? 0 : (long)(width + (2 * Margin)) * (height + Margin + 1);
 
     public int Width { get; }
 
@@ -35,6 +39,11 @@ internal sealed class Jb2Shape
     {
         cropLeft = 0;
         cropTop = 0;
+        if (Width == 0 || Height == 0)
+        {
+            return new Jb2Shape(0, 0);
+        }
+
         int top = 0, bottom = Height - 1, left = Width, right = -1;
         while (top <= bottom && RowEmpty(top))
         {
@@ -96,6 +105,15 @@ internal class Jb2Decoder
     /// <summary>Bytes of padding past the end of the data that a stream may use before it counts as cut short.</summary>
     private const int MaxOverrun = 32;
 
+    // The work a stream may ask for, in pixels coded and drawn: at least this, or 16 times the page's pixels, and more for
+    // each byte of its data.
+    private const long MinWork = 1L << 28;
+    private const long WorkPerPagePixel = 16;
+    private const long WorkPerByte = 4096;
+
+    /// <summary>The work counted for each record and each shape drawn, beside their pixels.</summary>
+    private const long WorkPerRecord = 64;
+
     private readonly ZpDecoder _zp;
     private readonly DjVuBudget _budget;
     private readonly byte[] _direct = new byte[1024];
@@ -112,11 +130,13 @@ internal class Jb2Decoder
     private int _lineCount;
     private ushort[]? _blitColors;
     private int _blits;
+    private long _work;
 
     private protected Jb2Decoder(byte[] data, int offset, int length, DjVuBudget budget)
     {
         _zp = new ZpDecoder(data, offset, length);
         _budget = budget;
+        _work = MinWork + (length * WorkPerByte);
         _numbers = new Jb2Number(budget);
     }
 
@@ -214,6 +234,8 @@ internal class Jb2Decoder
             }
         }
 
+        _work += Math.Max(0, ((long)Width * Height * WorkPerPagePixel) - MinWork);
+
         // The first shape is placed as if after a shape whose bottom left is the page's top left corner (11.5.8). Encoders take
         // that corner's column as 0, not 1: the first shape's column offset is its column.
         _firstLeft = 0;
@@ -227,6 +249,7 @@ internal class Jb2Decoder
                 throw new InvalidDataException("The JB2 data ends before its end-of-data record.");
             }
 
+            Spend(WorkPerRecord);
             type = Number(Jb2Context.RecordType, 0, 11);
             switch (type)
             {
@@ -277,6 +300,7 @@ internal class Jb2Decoder
                 case 10:
                     {
                         int count = Number(Jb2Context.CommentLength, 0, MaxValue);
+                        Spend(count);
                         for (int i = 0; i < count; i++)
                         {
                             Number(Jb2Context.CommentOctet, 0, 255);
@@ -295,6 +319,17 @@ internal class Jb2Decoder
 
     private int Number(Jb2Context context, int low, int high) => _numbers.Decode(_zp, context, low, high);
 
+    /// <summary>Counts work about to be done, and stops a cancelled decode and a stream that asks for more than any page needs.</summary>
+    private void Spend(long work)
+    {
+        _budget.CancellationToken.ThrowIfCancellationRequested();
+        _work -= work;
+        if (_work < 0)
+        {
+            throw new InvalidDataException("The JB2 data codes and draws far more than any page needs.");
+        }
+    }
+
     private void AddToLibrary(Jb2Shape shape)
     {
         if (Library.Count >= 1 << 24)
@@ -308,6 +343,8 @@ internal class Jb2Decoder
         Jb2Shape cropped = shape.Cropped(out int cropLeft, out int cropTop);
         (this as Jb2Recorder)?.Crops.Add(shape, (cropped, cropLeft, cropTop));
         _budget.Release((2L * shape.Pixels.Length) - cropped.Pixels.Length);
+        // A kept shape's objects and its places in the library's lists, whatever its pixels.
+        _budget.Take(this is Jb2Recorder ? 192 : 96);
         Library.Add(cropped);
     }
 
@@ -330,10 +367,11 @@ internal class Jb2Decoder
 
     private Jb2Shape NewShape(int width, int height)
     {
-        long pixels = (long)(width + (2 * Jb2Shape.Margin)) * (height + Jb2Shape.Margin + 1);
+        long pixels = Jb2Shape.Length(width, height);
         if (width > 0 && height > 0)
         {
             _budget.Input.CheckFrameSize(width, height);
+            Spend((long)width * height);
         }
 
         // Counted while held: AddToLibrary swaps it for its cropped copy, Placed lets it go.
@@ -349,7 +387,9 @@ internal class Jb2Decoder
         Jb2Shape shape = NewShape(width, height);
         byte[] p = shape.Pixels;
         int stride = shape.Stride;
-        for (int y = 0; y < height; y++)
+
+        // A shape with no pixels codes none, whatever its other side says.
+        for (int y = 0; y < (width == 0 ? 0 : height); y++)
         {
             int at = shape.Index(0, y);
             int up2 = at - (2 * stride);
@@ -395,7 +435,7 @@ internal class Jb2Decoder
         // The shapes are aligned on their centres: the left of two middle columns, the lower of two middle rows.
         int dx = ((match.Width - 1) >> 1) - ((width - 1) >> 1);
         int dy = (match.Height >> 1) - (height >> 1);
-        for (int y = 0; y < height; y++)
+        for (int y = 0; y < (width == 0 ? 0 : height); y++)
         {
             int at = shape.Index(0, y);
             int up1 = at - stride;
@@ -487,7 +527,13 @@ internal class Jb2Decoder
 
         int x0 = left - 1;
         int top = bottom + shape.Height - 1;
-        (this as Jb2Recorder)?.Blits.Add((shape, x0, Height - top, ink - 1));
+        if (this is Jb2Recorder recorder)
+        {
+            // Each place in the list, which doubles as it grows.
+            _budget.Take(64);
+            recorder.Blits.Add((shape, x0, Height - top, ink - 1));
+        }
+
         int sx0 = Math.Max(0, -x0);
         int sx1 = Math.Min(shape.Width, Width - x0);
         if (sx0 >= sx1)
@@ -495,14 +541,18 @@ internal class Jb2Decoder
             return;
         }
 
-        for (int sy = 0; sy < shape.Height; sy++)
+        // The shape's rows that fall on the page.
+        int sy0 = Math.Max(0, top - Height);
+        int sy1 = (int)Math.Min(shape.Height, (long)top);
+        if (sy0 >= sy1)
+        {
+            return;
+        }
+
+        Spend((long)(sx1 - sx0) * (sy1 - sy0));
+        for (int sy = sy0; sy < sy1; sy++)
         {
             int pageRow = Height - (top - sy);
-            if ((uint)pageRow >= (uint)Height)
-            {
-                continue;
-            }
-
             ReadOnlySpan<byte> source = shape.Pixels.AsSpan(shape.Index(sx0, sy), sx1 - sx0);
             Span<byte> target = page.AsSpan((pageRow * Width) + x0 + sx0, sx1 - sx0);
             for (int i = 0; i < source.Length; i++)

@@ -129,8 +129,7 @@ internal sealed partial class DjVuReader
             return (uint)page < (uint)pages.Count ? page : null;
         }
 
-        int byId = pages.FindIndex(p => p.Id == name);
-        if (byId >= 0)
+        if (document.PageWithId(name) is int byId)
         {
             return byId;
         }
@@ -140,8 +139,7 @@ internal sealed partial class DjVuReader
             return number >= 1 && number <= pages.Count ? number - 1 : null;
         }
 
-        int byTitle = document is DjVuBookDocument titled ? pages.FindIndex(p => titled.Title(p) == name) : -1;
-        return byTitle >= 0 ? byTitle : null;
+        return (document as DjVuBookDocument)?.PageWithTitle(name);
     }
 
     /// <summary>Decodes page <paramref name="index"/> into its parts.</summary>
@@ -152,7 +150,7 @@ internal sealed partial class DjVuReader
         PageInfo info = ReadPageInfo(component, document);
         input.CheckFrameSize(info.Width, info.Height);
         List<(string Id, string Message)> warnings = [];
-        DjVuBudget budget = new(input);
+        DjVuBudget budget = new(input, cancellationToken);
         DjVuLayerImage? background = null;
         DjVuLayerImage? foreground = null;
         Rgb8[]? palette = null;
@@ -192,8 +190,8 @@ internal sealed partial class DjVuReader
             }
 
             cancellationToken.ThrowIfCancellationRequested();
-            OcrResult text = PageText(input, component, info, strict, ImageOrientation.Normal);
-            List<KeyValuePair<string, string>> metadata = [];
+            OcrResult text = PageText(component, info, strict, budget, ImageOrientation.Normal);
+            DjVuPairs metadata = new();
             List<DjVuLink> links = [];
             string? xmp = null;
             if (HasAnnotations(document, component, info.Chunks, 0))
@@ -221,7 +219,7 @@ internal sealed partial class DjVuReader
                 Foreground = foreground,
                 Text = text,
                 Links = [.. links.Select(l => l.Url.StartsWith('#') ? WithPage(l, Target(document, l.Url, index)) : l)],
-                Metadata = metadata,
+                Metadata = metadata.ToList(),
                 Xmp = xmp,
                 Warnings = [.. warnings.Select(w => w.Message)],
             };

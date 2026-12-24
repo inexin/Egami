@@ -80,7 +80,7 @@ internal readonly record struct DjVuChunk(string Id, long Offset, int Length);
 /// A component file of a DjVu document (a FORM:DJVU page, a FORM:DJVI of shared data or a FORM:THUM of thumbnails): the bytes
 /// it lies in and where its FORM chunk starts there.
 /// </summary>
-internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
+internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id, DjVuListing? listing = null)
 {
     public DjVuBytes Bytes { get; } = bytes;
 
@@ -88,8 +88,8 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
 
     public string Id { get; } = id;
 
-    private List<DjVuChunk>? _chunks;
-    private string _form = string.Empty;
+    /// <summary>Gets the chunk list, one for all the components of a directory that lie at the same place.</summary>
+    public DjVuListing Listing { get; } = listing ?? new DjVuListing();
 
     /// <summary>Whether the component or a shared file it includes has annotations: 0 not yet known, 1 no, 2 yes.</summary>
     public int Annotated { get; set; }
@@ -101,15 +101,14 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
     /// </summary>
     public List<DjVuChunk> Chunks(out string form)
     {
-        if (Volatile.Read(ref _chunks) is { } kept)
+        if (Volatile.Read(ref Listing.Chunks) is { } kept)
         {
-            form = _form;
+            form = Listing.Form;
             return kept;
         }
 
         List<DjVuChunk> chunks = List(out form);
-        _form = form;
-        Volatile.Write(ref _chunks, chunks);
+        Listing.Keep(chunks, form);
         return chunks;
     }
 
@@ -195,6 +194,32 @@ internal sealed class DjVuComponent(DjVuBytes bytes, long offset, string id)
     }
 }
 
+/// <summary>The chunks of one FORM, listed once and kept.</summary>
+internal sealed class DjVuListing(DjVuListingTally? tally = null)
+{
+    public List<DjVuChunk>? Chunks;
+
+    public string Form { get; private set; } = string.Empty;
+
+    /// <summary>Keeps a list, counting it with the document's other lists.</summary>
+    public void Keep(List<DjVuChunk> chunks, string form)
+    {
+        tally?.Add(chunks.Count);
+        Form = form;
+        Volatile.Write(ref Chunks, chunks);
+    }
+}
+
+/// <summary>The chunk lists a document keeps, together checked against <see cref="SafetyLimits.MaxTotalBytes"/>.</summary>
+internal sealed class DjVuListingTally(EgamiInput input)
+{
+    // A chunk record, its place in the list's array and the id string of a chunk DjVu does not define.
+    private const int BytesPerChunk = 64;
+    private long _chunks;
+
+    public void Add(int chunks) => input.CheckMemory(Interlocked.Add(ref _chunks, chunks) * BytesPerChunk);
+}
+
 /// <summary>
 /// A DjVu document: a single page (FORM:DJVU), or a multi-page one (FORM:DJVM) whose DIRM directory lists its component files,
 /// bundled in the same file or, for an indirect document, each in a file of its own beside the index.
@@ -206,6 +231,11 @@ internal class DjVuDocument
 
     // An indirect document's files by name, opened once however many directory entries name them; null for one that is missing.
     private readonly Dictionary<string, (DjVuBytes Bytes, long Start)?> _files = new(StringComparer.Ordinal);
+
+    // One chunk list for each place a directory entry points at, however many entries point there.
+    private readonly Dictionary<(DjVuBytes Bytes, long Offset), DjVuListing> _listings = [];
+    private DjVuListingTally? _tally;
+    private Dictionary<string, int>? _pageIds;
 
     private protected DjVuDocument()
     {
@@ -232,6 +262,38 @@ internal class DjVuDocument
 
     /// <summary>Returns the component with the id, or null.</summary>
     public DjVuComponent? Find(string id) => _components.GetValueOrDefault(id);
+
+    /// <summary>Returns the first page with the id, from 0, or null.</summary>
+    public int? PageWithId(string id)
+    {
+        Dictionary<string, int> pages = _pageIds ??= IndexPages(static page => page.Id);
+        return pages.TryGetValue(id, out int index) ? index : null;
+    }
+
+    private protected Dictionary<string, int> IndexPages(Func<DjVuComponent, string?> name)
+    {
+        Dictionary<string, int> index = new(Pages.Count, StringComparer.Ordinal);
+        for (int i = 0; i < Pages.Count; i++)
+        {
+            if (name(Pages[i]) is string key)
+            {
+                index.TryAdd(key, i);
+            }
+        }
+
+        return index;
+    }
+
+    private DjVuComponent Component(DjVuBytes bytes, long offset, string id)
+    {
+        if (!_listings.TryGetValue((bytes, offset), out DjVuListing? listing))
+        {
+            listing = new DjVuListing(_tally);
+            _listings.Add((bytes, offset), listing);
+        }
+
+        return new DjVuComponent(bytes, offset, id, listing);
+    }
 
     /// <summary>Returns the component with the id, or null, without making a string of it.</summary>
     public DjVuComponent? Find(ReadOnlySpan<char> id) => _components.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(id, out DjVuComponent? component) ? component : null;
@@ -286,6 +348,7 @@ internal class DjVuDocument
         }
 
         document.FromFile = input.FilePath is not null;
+        document._tally = new DjVuListingTally(input);
         document.ReadDirectory(top, chunks[0], input);
         if (document is DjVuBookDocument structure && chunks.FindIndex(c => c.Id == "NAVM") is int navm and >= 0)
         {
@@ -397,7 +460,7 @@ internal class DjVuDocument
             return null;
         }
 
-        return new DjVuComponent(bytes, offset, id);
+        return Component(bytes, offset, id);
     }
 
     /// <summary>
@@ -412,7 +475,7 @@ internal class DjVuDocument
             _files[name] = file;
         }
 
-        return file is (DjVuBytes bytes, long start) ? new DjVuComponent(bytes, start, id) : null;
+        return file is (DjVuBytes bytes, long start) ? Component(bytes, start, id) : null;
     }
 
     private static (DjVuBytes Bytes, long Start)? OpenIndirect(EgamiInput input, string name)
@@ -481,4 +544,13 @@ internal sealed class DjVuBookDocument : DjVuDocument
 
     /// <summary>Returns the title the directory gives a component, or null.</summary>
     public string? Title(DjVuComponent component) => Titles.GetValueOrDefault(component);
+
+    /// <summary>Returns the first page with the title, from 0, or null.</summary>
+    public int? PageWithTitle(string title)
+    {
+        Dictionary<string, int> pages = _pageTitles ??= IndexPages(Title);
+        return pages.TryGetValue(title, out int index) ? index : null;
+    }
+
+    private Dictionary<string, int>? _pageTitles;
 }
