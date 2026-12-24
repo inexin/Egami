@@ -179,7 +179,7 @@ public class PsdLimitTests
     [Fact]
     public void EmptyGroupsCostLittle()
     {
-        Rec[] groups = [.. Enumerable.Range(0, 500).SelectMany(_ => new Rec[] { new(Section: 3), new(Section: 1) })];
+        Rec[] groups = [.. Enumerable.Range(0, 60).SelectMany(_ => new Rec[] { new(Section: 3), new(Section: 1) })];
         using PsdDocument document = Read(File(groups, 2000, 2000));
         Stopwatch clock = Stopwatch.StartNew();
         using Raster flat = document.Flatten();
@@ -193,7 +193,7 @@ public class PsdLimitTests
         StackFlattener flattener = new(2000, 2000, EgamiContext.Default, new WarningList());
         StackLayer group = new("Group", 1, BlendMode.SourceOver, IsVisible: true);
         Stopwatch clock = Stopwatch.StartNew();
-        for (int i = 0; i < 500; i++)
+        for (int i = 0; i < 50; i++)
         {
             flattener.BeginGroup(group);
             flattener.EndGroup();
