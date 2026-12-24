@@ -99,12 +99,12 @@ internal sealed class KritaReader : IFormatReader
             throw new UnsupportedFormatException($"Egami does not flatten {document.ColorSpaceName} Krita documents, and this one has no mergedimage.png it can read.");
         }
 
-        Reading reading = new(package, document, input.Context, options, warnings);
+        Reading reading = new(package, document, input.Context, options, warnings, input.CancellationToken);
         List<LayerNode> nodes = reading.Nodes(document.Layers);
         Raster flat;
         try
         {
-            flat = LayerStack.Flatten(document.Width, document.Height, space.OutputDepth, nodes, input.Context, warnings, space.IsGray);
+            flat = LayerStack.Flatten(document.Width, document.Height, space.OutputDepth, nodes, input.Context, warnings, space.IsGray, cancellationToken: input.CancellationToken);
         }
         finally
         {
@@ -235,8 +235,10 @@ internal sealed class KritaReader : IFormatReader
         options.Recovery == RecoveryMode.Lenient && e is CorruptDataException or UnsupportedFormatException or InvalidDataException;
 
     /// <summary>One reading of a document's layers.</summary>
-    private sealed class Reading(ZipPackage package, KritaDocument document, EgamiContext context, ReaderOptions options, WarningList warnings)
+    private sealed class Reading(ZipPackage package, KritaDocument document, EgamiContext context, ReaderOptions options, WarningList warnings, CancellationToken cancellationToken = default)
     {
+        // The canvases masks are worked out over: a file can list any number of masks.
+        private readonly LayerWork _masks = LayerWork.Decoding(context.Limits, cancellationToken);
         private long _bytes;
         private Dictionary<string, string>? _byFile;
 
@@ -664,6 +666,13 @@ internal sealed class KritaReader : IFormatReader
                 data = package.Rent(path, Array.MaxLength, out int length)!;
                 KritaTiles tiles = KritaTiles.Parse(data, length, 1);
                 byte blank = package.Read(path + ".defaultpixel", 64) is [byte d] ? d : (byte)255;
+                if (tiles.IsEmpty && blank == 255)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    return; // Such a mask hides nothing.
+                }
+
+                _masks.Add((long)coverage.Width * coverage.Height);
                 using Raster<Gray8> own = Raster.Create<Gray8>(coverage.Width, coverage.Height, context);
                 for (int y = 0; y < own.Height; y++)
                 {

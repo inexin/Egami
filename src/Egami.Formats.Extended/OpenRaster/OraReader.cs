@@ -91,8 +91,9 @@ internal sealed class OraReader : IFormatReader
         Warn(stack, warnings);
         int depth = Depth(package, stack.Layers);
         ReadOnlyMemory<byte> profile = default;
+        LayerWork decoded = LayerWork.Decoding(input.Context.Limits, input.CancellationToken);
         List<LayerNode> nodes = Nodes(stack.Layers);
-        Raster flat = LayerStack.Flatten(stack.Width, stack.Height, depth, nodes, input.Context, warnings);
+        Raster flat = LayerStack.Flatten(stack.Width, stack.Height, depth, nodes, input.Context, warnings, cancellationToken: input.CancellationToken);
         flat.Metadata.ReplaceWith(MetadataOf(stack, profile));
         flat.Metadata.WarningList.AddRange(warnings);
         return flat;
@@ -119,6 +120,12 @@ internal sealed class OraReader : IFormatReader
 
         Raster? Decode(OraElement element)
         {
+            // A file can name one picture for many layers: what they decode to counts, shown or not.
+            if (element.Kind == LayeredLayerKind.Layer)
+            {
+                decoded.Add(DecodedPixels(package, element, input.Context, options));
+            }
+
             Raster? pixels = Pixels(package, element, input.Context, options, warnings);
             if (profile.IsEmpty && pixels is not null)
             {
@@ -211,17 +218,26 @@ internal sealed class OraReader : IFormatReader
                 if (element.Kind == LayeredLayerKind.Layer)
                 {
                     // Every layer stays in memory, so their sum is checked from the headers before each is decoded.
-                    total += DecodedBytes(package, element, context, options);
-                    if (total > context.Limits.MaxTotalBytes)
-                    {
-                        throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, total);
-                    }
+                    Keep(DecodedBytes(package, element, context, options));
                 }
 
                 Raster? pixels = element.Kind == LayeredLayerKind.Group ? null : Pixels(package, element, context, options, warnings);
-                if (pixels is not null && profile.IsEmpty)
+                if (pixels is not null)
                 {
-                    profile = pixels.Metadata.IccProfile;
+                    if (profile.IsEmpty)
+                    {
+                        profile = pixels.Metadata.IccProfile;
+                    }
+
+                    try
+                    {
+                        Keep(MetadataBytes(pixels.Metadata));
+                    }
+                    catch
+                    {
+                        pixels.Dispose();
+                        throw;
+                    }
                 }
 
                 LayeredLayerInfo info = new(element.Name, element.Opacity, OraStack.ModeOf(element.CompositeOp), element.CompositeOp, element.IsVisible, element.Kind)
@@ -241,7 +257,21 @@ internal sealed class OraReader : IFormatReader
 
             return added;
         }
+
+        void Keep(long bytes)
+        {
+            total += bytes;
+            if (total > context.Limits.MaxTotalBytes)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, total);
+            }
+        }
     }
+
+    /// <summary>Returns about what a layer's metadata holds in memory.</summary>
+    private static long MetadataBytes(RasterMetadata metadata) =>
+        metadata.Text.Sum(t => 2L * (t.Key.Length + t.Value.Length + (t.Language?.Length ?? 0)))
+        + metadata.IccProfile.Length + metadata.Xmp.Length + (metadata.Exif?.ToBytes().Length ?? 0);
 
     private static int Count(List<OraElement> elements) => elements.Sum(e => 1 + Count(e.Children));
 
@@ -322,16 +352,23 @@ internal sealed class OraReader : IFormatReader
     }
 
     /// <summary>Returns what a layer's PNG takes decoded, from its header; 0 when it cannot be read, which decoding reports.</summary>
-    private static long DecodedBytes(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options)
+    private static long DecodedBytes(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options) =>
+        Probe(package, element, context, options)?.EstimatedBytes ?? 0;
+
+    /// <summary>Returns the pixels of a layer's PNG, from its header, as <see cref="DecodedBytes"/> does its bytes.</summary>
+    private static long DecodedPixels(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options) =>
+        Probe(package, element, context, options) is RasterInfo info ? (long)info.Width * info.Height : 0;
+
+    private static RasterInfo? Probe(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options)
     {
         try
         {
             using Stream? stream = element.Source is null ? null : package.Open(element.Source);
-            return stream is null ? 0 : Raster.Probe(stream, context, PngOptions(options)).EstimatedBytes;
+            return stream is null ? null : Raster.Probe(stream, context, PngOptions(options));
         }
         catch (Exception e) when (Skippable(e, options))
         {
-            return 0;
+            return null;
         }
     }
 

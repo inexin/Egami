@@ -44,6 +44,7 @@ internal static class XcfPixels
         }
 
         input.CheckFrameSize(layer.Width, layer.Height);
+        document.Decoded.Add((long)layer.Width * layer.Height);
         PixelLayoutInfo layout = Layout(document, type, mask);
         return (layout.ChannelType, layout.ChannelCount) switch
         {
