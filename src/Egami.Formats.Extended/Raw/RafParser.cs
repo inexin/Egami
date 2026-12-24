@@ -104,7 +104,7 @@ internal static class RafParser
         if (raw.Doubles(0xF00A, 64) is { Length: > 0 } black)
         {
             frame.Black = [black.Average()];
-            frame.HasOwnLevels = true;
+            frame.HasOwnLevels = frame.OwnBlackOnly = true;
         }
 
         if (raw.Doubles(0xF00E, 3) is { Length: 3 } grb && grb.All(v => v > 0))

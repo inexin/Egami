@@ -90,9 +90,26 @@ internal static class RawHighlights
             {
                 int i = x * 3;
                 bool cr = row[i] >= clip[0], cg = row[i + 1] >= clip[1], cb = row[i + 2] >= clip[2];
-                if (!(cr || cg || cb) || (cr && cg && cb))
+                if (!(cr || cg || cb))
                 {
                     continue;
+                }
+
+                if (cr && cg && cb)
+                {
+                    // Nothing is left to tell the colour: the pixel is white, at the level of its highest channel.
+                    float white = MathF.Max(row[i], MathF.Max(row[i + 1], row[i + 2]));
+                    row[i] = row[i + 1] = row[i + 2] = white;
+                    continue;
+                }
+
+                // How far the last unclipped channel of a pixel with two clipped ones has come from 90 % of its clip level to
+                // all of it: the pixel fades to white over that range, so there is no edge where the last channel clips.
+                float fade = 0;
+                if ((cr ? 1 : 0) + (cg ? 1 : 0) + (cb ? 1 : 0) == 2)
+                {
+                    int last = !cr ? 0 : !cg ? 1 : 2;
+                    fade = Math.Clamp(((row[i + last] / clip[last]) - 0.9f) / 0.1f, 0, 1);
                 }
 
                 // Bilinear share at this pixel.
@@ -143,6 +160,14 @@ internal static class RawHighlights
                 if (cb)
                 {
                     row[i + 2] = MathF.Max(row[i + 2], scale * q[2]);
+                }
+
+                if (fade > 0)
+                {
+                    float white = MathF.Max(row[i], MathF.Max(row[i + 1], row[i + 2]));
+                    row[i] += (white - row[i]) * fade;
+                    row[i + 1] += (white - row[i + 1]) * fade;
+                    row[i + 2] += (white - row[i + 2]) * fade;
                 }
             }
         });

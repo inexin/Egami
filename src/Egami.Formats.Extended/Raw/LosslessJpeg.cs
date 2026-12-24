@@ -234,17 +234,32 @@ internal sealed class LosslessJpeg
 
     private void ReadScan(int p, int end)
     {
+        if (end - p < 1)
+        {
+            throw new InvalidDataException("The lossless JPEG scan header is cut short.");
+        }
+
         int n = _data[p];
         if (n != Components || end - p < 4 + (n * 2))
         {
             throw new InvalidDataException("The lossless JPEG scan does not cover every component.");
         }
 
+        int named = 0;
         for (int i = 0; i < n; i++)
         {
             int id = _data[p + 1 + (i * 2)];
             int table = _data[p + 2 + (i * 2)] >> 4;
-            int c = Array.IndexOf(_componentIds, id);
+
+            // Each component gets its table once: of components sharing an id, the scan's names take them in order.
+            int c = 0;
+            while (c < Components && (_componentIds[c] != id || (named & (1 << c)) != 0))
+            {
+                c++;
+            }
+
+            c = c < Components ? c : -1;
+            named |= c < 0 ? 0 : 1 << c;
             if (c < 0 || table > 3 || !_defined[table])
             {
                 throw new InvalidDataException("The lossless JPEG scan names a component or table that is not there.");

@@ -74,8 +74,8 @@ internal static class DngParser
         int width = (int)Math.Clamp(ifd.Int(RawTags.ImageWidth), 0, int.MaxValue);
         int height = (int)Math.Clamp(ifd.Int(RawTags.ImageLength), 0, int.MaxValue);
         bool tiled = ifd.Has(RawTags.TileOffsets);
-        long[] offsets = ifd.Ints(tiled ? RawTags.TileOffsets : RawTags.StripOffsets) ?? [];
-        long[] counts = ifd.Ints(tiled ? RawTags.TileByteCounts : RawTags.StripByteCounts) ?? [];
+        long[] offsets = InFile(ifd.Ints(tiled ? RawTags.TileOffsets : RawTags.StripOffsets) ?? []);
+        long[] counts = InFile(ifd.Ints(tiled ? RawTags.TileByteCounts : RawTags.StripByteCounts) ?? []);
         int unitWidth = tiled ? (int)Math.Clamp(ifd.Int(RawTags.TileWidth), 0, 1 << 20) : width;
         int unitHeight = tiled
             ? (int)Math.Clamp(ifd.Int(RawTags.TileLength), 0, 1 << 20)
@@ -344,7 +344,7 @@ internal static class DngParser
         {
             long[]? offsets = ifd.Ints(RawTags.StripOffsets, 1);
             long[]? counts = ifd.Ints(RawTags.StripByteCounts, 1);
-            if (offsets is { Length: 1 } && counts is { Length: 1 } && offsets[0] > 0 && counts[0] > 0)
+            if (offsets is { Length: 1 } && counts is { Length: 1 } && Placed(offsets[0], counts[0]))
             {
                 return new RawPreviewSource(width, height, true, ifd.File.Origin + offsets[0], counts[0], ifd);
             }
@@ -352,7 +352,7 @@ internal static class DngParser
             long at = ifd.Int(RawTags.JpegInterchangeFormat);
             long length = ifd.Int(RawTags.JpegInterchangeFormatLength);
             // Where the preview's bytes lie is checked when they are read: Probe has not read that far into the file.
-            if (at > 0 && length > 0)
+            if (Placed(at, length))
             {
                 return new RawPreviewSource(width, height, true, ifd.File.Origin + at, length, ifd);
             }
@@ -367,6 +367,20 @@ internal static class DngParser
 
         return null;
     }
+
+    /// <summary>Brings offsets and byte counts into the range a file Egami reads can reach, so sums of them cannot overflow.</summary>
+    internal static long[] InFile(long[] values)
+    {
+        for (int i = 0; i < values.Length; i++)
+        {
+            values[i] = Math.Clamp(values[i], 0, int.MaxValue);
+        }
+
+        return values;
+    }
+
+    /// <summary>Gets whether a preview's offset and length are ones a file Egami reads can hold: together at most 2 GB.</summary>
+    internal static bool Placed(long offset, long length) => offset > 0 && length > 0 && length <= int.MaxValue && offset <= int.MaxValue - length;
 
     private static int[]? Dims(long[] dims)
     {

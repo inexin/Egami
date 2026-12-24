@@ -127,7 +127,7 @@ internal static class CrxDecoder
     }
 
     /// <summary>Decodes the raw sample (<paramref name="offset"/>, <paramref name="count"/>) into <paramref name="pixels"/>.</summary>
-    public static void Decode(byte[] file, long offset, long count, RawPixels pixels, CrxHeader h, ParallelOptions parallel, Action<int, string> damaged)
+    public static void Decode(byte[] file, long offset, long count, RawPixels pixels, CrxHeader h, EgamiInput input, ParallelOptions parallel, Action<int, string> damaged)
     {
         h.Check();
         if (pixels.Width != h.FrameWidth || pixels.Height != h.FrameHeight)
@@ -144,6 +144,7 @@ internal static class CrxDecoder
         }
 
         int pw = h.FrameWidth / 2, ph = h.FrameHeight / 2;
+        parallel = WithinMemory(input, file, pixels, h, tiles, parallel);
         short[]? planes = h.EncType == 3 ? ArrayPool<short>.Shared.Rent(pw * ph * 4) : null;
         try
         {
@@ -201,6 +202,63 @@ internal static class CrxDecoder
                 ArrayPool<short>.Shared.Return(planes);
             }
         }
+    }
+
+    /// <summary>
+    /// Checks the decoder's buffers against the load's memory budget: the planes a roll frame's colour transform needs, and one
+    /// line or subband buffer for each job that runs at once. Fewer run at once when the budget is tight.
+    /// </summary>
+    private static ParallelOptions WithinMemory(EgamiInput input, byte[] file, RawPixels pixels, CrxHeader h, Tile[] tiles, ParallelOptions parallel)
+    {
+        long planes = h.EncType == 3 ? Pooled((long)h.FrameWidth * h.FrameHeight) * sizeof(short) : 0;
+        long job = 0;
+        foreach (Tile tile in tiles)
+        {
+            if (!tile.Missing)
+            {
+                foreach (Plane plane in tile.Planes)
+                {
+                    long values = h.Levels == 0 ? (3 * tile.Width) + 5 : Scratch(tile, plane, h.Levels).Length;
+                    job = Math.Max(job, Pooled(values) * sizeof(int));
+                }
+            }
+        }
+
+        long free = input.Limits.MaxTotalBytes - pixels.Bytes - file.Length - planes;
+        int threads = parallel.MaxDegreeOfParallelism < 0 ? Environment.ProcessorCount : parallel.MaxDegreeOfParallelism;
+        int at = (int)Math.Clamp(job > 0 ? free / job : threads, 1, Math.Max(1, Math.Min(threads, tiles.Length * 4)));
+        input.CheckMemory(planes + (job * at));
+        return new ParallelOptions { MaxDegreeOfParallelism = at, CancellationToken = parallel.CancellationToken };
+    }
+
+    /// <summary>The array the shared pool gives for a request: the next power of two, for the sizes it keeps.</summary>
+    private static long Pooled(long length) => length <= 1 << 30 ? (long)BitOperations.RoundUpToPowerOf2((ulong)Math.Max(length, 16)) : length;
+
+    /// <summary>
+    /// The values a C-RAW plane's decode holds at once: every subband, one level's two halves, the level below it and a few
+    /// lines.
+    /// </summary>
+    private static (long BandTotal, long Work, long Low, long Line, long Length) Scratch(Tile tile, Plane plane, int levels)
+    {
+        Geometry g = new(tile, levels);
+        long bandTotal = 0;
+        int widest = 0;
+        foreach (Band b in plane.Bands)
+        {
+            bandTotal += (long)b.Width * b.Height;
+            widest = Math.Max(widest, b.Width);
+        }
+
+        long work = 0, low = 0;
+        for (int l = 1; l <= levels; l++)
+        {
+            work = Math.Max(work, (long)g.OutWidth(l) * (g.LowHeight(l) + g.HighHeight(l)));
+            low = Math.Max(low, l > 1 ? (long)g.OutWidth(l) * g.OutHeight(l) : 0);
+            widest = Math.Max(widest, g.OutWidth(l));
+        }
+
+        long line = (3L * widest) + 5;
+        return (bandTotal, work, low, line, bandTotal + work + low + line);
     }
 
     /// <summary>Reads the sample's header block (CRX spec, section 4) and places every tile, plane and subband.</summary>
@@ -601,22 +659,8 @@ internal static class CrxDecoder
     private static void Wavelet(byte[] file, Tile tile, Plane plane, int levels, Output output)
     {
         Geometry g = new(tile, levels);
-        int bandTotal = 0, widest = 0;
-        foreach (Band b in plane.Bands)
-        {
-            bandTotal += b.Width * b.Height;
-            widest = Math.Max(widest, b.Width);
-        }
-
-        int work = 0, low = 0;
-        for (int l = 1; l <= levels; l++)
-        {
-            work = Math.Max(work, g.OutWidth(l) * (g.LowHeight(l) + g.HighHeight(l)));
-            low = Math.Max(low, l > 1 ? g.OutWidth(l) * g.OutHeight(l) : 0);
-            widest = Math.Max(widest, g.OutWidth(l));
-        }
-
-        int lineLength = (3 * widest) + 5;
+        var (bands, halves, below, lineValues, _) = Scratch(tile, plane, levels);
+        int bandTotal = (int)bands, work = (int)halves, low = (int)below, lineLength = (int)lineValues;
         int[] buffer = ArrayPool<int>.Shared.Rent(bandTotal + work + low + lineLength);
         try
         {

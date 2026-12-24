@@ -280,11 +280,19 @@ public sealed class RawDetails : FormatDetails
     /// <summary>Gets or sets the maker note as stored: maker-specific data Egami keeps but does not parse, or empty.</summary>
     public ReadOnlyMemory<byte> MakerNote { get; set; }
 
+    /// <summary>
+    /// Gets whether an operation has moved or resampled the pixels, so a mosaic's colour filter array pattern and areas no
+    /// longer say what each pixel holds.
+    /// </summary>
+    internal bool Moved { get; private set; }
+
     /// <inheritdoc/>
     public override FormatDetails Copy()
     {
         return (RawDetails)MemberwiseClone();
     }
+
+    internal override void PixelsMoved() => Moved = true;
 }
 
 /// <summary>Options for reading camera RAW files: what Load returns, and how it develops.</summary>

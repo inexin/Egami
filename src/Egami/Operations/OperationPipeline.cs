@@ -399,6 +399,10 @@ internal static class OperationPipeline
             if (Steps.Count > 0)
             {
                 metadata.FormatDetails?.PixelsChanged();
+                if (ChangesGeometry(input))
+                {
+                    metadata.FormatDetails?.PixelsMoved();
+                }
             }
 
             Colors.GainMap? gainMap = metadata.GainMap;

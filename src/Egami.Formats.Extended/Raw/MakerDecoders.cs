@@ -82,7 +82,7 @@ internal static class MakerDecoders
                 SonyArw1(data, pixels);
                 break;
             case RawCodec.SonyLossless:
-                SonyLossless(sensor, tiff, pixels, parallel, damaged);
+                SonyLossless(sensor, tiff, pixels, input, parallel, damaged);
                 break;
             case RawCodec.SonyArw6:
                 if (sensor.Offsets.Length != 1)
@@ -117,7 +117,7 @@ internal static class MakerDecoders
                 PanasonicV7(data, pixels, sensor.Bits, parallel);
                 break;
             case RawCodec.PanasonicV8:
-                PanasonicV8(tiff, pixels, (PanasonicTags)sensor.CodecData!, parallel);
+                PanasonicV8(tiff, pixels, (PanasonicTags)sensor.CodecData!, parallel, damaged);
                 break;
             case RawCodec.Canon:
                 Canon(tiff.Data, (int)offset, (int)count, pixels, (CanonSlices)sensor.CodecData!, damaged);
@@ -135,7 +135,7 @@ internal static class MakerDecoders
                 FujiDecoder.Decode(tiff.Data, (int)offset, (int)count, pixels, parallel, damaged);
                 break;
             case RawCodec.CanonCrx:
-                CrxDecoder.Decode(tiff.Data, offset, count, pixels, (CrxHeader)sensor.CodecData!, parallel, damaged);
+                CrxDecoder.Decode(tiff.Data, offset, count, pixels, (CrxHeader)sensor.CodecData!, input, parallel, damaged);
                 break;
             case RawCodec.SamsungUncompressed:
                 SamsungDecoder.Uncompressed(tiff.Data, (int)offset, (int)count, pixels, (SamsungLayout)sensor.CodecData!, parallel);
@@ -755,8 +755,11 @@ internal static class MakerDecoders
     }
 
     /// <summary>Sony's lossless compressed tiles: a 4-component lossless JPEG per tile, each sample one 2 × 2 quad (Sony spec, section 5).</summary>
-    private static void SonyLossless(RawSensor sensor, RawTiff tiff, RawPixels pixels, ParallelOptions parallel, Action<int, string> damaged)
+    private static void SonyLossless(RawSensor sensor, RawTiff tiff, RawPixels pixels, EgamiInput input, ParallelOptions parallel, Action<int, string> damaged)
     {
+        // A tile's JPEG holds the tile's samples, with some padding at most; no tile is larger than the image needs.
+        long tileSamples = Math.Min((long)sensor.UnitWidth * sensor.UnitHeight, (long)pixels.Width * pixels.Height);
+        long mostSamples = (tileSamples * 2) + 65536;
         int across = sensor.UnitsAcross, units = Math.Min(across * sensor.UnitsDown, Math.Min(sensor.Offsets.Length, sensor.Counts.Length));
         List<(int, string)> reports = [];
         RawParallel.For(0, units, parallel, u =>
@@ -767,6 +770,12 @@ internal static class MakerDecoders
             try
             {
                 LosslessJpeg jpeg = LosslessJpeg.OpenReused(tiff.Data, (int)at, (int)n);
+                if (jpeg.SampleCount > mostSamples)
+                {
+                    throw new InvalidDataException("The lossless JPEG is larger than its tile.");
+                }
+
+                input.CheckMemory(jpeg.SampleCount * sizeof(ushort));
                 ushort[] buffer = ArrayPool<ushort>.Shared.Rent((int)jpeg.SampleCount);
                 try
                 {
@@ -1194,7 +1203,7 @@ internal static class MakerDecoders
     }
 
     /// <summary>Panasonic RawFormat 8: Huffman strips, 2 × 2 quads in row pairs (RW2 spec, section 7).</summary>
-    private static void PanasonicV8(RawTiff tiff, RawPixels pixels, PanasonicTags tags, ParallelOptions parallel)
+    private static void PanasonicV8(RawTiff tiff, RawPixels pixels, PanasonicTags tags, ParallelOptions parallel, Action<int, string> damaged)
     {
         RawIfd ifd = tags.Ifd;
         // The vectors are byte blobs: a little-endian u16 count, then that many u16 or u32 values.
@@ -1253,8 +1262,31 @@ internal static class MakerDecoders
         long[] widths = Vector(0x0047, 2) ?? [], heights = Vector(0x0048, 2) ?? [];
         int strips = (int)Math.Min(new[] { offsets.Length, positions.Length, sizes.Length, widths.Length, heights.Length }.Min(), Math.Max(1, ifd.Int(0x0042, 1) * ifd.Int(0x0043, 1)));
         int[] seed = [(int)ifd.Int(0x003C), (int)ifd.Int(0x003D), (int)ifd.Int(0x003E), (int)ifd.Int(0x003F)];
+
+        // The strips lie in the image, with a little padding at most, and share it between them: what is decoded is bounded by
+        // the image's size, whatever the table lists.
+        const int Padding = 64;
+        List<(int Strip, string Message)> reports = [];
+        bool[] skipped = new bool[strips];
+        long area = 0, mostArea = 2L * (pixels.Width + Padding) * (pixels.Height + Padding);
+        for (int s = 0; s < strips; s++)
+        {
+            long x = positions[s] & 0xFFFF, y = positions[s] >> 16;
+            area += widths[s] * heights[s];
+            if (x >= pixels.Width || y >= pixels.Height || x + widths[s] > pixels.Width + Padding || y + heights[s] > pixels.Height + Padding || area > mostArea)
+            {
+                skipped[s] = true;
+                reports.Add((s, $"RW2 strip {s} does not fit the image; it reads as black."));
+            }
+        }
+
         RawParallel.For(0, strips, parallel, s =>
         {
+            if (skipped[s])
+            {
+                return;
+            }
+
             long at = offsets[s];
             int bytes = (int)Math.Min((sizes[s] + 7) / 8, tiff.Length - at);
             if (at <= 0 || bytes <= 0)
@@ -1280,6 +1312,16 @@ internal static class MakerDecoders
                 {
                     for (int qx = 0; qx + 1 < sw; qx += 2)
                     {
+                        if (reader.Overrun)
+                        {
+                            lock (reports)
+                            {
+                                reports.Add((s, $"RW2 strip {s} ends early; what is missing reads as black."));
+                            }
+
+                            return;
+                        }
+
                         for (int q = 0; q < 4; q++)
                         {
                             int e = lookup[reader.Peek(16)];
@@ -1313,6 +1355,10 @@ internal static class MakerDecoders
                 ArrayPool<byte>.Shared.Return(reversed);
             }
         });
+        foreach ((int strip, string message) in reports.OrderBy(r => r.Strip))
+        {
+            damaged(strip, message);
+        }
     }
 
     /// <summary>

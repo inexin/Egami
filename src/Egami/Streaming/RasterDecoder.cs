@@ -187,6 +187,11 @@ public sealed class RasterDecoder : IDisposable
                     _upkept.FormatDetails?.PixelsChanged();
                 }
 
+                if (_plan.ChangesGeometry || _plan.Factor > 1 || _plan.NativeScale > 1)
+                {
+                    _upkept.FormatDetails?.PixelsMoved();
+                }
+
                 if (target is not null)
                 {
                     // The rows are converted, so the metadata says what they now mean, as ConvertColor records it.

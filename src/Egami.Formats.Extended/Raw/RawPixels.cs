@@ -13,7 +13,7 @@ internal sealed class RawPixels : IDisposable
 
     public RawPixels(EgamiInput input, int width, int height, int samples, bool isFloat)
     {
-        long bytes = (long)width * height * samples * (isFloat ? 4 : 2);
+        long bytes = ByteCount(width, height, samples, isFloat);
         input.CheckMemory(bytes);
         if (bytes > Array.MaxLength)
         {
@@ -38,7 +38,15 @@ internal sealed class RawPixels : IDisposable
     /// <summary>Gets the values per row.</summary>
     public int Stride => Width * Samples;
 
-    public long Bytes => (long)Width * Height * Samples * (IsFloat ? 4 : 2);
+    public long Bytes => ByteCount(Width, Height, Samples, IsFloat);
+
+    /// <summary>Returns the bytes sensor data of this size takes, or <see cref="long.MaxValue"/> when that is more.</summary>
+    public static long ByteCount(int width, int height, int samples, bool isFloat)
+    {
+        long pixels = (long)width * height;
+        long size = (long)samples * (isFloat ? 4 : 2);
+        return size > 0 && pixels > long.MaxValue / size ? long.MaxValue : pixels * size;
+    }
 
     public Span<ushort> U16 => MemoryMarshal.Cast<byte, ushort>(Memory.Span)[..(Stride * Height)];
 

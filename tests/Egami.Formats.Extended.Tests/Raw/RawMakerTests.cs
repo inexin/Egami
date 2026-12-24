@@ -334,6 +334,16 @@ public class RawMakerTests
         Assert.True(error is null or CorruptDataException, error?.ToString());
     }
 
+    [Fact]
+    public void ADamagedNefConvertsToDngWithTheSameExceptionAsItLoads()
+    {
+        byte[] meta = new byte[600];
+        meta[0] = 0x46;
+        byte[] file = NikonFile(meta, [0]);
+        using MemoryStream dng = new();
+        Assert.Throws<CorruptDataException>(() => RawFormat.ConvertToDng(new MemoryStream(file), dng, null, Context));
+    }
+
     [Theory]
     [InlineData(true)]
     [InlineData(false)]

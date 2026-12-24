@@ -160,7 +160,8 @@ The develop follows the DNG specification's processing order:
    the lens opcodes.
 7. Highlights (`RawHighlightMode`): `Clip` cuts every colour where the least amplified one clips, so clipped areas turn white;
    `Blend` lifts what clipping removed evenly across the colours; `Rebuild` estimates clipped colours from unclipped ones with
-   the colour of the surroundings, which brings detail back when `Exposure` is lowered.
+   the colour of the surroundings, which brings detail back when `Exposure` is lowered. Where all three colours clipped, it
+   gives white.
 8. Colour noise reduction (`ColorNoiseReduction`, 0 to 100, default 25): wavelet shrinkage of two colour-difference planes,
    leaving luminance alone.
 9. The default crop; camera RGB to XYZ D50 through the ForwardMatrix, or the inverted ColorMatrix and Bradford adaptation; the
@@ -261,7 +262,7 @@ EXIF (with GPS) and XMP come through as for TIFF.
 - Three-colour data only: monochrome DNGs and four-colour (CMYG) sensors are not developed (their mosaic loads).
 - Non-square pixels (DefaultScale other than 1) are developed square. The third calibration illuminant of DNG 1.6, profile gain
   table maps, semantic masks and extra camera profiles are not read; opcode TrimBounds and WarpRectilinear2 are skipped with a
-  warning.
+  warning, as are the opcodes past the first 256 of a list.
 - Of the lens corrections cameras record in their own tags, Sony's vignetting and lateral chromatic aberration, Nikon's
   vignetting and lateral chromatic aberration, and those of Olympus and OM System Micro Four Thirds bodies are not read; a lens
   profile, or `AutoChromaticAberration`, corrects those instead. A lens profile is not applied on top of an in-camera
@@ -305,6 +306,9 @@ colour filter array DNG, with the details' pattern, levels and areas and the cam
 it, one worked out from `CameraToXyz`). Any other raster becomes LinearRaw: linear RGB in its own primaries (sRGB when it has
 no RGB profile), 16-bit or float, black 0, with a ColorMatrix and ForwardMatrix for D50 worked out from the primaries. Its
 previews show the raster itself.
+
+A mosaic that an operation has cropped, resized, rotated or flipped no longer matches its pattern, so it too is written as
+LinearRaw.
 
 | `DngWriterOptions` | Default | Does |
 | --- | --- | --- |

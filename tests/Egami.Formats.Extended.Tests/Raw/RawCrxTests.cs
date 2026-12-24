@@ -51,6 +51,23 @@ public class RawCrxTests
     }
 
     [Fact]
+    public void CRawBuffersCountAgainstTheMemoryLimit()
+    {
+        Spec spec = new() { Levels = 3, Width = 512, Height = 512 };
+        ushort[] expected = Image(spec, 2);
+        byte[] file = Build(spec, expected);
+        static EgamiContext Limited(long bytes) => Context with { Limits = SafetyLimits.Default with { MaxTotalBytes = bytes } };
+
+        // The mosaic alone is 512 KB and one plane's wavelet buffer 1 MB: one job at a time fits 2 MB, none fits 1 MB.
+        using (Raster<Gray16> mosaic = Raster.Load<Gray16>(file, Limited(2 << 20), Mosaic))
+        {
+            AssertEqual(spec, expected, mosaic);
+        }
+
+        Assert.Throws<LimitExceededException>(() => Raster.Load<Gray16>(file, Limited(1 << 20), Mosaic).Dispose());
+    }
+
+    [Fact]
     public void FlatImagesCodeAsRuns()
     {
         Spec spec = new() { TilesAcross = 2 };
