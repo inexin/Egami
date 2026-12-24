@@ -219,7 +219,8 @@ internal sealed partial class AvifWriter
                 }
             }
 
-            WriteFile(output, _raster.Width, _raster.Height, colorStream, alphaStream, _primaries, _transfer, _matrix, _extras, _gainMap);
+            WriteFile(output, _raster.Width, _raster.Height, colorStream, alphaStream, _primaries, _transfer, _matrix, _extras, _gainMap,
+                evenGrid: true);
         }
 
         /// <summary>

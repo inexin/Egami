@@ -32,6 +32,9 @@ internal sealed class HeifFile
     /// <summary>Gets the format named in errors, such as AVIF or HEIC.</summary>
     internal string FormatName { get; }
 
+    /// <summary>Gets the limits of the load that read the file, which joined item data is checked against, or null.</summary>
+    internal SafetyLimits? Limits { get; private set; }
+
     /// <summary>Gets the ftyp box's major brand.</summary>
     internal uint MajorBrand { get; private set; }
 
@@ -90,7 +93,9 @@ internal sealed class HeifFile
             copy.Write(block, 0, n);
         }
 
-        return Parse(copy.GetBuffer().AsMemory(0, (int)copy.Length), input.FormatName);
+        HeifFile file = Parse(copy.GetBuffer().AsMemory(0, (int)copy.Length), input.FormatName);
+        file.Limits = input.Limits;
+        return file;
     }
 
     /// <summary>Parses a whole file.</summary>
@@ -165,10 +170,50 @@ internal sealed class HeifFile
         }
     }
 
-    /// <summary>Gets the item's data, its extents joined: a slice of the file when there is one extent, else a copy.</summary>
+    /// <summary>
+    /// Gets the item's data, its extents joined: a slice of the file when there is one extent, else a copy. The extents of an item
+    /// may not add up to more than the file (or idat box) they lie in holds.
+    /// </summary>
     /// <param name="item">The item.</param>
-    /// <param name="limits">The limits a copy is checked against (<see cref="SafetyLimits.MaxTotalBytes"/>), or <see langword="null"/>.</param>
+    /// <param name="limits">The limits a copy is checked against (<see cref="SafetyLimits.MaxTotalBytes"/>), else <see cref="Limits"/>.</param>
     internal ReadOnlyMemory<byte> ItemData(HeifItem item, SafetyLimits? limits = null)
+    {
+        (ReadOnlyMemory<byte> source, long total) = Locate(item);
+        if (item.Extents.Count == 1)
+        {
+            return source.Slice((int)item.Extents[0].Offset, (int)total);
+        }
+
+        if (total > source.Length)
+        {
+            throw Corrupt(-1, $"{Capital(item)}'s extents add up to {total} bytes, more than the {source.Length} they lie in.");
+        }
+
+        limits ??= Limits;
+        if (limits is not null && total > limits.MaxTotalBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, total);
+        }
+
+        return Join(item, source, (int)total);
+    }
+
+    /// <summary>Gets the length of the item's data without reading it.</summary>
+    internal long DataLength(HeifItem item) => Locate(item).Total;
+
+    /// <summary>
+    /// Gets the first <paramref name="maxLength"/> bytes of the item's data, or all of it when it is shorter, for items of a known
+    /// small size such as a grid's or an overlay's description.
+    /// </summary>
+    internal ReadOnlyMemory<byte> ItemPrefix(HeifItem item, int maxLength)
+    {
+        (ReadOnlyMemory<byte> source, long total) = Locate(item);
+        int length = (int)Math.Min(total, maxLength);
+        return item.Extents.Count == 1 ? source.Slice((int)item.Extents[0].Offset, length) : Join(item, source, length);
+    }
+
+    /// <summary>Checks where the item's extents lie and gives what they lie in and their total length.</summary>
+    private (ReadOnlyMemory<byte> Source, long Total) Locate(HeifItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
         if (!item.Located)
@@ -203,27 +248,27 @@ internal sealed class HeifFile
             total += length;
         }
 
-        if (item.Extents.Count == 1)
+        return (source, total);
+    }
+
+    /// <summary>Copies the first <paramref name="count"/> bytes of the item's extents into one array.</summary>
+    private byte[] Join(HeifItem item, ReadOnlyMemory<byte> source, int count)
+    {
+        if (count > Array.MaxLength)
         {
-            HeifExtent only = item.Extents[0];
-            return source.Slice((int)only.Offset, (int)total);
+            throw Corrupt(-1, $"{Capital(item)} is {count} bytes, too large to read.");
         }
 
-        if (limits is not null && total > limits.MaxTotalBytes)
-        {
-            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, total);
-        }
-
-        if (total > Array.MaxLength)
-        {
-            throw Corrupt(-1, $"{Capital(item)} is {total} bytes, too large to read.");
-        }
-
-        byte[] joined = new byte[total];
+        byte[] joined = new byte[count];
         int at = 0;
         foreach (HeifExtent extent in item.Extents)
         {
-            int length = (int)(extent.Length == 0 ? source.Length - extent.Offset : extent.Length);
+            if (at == count)
+            {
+                break;
+            }
+
+            int length = (int)Math.Min(extent.Length == 0 ? source.Length - extent.Offset : extent.Length, count - at);
             source.Span.Slice((int)extent.Offset, length).CopyTo(joined.AsSpan(at));
             at += length;
         }

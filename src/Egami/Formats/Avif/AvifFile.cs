@@ -58,12 +58,21 @@ internal sealed class AvifFile : HeifImage
     /// Finds the still image of a parsed container: the output of a sample transform the file prefers to its primary item, unless
     /// <paramref name="sampleTransforms"/> is false (AVIF extras design, question 4), else the primary item.
     /// </summary>
-    internal static AvifFile Open(HeifFile heif, bool sampleTransforms = true)
+    /// <param name="heif">The container.</param>
+    /// <param name="sampleTransforms">Whether to take a sample transform the file prefers to its primary item.</param>
+    /// <param name="itemStart">The start of the primary item's data, holding its sequence header, when the file is not all here.</param>
+    internal static AvifFile Open(HeifFile heif, bool sampleTransforms = true, ReadOnlyMemory<byte> itemStart = default)
     {
-        AvifFile avif = new(heif, FindPrimary(heif, AvifProperties.Understood.Contains, Av01, Grid, Iovl)) { UseSampleTransforms = sampleTransforms };
+        AvifFile avif = new(heif, FindPrimary(heif, AvifProperties.Understood.Contains, Av01, Grid, Iovl))
+        {
+            UseSampleTransforms = sampleTransforms,
+            ItemStart = itemStart,
+        };
         avif.Resolve();
         return avif;
     }
+
+    private ReadOnlyMemory<byte> ItemStart { get; init; }
 
     private protected override void ReadCoding(HeifItem first)
     {
@@ -75,7 +84,7 @@ internal sealed class AvifFile : HeifImage
 
         Config = AvifProperties.ReadAv1Config(heif, av1C);
         Sequence = Av1SequenceHeader.Find(Config.ConfigObus.Span, heif.FormatName)
-            ?? Av1SequenceHeader.Find(heif.ItemData(first).Span, heif.FormatName)
+            ?? Av1SequenceHeader.Find((ItemStart.IsEmpty ? heif.ItemData(first) : ItemStart).Span, heif.FormatName)
             ?? throw Corrupt(heif, $"{Capital(first)} has no AV1 sequence header.");
 
         // Layered without lsel picking a layer (or with lsel's 0xFFFF, any layer).

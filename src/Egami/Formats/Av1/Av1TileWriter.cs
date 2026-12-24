@@ -535,6 +535,7 @@ internal partial class Av1TileCoder : Av1TileState
         else
         {
             int d = offset - (1 << mvClass);
+            Require(d < 1 << mvClass, "A vector difference is out of range.");
             for (int i = 0; i < mvClass; i++)
             {
                 s.Symbol(_cdf, t.Bits[(comp * 10) + i], 2, (d >> i) & 1);

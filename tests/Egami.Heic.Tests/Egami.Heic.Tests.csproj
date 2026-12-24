@@ -21,6 +21,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <Compile Include="../Egami.Tests/Formats/Heif/TestHeif.cs" Link="TestHeif.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Include="../images/heic/**/*" LinkBase="images/heic" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hevc/b.h265" Link="video/corpus/hevc/b.h265" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hevc/main10.h265" Link="video/corpus/hevc/main10.h265" CopyToOutputDirectory="PreserveNewest" />

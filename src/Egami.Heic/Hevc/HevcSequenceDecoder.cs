@@ -32,6 +32,9 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     private readonly List<HevcDpbPicture> _live = [];
     private readonly List<HevcPicture> _pool = [];
 
+    /// <summary>Gets how many pictures are held until their output is released, for tests.</summary>
+    internal int LivePictures => _live.Count;
+
     /// <summary>
     /// Gets or sets whether samples are decoded. Without, only headers, order counts, reference marking and output order are
     /// worked out, as a test of those against a reference decoder's trace.

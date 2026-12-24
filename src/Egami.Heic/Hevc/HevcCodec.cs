@@ -115,13 +115,14 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
     }
 
     /// <summary>A track's samples through <see cref="HevcSequenceDecoder"/>, after its configuration's parameter sets.</summary>
-    private sealed class TrackDecoder : IHevcTrackDecoder
+    internal sealed class TrackDecoder : IHevcTrackDecoder
     {
         private readonly HevcSequenceDecoder _decoder;
         private readonly HevcConfig _config;
         private readonly EgamiInput _input;
         private readonly List<(HevcDpbPicture Picture, int Poc)> _output = [];
-        private readonly Queue<HevcPicture> _pictures = new();
+        private readonly Queue<HevcDpbPicture> _pictures = new();
+        private HevcDpbPicture? _taken;
 
         private readonly HevcCodec _codec;
 
@@ -155,10 +156,14 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
 
         public bool TryTake(out HeifPlanes planes)
         {
-            if (_pictures.TryDequeue(out HevcPicture? picture))
+            // The caller is done with the planes it had, so their picture can be used again: a track holds only what its
+            // references need, and one picture whose planes are lent out.
+            ReleaseTaken();
+            if (_pictures.TryDequeue(out HevcDpbPicture? output))
             {
-                _codec.TakeColor(picture.Sps);
-                planes = Planes(picture);
+                _codec.TakeColor(output.Picture.Sps);
+                planes = Planes(output.Picture);
+                _taken = output;
                 return true;
             }
 
@@ -166,11 +171,36 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             return false;
         }
 
+        public bool TrySkip()
+        {
+            ReleaseTaken();
+            if (!_pictures.TryDequeue(out HevcDpbPicture? output))
+            {
+                return false;
+            }
+
+            _codec.TakeColor(output.Picture.Sps);
+            HevcSequenceDecoder.Release(output);
+            return true;
+        }
+
+        private void ReleaseTaken()
+        {
+            if (_taken is not null)
+            {
+                HevcSequenceDecoder.Release(_taken);
+                _taken = null;
+            }
+        }
+
+        /// <summary>Gets how many pictures the decoder holds, for tests.</summary>
+        internal int LivePictures => _decoder.LivePictures;
+
         private void Collect()
         {
             foreach ((HevcDpbPicture picture, _) in _output)
             {
-                _pictures.Enqueue(picture.Picture);
+                _pictures.Enqueue(picture);
             }
 
             _output.Clear();

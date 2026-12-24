@@ -207,7 +207,12 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         HeifPlanes? alpha = null;
         if (file.Alpha is not null)
         {
-            (int rows, int columns, _, _) = file.AlphaLayout;
+            (int rows, int columns, int alphaWidth, int alphaHeight) = file.AlphaLayout;
+            if (rows * columns > 1 && (alphaWidth != color.Width || alphaHeight != color.Height))
+            {
+                throw input.Corrupt(-1, $"The alpha image is {alphaWidth} x {alphaHeight}, but the color image is {color.Width} x {color.Height}.");
+            }
+
             alpha = file.SampleTransform is HeifSampleTransform alphaTransform ? Transform(file, codec, alphaTransform, input, needed, alpha: true)
                 : file.AlphaCells.Count == 1 && rows * columns == 1
                 ? Cell(file, codec, file.AlphaCells[0], input).LumaOnly()
@@ -228,6 +233,16 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
     internal static HeifPlanes Grid(HeifImage file, IHeifCodec codec, IReadOnlyList<HeifItem> cells, (int Rows, int Columns, int Width, int Height) layout,
         EgamiInput input, Rect? needed, bool lumaOnly)
     {
+        // The assembled image, checked before any cell decodes: its planes hold two bytes a sample, at least 4:2:0 of them.
+        // Pixels only: a grid may be a column or row wider than the clean aperture it is shown through.
+        input.Limits.CheckPixels((long)layout.Width * layout.Height);
+        long pixels = (long)layout.Width * layout.Height;
+        if (pixels > Array.MaxLength)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), Array.MaxLength, pixels);
+        }
+
+        input.CheckMemory(lumaOnly || file.Monochrome ? 2 * pixels : 3 * pixels);
         (int cellWidth, int cellHeight) = file.Extents(cells[0]);
         List<int> wanted = [];
         for (int t = 0; t < cells.Count; t++)
@@ -401,6 +416,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         {
             Write = (row, column, width, target) => converter.Write(y + row, x + column, width, target),
         };
+        input.Limits.CheckMetadataBytes(icc.Length);
         RasterMetadata metadata = new() { FormatName = name, IccProfile = icc, CodePoints = RasterCodePoints(points, icc) };
         if (!converter.Supported)
         {
@@ -585,7 +601,13 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         string problem;
         try
         {
-            XmpData? xmp = file.AppleGainMapXmp is HeifItem x ? XmpData.Parse(file.Heif.ItemData(x, input.Limits).Span, input.Limits) : null;
+            XmpData? xmp = null;
+            if (file.AppleGainMapXmp is HeifItem x)
+            {
+                input.Limits.CheckMetadataBytes(file.Heif.DataLength(x));
+                xmp = XmpData.Parse(file.Heif.ItemData(x, input.Limits).Span, input.Limits);
+            }
+
             if (Jpeg.JpegGainMap.Apple(xmp, metadata.Exif) is not GainMapInfo info)
             {
                 problem = "it has no headroom in its XMP or the maker note";
@@ -752,7 +774,14 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         channels = color + (alpha ? 1 : 0);
         depth = file.BitDepth > 8 ? 16 : 8;
         int max = (1 << depth) - 1;
+        // The canvas itself, not only what a clean aperture keeps of it.
+        input.Limits.CheckFrameSize(overlay.Width, overlay.Height);
         long size = (long)overlay.Width * overlay.Height * channels;
+        if (size > Array.MaxLength)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), Array.MaxLength / channels, (long)overlay.Width * overlay.Height);
+        }
+
         input.CheckMemory((size * sizeof(int)) + WorkingBytes(file));
         int[] canvas = new int[size];
         Span<int> fill = stackalloc int[4];
@@ -774,21 +803,42 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             }
         }
 
+        // Only layers that reach the canvas decode, and a layer that names the last one's item again uses its planes. All the pixels
+        // decoded, and all the pixels drawn over the canvas, are each held to four frames of MaxPixels.
+        HeifItem? last = null;
+        HeifPlanes? layer = null;
+        IHeifRgbConverter? converter = null;
+        long decoded = 0, drawn = 0;
+        long budget = Math.Min(input.Limits.MaxPixels, long.MaxValue / 4) * 4;
         for (int i = 0; i < file.Cells.Count; i++)
         {
-            HeifPlanes layer = Cell(file, codec, file.Cells[i], input);
-            if (layer.BitDepth != file.BitDepth || layer.Monochrome != mono)
-            {
-                throw input.Corrupt(-1, "The overlay's layers differ in depth or in being monochrome.");
-            }
-
-            IHeifRgbConverter converter = Converter(new HeifConversion(layer, null, false, file.Nclx is null ? codec.CodePoints : file.CodePoints, true));
-            if (!converter.Supported)
-            {
-                unsupported.Add("layer");
-            }
-
+            input.CancellationToken.ThrowIfCancellationRequested();
+            HeifItem item = file.Cells[i];
             (int ox, int oy) = overlay.Offsets[i];
+            (int itemWidth, int itemHeight) = file.Extents(item);
+            if (ox >= overlay.Width || oy >= overlay.Height || (long)ox + itemWidth <= 0 || (long)oy + itemHeight <= 0)
+            {
+                continue;
+            }
+
+            if (item != last || layer is null || converter is null)
+            {
+                decoded = Spend(decoded, (long)itemWidth * itemHeight);
+                layer = Cell(file, codec, item, input);
+                if (layer.BitDepth != file.BitDepth || layer.Monochrome != mono)
+                {
+                    throw input.Corrupt(-1, "The overlay's layers differ in depth or in being monochrome.");
+                }
+
+                converter = Converter(new HeifConversion(layer, null, false, file.Nclx is null ? codec.CodePoints : file.CodePoints, true));
+                if (!converter.Supported)
+                {
+                    unsupported.Add("layer");
+                }
+
+                last = item;
+            }
+
             int x0 = Math.Max(0, ox), x1 = (int)Math.Min(overlay.Width, (long)ox + layer.Width);
             int y0 = Math.Max(0, oy), y1 = (int)Math.Min(overlay.Height, (long)oy + layer.Height);
             if (x0 >= x1 || y0 >= y1)
@@ -796,6 +846,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                 continue;
             }
 
+            drawn = Spend(drawn, (long)(x1 - x0) * (y1 - y0));
             int[] samples = new int[(x1 - x0) * color];
             for (int y = y0; y < y1; y++)
             {
@@ -813,6 +864,10 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         }
 
         return canvas;
+
+        long Spend(long spent, long pixels) => pixels <= budget - spent
+            ? spent + pixels
+            : throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), budget, spent + Math.Min(pixels, long.MaxValue - spent));
     }
 
     /// <summary>Converts rows of samples into the rows <paramref name="target"/> gives, in bands on several threads for a large image.</summary>
@@ -954,6 +1009,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
     private RasterMetadata Metadata(HeifImage file, IHeifCodec? codec, EgamiInput input, ColorCodePoints points)
     {
         RasterMetadata metadata = new() { FormatName = format().Name };
+        input.Limits.CheckMetadataBytes(file.Icc.Length);
         metadata.IccProfile = file.Icc;
         metadata.CodePoints = points;
         HdrMetadata? hdr = null;
@@ -1026,6 +1082,8 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
     {
         foreach (HeifItem item in exif)
         {
+            // Checked before the item's extents are joined; the block itself starts after the item's 4-byte offset.
+            input.Limits.CheckMetadataBytes(heif.DataLength(item) - 4);
             ReadOnlySpan<byte> data = heif.ItemData(item, input.Limits).Span;
             // An Exif item starts with the offset of the TIFF header after its own 4 bytes.
             if (data.Length >= 4 && BinaryPrimitives.ReadUInt32BigEndian(data) <= (uint)(data.Length - 4))
@@ -1040,6 +1098,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
 
         if (xmp.Count > 0)
         {
+            input.Limits.CheckMetadataBytes(heif.DataLength(xmp[0]));
             metadata.Xmp = heif.ItemData(xmp[0], input.Limits).ToArray();
         }
     }

@@ -25,6 +25,9 @@ internal sealed class Av1Stream
     /// <summary>Gets or sets whether every shown frame of a temporal unit is output, not only the last (the highest spatial layer).</summary>
     internal bool OutputAllLayers { get; set; }
 
+    /// <summary>Gets or sets the most frames one temporal unit may show.</summary>
+    internal int MaxShown { get; set; } = int.MaxValue;
+
     /// <summary>
     /// Gets or sets whether the stream reuses its frames' arrays once nothing holds them: the reference slots, and the frames
     /// <see cref="DecodeUnit"/> gives until <see cref="Release"/> is called for each. Off by default, as callers may keep frames.
@@ -230,7 +233,7 @@ internal sealed class Av1Stream
                             throw new CorruptDataException(_formatName, obu.PayloadStart, "The AV1 stream has a frame before its sequence header.");
                         }
 
-                        Av1FrameHeader header = Av1FrameHeader.Parse(payload, Sequence, obu.TemporalId, obu.SpatialId, _formatName, Slots);
+                        Av1FrameHeader header = Av1FrameHeader.Parse(payload, Sequence, obu.TemporalId, obu.SpatialId, _formatName, Slots, Limits);
                         Describe(header.Describe());
                         if (header.ShowExistingFrame)
                         {
@@ -327,6 +330,7 @@ internal sealed class Av1Stream
             throw new CorruptDataException(_formatName, at, "An AV1 frame shows a frame that is not showable.");
         }
 
+        CheckShown(shown.Count, at);
         shown.Add((existing, true));
         Decoded.Add((existing, true, existing.Job));
         Hold(existing);
@@ -335,6 +339,14 @@ internal sealed class Av1Stream
             // The reference frame loading process, then an update of every slot; a key frame shows this way only once.
             existing.Showable = false;
             Slots.AsSpan().Fill(existing);
+        }
+    }
+
+    private void CheckShown(int shown, int at)
+    {
+        if (shown >= MaxShown)
+        {
+            throw new CorruptDataException(_formatName, at, $"An AV1 temporal unit shows more than {MaxShown} frames.");
         }
     }
 
@@ -377,6 +389,7 @@ internal sealed class Av1Stream
         Decoded.Add((frame, frame.Header.ShowFrame, frame.Job));
         if (frame.Header.ShowFrame)
         {
+            CheckShown(shown.Count, -1);
             shown.Add((frame, false));
             Hold(frame);
         }

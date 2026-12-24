@@ -80,6 +80,9 @@ internal static class HeifTracks
     internal static List<HeifTrack> Read(HeifFile file)
     {
         List<HeifTrack> tracks = [];
+
+        // The samples all the tracks may list between them: each takes at least a byte of the file.
+        long samplesLeft = file.Bytes.Length + 1L;
         ReadOnlySpan<byte> bytes = file.Bytes.Span;
         foreach (IsoBox moov in file.Boxes)
         {
@@ -93,7 +96,7 @@ internal static class HeifTracks
             {
                 if (trak.Type == Trak)
                 {
-                    tracks.Add(ReadTrack(file, trak));
+                    tracks.Add(ReadTrack(file, trak, ref samplesLeft));
                 }
             }
 
@@ -103,7 +106,7 @@ internal static class HeifTracks
         return tracks;
     }
 
-    private static HeifTrack ReadTrack(HeifFile file, IsoBox trak)
+    private static HeifTrack ReadTrack(HeifFile file, IsoBox trak, ref long samplesLeft)
     {
         ReadOnlySpan<byte> bytes = file.Bytes.Span;
         uint id = 0, handler = 0, timescale = 0;
@@ -203,14 +206,14 @@ internal static class HeifTracks
 
         if (stbl is IsoBox table)
         {
-            track.SampleEntry = ReadSampleTable(file, table, track);
+            track.SampleEntry = ReadSampleTable(file, table, track, ref samplesLeft);
         }
 
         return track;
     }
 
     /// <summary>Reads stsd's first entry and the sample tables into <paramref name="track"/>; returns the entry's type.</summary>
-    private static uint ReadSampleTable(HeifFile file, IsoBox stbl, HeifTrack track)
+    private static uint ReadSampleTable(HeifFile file, IsoBox stbl, HeifTrack track, ref long samplesLeft)
     {
         ReadOnlySpan<byte> bytes = file.Bytes.Span;
         uint entryType = 0;
@@ -219,6 +222,7 @@ internal static class HeifTracks
         List<(long FirstChunk, long Samples)> chunks = [];
         List<long> offsets = [];
         List<int> sizes = [];
+        bool sized = false;
         IsoBoxReader children = new(bytes, stbl.ContentIndex, stbl.EndIndex, file.FormatName);
         while (children.Next(out IsoBox box))
         {
@@ -274,6 +278,12 @@ internal static class HeifTracks
             else if (box.Type == Stsz)
             {
                 Need(file, box, c, 12);
+                if (sized)
+                {
+                    throw new CorruptDataException(file.FormatName, box.StartIndex, "A sample table has two \"stsz\" boxes.");
+                }
+
+                sized = true;
                 uint size = BinaryPrimitives.ReadUInt32BigEndian(c[4..]);
                 int count = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(c[8..]), int.MaxValue);
                 if (size == 0)
@@ -286,6 +296,12 @@ internal static class HeifTracks
                     count = (int)Math.Min(count, (file.Bytes.Length / size) + 1);
                 }
 
+                if (count > samplesLeft)
+                {
+                    throw new CorruptDataException(file.FormatName, box.StartIndex, "The tracks list more samples than the file has bytes.");
+                }
+
+                samplesLeft -= count;
                 for (int i = 0; i < count; i++)
                 {
                     long s = size != 0 ? size : BinaryPrimitives.ReadUInt32BigEndian(c[(12 + (4 * i))..]);

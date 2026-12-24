@@ -65,7 +65,8 @@ internal static class Av1RestorationSearch
             }
         }
 
-        frame.Planes![0] = cdef;
+        // The CDEF plane goes back and the restored one becomes the spare, so the next pass does not filter a plane into itself.
+        frame.SwapPlane(0, cdef);
         if (kept == 0)
         {
             parameters.LrType[0] = Av1RestorationType.None;

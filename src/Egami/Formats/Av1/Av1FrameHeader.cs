@@ -371,17 +371,18 @@ internal sealed class Av1FrameHeader
     /// <param name="spatialId">The OBU's spatial_id.</param>
     /// <param name="formatName">The format named in errors.</param>
     /// <param name="slots">The eight reference slots, for a stream; null for a still, which then decodes intra frames only.</param>
+    /// <param name="limits">The limits a stand-in for a missing reference is checked against, or null.</param>
     internal static Av1FrameHeader Parse(ReadOnlySpan<byte> payload, Av1SequenceHeader sequence, int temporalId, int spatialId, string formatName,
-        Av1Frame?[]? slots = null)
+        Av1Frame?[]? slots = null, SafetyLimits? limits = null)
     {
         Av1FrameHeader header = new() { Sequence = sequence };
         Av1BitReader r = new(payload, formatName);
-        header.Read(ref r, temporalId, spatialId, formatName, slots);
+        header.Read(ref r, temporalId, spatialId, formatName, slots, limits);
         header.BitLength = r.Position;
         return header;
     }
 
-    private void Read(ref Av1BitReader r, int temporalId, int spatialId, string formatName, Av1Frame?[]? slots)
+    private void Read(ref Av1BitReader r, int temporalId, int spatialId, string formatName, Av1Frame?[]? slots, SafetyLimits? limits)
     {
         Av1SequenceHeader s = Sequence;
         int idLen = s.FrameIdNumbersPresent ? s.AdditionalFrameIdLength + s.DeltaFrameIdLength : 0;
@@ -468,7 +469,7 @@ internal sealed class Av1FrameHeader
                 if (slots is not null && (slots[i] is null || slots[i]!.Header.OrderHint != hint))
                 {
                     // libaom puts a neutral grey frame in place of a missing reference rather than failing.
-                    slots[i] = Av1Frame.Grey(s, hint, formatName);
+                    slots[i] = Av1Frame.Grey(s, hint, formatName, slots, limits);
                 }
             }
         }

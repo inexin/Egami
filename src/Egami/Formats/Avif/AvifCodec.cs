@@ -16,6 +16,9 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
 {
     private bool _decoded;
 
+    /// <summary>The most frames a layered item shows: one for each of AV1's four spatial layers.</summary>
+    internal const int MaxLayerFrames = 4;
+
     /// <summary>Gets the film grain parameters of the first frame decoded that applies grain, or null.</summary>
     internal AvifFilmGrain? FilmGrain { get; private set; }
 
@@ -116,6 +119,7 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
         {
             OperatingPoint = Math.Min(point, 31),
             OutputAllLayers = true,
+            MaxShown = MaxLayerFrames,
             Parallelism = Math.Max(1, parallelism),
             Limits = input.Limits,
             MemorySource = input.Context.Memory,
@@ -127,6 +131,11 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
             input.CancellationToken.ThrowIfCancellationRequested();
             foreach ((Av1Frame frame, _) in stream.DecodeUnit(data, parts[i].Offset, parts[i].Length, input.CancellationToken))
             {
+                if (frames.Count == MaxLayerFrames)
+                {
+                    throw new CorruptDataException(input.FormatName, -1, $"The layered AV1 item shows more than {MaxLayerFrames} frames.");
+                }
+
                 frames.Add(frame);
             }
         }

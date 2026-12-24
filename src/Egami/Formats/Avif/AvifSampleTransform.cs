@@ -43,6 +43,9 @@ internal sealed class AvifSampleTransform
         }
     }
 
+    /// <summary>The longest data a sato item can have: 2 bytes and 255 tokens, each a constant of 64 bits.</summary>
+    internal const int MaxDataLength = 2 + (255 * 9);
+
     /// <summary>Gets the signed intermediate depth: 8, 16, 32 or 64 bits.</summary>
     internal int IntermediateBits { get; }
 

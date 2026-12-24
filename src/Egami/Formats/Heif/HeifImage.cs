@@ -444,7 +444,7 @@ internal abstract class HeifImage
                     continue;
                 }
 
-                if (AvifSampleTransform.Parse(heif.ItemData(sato).Span, inputs.Length, depth, heif.FormatName) is not AvifSampleTransform expression)
+                if (AvifSampleTransform.Parse(heif.ItemPrefix(sato, AvifSampleTransform.MaxDataLength + 1).Span, inputs.Length, depth, heif.FormatName) is not AvifSampleTransform expression)
                 {
                     continue;
                 }
@@ -639,7 +639,7 @@ internal abstract class HeifImage
             {
                 if (property.Type == AvifProperties.AuxC)
                 {
-                    auxType = AvifProperties.ReadAuxiliaryType(heif, property);
+                    auxType = AuxiliaryType(property);
                 }
                 else if (property.Type == AvifProperties.Ispe)
                 {
@@ -694,18 +694,33 @@ internal abstract class HeifImage
         {
             if (property.Type == AvifProperties.AuxC)
             {
-                return AvifProperties.ReadAuxiliaryType(Heif, property);
+                return AuxiliaryType(property);
             }
         }
 
         return null;
     }
 
+    // Many items, and many associations of one item, may name one property; its string is made once.
+    private readonly Dictionary<HeifProperty, string> _auxiliaryTypes = new(ReferenceEqualityComparer.Instance);
+
+    private string AuxiliaryType(HeifProperty property)
+    {
+        if (!_auxiliaryTypes.TryGetValue(property, out string? type))
+        {
+            _auxiliaryTypes[property] = type = AvifProperties.ReadAuxiliaryType(Heif, property);
+        }
+
+        return type;
+    }
+
     private bool IsAlpha(HeifItem item)
     {
         foreach ((HeifProperty property, _) in Heif.PropertiesOf(item))
         {
-            if (property.Type == AvifProperties.AuxC && AvifProperties.ReadAuxiliaryType(Heif, property) is AvifProperties.AlphaUrn or AvifProperties.HevcAlphaUrn)
+            if (property.Type == AvifProperties.AuxC
+                && (AvifProperties.IsAuxiliaryType(Heif, property, AvifProperties.AlphaUrnUtf8)
+                    || AvifProperties.IsAuxiliaryType(Heif, property, AvifProperties.HevcAlphaUrnUtf8)))
             {
                 return true;
             }
@@ -718,7 +733,7 @@ internal abstract class HeifImage
     internal (List<HeifItem> Cells, int Rows, int Columns, int Width, int Height) ReadGrid(HeifItem grid)
     {
         HeifFile heif = Heif;
-        ReadOnlySpan<byte> data = heif.ItemData(grid).Span;
+        ReadOnlySpan<byte> data = heif.ItemPrefix(grid, 12).Span;
         if (data.Length < 8 || data[0] != 0)
         {
             throw Corrupt(heif, data.Length < 8 ? "The grid item's data is cut off." : $"The grid item's version is {data[0]}, not 0.");
@@ -751,8 +766,10 @@ internal abstract class HeifImage
     private void ReadOverlay()
     {
         HeifFile heif = Heif;
-        ReadOnlySpan<byte> data = heif.ItemData(Primary).Span;
         uint[] ids = Primary.ReferencesOf(Dimg);
+
+        // At most version, flags, the fill, the canvas size and an offset for each layer in 32-bit fields.
+        ReadOnlySpan<byte> data = heif.ItemPrefix(Primary, 18 + (8 * ids.Length)).Span;
         if (data.Length < 2 || data[0] != 0)
         {
             throw Corrupt(heif, data.Length < 2 ? "The overlay item's data is cut off." : $"The overlay item's version is {data[0]}, not 0.");

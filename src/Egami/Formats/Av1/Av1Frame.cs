@@ -500,9 +500,40 @@ internal sealed partial class Av1Frame
     /// <summary>Gets or sets whether show_existing_frame may still show this frame (a key frame is shown that way once).</summary>
     internal bool Showable { get; set; }
 
-    /// <summary>Makes the neutral grey frame libaom puts in a reference slot whose frame is missing.</summary>
-    internal static Av1Frame Grey(Av1SequenceHeader sequence, int orderHint, string formatName)
+    /// <summary>Whether the frame stands in for a missing reference. Nothing writes to such a frame, so several may share arrays.</summary>
+    private bool _grey;
+
+    /// <summary>
+    /// Makes the neutral grey frame libaom puts in a reference slot whose frame is missing. It has the sequence's largest frame
+    /// size, which is checked against <paramref name="limits"/> first; a grey frame already in <paramref name="slots"/> lends
+    /// its arrays to the next.
+    /// </summary>
+    internal static Av1Frame Grey(Av1SequenceHeader sequence, int orderHint, string formatName, Av1Frame?[] slots, SafetyLimits? limits)
     {
+        foreach (Av1Frame? held in slots)
+        {
+            if (held is { _grey: true } && held.Sequence == sequence)
+            {
+                Av1Frame shared = (Av1Frame)held.MemberwiseClone();
+                shared.Header = Av1FrameHeader.Missing(sequence, orderHint);
+                return shared;
+            }
+        }
+
+        if (limits is not null)
+        {
+            limits.CheckFrameSize(sequence.MaxFrameWidth, sequence.MaxFrameHeight);
+
+            // The planes, then about 24 bytes of block state for each 4x4 unit.
+            long pixels = (long)sequence.MaxFrameWidth * sequence.MaxFrameHeight;
+            long samples = sequence.Monochrome ? pixels : pixels + ((2 * pixels) >> (sequence.SubsamplingX + sequence.SubsamplingY));
+            long bytes = (samples * (sequence.BitDepth > 8 ? 2 : 1)) + ((pixels / 16) * 24);
+            if (bytes > limits.MaxTotalBytes)
+            {
+                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, bytes);
+            }
+        }
+
         Av1Frame frame = new(Av1FrameHeader.Missing(sequence, orderHint), formatName, true);
         int grey = 1 << (sequence.BitDepth - 1);
         foreach (Array plane in frame.Planes!)
@@ -518,6 +549,7 @@ internal sealed partial class Av1Frame
         }
 
         Av1MotionField.Save(frame);
+        frame._grey = true;
         return frame;
     }
 
