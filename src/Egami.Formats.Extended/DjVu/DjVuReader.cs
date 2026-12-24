@@ -158,18 +158,18 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
         }
 
         details.Layer = layer;
-        List<KeyValuePair<string, string>>? metadata = null;
+        DjVuPairs? metadata = null;
         string? xmp = null;
         if (options.ReadMetadata && HasAnnotations(document, component, info.Chunks, 0))
         {
-            metadata = [];
+            metadata = new();
             Annotations(document, component, info.Chunks, budget, strict, warnings, metadata, ref xmp, 0, []);
         }
 
         DjVuCompositor compositor = new(info.Width, info.Height, scale, channels, background, foreground, mask, ink, palette, Gamma(info.Gamma));
         return color
-            ? new Rows<Rgb8>(input, options, info, compositor, details, warnings, metadata, xmp)
-            : new Rows<Gray8>(input, options, info, compositor, details, warnings, metadata, xmp);
+            ? new Rows<Rgb8>(input, options, info, compositor, details, warnings, metadata?.ToList(), xmp)
+            : new Rows<Gray8>(input, options, info, compositor, details, warnings, metadata?.ToList(), xmp);
     }
 
     /// <summary>Gets the layer the options ask for: the page unless DjVu options name another.</summary>
@@ -185,19 +185,30 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
             throw input.Corrupt(0, document.Problems[0]);
         }
 
+        // One budget for every page's text, all of it kept; directory entries that lie at the same place share one result.
+        DjVuBudget budget = new(input);
+        Dictionary<DjVuListing, OcrResult> read = [];
         List<OcrResult> pages = [];
         foreach (DjVuComponent component in document.Pages)
         {
-            PageInfo info = ReadPageInfo(component, document);
-            pages.Add(PageText(input, component, info, strict));
+            budget.CancellationToken.ThrowIfCancellationRequested();
+            if (!read.TryGetValue(component.Listing, out OcrResult? page))
+            {
+                PageInfo info = ReadPageInfo(component, document);
+                page = PageText(component, info, strict, budget);
+                read.Add(component.Listing, page);
+            }
+
+            pages.Add(page);
         }
 
         return pages;
     }
 
     /// <summary>Reads a page's TXTa or TXTz chunk: the first one; an empty result of the page's size when it has none.</summary>
-    private static OcrResult PageText(EgamiInput input, DjVuComponent component, PageInfo info, bool strict, ImageOrientation? orientation = null)
+    private static OcrResult PageText(DjVuComponent component, PageInfo info, bool strict, DjVuBudget budget, ImageOrientation? orientation = null)
     {
+        EgamiInput input = budget.Input;
         int at = info.Chunks.FindIndex(c => c.Id is "TXTa" or "TXTz");
         if (at < 0)
         {
@@ -205,7 +216,6 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
         }
 
         DjVuChunk chunk = info.Chunks[at];
-        DjVuBudget budget = new(input);
         byte[] data = Read(component, chunk, budget);
         byte[]? text = data;
         string? problem = null;
@@ -218,6 +228,19 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
         // Each zone record of 17 bytes becomes a zone and perhaps a word: counted at 8 bytes a byte of text and zones.
         budget.Take(text.Length * 8L);
         OcrResult result = DjVuText.Parse(text, info.Width, info.Height, orientation ?? info.Orientation, out string? zones);
+
+        // What the result keeps: its lines, words and strings. The chunk and the decoded text are done with.
+        long kept = 0;
+        foreach (OcrLine line in result.Lines)
+        {
+            foreach (OcrWord word in line.Words)
+            {
+                kept += 160 + (word.Text.Length * 2L);
+            }
+        }
+
+        budget.Release((text.Length * 8L) + data.Length);
+        budget.Take(kept);
         problem ??= zones;
         if (problem is not null && strict)
         {
@@ -231,7 +254,7 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
     /// Reads the metadata of a page's annotations (ANTa and ANTz chunks, 8.3.4) and of the shared files it includes, the
     /// shared ones first so that the page's own values win.
     /// </summary>
-    private static void Annotations(DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, DjVuBudget budget, bool strict, List<(string Id, string Message)> warnings, List<KeyValuePair<string, string>> metadata, ref string? xmp, int depth, HashSet<string> seen, List<DjVuLink>? links = null, int pageHeight = 0)
+    private static void Annotations(DjVuDocument document, DjVuComponent owner, List<DjVuChunk> chunks, DjVuBudget budget, bool strict, List<(string Id, string Message)> warnings, DjVuPairs metadata, ref string? xmp, int depth, HashSet<string> seen, List<DjVuLink>? links = null, int pageHeight = 0)
     {
         foreach (DjVuChunk chunk in chunks)
         {
@@ -267,21 +290,33 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
                 continue;
             }
 
+            budget.CancellationToken.ThrowIfCancellationRequested();
             byte[] data = Read(owner, chunk, budget);
             byte[]? text = data;
             string? problem = null;
             if (chunk.Id == "ANTz")
             {
-                text = Bzz.Decode(data, 0, data.Length, Array.MaxLength, budget.Input, out byte[] partial, out problem) ?? partial;
+                // Annotation text is metadata: all of a page's together stays within the metadata limit, as it unpacks too.
+                long room = Math.Max(0, budget.Input.Limits.MaxMetadataBytes - budget.AnnotationText);
+                text = Bzz.Decode(data, 0, data.Length, Math.Min(room, Array.MaxLength), budget.Input, out byte[] partial, out problem, out long past) ?? partial;
+                if (past > 0)
+                {
+                    budget.Input.CheckMetadataBytes(budget.AnnotationText + past);
+                }
             }
 
-            budget.Take(text.Length * 4L);
+            budget.AnnotationText += text.Length;
+            budget.Input.CheckMetadataBytes(budget.AnnotationText);
+
+            // The parse holds up to 24 bytes a byte of text; the pairs and links it keeps, up to 8.
+            budget.Take(text.Length * 24L);
             if (!DjVuAnnotations.Read(text, metadata, ref xmp, links, pageHeight))
             {
                 problem ??= $"The {chunk.Id} annotations are not well formed; what read before the fault is kept.";
             }
 
-            budget.Release(text.Length * 4L);
+            budget.Release(text.Length * 16L);
+            budget.Release(data.Length);
             if (problem is not null)
             {
                 if (strict)
