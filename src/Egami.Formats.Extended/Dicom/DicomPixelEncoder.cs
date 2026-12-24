@@ -40,7 +40,8 @@ internal static class DicomPixelEncoder
     /// data of <paramref name="syntax"/>, with the Image Pixel elements that change.
     /// </summary>
     /// <exception cref="NotSupportedException">The transfer syntax cannot hold the pixel data, such as signed values in JPEG Baseline.</exception>
-    public static DicomEncodedPixels Encode(DicomPixelLayout layout, Func<int, int[]> frame, DicomTransferSyntax syntax, DicomWriterOptions options, EgamiContext context)
+    public static DicomEncodedPixels Encode(DicomPixelLayout layout, Func<int, int[]> frame, DicomTransferSyntax syntax, DicomWriterOptions options, EgamiContext context,
+        Action<long>? checkHeld = null)
     {
         DicomPixelDecoder.DicomCodec codec = DicomPixelDecoder.CodecFor(syntax.Uid);
         long raw = (long)layout.Rows * layout.Columns * layout.SamplesPerPixel * layout.Frames * Math.Max(layout.BitsAllocated, 8) / 8;
@@ -57,6 +58,7 @@ internal static class DicomPixelEncoder
             ReadOnlyMemory<byte> data = coder.Encode(frame(f));
             fragments.Add(data);
             total += data.Length + (data.Length & 1) + 8;
+            checkHeld?.Invoke(total);
         }
 
         DicomPixelLayout written = coder.Layout;
@@ -315,10 +317,32 @@ internal static class DicomPixelEncoder
 
         public override string? Method => _near > 0 ? "ISO_14495_1" : null;
 
+        /// <summary>
+        /// Returns a frame's NEAR. The coder sees signed values as their two's complement, where the largest and the smallest
+        /// are neighbours, so NEAR is no more than the distance of any sample from either end: the decoded value then cannot
+        /// cross to the other end, and the error stays within NEAR.
+        /// </summary>
+        private int Near(int[] samples)
+        {
+            int near = _near;
+            if (near == 0 || !Source.IsSigned)
+            {
+                return near;
+            }
+
+            int largest = (1 << (Source.BitsStored - 1)) - 1;
+            foreach (int sample in samples)
+            {
+                near = Math.Min(near, Math.Max(0, Math.Min(largest - sample, sample + largest + 1)));
+            }
+
+            return near;
+        }
+
         public override ReadOnlyMemory<byte> Encode(int[] samples)
         {
             using MemoryStream output = new(Capacity(samples.Length));
-            JpegLsWriterOptions options = new() { Near = _near, Interleave = Source.SamplesPerPixel > 1 ? JpegLsInterleave.Line : JpegLsInterleave.None };
+            JpegLsWriterOptions options = new() { Near = Near(samples), Interleave = Source.SamplesPerPixel > 1 ? JpegLsInterleave.Line : JpegLsInterleave.None };
             JpegLsWriter.Write(output, Unsigned(samples, Source.BitsStored), Source.SamplesPerPixel, Source.Columns, Source.BitsStored, options);
             return output.GetBuffer().AsMemory(0, (int)output.Length);
         }

@@ -167,9 +167,12 @@ public sealed class DicomAnonymizer
         private readonly HashSet<string> _warned = new(StringComparer.Ordinal);
         private int? _shift;
         private bool _utf8;
+        private int _depth;
+        private EgamiContext _context = EgamiContext.Default;
 
         public DicomFile Anonymize(EgamiContext context)
         {
+            _context = context;
             List<DicomElement> elements = Rebuild(file.Dataset);
             DicomTransferSyntax syntax = file.TransferSyntax;
             List<(string Code, string Meaning)> codes = [("113100", "Basic Application Confidentiality Profile")];
@@ -264,6 +267,7 @@ public sealed class DicomAnonymizer
         private List<DicomElement> Rebuild(DicomDataset dataset)
         {
             List<DicomElement> output = new(dataset.Count);
+            _depth++;
             Dictionary<uint, (DicomElement Element, string Creator)>? creators = null;
             HashSet<uint>? usedBlocks = null;
             foreach (DicomElement element in dataset)
@@ -297,7 +301,10 @@ public sealed class DicomAnonymizer
                     DicomElement? kept = null;
                     if (creator is not null && DicomDeidentification.IsSafe(tag.Group, (byte)tag.Element, creator))
                     {
-                        kept = element.VR == DicomVR.SQ ? Recurse(element) : element;
+                        // An implicit VR file does not say a private element is a sequence; the table does.
+                        kept = element.VR == DicomVR.SQ ? Recurse(element)
+                            : DicomDeidentification.IsSafeSequence(tag.Group, (byte)tag.Element, creator) ? ReadSequence(element)
+                            : element;
                     }
                     else if (element.VR == DicomVR.SQ)
                     {
@@ -344,7 +351,29 @@ public sealed class DicomAnonymizer
                 }
             }
 
+            _depth--;
             return output;
+        }
+
+        /// <summary>
+        /// Returns a sequence that was read as bytes with the profile applied to each of its items, or <see langword="null"/>,
+        /// which removes it, when it does not read as a sequence or nests too deep.
+        /// </summary>
+        private DicomElement? ReadSequence(DicomElement element)
+        {
+            if (element.Fragments is null && element.RawValue.IsEmpty)
+            {
+                return element;
+            }
+
+            if (element.Fragments is not null || _depth >= DicomParser.MaxDepth)
+            {
+                return null;
+            }
+
+            using EgamiInput input = new(Stream.Null, _context, default);
+            List<DicomDataset>? items = DicomParser.TryReadItems(element.RawValue, element.Characters, _depth, input);
+            return items is null ? null : Items(element, [.. items.Select(i => new DicomDataset(Rebuild(i)))]);
         }
 
         /// <summary>Returns a sequence with the profile applied to each of its items.</summary>

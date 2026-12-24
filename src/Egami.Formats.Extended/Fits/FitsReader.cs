@@ -46,17 +46,17 @@ internal sealed class FitsReader : ExtendedReader, IMultiImageReader
 
         long pixels = (long)hdu.Width * hdu.Height;
         int planes = page.Rgb ? 3 : 1;
-        input.CheckMemory(WorkingBytes(page));
+        // Held at once: the values, then beside them either what decoding takes or the raster.
+        long valueBytes = pixels * planes * sizeof(float);
+        long decoding = hdu.Kind == FitsHduKind.CompressedImage ? FitsTiles.DecodingBytes(hdu) : pixels * planes * (Math.Abs(hdu.Bitpix) / 8);
+        input.CheckMemory(FitsTiles.Add(valueBytes, Math.Max(valueBytes, decoding)));
         float[] values = new float[pixels * planes];
         long rowsRead;
         int damagedTiles = 0;
         if (hdu.Kind == FitsHduKind.CompressedImage)
         {
-            input.CheckMemory(hdu.DataLength + (pixels * hdu.Planes * 4));
             byte[] data = InputData.ReadToEnd(input, hdu.DataLength, out int length);
-            float[] all = new float[pixels * hdu.Planes];
-            damagedTiles = FitsTiles.Decode<float>(data.AsSpan(0, length), hdu, all);
-            all.AsSpan((int)(pixels * page.Plane), values.Length).CopyTo(values);
+            damagedTiles = FitsTiles.Decode<float>(data.AsSpan(0, length), hdu, values, page.Plane, planes, input.CancellationToken);
             rowsRead = hdu.Height;
         }
         else

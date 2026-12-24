@@ -27,7 +27,8 @@ public sealed class DicomAnonymizerOptions
     /// <summary>
     /// Gets whether private attributes PS3.15 lists as safe (table E.3.10-1) are kept, with the Private Creator elements their
     /// blocks need: the Retain Safe Private Option. Other private attributes are removed; a private sequence that is not listed
-    /// is kept only for the safe attributes inside it.
+    /// is kept only for the safe attributes inside it. A sequence has the profile applied to its items, also when the file does
+    /// not say it is one; a safe sequence that does not read as one is removed.
     /// </summary>
     public bool RetainSafePrivate { get; init; }
 

@@ -85,7 +85,13 @@ internal static class DicomFileWriter
         using EgamiInput input = new(Stream.Null, context, default);
         DicomImageInfo info = DicomImageInfo.Read(file);
         DicomPixelDecoder decoder = new(info, input, new ReaderOptions { Recovery = RecoveryMode.Strict }, static (_, _) => { });
-        decoder.CheckSupported();
+        decoder.CheckFramesPresent();
+        if (DicomPixelDecoder.CodecFor(target.Uid) == DicomPixelDecoder.DicomCodec.Native)
+        {
+            // Native pixel data is built whole in memory.
+            input.CheckMemory((((long)info.Rows * info.Columns * info.SamplesPerPixel * info.Frames * info.BitsAllocated) + 7) / 8);
+        }
+
         DicomSamples first = decoder.Decode(0);
         DicomPixelLayout layout = new(info.Rows, info.Columns, info.SamplesPerPixel, info.BitsAllocated, info.BitsStored, info.HighBit, info.IsSigned,
             Photometric(info, first), info.Frames);
@@ -96,7 +102,7 @@ internal static class DicomFileWriter
             return samples;
         }
 
-        return DicomPixelEncoder.Encode(layout, Frame, target, options, context);
+        return DicomPixelEncoder.Encode(layout, Frame, target, options, context, input.CheckMemory);
     }
 
     /// <summary>Returns whether the pixel data goes into the target as it is: native little-endian into native, or already in its encapsulated transfer syntax.</summary>
