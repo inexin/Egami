@@ -89,10 +89,10 @@ public enum BarcodePrintIssue
 /// <param name="Parameter">What was measured.</param>
 /// <param name="Value">
 /// The measured value: percent for contrast, modulation, defects, decodability, the 2D measurements, minimum reflectance (the
-/// darkest as a share of the lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole barcode is the
-/// average over its scan lines.
+/// darkest as a share of the lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole linear
+/// barcode is the average over its scan lines.
 /// </param>
-/// <param name="Score">The score; a value of a whole barcode is the average over its scan lines.</param>
+/// <param name="Score">The score; a score of a whole linear barcode is the average over its scan lines.</param>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-print-check"/>
 /// </example>
@@ -163,7 +163,10 @@ public sealed class BarcodePrintCheck
     /// <summary>Gets the barcode that was read.</summary>
     public BarcodeResult Barcode { get; }
 
-    /// <summary>Gets the score from 0.0 to 4.0, the average of the scan lines' scores, or <see langword="null"/> when there is none (see <see cref="Issue"/>).</summary>
+    /// <summary>
+    /// Gets the score from 0.0 to 4.0: for a linear barcode the average of the scan lines' scores, for a 2D symbol its lowest
+    /// measurement's. <see langword="null"/> when there is none (see <see cref="Issue"/>).
+    /// </summary>
     public double? Score { get; }
 
     /// <summary>
