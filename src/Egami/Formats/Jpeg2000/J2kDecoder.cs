@@ -251,19 +251,14 @@ internal sealed class J2kDecoder
             for (int r = 0; r <= top; r++)
             {
                 J2kResolution res = tc.Resolutions[r];
-                foreach (J2kPrecinctBand[]? precinct in res.Precincts)
+                foreach (J2kPrecinctBand[] precinct in res.Built())
                 {
-                    if (precinct is null)
-                    {
-                        continue;
-                    }
-
                     for (int b = 0; b < precinct.Length; b++)
                     {
                         J2kBand band = res.Bands[b];
-                        foreach (J2kCodeBlock block in precinct[b].Blocks)
+                        foreach (J2kCodeBlock? block in precinct[b].Blocks)
                         {
-                            if (block.Bytes == 0)
+                            if (block is null || block.Bytes == 0)
                             {
                                 continue;
                             }

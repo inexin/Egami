@@ -108,7 +108,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
             return (RasterAccess.Buffered, width * height * pixels.Layout.BytesPerPixel);
         }
 
-        (int[] starts, _) = Bands(stream, reduce, Banded(stream));
+        (int[] starts, _) = Bands(stream, reduce, Banded(stream, reduce));
         return (RasterAccess.Streamed, WorkingBytesOf(stream, reduce, starts, pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1)));
     }
 
@@ -129,7 +129,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
             samples += (long)w * h;
         }
 
-        long tile = Math.Min(samples, (long)Math.Min(stream.TileWidth, stream.Width) * Math.Min(stream.TileHeight, stream.Height) * stream.Components.Length);
+        long tile = Math.Min(samples, (long)Math.Min(stream.TileWidth, stream.Width - stream.OffsetX) * Math.Min(stream.TileHeight, stream.Height - stream.OffsetY) * stream.Components.Length);
         return (samples + tile) * 4;
     }
 

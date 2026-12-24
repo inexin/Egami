@@ -32,9 +32,6 @@ internal sealed class J2kCodeBlock
     internal int X1;
     internal int Y1;
 
-    /// <summary>Whether a packet has included the code-block yet.</summary>
-    internal bool Included;
-
     /// <summary>The number of missing most significant bit-planes, from the zero bit-plane tag tree.</summary>
     internal int ZeroPlanes;
 
@@ -76,17 +73,32 @@ internal sealed class J2kCodeBlock
 /// <summary>The part of one subband a precinct covers: its code-blocks and their tag trees (T.800 B.6 and B.10.2).</summary>
 internal sealed class J2kPrecinctBand
 {
-    internal J2kPrecinctBand(J2kCodeBlock[] blocks, int blocksWide, int blocksHigh)
+    private readonly int _x0;
+    private readonly int _y0;
+    private readonly int _x1;
+    private readonly int _y1;
+    private readonly int _xcb;
+    private readonly int _ycb;
+
+    /// <summary>Takes the precinct's rectangle in the subband, empty when it has none, and the code-block exponents.</summary>
+    internal J2kPrecinctBand(int x0, int y0, int x1, int y1, int xcb, int ycb)
     {
-        Blocks = blocks;
-        BlocksWide = blocksWide;
-        BlocksHigh = blocksHigh;
-        Inclusion = new J2kTagTree(blocksWide, blocksHigh);
-        ZeroPlanes = new J2kTagTree(blocksWide, blocksHigh);
+        (_x0, _y0, _x1, _y1, _xcb, _ycb) = (x0, y0, x1, y1, xcb, ycb);
+        int high = 0;
+        if (x0 < x1 && y0 < y1)
+        {
+            BlocksWide = ((x1 - 1) >> xcb) - (x0 >> xcb) + 1;
+            high = ((y1 - 1) >> ycb) - (y0 >> ycb) + 1;
+        }
+
+        BlocksHigh = high;
+        Blocks = high == 0 ? [] : new J2kCodeBlock?[BlocksWide * high];
+        Inclusion = new J2kTagTree(BlocksWide, high);
+        ZeroPlanes = new J2kTagTree(BlocksWide, high);
     }
 
-    /// <summary>The code-blocks in raster order.</summary>
-    internal J2kCodeBlock[] Blocks { get; }
+    /// <summary>The code-blocks in raster order, <see langword="null"/> until a packet includes one.</summary>
+    internal J2kCodeBlock?[] Blocks { get; }
 
     internal int BlocksWide { get; }
 
@@ -95,6 +107,30 @@ internal sealed class J2kPrecinctBand
     internal J2kTagTree Inclusion { get; }
 
     internal J2kTagTree ZeroPlanes { get; }
+
+    /// <summary>Makes code-block <paramref name="index"/>, clipped to the precinct (B.7).</summary>
+    internal J2kCodeBlock Add(int index)
+    {
+        long x = (long)((_x0 >> _xcb) + (index % BlocksWide)) << _xcb;
+        long y = (long)((_y0 >> _ycb) + (index / BlocksWide)) << _ycb;
+        return Blocks[index] = new J2kCodeBlock
+        {
+            X0 = (int)Math.Max(x, _x0),
+            Y0 = (int)Math.Max(y, _y0),
+            X1 = (int)Math.Min(x + (1L << _xcb), _x1),
+            Y1 = (int)Math.Min(y + (1L << _ycb), _y1),
+        };
+    }
+}
+
+/// <summary>A precinct's tier-2 state.</summary>
+internal struct J2kPrecinct
+{
+    /// <summary>The precinct's part of each band; built when a packet first has something for it.</summary>
+    internal J2kPrecinctBand[]? Bands;
+
+    /// <summary>The next layer the precinct's packet carries, so a progression that passes a packet twice reads it once.</summary>
+    internal int NextLayer;
 }
 
 /// <summary>A subband of one resolution of a tile-component (T.800 B.5).</summary>
@@ -148,11 +184,46 @@ internal sealed class J2kResolution
     /// <summary>The subbands: LL alone at resolution 0, else HL, LH and HH.</summary>
     internal J2kBand[] Bands = [];
 
-    /// <summary>Each precinct's part of each band, by precinct index then band; built when a packet first needs it.</summary>
-    internal J2kPrecinctBand[]?[] Precincts = [];
+    /// <summary>The number of layers every precinct has had its packet of, by the progressions that have run.</summary>
+    internal int LayersRead;
 
-    /// <summary>The next layer each precinct's packet carries, so a progression that passes a packet twice reads it once.</summary>
-    internal int[] NextLayer = [];
+    // Precincts are held in pages made when a packet first reaches one, so that the memory follows the data, not the header.
+    private const int PageSize = 256;
+    private J2kPrecinct[]? _first;
+    private Dictionary<int, J2kPrecinct[]>? _others;
+
+    /// <summary>Returns precinct <paramref name="k"/>'s state.</summary>
+    internal ref J2kPrecinct State(int k)
+    {
+        if (k < PageSize)
+        {
+            _first ??= new J2kPrecinct[Math.Min(PrecinctCount, PageSize)];
+            return ref _first[k];
+        }
+
+        _others ??= [];
+        if (!_others.TryGetValue(k / PageSize, out J2kPrecinct[]? page))
+        {
+            _others.Add(k / PageSize, page = new J2kPrecinct[PageSize]);
+        }
+
+        return ref page[k % PageSize];
+    }
+
+    /// <summary>Lists the precincts that packets have built.</summary>
+    internal IEnumerable<J2kPrecinctBand[]> Built()
+    {
+        foreach (J2kPrecinct[] page in (_others?.Values ?? Enumerable.Empty<J2kPrecinct[]>()).Prepend(_first ?? []))
+        {
+            foreach (J2kPrecinct precinct in page)
+            {
+                if (precinct.Bands is { } bands)
+                {
+                    yield return bands;
+                }
+            }
+        }
+    }
 
     internal int Width => X1 - X0;
 

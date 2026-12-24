@@ -83,15 +83,26 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
 
     /// <summary>
     /// Gets whether rows can stream a row of tiles at a time: every component's rows of a tile row are its own, which holds
-    /// when no component is subsampled vertically or every tile row starts on a multiple of each component's step.
+    /// when no component is subsampled vertically or every tile row starts on a multiple of each component's step, and at
+    /// <paramref name="reduce"/> every band still has a row of each.
     /// </summary>
-    private static bool Banded(J2kCodestream stream)
+    private static bool Banded(J2kCodestream stream, int reduce)
     {
         foreach (J2kComponent component in stream.Components)
         {
             if (component.Dy != 1 && (stream.TileHeight % component.Dy != 0 || stream.TileOffsetY % component.Dy != 0 || stream.OffsetY % component.Dy != 0))
             {
                 return false;
+            }
+
+            for (int ty = 0; component.Dy != 1 && ty < stream.TilesY; ty++)
+            {
+                (_, int y0, _, int y1) = stream.TileRect(ty * stream.TilesX);
+                bool output = J2kTier2.CeilShift(y1, reduce) > J2kTier2.CeilShift(y0, reduce);
+                if (output && J2kTier2.CeilShift(J2kTier2.CeilDiv(y1, component.Dy), reduce) == J2kTier2.CeilShift(J2kTier2.CeilDiv(y0, component.Dy), reduce))
+                {
+                    return false;
+                }
             }
         }
 
@@ -159,7 +170,7 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             }
 
             _yuv = _pixels.Model == J2kModel.Sycc && PlaneFormat(stream, _pixels) is (ChromaFormat format, _) && format != ChromaFormat.Yuv444;
-            (_bandStarts, _bandRows) = Bands(stream, _reduce, !_yuv && Banded(stream));
+            (_bandStarts, _bandRows) = Bands(stream, _reduce, !_yuv && Banded(stream, _reduce));
             (Access, long working) = Holding(stream, _pixels, options);
             if (working > input.Limits.MaxTotalBytes)
             {
@@ -424,8 +435,8 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             samples += (long)w * Math.Min(h, tallest + 1);
         }
 
-        long tileWidth = J2kTier2.CeilShift(Math.Min(stream.TileWidth, stream.Width), reduce);
-        long tileHeight = J2kTier2.CeilShift(Math.Min(stream.TileHeight, stream.Height), reduce);
+        long tileWidth = J2kTier2.CeilShift(Math.Min(stream.TileWidth, stream.Width - stream.OffsetX), reduce);
+        long tileHeight = J2kTier2.CeilShift(Math.Min(stream.TileHeight, stream.Height - stream.OffsetY), reduce);
         long tile = Math.Min(samples, tileWidth * tileHeight * stream.Components.Length);
         return (samples + tile) * 4;
     }

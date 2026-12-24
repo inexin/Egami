@@ -84,13 +84,13 @@ internal sealed class J2kTileData
     internal J2kCodingStyle? Cod { get; set; }
 
     /// <summary>Gets or sets the tile's COC for each component, or <see langword="null"/>.</summary>
-    internal J2kCodingStyle?[]? Coc { get; set; }
+    internal Dictionary<int, J2kCodingStyle>? Coc { get; set; }
 
     internal J2kQuantization? Qcd { get; set; }
 
-    internal J2kQuantization?[]? Qcc { get; set; }
+    internal Dictionary<int, J2kQuantization>? Qcc { get; set; }
 
-    internal int[]? RoiShifts { get; set; }
+    internal Dictionary<int, int>? RoiShifts { get; set; }
 
     /// <summary>Gets or sets the effective coding style of each component, once worked out.</summary>
     internal J2kCodingStyle[]? Styles { get; set; }
@@ -842,7 +842,8 @@ internal sealed class J2kCodestream
                         tileData.Cod = ReadCod(body);
                         break;
                     case Coc when first:
-                        tileData.Coc ??= new J2kCodingStyle?[Components.Length];
+                        // Only the components named: an array of all of them in every tile would dwarf the file.
+                        tileData.Coc ??= [];
                         (int cc, J2kCodingStyle cs) = ReadCoc(body);
                         tileData.Coc[cc] = cs;
                         break;
@@ -850,12 +851,12 @@ internal sealed class J2kCodestream
                         tileData.Qcd = ReadQuantization(body);
                         break;
                     case Qcc when first:
-                        tileData.Qcc ??= new J2kQuantization?[Components.Length];
+                        tileData.Qcc ??= [];
                         int qc = ComponentIndex(body);
                         tileData.Qcc[qc] = ReadQuantization(body[ComponentBytes..]);
                         break;
                     case Rgn when first:
-                        tileData.RoiShifts ??= (int[])RoiShifts.Clone();
+                        tileData.RoiShifts ??= [];
                         (int rc, int shift) = ReadRgn(body);
                         tileData.RoiShifts[rc] = shift;
                         break;
@@ -963,6 +964,9 @@ internal sealed class J2kCodestream
             Tiles[tile]!.PacketHeaders.Add(joined.AsMemory(position, take));
             position += take;
         }
+
+        // Rows decode a row of tiles per call: the tiles take their headers once.
+        PackedHeaders.Clear();
     }
 
     /// <summary>
@@ -978,7 +982,7 @@ internal sealed class J2kCodestream
         }
 
         J2kCodingStyle cod = tile?.Cod ?? MainCod;
-        J2kCodingStyle? coc = tile?.Coc?[c] ?? (tile?.Cod is null ? MainCoc[c] : null);
+        J2kCodingStyle? coc = tile?.Coc?.GetValueOrDefault(c) ?? (tile?.Cod is null ? MainCoc[c] : null);
         return coc is null ? cod : Merge(cod, coc);
     }
 
@@ -1000,9 +1004,9 @@ internal sealed class J2kCodestream
     }
 
     /// <summary>Returns the quantization of a component: the tile's QCC, the tile's QCD, the main QCC, then the main QCD (A.6.4).</summary>
-    internal J2kQuantization Quantization(J2kTileData? tile, int c) => tile?.Qcc?[c] ?? tile?.Qcd ?? MainQcc[c] ?? MainQcd;
+    internal J2kQuantization Quantization(J2kTileData? tile, int c) => tile?.Qcc?.GetValueOrDefault(c) ?? tile?.Qcd ?? MainQcc[c] ?? MainQcd;
 
-    internal int RoiShift(J2kTileData? tile, int c) => tile?.RoiShifts?[c] ?? RoiShifts[c];
+    internal int RoiShift(J2kTileData? tile, int c) => tile?.RoiShifts is { } shifts && shifts.TryGetValue(c, out int shift) ? shift : RoiShifts[c];
 
     /// <summary>Returns tile <paramref name="index"/>'s rectangle on the reference grid (B.3).</summary>
     internal (int X0, int Y0, int X1, int Y1) TileRect(int index)

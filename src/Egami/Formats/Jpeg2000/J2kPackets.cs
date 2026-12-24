@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Egami.Formats.Jpeg2000;
 
@@ -155,8 +156,6 @@ internal sealed class J2kTier2
                 res.PrecinctsHigh = CeilShift(res.Y1, res.PrecinctHeight) - (res.Y0 >> res.PrecinctHeight);
             }
 
-            res.Precincts = new J2kPrecinctBand[]?[res.PrecinctCount];
-            res.NextLayer = new int[res.PrecinctCount];
             if (r == 0)
             {
                 res.Bands = [Band(tc, component, 0, levels, 0, levels)];
@@ -241,34 +240,7 @@ internal sealed class J2kTier2
             long y0 = Math.Max(startY, band.Y0);
             long x1 = Math.Min(startX + (1L << ppx), band.X1);
             long y1 = Math.Min(startY + (1L << ppy), band.Y1);
-            if (x0 >= x1 || y0 >= y1)
-            {
-                bands[b] = new J2kPrecinctBand([], 0, 0);
-                continue;
-            }
-
-            int cbx0 = (int)(x0 >> xcb);
-            int cby0 = (int)(y0 >> ycb);
-            int wide = (int)(((x1 - 1) >> xcb) - cbx0 + 1);
-            int high = (int)(((y1 - 1) >> ycb) - cby0 + 1);
-            J2kCodeBlock[] blocks = new J2kCodeBlock[wide * high];
-            for (int j = 0; j < high; j++)
-            {
-                for (int i = 0; i < wide; i++)
-                {
-                    long bx = (long)(cbx0 + i) << xcb;
-                    long by = (long)(cby0 + j) << ycb;
-                    blocks[(j * wide) + i] = new J2kCodeBlock
-                    {
-                        X0 = (int)Math.Max(bx, x0),
-                        Y0 = (int)Math.Max(by, y0),
-                        X1 = (int)Math.Min(bx + (1L << xcb), x1),
-                        Y1 = (int)Math.Min(by + (1L << ycb), y1),
-                    };
-                }
-            }
-
-            bands[b] = new J2kPrecinctBand(blocks, wide, high);
+            bands[b] = x0 >= x1 || y0 >= y1 ? new J2kPrecinctBand(0, 0, 0, 0, xcb, ycb) : new J2kPrecinctBand((int)x0, (int)y0, (int)x1, (int)y1, xcb, ycb);
         }
 
         return bands;
@@ -331,247 +303,183 @@ internal sealed class J2kTier2
     /// <summary>Walks one progression (B.12) over layers below <paramref name="le"/>, resolutions and components in range.</summary>
     private void Progress(int order, int le, int rs, int re, int cs, int ce, CancellationToken cancellationToken)
     {
-        int layers = _components[0].Style.Layers;
-        le = Math.Min(le, layers);
+        cancellationToken.ThrowIfCancellationRequested();
+        le = Math.Min(le, _components[0].Style.Layers);
         ce = Math.Min(ce, _components.Length);
-        int maxResolutions = 0;
-        foreach (J2kTileComponent tc in _components)
+
+        // Only the component and resolution pairs with packets left below layer le: a progression over the others reads
+        // nothing, so it must not walk their precincts.
+        List<(int C, int R)> pairs = [];
+        for (int c = cs; c < ce; c++)
         {
-            maxResolutions = Math.Max(maxResolutions, tc.Resolutions.Length);
+            J2kResolution[] resolutions = _components[c].Resolutions;
+            for (int r = rs; r < Math.Min(re, resolutions.Length); r++)
+            {
+                if (resolutions[r].PrecinctCount > 0 && resolutions[r].LayersRead < le)
+                {
+                    pairs.Add((c, r));
+                }
+            }
         }
 
-        re = Math.Min(re, maxResolutions);
+        if (order <= 2)
+        {
+            pairs.Sort(static (a, b) => a.R != b.R ? a.R.CompareTo(b.R) : a.C.CompareTo(b.C));
+        }
+
+        Span<(int C, int R)> all = CollectionsMarshal.AsSpan(pairs);
         switch (order)
         {
             case 0:
                 // Layer, resolution, component, position.
-                for (int l = 0; l < le; l++)
-                {
-                    for (int r = rs; r < re; r++)
-                    {
-                        for (int c = cs; c < ce; c++)
-                        {
-                            AllPrecincts(l, c, r);
-                        }
-                    }
-
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
-
+                ByLayer(all, le, cancellationToken);
                 break;
             case 1:
-                // Resolution, layer, component, position.
-                for (int r = rs; r < re; r++)
-                {
-                    for (int l = 0; l < le; l++)
-                    {
-                        for (int c = cs; c < ce; c++)
-                        {
-                            AllPrecincts(l, c, r);
-                        }
-                    }
-
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
-
-                break;
             case 2:
-                // Resolution, position, component, layer.
-                for (int r = rs; r < re; r++)
+                // Resolution, then layer, component, position, or position, component, layer.
+                for (int from = 0, to = 0; from < all.Length; from = to)
                 {
-                    List<(int C, int R)> pairs = [];
-                    for (int c = cs; c < ce; c++)
+                    while (to < all.Length && all[to].R == all[from].R)
                     {
-                        pairs.Add((c, r));
+                        to++;
                     }
 
-                    foreach (long y in Positions(pairs, vertical: true))
+                    if (order == 1)
                     {
-                        foreach (long x in Positions(pairs, vertical: false))
-                        {
-                            for (int c = cs; c < ce; c++)
-                            {
-                                if (PrecinctAt(c, r, x, y, out int k))
-                                {
-                                    Layers(c, r, k, le);
-                                }
-                            }
-                        }
+                        ByLayer(all[from..to], le, cancellationToken);
                     }
-
-                    cancellationToken.ThrowIfCancellationRequested();
+                    else
+                    {
+                        ByPosition(all[from..to], le, cancellationToken);
+                    }
                 }
 
                 break;
             case 3:
                 // Position, component, resolution, layer.
-                {
-                    List<(int C, int R)> pairs = [];
-                    for (int c = cs; c < ce; c++)
-                    {
-                        for (int r = rs; r < Math.Min(re, _components[c].Resolutions.Length); r++)
-                        {
-                            pairs.Add((c, r));
-                        }
-                    }
-
-                    foreach (long y in Positions(pairs, vertical: true))
-                    {
-                        foreach (long x in Positions(pairs, vertical: false))
-                        {
-                            for (int c = cs; c < ce; c++)
-                            {
-                                for (int r = rs; r < re; r++)
-                                {
-                                    if (PrecinctAt(c, r, x, y, out int k))
-                                    {
-                                        Layers(c, r, k, le);
-                                    }
-                                }
-                            }
-                        }
-
-                        cancellationToken.ThrowIfCancellationRequested();
-                    }
-                }
-
+                ByPosition(all, le, cancellationToken);
                 break;
             case 4:
                 // Component, position, resolution, layer.
-                for (int c = cs; c < ce; c++)
+                for (int from = 0, to = 0; from < all.Length; from = to)
                 {
-                    List<(int C, int R)> pairs = [];
-                    for (int r = rs; r < Math.Min(re, _components[c].Resolutions.Length); r++)
+                    while (to < all.Length && all[to].C == all[from].C)
                     {
-                        pairs.Add((c, r));
+                        to++;
                     }
 
-                    foreach (long y in Positions(pairs, vertical: true))
-                    {
-                        foreach (long x in Positions(pairs, vertical: false))
-                        {
-                            for (int r = rs; r < re; r++)
-                            {
-                                if (PrecinctAt(c, r, x, y, out int k))
-                                {
-                                    Layers(c, r, k, le);
-                                }
-                            }
-                        }
-                    }
-
-                    cancellationToken.ThrowIfCancellationRequested();
+                    ByPosition(all[from..to], le, cancellationToken);
                 }
 
                 break;
         }
-    }
 
-    private void AllPrecincts(int l, int c, int r)
-    {
-        J2kTileComponent tc = _components[c];
-        if (r >= tc.Resolutions.Length)
+        foreach ((int c, int r) in all)
         {
-            return;
-        }
-
-        J2kResolution res = tc.Resolutions[r];
-        for (int k = 0; k < res.PrecinctCount; k++)
-        {
-            Packet(l, tc, r, k);
+            _components[c].Resolutions[r].LayersRead = le;
         }
     }
 
-    private void Layers(int c, int r, int k, int le)
+    /// <summary>Reads the pairs' packets below layer <paramref name="le"/> a layer at a time.</summary>
+    private void ByLayer(ReadOnlySpan<(int C, int R)> pairs, int le, CancellationToken cancellationToken)
     {
-        J2kTileComponent tc = _components[c];
-        for (int l = tc.Resolutions[r].NextLayer[k]; l < le; l++)
+        int first = le;
+        foreach ((int c, int r) in pairs)
         {
-            Packet(l, tc, r, k);
+            first = Math.Min(first, _components[c].Resolutions[r].LayersRead);
+        }
+
+        for (int l = first; l < le; l++)
+        {
+            foreach ((int c, int r) in pairs)
+            {
+                J2kTileComponent tc = _components[c];
+                J2kResolution res = tc.Resolutions[r];
+                if (res.LayersRead > l)
+                {
+                    continue;
+                }
+
+                for (int k = 0; k < res.PrecinctCount; k++)
+                {
+                    Packet(l, tc, r, k);
+                }
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
         }
     }
 
     /// <summary>
-    /// Returns the reference grid positions, from the tile's corner, where a precinct of any of the component and resolution pairs
-    /// starts (B.12.1.3), in order.
+    /// Reads the pairs' packets below layer <paramref name="le"/> by the reference grid position each precinct starts at
+    /// (B.12.1.3), top to bottom and left to right, and at one position by component and then resolution. A pair's precincts
+    /// start in raster order, so the pairs are merged: the work follows the number of precincts, not of positions.
     /// </summary>
-    private List<long> Positions(List<(int C, int R)> pairs, bool vertical)
+    private void ByPosition(ReadOnlySpan<(int C, int R)> pairs, int le, CancellationToken cancellationToken)
     {
-        long start = vertical ? _ty0 : _tx0;
-        long end = vertical ? _ty1 : _tx1;
-        SortedSet<long> positions = [start];
+        PriorityQueue<(int C, int R, int K), (long Y, long X, int C, int R)> next = new(pairs.Length);
         foreach ((int c, int r) in pairs)
         {
-            J2kTileComponent tc = _components[c];
-            if (r >= tc.Resolutions.Length || tc.Resolutions[r].PrecinctCount == 0)
-            {
-                continue;
-            }
-
-            J2kResolution res = tc.Resolutions[r];
-            int levels = tc.Resolutions.Length - 1;
-            int shift = (vertical ? res.PrecinctHeight : res.PrecinctWidth) + levels - r;
-            long step = (long)(vertical ? _stream.Components[c].Dy : _stream.Components[c].Dx) << Math.Min(shift, 40);
-            for (long p = ((start / step) + 1) * step; p < end; p += step)
-            {
-                positions.Add(p);
-            }
+            next.Enqueue((c, r, 0), Position(c, r, 0));
         }
 
-        return [.. positions];
+        int read = 0;
+        while (next.TryDequeue(out (int C, int R, int K) precinct, out _))
+        {
+            (int c, int r, int k) = precinct;
+            J2kTileComponent tc = _components[c];
+            J2kResolution res = tc.Resolutions[r];
+            for (int l = res.State(k).NextLayer; l < le; l++)
+            {
+                Packet(l, tc, r, k);
+            }
+
+            if (k + 1 < res.PrecinctCount)
+            {
+                next.Enqueue((c, r, k + 1), Position(c, r, k + 1));
+            }
+
+            if ((++read & 1023) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+        }
     }
 
-    /// <summary>Returns whether a precinct of component <paramref name="c"/> at resolution <paramref name="r"/> starts at (x, y), and which.</summary>
-    private bool PrecinctAt(int c, int r, long x, long y, out int k)
+    /// <summary>Returns where precinct <paramref name="k"/> of a component's resolution starts on the reference grid, and the pair.</summary>
+    private (long Y, long X, int C, int R) Position(int c, int r, int k)
     {
-        k = 0;
         J2kTileComponent tc = _components[c];
-        if (r >= tc.Resolutions.Length)
-        {
-            return false;
-        }
-
         J2kResolution res = tc.Resolutions[r];
-        if (res.PrecinctCount == 0)
-        {
-            return false;
-        }
-
         J2kComponent component = _stream.Components[c];
-        int levels = tc.Resolutions.Length - 1;
-        int down = levels - r;
-        int shiftX = Math.Min(res.PrecinctWidth + down, 40);
-        int shiftY = Math.Min(res.PrecinctHeight + down, 40);
-        bool atX = x % ((long)component.Dx << shiftX) == 0 || (x == _tx0 && (((long)res.X0 << down) & ((1L << shiftX) - 1)) != 0);
-        bool atY = y % ((long)component.Dy << shiftY) == 0 || (y == _ty0 && (((long)res.Y0 << down) & ((1L << shiftY) - 1)) != 0);
-        if (!atX || !atY)
-        {
-            return false;
-        }
+        int down = tc.Resolutions.Length - 1 - r;
+        return (
+            Start(_ty0, res.Y0, res.PrecinctHeight, down, component.Dy, k / res.PrecinctsWide),
+            Start(_tx0, res.X0, res.PrecinctWidth, down, component.Dx, k % res.PrecinctsWide),
+            c,
+            r);
 
-        long rx = CeilDiv(x, (long)component.Dx << down);
-        long ry = CeilDiv(y, (long)component.Dy << down);
-        long px = (rx >> res.PrecinctWidth) - (res.X0 >> res.PrecinctWidth);
-        long py = (ry >> res.PrecinctHeight) - (res.Y0 >> res.PrecinctHeight);
-        if (px < 0 || py < 0 || px >= res.PrecinctsWide || py >= res.PrecinctsHigh)
+        static long Start(int tileStart, int corner, int exponent, int down, int step, int index)
         {
-            return false;
+            // The first precinct starts at the tile's edge when the resolution's corner is not on a precinct boundary.
+            int shift = Math.Min(exponent + down, 40);
+            return index == 0 && (((long)corner << down) & ((1L << shift) - 1)) != 0
+                ? tileStart
+                : ((long)(corner >> exponent) + index) * ((long)step << shift);
         }
-
-        k = (int)(px + (py * res.PrecinctsWide));
-        return true;
     }
 
     /// <summary>Reads packet (l, r, k) of a tile-component (B.9 and B.10), unless an earlier progression read it.</summary>
     private void Packet(int l, J2kTileComponent tc, int r, int k)
     {
         J2kResolution res = tc.Resolutions[r];
-        if (res.NextLayer[k] != l)
+        ref J2kPrecinct state = ref res.State(k);
+        if (state.NextLayer != l)
         {
             return;
         }
 
-        res.NextLayer[k] = l + 1;
+        state.NextLayer = l + 1;
         PacketCount++;
         ReadOnlySpan<byte> data = _data.Span;
         J2kCodingStyle style = tc.Style;
@@ -585,26 +493,28 @@ internal sealed class J2kTier2
             throw new EndOfDataException();
         }
 
-        J2kPrecinctBand[] precinct = res.Precincts[k] ??= Precinct(tc, r, k);
         ReadOnlySpan<byte> headers = _packed ? _headers.Span : data;
         int start = _packed ? _headerPosition : _position;
         J2kBitReader bits = new(headers, start);
         _pending.Clear();
         bool ht = (style.BlockStyle & 0x40) != 0;
+
+        // An empty packet, one 0 bit, builds nothing.
         if (bits.Bit() != 0)
         {
+            J2kPrecinctBand[] precinct = state.Bands ??= Precinct(tc, r, k);
             foreach (J2kPrecinctBand band in precinct)
             {
                 for (int i = 0; i < band.Blocks.Length; i++)
                 {
-                    J2kCodeBlock block = band.Blocks[i];
-                    bool included = block.Included ? bits.Bit() != 0 : band.Inclusion.Decode(ref bits, i, l + 1);
+                    J2kCodeBlock? block = band.Blocks[i];
+                    bool included = block is not null ? bits.Bit() != 0 : band.Inclusion.Decode(ref bits, i, l + 1);
                     if (!included)
                     {
                         continue;
                     }
 
-                    if (!block.Included)
+                    if (block is null)
                     {
                         int threshold = 1;
                         while (!band.ZeroPlanes.Decode(ref bits, i, threshold))
@@ -615,8 +525,8 @@ internal sealed class J2kTier2
                             }
                         }
 
+                        block = band.Add(i);
                         block.ZeroPlanes = band.ZeroPlanes.Value(i);
-                        block.Included = true;
                     }
 
                     int passes = PassCount(ref bits);

@@ -167,9 +167,10 @@ internal sealed class Jp2File
                 throw new InvalidDataException($"A box ('{TypeName(type)}') is shorter than its header.");
             }
 
-            ulong end = Math.Min((ulong)at + length, (ulong)span.Length);
-            boxes.Add((type, data[(at + head)..(int)end]));
-            at = (int)end;
+            // Compared, not added: a 64-bit length near the top would wrap.
+            int end = length > (ulong)(span.Length - at) ? span.Length : at + (int)length;
+            boxes.Add((type, data[(at + head)..end]));
+            at = end;
         }
 
         return boxes;
