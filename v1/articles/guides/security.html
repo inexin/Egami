@@ -159,7 +159,9 @@ catch (CorruptDataException e)
 with the limit's name, before any large allocation. <code>MaxPixels</code> counts the pixels a load decodes: the whole image, but for a
 <code>Region</code> or <code>MinimumSize</code> read of a TIFF, which decodes only the tiles or strips the read touches (in the overview it reads),
 so a window of a huge Cloud Optimized GeoTIFF loads with the defaults. Formats that decode from the first pixel on (PNG, JPEG,
-QOI and the rest) check the whole size for any read. <code>Raster.Probe</code> of a TIFF checks only <code>MaxWidth</code> and <code>MaxHeight</code>.</p>
+QOI and the rest) check the whole size for any read. <code>Raster.Probe</code> of a TIFF checks only <code>MaxWidth</code> and <code>MaxHeight</code>.
+A layered file may name one picture, mask or filter many times, so what the layers and masks of one load decode or cover
+may together come to 256 times <code>MaxPixels</code>, and what filters work through to 64 times it.</p>
 <h2 id="damaged-files">Damaged files</h2>
 <p>By default readers are lenient: a truncated or damaged file returns the rows decoded so far, the rest transparent black (or
 black), and lists what happened in <code>Metadata.Warnings</code>, each with a stable id; a <a href="../diagnostics.html">diagnostics</a> handler gets the
