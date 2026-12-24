@@ -61,16 +61,17 @@ internal sealed class ExrPartHeader
         _ => 256,
     };
 
-    /// <summary>Gets the number of chunks: scanline blocks, or tiles over every level.</summary>
-    public long ChunkCount
+    /// <summary>
+    /// Gets the number of chunks in the chunk table. A part Egami decodes has as many as its data window and tiles give
+    /// (<see cref="ExrHeaderReader"/> checks the attribute against that); for others the attribute is taken.
+    /// </summary>
+    public long ChunkCount => ChunkCountAttribute >= 0 ? ChunkCountAttribute : ComputedChunkCount;
+
+    /// <summary>Gets the number of chunks the picture has: scanline blocks, or tiles over every level.</summary>
+    public long ComputedChunkCount
     {
         get
         {
-            if (ChunkCountAttribute >= 0)
-            {
-                return ChunkCountAttribute;
-            }
-
             if (!Tiled)
             {
                 return ((long)Height + LinesPerBlock - 1) / LinesPerBlock;
@@ -158,6 +159,9 @@ internal static class ExrHeaderReader
 
     /// <summary>The most parts Egami reads from one file.</summary>
     private const int MaxParts = 10_000;
+
+    /// <summary>The bound window coordinates stay within, as in OpenEXR.</summary>
+    private const int MaxCoordinate = int.MaxValue / 2;
 
     /// <summary>Reads every header and the chunk table from the start of <paramref name="data"/>; returns the parts and where the table ended.</summary>
     internal static List<ExrPartHeader> Read(ReadOnlySpan<byte> data, EgamiInput input)
@@ -356,6 +360,15 @@ internal static class ExrHeaderReader
             throw input.Corrupt(pos, "A part of a multi-part file lacks its 'chunkCount' attribute.");
         }
 
+        // As OpenEXR does, so that no line or column loop or coordinate sum can overflow.
+        foreach (int coordinate in (int[])[.. dataWindow, .. displayWindow])
+        {
+            if (coordinate is <= -MaxCoordinate or >= MaxCoordinate)
+            {
+                throw input.Corrupt(pos, $"A window coordinate of {coordinate} is out of range.");
+            }
+        }
+
         if (dataWindow[2] < dataWindow[0] || dataWindow[3] < dataWindow[1])
         {
             throw input.Corrupt(pos, "The data window is empty.");
@@ -417,7 +430,7 @@ internal static class ExrHeaderReader
             TimeCode = timeCode,
             Attributes = attributes,
         };
-        return new ExrPartHeader
+        ExrPartHeader header = new()
         {
             Info = info,
             Channels = [.. channels],
@@ -430,6 +443,12 @@ internal static class ExrHeaderReader
             RoundUp = roundUp,
             ChunkCountAttribute = chunkCount,
         };
+        if (chunkCount >= 0 && !header.Deep && header.Compression <= ExrCompression.Zstd && chunkCount != header.ComputedChunkCount)
+        {
+            throw input.Corrupt(pos, $"A part says it has {chunkCount} chunks, but its data window has {header.ComputedChunkCount}.");
+        }
+
+        return header;
     }
 
     private static List<ExrChannelInfo> ReadChannels(ReadOnlySpan<byte> value, EgamiInput input, long at)

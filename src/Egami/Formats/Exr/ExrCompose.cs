@@ -24,7 +24,7 @@ internal static class ExrCompose
 
         int width = window.Width;
         int x0 = Math.Max(window.X, part.MinX), x1 = Math.Min(window.X + width - 1, part.MaxX);
-        RgbaF16[]? yca = selection.Kind == SelectionKind.Yca ? ExrYca.Convert(planes, part, selection) : null;
+        ExrYca? yca = selection.Kind == SelectionKind.Yca ? new ExrYca(planes, part, selection) : null;
         bool half = selection.Layout.ChannelType == PixelChannelType.Float16;
         bool gray = selection.Layout.ChannelOrder == PixelChannelOrder.Gray;
         bool direct = (half && typeof(TPixel) == typeof(RgbaF16)) || (!half && !gray && typeof(TPixel) == typeof(RgbaF32)) || (gray && typeof(TPixel) == typeof(GrayF32));
@@ -56,7 +56,7 @@ internal static class ExrCompose
                     Span<byte> target = row.Slice((x0 - window.X) * pixelBytes, n * pixelBytes);
                     if (yca is not null)
                     {
-                        Span<RgbaF16> source = yca.AsSpan(((y - part.MinY) * part.Width) + (x0 - part.MinX), n);
+                        ReadOnlySpan<RgbaF16> source = yca.Row(y).Slice(x0 - part.MinX, n);
                         MemoryMarshal.AsBytes(source).CopyTo(target);
                         peakBits = Math.Max(peakBits, PeakBits(MemoryMarshal.Cast<RgbaF16, ulong>(source)));
                     }
