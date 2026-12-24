@@ -222,7 +222,10 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
             }
 
             // Each layer is decoded, flattened in and let go before the next.
-            flattener = new PsdFlattener(f, PsdFlattenOptions.Default, i.Context, f.Warnings, index => f.Records[index].Info);
+            flattener = new PsdFlattener(f, PsdFlattenOptions.Default, i.Context, f.Warnings, index => f.Records[index].Info)
+            {
+                CancellationToken = i.CancellationToken,
+            };
             Colors.InkSet? inks = f.Mode == PsdColorMode.Cmyk ? PsdLayerReader.InksOf(f) : null;
             PsdChannels.Read(i, f, end, options, (index, planes) =>
             {

@@ -73,6 +73,28 @@ public class PsdEffectsTests
         Assert.Equal(Red, pixels.Row(Right - 1)[16]);
     }
 
+    /// <summary>With the interior effects blended as a group, the fill opacity thins the content though only a shadow is on.</summary>
+    [Fact]
+    public void FillOpacityAppliesWithOnlyExteriorEffects()
+    {
+        (string, byte[])[] blocks =
+        [
+            .. Effects(("DrSh", Effect(
+                "DrSh",
+                ("Md  ", new EnumValue("BlnM", "Nrml")),
+                ("Clr ", Rgb(0, 0, 0)),
+                ("Opct", new Unit("#Prc", 100)),
+                ("uglg", false),
+                ("lagl", new Unit("#Ang", 90)),
+                ("Dstn", new Unit("#Pxl", 4)),
+                ("Ckmt", new Unit("#Prc", 100)),
+                ("blur", new Unit("#Pxl", 0))))),
+            ("infx", [1, 0, 0, 0]),
+        ];
+        using Raster<Rgba8> pixels = Flatten(blocks, fill: 0);
+        Assert.Equal(White, pixels.Row(Left + 1)[16]);
+    }
+
     /// <summary>An inner shadow darkens the inside along the edge facing the light, and leaves the outside.</summary>
     [Fact]
     public void InnerShadowDarkensTheLitEdgeInside()

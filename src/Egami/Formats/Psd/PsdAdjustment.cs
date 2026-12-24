@@ -126,6 +126,8 @@ internal abstract partial class PsdAdjustment
     /// </summary>
     private sealed class Curves(float[]? composite, float[]?[] channels) : PsdAdjustment
     {
+        private const int MaxCurves = 56;
+
         public static Curves? Read(ReadOnlySpan<byte> data, bool gray)
         {
             if (data.Length < 7)
@@ -136,12 +138,14 @@ internal abstract partial class PsdAdjustment
             bool map = data[0] != 0;
             int version = BinaryPrimitives.ReadUInt16BigEndian(data[1..]);
             uint countMap = BinaryPrimitives.ReadUInt32BigEndian(data[3..]);
-            if (map || version is not (1 or 4))
+            // A document has at most 56 channels.
+            if (map || version is not (1 or 4) || (version == 4 && countMap > MaxCurves))
             {
                 return null;
             }
 
-            Dictionary<int, float[]> curves = [];
+            // Where each channel's points start; tables are built at the end, for the channels used.
+            Dictionary<int, int> curves = [];
             int at = 7;
             List<int> ids = [];
             if (version == 1)
@@ -164,8 +168,8 @@ internal abstract partial class PsdAdjustment
 
             foreach (int id in ids)
             {
-                (float[] table, at) = ReadPoints(data, at);
-                curves[id] = table;
+                curves[id] = at;
+                at = SkipPoints(data, at);
             }
 
             // Version 1 is followed by "Crv " and the curves again with their channel ids, which win.
@@ -176,21 +180,29 @@ internal abstract partial class PsdAdjustment
                 for (int i = 0; i < count && at + 2 <= data.Length; i++)
                 {
                     int id = BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
-                    (float[] table, at) = ReadPoints(data, at + 2);
-                    curves[id] = table;
+                    curves[id] = at + 2;
+                    at = SkipPoints(data, at + 2);
                 }
             }
 
             float[]?[] perChannel = new float[]?[3];
             for (int c = 0; c < 3 && !gray; c++)
             {
-                perChannel[c] = curves.GetValueOrDefault(c + 1);
+                perChannel[c] = curves.TryGetValue(c + 1, out int start) ? ReadPoints(data, start) : null;
             }
 
-            return new Curves(curves.GetValueOrDefault(0), perChannel);
+            return new Curves(curves.TryGetValue(0, out int first) ? ReadPoints(data, first) : null, perChannel);
         }
 
-        private static (float[] Table, int Next) ReadPoints(ReadOnlySpan<byte> data, int at)
+        /// <summary>Returns where the curve after the one at <paramref name="at"/> starts.</summary>
+        private static int SkipPoints(ReadOnlySpan<byte> data, int at)
+        {
+            int next = at + 2 + (4 * BinaryPrimitives.ReadUInt16BigEndian(data[at..]));
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(next, data.Length);
+            return next;
+        }
+
+        private static float[] ReadPoints(ReadOnlySpan<byte> data, int at)
         {
             int count = BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
             at += 2;
@@ -200,7 +212,7 @@ internal abstract partial class PsdAdjustment
                 points.Add((BinaryPrimitives.ReadUInt16BigEndian(data[(at + 2)..]), BinaryPrimitives.ReadUInt16BigEndian(data[at..])));
             }
 
-            return (Table(points), at);
+            return Table(points);
         }
 
         /// <summary>Tabulates the natural cubic spline through the points at 1024 inputs from 0 to 255.</summary>
@@ -331,7 +343,9 @@ internal abstract partial class PsdAdjustment
             else
             {
                 (dh, ds, dl) = (master[0], master[1], master[2]);
-                for (int i = 0; i < 6; i++)
+
+                // A gray has no hue, so no hue range covers it.
+                for (int i = 0; i < 6 && s > 0; i++)
                 {
                     float w = Weight(ranges[i], h);
                     dh += w * settings[i][0];
@@ -360,7 +374,11 @@ internal abstract partial class PsdAdjustment
         /// <summary>Returns how much a hue range covers a hue: 1 between its sustain points, ramping to 0 at its outer points, wrapping round 360.</summary>
         private static float Weight(int[] range, float hue)
         {
+            // A range across 0 degrees (reds: 315, 345, 15, 45) continues past 360.
             float b0 = range[0], b1 = range[1], e1 = range[2], e0 = range[3];
+            b1 += b1 < b0 ? 360 : 0;
+            e1 += e1 < b1 ? 360 : 0;
+            e0 += e0 < e1 ? 360 : 0;
             float best = 0;
             for (int turn = -1; turn <= 1; turn++)
             {

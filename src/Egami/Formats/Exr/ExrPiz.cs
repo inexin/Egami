@@ -78,7 +78,8 @@ internal static class ExrPiz
                 int ny = ExrBlock.Sampled(block.Y0, block.Y1, channel.YSampling);
                 int wcount = channel.Bytes / 2;
                 starts[c] = offset;
-                for (int j = 0; j < wcount; j++)
+                // A channel with no sample in this block has nothing to transform.
+                for (int j = 0; j < wcount && nx > 0 && ny > 0; j++)
                 {
                     Wav2DDecode(data[(offset + j)..], nx, wcount, ny, wcount * nx, maxValue);
                 }
@@ -219,7 +220,8 @@ internal static class ExrPiz
                 int nx = ExrBlock.Sampled(block.X0, block.X1, channel.XSampling);
                 int ny = ExrBlock.Sampled(block.Y0, block.Y1, channel.YSampling);
                 int wcount = channel.Bytes / 2;
-                for (int j = 0; j < wcount; j++)
+                // A channel with no sample in this block has nothing to transform.
+                for (int j = 0; j < wcount && nx > 0 && ny > 0; j++)
                 {
                     Wav2DEncode(data[(offset + j)..], nx, wcount, ny, wcount * nx, maxValue);
                 }

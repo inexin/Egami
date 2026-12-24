@@ -497,6 +497,7 @@ internal sealed class PsdFile
         input.Skip(Math.Max(0, maskLength - mask.Read));
 
         long rangesLength = Math.Min(input.ReadUInt32BigEndian(), Math.Max(0, extraEnd - input.Position));
+        input.CheckMetadataBytes(rangesLength);
         uint[] ranges = new uint[rangesLength / 4];
         for (int r = 0; r < ranges.Length; r++)
         {
@@ -509,6 +510,10 @@ internal sealed class PsdFile
         input.ReadExactly(nameBytes);
         string name = Encoding.Latin1.GetString(nameBytes);
         input.Skip(Math.Min((4 - ((nameLength + 1) % 4)) % 4, Math.Max(0, extraEnd - input.Position)));
+        if (input.Position > extraEnd)
+        {
+            throw input.Corrupt(extraEnd, "A layer record's extra data is too short for its mask, ranges and name.");
+        }
 
         PsdLayerKind kind = PsdLayerKind.Layer;
         string? sectionKey = null;
@@ -540,8 +545,9 @@ internal sealed class PsdFile
             {
                 case "luni" when blockLength >= 4:
                     long units = input.ReadUInt32BigEndian();
-                    int bytes = (int)Math.Min(units * 2, blockEnd - input.Position);
-                    byte[] text = new byte[bytes & ~1];
+                    long bytes = Math.Min(units * 2, blockEnd - input.Position) & ~1L;
+                    input.CheckMetadataBytes(bytes);
+                    byte[] text = new byte[bytes];
                     input.ReadExactly(text);
                     name = Encoding.BigEndianUnicode.GetString(text).TrimEnd('\0');
                     break;

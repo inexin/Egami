@@ -303,9 +303,18 @@ internal static class PsdLayerReader
     private static PsdMask? MaskOf(PsdPlaneSet planes, PsdFile file, EgamiInput input)
     {
         PsdLayerRecord layer = planes.Record;
-        if (layer.Mask is not PsdMaskRecord record || planes.Mask is null)
+        if (layer.Mask is not PsdMaskRecord record)
         {
             return null;
+        }
+
+        if (planes.Mask is null)
+        {
+            // A mask over an empty rectangle is its default color everywhere: one pixel holds that when it hides anything.
+            bool empty = record.Size is not { Width: > 0, Height: > 0 } && record.DefaultColor != 255;
+            return empty && Array.Exists(layer.Channels, c => c.Id == -2)
+                ? new PsdMask(OnePixel((byte)record.DefaultColor, file, input), new Rect(record.Left, record.Top, 1, 1), record.DefaultColor, record.Disabled, layer.UserMaskDensity / 255f, layer.UserMaskFeather)
+                : null;
         }
 
         Raster pixels = MaskPixels(planes.Mask, record, file, input);
@@ -330,6 +339,28 @@ internal static class PsdLayerReader
             real?.Dispose();
             throw;
         }
+    }
+
+    /// <summary>Returns a mask of one pixel of <paramref name="value"/> (0 to 255) in the file's depth.</summary>
+    private static Raster OnePixel(byte value, PsdFile file, EgamiInput input)
+    {
+        if (file.Depth == 16)
+        {
+            Raster<Gray16> wide = input.CreateRaster<Gray16>(1, 1);
+            MemoryMarshal.Cast<Gray16, ushort>(wide.Row(0))[0] = (ushort)(value * 257);
+            return wide;
+        }
+
+        if (file.Depth == 32)
+        {
+            Raster<GrayF32> floating = input.CreateRaster<GrayF32>(1, 1);
+            MemoryMarshal.Cast<GrayF32, float>(floating.Row(0))[0] = value / 255f;
+            return floating;
+        }
+
+        Raster<Gray8> gray = input.CreateRaster<Gray8>(1, 1);
+        MemoryMarshal.AsBytes(gray.Row(0))[0] = value;
+        return gray;
     }
 
     /// <summary>Reads a mask plane into a gray raster of the file's depth.</summary>
@@ -379,7 +410,18 @@ internal static class PsdLayerReader
                     Raster<Gray8> gray = input.CreateRaster<Gray8>(width, height);
                     for (int y = 0; y < height; y++)
                     {
-                        plane.AsSpan(y * rowBytes, width).CopyTo(MemoryMarshal.AsBytes(gray.Row(y)));
+                        Span<byte> row = MemoryMarshal.AsBytes(gray.Row(y));
+                        if (file.Depth == 1)
+                        {
+                            for (int x = 0; x < width; x++)
+                            {
+                                row[x] = Bit(plane, (y * rowBytes) + (x >> 3), x);
+                            }
+                        }
+                        else
+                        {
+                            plane.AsSpan(y * rowBytes, width).CopyTo(row);
+                        }
                     }
 
                     raster = gray;

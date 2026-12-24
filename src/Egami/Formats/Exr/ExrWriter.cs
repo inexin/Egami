@@ -15,7 +15,8 @@ namespace Egami.Formats.Exr;
 /// Writes single-part scanline OpenEXR files (HDR Design question 6): R, G, B and A (Y and A for gray), half samples for half
 /// and 8-bit pixel types and float otherwise, compressed with NONE, RLE, ZIPS, ZIP or PIZ, blocks in parallel. Pixels are
 /// written as linear light: a raster whose profile has another transfer is converted first, keeping its primaries, which
-/// the chromaticities attribute names when they are not Rec. 709's.
+/// the chromaticities attribute names when they are not Rec. 709's. With alpha, the color is written premultiplied by it, as
+/// OpenEXR defines it.
 /// </summary>
 internal sealed class ExrWriter : IFormatWriter
 {
@@ -116,6 +117,11 @@ internal sealed class ExrWriter : IFormatWriter
                     else
                     {
                         PixelConvert.Convert<TPixel, RgbaF32>(raster.Row(y), row);
+                    }
+
+                    if (alpha)
+                    {
+                        Premultiply(row, type);
                     }
 
                     Span<byte> line = raw.Slice((y - y0) * lineBytes, lineBytes);
@@ -225,6 +231,30 @@ internal sealed class ExrWriter : IFormatWriter
             BinaryPrimitives.WriteInt32LittleEndian(chunkHead[4..], sizes[b]);
             output.Write(chunkHead);
             output.Write(chunks[b]);
+        }
+    }
+
+    /// <summary>
+    /// Multiplies a row's color by its alpha, as it will be stored, so that dividing by it gives the color back. An alpha that
+    /// is not finite leaves the color.
+    /// </summary>
+    private static void Premultiply(Span<RgbaF32> row, ExrPixelType type)
+    {
+        foreach (ref RgbaF32 p in row)
+        {
+            // Most pixels are opaque.
+            if (p.A == 1)
+            {
+                continue;
+            }
+
+            float a = type == ExrPixelType.Half ? (float)(Half)p.A : p.A;
+            if (!float.IsFinite(a))
+            {
+                continue;
+            }
+
+            p = a == 0 ? new RgbaF32(0, 0, 0, p.A) : new RgbaF32(p.R * a, p.G * a, p.B * a, p.A);
         }
     }
 

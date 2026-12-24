@@ -83,6 +83,12 @@ internal sealed class PsdDescriptor
 
     private static object Value(ReadOnlySpan<byte> data, ref int at, string type, int depth)
     {
+        // Lists nest too, not only descriptors.
+        if (depth > MaxDepth)
+        {
+            throw new InvalidDataException("Descriptors nest too deep.");
+        }
+
         switch (type)
         {
             case "Objc" or "GlbO":

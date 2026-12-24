@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Buffers.Binary;
+using System.Collections.Concurrent;
 using System.Runtime.InteropServices;
 
 using Egami.Colors;
@@ -441,9 +442,53 @@ internal sealed class ExrFile : IDisposable
     }
 }
 
+/// <summary>One worker's buffers for a block, counted against the load's memory budget.</summary>
+internal sealed class ExrBlockBuffers : IDisposable
+{
+    private readonly IMemoryOwner<byte> _unpacked;
+    private readonly IMemoryOwner<byte> _scratch;
+    private readonly IMemoryOwner<byte>? _packed;
+    private readonly int _unpackedBytes;
+    private readonly int _packedBytes;
+
+    public ExrBlockBuffers(EgamiInput input, int unpackedBytes, int packedBytes)
+    {
+        _unpackedBytes = unpackedBytes;
+        _packedBytes = packedBytes;
+        _unpacked = input.RentScratch(unpackedBytes);
+        try
+        {
+            _scratch = input.RentScratch(ExrCodec.ScratchBytes(unpackedBytes));
+            _packed = packedBytes > 0 ? input.RentScratch(packedBytes) : null;
+        }
+        catch
+        {
+            _unpacked.Dispose();
+            _scratch?.Dispose();
+            throw;
+        }
+    }
+
+    public Span<byte> Unpacked => _unpacked.Memory.Span[.._unpackedBytes];
+
+    public Span<byte> Scratch => _scratch.Memory.Span[..ExrCodec.ScratchBytes(_unpackedBytes)];
+
+    public Span<byte> Packed => _packed is null ? [] : _packed.Memory.Span[.._packedBytes];
+
+    public void Dispose()
+    {
+        _unpacked.Dispose();
+        _scratch.Dispose();
+        _packed?.Dispose();
+    }
+}
+
 /// <summary>The decoded samples of the chosen channels, each at its sampled size, in its stored type.</summary>
 internal sealed class ExrPlanes : IDisposable
 {
+    /// <summary>The largest block that can be decoded: the buffers are arrays, with a little room past the block.</summary>
+    private const int MaxBlockBytes = int.MaxValue - 1024;
+
     private readonly IMemoryOwner<byte>?[] _owners;
 
     private ExrPlanes(int count)
@@ -473,6 +518,15 @@ internal sealed class ExrPlanes : IDisposable
     public static ExrPlanes Decode(EgamiInput input, ExrFile file, ExrPartHeader part, int[] wanted, bool strict, out List<(string Id, string Message)> problems)
     {
         ExrCodec.CheckSupported(part);
+
+        // The whole data window is decoded, whichever window the raster shows.
+        input.CheckFrameSize(part.Width, part.Height);
+        long block = MaxUnpacked(part);
+        if (block > MaxBlockBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), MaxBlockBytes, block);
+        }
+
         problems = [];
         ExrPlanes planes = new(part.Channels.Length);
         try
@@ -510,23 +564,15 @@ internal sealed class ExrPlanes : IDisposable
     /// <summary>Lists the blocks of the top level, reads their bytes and decompresses them into the planes.</summary>
     private static void DecodeChunks(EgamiInput input, ExrFile file, ExrPartHeader part, ExrPlanes planes, bool strict, List<(string Id, string Message)> problems)
     {
-        int count;
-        if (part.Tiled)
-        {
-            (int across, int down) = part.TopTiles;
-            count = (int)Math.Min((long)across * down, part.Offsets.Length);
-        }
-        else
-        {
-            count = part.Offsets.Length;
-        }
+        // The top level's chunks come first in the table; a scanline part has no others.
+        int count = part.Tiled ? (int)Math.Min((long)part.TopTiles.Across * part.TopTiles.Down, part.Offsets.Length) : part.Offsets.Length;
 
         int partIndex = file.Parts.IndexOf(part);
         int failed = 0;
         string? firstProblem = null;
         object gate = new();
         int threads = Math.Max(1, input.Context.MaxParallelism);
-        int maxUnpacked = MaxUnpacked(part);
+        int maxUnpacked = (int)MaxUnpacked(part);
         bool oneAtATime = threads == 1 || count < 4 || !file.Source.InMemory;
 
         // Threads that no block of their own occupies go inside the blocks.
@@ -536,9 +582,9 @@ internal sealed class ExrPlanes : IDisposable
             Limits = input.Limits,
             CancellationToken = input.CancellationToken,
         };
-        void Run(int i, byte[] packedBuffer, byte[] unpacked, byte[] scratch)
+        void Run(int i, ExrBlockBuffers buffers)
         {
-            string? problem = DecodeChunk(file, settings, partIndex, planes, i, packedBuffer, unpacked, scratch);
+            string? problem = DecodeChunk(file, settings, partIndex, planes, i, buffers.Packed, buffers.Unpacked, buffers.Scratch);
             if (problem is not null)
             {
                 // The planes are not cleared up front; a block that failed is.
@@ -551,48 +597,64 @@ internal sealed class ExrPlanes : IDisposable
             }
         }
 
-        if (oneAtATime)
+        // Each worker needs its own block buffers; only as many run at once as the memory budget has room for.
+        int packedBytes = file.Source.InMemory ? 0 : maxUnpacked + 64;
+        long perWorker = (long)maxUnpacked + ExrCodec.ScratchBytes(maxUnpacked) + packedBytes;
+        long room = input.Limits.MaxTotalBytes - input.Memory.LiveBytes;
+        int workers = oneAtATime ? 1 : (int)Math.Clamp(room / Math.Max(1, perWorker), 1, Math.Min(threads, count));
+        ConcurrentBag<ExrBlockBuffers> idle = [];
+        try
         {
-            byte[] unpacked = ArrayPool<byte>.Shared.Rent(maxUnpacked);
-            byte[] scratch = ArrayPool<byte>.Shared.Rent(ExrCodec.ScratchBytes(maxUnpacked));
-            byte[] packed = ArrayPool<byte>.Shared.Rent(maxUnpacked + 64);
-            try
+            for (int w = 0; w < workers; w++)
             {
+                idle.Add(new ExrBlockBuffers(input, maxUnpacked, packedBytes));
+            }
+
+            if (oneAtATime)
+            {
+                idle.TryPeek(out ExrBlockBuffers? buffers);
                 for (int i = 0; i < count; i++)
                 {
                     input.CancellationToken.ThrowIfCancellationRequested();
-                    Run(i, packed, unpacked, scratch);
+                    Run(i, buffers!);
                     if (strict && failed > 0)
                     {
                         break;
                     }
                 }
             }
-            finally
+            else
             {
-                ArrayPool<byte>.Shared.Return(unpacked);
-                ArrayPool<byte>.Shared.Return(scratch);
-                ArrayPool<byte>.Shared.Return(packed);
+                Parallel.For(
+                    0,
+                    count,
+                    new ParallelOptions { MaxDegreeOfParallelism = workers, CancellationToken = input.CancellationToken },
+                    i =>
+                    {
+                        // At most this many bodies run at once, so there is always one set free; the spin covers none.
+                        ExrBlockBuffers? buffers;
+                        while (!idle.TryTake(out buffers))
+                        {
+                            Thread.Yield();
+                        }
+
+                        try
+                        {
+                            Run(i, buffers);
+                        }
+                        finally
+                        {
+                            idle.Add(buffers);
+                        }
+                    });
             }
         }
-        else
+        finally
         {
-            Parallel.For(
-                0,
-                count,
-                new ParallelOptions { MaxDegreeOfParallelism = threads, CancellationToken = input.CancellationToken },
-                () => (ArrayPool<byte>.Shared.Rent(maxUnpacked + 64), ArrayPool<byte>.Shared.Rent(maxUnpacked), ArrayPool<byte>.Shared.Rent(ExrCodec.ScratchBytes(maxUnpacked))),
-                (i, _, buffers) =>
-                {
-                    Run(i, buffers.Item1, buffers.Item2, buffers.Item3);
-                    return buffers;
-                },
-                buffers =>
-                {
-                    ArrayPool<byte>.Shared.Return(buffers.Item1);
-                    ArrayPool<byte>.Shared.Return(buffers.Item2);
-                    ArrayPool<byte>.Shared.Return(buffers.Item3);
-                });
+            foreach (ExrBlockBuffers buffers in idle)
+            {
+                buffers.Dispose();
+            }
         }
 
         if (failed > 0)
@@ -607,10 +669,10 @@ internal sealed class ExrPlanes : IDisposable
         }
     }
 
-    /// <summary>Gets the largest decompressed block of the part.</summary>
-    private static int MaxUnpacked(ExrPartHeader part)
+    /// <summary>Gets the largest decompressed block of the part, never more than the data window holds.</summary>
+    private static long MaxUnpacked(ExrPartHeader part)
     {
-        int lines = part.Tiled ? part.TileHeight : part.LinesPerBlock;
+        int lines = Math.Min(part.Tiled ? part.TileHeight : part.LinesPerBlock, part.Height);
         int width = part.Tiled ? Math.Min(part.TileWidth, part.Width) : part.Width;
         long bytes = 0;
         foreach (ExrChannelInfo c in part.Channels)
@@ -618,7 +680,7 @@ internal sealed class ExrPlanes : IDisposable
             bytes += ((long)width + c.XSampling) / c.XSampling * (((long)lines + c.YSampling) / c.YSampling) * c.Bytes;
         }
 
-        return (int)Math.Min(bytes, int.MaxValue - 1024);
+        return bytes;
     }
 
     /// <summary>Clears the samples block <paramref name="i"/> of the top level would have filled.</summary>
@@ -663,7 +725,7 @@ internal sealed class ExrPlanes : IDisposable
     }
 
     /// <summary>Decodes block <paramref name="i"/>; returns what was wrong, or null.</summary>
-    private static string? DecodeChunk(ExrFile file, ExrBlock settings, int partIndex, ExrPlanes planes, int i, byte[] packedBuffer, byte[] unpackedBuffer, byte[] scratch)
+    private static string? DecodeChunk(ExrFile file, ExrBlock settings, int partIndex, ExrPlanes planes, int i, Span<byte> packedBuffer, Span<byte> unpackedBuffer, Span<byte> scratch)
     {
         ExrPartHeader part = settings.Part;
         long offset = part.Offsets[i];
@@ -698,6 +760,12 @@ internal sealed class ExrPlanes : IDisposable
                 return $"block {i} is tile ({tx}, {ty}) at level ({lx}, {ly}), not one of the top level";
             }
 
+            // Each entry must be its own tile, or a tile no entry holds would go undecoded and unnoticed.
+            if (((long)ty * across) + tx != i)
+            {
+                return $"block {i} is tile ({tx}, {ty}), not the one its table entry is for";
+            }
+
             x0 = part.MinX + (tx * part.TileWidth);
             y0 = part.MinY + (ty * part.TileHeight);
             x1 = (int)Math.Min((long)x0 + part.TileWidth - 1, part.MaxX);
@@ -706,7 +774,7 @@ internal sealed class ExrPlanes : IDisposable
         else
         {
             y0 = BinaryPrimitives.ReadInt32LittleEndian(head[at..]);
-            if (y0 < part.MinY || y0 > part.MaxY || (y0 - part.MinY) % part.LinesPerBlock != 0)
+            if (y0 != part.MinY + ((long)i * part.LinesPerBlock))
             {
                 return $"block {i} starts at line {y0}";
             }
@@ -727,14 +795,14 @@ internal sealed class ExrPlanes : IDisposable
         byte[]? larger = null;
         try
         {
-            Span<byte> packedScratch = packedSize <= packedBuffer.Length ? packedBuffer : (larger = ArrayPool<byte>.Shared.Rent(packedSize));
+            Span<byte> packedScratch = file.Source.InMemory || packedSize <= packedBuffer.Length ? packedBuffer : (larger = ArrayPool<byte>.Shared.Rent(packedSize));
             ReadOnlySpan<byte> packed = file.Source.Slice(offset + headerBytes, packedSize, packedScratch);
             if (packed.Length != packedSize)
             {
                 return $"block {i} is cut short";
             }
 
-            Span<byte> unpacked = unpackedBuffer.AsSpan(0, unpackedSize);
+            Span<byte> unpacked = unpackedBuffer[..unpackedSize];
             if (!ExrCodec.Decompress(block, packed, unpacked, scratch))
             {
                 return $"block {i} is damaged";

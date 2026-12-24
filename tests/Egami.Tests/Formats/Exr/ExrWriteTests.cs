@@ -48,7 +48,9 @@ public class ExrWriteTests
             for (int x = 0; x < source.Width; x++)
             {
                 RgbaF32 w = type == ExrPixelType.Half ? new RgbaF32((float)(Half)want[x].R, (float)(Half)want[x].G, (float)(Half)want[x].B, (float)(Half)want[x].A) : want[x];
-                Assert.True(BitwiseEqual(w, got[x]), $"({x}, {y}): {got[x]} for {w}");
+
+                // Opaque pixels come back bit for bit; others are multiplied by alpha and divided again, so within rounding.
+                Assert.True(w.A == 1 ? BitwiseEqual(w, got[x]) : w.A == got[x].A && Near(w, got[x], type), $"({x}, {y}): {got[x]} for {w}");
             }
         }
     }
@@ -122,7 +124,8 @@ public class ExrWriteTests
                 {
                     foreach (RgbaF32 p in raster.Row(y))
                     {
-                        foreach (float v in new[] { p.R, p.G, p.B, p.A })
+                        float a = type == ExrPixelType.Half ? (float)(Half)p.A : p.A;
+                        foreach (float v in new[] { p.R * a, p.G * a, p.B * a, p.A })
                         {
                             expected.Write(BitConverter.GetBytes(type == ExrPixelType.Half ? (float)(Half)v : v));
                         }
@@ -161,6 +164,15 @@ public class ExrWriteTests
         }
 
         return raster;
+    }
+
+    private static bool Near(RgbaF32 want, RgbaF32 got, ExrPixelType type)
+    {
+        // Halves near zero are a fixed step apart, which dividing by alpha enlarges.
+        float relative = type == ExrPixelType.Half ? 2e-3f : 1e-5f;
+        float absolute = type == ExrPixelType.Half ? 1e-7f / want.A : 1e-9f;
+        bool Close(float a, float b) => Math.Abs(a - b) <= (relative * Math.Abs(a)) + absolute;
+        return Close(want.R, got.R) && Close(want.G, got.G) && Close(want.B, got.B);
     }
 
     private static bool BitwiseEqual(RgbaF32 a, RgbaF32 b) =>
