@@ -253,7 +253,8 @@ a 28-page scanned book, as generic regions and as symbols with globals), and in 
 <p>JBIG2 decoders are a long-standing attack surface (FORCEDENTRY, in 2021, was an integer overflow in one), so every size is
 checked arithmetic and counted against <code>SafetyLimits</code> before memory is taken: page and region sizes against <code>MaxWidth</code>,
 <code>MaxHeight</code> and <code>MaxPixels</code>; symbols, patterns, tables and every bitmap together against <code>MaxTotalBytes</code>. A segment that refers to
-a segment that is not before it, in the stream or in the globals, always throws. In lenient mode a damaged region is skipped
+a segment that is not before it, in the stream or in the globals, always throws. What a page decode draws from symbols and
+patterns is capped at 64 times <code>MaxPixels</code> in all. In lenient mode a damaged region is skipped
 with a warning and the rest of the page decodes; strict mode throws <code>CorruptDataException</code>.</p>
 <p>The ITU's own conformance streams for T.88 mostly break the Recommendation (their text regions refer to no symbol dictionary),
 and PDFium and jbig2dec reject them as Egami does; the two that follow it, and the Annex H datastream, decode exactly.</p>

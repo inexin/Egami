@@ -117,7 +117,7 @@ using Raster corner = Raster.Load(&quot;photo.jp2&quot;, options: new ReaderOpti
 <tbody>
 <tr>
 <td><code>Color</code> (default)</td>
-<td>Palettes applied, channels placed by the channel definitions, sYCC and CIELab converted to sRGB; gray, RGB or CMYK, with alpha when a channel is opacity</td>
+<td>Palettes applied, channels placed by the channel definitions, sYCC and CIELab converted to sRGB; gray, RGB or CMYK, with alpha when a channel is opacity (CMYK loads without it, with a <code>Jpeg2000.ChannelsDropped</code> warning)</td>
 </tr>
 <tr>
 <td><code>Raw</code></td>
