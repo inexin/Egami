@@ -238,7 +238,7 @@ public class ExrLimitTests
     }
 
     /// <summary>A single-part OpenEXR file from its header fields and ready-made chunks.</summary>
-    private sealed class Builder
+    internal sealed class Builder
     {
         public int MinX, MinY, MaxX, MaxY;
         public int? DisplayMinX, DisplayMinY, DisplayMaxX, DisplayMaxY;

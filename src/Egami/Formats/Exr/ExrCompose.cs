@@ -33,6 +33,9 @@ internal static class ExrCompose
         float[] scratch = ArrayPool<float>.Shared.Rent(width);
         ushort peakBits = 0;
         float peak = 0;
+
+        // OpenEXR's color is premultiplied by alpha, a raster's is straight. The peak stays that of the stored values.
+        bool alpha = selection.Roles[3] >= 0;
         try
         {
             for (int oy = 0; oy < raster.Height; oy++)
@@ -93,6 +96,15 @@ internal static class ExrCompose
 
                         peak = MathF.Max(peak, Peak(values, 4));
                     }
+
+                    if (alpha && half)
+                    {
+                        Straighten(MemoryMarshal.Cast<byte, ushort>(target));
+                    }
+                    else if (alpha)
+                    {
+                        Straighten(MemoryMarshal.Cast<byte, float>(target));
+                    }
                 }
 
                 if (!direct)
@@ -122,6 +134,59 @@ internal static class ExrCompose
             }
 
             ArrayPool<float>.Shared.Return(scratch);
+        }
+    }
+
+    /// <summary>
+    /// Divides the color of premultiplied half RGBA pixels by their alpha. A pixel whose alpha is 0 (light without coverage),
+    /// negative or not a number keeps its color; a finite color stays finite.
+    /// </summary>
+    private static void Straighten(Span<ushort> pixels)
+    {
+        const ushort One = 0x3C00;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            ushort bits = pixels[i + 3];
+            if (bits == One)
+            {
+                continue;
+            }
+
+            float a = (float)BitConverter.UInt16BitsToHalf(bits);
+            if (!(a > 0 && a <= (float)Half.MaxValue))
+            {
+                continue;
+            }
+
+            for (int c = i; c < i + 3; c++)
+            {
+                float v = (float)BitConverter.UInt16BitsToHalf(pixels[c]);
+                if (float.IsFinite(v))
+                {
+                    pixels[c] = BitConverter.HalfToUInt16Bits((Half)Math.Clamp(v / a, (float)Half.MinValue, (float)Half.MaxValue));
+                }
+            }
+        }
+    }
+
+    /// <summary>The same for float pixels.</summary>
+    private static void Straighten(Span<float> pixels)
+    {
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            float a = pixels[i + 3];
+            if (a == 1 || !(a > 0 && a <= float.MaxValue))
+            {
+                continue;
+            }
+
+            for (int c = i; c < i + 3; c++)
+            {
+                if (float.IsFinite(pixels[c]))
+                {
+                    pixels[c] = Math.Clamp(pixels[c] / a, float.MinValue, float.MaxValue);
+                }
+            }
         }
     }
 
