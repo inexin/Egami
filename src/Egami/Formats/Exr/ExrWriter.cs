@@ -242,8 +242,14 @@ internal sealed class ExrWriter : IFormatWriter
     {
         foreach (ref RgbaF32 p in row)
         {
+            // Most pixels are opaque.
+            if (p.A == 1)
+            {
+                continue;
+            }
+
             float a = type == ExrPixelType.Half ? (float)(Half)p.A : p.A;
-            if (a == 1 || !float.IsFinite(a))
+            if (!float.IsFinite(a))
             {
                 continue;
             }
