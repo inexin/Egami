@@ -41,6 +41,13 @@ internal static class RawProfiles
             return null;
         }
 
+        // Two hex digits make a byte, so the text left caps the count, before anything is allocated for it.
+        if (length > (text.Length - at) / 2)
+        {
+            problem = $"it says it holds {length:N0} bytes, more than its text does";
+            return null;
+        }
+
         byte[] bytes = new byte[length];
         int filled = 0, high = -1;
         for (; at < text.Length && filled < bytes.Length; at++)

@@ -136,13 +136,18 @@ public sealed class IptcData
             {
                 TimeSpan offset = TimeSpan.Zero;
                 if (time.Length >= 11 && time[6] is '+' or '-'
-                    && int.TryParse(time.AsSpan(7, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int oh) && oh <= 14
-                    && int.TryParse(time.AsSpan(9, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int om) && om < 60)
+                    && int.TryParse(time.AsSpan(7, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int oh)
+                    && int.TryParse(time.AsSpan(9, 2), NumberStyles.None, CultureInfo.InvariantCulture, out int om) && om < 60
+                    && (oh * 60) + om <= XmpDates.MaxOffsetMinutes)
                 {
                     offset = new TimeSpan(oh, om, 0) * (time[6] == '-' ? -1 : 1);
                 }
 
-                return new DateTimeOffset(day.Year, day.Month, day.Day, h, m, s, offset);
+                DateTime local = new(day.Year, day.Month, day.Day, h, m, s);
+                if (XmpDates.Fits(local, offset))
+                {
+                    return new DateTimeOffset(local, offset);
+                }
             }
 
             return new DateTimeOffset(day, TimeSpan.Zero);

@@ -647,6 +647,9 @@ public sealed class ExifData
         private readonly HashSet<uint> _visited = [];
         private long _bytes;
 
+        // One IFD of each kind is read, which bounds the entries walked whatever the pointers say.
+        private int _kinds;
+
         /// <summary>Reads the IFD at <paramref name="offset"/> into <paramref name="kind"/> and its sub-IFDs; returns the next IFD's offset.</summary>
         internal uint ReadIfd(uint offset, ExifIfd kind)
         {
@@ -662,6 +665,13 @@ public sealed class ExifData
                 return 0;
             }
 
+            if ((_kinds & (1 << (int)kind)) != 0)
+            {
+                _data.Damaged($"An EXIF block points at its {kind} IFD twice; the first is kept.");
+                return 0;
+            }
+
+            _kinds |= 1 << (int)kind;
             int count = _data.ReadUInt16(_tiff, (int)offset);
             int at = (int)offset + 2;
             if (at + (12L * count) > _tiff.Length)
@@ -672,6 +682,7 @@ public sealed class ExifData
 
             uint thumbnailOffset = 0;
             uint thumbnailLength = 0;
+            HashSet<ushort> tags = [];
             for (int i = 0; i < count; i++, at += 12)
             {
                 ReadOnlySpan<byte> slot = _tiff.Slice(at, 12);
@@ -721,7 +732,7 @@ public sealed class ExifData
                     continue;
                 }
 
-                if (_data._ifds[(int)kind].Exists(e => e.Key.Tag == tag))
+                if (!tags.Add(tag))
                 {
                     _data.Damaged($"An EXIF IFD has tag 0x{tag:X4} twice; the first is kept.");
                     continue;

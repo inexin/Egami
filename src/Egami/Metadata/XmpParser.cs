@@ -28,7 +28,6 @@ internal static class XmpParser
     /// <summary>Fills <paramref name="data"/> from the packet; returns a sentence saying what was wrong, or null.</summary>
     public static string? Read(byte[] packet, XmpData data)
     {
-        Node root;
         try
         {
             // Cameras pad a UTF-8 packet with zero bytes to the size they reserved for it; XML allows none. A zero among the
@@ -37,7 +36,29 @@ internal static class XmpParser
             int length = utf8 ? packet.AsSpan().TrimEnd((byte)0).Length : packet.Length;
             using MemoryStream stream = new(packet, 0, length, writable: false);
             using XmlReader reader = XmlReader.Create(stream, Settings);
-            root = ReadTree(reader, data.Prefixes) ?? throw new XmlException("The packet has no XML element.");
+            Node root = ReadTree(reader, data.Prefixes) ?? throw new XmlException("The packet has no XML element.");
+
+            if (root.Is(MetaNamespace, "xmpmeta"))
+            {
+                data.Toolkit = root.Attribute(MetaNamespace, "xmptk");
+            }
+
+            Node? rdf = Find(root, XmpNamespaces.Rdf, "RDF", 0);
+            if (rdf is null)
+            {
+                return "The XMP packet has no rdf:RDF element.";
+            }
+
+            foreach (Node description in rdf.Children)
+            {
+                if (description.Is(XmpNamespaces.Rdf, "Description"))
+                {
+                    data.About ??= description.Attribute(XmpNamespaces.Rdf, "about");
+                    ReadFields(description, data, 0);
+                }
+            }
+
+            return null;
         }
         catch (XmlException e)
         {
@@ -47,28 +68,6 @@ internal static class XmpParser
         {
             return $"The XMP packet cannot be read: {e.Message}";
         }
-
-        if (root.Is(MetaNamespace, "xmpmeta"))
-        {
-            data.Toolkit = root.Attribute(MetaNamespace, "xmptk");
-        }
-
-        Node? rdf = Find(root, XmpNamespaces.Rdf, "RDF", 0);
-        if (rdf is null)
-        {
-            return "The XMP packet has no rdf:RDF element.";
-        }
-
-        foreach (Node description in rdf.Children)
-        {
-            if (description.Is(XmpNamespaces.Rdf, "Description"))
-            {
-                data.About ??= description.Attribute(XmpNamespaces.Rdf, "about");
-                ReadFields(description, data, 0);
-            }
-        }
-
-        return null;
     }
 
     private static Node? Find(Node node, string ns, string name, int depth)
