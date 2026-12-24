@@ -239,13 +239,14 @@ QR code, 2 around a Micro QR or rMQR code.</li>
 2D symbols.</li>
 </ul>
 <h2 id="checking-a-print">Checking a print</h2>
-<p><code>BarcodePrintChecker</code>'s <code>CheckBarcodePrint</code> scores how well each linear barcode, QR Code, Micro QR Code and Data Matrix in a
-picture is printed, from 0.0 to 4.0. It is Egami's own print check, built from published descriptions of how verifiers work:
-it is not an ISO/IEC 15416 or 15415 grade and proves no compliance.
+<p><code>BarcodePrintChecker</code>'s <code>CheckBarcodePrint</code> scores how well a barcode in a picture is printed, from 0.0 (worst) to 4.0. It
+checks EAN and UPC, Code 128 and GS1-128, ITF, Code 39, Code 93, Codabar, one-row GS1 DataBar, QR Code, Micro QR Code and
+Data Matrix. It is Egami's own print check, built from published descriptions of how verifiers work: it is <strong>not</strong> an
+ISO/IEC 15416 or 15415 grade and proves no compliance.
 <a href="https://github.com/inexin/Egami/blob/main/docs/research/barcode-print-check/checklist.md">How it measures</a> lists each rule.</p>
-<p>A <code>BarcodePrintCheck</code> holds the <code>Score</code>, or the <code>BarcodePrintIssue</code> that left it without one, the <code>BarcodePrintParameter</code> that
-scored lowest, a <code>BarcodePrintMeasurement</code> for each, and for a linear barcode each <code>BarcodePrintScanLine</code>. A 2D symbol is
-measured once, as a whole, so look its measurements up by <code>Parameter</code>:</p>
+<p>It finds the barcodes as <code>ReadBarcodes</code> does and returns a <code>BarcodePrintCheck</code> for each it can check. A barcode that does
+not read at all is not in the list, so treat a missing one as a failed print. Other symbologies are left out, rMQR, PDF417,
+Aztec Code and MaxiCode among them.</p>
 <pre><code class="lang-csharp">// Egami's own print check of each barcode, 0.0 to 4.0. It is not an ISO grade and proves no compliance.
 foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 {
@@ -261,11 +262,132 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
         Console.WriteLine($&quot;  {measurement.Parameter}: {measurement.Value:F1} scores {measurement.Score:F1}&quot;);
     }
 }
+</code></pre><h3 id="getting-a-result-you-can-trust">Getting a result you can trust</h3>
+<p>The check measures the picture, not the label, so everything that spoils the picture counts against the print.</p>
+<ul>
+<li><strong>Sharp and large enough.</strong> Give a linear barcode about 6 pixels or more a narrow bar, as its modulation reads low on
+fewer, and a 2D symbol 4 pixels or more a module, more than ever when the picture is a little soft. Under 2 pixels there
+is no score.</li>
+<li><strong>The right light scale.</strong> Picture values are taken as sRGB, which is right for an ordinary photo or scan. A camera frame
+whose values are proportional to light must say so (<code>Metadata.ColorSpace = ColorSpaceHint.Linear</code>), or its contrast is
+measured far too low; an ordinary photo must not. The two give very different scores for the same file.</li>
+<li><strong>Color as it is.</strong> The red channel is measured, as retail scanners read with red light. Keep a color picture in color: a
+grayscale copy holds brightness, not red.</li>
+<li><strong>Even light, the whole symbol and its quiet zone in the picture</strong>, and no resampling or heavy compression first.</li>
+<li><strong>Not clipped.</strong> Paper at 255 and ink at 0 means the real reflectance is lost, so there is no score
+(<code>BarcodePrintIssue.Clipped</code>). Expose the photo so that it keeps both. A barcode drawn or rendered by software is pure
+black and white on purpose; set <code>AcceptClipped</code> to score it:</li>
+</ul>
+<pre><code class="lang-csharp">// A drawing straight from software is pure black on white: say it is meant to be, or it gets no score.
+using Raster&lt;Gray8&gt; drawing = Barcode.DataMatrix(&quot;0123456789&quot;).ToRaster(pixelsPerModule: 8);
+BarcodePrintCheck asItIs = drawing.CheckBarcodePrint()[0];   // No score: Issue is Clipped.
+BarcodePrintCheck accepted = drawing.CheckBarcodePrint(new BarcodePrintCheckOptions { AcceptClipped = true })[0];
+</code></pre><h3 id="reading-the-result">Reading the result</h3>
+<p><code>Score</code> is the whole barcode's score. A linear barcode is measured along ten scan lines: each line's score is its lowest
+measurement, and the barcode's is the lines' average. A 2D symbol is measured once, as a whole, and its score is its lowest
+measurement.</p>
+<p><code>Lowest</code> names the measurement that pulled the score down (<code>null</code> at 4.0). <code>Measurements</code> holds each one's <code>Value</code> and
+<code>Score</code>, and a linear barcode's <code>ScanLines</code>, each a <code>BarcodePrintScanLine</code> with its own measurements, show where on the bars it ran, to
+find a local flaw. Look a measurement
+up by <code>Parameter</code>, as the two kinds of barcode have different ones:</p>
+<pre><code class="lang-csharp">// Only QR Code and Data Matrix. A 2D symbol is measured as a whole: look a measurement up by its parameter.
+IReadOnlyList&lt;BarcodePrintCheck&gt; symbols = label.CheckBarcodePrint(new BarcodePrintCheckOptions
+{
+    Reader = new BarcodeReaderOptions { Formats = BarcodeFormat.Qr | BarcodeFormat.DataMatrix },
+});
+foreach (BarcodePrintCheck symbol in symbols)
+{
+    Console.WriteLine($&quot;{symbol.Barcode.Format}: {symbol.Score:F1}, lowest {symbol.Lowest?.ToString() ?? &quot;none&quot;}&quot;);
+    foreach (BarcodePrintMeasurement m in symbol.Measurements.Where(m =&gt; m.Parameter == BarcodePrintParameter.PrintGrowth))
+    {
+        Console.WriteLine($&quot;  dark modules {m.Value:+0;-0;0} % of a module off&quot;);
+        growth.Add(m.Value);
+    }
+}
 </code></pre>
-<p><code>BarcodePrintCheckOptions</code> takes the real bar width, and a <code>BarcodePrintCalibration</code> of a white and a black of known
-reflectance. Set <code>Metadata.ColorSpace</code> to linear for camera frames whose values are proportional to light. The check
-measures the picture, so blur and too few pixels count against the print: use a sharp picture with about 6 pixels or more a
-narrow bar, or 4 or more a module of a 2D symbol.</p>
+<table>
+<thead>
+<tr>
+<th>Measurement</th>
+<th>For</th>
+<th>A low score usually means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Decode</code></td>
+<td>all</td>
+<td>the content does not read with one fixed threshold: uneven light, or a badly damaged print</td>
+</tr>
+<tr>
+<td><code>SymbolContrast</code></td>
+<td>all</td>
+<td>pale ink or dark paper</td>
+</tr>
+<tr>
+<td><code>Modulation</code></td>
+<td>all</td>
+<td>some bars or modules are much weaker than the rest: blur, ink spread or loss</td>
+</tr>
+<tr>
+<td><code>MinimumReflectance</code>, <code>MinimumEdgeContrast</code></td>
+<td>linear</td>
+<td>bars too light, or an edge too faint</td>
+</tr>
+<tr>
+<td><code>QuietZone</code></td>
+<td>linear</td>
+<td>too little empty space before or after the bars</td>
+</tr>
+<tr>
+<td><code>Defects</code></td>
+<td>linear</td>
+<td>spots in the spaces or voids in the bars</td>
+</tr>
+<tr>
+<td><code>Decodability</code></td>
+<td>linear</td>
+<td>bar and space widths are off</td>
+</tr>
+<tr>
+<td><code>UnusedErrorCorrection</code></td>
+<td>2D</td>
+<td>much of the error correction is already used up</td>
+</tr>
+<tr>
+<td><code>FixedPatternDamage</code></td>
+<td>2D</td>
+<td>damage to the finder, timing, alignment or format patterns, the solid sides, clock tracks or quiet zone</td>
+</tr>
+<tr>
+<td><code>AxialNonuniformity</code></td>
+<td>2D</td>
+<td>the symbol is stretched in one direction</td>
+</tr>
+<tr>
+<td><code>GridNonuniformity</code></td>
+<td>2D</td>
+<td>the modules are unevenly spaced</td>
+</tr>
+<tr>
+<td><code>PrintGrowth</code></td>
+<td>2D</td>
+<td>dark modules printed too large (positive value) or too small (negative)</td>
+</tr>
+</tbody>
+</table>
+<p>Without a score, <code>Issue</code> says why: <code>LightOnDark</code> (light bars on a dark background are not scored), <code>TooFewPixels</code>,
+<code>Clipped</code>, or <code>NotMeasurable</code> (for example a barcode that leaves the picture, or a stacked DataBar). A 2D symbol whose
+content cannot be read back from its modules has only <code>Decode</code> and <code>SymbolContrast</code>.</p>
+<p><code>BarWidth</code> is the measured width of a narrow bar or module in pixels, and <code>SpotDiameter</code> the round spot the picture was read
+through.</p>
+<h3 id="real-size-and-calibration">Real size and calibration</h3>
+<p>Verifiers read through a spot sized to the barcode's real bar width. Egami takes that width from
+<code>BarWidthMillimeters</code>, or works it out from the picture's resolution (<code>DotsPerInch</code>, or the metadata's). Without either,
+the spot is 80% of the measured narrow bar or module and <code>SpotEstimated</code> is true. For a 2D symbol, give both to size the
+spot from the smallest module an application allows.</p>
+<p>Contrast is only as true as the picture's values. With a white and a black patch of known reflectance in the same light,
+such as a gray card's, a <code>BarcodePrintCalibration</code> turns values into reflectance; <code>Calibrated</code> says one was used.</p>
 <pre><code class="lang-csharp">// A camera frame proportional to light, of bars 0.33 mm wide, with a gray card's white and black measured.
 frame.Metadata.ColorSpace = ColorSpaceHint.Linear;
 IReadOnlyList&lt;BarcodePrintCheck&gt; checks = frame.CheckBarcodePrint(new BarcodePrintCheckOptions
@@ -274,10 +396,11 @@ IReadOnlyList&lt;BarcodePrintCheck&gt; checks = frame.CheckBarcodePrint(new Barc
     Edition = BarcodePrintEdition.Edition2016, // The default; Edition2025 takes the 2025 rules.
     Calibration = new BarcodePrintCalibration(WhiteValue: 240, WhiteReflectance: 0.89, BlackValue: 12, BlackReflectance: 0.04),
 });
-</code></pre>
-<p><code>Edition</code> picks the rules of ISO/IEC 15416:2016 (the default) or 2025, and each result says which were used. The 2025 rules set
-the threshold where it best separates light from dark, average the lightest and darkest 3% of a scan line, and round grades
-down. Their numbers rest on one published source, a verifier maker's guide. Either way the score is not an ISO grade.</p>
+</code></pre><h3 id="2016-or-2025">2016 or 2025</h3>
+<p><code>Edition</code> picks the rules of ISO/IEC 15416:2016 (the default) or 2025 for <strong>linear barcodes</strong>, and each result says which
+were used. 2D symbols are checked the same way whatever it says. The 2025 rules set the threshold where it best separates
+light from dark, average the lightest and darkest 3% of a scan line, and round grades down. They rest on <strong>one</strong> published
+source, a verifier maker's guide. Either way the score is not an ISO grade.</p>
 <h2 id="speed">Speed</h2>
 <p>The reader allocates per call only and can run on many threads at once. On one thread it reads the ZXing test images in
 about the time zxing-cpp takes (0.9 times over 817 images, each read for its own symbology). These settle how long a call takes:</p>

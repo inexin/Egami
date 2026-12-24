@@ -188,11 +188,11 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
 </dd>
     <dt><code>Value</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
     <dd><p>The measured value: percent for contrast, modulation, defects, decodability, the 2D measurements, minimum reflectance (the
-darkest as a share of the lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole barcode is the
-average over its scan lines.</p>
+darkest as a share of the lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole linear
+barcode is the average over its scan lines.</p>
 </dd>
     <dt><code>Score</code> <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a></dt>
-    <dd><p>The score; a value of a whole barcode is the average over its scan lines.</p>
+    <dd><p>The score; a score of a whole linear barcode is the average over its scan lines.</p>
 </dd>
   </dl>
 
@@ -267,7 +267,7 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/BarcodePrintCheck.cs/#L99"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>The score; a value of a whole barcode is the average over its scan lines.</p>
+  <div class="markdown level1 summary"><p>The score; a score of a whole linear barcode is the average over its scan lines.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -300,8 +300,8 @@ foreach (BarcodePrintCheck check in photo.CheckBarcodePrint())
   </h3>
 
   <div class="markdown level1 summary"><p>The measured value: percent for contrast, modulation, defects, decodability, the 2D measurements, minimum reflectance (the
-darkest as a share of the lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole barcode is the
-average over its scan lines.</p>
+darkest as a share of the lightest) and minimum edge contrast; bar widths for the quiet zone; 1 or 0 for decode. A value of a whole linear
+barcode is the average over its scan lines.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
