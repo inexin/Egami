@@ -44,7 +44,7 @@ internal sealed class JxlJbrd
     /// <summary>Gets the decompressed data section: APP data, COM data, unknown-marker data, then the tail.</summary>
     internal byte[] Data { get; private set; } = [];
 
-    // Sums as long: tens of thousands of segments of up to 65,536 bytes pass what an int holds.
+    // Summed as long, before the limit check.
     internal long AppDataLength => AppMarkers.Where(m => m.Type == 0).Sum(m => (long)m.Length);
 
     internal long IccLength => AppMarkers.Where(m => m.Type == 1).Sum(m => (long)m.Length - 5 - IccHeader.Length);

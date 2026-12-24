@@ -162,7 +162,7 @@ internal static class JxlIcc
             }
         }
 
-        // One buffer for every predicted run: stack memory is only given back when the method returns.
+        // One buffer for all predicted runs.
         Span<uint> previous = stackalloc uint[3];
         while (cmd < commands.Length)
         {

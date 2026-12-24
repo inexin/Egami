@@ -58,7 +58,7 @@ bytes so far (djxl `--allow_partial_files`), within one level at 8 bits of it. N
 LF groups have arrived. Then a lossy file shows its LF image upsampled 8 times, each 256-pixel group sharpening as its passes
 arrive (`Progressive` files in three steps). A lossless file fills in group by group, with the groups still missing black, or
 level by level when it is squeezed (cjxl `-R 1`). Rows come out once the last byte has, and are the same pixels as a whole-file
-load. Animations show nothing before the end.
+load. Animations show nothing before the end, and neither does any file opened with `MaxDownscale` 8 or more.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#partial-display)]
 

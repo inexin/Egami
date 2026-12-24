@@ -47,7 +47,7 @@ internal static class JxlGainMap
                 at += (int)iccSize;
                 byte[] codestream = bundle[at..];
 
-                // A bare codestream, as the format has it: a container could hold another gain map, and that one another.
+                // The format has the map as a bare codestream.
                 if (!codestream.AsSpan().StartsWith((ReadOnlySpan<byte>)[0xFF, 0x0A]))
                 {
                     problem = "the map is not a bare JPEG XL codestream";
