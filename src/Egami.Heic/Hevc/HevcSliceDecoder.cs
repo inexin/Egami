@@ -270,10 +270,11 @@ internal sealed partial class HevcSliceDecoder
         }
 
         // Entry points count escaped bytes from the first byte of the slice data; convert to RBSP positions.
+        // Removed is in rising order, so a byte's index is how many were removed before it.
         int escapedStart = header.DataStart;
-        foreach (int removed in nal.Removed)
+        for (int i = 0; i < nal.Removed.Length; i++)
         {
-            if (removed - CountBefore(nal.Removed, removed) < header.DataStart)
+            if (nal.Removed[i] - i < header.DataStart)
             {
                 escapedStart++;
             }
@@ -283,21 +284,11 @@ internal sealed partial class HevcSliceDecoder
         for (int i = 0; i < header.EntryPoints.Length; i++)
         {
             escaped += header.EntryPoints[i];
-            int before = 0;
-            foreach (int removed in nal.Removed)
-            {
-                if (removed < escaped)
-                {
-                    before++;
-                }
-            }
-
-            starts[i + 1] = escaped - before;
+            int before = Array.BinarySearch(nal.Removed, escaped);
+            starts[i + 1] = escaped - (before < 0 ? ~before : before);
         }
 
         return starts;
-
-        static int CountBefore(int[] removed, int position) => removed.Count(r => r < position);
     }
 
     private void CodingTreeUnit(int xCtb, int yCtb, int ctbAddrRs, int ctbAddrTs)

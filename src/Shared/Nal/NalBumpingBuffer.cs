@@ -109,6 +109,18 @@ internal sealed class NalBumpingBuffer<T>
     /// <summary>Empties the buffer without output (HEVC NoOutputOfPriorPicsFlag, H.264 no_output_of_prior_pics_flag, a seek).</summary>
     internal void Clear() => _entries.Clear();
 
+    /// <summary>Gets the pictures that still wait for output, in the order they were stored.</summary>
+    internal IEnumerable<T> PicturesWaiting()
+    {
+        foreach (Entry entry in _entries)
+        {
+            if (entry.NeedsOutput)
+            {
+                yield return entry.Picture;
+            }
+        }
+    }
+
     /// <summary>Gets the pictures in the buffer, in the order they were stored.</summary>
     internal IEnumerable<T> Pictures()
     {
