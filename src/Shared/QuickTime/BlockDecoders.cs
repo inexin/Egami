@@ -390,6 +390,7 @@ internal static class GraphicsDecoder
         int total = indices.Length / 16;
         int pairPos = 0, quadPos = 0, octetPos = 0;
         var reader = new QuickTimeReader(data, 4);                                     // past the flags and length
+        Span<int> nib = stackalloc int[12];
         int block = 0;
         while (reader.Remaining > 0 && block < total)
         {
@@ -534,7 +535,6 @@ internal static class GraphicsDecoder
                             set = reader.ReadByte();
                         }
 
-                        Span<int> nib = stackalloc int[12];
                         for (int i = 0; i < n; i++, block++)
                         {
                             // Nibbles n0..nB of the 6 bytes: pixels 0-7 are n0 n1 n2 n4 n5 n6, pixels 8-15 n8 n9 nA n3 n7 nB.
