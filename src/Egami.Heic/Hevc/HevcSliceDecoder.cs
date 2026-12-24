@@ -71,6 +71,7 @@ internal sealed partial class HevcSliceDecoder
         _intra = scratch.Intra;
         _inter = scratch.Inter;
         _coefficients = scratch.Coefficients;
+        Array.Clear(_coefficients); // A decoder that stopped at damaged data may have left levels in this thread's buffer.
         _residual = scratch.Residual;
         _lumaResidual = scratch.LumaResidual;
         _scratch = scratch.Scratch;

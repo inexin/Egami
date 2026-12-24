@@ -417,4 +417,17 @@ public class DdsReaderTests
     {
         return MemoryMarshal.Cast<RgbaF16, Half>(new[] { pixel }).ToArray();
     }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(16)]
+    public void RefusesSurfacesThatDoNotFitInAFile(int? mip)
+    {
+        // RGBA32F, 2^30 x 2^29: mip 0 alone is 2^63 bytes.
+        byte[] file = DdsFiles.Dx10(0x40000000, 0x20000000, 2, [], mips: 31);
+        ReaderOptions options = mip is int level ? new DdsReaderOptions { MipLevel = level } : new ReaderOptions { MinimumSize = new Size(256, 256) };
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(file, TestImages.Context, options));
+        Assert.Throws<CorruptDataException>(() => Raster.Probe(file, TestImages.Context));
+    }
 }

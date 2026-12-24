@@ -378,6 +378,34 @@ internal static class Bc1To5Encoder
             {
                 axis[c] = max[c] - min[c];
             }
+
+            // A channel that falls as the widest one rises runs the other way along the diagonal. The widest one's distances
+            // from its mean add to zero, so the other channels need no means here.
+            int widest = axis[0] >= axis[1] && axis[0] >= axis[2] ? 0 : axis[1] >= axis[2] ? 1 : 2;
+            int first = widest == 0 ? 1 : 0, second = widest == 2 ? 1 : 2;
+            float middle = mean[widest], alongFirst = 0, alongSecond = 0;
+            for (int i = 0; i < 16; i++)
+            {
+                if (clear[i])
+                {
+                    continue;
+                }
+
+                float d = colors[(i * 3) + widest] - middle;
+                alongFirst += d * colors[(i * 3) + first];
+                alongSecond += d * colors[(i * 3) + second];
+            }
+
+            // A small margin, so that rounding alone turns no channel round.
+            if (alongFirst < -0.5f)
+            {
+                axis[first] = -axis[first];
+            }
+
+            if (alongSecond < -0.5f)
+            {
+                axis[second] = -axis[second];
+            }
         }
         else
         {
@@ -418,7 +446,15 @@ internal static class Bc1To5Encoder
                 float m = Math.Max(Math.Abs(nx), Math.Max(Math.Abs(ny), Math.Abs(nz)));
                 if (m < 1e-6f)
                 {
-                    break;
+                    if (it > 0)
+                    {
+                        break;
+                    }
+
+                    // The start is at right angles to the colours: go on from the covariance column of the widest spread,
+                    // which is not unless every colour is the same.
+                    (ax, ay, az) = xx >= yy && xx >= zz ? (xx, xy, xz) : yy >= zz ? (xy, yy, yz) : (xz, yz, zz);
+                    continue;
                 }
 
                 (ax, ay, az) = (nx / m, ny / m, nz / m);

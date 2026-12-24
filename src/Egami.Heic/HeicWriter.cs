@@ -67,7 +67,7 @@ internal sealed partial class HeicWriter : IFormatWriter, IRowFormatWriter
         int alignX = chroma is ChromaFormat.Yuv420 or ChromaFormat.Yuv422 ? 2 : 1, alignY = chroma == ChromaFormat.Yuv420 ? 2 : 1;
         if (chosen is Size size)
         {
-            return size.Width >= width && size.Height >= height ? (width, height) : (Align(size.Width, alignX), Align(size.Height, alignY));
+            return size.Width >= width && size.Height >= height ? (width, height) : Cells(size.Width, size.Height);
         }
 
         if ((long)width * height <= MaxPictureSamples && width <= MaxPictureSide && height <= MaxPictureSide)
@@ -75,7 +75,12 @@ internal sealed partial class HeicWriter : IFormatWriter, IRowFormatWriter
             return (width, height);
         }
 
-        return (GridCell, GridCell);
+        return Cells(GridCell, GridCell);
+
+        // Cells grow only as far as needed for the grid to hold their columns and rows.
+        (int, int) Cells(int cellWidth, int cellHeight) => (
+            Align(Math.Max(cellWidth, (width + HeifImageLayout.MaxGridCount - 1) / HeifImageLayout.MaxGridCount), alignX),
+            Align(Math.Max(cellHeight, (height + HeifImageLayout.MaxGridCount - 1) / HeifImageLayout.MaxGridCount), alignY));
 
         static int Align(int value, int to) => (value + to - 1) / to * to;
     }

@@ -460,6 +460,12 @@ internal sealed class CcittDecoder
 
             if (at < width)
             {
+                // A row holds at most one change for each pixel, and one at its end.
+                if (count > width + 1)
+                {
+                    return -1;
+                }
+
                 changes[count++] = at;
             }
 

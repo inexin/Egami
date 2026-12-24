@@ -101,6 +101,12 @@ internal static class DicomDeidentification
         return Data.Value.Safe.Contains((group, element, creator));
     }
 
+    /// <summary>Returns whether table E.3.10-1 lists a safe attribute as a sequence.</summary>
+    public static bool IsSafeSequence(ushort group, byte element, string creator)
+    {
+        return Data.Value.SafeSequences.Contains((group, element, creator));
+    }
+
     private static Tables Load()
     {
         Tables tables = new();
@@ -121,6 +127,11 @@ internal static class DicomDeidentification
                 ushort group = ushort.Parse(f[1], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 byte element = byte.Parse(f[2], NumberStyles.HexNumber, CultureInfo.InvariantCulture);
                 tables.Safe.Add((group, element, f[4]));
+                if (f[3] == "SQ")
+                {
+                    tables.SafeSequences.Add((group, element, f[4]));
+                }
+
                 continue;
             }
 
@@ -189,5 +200,7 @@ internal static class DicomDeidentification
         public List<(uint Mask, uint Value, DicomDeidentificationRow Row)> Masked { get; } = [];
 
         public HashSet<(ushort Group, byte Element, string Creator)> Safe { get; } = [];
+
+        public HashSet<(ushort Group, byte Element, string Creator)> SafeSequences { get; } = [];
     }
 }

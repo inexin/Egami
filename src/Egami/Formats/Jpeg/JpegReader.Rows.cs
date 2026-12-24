@@ -39,14 +39,15 @@ internal sealed partial class JpegReader : IRowSourceReader, IIncrementalFormatR
 
             int marker = bytes[1];
             offset += 2;
-            if (marker is (>= 0xD0 and <= 0xD7) or 0x01 or 0x00)
-            {
-                continue;
-            }
-
             if (marker == JpegMarker.Eoi)
             {
                 return HeaderState.Arrived;
+            }
+
+            // The markers the header reader takes as having no length, SOI among them.
+            if (marker == 0x00 || JpegMarker.IsStandalone((byte)marker))
+            {
+                continue;
             }
 
             if (!input.TryPeekAt(offset, bytes[..2]))
@@ -59,6 +60,12 @@ internal sealed partial class JpegReader : IRowSourceReader, IIncrementalFormatR
             if (input.Available < offset)
             {
                 return HeaderState.NotYet;
+            }
+
+            // The images after the first, the gain map among them, are only read from a whole file.
+            if (marker == JpegMarker.App2 && (options.ReadMetadata || options.Hdr is not null) && input.TryPeekAt(segment + 2, bytes) && bytes.SequenceEqual(Mpf.Id))
+            {
+                rowsAtEnd = true;
             }
 
             if (marker is 0xC2 or 0xC6 or 0xCA or 0xCE)

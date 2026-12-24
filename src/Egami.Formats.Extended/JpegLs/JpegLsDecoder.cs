@@ -37,6 +37,9 @@ internal sealed class JpegLsDecoder
         }
 
         JpegLsSegments.Finish(Header);
+
+        // The height is fixed from here on: what is allocated follows it, so a later DNL segment does not change it.
+        Header.HeightLater = false;
         if (Header.Width <= 0 || Header.Height <= 0)
         {
             throw new JpegLsDataException($"The image size {Header.Width}×{Header.Height} is invalid.");

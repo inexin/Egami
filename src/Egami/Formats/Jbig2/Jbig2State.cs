@@ -5,14 +5,23 @@ namespace Egami.Formats.Jbig2;
 /// <see cref="SafetyLimits.MaxTotalBytes"/>, and checks each bitmap's size against the frame limits, before allocating. The
 /// pixels decoded in all are bounded too, at <see cref="WorkFactor"/> times <see cref="SafetyLimits.MaxPixels"/>: a few hundred
 /// bytes of arithmetic-coded data can describe millions of symbols, so memory alone does not bound the time a decode takes.
+/// The pixels drawn from symbols and patterns are bounded likewise, at <see cref="ComposeFactor"/> times
+/// <see cref="SafetyLimits.MaxPixels"/>.
 /// </summary>
-internal sealed class Jbig2Budget(SafetyLimits limits)
+internal sealed class Jbig2Budget(SafetyLimits limits, CancellationToken cancellationToken = default)
 {
     /// <summary>How many times <see cref="SafetyLimits.MaxPixels"/> one decode may decode in all; real pages stay far below.</summary>
     internal const int WorkFactor = 8;
 
+    /// <summary>How many times <see cref="SafetyLimits.MaxPixels"/> one decode may draw in all.</summary>
+    internal const int ComposeFactor = 64;
+
+    /// <summary>The bytes a bitmap holds besides its words.</summary>
+    private const int BitmapOverhead = 64;
+
     private long _used;
     private long _pixels;
+    private long _composed;
 
     internal SafetyLimits Limits => limits;
 
@@ -36,13 +45,26 @@ internal sealed class Jbig2Budget(SafetyLimits limits)
             limits.CheckFrameSize(Math.Max(width, 1), Math.Max(height, 1));
         }
 
-        Charge(((width + 63) >> 6) * 8 * height);
+        Charge((((width + 63) >> 6) * 8 * height) + BitmapOverhead);
         _pixels += width * height;
         if (_pixels > limits.MaxPixels * WorkFactor)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limits.MaxPixels * WorkFactor, _pixels);
         }
     }
+
+    /// <summary>Counts the pixels about to be drawn by one symbol instance or pattern, at least 64, and checks for cancellation.</summary>
+    internal void Compose(long pixels)
+    {
+        ThrowIfCancellationRequested();
+        _composed += Math.Max(pixels, 64);
+        if (_composed / ComposeFactor > limits.MaxPixels)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limits.MaxPixels * ComposeFactor, _composed);
+        }
+    }
+
+    internal void ThrowIfCancellationRequested() => cancellationToken.ThrowIfCancellationRequested();
 
     /// <summary>Counts bytes about to be allocated.</summary>
     internal void Charge(long bytes)

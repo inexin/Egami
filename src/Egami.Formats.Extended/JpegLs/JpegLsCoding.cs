@@ -24,7 +24,10 @@ internal static class JpegLsMarker
 /// </summary>
 internal sealed class JpegLsParameters
 {
-    private static readonly ConcurrentDictionary<(int, int, int, int, int), sbyte[]> Quantizers = new();
+    /// <summary>The most quantizer tables kept between scans.</summary>
+    private const int KeptQuantizers = 64;
+
+    private static readonly ConcurrentDictionary<(int, int), sbyte[]> Quantizers = new();
 
     private JpegLsParameters(int maxVal, int near, int t1, int t2, int t3, int reset)
     {
@@ -38,7 +41,7 @@ internal sealed class JpegLsParameters
         Qbpp = Log2Ceiling(Range);
         Bpp = Math.Max(2, Log2Ceiling(maxVal + 1));
         Limit = 2 * (Bpp + Math.Max(8, Bpp));
-        Quantizer = Quantizers.GetOrAdd((maxVal, near, t1, t2, t3), static key => BuildQuantizer(key.Item1, key.Item2, key.Item3, key.Item4, key.Item5));
+        Quantizer = QuantizerFor(maxVal, near, t1, t2, t3);
     }
 
     /// <summary>Gets the largest sample value.</summary>
@@ -119,6 +122,26 @@ internal sealed class JpegLsParameters
     {
         (int t1, int t2, int t3) = DefaultThresholds(MaxVal, Near);
         return MaxVal == (1 << bits) - 1 && T1 == t1 && T2 == t2 && T3 == t3 && Reset == 64;
+    }
+
+    /// <summary>
+    /// Returns the quantizer table. Only tables of the default thresholds for a full sample depth are kept, a bounded number of
+    /// them: the other presets come from a file, so their tables live as long as their scan.
+    /// </summary>
+    private static sbyte[] QuantizerFor(int maxVal, int near, int t1, int t2, int t3)
+    {
+        if (!BitOperations.IsPow2(maxVal + 1) || (t1, t2, t3) != DefaultThresholds(maxVal, near))
+        {
+            return BuildQuantizer(maxVal, near, t1, t2, t3);
+        }
+
+        if (Quantizers.TryGetValue((maxVal, near), out sbyte[]? table))
+        {
+            return table;
+        }
+
+        table = BuildQuantizer(maxVal, near, t1, t2, t3);
+        return Quantizers.Count < KeptQuantizers ? Quantizers.GetOrAdd((maxVal, near), table) : table;
     }
 
     private static int Log2Ceiling(int value) => value <= 1 ? 0 : BitOperations.Log2((uint)(value - 1)) + 1;
@@ -275,7 +298,8 @@ internal sealed class JpegLsState
     {
         int temp = type == 0 ? context.A : context.A + (context.N >> 1);
         int k = 0;
-        while ((context.N << k) < temp)
+        // As long, so that a count shifted past 32 bits does not wrap back below a context a damaged scan has grown.
+        while (((long)context.N << k) < temp)
         {
             k++;
         }

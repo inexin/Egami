@@ -91,7 +91,8 @@ public sealed class HeicWriterOptions : WriterOptions
     /// <summary>
     /// Gets the size of the cells of a grid image, or <see langword="null"/> (the default) to write one picture up to 8,912,896
     /// samples (HEVC level 5.1, which phone and PC decoders take) and a grid of 512 x 512 cells, as iPhones write, for larger
-    /// images.
+    /// images. A grid holds at most 256 columns and 256 rows: the cells of an image that would need more are made only as much
+    /// larger as needed.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A side is below 64 or above 8192.</exception>
     public Size? GridTileSize

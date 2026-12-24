@@ -177,4 +177,41 @@ public class HevcRobustnessTests
         Assert.InRange(watch.Elapsed.TotalSeconds, 0, 1);
         Assert.Equal(header.DataStart + 100_000, starts[1]);
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    public void APictureWhoseFirstSliceFailsIsDropped(int frameThreads)
+    {
+        // An IDR picture whose one slice is a P slice has nothing to predict from.
+        HevcEncoderSettings s = Settings(64);
+        HevcSequenceDecoder decoder = new(SafetyLimits.Default, 4) { FrameThreads = frameThreads };
+        List<(HevcDpbPicture Picture, int Poc)> output = [];
+        foreach (HevcNal nal in ParameterSets(s))
+        {
+            decoder.Send(nal, output, TestContext.Current.CancellationToken);
+        }
+
+        HevcNal slice = HevcNal.Parse(HevcParameterWriter.SliceNal(s, false, [[0x80]], new HevcSliceInfo { NalType = HevcNal.IdrNLp, SliceType = HevcSliceHeader.P }));
+        for (int i = 0; i < 2; i++)
+        {
+            Assert.Throws<CorruptDataException>(() => decoder.Send(slice, output, TestContext.Current.CancellationToken));
+        }
+
+        decoder.Flush(output, TestContext.Current.CancellationToken);
+        decoder.Close();
+        Assert.Empty(output);
+    }
+
+    [Fact]
+    public void ADecoderStartsWithAClearCoefficientBuffer()
+    {
+        List<HevcNal> nals = HevcTestFiles.ItemNals("hm-small.heic", 1);
+        string clean = HevcDecodeTests.Md5(HevcDecoder.Decode(nals, SafetyLimits.Default, out _, 1, TestContext.Current.CancellationToken));
+
+        // What a decode that stopped at damaged data can leave behind on this thread.
+        HevcScratch.Current.Coefficients.AsSpan().Fill(1000);
+
+        Assert.Equal(clean, HevcDecodeTests.Md5(HevcDecoder.Decode(nals, SafetyLimits.Default, out _, 1, TestContext.Current.CancellationToken)));
+    }
 }

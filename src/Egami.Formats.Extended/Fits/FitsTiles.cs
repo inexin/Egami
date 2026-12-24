@@ -26,26 +26,70 @@ internal static class FitsTiles
     /// <summary>The supported compressions.</summary>
     internal static bool Supports(string? compression) => compression is "RICE_1" or "RICE_ONE" or "GZIP_1" or "GZIP_2" or "PLIO_1" or "NOCOMPRESS";
 
+    /// <summary>Returns the sum of two byte counts, held at a ceiling no limit reaches instead of overflowing.</summary>
+    internal static long Add(long a, long b) => (long)Math.Min((ulong)a + (ulong)b, long.MaxValue / 2);
+
     /// <summary>
-    /// Decodes every tile of <paramref name="hdu"/> from its table and heap, <paramref name="data"/>, into the physical values of
-    /// the whole image, the first axis fastest. Returns the number of tiles that were damaged and left NaN.
+    /// Returns the memory decoding takes beside the values: the table and heap, a copy of a tile's coded bytes, and one tile's
+    /// integers and inflated bytes.
     /// </summary>
-    public static int Decode<T>(ReadOnlySpan<byte> data, FitsHdu hdu, Span<T> image)
+    internal static long DecodingBytes(FitsHdu hdu)
+    {
+        long elements = TileElements(Tiles(hdu));
+        long width = sizeof(long) + (Math.Abs(hdu.Bitpix) / 8);
+        long tile = elements > long.MaxValue / 2 / width ? long.MaxValue / 2 : elements * width;
+        return Add(Add(hdu.DataLength, hdu.DataLength), tile);
+    }
+
+    /// <summary>Returns the size of a tile along each axis.</summary>
+    private static long[] Tiles(FitsHdu hdu)
+    {
+        long[] tile = new long[hdu.Axes.Count];
+        for (int i = 0; i < tile.Length; i++)
+        {
+            long size = hdu.Header.GetInteger("ZTILE" + (i + 1).ToString(CultureInfo.InvariantCulture)) ?? (i == 0 ? hdu.Axes[0] : 1);
+            tile[i] = Math.Clamp(size, 1, Math.Max(1, hdu.Axes[i]));
+        }
+
+        return tile;
+    }
+
+    private static long TileElements(long[] tile)
+    {
+        long elements = 1;
+        foreach (long size in tile)
+        {
+            elements *= size;
+        }
+
+        return elements;
+    }
+
+    /// <summary>
+    /// Decodes <paramref name="planeCount"/> planes of <paramref name="hdu"/> from <paramref name="firstPlane"/> into
+    /// <paramref name="image"/>, the first axis fastest, reading only the tiles that hold them, from its table and heap,
+    /// <paramref name="data"/>. Returns the number of those tiles that were damaged and left NaN.
+    /// </summary>
+    public static int Decode<T>(ReadOnlySpan<byte> data, FitsHdu hdu, Span<T> image, long firstPlane, long planeCount, CancellationToken cancellationToken)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         FitsTable table = hdu.Table!;
         FitsHeader header = hdu.Header;
         int naxis = hdu.Axes.Count;
         long[] axes = [.. hdu.Axes];
-        long[] tile = new long[naxis];
+        long[] tile = Tiles(hdu);
         long[] tiles = new long[naxis];
         long count = 1;
         for (int i = 0; i < naxis; i++)
         {
-            tile[i] = Math.Clamp(header.GetInteger("ZTILE" + (i + 1).ToString(CultureInfo.InvariantCulture)) ?? (i == 0 ? axes[0] : 1), 1, axes[i]);
             tiles[i] = (axes[i] + tile[i] - 1) / tile[i];
             count *= tiles[i];
         }
+
+        // A slab is the tiles of one step along the plane axes; only the slabs that hold the wanted planes are read.
+        long slab = tiles[0] * tiles[1];
+        long[]? slabs = planeCount == hdu.Planes ? null : Slabs(axes, tile, tiles, firstPlane, planeCount);
+        long skipped = firstPlane * axes[0] * axes[1];
 
         string compression = hdu.Compression ?? "";
         bool isFloat = hdu.Bitpix < 0;
@@ -71,19 +115,27 @@ internal static class FitsTiles
         int bytePix = (int)(Parameter(header, "BYTEPIX") ?? 4);
         int intBytes = quantized ? 4 : Math.Abs(hdu.Bitpix) / 8;
 
-        long tileMax = 1;
-        for (int i = 0; i < naxis; i++)
+        long tileMax = TileElements(tile);
+        if (tileMax > Array.MaxLength)
         {
-            tileMax *= tile[i];
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, tileMax);
         }
 
-        long[] values = new long[(int)Math.Min(tileMax, int.MaxValue)];
+        long[] values = new long[(int)tileMax];
         byte[] scratch = [];
         int damaged = 0;
         long[] at = new long[naxis];
         long[] size = new long[naxis];
-        for (long k = 0; k < count; k++)
+        long wanted = slabs is null ? count : slabs.Length * slab;
+        for (long w = 0; w < wanted; w++)
         {
+            if ((w & 255) == 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+            }
+
+            long k = slabs is null ? w : (slabs[w / slab] * slab) + (w % slab);
+
             // The tile's place: tiles go along the first axis fastest.
             long rest = k;
             int n = 1;
@@ -120,7 +172,7 @@ internal static class FitsTiles
                     if (gzipFloats is not null && Heap(data, table, gzipFloats, row, out bytes, out element) && !bytes.IsEmpty)
                     {
                         floats = true;
-                        ok = Gunzip(bytes, n * (isFloat ? Math.Abs(hdu.Bitpix) / 8 : intBytes), ref scratch);
+                        ok = Gunzip(bytes, (long)n * (isFloat ? Math.Abs(hdu.Bitpix) / 8 : intBytes), ref scratch);
                         bytes = scratch;
                         element = isFloat ? (hdu.Bitpix == -32 ? 'E' : 'D') : element;
                     }
@@ -140,7 +192,7 @@ internal static class FitsTiles
                 ok = Raw(bytes, element, n, v, out bool real);
                 if (ok)
                 {
-                    Place(image, axes, at, size, v, real, real ? 1 : hdu.Scale, real ? 0 : hdu.Zero, real ? null : blank);
+                    Place(image, axes, at, size, skipped, v, real, real ? 1 : hdu.Scale, real ? 0 : hdu.Zero, real ? null : blank);
                 }
             }
             else if (ok)
@@ -151,13 +203,13 @@ internal static class FitsTiles
                     ok = compression switch
                     {
                         "RICE_1" or "RICE_ONE" => Rice(bytes, v, bytePix, blockSize),
-                        "GZIP_1" => Gunzip(bytes, n * intBytes, ref scratch) && Integers(scratch, intBytes, n, v, hdu.Bitpix == 8 && !quantized, false),
-                        "GZIP_2" => Gunzip(bytes, n * intBytes, ref scratch) && Integers(scratch, intBytes, n, v, hdu.Bitpix == 8 && !quantized, true),
+                        "GZIP_1" => Gunzip(bytes, (long)n * intBytes, ref scratch) && Integers(scratch, intBytes, n, v, hdu.Bitpix == 8 && !quantized, false),
+                        "GZIP_2" => Gunzip(bytes, (long)n * intBytes, ref scratch) && Integers(scratch, intBytes, n, v, hdu.Bitpix == 8 && !quantized, true),
                         "PLIO_1" => Plio(bytes, v),
                         // Uncompressed tiles in a byte column (as cfitsio writes them) hold the values big endian at the
                         // image's width (4-byte integers when quantized); a typed column holds them as its own type.
                         "NOCOMPRESS" => element == 'B'
-                            ? bytes.Length >= n * intBytes && Integers(bytes, intBytes, n, v, hdu.Bitpix == 8 && !quantized, false)
+                            ? bytes.Length >= (long)n * intBytes && Integers(bytes, intBytes, n, v, hdu.Bitpix == 8 && !quantized, false)
                             : Raw(bytes, element, n, v, out real),
                         _ => false,
                     };
@@ -165,11 +217,11 @@ internal static class FitsTiles
 
                 if (ok && real)
                 {
-                    Place(image, axes, at, size, v, true, 1, 0, null);
+                    Place(image, axes, at, size, skipped, v, true, 1, 0, null);
                 }
                 else if (ok && quantized)
                 {
-                    Dequantize(image, axes, at, size, v, scale, zero, blank ?? NullValue, dither, (k + dither0 - 1) % 10000);
+                    Dequantize(image, axes, at, size, skipped, v, scale, zero, blank ?? NullValue, dither, (k + dither0 - 1) % 10000);
                 }
                 else if (ok && isFloat && compression is "GZIP_1" or "GZIP_2" or "NOCOMPRESS")
                 {
@@ -182,11 +234,11 @@ internal static class FitsTiles
                         }
                     }
 
-                    Place(image, axes, at, size, v, true, 1, 0, null);
+                    Place(image, axes, at, size, skipped, v, true, 1, 0, null);
                 }
                 else if (ok)
                 {
-                    Place(image, axes, at, size, v, false, hdu.Scale, hdu.Zero, blank);
+                    Place(image, axes, at, size, skipped, v, false, hdu.Scale, hdu.Zero, blank);
                 }
             }
 
@@ -194,11 +246,31 @@ internal static class FitsTiles
             {
                 damaged++;
                 v.Clear();
-                Fill(image, axes, at, size, T.NaN);
+                Fill(image, axes, at, size, skipped, T.NaN);
             }
         }
 
         return damaged;
+    }
+
+    /// <summary>Returns the slabs that hold <paramref name="count"/> planes from <paramref name="first"/>, a few planes at most.</summary>
+    private static long[] Slabs(long[] axes, long[] tile, long[] tiles, long first, long count)
+    {
+        SortedSet<long> slabs = [];
+        for (long plane = first; plane < first + count; plane++)
+        {
+            long rest = plane, slab = 0, stride = 1;
+            for (int i = 2; i < axes.Length; i++)
+            {
+                slab += rest % axes[i] / tile[i] * stride;
+                rest /= axes[i];
+                stride *= tiles[i];
+            }
+
+            slabs.Add(slab);
+        }
+
+        return [.. slabs];
     }
 
     /// <summary>
@@ -293,19 +365,27 @@ internal static class FitsTiles
         ReadOnlySpan<byte> d = data.Slice((int)at, width);
         long count = column.Type == 'P' ? (uint)BinaryPrimitives.ReadInt32BigEndian(d) : BinaryPrimitives.ReadInt64BigEndian(d);
         long offset = column.Type == 'P' ? (uint)BinaryPrimitives.ReadInt32BigEndian(d[4..]) : BinaryPrimitives.ReadInt64BigEndian(d[8..]);
-        long length = count * FitsTable.Width(element, ' ');
-        if (count < 0 || offset < 0 || length < 0 || offset + length > table.HeapLength || table.Heap + offset + length > data.Length)
+        long size = FitsTable.Width(element, ' ');
+
+        // Compared without multiplying or adding, which a descriptor from the file could overflow.
+        if (size <= 0 || count < 0 || offset < 0 || count > table.HeapLength / size
+            || offset > table.HeapLength - (count * size) || offset + (count * size) > data.Length - table.Heap)
         {
             return false;
         }
 
-        bytes = data.Slice((int)(table.Heap + offset), (int)length);
+        bytes = data.Slice((int)(table.Heap + offset), (int)(count * size));
         return true;
     }
 
     /// <summary>Decompresses gzip (or zlib) data into at least <paramref name="length"/> bytes of <paramref name="buffer"/>.</summary>
-    private static bool Gunzip(ReadOnlySpan<byte> bytes, int length, ref byte[] buffer)
+    internal static bool Gunzip(ReadOnlySpan<byte> bytes, long length, ref byte[] buffer)
     {
+        if (length > Array.MaxLength)
+        {
+            return false;
+        }
+
         if (buffer.Length < length)
         {
             buffer = new byte[length];
@@ -318,7 +398,7 @@ internal static class FitsTiles
             int got = 0;
             while (got < length)
             {
-                int read = inflate.Read(buffer, got, length - got);
+                int read = inflate.Read(buffer, got, (int)length - got);
                 if (read == 0)
                 {
                     return false;
@@ -561,13 +641,21 @@ internal static class FitsTiles
     private static int Word(ReadOnlySpan<byte> src, int i) => BinaryPrimitives.ReadInt16BigEndian(src[(i * 2)..]);
 
     /// <summary>Writes a tile's integers (or float bits) into the image as physical values.</summary>
-    private static void Place<T>(Span<T> image, long[] axes, long[] at, long[] size, ReadOnlySpan<long> v, bool real, double scale, double zero, long? blank)
+    private static void Place<T>(Span<T> image, long[] axes, long[] at, long[] size, long skipped, ReadOnlySpan<long> v, bool real, double scale, double zero, long? blank)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         int i = 0;
         foreach (long start in Rows(axes, at, size))
         {
-            Span<T> row = image.Slice((int)start, (int)size[0]);
+            // A row of a plane that was not asked for has no place.
+            long place = start - skipped;
+            if ((ulong)place >= (ulong)image.Length)
+            {
+                i += (int)size[0];
+                continue;
+            }
+
+            Span<T> row = image.Slice((int)place, (int)size[0]);
             for (int x = 0; x < row.Length; x++, i++)
             {
                 long s = v[i];
@@ -577,7 +665,7 @@ internal static class FitsTiles
     }
 
     /// <summary>Undoes a float tile's quantization, with the convention's subtractive dither when asked.</summary>
-    private static void Dequantize<T>(Span<T> image, long[] axes, long[] at, long[] size, ReadOnlySpan<long> v, double scale, double zero, long blank, int dither, long seed)
+    private static void Dequantize<T>(Span<T> image, long[] axes, long[] at, long[] size, long skipped, ReadOnlySpan<long> v, double scale, double zero, long blank, int dither, long seed)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
         int iseed = (int)Math.Max(seed, 0);
@@ -585,11 +673,16 @@ internal static class FitsTiles
         int i = 0;
         foreach (long start in Rows(axes, at, size))
         {
-            Span<T> row = image.Slice((int)start, (int)size[0]);
-            for (int x = 0; x < row.Length; x++, i++)
+            // The dither runs on through rows of planes that were not asked for.
+            long place = start - skipped;
+            Span<T> row = (ulong)place < (ulong)image.Length ? image.Slice((int)place, (int)size[0]) : default;
+            for (int x = 0; x < (int)size[0]; x++, i++)
             {
                 long s = v[i];
-                if (s == blank)
+                if (row.IsEmpty)
+                {
+                }
+                else if (s == blank)
                 {
                     row[x] = T.NaN;
                 }
@@ -615,12 +708,16 @@ internal static class FitsTiles
         }
     }
 
-    private static void Fill<T>(Span<T> image, long[] axes, long[] at, long[] size, T value)
+    private static void Fill<T>(Span<T> image, long[] axes, long[] at, long[] size, long skipped, T value)
         where T : unmanaged
     {
         foreach (long start in Rows(axes, at, size))
         {
-            image.Slice((int)start, (int)size[0]).Fill(value);
+            long place = start - skipped;
+            if ((ulong)place < (ulong)image.Length)
+            {
+                image.Slice((int)place, (int)size[0]).Fill(value);
+            }
         }
     }
 

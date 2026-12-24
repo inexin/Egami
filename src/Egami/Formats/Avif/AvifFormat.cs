@@ -412,7 +412,8 @@ public sealed class AvifWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets the size of the cells of a grid image, or <see langword="null"/> (the default) to write one frame up to 8192 x 4352
-    /// and a grid of equal cells only for larger images.
+    /// and a grid of equal cells only for larger images. A grid holds at most 256 columns and 256 rows: the cells of an image
+    /// that would need more are made only as much larger as needed.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A side is below 64 or above 8192.</exception>
     public Size? GridTileSize

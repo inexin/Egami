@@ -154,7 +154,7 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
         int alignX = chroma is ChromaFormat.Yuv420 or ChromaFormat.Yuv422 ? 2 : 1, alignY = chroma == ChromaFormat.Yuv420 ? 2 : 1;
         if (chosen is Size size)
         {
-            return size.Width >= width && size.Height >= height ? (width, height) : (Align(size.Width, alignX), Align(size.Height, alignY));
+            return size.Width >= width && size.Height >= height ? (width, height) : Cells(size.Width, size.Height);
         }
 
         if (width <= 8192 && height <= 4352)
@@ -163,7 +163,12 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
         }
 
         int columns = (width + 8191) / 8192, rows = (height + 4351) / 4352;
-        return (Align((width + columns - 1) / columns, alignX), Align((height + rows - 1) / rows, alignY));
+        return Cells((width + columns - 1) / columns, (height + rows - 1) / rows);
+
+        // Cells grow only as far as needed for the grid to hold their columns and rows.
+        (int, int) Cells(int cellWidth, int cellHeight) => (
+            Align(Math.Max(cellWidth, (width + HeifImageLayout.MaxGridCount - 1) / HeifImageLayout.MaxGridCount), alignX),
+            Align(Math.Max(cellHeight, (height + HeifImageLayout.MaxGridCount - 1) / HeifImageLayout.MaxGridCount), alignY));
 
         static int Align(int value, int to) => (value + to - 1) / to * to;
     }

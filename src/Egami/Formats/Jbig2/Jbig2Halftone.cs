@@ -87,6 +87,7 @@ internal static class Jbig2Halftone
                     value = p.Patterns.Length - 1;
                 }
 
+                budget.Compose((Math.Min(x + patternWidth, p.Width) - Math.Max(x, 0)) * (Math.Min(y + patternHeight, p.Height) - Math.Max(y, 0)));
                 region.Compose(p.Patterns[value], (int)x, (int)y, p.Combine);
             }
         }
