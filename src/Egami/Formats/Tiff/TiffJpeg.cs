@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Runtime.InteropServices;
 
 using Egami.Formats.Jpeg;
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Formats.Tiff;
@@ -24,7 +25,8 @@ internal static class TiffJpeg
             _ => unit.ToArray(),
         };
         using MemoryStream memory = new(stream, 0, stream.Length, writable: false, publiclyVisible: true);
-        EgamiInput input = new(memory, context, CancellationToken.None);
+        EgamiContext bounded = Bounded(page, context, width, height);
+        EgamiInput input = new(memory, bounded, CancellationToken.None);
         try
         {
             bool raw = RawYCbCr(page);
@@ -54,12 +56,115 @@ internal static class TiffJpeg
                 header.AdobeTransform = 0;
             }
 
-            return JpegReader.Decode<TNatural>(input, header, options);
+            return page.Photometric == 2 && header.Components.Length == 4
+                ? DecodeWithExtra<TNatural>(page, input, header, options)
+                : JpegReader.Decode<TNatural>(input, header, options);
+        }
+        catch (LimitExceededException e) when (IsBound(e, bounded, context))
+        {
+            throw new CorruptDataException(TiffFormat.Info.Name, -1, $"A strip or tile of {width} × {height} pixels holds a larger image.");
         }
         finally
         {
             input.Dispose();
         }
+    }
+
+    /// <summary>
+    /// Returns the context a unit's stream is decoded in: no wider or higher than the unit with room for a codec's padding, so
+    /// the stream's own header cannot ask for more. A strip may hold twice its rows, as writers that pad the last strip do.
+    /// </summary>
+    private static EgamiContext Bounded(TiffPage page, EgamiContext context, int width, int height)
+    {
+        long rows = page.Tiled ? height : 2L * Math.Max(height, page.UnitHeight);
+        SafetyLimits limits = context.Limits;
+        int maxWidth = (int)Math.Min(limits.MaxWidth, Padded(width));
+        int maxHeight = (int)Math.Min(limits.MaxHeight, Padded(rows));
+
+        // Nearly every unit of a page has the same bounds, so the last context made serves the next one.
+        if (page.JpegBound is (EgamiContext source, EgamiContext last) && ReferenceEquals(source, context)
+            && last.Limits.MaxWidth == maxWidth && last.Limits.MaxHeight == maxHeight)
+        {
+            return last;
+        }
+
+        EgamiContext bounded = context with { Limits = limits with { MaxWidth = maxWidth, MaxHeight = maxHeight } };
+        page.JpegBound = new(context, bounded);
+        return bounded;
+
+        // Up to the next multiple of 32, the largest JPEG minimum coded unit.
+        static long Padded(long size) => (size + 31) & ~31L;
+    }
+
+    /// <summary>Returns whether a limit broken is one <see cref="Bounded"/> set rather than the caller's own.</summary>
+    private static bool IsBound(LimitExceededException e, EgamiContext bounded, EgamiContext context) => e.LimitName switch
+    {
+        nameof(SafetyLimits.MaxWidth) => bounded.Limits.MaxWidth < context.Limits.MaxWidth,
+        nameof(SafetyLimits.MaxHeight) => bounded.Limits.MaxHeight < context.Limits.MaxHeight,
+        _ => false,
+    };
+
+    /// <summary>
+    /// Decodes a JPEG unit of RGB and one extra sample (GDAL's RGBA). The stream's four components are the page's samples, not
+    /// the inks a JPEG of four components otherwise means, and TIFF's tags say what the fourth is.
+    /// </summary>
+    private static Raster<TNatural> DecodeWithExtra<TNatural>(TiffPage page, EgamiInput input, JpegHeader header, ReaderOptions options)
+        where TNatural : unmanaged, IPixelType<TNatural>
+    {
+        // No color transform, whatever an Adobe segment says.
+        header.AdobeTransform = 0;
+        bool wide = header.Precision > 8;
+        using Raster inks = wide ? JpegReader.Decode<Cmyk16>(input, header, options) : JpegReader.Decode<Cmyk8>(input, header, options);
+        Raster<TNatural> raster = input.CreateRaster<TNatural>(inks.Width, inks.Height);
+        raster.Metadata.WarningList.Prepend(inks.Metadata.WarningList);
+        bool alpha = page.AlphaIndex == 3, associated = page.AssociatedAlpha;
+        Rgba16[] row = new Rgba16[inks.Width];
+        for (int y = 0; y < raster.Height; y++)
+        {
+            // The JPEG reader gives inks, the complements of the stored samples.
+            if (inks is Raster<Cmyk16> deep)
+            {
+                ReadOnlySpan<Cmyk16> source = deep.Row(y);
+                for (int x = 0; x < row.Length; x++)
+                {
+                    Cmyk16 p = source[x];
+                    row[x] = Sample((ushort)~p.C, (ushort)~p.M, (ushort)~p.Y, (ushort)~p.K);
+                }
+            }
+            else
+            {
+                ReadOnlySpan<Cmyk8> source = ((Raster<Cmyk8>)inks).Row(y);
+                for (int x = 0; x < row.Length; x++)
+                {
+                    Cmyk8 p = source[x];
+                    row[x] = Sample(Widen(p.C), Widen(p.M), Widen(p.Y), Widen(p.K));
+                }
+            }
+
+            PixelConvert.Convert<Rgba16, TNatural>(row, raster.Row(y));
+        }
+
+        return raster;
+
+        static ushort Widen(byte ink) => (ushort)((255 - ink) * 257);
+
+        Rgba16 Sample(ushort r, ushort g, ushort b, ushort extra)
+        {
+            if (!alpha)
+            {
+                return new Rgba16(r, g, b, ushort.MaxValue);
+            }
+
+            if (associated)
+            {
+                (r, g, b) = (Straight(r, extra), Straight(g, extra), Straight(b, extra));
+            }
+
+            return new Rgba16(r, g, b, extra);
+        }
+
+        // Associated alpha: the color was multiplied by it.
+        static ushort Straight(ushort color, ushort a) => a == 0 ? (ushort)0 : (ushort)Math.Min(65535, (((long)color * 65535) + (a / 2)) / a);
     }
 
     /// <summary>
@@ -138,12 +243,17 @@ internal static class TiffJpeg
         ushort[] samples;
         int width, components;
         bool damaged;
+        EgamiContext context = page.File.Input.Context;
+
+        // A frame may hold the unit's samples as one component or several, so it may be as wide as all of them.
+        EgamiContext bounded = Bounded(page, context, page.UnitWidth * page.UnitSamples, rows);
         try
         {
-            samples = JpegEmbedded.DecodeLosslessSamples(page.JpegTables ?? default(ReadOnlyMemory<byte>), unit.ToArray(), page.File.Input.Context, out _,
+            samples = JpegEmbedded.DecodeLosslessSamples(page.JpegTables ?? default(ReadOnlyMemory<byte>), unit.ToArray(), bounded, out _,
                 out width, out components, out damaged);
         }
-        catch (Exception e) when (e is CorruptDataException or InvalidDataException or UnsupportedFormatException or EndOfStreamException)
+        catch (Exception e) when (e is CorruptDataException or InvalidDataException or UnsupportedFormatException or EndOfStreamException
+            || (e is LimitExceededException limit && IsBound(limit, bounded, context)))
         {
             return 0;
         }

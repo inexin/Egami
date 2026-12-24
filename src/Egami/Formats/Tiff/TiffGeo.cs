@@ -216,6 +216,7 @@ internal static class TiffGeo
                     case GeoKeyDirectory:
                         if (n > 0 && offset + (long)n <= dir.Length)
                         {
+                            Keep(n * sizeof(ushort));
                             key = GeoKey.FromShorts(id, dir.AsSpan(offset, n));
                         }
 
@@ -229,6 +230,7 @@ internal static class TiffGeo
 
                         if (doubles is not null && n > 0 && offset + (long)n <= doubles.Length)
                         {
+                            Keep(n * sizeof(double));
                             key = GeoKey.FromDoubles(id, doubles.AsSpan(offset, n));
                         }
 
@@ -242,6 +244,7 @@ internal static class TiffGeo
 
                         if (ascii is not null && n > 0 && offset < ascii.Length)
                         {
+                            Keep(Math.Min(n, ascii.Length - offset) * sizeof(char));
                             key = GeoKey.FromText(id, Text(ascii, offset, n));
                         }
 
@@ -256,6 +259,13 @@ internal static class TiffGeo
 
                 geo.Keys.Add(key);
             }
+        }
+
+        // Keys may share one stretch of a pool, and each holds its own copy: every copy counts against the metadata limit.
+        private void Keep(long bytes)
+        {
+            Kept += bytes;
+            file.Input.CheckMetadataBytes(Kept);
         }
 
         // An ASCII key's text: its count of characters ending with '|', read leniently when the count runs past the pool's end.
@@ -390,8 +400,7 @@ internal static class TiffGeo
         private T? Guard<T>(int tag, TiffEntry entry, Func<T> read)
             where T : class
         {
-            Kept += entry.ByteCount;
-            file.Input.CheckMetadataBytes(Kept);
+            Keep(entry.ByteCount);
             if (entry.ValueAt < 0)
             {
                 Problem("Tiff.GeoTagDamaged", tag, $"Tag {tag}'s values lie outside the file; it was skipped.");

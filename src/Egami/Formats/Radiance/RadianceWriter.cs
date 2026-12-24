@@ -7,6 +7,8 @@ using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
 using System.Text;
 
+using Egami.Colors;
+using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Streaming;
 
@@ -16,7 +18,8 @@ namespace Egami.Formats.Radiance;
 /// Writes Radiance pictures: RGBE, top row first ("-Y height +X width"), each row in the per-channel run-length encoding
 /// when it is 8 to 32,767 pixels wide. A pixel's largest component v gives the shared exponent e = frexp(v) + 128, and each
 /// mantissa is the component × 256 / 2^(e − 128), truncated, as Greg Ward's float2rgbe does; negative and NaN components
-/// write as 0, and values below 2^-127 keep unnormalized mantissas under exponent byte 1 rather than flush to 0.
+/// write as 0, and values below 2^-127 keep unnormalized mantissas under exponent byte 1 rather than flush to 0. The file holds
+/// linear light: integer pixels, and float pixels whose metadata names another encoding, are converted to linear Rec. 709 first.
 /// </summary>
 internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
 {
@@ -244,6 +247,7 @@ internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
         private readonly bool _rle;
         private readonly RgbF32[] _floats;
         private readonly byte[] _rgbe;
+        private readonly ColorTransform? _linear;
 
         internal Encoder(Stream output, EncodeStart<TPixel> start)
         {
@@ -270,12 +274,42 @@ internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
             _writer.Advance(text.Length);
             _floats = ArrayPool<RgbF32>.Shared.Rent(_width);
             _rgbe = ArrayPool<byte>.Shared.Rent(_width * 4);
+            _linear = ToLinear(start);
+        }
+
+        /// <summary>Returns the conversion to the linear light the file holds, or null when the pixels are already in it.</summary>
+        private static ColorTransform? ToLinear(EncodeStart<TPixel> start)
+        {
+            // Float pixels that say nothing of their encoding are taken as linear, as HDR data made in memory is.
+            RasterMetadata metadata = start.Metadata;
+            bool floating = TPixel.Layout.ChannelType is PixelChannelType.Float16 or PixelChannelType.Float32;
+            bool named = metadata.CodePoints is not null || !metadata.IccProfile.IsEmpty
+                || metadata.ColorSpace is not (ColorSpaceHint.Unknown or ColorSpaceHint.Linear) || metadata.FormatDetails?.CalibratedGamma is not null;
+            if (floating && !named)
+            {
+                return null;
+            }
+
+            ColorProfile profile = metadata.GetColorProfile();
+            if (profile.Transfer is { IsLinear: true })
+            {
+                return null;
+            }
+
+            ColorProfile from = Operations.Color.ConvertColorOperation.ForPixels(profile, ColorTransform.ModelOf<TPixel>() ?? ColorModel.Rgb);
+            ColorTransformOptions options = new() { ToneMapping = ToneMapping.Clip, ReferenceWhiteNits = 203 };
+            return ColorTransform.CreateFor(from, ColorProfile.LinearSrgb, options, metadata.Hdr, start.Context);
         }
 
         public override void WriteRow(ReadOnlySpan<TPixel> row)
         {
             ReadOnlySpan<RgbF32> floats;
-            if (typeof(TPixel) == typeof(RgbF32))
+            if (_linear is not null)
+            {
+                _linear.Apply<TPixel, RgbF32>(row, _floats.AsSpan(0, _width));
+                floats = _floats.AsSpan(0, _width);
+            }
+            else if (typeof(TPixel) == typeof(RgbF32))
             {
                 floats = MemoryMarshal.Cast<TPixel, RgbF32>(row);
             }

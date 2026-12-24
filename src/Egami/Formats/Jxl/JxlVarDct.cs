@@ -989,14 +989,17 @@ internal sealed class JxlVarDct
         return PreparedLfImage();
     }
 
+    /// <summary>Gets the size of channel <paramref name="c"/>'s LF image as <see cref="PreparedLfImage"/> returns it.</summary>
+    internal (int Width, int Height) LfSize(int c) => (((int)Ceil(Width, 8) + _hs[c]) >> _hs[c], ((int)Ceil(Height, 8) + _vs[c]) >> _vs[c]);
+
     /// <summary>Gets the LF image (1:8) as <see cref="Reconstruct"/> left it: chroma from luma and smoothing already applied.</summary>
     internal float[][] PreparedLfImage()
     {
-        int width = (int)Ceil(Width, 8);
-        int height = (int)Ceil(Height, 8);
         float[][] planes = new float[3][];
         for (int c = 0; c < 3; c++)
         {
+            // A subsampled channel has its own, smaller image.
+            (int width, int height) = LfSize(c);
             planes[c] = new float[width * height];
             for (int y = 0; y < height; y++)
             {
@@ -1072,6 +1075,12 @@ internal sealed class JxlVarDct
     {
         if (lfFrame is not null)
         {
+            long blocks = Ceil(Width, 8) * Ceil(Height, 8);
+            if (lfFrame.Any(plane => plane.Length != blocks))
+            {
+                throw new CorruptDataException(JxlFormat.Info.Name, -1, "A frame's LF frame is not the size the frame needs.");
+            }
+
             for (int c = 0; c < 3; c++)
             {
                 int stride = PlaneBlocksX(c);

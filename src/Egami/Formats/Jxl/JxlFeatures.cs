@@ -156,7 +156,7 @@ internal static class JxlFeatures
     /// <summary>Pastes the patches into <paramref name="frame"/> from the reference frames, which must be saved before the color transform.</summary>
     internal static void ApplyPatches(JxlPlanes frame, JxlPatch[] patches, JxlReference?[] references, JxlImageHeader image)
     {
-        float[][] tmp = JxlBlend.Scratch(frame.Planes.Length, patches.Length == 0 ? 0 : patches.Max(p => p.Width));
+        int widest = 0;
         foreach (JxlPatch patch in patches)
         {
             JxlReference reference = references[patch.Reference]
@@ -172,6 +172,14 @@ internal static class JxlFeatures
                 throw new CorruptDataException(JxlFormat.Info.Name, -1, "A patch reaches outside its reference frame.");
             }
 
+            widest = Math.Max(widest, patch.Width);
+        }
+
+        CheckPatchArea(patches, frame.Width, frame.Height);
+        float[][] tmp = JxlBlend.Scratch(frame.Planes.Length, widest);
+        foreach (JxlPatch patch in patches)
+        {
+            JxlPlanes source = references[patch.Reference]!.Planes;
             foreach (JxlPatchTarget target in patch.Targets)
             {
                 if (!ClipPatch(patch, target, frame.Width, frame.Height, out int left, out int top, out int width, out int height))
@@ -184,6 +192,27 @@ internal static class JxlFeatures
                     int bi = ((target.Y + top + dy) * frame.Width) + target.X + left;
                     int ni = ((patch.Y0 + top + dy) * source.Width) + patch.X0 + left;
                     JxlBlend.Row(frame.Planes, bi, source.Planes, ni, width, target.Blending[0], target.Blending.AsSpan(1), image, tmp);
+                }
+            }
+        }
+    }
+
+    /// <summary>The frames' worth of pixels patches may paste, beyond <see cref="PatchAreaAllowance"/>.</summary>
+    private const int PatchAreaFrames = 16;
+
+    private const long PatchAreaAllowance = 1L << 24;
+
+    /// <summary>Checks that the targets together paste no more than a few times the frame, however many there are.</summary>
+    internal static void CheckPatchArea(JxlPatch[] patches, int frameWidth, int frameHeight)
+    {
+        long left = (PatchAreaFrames * (long)frameWidth * frameHeight) + PatchAreaAllowance;
+        foreach (JxlPatch patch in patches)
+        {
+            foreach (JxlPatchTarget target in patch.Targets)
+            {
+                if (ClipPatch(patch, target, frameWidth, frameHeight, out _, out _, out int width, out int height) && (left -= (long)width * height) < 0)
+                {
+                    throw new CorruptDataException(JxlFormat.Info.Name, -1, "The frame's patches paste far more pixels than it holds.");
                 }
             }
         }
@@ -241,6 +270,7 @@ internal static class JxlFeatures
 
             (long X, long Y)[] control = new (long, long)[n + 1];
             control[0] = starts[s];
+            CheckSplinePosition(control[0]);
             long dx = 0;
             long dy = 0;
             long manhattan = 0;
@@ -255,10 +285,7 @@ internal static class JxlFeatures
                     throw Corrupt(r, "Two consecutive spline control points are the same.");
                 }
 
-                if (Math.Abs(control[i].X) > 1L << 40 || Math.Abs(control[i].Y) > 1L << 40)
-                {
-                    throw Corrupt(r, "A spline control point overflows.");
-                }
+                CheckSplinePosition(control[i]);
             }
 
             int[][] xyb = [new int[32], new int[32], new int[32]];
@@ -281,6 +308,15 @@ internal static class JxlFeatures
 
         d.Finish(r);
         return new JxlSplines(list, quantAdjust);
+
+        // Positions as libjxl limits them: from 2^24 a float can no longer step one pixel along the curve.
+        void CheckSplinePosition((long X, long Y) point)
+        {
+            if (Math.Abs(point.X) >= 1L << 23 || Math.Abs(point.Y) >= 1L << 23)
+            {
+                throw Corrupt(r, "A spline control point is too far from the frame.");
+            }
+        }
     }
 
     /// <summary>Checks the splines' estimated drawing area against the level 10 limit (K.4).</summary>
@@ -297,7 +333,7 @@ internal static class JxlFeatures
     {
         ulong corrX = (ulong)MathF.Ceiling(MathF.Abs(correlationX));
         ulong corrB = (ulong)MathF.Ceiling(MathF.Abs(correlationB));
-        ulong total = 0;
+        UInt128 total = 0;
         foreach (JxlQuantSpline s in splines.Splines)
         {
             ulong[] color = new ulong[3];
@@ -311,15 +347,16 @@ internal static class JxlFeatures
 
             color[0] += corrX * color[1];
             color[2] += corrB * color[1];
-            ulong logColor = (ulong)Math.Ceiling(Math.Log2(1 + (double)color.Max()));
-            ulong width = 0;
+            // At least 1, as libjxl: a spline of no color is walked along its whole length all the same.
+            ulong logColor = Math.Max(1, (ulong)Math.Ceiling(Math.Log2(1 + (double)color.Max())));
+            UInt128 width = 0;
             foreach (int q in s.Sigma)
             {
                 ulong weight = 1 + DivCeil((uint)Math.Abs((long)q), splines.QuantAdjust);
-                width += weight * weight * logColor;
+                width += (UInt128)weight * weight * logColor;
             }
 
-            total += width * (ulong)s.Manhattan;
+            total += width * (UInt128)(ulong)s.Manhattan;
             if (total > Math.Min(1UL << 42, (1024UL * (ulong)pixels) + (1UL << 32)))
             {
                 return false;
