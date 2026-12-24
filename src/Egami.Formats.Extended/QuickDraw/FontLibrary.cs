@@ -95,7 +95,7 @@ public sealed class FontLibrary
     {
         ArgumentNullException.ThrowIfNull(resourceFork);
         int added = 0;
-        foreach (var (type, id, name, data) in ResourceFork.Read(resourceFork))
+        foreach (var (type, id, name, data) in ResourceFork.Read(resourceFork, static type => type is "FOND" or "NFNT" or "FONT" or "fctb"))
         {
             switch (type)
             {

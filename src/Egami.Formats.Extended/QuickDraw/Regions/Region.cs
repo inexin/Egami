@@ -259,8 +259,11 @@ internal sealed class Region
         var result = new List<Band>();
         var current = new SortedSet<int>();
         int? top = null;
+        var work = PictureWork.Current;
         foreach (var (y, toggles) in byY)
         {
+            // Each row's spans are copied from the points that hold there.
+            work?.Spend(2L * (current.Count + toggles.Count));
             if (top is int t && Spans(current) is { Length: > 0 } spans)
             {
                 Append(result, t, y, spans);
@@ -524,13 +527,26 @@ internal sealed class Region
     // Each band spans x-ranges over [top, bottom); dilating vertically by d extends it to [top - d, bottom + d).
     private Region DilateVertically(int d)
     {
-        var result = Empty;
+        // The dilated bands are united in pairs, then the pairs, so that each takes part in as many unions as there are
+        // rounds, not one union for every band after it.
+        var parts = new List<Region>(bands.Length);
         foreach (var b in bands)
         {
-            result = result.Union(new Region(new[] { new Band(b.Top - d, b.Bottom + d, b.Spans) }));
+            parts.Add(new Region(new[] { new Band(b.Top - d, b.Bottom + d, b.Spans) }));
         }
 
-        return result;
+        while (parts.Count > 1)
+        {
+            int count = 0;
+            for (int i = 0; i < parts.Count; i += 2)
+            {
+                parts[count++] = i + 1 < parts.Count ? parts[i].Union(parts[i + 1]) : parts[i];
+            }
+
+            parts.RemoveRange(count, parts.Count - count);
+        }
+
+        return parts.Count == 0 ? Empty : parts[0];
     }
 
     // Erosion is the complement of the dilated complement (within a frame d larger than the region).
@@ -558,6 +574,7 @@ internal sealed class Region
         var result = new List<Band>();
         int? previous = null;
         int ia = 0, ib = 0;
+        var work = PictureWork.Current;
         foreach (var y in ys)
         {
             if (previous is int top)
@@ -574,6 +591,8 @@ internal sealed class Region
 
                 var sa = ia < a.bands.Length && a.bands[ia].Top <= top ? a.bands[ia].Spans : Array.Empty<int>();
                 var sb = ib < b.bands.Length && b.bands[ib].Top <= top ? b.bands[ib].Spans : Array.Empty<int>();
+                // A band and its ends cost several pixels' worth.
+                work?.Spend(8L * (4 + sa.Length + sb.Length));
                 var spans = CombineSpans(sa, sb, op);
                 if (spans.Length > 0)
                 {

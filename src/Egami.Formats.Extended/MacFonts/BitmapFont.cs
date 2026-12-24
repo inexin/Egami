@@ -29,6 +29,7 @@ internal sealed class BitmapFont
     private readonly byte[] strike;
     private readonly int[] rawOffsetWidths;
     private readonly Dictionary<int, BitmapGlyph> glyphs = [];
+    private readonly Dictionary<(int Left, int Right), (int First, int End)> inkRows = [];
 
     private BitmapFont(byte[] strike, int[] rawOffsetWidths)
     {
@@ -126,6 +127,10 @@ internal sealed class BitmapFont
 
         var rectHeight = Math.Max(0, (int)fields.ReadInt16At(14));
         var depth = 1 << ((fontType >> 2) & (rom ? 7 : 3));
+        if (depth > 32)
+        {
+            throw new InvalidDataException($"The font's pixels are {depth} bits; a pixel map has at most 32.");
+        }
         var strikeLong = (long)rowWords * 2 * depth * rectHeight;
         if (strikeLong > int.MaxValue / 2)
         {
@@ -134,8 +139,8 @@ internal sealed class BitmapFont
 
         var strikeLength = (int)strikeLong;
         var shortData = false;
-        var strike = new byte[strikeLength];
-        fields.ReadBytesAt(26, Math.Min(strikeLength, fields.Length - 26)).CopyTo(strike);
+        // Only the bytes the data holds are kept, whatever the header says; the pixels past them are 0.
+        var strike = fields.ReadBytesAt(26, Math.Min(strikeLength, fields.Length - 26)).ToArray();
         if (26 + strikeLength > fields.Length)
         {
             shortData = true;
@@ -173,6 +178,7 @@ internal sealed class BitmapFont
         var rawOffsetWidths = RawOffsetWidthWords(fields, offsetWidths, byte.MaxValue + 1);
         var font = new BitmapFont(strike, rawOffsetWidths)
         {
+            StrikeLength = strikeLength,
             FontType = fontType,
             Depth = depth,
             FirstChar = firstChar,
@@ -307,16 +313,95 @@ internal sealed class BitmapFont
         return i < strike.Length && ((strike[i] >> (7 - (column & 7))) & 1) != 0;
     }
 
-    // The strike as a pixel map of its depth (a colour font), with the given palette.
-    internal PixMap StrikeMap(RgbaColor[] palette) => new()
+    // The strike's length as its header gives it; the data kept may be shorter.
+    private int StrikeLength { get; init; }
+
+    // The strike's rows that the data reaches, and its columns: past them every pixel is 0.
+    internal int InkRowCount => RowBytes == 0 ? 0 : Math.Min(RectHeight, (int)(((long)strike.Length + RowBytes - 1) / RowBytes));
+
+    internal int InkColumnCount => RowBytes * 8;
+
+    // The first and the past-the-last row with a 1-bit strike's pixel in the columns from left, or (0, 0); kept for
+    // each run of columns asked for.
+    internal (int First, int End) InkRows(int left, int width)
     {
-        Bounds = new PictRect(0, 0, RectHeight, RowWords * 16),
-        RowBytes = RowBytes,
-        PixelSize = Depth,
-        IsPixMap = true,
-        Palette = palette,
-        Data = strike,
-    };
+        int right = Math.Min(left + width, InkColumnCount);
+        if (left < 0 || left >= right)
+        {
+            return (0, 0);
+        }
+
+        lock (inkRows)
+        {
+            if (inkRows.TryGetValue((left, right), out var kept))
+            {
+                return kept;
+            }
+
+            int first = -1, end = 0, rows = InkRowCount;
+            for (int row = 0; row < rows; row++)
+            {
+                if (HasInk(row, left, right))
+                {
+                    first = first < 0 ? row : first;
+                    end = row + 1;
+                }
+            }
+
+            var found = first < 0 ? (0, 0) : (first, end);
+            inkRows[(left, right)] = found;
+            return found;
+        }
+    }
+
+    private bool HasInk(int row, int left, int right)
+    {
+        long start = (long)row * RowBytes;
+        int from = left >> 3, to = (right - 1) >> 3;
+        for (int i = from; i <= to && start + i < strike.Length; i++)
+        {
+            int mask = 0xFF;
+            if (i == from)
+            {
+                mask &= 0xFF >> (left & 7);
+            }
+
+            if (i == to)
+            {
+                mask &= 0xFF << (7 - ((right - 1) & 7));
+            }
+
+            if ((strike[start + i] & mask) != 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // The strike as a pixel map of its depth (a colour font), with the given palette. A strike cut short is filled out
+    // to its size, which the budget pays for.
+    internal PixMap StrikeMap(RgbaColor[] palette, DecodeBudget budget)
+    {
+        byte[] data = strike;
+        if (strike.Length < StrikeLength)
+        {
+            budget.Charge(StrikeLength);
+            data = new byte[StrikeLength];
+            strike.CopyTo(data, 0);
+        }
+
+        return new()
+        {
+            Bounds = new PictRect(0, 0, RectHeight, RowWords * 16),
+            RowBytes = RowBytes,
+            PixelSize = Depth,
+            IsPixMap = true,
+            Palette = palette,
+            Data = data,
+        };
+    }
 
     /// <summary>The glyph for a character, or the missing symbol when the font lacks it (null when it has neither).</summary>
     public BitmapGlyph? Glyph(int character) =>

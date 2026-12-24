@@ -425,6 +425,7 @@ internal static class RegionShapes
             runRight = unchecked(runRight + slope * (first - top));
         }
 
+        PictureWork.Current?.Spend(8L * Math.Max(0, last - first));
         for (int row = first; row < last; row++)
         {
             rows.Add(row, (short)(runLeft >> 16), (short)(runRight >> 16));
@@ -446,12 +447,22 @@ internal static class RegionShapes
         }
 
         var inversions = new Dictionary<int, List<int>>();
-        for (int i = 1; i < points.Count; i++)
+        var work = PictureWork.Current;
+        long held = 0;
+        try
         {
-            EdgeInversions(inversions, points[i - 1].h, points[i - 1].v, points[i].h, points[i].v, windowTop, windowBottom);
+            for (int i = 1; i <= points.Count; i++)
+            {
+                var from = points[i - 1];
+                var to = points[i == points.Count ? 0 : i];
+                work?.Spend(1 + Math.Max(0, Math.Min(Math.Max(from.v, to.v), (long)windowBottom) - Math.Max(Math.Min(from.v, to.v), (long)windowTop)));
+                EdgeInversions(inversions, from.h, from.v, to.h, to.v, windowTop, windowBottom, work, ref held);
+            }
         }
-
-        EdgeInversions(inversions, points[^1].h, points[^1].v, points[0].h, points[0].v, windowTop, windowBottom);
+        finally
+        {
+            work?.Hold(-held);
+        }
         if (windowBottom != int.MaxValue && inversions.Count > 0)
         {
             inversions.TryAdd(windowBottom, []);                                       // the last band ends at the window
@@ -476,6 +487,15 @@ internal static class RegionShapes
     internal static void EdgeInversions(Dictionary<int, List<int>> points, int h1, int v1, int h2, int v2,
         int windowTop = int.MinValue, int windowBottom = int.MaxValue)
     {
+        long held = 0;
+        EdgeInversions(points, h1, v1, h2, v2, windowTop, windowBottom, null, ref held);
+    }
+
+    // held counts the points of all the rows, for work to limit; points that cancel are dropped as a row's list grows.
+    private static void EdgeInversions(Dictionary<int, List<int>> points, int h1, int v1, int h2, int v2,
+        int windowTop, int windowBottom, PictureWork? work, ref long held)
+    {
+        long added = 0;
         void Toggle(int v, int a, int b)
         {
             if (!points.TryGetValue(v, out var xs))
@@ -483,8 +503,15 @@ internal static class RegionShapes
                 points[v] = xs = new List<int>();
             }
 
+            // Before the list doubles past 64 entries.
+            if (xs.Count >= 64 && xs.Count + 2 > xs.Capacity)
+            {
+                added -= CancelPairs(xs);
+            }
+
             xs.Add(a);
             xs.Add(b);
+            added += 2;
         }
 
         if (h1 == h2)
@@ -559,6 +586,38 @@ internal static class RegionShapes
         {
             Toggle(v2, previous, h2);
         }
+
+        held += added;
+        work?.Hold(added);
+    }
+
+    // A point toggles the pixels to its right, so two at one h cancel. Sorts a row's points and drops such pairs;
+    // returns how many went.
+    private static int CancelPairs(List<int> xs)
+    {
+        xs.Sort();
+        int count = 0;
+        for (int i = 0; i < xs.Count; i++)
+        {
+            if (i + 1 < xs.Count && xs[i] == xs[i + 1])
+            {
+                i++;
+                continue;
+            }
+
+            xs[count++] = xs[i];
+        }
+
+        int dropped = xs.Count - count;
+        xs.RemoveRange(count, dropped);
+
+        // Little dropped: room to double, so that the next sort is as far off as this list is long.
+        if (count > xs.Capacity / 2)
+        {
+            xs.Capacity *= 2;
+        }
+
+        return dropped;
     }
 
     // ---- scan-line accumulation ----

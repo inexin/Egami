@@ -84,6 +84,7 @@ internal static class PictReader
         CancellationToken cancellationToken)
     {
         bool macOS9 = options.QuickDraw == QuickDrawVersion.MacOS9;
+        using (PictureWork.Enter((long)port.Canvas.Width * port.Canvas.Height, b.Length, cancellationToken))
         {
             PictRect? quickTimeRect = null;           // destination of a QuickTime image drawn by the last opcode
             while (b.Position < b.Length)
