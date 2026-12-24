@@ -78,14 +78,19 @@ internal static class TiffJpeg
     {
         long rows = page.Tiled ? height : 2L * Math.Max(height, page.UnitHeight);
         SafetyLimits limits = context.Limits;
-        return context with
+        int maxWidth = (int)Math.Min(limits.MaxWidth, Padded(width));
+        int maxHeight = (int)Math.Min(limits.MaxHeight, Padded(rows));
+
+        // Nearly every unit of a page has the same bounds, so the last context made serves the next one.
+        if (page.JpegBound is (EgamiContext source, EgamiContext last) && ReferenceEquals(source, context)
+            && last.Limits.MaxWidth == maxWidth && last.Limits.MaxHeight == maxHeight)
         {
-            Limits = limits with
-            {
-                MaxWidth = (int)Math.Min(limits.MaxWidth, Padded(width)),
-                MaxHeight = (int)Math.Min(limits.MaxHeight, Padded(rows)),
-            },
-        };
+            return last;
+        }
+
+        EgamiContext bounded = context with { Limits = limits with { MaxWidth = maxWidth, MaxHeight = maxHeight } };
+        page.JpegBound = new(context, bounded);
+        return bounded;
 
         // Up to the next multiple of 32, the largest JPEG minimum coded unit.
         static long Padded(long size) => (size + 31) & ~31L;

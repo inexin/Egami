@@ -263,9 +263,19 @@ internal sealed class RadianceReader : IFormatReader, IMetadataReader
                 {
                     // A scanline is column `major`, top to bottom.
                     PixelConvert.Convert<RgbF32, TPixel>(target, column.AsSpan(0, length));
-                    for (int y = 0; y < length; y++)
+                    if (raster.TryGetContiguous(out Span<TPixel> all))
                     {
-                        raster.Row(y)[major] = column[y];
+                        for (int y = 0, at = major; y < length; y++, at += header.Width)
+                        {
+                            all[at] = column[y];
+                        }
+                    }
+                    else
+                    {
+                        for (int y = 0; y < length; y++)
+                        {
+                            raster.Row(y)[major] = column[y];
+                        }
                     }
                 }
                 else if (!direct)

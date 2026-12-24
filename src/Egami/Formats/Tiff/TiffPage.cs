@@ -779,6 +779,9 @@ internal sealed class TiffPage
         return low < sorted.Length ? Math.Min(sorted[low], File.Source.Length) : File.Source.Length;
     }
 
+    /// <summary>Gets or sets the context last made to decode one of the page's JPEG units.</summary>
+    public TiffUnitContext? JpegBound { get; set; }
+
     /// <summary>
     /// Returns the length of one buffer for <paramref name="units"/> units' decoded bytes.
     /// </summary>
@@ -815,3 +818,6 @@ internal sealed class TiffPage
         return file.Integer(entry, 0);
     }
 }
+
+/// <summary>The limits last set for a page's JPEG units, and the context they were set on.</summary>
+internal sealed record TiffUnitContext(EgamiContext Source, EgamiContext Bounded);

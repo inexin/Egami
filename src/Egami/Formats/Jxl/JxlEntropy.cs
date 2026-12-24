@@ -363,7 +363,7 @@ internal sealed class JxlEntropyDecoder
             tree[i] = i & -i;
         }
 
-        bool[] taken = new bool[n];
+        ulong[] taken = new ulong[(n + 63) / 64];
         int top = n == 0 ? 0 : 1 << System.Numerics.BitOperations.Log2((uint)n);
         for (int k = 0; k < lehmer.Length; k++)
         {
@@ -380,7 +380,7 @@ internal sealed class JxlEntropyDecoder
             }
 
             target[k] = first + at;
-            taken[at] = true;
+            taken[at >> 6] |= 1UL << at;
             for (int i = at + 1; i <= n; i += i & -i)
             {
                 tree[i]--;
@@ -389,7 +389,7 @@ internal sealed class JxlEntropyDecoder
 
         for (int i = 0, next = lehmer.Length; i < n; i++)
         {
-            if (!taken[i])
+            if ((taken[i >> 6] & (1UL << i)) == 0)
             {
                 target[next++] = first + i;
             }
