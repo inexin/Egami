@@ -38,7 +38,7 @@ traced image's `Width` and `Height`.
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `Mode` | `BlackAndWhite` | How pixels become shapes: `BlackAndWhite`, `Grayscale`, `Color`, `Logo`, `Centerline` or `PixelArt`. |
-| `Threshold` | `null` | Black and white and centerline: the level from 0 (black) to 1 (white) that splits ink from paper. A pixel is ink when its intensity, over white by its alpha, is at most this. `null` finds it with Otsu's method, as `Raster.FindThreshold` does. |
+| `Threshold` | `null` | Black and white and centerline: the level from 0 (black) to 1 (white) that splits ink from paper. A pixel is ink when its intensity, over white by its alpha, is at most this. `null` finds it with Otsu's method, as `Raster.FindThreshold` does, and takes in the whole of the level's histogram bin. |
 | `Colors` | 8 | Grayscale, color and logo: the most colors (gray levels) the image is reduced to, 2 to 256. An image with fewer flat colors gets fewer. |
 | `Palette` | `null` | Grayscale, color and logo: fixed colors to reduce the image to instead; the shapes take them exactly. |
 | `Layering` | `Stacked` | Grayscale, color, logo and pixel art: how the layers fit together (see below). |
@@ -198,7 +198,8 @@ Each mode follows the same steps, written from the papers in the [references](..
    Selinger's "Potrace: a polygon-based tracing algorithm" (2003).
 3. **Edge points.** Each pixel edge gives a point, moved across the edge by how much the pixels on either side blend the two
    colors, so an antialiased edge lands where it was drawn. A hard staircase gives one point per step, on the line it draws,
-   and a pixel corner between two sides stays.
+   and a pixel corner between two sides stays. Steps longer than two pixels count as a staircase only where short risers
+   join them into a line, so the sides of an L or of large stairs keep their corners.
 4. **Corners.** A point where the outline turns by more than the `Corners` angle, over a few points and over twice as many,
    is a corner; it moves to where lines fitted to the points on either side meet.
 5. **Curves.** Between corners, straight runs become lines and runs on a circle arcs; the rest is fitted with cubic curves
@@ -211,7 +212,8 @@ with a radius of 29.95.
 Centerline mode replaces steps 2 to 4:
 
 1. **Skeleton.** The ink is thinned to lines one pixel wide, after T. Y. Zhang and C. Y. Suen, "A fast parallel algorithm for
-   thinning digital patterns" (1984), and read as a graph of lines between ends and junctions.
+   thinning digital patterns" (1984), keeping the ends of diagonal lines two pixels wide, which the method would eat, and
+   read as a graph of lines between ends and junctions.
 2. **Clean-up.** Each pixel's distance to the paper, from P. F. Felzenszwalb and D. P. Huttenlocher's exact distance
    transform, "Distance transforms of sampled functions" (2012), tells how thick the ink is there: branches shorter than
    that are thinning's spurs and go, and forks closer together than that are one crossing. Lines that meet nearly straight

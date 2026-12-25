@@ -728,6 +728,82 @@ internal static class PixelArtTracer
         }
     }
 
+    /// <summary>
+    /// The distance from the quadratic span a, b, c (sampled 8 times) to the nearest pixel center, at (x + 1/2, y + 1/2), up
+    /// to <see cref="Clearance"/> + <see cref="MaxMove"/>. A span over a few pixels tries every center around it; a longer one
+    /// only those along each of its 8 chords, so that the work grows with its length and not with the area of its bounds.
+    /// </summary>
+    internal static float DistanceToCentre(Vector2 a, Vector2 b, Vector2 c)
+    {
+        const float Far = Clearance + MaxMove;
+        const int SmallBounds = 64;
+        Vector2 min = Vector2.Min(a, Vector2.Min(b, c)), max = Vector2.Max(a, Vector2.Max(b, c));
+        int x0 = (int)MathF.Ceiling(min.X - Far - 0.5f), x1 = (int)MathF.Floor(max.X + Far - 0.5f);
+        int y0 = (int)MathF.Ceiling(min.Y - Far - 0.5f), y1 = (int)MathF.Floor(max.Y + Far - 0.5f);
+        Span<Vector2> curve = stackalloc Vector2[9];
+        for (int q = 0; q <= 8; q++)
+        {
+            float t = q / 8f, u = 1 - t;
+            curve[q] = (u * u * a) + (2 * u * t * b) + (t * t * c);
+        }
+
+        float best = Far * Far;
+        if ((long)(x1 - x0 + 1) * (y1 - y0 + 1) <= SmallBounds)
+        {
+            for (int y = y0; y <= y1; y++)
+            {
+                for (int x = x0; x <= x1; x++)
+                {
+                    Vector2 center = new(x + 0.5f, y + 0.5f);
+                    for (int q = 1; q <= 8; q++)
+                    {
+                        best = MathF.Min(best, DistanceToSegment(center, curve[q - 1], curve[q]));
+                    }
+                }
+            }
+
+            return MathF.Sqrt(best);
+        }
+
+        for (int q = 1; q <= 8; q++)
+        {
+            Vector2 p = curve[q - 1], r = curve[q], step = r - p;
+            int top = (int)MathF.Floor(MathF.Min(p.Y, r.Y) - Far - 0.5f), bottom = (int)MathF.Ceiling(MathF.Max(p.Y, r.Y) + Far - 0.5f);
+            for (int y = top; y <= bottom; y++)
+            {
+                // The part of the chord within Far of this row of centres, and the centres within Far of that part.
+                float from = 0, to = 1;
+                if (step.Y != 0)
+                {
+                    float above = (y + 0.5f - Far - p.Y) / step.Y, below = (y + 0.5f + Far - p.Y) / step.Y;
+                    (from, to) = (MathF.Max(0, MathF.Min(above, below)), MathF.Min(1, MathF.Max(above, below)));
+                    if (from > to)
+                    {
+                        continue;
+                    }
+                }
+
+                float one = p.X + (step.X * from), other = p.X + (step.X * to);
+                int left = (int)MathF.Floor(MathF.Min(one, other) - Far - 0.5f), right = (int)MathF.Ceiling(MathF.Max(one, other) + Far - 0.5f);
+                for (int x = left; x <= right; x++)
+                {
+                    best = MathF.Min(best, DistanceToSegment(new Vector2(x + 0.5f, y + 0.5f), p, r));
+                }
+            }
+        }
+
+        return MathF.Sqrt(best);
+    }
+
+    /// <summary>The squared distance from <paramref name="p"/> to the segment a-b.</summary>
+    private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
+    {
+        Vector2 d = b - a;
+        float length = d.LengthSquared();
+        float t = length > 0 ? Math.Clamp(Vector2.Dot(p - a, d) / length, 0, 1) : 0;
+        return Vector2.DistanceSquared(p, a + (t * d));
+    }
+
     /// <summary>Stacked layers as in color mode: largest area first, each covering the connected sets of its color and the colors above it that hold its color.</summary>
     private static List<TracedShape> Stacked(Outline outline, long[] area, bool[] skip, CancellationToken cancellationToken)
     {
@@ -1277,7 +1353,7 @@ internal static class PixelArtTracer
                 Vector2 previous = Start(j - 1), control = Start(j), next = Start(j + 1);
                 Vector2 a = !closed && j == 1 ? previous : (previous + control) / 2;
                 Vector2 c = !closed && j == m - 2 ? next : (control + next) / 2;
-                float slack = MathF.Max(0, Distance(a, control, c) - Clearance);
+                float slack = MathF.Max(0, DistanceToCentre(a, control, c) - Clearance);
                 for (int k = j - 1; k <= j + 1; k++)
                 {
                     ref float l = ref limit[offset + (closed ? (k + m) % m : k)];
@@ -1348,48 +1424,6 @@ internal static class PixelArtTracer
             return bestAt != current;
 
             Vector2 Neighbour(int k) => _at[offset + (closed ? (i + k + m + m) % m : Math.Clamp(i + k, 0, m - 1))];
-        }
-
-        /// <summary>
-        /// The distance from the quadratic span a, b, c (sampled 8 times) to the nearest pixel center, at (x + 1/2, y + 1/2), up
-        /// to <see cref="Clearance"/> + <see cref="MaxMove"/>.
-        /// </summary>
-        private static float Distance(Vector2 a, Vector2 b, Vector2 c)
-        {
-            const float Far = Clearance + MaxMove;
-            Vector2 min = Vector2.Min(a, Vector2.Min(b, c)), max = Vector2.Max(a, Vector2.Max(b, c));
-            int x0 = (int)MathF.Ceiling(min.X - Far - 0.5f), x1 = (int)MathF.Floor(max.X + Far - 0.5f);
-            int y0 = (int)MathF.Ceiling(min.Y - Far - 0.5f), y1 = (int)MathF.Floor(max.Y + Far - 0.5f);
-            Span<Vector2> curve = stackalloc Vector2[9];
-            for (int q = 0; q <= 8; q++)
-            {
-                float t = q / 8f, u = 1 - t;
-                curve[q] = (u * u * a) + (2 * u * t * b) + (t * t * c);
-            }
-
-            float best = Far * Far;
-            for (int y = y0; y <= y1; y++)
-            {
-                for (int x = x0; x <= x1; x++)
-                {
-                    Vector2 center = new(x + 0.5f, y + 0.5f);
-                    for (int q = 1; q <= 8; q++)
-                    {
-                        best = MathF.Min(best, DistanceToSegment(center, curve[q - 1], curve[q]));
-                    }
-                }
-            }
-
-            return MathF.Sqrt(best);
-        }
-
-        /// <summary>The squared distance from <paramref name="p"/> to the segment a-b.</summary>
-        private static float DistanceToSegment(Vector2 p, Vector2 a, Vector2 b)
-        {
-            Vector2 d = b - a;
-            float length = d.LengthSquared();
-            float t = length > 0 ? Math.Clamp(Vector2.Dot(p - a, d) / length, 0, 1) : 0;
-            return Vector2.DistanceSquared(p, a + (t * d));
         }
 
         /// <summary>

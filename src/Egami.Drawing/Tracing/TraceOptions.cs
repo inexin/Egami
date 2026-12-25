@@ -88,7 +88,8 @@ public sealed record class TraceOptions
     /// <summary>
     /// Gets the level that splits ink from paper, from 0 (black) to 1 (white): a pixel is ink when its intensity, over white by
     /// its alpha, is at most this. <see langword="null"/> (the default) finds it with Otsu's method, as
-    /// <see cref="Raster.FindThreshold"/> does. Used in black and white and centerline only.
+    /// <see cref="Raster.FindThreshold"/> does, taking the whole of that level's histogram bin as ink. Used in black and white
+    /// and centerline only.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The level is outside 0 to 1.</exception>
     public float? Threshold
