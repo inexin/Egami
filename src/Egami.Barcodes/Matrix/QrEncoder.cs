@@ -11,6 +11,8 @@ internal static class QrEncoder
 {
     private const int Numeric = 0, Alphanumeric = 1, Byte = 2, Kanji = 3;
 
+    private const int ShiftJisEci = 20;
+
     /// <summary>The 45 characters of alphanumeric mode, in order of their values.</summary>
     private const string AlphanumericSet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:";
 
@@ -110,6 +112,10 @@ internal static class QrEncoder
         }
 
         var bits = new BitBuffer();
+
+        // A Shift JIS byte of 128 or more outside a Kanji segment reads as ISO 8859-1 unless an ECI says otherwise. Micro QR has
+        // no ECI.
+        int eci = input.Eci == 0 && input.Kanji && (micro == 0 || rmqr) && NeedsShiftJisEci(input.Bytes) ? ShiftJisEci : input.Eci;
         if (input.Append is (int position, int count, int parity))
         {
             // The structured append header (ISO/IEC 18004 8.2): mode 0011, the position, the count less one and the parity.
@@ -119,20 +125,20 @@ internal static class QrEncoder
             bits.Append(parity, 8);
         }
 
-        if (input.Eci > 0)
+        if (eci > 0)
         {
             bits.Append(rmqr ? 0b111 : 0b0111, rmqr ? 3 : 4);
-            if (input.Eci < 128)
+            if (eci < 128)
             {
-                bits.Append(input.Eci, 8);
+                bits.Append(eci, 8);
             }
-            else if (input.Eci < 16384)
+            else if (eci < 16384)
             {
-                bits.Append(0b10 << 14 | input.Eci, 16);
+                bits.Append(0b10 << 14 | eci, 16);
             }
             else
             {
-                bits.Append(0b110 << 21 | input.Eci, 24);
+                bits.Append(0b110 << 21 | eci, 24);
             }
         }
 
@@ -207,7 +213,7 @@ internal static class QrEncoder
                 if (value < cost[target, m])
                 {
                     cost[target, m] = value;
-                    from[target, m] = keep <= fresh ? (m << 4) | 1 : (bestMode + 1) << 4;
+                    from[target, m] = (keep <= fresh ? (m << 4) | 1 : (bestMode + 1) << 4) | (step == 2 ? 2 : 0);
                 }
             }
         }
@@ -231,9 +237,8 @@ internal static class QrEncoder
         int end = n, position = n;
         while (position > 0)
         {
-            int step = mode == Kanji ? 2 : 1;
             int link = from[position, mode];
-            position -= step;
+            position -= mode == Kanji || (input.Kanji && (link & 2) != 0) ? 2 : 1;
             if ((link & 1) == 0)
             {
                 segments.Add((mode, position, end));
@@ -250,6 +255,14 @@ internal static class QrEncoder
     private static (int Cost, int Step) Unit(Input input, int mode, int i)
     {
         byte b = input.Bytes[i];
+
+        // A Shift JIS double-byte character stays whole: Kanji mode when it holds it, else two bytes of byte mode.
+        if (input.Kanji && IsLeadByte(b) && i + 1 < input.Bytes.Length)
+        {
+            bool kanji = IsKanji(b, input.Bytes[i + 1]);
+            return mode == Kanji && kanji ? (78, 2) : mode == Byte && !kanji ? (96, 2) : (0, 0);
+        }
+
         switch (mode)
         {
             case Numeric:
@@ -264,8 +277,35 @@ internal static class QrEncoder
             case Byte:
                 return (48, 1);
             default:
-                return input.Kanji && i + 1 < input.Bytes.Length && IsKanji(b, input.Bytes[i + 1]) ? (78, 2) : (0, 0);
+                return (0, 0);
         }
+    }
+
+    /// <summary>Returns whether a byte starts a double-byte character in Shift JIS.</summary>
+    private static bool IsLeadByte(byte b) => b is >= 0x81 and <= 0x9F or >= 0xE0 and <= 0xFC;
+
+    /// <summary>
+    /// Returns whether Shift JIS bytes hold a character that Kanji mode cannot: a single byte of 128 or more (half-width katakana),
+    /// or a double-byte character outside its range.
+    /// </summary>
+    internal static bool NeedsShiftJisEci(byte[] bytes)
+    {
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] < 0x80)
+            {
+                continue;
+            }
+
+            if (!IsLeadByte(bytes[i]) || i + 1 >= bytes.Length || !IsKanji(bytes[i], bytes[i + 1]))
+            {
+                return true;
+            }
+
+            i++;
+        }
+
+        return false;
     }
 
     /// <summary>Returns whether two bytes are a Shift JIS character Kanji mode holds: 0x8140 to 0x9FFC or 0xE040 to 0xEBBF.</summary>

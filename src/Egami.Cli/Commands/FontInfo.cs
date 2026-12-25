@@ -97,13 +97,32 @@ internal static class FontInfo
         return command;
     }
 
+    private const int MaxListedMaps = 8;
+
+    private static bool IsUnicode(CharacterMap map) => map.PlatformId == 0 || (map.PlatformId == 3 && map.EncodingId is 1 or 10);
+
     /// <summary>The code points a face maps to a glyph through its Unicode character maps, sorted.</summary>
     public static List<int> CodePoints(Typeface face)
     {
+        // A real font has a few maps. With more, ask the face about each code point, once, instead of listing what every map holds.
+        if (face.CharacterMaps.Count(IsUnicode) > MaxListedMaps)
+        {
+            List<int> all = [];
+            for (int code = 0; code <= 0x10FFFF; code++)
+            {
+                if (face.TryGetGlyph(code, out _))
+                {
+                    all.Add(code);
+                }
+            }
+
+            return all;
+        }
+
         SortedSet<int> codes = [];
         foreach (CharacterMap map in face.CharacterMaps)
         {
-            if (map.PlatformId == 0 || (map.PlatformId == 3 && map.EncodingId is 1 or 10))
+            if (IsUnicode(map))
             {
                 foreach (CharacterMapping mapping in map.GetMappings())
                 {

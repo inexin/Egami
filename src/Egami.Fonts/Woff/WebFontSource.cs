@@ -120,6 +120,7 @@ internal sealed class WebFontSource
             var list = new List<(FontTag, int)>(records.Length);
             var seen = new HashSet<uint>();
             total += 12 + (16L * records.Length);
+            WebFontDecoder.CheckLimit(total, limit);
             foreach (TableRecord record in records)
             {
                 if (!seen.Add(record.Tag.Value))

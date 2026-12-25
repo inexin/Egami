@@ -21,7 +21,8 @@ public sealed partial class Barcode
     /// <summary>
     /// Makes a QR Code (ISO/IEC 18004) from text. The text is split into numeric, alphanumeric, byte and Kanji segments that
     /// give the fewest bits. Text in ISO 8859-1 is written as it is; text that Shift JIS holds is written in Shift JIS, its kanji
-    /// in Kanji mode; other text is written as UTF-8 with ECI 26 before it.
+    /// in Kanji mode, and with ECI 20 before it when it has characters Kanji mode cannot hold, such as half-width katakana; other
+    /// text is written as UTF-8 with ECI 26 before it.
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="options">The level, version and mask, or <see langword="null"/> for <see cref="QrOptions.Default"/>: level M, raised while it fits.</param>

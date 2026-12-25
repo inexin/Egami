@@ -95,6 +95,25 @@ internal abstract class CliHostSession
     /// </summary>
     public Action<double, double, string>? ProgressNote { get; set; }
 
+    /// <summary>
+    /// Gets or sets the files the run reads, which an output may replace only with <c>--in-place</c>; <see langword="null"/>
+    /// for a tool that does not collect them.
+    /// </summary>
+    public HashSet<string>? Sources { get; protected set; }
+
+    /// <summary>Notes a file the run reads.</summary>
+    public void AddSource(string fullPath) => Sources?.Add(Batch.FileKey(fullPath));
+
+    /// <summary>Throws <see cref="UsageException"/> when writing <paramref name="fullPath"/> would replace a file the run reads.</summary>
+    public void CheckNotAnInput(string fullPath)
+    {
+        // A file that is not there yet is none of those read.
+        if (!InPlace && Sources is { Count: > 0 } && File.Exists(fullPath) && Sources.Contains(Batch.FileKey(fullPath)))
+        {
+            throw new UsageException($"'{fullPath}' is one of the files being read; give another output.");
+        }
+    }
+
     /// <summary>Gets the files written, in the order they were finished.</summary>
     public ConcurrentQueue<string> Written { get; } = new();
 

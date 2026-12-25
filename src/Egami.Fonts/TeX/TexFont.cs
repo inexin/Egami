@@ -121,18 +121,24 @@ public sealed class TexFont
     /// </remarks>
     /// <returns>The typeface.</returns>
     /// <exception cref="InvalidOperationException"><see cref="Kind"/> is <see cref="TexFontKind.MetricsOnly"/>.</exception>
+    /// <exception cref="LimitExceededException">A bitmap glyph is larger than the context's <see cref="SafetyLimits.MaxWidth"/>,
+    /// <see cref="SafetyLimits.MaxHeight"/> or <see cref="SafetyLimits.MaxPixels"/>, or the glyphs of a bitmap font together have
+    /// more pixels than <see cref="SafetyLimits.MaxPixels"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Text.cs" region="tex-typeface"/>
     /// </example>
-    public Typeface ToTypeface() => Build(0);
+    public Typeface ToTypeface() => Build(0, new TexBuildState());
 
     /// <summary>Gets where the typeface <see cref="ToTypeface"/> makes differs from the TeX font, making it if needed.</summary>
     /// <exception cref="InvalidOperationException"><see cref="Kind"/> is <see cref="TexFontKind.MetricsOnly"/>.</exception>
+    /// <exception cref="LimitExceededException">A bitmap glyph is larger than the context's <see cref="SafetyLimits.MaxWidth"/>,
+    /// <see cref="SafetyLimits.MaxHeight"/> or <see cref="SafetyLimits.MaxPixels"/>, or the glyphs of a bitmap font together have
+    /// more pixels than <see cref="SafetyLimits.MaxPixels"/>.</exception>
     public TexTypefaceLimits TypefaceLimits
     {
         get
         {
-            Build(0);
+            Build(0, new TexBuildState());
             return BuiltLimits;
         }
     }
@@ -142,11 +148,13 @@ public sealed class TexFont
     internal TexTypefaceLimits BuiltLimits => _built?.Item2 ?? TexTypefaceLimits.None;
 
     // depth counts the virtual fonts above this one, so a font that uses itself ends.
-    internal Typeface Build(int depth)
+    internal bool IsBuilt => Volatile.Read(ref _built) is not null;
+
+    internal Typeface Build(int depth, TexBuildState state)
     {
         if (Volatile.Read(ref _built) is not { } built)
         {
-            (Typeface face, TexTypefaceLimits limits) = TexTypefaceBuilder.Build(this, depth);
+            (Typeface face, TexTypefaceLimits limits) = TexTypefaceBuilder.Build(this, depth, state);
             var made = Tuple.Create(face, limits);
             built = Interlocked.CompareExchange(ref _built, made, null) ?? made;
         }

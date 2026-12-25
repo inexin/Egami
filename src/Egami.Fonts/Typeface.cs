@@ -43,7 +43,7 @@ public sealed partial class Typeface
     private Type1Font? _type1;
     private readonly Lock _lock = new();
 
-    private Typeface(ReadOnlyMemory<byte> data, int faceIndex, int faceOffset, TableRecord[] tables, uint sfntVersion, FontLoadOptions options)
+    private Typeface(ReadOnlyMemory<byte> data, int faceIndex, int faceOffset, TableRecord[] tables, uint sfntVersion, FontLoadOptions options, SharedTables? shared)
     {
         _data = data;
         FaceIndex = faceIndex;
@@ -73,7 +73,7 @@ public sealed partial class Typeface
             }
         }
 
-        GlyphCount = LoadGlyphData();
+        GlyphCount = LoadGlyphData(shared);
         UnitsPerEm = _head.UnitsPerEm;
     }
 
@@ -101,6 +101,14 @@ public sealed partial class Typeface
         _cmap = CmapTable.Empty;
         _name = NameTable.Empty;
         IsBareCff = true;
+    }
+
+    /// <summary>What the faces of one collection parse once, and a count of what each adds.</summary>
+    internal sealed class SharedTables
+    {
+        public Dictionary<(int Offset, int Length), CffFont> Cff { get; } = [];
+
+        public long TableRecords { get; set; }
     }
 
     /// <summary>Gets the face's index in its collection, 0 for a single font.</summary>
@@ -270,15 +278,22 @@ public sealed partial class Typeface
     }
 
     /// <summary>Loads one face of a decoded web font, sharing its sfnt memory with the file's other faces.</summary>
-    internal static Typeface FromDecoded(DecodedFont web, int index, FontLoadOptions options)
+    internal static Typeface FromDecoded(DecodedFont web, int index, FontLoadOptions options, SharedTables? shared = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(index);
-        Typeface face = FromSfnt(web.Data, index, options);
+        Typeface face = FromSfnt(web.Data, index, options, shared);
         face._web = web;
         return face;
     }
 
-    private static Typeface FromSfnt(ReadOnlyMemory<byte> data, int index, FontLoadOptions options)
+    /// <summary>Loads one face of a collection whose faces are all being loaded.</summary>
+    internal static Typeface FromCollection(ReadOnlyMemory<byte> data, int index, FontLoadOptions options, SharedTables shared)
+    {
+        CheckSize(data.Length, options);
+        return FromSfnt(data, index, options, shared);
+    }
+
+    private static Typeface FromSfnt(ReadOnlyMemory<byte> data, int index, FontLoadOptions options, SharedTables? shared = null)
     {
         ReadOnlySpan<byte> span = data.Span;
         int faceOffset = SfntDirectory.FaceOffset(span, index, out _);
@@ -289,7 +304,12 @@ public sealed partial class Typeface
             Report(options, "Font.BadDirectory", problems[0], faceOffset);
         }
 
-        return new Typeface(data, index, faceOffset, tables, version, options);
+        if (shared is not null)
+        {
+            shared.TableRecords += tables.Length;
+        }
+
+        return new Typeface(data, index, faceOffset, tables, version, options, shared);
     }
 
     /// <summary>
@@ -556,7 +576,7 @@ public sealed partial class Typeface
         return head;
     }
 
-    private int LoadGlyphData()
+    private int LoadGlyphData(SharedTables? shared)
     {
         int declared = -1;
         ReadOnlySpan<byte> maxp = GetTableSpan(Tags.Maxp, out int maxpOffset);
@@ -592,7 +612,8 @@ public sealed partial class Typeface
             FontTag cffTag = IsCff2 ? Tags.Cff2 : Tags.Cff;
             TryGetTable(cffTag, out ReadOnlyMemory<byte> cffData);
             GetTableSpan(cffTag, out int cffOffset);
-            _cff = CffFont.Read(cffData, cffOffset);
+            _cff = shared?.Cff.GetValueOrDefault((cffOffset, cffData.Length)) ?? CffFont.Read(cffData, cffOffset);
+            shared?.Cff.TryAdd((cffOffset, cffData.Length), _cff);
             int count = _cff.GlyphCount;
             if (declared >= 0 && declared != count)
             {

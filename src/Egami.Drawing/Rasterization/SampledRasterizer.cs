@@ -141,8 +141,15 @@ internal sealed class SampledRasterizer
                         continue;
                     }
 
+                    // Neighbouring inside gaps are one span, so a row has at most half as many spans as active edges.
+                    int first = i;
+                    while (!_evenOdd && i + 2 < n && winding + crossings[i + 1].Winding != 0)
+                    {
+                        winding += crossings[++i].Winding;
+                    }
+
                     // Samples whose x lies in [a, b), counted from the area's left edge.
-                    int a = Column(crossings[i].X, columns), b = Column(crossings[i + 1].X, columns);
+                    int a = Column(crossings[first].X, columns), b = Column(crossings[i + 1].X, columns);
                     if (b <= a)
                     {
                         continue;

@@ -42,6 +42,33 @@ public sealed partial class SvgCanvas
         }
     }
 
+    /// <inheritdoc path="/*[not(self::example)]"/>
+    /// <remarks>Written as the paint's fill under an SVG mask holding the image's coverage.</remarks>
+    /// <example>
+    /// <code language="csharp" source="../../../tests/Egami.DocSamples/Advanced.cs" region="image-mask"/>
+    /// </example>
+    protected override void OnDrawImageMask(Raster mask, RectF destination, Paint paint, SamplingOptions sampling)
+    {
+        if (Recording())
+        {
+            _recorder!.DrawImageMask(mask, destination, paint, sampling);
+        }
+        else if (_quiet == 0)
+        {
+            // The mask's own alpha when it has one, else its luminance.
+            SoftMask soft = new(c => c.DrawImage(mask, destination, sampling), mask.Layout.HasAlpha ? SoftMaskKind.Alpha : SoftMaskKind.Luminosity);
+            int count = SaveLayer(new LayerOptions { Bounds = destination, Opacity = paint.Opacity, BlendMode = paint.BlendMode, Mask = soft });
+            try
+            {
+                FillRect(destination, paint with { BlendMode = BlendMode.SourceOver, Opacity = 1 });
+            }
+            finally
+            {
+                RestoreToCount(count);
+            }
+        }
+    }
+
     /// <summary>An image in defs, written once per raster.</summary>
     private string ImageDefinition(Raster image)
         => _out.DefineOnce(image, "i", id => ImageElement(id, image.Width, image.Height, _out.ImageUri(image, allowJpeg: true)));

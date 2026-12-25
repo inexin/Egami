@@ -7,7 +7,7 @@ namespace Egami.Fonts.Color;
 /// <summary>The color palette table ('CPAL', versions 0 and 1): palettes of BGRA colors, their types and name IDs.</summary>
 internal sealed class CpalTable
 {
-    private CpalTable(Rgba8[][] palettes, int[] types, int[] labels)
+    private CpalTable(ArraySegment<Rgba8>[] palettes, int[] types, int[] labels)
     {
         Palettes = palettes;
         Types = types;
@@ -16,7 +16,8 @@ internal sealed class CpalTable
 
     public static CpalTable Empty { get; } = new([], [], []);
 
-    public Rgba8[][] Palettes { get; }
+    /// <summary>Gets each palette as a slice of the color records, which palettes may share.</summary>
+    public ArraySegment<Rgba8>[] Palettes { get; }
 
     public int[] Types { get; }
 
@@ -45,7 +46,14 @@ internal sealed class CpalTable
         }
 
         ReadOnlySpan<byte> colors = BigEndian.Slice(data, recordsOffset, (long)records * 4);
-        var result = new Rgba8[palettes][];
+        var all = new Rgba8[records];
+        for (int i = 0; i < records; i++)
+        {
+            int at = i * 4;
+            all[i] = new Rgba8(colors[at + 2], colors[at + 1], colors[at], colors[at + 3]);
+        }
+
+        var result = new ArraySegment<Rgba8>[palettes];
         for (int p = 0; p < palettes; p++)
         {
             if (firstIndex[p] + entries > records)
@@ -53,14 +61,7 @@ internal sealed class CpalTable
                 throw FontErrors.Corrupt(offset, $"CPAL palette {p} runs past the color records.");
             }
 
-            var palette = new Rgba8[entries];
-            for (int e = 0; e < entries; e++)
-            {
-                int at = (firstIndex[p] + e) * 4;
-                palette[e] = new Rgba8(colors[at + 2], colors[at + 1], colors[at], colors[at + 3]);
-            }
-
-            result[p] = palette;
+            result[p] = new ArraySegment<Rgba8>(all, firstIndex[p], entries);
         }
 
         var types = new int[palettes];

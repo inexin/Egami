@@ -108,7 +108,7 @@ public abstract partial class Canvas
                 SaveLayer(new LayerOptions
                 {
                     Opacity = Math.Clamp(ambient.A, 0, 1),
-                    Filter = sigma > 0 ? o => o.Blur(sigma, ColorSpace.Encoded, BlurMethod.Fast) : null,
+                    Filter = sigma > 0 ? new ShadowBlur(sigma).Apply : null,
                 });
                 FillPath(path, opaque);
                 float scale = MathF.Sqrt(MathF.Abs(Matrix.GetDeterminant()));
@@ -135,6 +135,15 @@ public abstract partial class Canvas
         {
             RestoreToCount(count);
         }
+    }
+
+    /// <summary>
+    /// The blur of a shadow's layer. A linear filter over the pixels, so an ink canvas, which takes no other layer filter, can
+    /// run it on each premultiplied plane by itself; a recorded shadow keeps it through the delegate's target.
+    /// </summary>
+    internal sealed class ShadowBlur(float sigma)
+    {
+        public void Apply(RasterOps operations) => operations.Blur(sigma, ColorSpace.Encoded, BlurMethod.Fast);
     }
 
     /// <summary>Skia's ambient shadow constants: the blur grows by 1/128 of the elevation, times 64, up to 300 · 64 / 128.</summary>

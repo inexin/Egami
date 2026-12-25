@@ -235,7 +235,7 @@ public class EotTests
 
         var ctf = new List<byte> { 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 12, 0, 2, 0x08, 0x00, 0x02, 0x00 };
         ctf.AddRange(MtxTestEncoder.PackLsbFirst(bits));
-        byte[] vdmx = MtxDecoder.DecodeVdmx([.. ctf]);
+        byte[] vdmx = MtxDecoder.DecodeVdmx([.. ctf], long.MaxValue);
         byte[] expected =
         [
             0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 0, 12,

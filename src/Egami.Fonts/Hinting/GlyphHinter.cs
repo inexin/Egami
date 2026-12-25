@@ -103,6 +103,11 @@ internal sealed class GlyphHinter
     private readonly TrueTypeInterpreter _interpreter;
     private readonly float _advanceBias;
 
+    // What the glyph being hinted and all its components add up to, against GlyfTable's limits.
+    private int _components;
+    private int _points;
+    private int _contours;
+
     public GlyphHinter(Typeface face, GlyfTable glyf, HintingData data, InterpreterTarget target)
     {
         _face = face;
@@ -128,6 +133,8 @@ internal sealed class GlyphHinter
         }
 
         _interpreter.ResetScan();
+        _interpreter.StartGlyph();
+        _components = _points = _contours = 0;
         Loaded g = Load(glyph, 0);
         int n = g.X.Length - 4;
         float left = g.X[n] / 64f;
@@ -153,6 +160,17 @@ internal sealed class GlyphHinter
     private sealed record Loaded(int[] X, int[] Y, bool[] On, int[] Ends)
     {
         public bool AdvanceTouched { get; init; }
+    }
+
+    private void CountParts(int components, int points, int contours)
+    {
+        _components += components;
+        _points += points;
+        _contours += contours;
+        if (_components > GlyfTable.MaxComponents || _points > GlyfTable.MaxPoints || _contours > GlyfTable.MaxContours)
+        {
+            throw FontErrors.Corrupt(-1, "A composite glyph expands to too many components, points or contours.");
+        }
     }
 
     private Loaded Load(ushort glyph, int depth)
@@ -182,6 +200,7 @@ internal sealed class GlyphHinter
             program = data.Slice(at + 2, length).ToArray();
         }
 
+        CountParts(0, points.Count, points.ContourCount);
         Zone zone = MakeZone(glyph, points.Count, xMin, i => (points.X(i), points.Y(i), points.IsOnCurve(i)));
         zone.ContourEnds = [.. points.ContourEnds];
         if (program.Length > 0)
@@ -238,6 +257,7 @@ internal sealed class GlyphHinter
             }
 
             instructions |= (flags & HaveInstructions) != 0;
+            CountParts(1, 0, 0);
             Loaded part = Load(component, depth + 1);
             int n = part.X.Length - 4;
             int start = xs.Count;

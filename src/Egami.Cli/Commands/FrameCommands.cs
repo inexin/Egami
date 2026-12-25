@@ -72,7 +72,9 @@ internal static class FrameCommands
 
                 if (result.GetValue(delays) is { } delayFile)
                 {
-                    File.WriteAllLines(session.ResolvePath(delayFile), lines);
+                    string delayPath = session.ResolvePath(delayFile);
+                    session.CheckNotAnInput(delayPath);
+                    File.WriteAllLines(delayPath, lines);
                 }
 
                 session.Info($"{file.Display}: {frames.FrameCount} frames");

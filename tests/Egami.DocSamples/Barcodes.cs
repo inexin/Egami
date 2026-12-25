@@ -153,8 +153,14 @@ public class Barcodes
         // Capitals, digits and a few symbols; lowercase switches to Full ASCII on its own.
         Barcode part = Barcode.Code39("PART-0042", new Code39Options { CheckDigit = true });
         Console.WriteLine(part.HumanReadableText); // PART-0042 and its mod 43 check character
+
+        // A reader takes Code 39 as printed unless it is set to Full ASCII.
+        using Raster<Gray8> label = Barcode.Code39("Part-42").ToRaster();
+        string? printed = label.ReadBarcode()?.Text; // P+A+R+T-42
+        string? full = label.ReadBarcode(new BarcodeReaderOptions { Code39FullAscii = true })?.Text; // Part-42
         #endregion
         Assert.StartsWith("PART-0042", part.HumanReadableText, StringComparison.Ordinal);
+        Assert.Equal(("P+A+R+T-42", "Part-42"), (printed, full));
     }
 
     [Fact]

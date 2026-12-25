@@ -601,6 +601,22 @@ public sealed class McpTests : IAsyncDisposable
 
     private static string[] Files(params string[] names) => names;
 
+    [Fact]
+    public async Task AnArgumentStartingWithAtIsNeverReadAsAFileOfArguments()
+    {
+        _tool.Copy(Png, "a.png");
+        File.WriteAllText(_tool.PathOf("lines.txt"), "line-from-the-file");
+        McpClient client = await Connect();
+
+        CallToolResult result = await client.CallToolAsync(
+            "convert",
+            new Dictionary<string, object?> { ["inputs"] = "a.png", ["format"] = "@" + _tool.PathOf("lines.txt"), ["output"] = "o.png" },
+            cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.DoesNotContain("line-from-the-file", Text(result), StringComparison.Ordinal);
+    }
+
     private static CancellationToken Token => TestContext.Current.CancellationToken;
 
     private static string Text(CallToolResult result) => string.Concat(result.Content.OfType<TextContentBlock>().Select(t => t.Text));

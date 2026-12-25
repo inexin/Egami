@@ -74,6 +74,10 @@ internal sealed class ItemVariationStore
         }
 
         var sets = new DataSet[setCount];
+
+        // Sets at one offset are one set, and all sets together name no more regions than the table has bytes.
+        var read = new Dictionary<int, DataSet>();
+        long indexTotal = 0;
         for (int s = 0; s < setCount; s++)
         {
             if (setOffsets[s] == 0)
@@ -82,11 +86,23 @@ internal sealed class ItemVariationStore
                 continue;
             }
 
+            if (read.TryGetValue(setOffsets[s], out DataSet same))
+            {
+                sets[s] = same;
+                continue;
+            }
+
             int at = offset + setOffsets[s];
             var d = new FontReader(BigEndian.Slice(data, at, data.Length - (long)at), fileOffset + at);
             int itemCount = d.ReadUInt16();
             int wordDeltaCount = d.ReadUInt16();
             int indexCount = d.ReadUInt16();
+            indexTotal += indexCount;
+            if (indexTotal > data.Length)
+            {
+                throw FontErrors.Corrupt(fileOffset + at, "The item variation data sets name more regions than their table holds.");
+            }
+
             var indices = new ushort[indexCount];
             for (int i = 0; i < indexCount; i++)
             {
@@ -110,7 +126,7 @@ internal sealed class ItemVariationStore
                 throw FontErrors.Corrupt(fileOffset + at, "An item variation data set's rows run past the end of its table.");
             }
 
-            sets[s] = new DataSet(at + d.Position, itemCount, words, longWords, indices);
+            sets[s] = read[setOffsets[s]] = new DataSet(at + d.Position, itemCount, words, longWords, indices);
             extent = Math.Max(extent, setOffsets[s] + d.Position + ((long)rowSize * itemCount));
         }
 

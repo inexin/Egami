@@ -25,7 +25,8 @@ namespace Egami.Fonts.Layout.WordBreaking;
 internal sealed class WordGraph
 {
     private const byte Version = 1;
-    private const int MaxGraphLength = 1 << 28;
+    // Some ten times the graph of the largest word list.
+    private const int MaxGraphLength = 1 << 24;
 
     private readonly byte[] _graph;
     private readonly char[] _alphabet;
@@ -202,8 +203,19 @@ internal sealed class WordGraph
             throw new InvalidDataException("The word dictionary's graph is too large.");
         }
 
-        byte[] graph = GC.AllocateUninitializedArray<byte>(length);
-        inflate.ReadExactly(graph);
+        // The array grows as the data arrives, so a length the data does not have costs little.
+        byte[] graph = GC.AllocateUninitializedArray<byte>(Math.Min(length, 1 << 16));
+        for (int read = 0; read < length;)
+        {
+            if (read == graph.Length)
+            {
+                Array.Resize(ref graph, (int)Math.Min(length, graph.Length * 2L));
+            }
+
+            int n = inflate.Read(graph, read, graph.Length - read);
+            read = n > 0 ? read + n : throw new EndOfStreamException();
+        }
+
         if (inflate.ReadByte() >= 0)
         {
             throw new InvalidDataException("The word dictionary has data after its graph.");
@@ -441,8 +453,9 @@ internal sealed class WordGraph
     {
         static InvalidDataException Bad() => new("The word dictionary's graph is damaged.");
 
+        // A node takes at least two bytes.
         int nodes = 0;
-        List<int> starts = [];
+        int[] starts = new int[(graph.Length / 2) + 1];
         bool atStart = true;
         int lastLabel = 0;
         int pos = 0;
@@ -450,10 +463,14 @@ internal sealed class WordGraph
         {
             if (atStart)
             {
-                starts.Add(pos);
+                if (nodes == starts.Length)
+                {
+                    throw Bad();
+                }
+
+                starts[nodes++] = pos;
                 lastLabel = 0;
                 atStart = false;
-                nodes++;
             }
 
             int label = graph[pos++];
@@ -494,14 +511,13 @@ internal sealed class WordGraph
         }
 
         // Words and longest word from each node, from the last node back: every target lies after its edge.
-        int[] startArray = [.. starts];
-        long[] words = new long[nodes];
+        int[] words = new int[nodes];
         int[] longest = new int[nodes];
         for (int n = nodes - 1; n >= 0; n--)
         {
             long w = 0;
             int l = 0;
-            pos = startArray[n];
+            pos = starts[n];
             while (true)
             {
                 pos++;
@@ -511,7 +527,7 @@ internal sealed class WordGraph
                 int deeper = 0;
                 if (t != 0)
                 {
-                    int target = Array.BinarySearch(startArray, pos + (int)t - 1);
+                    int target = Array.BinarySearch(starts, 0, nodes, pos + (int)t - 1);
                     if (target < 0)
                     {
                         throw Bad();
@@ -534,7 +550,7 @@ internal sealed class WordGraph
                 }
             }
 
-            words[n] = w;
+            words[n] = (int)w;
             longest[n] = l;
         }
 

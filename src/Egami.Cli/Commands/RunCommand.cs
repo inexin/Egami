@@ -197,6 +197,7 @@ internal static class RunCommand
         }
 
         BatchOptions batch = new(jobs, parsed.Flags.Contains("--fail-fast"), session.InPlace);
+        Batch.CheckOutputs(session, inputs, file => Runner.Outputs(session, file, plan, output));
         return Batch.Run(session, inputs, batch, InputSource.Each(input => Runner.Run(session, input, plan, output)));
     }
 

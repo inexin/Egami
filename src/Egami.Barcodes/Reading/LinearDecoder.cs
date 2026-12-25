@@ -13,7 +13,7 @@ internal sealed record class LinearRead(DecodedData Data, float Start, float End
 internal static partial class LinearDecoder
 {
     /// <summary>Reads the first symbol of the allowed formats on the line, left to right.</summary>
-    public static LinearRead? Read(ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, BarcodeFormat formats)
+    public static LinearRead? Read(ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, BarcodeFormat formats, bool code39FullAscii = false)
     {
         for (int i = 1; i < runs.Length; i += 2)
         {
@@ -30,7 +30,7 @@ internal static partial class LinearDecoder
 
             if (read is null && (formats & BarcodeFormat.Code39) != 0)
             {
-                read = Code39(runs, offsets, i);
+                read = Code39(runs, offsets, i, code39FullAscii);
             }
 
             if (read is null && (formats & BarcodeFormat.Itf) != 0)
@@ -116,7 +116,7 @@ internal static partial class LinearDecoder
     private static float Sum(ReadOnlySpan<float> runs)
     {
         float total = 0;
-        foreach (int r in runs)
+        foreach (float r in runs)
         {
             total += r;
         }
@@ -381,7 +381,7 @@ internal static partial class LinearDecoder
         0x1C0, 0x091, 0x190, 0x0D0, 0x085, 0x184, 0x0C4, 0x0A8, 0x0A2, 0x08A, 0x02A, 0x094,
     ];
 
-    private static LinearRead? Code39(ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, int start)
+    private static LinearRead? Code39(ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, int start, bool fullAscii)
     {
         if (start + 9 > runs.Length || !MayBeCode39Start(runs.Slice(start, 9)) || Code39Character(runs.Slice(start, 9)) != '*' || !QuietBefore(runs, start, Sum(runs.Slice(start, 9)) / 2f, edge: true))
         {
@@ -417,7 +417,8 @@ internal static partial class LinearDecoder
             return null;
         }
 
-        string text = FullAscii(chars.ToString()) ?? chars.ToString();
+        string printed = chars.ToString();
+        string text = fullAscii ? FullAscii(printed) ?? printed : printed;
         byte[] bytes = Encoding.Latin1.GetBytes(text);
         return Result(new DecodedData(BarcodeFormat.Code39, text, bytes), offsets, start, at + 9);
     }

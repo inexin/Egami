@@ -24,6 +24,9 @@ internal sealed record class InkImagePaint : Paint
 
     internal SamplingOptions Sampling { get; }
 
+    /// <summary>Whether the plates are the target group layer's own planes, not inks of the canvas.</summary>
+    internal bool LayerPlates { get; init; }
+
     internal override Shader? CreateShader(Matrix3x2 toDevice, ColorSpace colorSpace) => null;
 
     /// <summary>Gets the device-to-image transform, or false when the mapping cannot be inverted.</summary>
@@ -164,6 +167,8 @@ internal sealed class InkImageSink : RasterSink
     private readonly float[][] _missing;      // for a plate with no plane: its full-tint process tints, else empty
     private readonly Paint _paint;
     private readonly bool[] _painted;
+    private readonly InkResolver? _group;     // set when the image's inks are the canvas's and the target blends in another space
+    private readonly InkResolver _names;      // whose planes the image's plates are mapped onto
 
     internal InkImageSink(InkTarget target, InkImagePaint paint, Matrix3x2 inverse, ClipMask? mask, byte scale)
         : base(mask, scale)
@@ -174,17 +179,19 @@ internal sealed class InkImageSink : RasterSink
         _nearest = paint.Sampling.Filter == ResampleFilter.Nearest;
         _paint = paint;
         _painted = target.Resolver.Painted(paint);
+        _group = target.Resolver.Space is null || paint.LayerPlates ? null : target.Resolver;
+        _names = _group?.Canvas ?? target.Resolver;
         int plates = _image.Plates.Count;
         _planeOf = new int[plates];
         _missing = new float[plates][];
         for (int i = 0; i < plates; i++)
         {
             Colorant colorant = _image.Plates[i].Colorant!;
-            _planeOf[i] = target.Resolver.PlaneOf(colorant.Name);
+            _planeOf[i] = _names.PlaneOf(colorant.Name);
             if (_planeOf[i] < 0)
             {
-                _missing[i] = new float[target.Inks];
-                target.Resolver.Resolve(InkColor.Spot(colorant, 1), _missing[i]);
+                _missing[i] = new float[_names.Planes];
+                _names.Resolve(InkColor.Spot(colorant, 1), _missing[i]);
             }
             else
             {
@@ -194,7 +201,7 @@ internal sealed class InkImageSink : RasterSink
 
         // Source-over of 8-bit plates that all have a plane, every plane painted, outside a knockout group: sampled plate by plate
         // and composited premultiplied, plane by plane.
-        _fast = paint.BlendMode == BlendMode.SourceOver && !target.Wide && _image.Depth == InkDepth.Unorm8 && target.KnockoutBackdrop is null
+        _fast = paint.BlendMode == BlendMode.SourceOver && _group is null && !target.Wide && _image.Depth == InkDepth.Unorm8 && target.KnockoutBackdrop is null
             && Array.TrueForAll(_planeOf, p => p >= 0) && _planeOf.Distinct().Count() == plates && Array.TrueForAll(_painted, p => p);
     }
 
@@ -212,6 +219,7 @@ internal sealed class InkImageSink : RasterSink
         Span<float> alpha = stackalloc float[n];
         float[] tints = new float[n * planes];
         Span<float> sample = stackalloc float[plates + 1];
+        float[] own = _group is null ? [] : new float[_names.Planes];
         for (int i = 0; i < n; i++)
         {
             Vector2 at = Vector2.Transform(new Vector2(x + i + 0.5f, y + 0.5f), _inverse);
@@ -223,7 +231,8 @@ internal sealed class InkImageSink : RasterSink
                 continue;
             }
 
-            Span<float> to = tints.AsSpan(i * planes, planes);
+            Span<float> to = _group is null ? tints.AsSpan(i * planes, planes) : own;
+            to.Clear();
             for (int s = 0; s < plates; s++)
             {
                 float tint = Math.Clamp(sample[s] / a, 0, 1);
@@ -246,6 +255,8 @@ internal sealed class InkImageSink : RasterSink
                     }
                 }
             }
+
+            _group?.FromCanvas(own, tints.AsSpan(i * planes, planes));
         }
 
         InkCompositor.Composite(_target, y, x, n, tints, planes, alpha, coverage, _paint.Opacity, _paint.BlendMode, _painted, _target.KnockoutBackdrop as InkTarget);
@@ -407,6 +418,8 @@ internal static class InkImages
     /// </summary>
     internal static InkRaster ToPlates(Raster image, InkResolver resolver, InkDepth depth, EgamiContext context)
     {
+        // For a group layer the plates are the complements of red, green and blue (of gray thrice), then an unused one.
+        ColorProfile? space = resolver.Space;
         InkSet set = InkSet.FromProfile(resolver.Profile);
         InkRaster plates = new(set, image.Width, image.Height, depth, context);
         try
@@ -448,7 +461,15 @@ internal static class InkImages
             ColorProfile source = gray
                 ? Tagged(image, ColorModel.Gray) ?? ColorProfile.GraySrgb
                 : image.Metadata.IccProfile.IsEmpty && image.Metadata.CodePoints is null ? resolver.RgbSource : image.Metadata.GetColorProfile();
-            ColorTransform transform = ColorTransform.Create(source, resolver.Profile, resolver.Options);
+            if (!gray && source.Model != ColorModel.Rgb)
+            {
+                // Color pixels with another model's profile: a gray one reads them as gray, any other says nothing of them.
+                gray = source.Model == ColorModel.Gray;
+                source = gray ? source : resolver.RgbSource;
+            }
+
+            ColorTransform transform = ColorTransform.Create(source, space ?? resolver.Profile, resolver.Options);
+            float[] colour = space is null ? [] : new float[image.Width * space.ChannelCount];
             using Raster<RgbaF32> rgba = image.As<RgbaF32>();
             int channels = gray ? 1 : 3;
             float[] input = new float[image.Width * channels];
@@ -470,7 +491,15 @@ internal static class InkImages
                     alpha[x] = Math.Clamp(pixels[x].A, 0, 1);
                 }
 
-                transform.Apply(input, values);
+                if (space is null)
+                {
+                    transform.Apply(input, values);
+                }
+                else
+                {
+                    transform.Apply(input, colour);
+                    Complements(colour, space.ChannelCount, values, process);
+                }
 
                 Write(plates, y, values, process, alpha);
             }
@@ -481,6 +510,18 @@ internal static class InkImages
         {
             plates.Dispose();
             throw;
+        }
+    }
+
+    private static void Complements(float[] colour, int channels, float[] values, int process)
+    {
+        Array.Clear(values);
+        for (int x = 0; x < values.Length / process; x++)
+        {
+            for (int k = 0; k < 3; k++)
+            {
+                values[(x * process) + k] = 1 - Math.Clamp(colour[(x * channels) + (channels == 1 ? 0 : k)], 0, 1);
+            }
         }
     }
 

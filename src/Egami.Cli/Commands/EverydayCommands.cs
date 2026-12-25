@@ -62,6 +62,12 @@ internal static class EverydayCommands
                 WriterOptions writer = Runner.Options(session, save, format);
                 using Stream source = input.Open(session);
                 using IndexedImage image = IndexedImage.Load(source, session.Context);
+                if (image.HasHiddenPixels)
+                {
+                    // An icon's mask or a frame smaller than its canvas: indices and palette alone would show those pixels.
+                    return null;
+                }
+
                 Output.Write(session, path, destination => image.Save(destination, format, writer));
                 session.Info($"{input.File.Display}: palette indices kept");
                 return [path];

@@ -148,35 +148,57 @@ internal static class OtData
         return 0;
     }
 
-    /// <summary>Adds every glyph a coverage table lists to <paramref name="glyphs"/>.</summary>
-    public static void CollectCoverage(ReadOnlySpan<byte> d, int t, HashSet<int> glyphs)
+    /// <summary>
+    /// Sets the bit of every glyph a coverage table lists, a range at a time; <paramref name="used"/> becomes the number of words
+    /// that hold a bit, if larger. Returns the work done.
+    /// </summary>
+    public static int CollectCoverage(ReadOnlySpan<byte> d, int t, Span<ulong> words, ref int used)
     {
         if (t == 0)
         {
-            return;
+            return 0;
         }
 
         int format = U16(d, t);
         int count = U16(d, t + 2);
-        if (format == 1)
+        int work = count;
+        for (int i = 0; i < count && format is 1 or 2; i++)
         {
-            for (int i = 0; i < count; i++)
+            int start, end;
+            if (format == 1)
             {
-                glyphs.Add(U16(d, t + 4 + (i * 2)));
+                start = end = U16(d, t + 4 + (i * 2));
             }
-        }
-        else if (format == 2)
-        {
-            for (int i = 0; i < count; i++)
+            else
             {
                 int r = t + 4 + (i * 6);
-                int start = U16(d, r), end = U16(d, r + 2);
-                for (int g = start; g <= end && g - start < 65536; g++)
+                start = U16(d, r);
+                end = U16(d, r + 2);
+                if (start > end)
                 {
-                    glyphs.Add(g);
+                    continue;
                 }
             }
+
+            int from = start >> 6, to = end >> 6;
+            ulong head = ulong.MaxValue << start;
+            ulong tail = ulong.MaxValue >> (63 - (end & 63));
+            if (from == to)
+            {
+                words[from] |= head & tail;
+            }
+            else
+            {
+                words[from] |= head;
+                words[(from + 1)..to].Fill(ulong.MaxValue);
+                words[to] |= tail;
+                work += to - from;
+            }
+
+            used = Math.Max(used, to + 1);
         }
+
+        return work;
     }
 
     /// <summary>Adds every glyph a class definition puts in <paramref name="klass"/> (class 0 is everything unlisted, so not collected).</summary>

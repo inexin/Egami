@@ -451,9 +451,9 @@ public abstract partial class Canvas
             }
 
             float scale = MathF.Sqrt(MathF.Abs(Matrix.GetDeterminant()));
-            if (cacheAsImage && scale > 0 && float.IsFinite(scale))
+            (Raster<RgbaF32>? image, RectF destination) = cacheAsImage && scale > 0 && float.IsFinite(scale) ? picture.CachedImage(scale) : default;
+            if (image is not null)
             {
-                (Raster<RgbaF32> image, RectF destination) = picture.CachedImage(scale);
                 DrawImage(image, destination, CacheSampling);
             }
             else

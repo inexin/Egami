@@ -16,7 +16,7 @@ internal static class PureReader
     /// when the bits are swapped. Within a full search (<paramref name="searching"/>) an Aztec symbol that is not the whole
     /// image is left to the search's own Aztec detector.
     /// </summary>
-    public static Found? Read(LuminanceImage image, BitImage bits, BarcodeFormat formats, bool inverted, bool searching = false)
+    public static Found? Read(LuminanceImage image, BitImage bits, BarcodeFormat formats, bool inverted, bool code39FullAscii, bool searching = false)
     {
         if (Bounds(bits) is not (int left, int top, int right, int bottom))
         {
@@ -92,7 +92,7 @@ internal static class PureReader
             for (int k = 1; k <= 3; k++)
             {
                 int y = top + (height * k / 4);
-                if (Linear(bits, y, formats) is LinearRead read)
+                if (Linear(bits, y, formats, code39FullAscii) is LinearRead read)
                 {
                     return new Found(read.Data, [new(read.Start + image.Left, y + image.Top), new(read.End + image.Left, y + image.Top)]);
                 }
@@ -382,12 +382,12 @@ internal static class PureReader
         return (back, positions);
     }
 
-    private static LinearRead? Linear(BitImage bits, int y, BarcodeFormat formats)
+    private static LinearRead? Linear(BitImage bits, int y, BarcodeFormat formats, bool code39FullAscii)
     {
         var runs = new List<float>();
         var offsets = new List<float>();
         Binarizer.BitRuns(bits.Row(y), runs, offsets);
-        return LinearDecoder.Read([.. runs], [.. offsets], formats & BarcodeFormat.Linear);
+        return LinearDecoder.Read([.. runs], [.. offsets], formats & BarcodeFormat.Linear, code39FullAscii);
     }
 
     /// <summary>Splits a row into runs starting with light (possibly empty) and their starting offsets.</summary>

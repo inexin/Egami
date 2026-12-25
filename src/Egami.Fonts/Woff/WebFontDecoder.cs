@@ -91,7 +91,11 @@ internal static class WebFontDecoder
         byte[]? metadata = null, priv = null;
         if (metaLength > 0)
         {
-            if (metaOffset > data.Length || metaLength > data.Length - metaOffset)
+            if (metaOrigLength > Array.MaxLength && metaOrigLength <= limit)
+            {
+                Typeface.Report(options, "Font.BadContainer", "The WOFF metadata block is too long; it is left out.", 32);
+            }
+            else if (metaOffset > data.Length || metaLength > data.Length - metaOffset)
             {
                 Typeface.Report(options, "Font.BadContainer", "The WOFF metadata block lies outside the file; it is left out.", 24);
             }
@@ -150,6 +154,8 @@ internal static class WebFontDecoder
 
     internal static void CheckLimit(long length, long limit)
     {
+        // What is checked here becomes one array, whatever the limit allows.
+        limit = Math.Min(limit, Array.MaxLength);
         if (length > limit)
         {
             throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limit, length);

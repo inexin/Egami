@@ -8,7 +8,7 @@ internal sealed class PathPolicy
 {
     private const int MaxLinks = 40;
 
-    private static readonly StringComparison Comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+    internal static readonly StringComparison Comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
 
     private readonly string[] _roots;
     private readonly string _toolName;
@@ -20,7 +20,8 @@ internal sealed class PathPolicy
         List<string> roots = [];
         foreach (string folder in folders)
         {
-            string real = RealPath(Path.GetFullPath(folder, workingDirectory));
+            string full = Path.GetFullPath(folder, workingDirectory);
+            string real = RealPath(full) ?? full;
             if (!roots.Any(r => string.Equals(r, real, Comparison)))
             {
                 roots.Add(real);
@@ -36,7 +37,11 @@ internal sealed class PathPolicy
     /// <summary>Whether a full path lies inside an allowed folder.</summary>
     public bool Allows(string fullPath)
     {
-        string real = RealPath(fullPath);
+        if (RealPath(fullPath) is not { } real)
+        {
+            return false;
+        }
+
         foreach (string root in _roots)
         {
             if (real.Equals(root, Comparison) || real.StartsWith(WithSeparator(root), Comparison))
@@ -59,10 +64,25 @@ internal sealed class PathPolicy
     }
 
     /// <summary>
-    /// The path with every link along it followed; the part that does not exist yet is kept as written. Links that loop, or go
-    /// more than 40 deep, leave the path as it stands, which then fails the check unless it is inside a root anyway.
+    /// The path with every link along it followed, as the operating system opens it; the part that does not exist yet is kept
+    /// as written. <see langword="null"/> when that cannot be told: links that loop or go more than 40 deep, a link that cannot
+    /// be read, or one whose target steps up out of a folder that does not exist.
     /// </summary>
-    internal static string RealPath(string fullPath)
+    internal static string? RealPath(string fullPath)
+    {
+        try
+        {
+            string full = Path.GetFullPath(fullPath);
+            return OperatingSystem.IsWindows() ? FollowWindows(full) : FollowUnix(full);
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    // Windows replaces a link with its target as text, "." and ".." included, and then reads the new path from the start.
+    private static string? FollowWindows(string fullPath)
     {
         string current = fullPath;
         for (int links = 0; links < MaxLinks; links++)
@@ -74,17 +94,23 @@ internal sealed class PathPolicy
             for (int i = 0; i < parts.Length; i++)
             {
                 string next = Path.Combine(walked, parts[i]);
-                FileSystemInfo info = Directory.Exists(next) ? new DirectoryInfo(next) : new FileInfo(next);
-                if (info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
-                {
-                    current = Path.Combine([Path.GetFullPath(target.FullName), .. parts[(i + 1)..]]);
-                    followed = true;
-                    break;
-                }
-
-                if (!info.Exists)
+                FileSystemInfo info = new FileInfo(next);
+                FileAttributes attributes = info.Attributes;
+                if ((int)attributes == -1)
                 {
                     return Path.Combine([next, .. parts[(i + 1)..]]);
+                }
+
+                // Only a reparse point can be a link: the rest need no second look.
+                if ((attributes & FileAttributes.ReparsePoint) != 0)
+                {
+                    info = (attributes & FileAttributes.Directory) != 0 ? new DirectoryInfo(next) : info;
+                    if (info.LinkTarget is not null && info.ResolveLinkTarget(returnFinalTarget: true) is { } target)
+                    {
+                        current = Path.Combine([Path.GetFullPath(target.FullName), .. parts[(i + 1)..]]);
+                        followed = true;
+                        break;
+                    }
                 }
 
                 walked = next;
@@ -96,7 +122,67 @@ internal sealed class PathPolicy
             }
         }
 
-        return current;
+        return null;
+    }
+
+    // Linux and macOS follow a link's target part by part, so ".." leaves the folder that the parts before it really led to,
+    // which is not the folder their names suggest when one of them is itself a link.
+    private static string? FollowUnix(string fullPath)
+    {
+        Stack<string> pending = new();
+        Push(pending, fullPath);
+        string walked = "/";
+        int links = 0;
+        while (pending.TryPop(out string? part))
+        {
+            if (part == ".")
+            {
+                continue;
+            }
+
+            if (part == "..")
+            {
+                walked = Path.GetDirectoryName(walked) ?? "/";
+                continue;
+            }
+
+            string next = Path.Combine(walked, part);
+            FileInfo info = new(next);
+            FileAttributes attributes = info.Attributes;
+            if ((int)attributes == -1)
+            {
+                return pending.Contains("..") ? null : Path.Combine([next, .. pending.Where(p => p != ".")]);
+            }
+
+            if ((attributes & FileAttributes.ReparsePoint) != 0 && info.LinkTarget is { } target)
+            {
+                if (++links > MaxLinks)
+                {
+                    return null;
+                }
+
+                if (target.StartsWith('/'))
+                {
+                    walked = "/";
+                }
+
+                Push(pending, target);
+                continue;
+            }
+
+            walked = next;
+        }
+
+        return walked;
+
+        static void Push(Stack<string> pending, string path)
+        {
+            string[] parts = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            for (int i = parts.Length - 1; i >= 0; i--)
+            {
+                pending.Push(parts[i]);
+            }
+        }
     }
 
     private static string WithSeparator(string folder)

@@ -275,7 +275,12 @@ internal sealed class ColrTable
     /// <summary>Reads one glyph's paint graph, tracking depth and the paints on the current path to cut cycles.</summary>
     private sealed class PaintReader(ColrTable table, ColorContext context)
     {
+        // Paints and color stops one glyph may hold: shared subpaints are read again wherever they are used.
+        private const int MaxItems = 200_000;
+
         private static readonly ColorLayersPaint Nothing = new([]);
+
+        private int _items;
 
         private readonly HashSet<int> _open = [];
 
@@ -288,6 +293,12 @@ internal sealed class ColrTable
                 return Nothing;
             }
 
+            if (_items >= MaxItems)
+            {
+                return TooLarge();
+            }
+
+            _items++;
             if (!_open.Add(offset))
             {
                 context.Report("A COLR paint graph refers back to itself; the cycle is cut.");
@@ -302,6 +313,17 @@ internal sealed class ColrTable
             {
                 _open.Remove(offset);
             }
+        }
+
+        private ColorLayersPaint TooLarge()
+        {
+            if (_items <= MaxItems)
+            {
+                context.Report("A COLR paint graph expands to too many paints; the rest is left out.");
+                _items = int.MaxValue;
+            }
+
+            return Nothing;
         }
 
         private ColorPaint? Read(int at, int depth)
@@ -533,6 +555,13 @@ internal sealed class ColrTable
                 throw FontErrors.Corrupt(table._offset + at, "A COLR color line runs past the end of the table.");
             }
 
+            if (count > MaxItems - _items)
+            {
+                TooLarge();
+                count = 0;
+            }
+
+            _items = _items > MaxItems ? _items : _items + count;
             var stops = new ColorStop[count];
             for (int i = 0; i < count; i++)
             {

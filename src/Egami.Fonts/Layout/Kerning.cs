@@ -126,6 +126,10 @@ internal sealed class Kerning
             }
         }
 
+        // Offsets may be shared, so what lies at one is read once, and everything read shares one budget, a few times the table's size.
+        long budget = (gpos.Length * 4L) + 65536;
+        var subtablesAt = new Dictionary<int, PairSubtable?>();
+        var lookupsAt = new Dictionary<int, PairLookup?>();
         var lookups = new List<PairLookup>();
         int lookupCount = BigEndian.UInt16(gpos, lookupList);
         foreach (int index in lookupIndices)
@@ -136,8 +140,19 @@ internal sealed class Kerning
             }
 
             int lookup = lookupList + BigEndian.UInt16(gpos, lookupList + 2 + (index * 2));
+            if (lookupsAt.TryGetValue(lookup, out PairLookup? read))
+            {
+                if (read is not null)
+                {
+                    lookups.Add(read);
+                }
+
+                continue;
+            }
+
             int type = BigEndian.UInt16(gpos, lookup);
             int subtableCount = BigEndian.UInt16(gpos, lookup + 4);
+            Charge(ref budget, subtableCount, offset);
             var subtables = new List<PairSubtable>();
             for (int k = 0; k < subtableCount; k++)
             {
@@ -149,19 +164,40 @@ internal sealed class Kerning
                     subtable += (int)BigEndian.UInt32(gpos, subtable + 4);
                 }
 
-                if (subtableType == 2 && PairSubtable.Read(gpos, subtable, deltas) is PairSubtable pair)
+                if (subtableType != 2)
+                {
+                    continue;
+                }
+
+                if (!subtablesAt.TryGetValue(subtable, out PairSubtable? pair))
+                {
+                    subtablesAt[subtable] = pair = PairSubtable.Read(gpos, subtable, ref budget, deltas);
+                }
+
+                if (pair is not null)
                 {
                     subtables.Add(pair);
                 }
             }
 
-            if (subtables.Count > 0)
+            read = subtables.Count > 0 ? new PairLookup([.. subtables]) : null;
+            lookupsAt[lookup] = read;
+            if (read is not null)
             {
-                lookups.Add(new PairLookup([.. subtables]));
+                lookups.Add(read);
             }
         }
 
         return [.. lookups];
+    }
+
+    internal static void Charge(ref long budget, long entries, long offset)
+    {
+        budget -= entries;
+        if (budget < 0)
+        {
+            throw FontErrors.Corrupt(offset, "The GPOS kerning data overlaps: it expands to far more than the table holds.");
+        }
     }
 }
 
@@ -258,7 +294,7 @@ internal sealed class PairSubtable
         return true;
     }
 
-    public static PairSubtable? Read(ReadOnlySpan<byte> data, int offset, DeviceDeltaReader? deltas = null)
+    public static PairSubtable? Read(ReadOnlySpan<byte> data, int offset, ref long budget, DeviceDeltaReader? deltas = null)
     {
         int format = BigEndian.UInt16(data, offset);
         var coverage = Coverage.Read(data, offset + BigEndian.UInt16(data, offset + 2));
@@ -274,10 +310,20 @@ internal sealed class PairSubtable
             int setCount = BigEndian.UInt16(data, offset + 8);
             var seconds = new ushort[setCount][];
             var values = new short[setCount][];
+            var sets = new Dictionary<int, int>();
+            Kerning.Charge(ref budget, setCount, offset);
             for (int s = 0; s < setCount; s++)
             {
                 int set = offset + BigEndian.UInt16(data, offset + 10 + (s * 2));
+                if (!sets.TryAdd(set, s))
+                {
+                    seconds[s] = seconds[sets[set]];
+                    values[s] = values[sets[set]];
+                    continue;
+                }
+
                 int pairs = BigEndian.UInt16(data, set);
+                Kerning.Charge(ref budget, pairs, offset);
                 int recordSize = 2 + size1 + size2;
                 seconds[s] = new ushort[pairs];
                 values[s] = new short[pairs];
@@ -310,6 +356,7 @@ internal sealed class PairSubtable
                 throw FontErrors.Corrupt(offset, "A GPOS class pair table is larger than its data.");
             }
 
+            Kerning.Charge(ref budget, cells, offset);
             var matrix = new short[cells];
             for (long i = 0; i < cells; i++)
             {

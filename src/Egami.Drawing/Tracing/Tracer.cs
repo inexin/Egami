@@ -64,7 +64,7 @@ internal static class Tracer
             return ColorTracer.Trace(LabelImage.FromRaster(raster, options, cancellationToken), options, cancellationToken);
         }
 
-        float level = options.Threshold ?? raster.FindThreshold();
+        float level = options.Threshold ?? AutomaticThreshold(raster);
         byte[] intensities = new byte[checked(width * height)];
         InkMap ink = InkMap.FromRaster(raster, level, intensities, cancellationToken);
         int[]? regions = ink.RemoveNoise(options.Noise, cancellationToken);
@@ -74,6 +74,16 @@ internal static class Tracer
         }
 
         return TraceInk(ink, intensities, options, cancellationToken, regions);
+    }
+
+    /// <summary>
+    /// The level <see cref="Raster.FindThreshold"/> finds, raised to the top of its histogram bin: a bin holds the intensities
+    /// that round to it, and all of them are on the ink's side of the split. An image with one value keeps the level 0.5.
+    /// </summary>
+    internal static float AutomaticThreshold(Raster raster)
+    {
+        float level = raster.FindThreshold();
+        return level == 0.5f ? level : level + (0.5f / 255);
     }
 
     /// <summary>

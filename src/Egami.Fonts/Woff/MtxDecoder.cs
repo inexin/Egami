@@ -62,8 +62,9 @@ internal static class MtxDecoder
         int offset2 = (int)BigEndian.UInt24(data, 4), offset3 = (int)BigEndian.UInt24(data, 7);
         bool runLengthFlag = version != 1;
         byte[] tables = Lzcomp.Decompress(data[HeaderSize..offset2], runLengthFlag, limit, offset + HeaderSize);
-        byte[] push = Lzcomp.Decompress(data[offset2..offset3], runLengthFlag, limit, offset + offset2);
-        byte[] code = Lzcomp.Decompress(data[offset3..], runLengthFlag, limit, offset + offset3);
+        // The limit is for the three blocks together.
+        byte[] push = Lzcomp.Decompress(data[offset2..offset3], runLengthFlag, limit - tables.Length, offset + offset2);
+        byte[] code = Lzcomp.Decompress(data[offset3..], runLengthFlag, limit - tables.Length - push.Length, offset + offset3);
         return Rebuild(tables, push, code, limit);
     }
 
@@ -77,6 +78,7 @@ internal static class MtxDecoder
         var tags = new List<FontTag>(count);
         var bodies = new List<byte[]>(count);
         var found = new Dictionary<FontTag, int>();
+        long total = 12;
         for (int i = 0; i < count; i++)
         {
             FontTag tag = r.ReadTag();
@@ -92,6 +94,9 @@ internal static class MtxDecoder
                 throw FontErrors.Corrupt(12 + (16 * i), $"The MicroType Express {tag} table lies outside the font block.");
             }
 
+            // Entries may overlap, so what they copy is added up before each copy.
+            total += 16 + WebFontDecoder.Pad4(length);
+            WebFontDecoder.CheckLimit(total, limit);
             found.Add(tag, bodies.Count);
             tags.Add(tag);
             bodies.Add(ctf.AsSpan((int)at, (int)length).ToArray());
@@ -111,7 +116,7 @@ internal static class MtxDecoder
 
         if (found.TryGetValue(Vdmx, out int vdmx))
         {
-            bodies[vdmx] = DecodeVdmx(bodies[vdmx]);
+            bodies[vdmx] = DecodeVdmx(bodies[vdmx], limit);
         }
 
         if (found.TryGetValue(Glyf, out int glyf))
@@ -226,7 +231,7 @@ internal static class MtxDecoder
     /// Decodes the compact VDMX: the header, ratios and offsets as they are, then each group's count and its yMax and yMin
     /// multipliers (21.11 fixed point) with each record's ppem, yMax and yMin as differences from their predictions.
     /// </summary>
-    internal static byte[] DecodeVdmx(ReadOnlySpan<byte> data)
+    internal static byte[] DecodeVdmx(ReadOnlySpan<byte> data, long limit)
     {
         var r = new FontReader(data);
         int version = r.ReadUInt16();
@@ -247,6 +252,7 @@ internal static class MtxDecoder
         }
 
         var groups = new List<(int Start, int[] Entries)>(groupCount);
+        long size = 6 + (6L * ratioCount);
         int at = ratioCount > 0 ? offsets[0] : r.Position;
         for (int g = 0; g < groupCount; g++)
         {
@@ -256,6 +262,8 @@ internal static class MtxDecoder
             int recs = gr.ReadUInt16();
             int yMaxMultiplier = gr.ReadInt16(), yMinMultiplier = gr.ReadInt16();
             var bits = new MagnitudeReader(data[gr.Position..]);
+            size += 4 + (6L * recs);
+            WebFontDecoder.CheckLimit(size, limit);
             var entries = new int[3 * recs];
             int predictedPpem = 8;
             for (int j = 0; j < recs; j++)
@@ -594,17 +602,17 @@ internal static class MtxDecoder
     private static short Clamp16(int value) => (short)Math.Clamp(value, short.MinValue, short.MaxValue);
 
     /// <summary>Reads the magnitude-dependent code: as many 1 bits as the value's size, a 0, then a sign bit (1 for minus) if nonzero; bits least significant first.</summary>
-    private ref struct MagnitudeReader
+    internal ref struct MagnitudeReader
     {
         private readonly ReadOnlySpan<byte> _data;
-        private int _bit;
+        private long _bit;
 
         public MagnitudeReader(ReadOnlySpan<byte> data)
         {
             _data = data;
         }
 
-        public readonly int BytesUsed => (_bit + 7) / 8;
+        public readonly int BytesUsed => (int)((_bit + 7) / 8);
 
         public int Next()
         {
@@ -622,13 +630,13 @@ internal static class MtxDecoder
 
         private bool Bit()
         {
-            int at = _bit >> 3;
+            long at = _bit >> 3;
             if (at >= _data.Length)
             {
                 throw FontErrors.Corrupt(0, "The MicroType Express hdmx or VDMX bit data ends early.");
             }
 
-            return ((_data[at] >> (_bit++ & 7)) & 1) != 0;
+            return ((_data[(int)at] >> (int)(_bit++ & 7)) & 1) != 0;
         }
     }
 }

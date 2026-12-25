@@ -13,7 +13,7 @@ internal static class LinearScanner
     /// Scans the image; with <paramref name="inverted"/> each line is also read with light and dark swapped (its runs shifted by
     /// one), for light bars on a dark background, and those reads come back apart.
     /// </summary>
-    public static (List<Found> Normal, List<Found> Inverted) Scan(LuminanceImage image, BitImage? local, BarcodeFormat formats, int effort, bool inverted)
+    public static (List<Found> Normal, List<Found> Inverted) Scan(LuminanceImage image, BitImage? local, BarcodeFormat formats, int effort, bool inverted, bool code39FullAscii)
     {
         formats &= BarcodeFormat.Linear;
         if (formats == 0)
@@ -23,7 +23,7 @@ internal static class LinearScanner
 
         var normal = new Reads(false);
         Reads? swapped = inverted ? new Reads(true) : null;
-        var line = new LineBuffers();
+        var line = new LineBuffers { Code39FullAscii = code39FullAscii };
 
         // Angles in degrees: rows always, columns from effort 3, diagonals from effort 7.
         int[] angles = effort < 3 ? [0] : effort < 7 ? [0, 90] : [0, 90, 45, 135];
@@ -65,10 +65,17 @@ internal static class LinearScanner
 
         // Offset to the source image.
         var offset = new Vector2(image.Left, image.Top);
-        return (Shift(normal.Results, offset), swapped is null ? [] : Shift(swapped.Results, offset));
+        return (Results(normal, offset), swapped is null ? [] : Results(swapped, offset));
     }
 
-    private static List<Found> Shift(List<Found> results, Vector2 offset) => [.. results.Select(f => f with { Corners = [.. f.Corners.Select(c => c + offset)] })];
+    /// <summary>The symbols two lines agreed on, with corners at the ends of the lines furthest apart, offset to the source image.</summary>
+    private static List<Found> Results(Reads reads, Vector2 offset) =>
+        [.. reads.Reported.Select(c =>
+        {
+            // Reads in two directions only, such as a row and a diagonal: the other one gives the symbol its height.
+            (Vector2 From, Vector2 To) bottom = c.HasOther && c.Top == c.Bottom ? c.Other : c.Bottom;
+            return new Found(c.Data, [c.Top.From + offset, c.Top.To + offset, bottom.To + offset, bottom.From + offset]);
+        })];
 
     /// <summary>The votes and results of one way of reading the colors: as seen, or with light and dark swapped.</summary>
     private sealed class Reads(bool swapped)
@@ -77,7 +84,7 @@ internal static class LinearScanner
 
         public Dictionary<(BarcodeFormat, string), Candidate> Votes { get; } = [];
 
-        public List<Found> Results { get; } = [];
+        public List<Candidate> Reported { get; } = [];
 
         /// <summary>Gets the DataBar pairs and segments seen so far, made when first needed (its tables are large).</summary>
         public DataBarCollector DataBar => field ??= new();
@@ -88,6 +95,7 @@ internal static class LinearScanner
     /// <summary>Buffers reused from line to line.</summary>
     private sealed class LineBuffers
     {
+        public bool Code39FullAscii;
         public byte[] Samples = [];
         public byte[] Work = [];
         public int[] Prefix = [];
@@ -110,12 +118,41 @@ internal static class LinearScanner
     {
         public int Count;
         public required DecodedData Data;
-        public Vector2 FirstStart, FirstEnd, LastStart, LastEnd;
-        public bool Reported;
+
+        // The ends of the reads furthest up and down the symbol, among those read in the direction of the first, and of the first
+        // read in any other direction.
+        public (Vector2 From, Vector2 To) Top, Bottom, Other;
+        public bool Reported, HasOther;
 
         // The scan line of the first read, and of the last.
-        public Vector2 LineStart, LineStep, LastLine;
+        public Vector2 LineStart, LineStep, LastLine, LastStep;
         public int LineLength;
+
+        /// <summary>Widens the lines the symbol was read on with another read.</summary>
+        public void Cover(Vector2 from, Vector2 to)
+        {
+            Vector2 along = Top.To - Top.From;
+            if (Vector2.Dot(Vector2.Normalize(along), Vector2.Normalize(to - from)) < 0.99f)
+            {
+                if (!HasOther)
+                {
+                    (Other, HasOther) = ((from, to), true);
+                }
+
+                return;
+            }
+
+            var down = new Vector2(-along.Y, along.X);
+            if (Vector2.Dot(from - Top.From, down) < 0)
+            {
+                Top = (from, to);
+            }
+
+            if (Vector2.Dot(from - Bottom.From, down) > 0)
+            {
+                Bottom = (from, to);
+            }
+        }
     }
 
     /// <summary>The scan lines for an angle: start point, unit step along the line, and length in samples.</summary>
@@ -241,7 +278,7 @@ internal static class LinearScanner
     /// <summary>Reads the runs left to right, then right to left (the symbol upside down).</summary>
     private static void ReadRuns(LineBuffers line, ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, int length, Vector2 start, Vector2 step, BarcodeFormat formats, Reads reads)
     {
-        if (LinearDecoder.Read(runs, offsets, formats) is LinearRead read)
+        if (LinearDecoder.Read(runs, offsets, formats, line.Code39FullAscii) is LinearRead read)
         {
             Vote(read, start + (step * read.Start), start + (step * read.End), (start, step, length), reads);
         }
@@ -272,7 +309,7 @@ internal static class LinearScanner
         }
 
         backPositions[count] = length;
-        if (LinearDecoder.Read(back, backPositions, formats) is LinearRead reversed)
+        if (LinearDecoder.Read(back, backPositions, formats, line.Code39FullAscii) is LinearRead reversed)
         {
             Vote(reversed, start + (step * (length - reversed.Start)), start + (step * (length - reversed.End)), (start, step, length), reads);
         }
@@ -292,21 +329,20 @@ internal static class LinearScanner
     private static void Vote(LinearRead read, Vector2 from, Vector2 to, (Vector2 Start, Vector2 Step, int Length) line, Reads reads)
     {
         Dictionary<(BarcodeFormat, string), Candidate> votes = reads.Votes;
-        List<Found> results = reads.Results;
         var key = (read.Data.Format, read.Data.Text);
         if (!votes.TryGetValue(key, out Candidate? candidate))
         {
-            votes[key] = new Candidate { Count = 1, Data = read.Data, FirstStart = from, FirstEnd = to, LastStart = from, LastEnd = to, LineStart = line.Start, LineStep = line.Step, LineLength = line.Length, LastLine = line.Start };
+            votes[key] = new Candidate { Count = 1, Data = read.Data, Top = (from, to), Bottom = (from, to), LineStart = line.Start, LineStep = line.Step, LineLength = line.Length, LastLine = line.Start, LastStep = line.Step };
             return;
         }
 
-        // DataBar pairs meet by chance more often than a whole symbol reads, so its votes come from different lines.
-        if ((read.Data.Format & DataBarCollector.Formats) != 0 && line.Start == candidate.LastLine)
+        // The two thresholds of one line are one reading of it: votes come from different lines.
+        if (line.Start == candidate.LastLine && line.Step == candidate.LastStep)
         {
             return;
         }
 
-        candidate.LastLine = line.Start;
+        (candidate.LastLine, candidate.LastStep) = (line.Start, line.Step);
 
         // A line that also read the add-on wins over one that did not.
         if (candidate.Data.AddOn is null && read.Data.AddOn is not null)
@@ -315,12 +351,11 @@ internal static class LinearScanner
         }
 
         candidate.Count++;
-        candidate.LastStart = from;
-        candidate.LastEnd = to;
+        candidate.Cover(from, to);
         if (!candidate.Reported && candidate.Count >= 2)
         {
             candidate.Reported = true;
-            results.Add(new Found(candidate.Data, [candidate.FirstStart, candidate.FirstEnd, candidate.LastEnd, candidate.LastStart]));
+            reads.Reported.Add(candidate);
         }
     }
 }

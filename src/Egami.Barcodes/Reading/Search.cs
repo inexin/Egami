@@ -11,12 +11,12 @@ internal static class Search
         if (options.PureBarcode)
         {
             BitImage bits = Binarizer.Global(image);
-            if (PureReader.Read(image, bits, options.Formats, inverted: false) is Found pure)
+            if (PureReader.Read(image, bits, options.Formats, inverted: false, options.Code39FullAscii) is Found pure)
             {
                 return [ToResult(pure, false)];
             }
 
-            return tryInverted && PureReader.Read(image, bits.Complement(), options.Formats, inverted: true) is Found inverted ? [ToResult(inverted, true)] : [];
+            return tryInverted && PureReader.Read(image, bits.Complement(), options.Formats, inverted: true, options.Code39FullAscii) is Found inverted ? [ToResult(inverted, true)] : [];
         }
 
         return Scan(image, options, tryInverted, firstOnly);
@@ -39,12 +39,13 @@ internal static class Search
         BitImage? local = matrix || effort >= 5 ? Binarizer.Local(image, threads) : null;
         BitImage global = local is not null && (image.Width < 40 || image.Height < 40) ? local : Binarizer.Global(image);
         List<Found> linearInverted = [];
-        var jobs = Jobs(image, false, local, global, formats, effort);
+        bool fullAscii = options.Code39FullAscii;
+        var jobs = Jobs(image, false, local, global, formats, effort, fullAscii);
         if ((formats & BarcodeFormat.Linear) != 0)
         {
             jobs.Add(() =>
             {
-                (List<Found> normal, List<Found> inverted) = LinearScanner.Scan(image, effort >= 5 ? local : null, formats, effort, tryInverted);
+                (List<Found> normal, List<Found> inverted) = LinearScanner.Scan(image, effort >= 5 ? local : null, formats, effort, tryInverted, fullAscii);
                 linearInverted = inverted;
                 return normal;
             });
@@ -56,7 +57,7 @@ internal static class Search
         {
             // The local bits serve the inverted pass's 2D detectors only: the linear scan has read both ways already.
             BitImage? swapped = matrix ? local?.Complement() : null;
-            jobs = Jobs(image, true, swapped, ReferenceEquals(global, local) ? swapped ?? local.Complement() : global.Complement(), formats, effort, first);
+            jobs = Jobs(image, true, swapped, ReferenceEquals(global, local) ? swapped ?? local.Complement() : global.Complement(), formats, effort, fullAscii, first);
             jobs.Add(() => linearInverted);
             results.AddRange(Merge(RunJobs(jobs, threads)).Select(f => ToResult(f, true)));
         }
@@ -69,12 +70,12 @@ internal static class Search
     /// are the inverted image's, made when first needed, and the Data Matrix and Aztec detectors skip what lies inside the
     /// first pass's 2D symbols (<paramref name="found"/>).
     /// </summary>
-    private static List<Func<List<Found>>> Jobs(LuminanceImage image, bool inverted, BitImage? local, BitImage global, BarcodeFormat formats, int effort, List<Found>? found = null)
+    private static List<Func<List<Found>>> Jobs(LuminanceImage image, bool inverted, BitImage? local, BitImage global, BarcodeFormat formats, int effort, bool code39FullAscii, List<Found>? found = null)
     {
         var offset = new Vector2(image.Left, image.Top);
         var jobs = new List<Func<List<Found>>>
         {
-            () => PureReader.Read(image, global, formats, inverted, searching: true) is Found pure ? [pure] : [],
+            () => PureReader.Read(image, global, formats, inverted, code39FullAscii, searching: true) is Found pure ? [pure] : [],
         };
         if (local is null)
         {

@@ -10,7 +10,8 @@ public sealed partial class Barcode
     /// Makes a Micro QR Code (ISO/IEC 18004, versions M1 to M4, 11 x 11 to 17 x 17 modules) from text. The text is split into
     /// numeric, alphanumeric, byte and Kanji segments that give the fewest bits, as far as the version has the modes: M1 holds
     /// digits only, M2 adds alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or
-    /// what Shift JIS holds. At most 35 digits, 21 alphanumeric characters or 15 bytes fit (M4 at level L).
+    /// what Shift JIS holds, and of the latter only characters that Kanji mode holds: not half-width katakana, for one, which
+    /// <see cref="Qr(string, QrOptions?)"/> and <see cref="Rmqr(string, RmqrOptions?)"/> take. At most 35 digits, 21 alphanumeric characters or 15 bytes fit (M4 at level L).
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="options">The level and smallest version, or <see langword="null"/> for <see cref="MicroQrOptions.Default"/>.</param>
@@ -34,6 +35,13 @@ public sealed partial class Barcode
         }
         else if (ShiftJis(text) is byte[] shiftJis)
         {
+            if (QrEncoder.NeedsShiftJisEci(shiftJis))
+            {
+                throw new ArgumentException(
+                    "Micro QR has no ECI to name Shift JIS, so it cannot mark half-width katakana and other characters that Kanji mode does not hold: use a QR Code or an rMQR symbol.",
+                    nameof(text));
+            }
+
             input = new QrEncoder.Input(shiftJis, Kanji: true, Eci: 0, Gs1: false);
         }
         else

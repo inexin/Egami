@@ -245,23 +245,24 @@ internal sealed class ShaderSink<TPixel, TSource> : RasterSink
 }
 
 /// <summary>Blends rows of an image already placed in device space (pixel (x, y) at <c>Origin</c> + (x, y)) through coverage.</summary>
-internal sealed class ImageSink<TPixel>(
-    RasterTarget<TPixel> target, Raster<TPixel> placed, Point origin, BlendMode mode, float opacity, ColorSpace colorSpace, ClipMask? mask)
+internal sealed class ImageSink<TPixel, TSource>(
+    RasterTarget<TPixel> target, Raster<TSource> placed, Point origin, BlendMode mode, float opacity, ColorSpace colorSpace, ClipMask? mask)
     : RasterSink(mask, 255)
     where TPixel : unmanaged, IPixelType<TPixel>
+    where TSource : unmanaged, IPixelType<TSource>
 {
     public override bool FillsDirectly => Plain;
 
     protected override void Write(int y, int x, ReadOnlySpan<byte> coverage)
     {
-        ReadOnlySpan<TPixel> source = placed.Row(y - origin.Y).Slice(x - origin.X, coverage.Length);
-        Compositor.Blend(mode, source, target.Row(y, x, coverage.Length), coverage, opacity, colorSpace);
+        ReadOnlySpan<TSource> source = placed.Row(y - origin.Y).Slice(x - origin.X, coverage.Length);
+        target.BlendRow(source, y, x, coverage, mode, opacity, colorSpace);
     }
 
     protected override bool TryFill(int y, int x, int length)
     {
-        ReadOnlySpan<TPixel> source = placed.Row(y - origin.Y).Slice(x - origin.X, length);
-        Compositor.Blend(mode, source, target.Row(y, x, length), opacity, colorSpace);
+        ReadOnlySpan<TSource> source = placed.Row(y - origin.Y).Slice(x - origin.X, length);
+        target.BlendRow(source, y, x, [], mode, opacity, colorSpace);
         return true;
     }
 }

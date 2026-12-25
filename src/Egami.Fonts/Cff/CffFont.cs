@@ -9,6 +9,9 @@ namespace Egami.Fonts.Cff;
 /// </summary>
 internal sealed class CffFont
 {
+    /// <summary>A CFF font selects its Font DICT by one byte.</summary>
+    private const int MaxFontDicts = 256;
+
     public const int OpCharStrings = 17;
     public const int OpCharset = 15;
     public const int OpEncoding = 16;
@@ -280,11 +283,13 @@ internal sealed class CffFont
             }
 
             CffIndex fdArray = CffIndex.Read(data, fdArrayOffset);
+            CheckFontDictCount(fdArray.Count, MaxFontDicts, fileOffset);
             privates = new PrivateData[fdArray.Count];
+            var shared = new PrivateDicts(data.Length);
             for (int i = 0; i < fdArray.Count; i++)
             {
                 CffDict fd = CffDict.Read(fdArray[i], fileOffset + fdArrayOffset);
-                privates[i] = PrivateData.Read(data, fd, fileOffset, fdArrayOffset, i);
+                privates[i] = shared.Read(data, fd, fileOffset, fdArrayOffset, i);
             }
 
             if (privates.Length == 0)
@@ -327,7 +332,7 @@ internal sealed class CffFont
         int storeOffset = top.GetInt(OpVariationStore, 0);
         if (storeOffset > 0)
         {
-            if (storeOffset + 2 > span.Length)
+            if (storeOffset > span.Length - 2)
             {
                 throw FontErrors.Corrupt(fileOffset, "The CFF2 VariationStore lies outside the data.");
             }
@@ -362,11 +367,13 @@ internal sealed class CffFont
         }
 
         Func<int, int> regions = vsindex => store?.RegionCountOf(vsindex) ?? 0;
+        CheckFontDictCount(fdArray.Count, ushort.MaxValue, fileOffset);
         var privates = new PrivateData[fdArray.Count];
+        var shared = new PrivateDicts(data.Length);
         for (int i = 0; i < fdArray.Count; i++)
         {
             CffDict fd = CffDict.Read(fdArray[i], fileOffset + fdArrayOffset, regions);
-            privates[i] = PrivateData.Read(data, fd, fileOffset, fdArrayOffset, i, cff2: true, regions);
+            privates[i] = shared.Read(data, fd, fileOffset, fdArrayOffset, i, cff2: true, regions);
         }
 
         int fdSelectOffset = top.GetInt(OpFdSelect, -1);
@@ -382,6 +389,14 @@ internal sealed class CffFont
             IsCff2 = true,
             VariationStore = store,
         };
+    }
+
+    private static void CheckFontDictCount(int count, int allowed, long fileOffset)
+    {
+        if (count > allowed)
+        {
+            throw FontErrors.Corrupt(fileOffset, $"The CFF FDArray has {count} font dicts; at most {allowed} can be selected.");
+        }
     }
 
     /// <summary>Gets the subroutine bias for an INDEX of <paramref name="count"/> subroutines.</summary>
@@ -471,6 +486,11 @@ internal sealed class CffFont
             {
                 int fd = r.ReadByte();
                 int next = r.ReadUInt16();
+                if (next < first)
+                {
+                    throw FontErrors.Corrupt(fileOffset + offset, "The CFF FDSelect ranges are not in ascending order.");
+                }
+
                 for (int g = first; g < next && g < glyphCount; g++)
                 {
                     select[g] = (ushort)fd;
@@ -488,6 +508,11 @@ internal sealed class CffFont
             {
                 int fd = r.ReadUInt16();
                 uint next = r.ReadUInt32();
+                if (next < first)
+                {
+                    throw FontErrors.Corrupt(fileOffset + offset, "The CFF FDSelect ranges are not in ascending order.");
+                }
+
                 for (uint g = first; g < next && g < glyphCount; g++)
                 {
                     select[g] = (ushort)fd;
@@ -604,6 +629,38 @@ internal sealed class CffFont
 }
 
 /// <summary>A Private DICT's subroutines and width defaults.</summary>
+/// <summary>
+/// Reads the Private DICTs of one font's Font DICTs: dicts at the same place are parsed once, and all dicts parsed share one
+/// byte budget, a few times the font's size.
+/// </summary>
+internal sealed class PrivateDicts(int dataLength)
+{
+    private readonly Dictionary<(int Offset, int Size), PrivateData> _parsed = [];
+    private long _budget = (dataLength * 2L) + 65536;
+
+    public PrivateData Read(ReadOnlyMemory<byte> data, CffDict owner, long fileOffset, int fdArrayOffset, int index, bool cff2 = false, Func<int, int>? regions = null)
+    {
+        if (owner.Get(CffFont.OpPrivate) is not { Length: 2 } entry)
+        {
+            return PrivateData.Read(data, owner, fileOffset, fdArrayOffset, index, cff2, regions);
+        }
+
+        var key = (Offset: (int)entry[1], Size: (int)entry[0]);
+        if (_parsed.TryGetValue(key, out PrivateData? first))
+        {
+            return first.WithFontDict(owner);
+        }
+
+        _budget -= Math.Max(0, key.Size);
+        if (_budget < 0)
+        {
+            throw FontErrors.Corrupt(fileOffset, "The CFF Private DICTs overlap: together they are far larger than the data.");
+        }
+
+        return _parsed[key] = PrivateData.Read(data, owner, fileOffset, fdArrayOffset, index, cff2, regions);
+    }
+}
+
 internal sealed class PrivateData
 {
     public static readonly PrivateData Empty = new();
@@ -626,6 +683,20 @@ internal sealed class PrivateData
 
     /// <summary>Gets the CFF2 vsindex the Private DICT sets for its glyphs, 0 by default.</summary>
     public int VsIndex { get; init; }
+
+    /// <summary>The same parsed Private DICT for another Font DICT.</summary>
+    public PrivateData WithFontDict(CffDict fontDict) => new()
+    {
+        Dict = Dict,
+        FontDict = fontDict,
+        LocalSubrs = LocalSubrs,
+        PrivateOffset = PrivateOffset,
+        PrivateSize = PrivateSize,
+        LocalSubrsOffset = LocalSubrsOffset,
+        DefaultWidthX = DefaultWidthX,
+        NominalWidthX = NominalWidthX,
+        VsIndex = VsIndex,
+    };
 
     public static PrivateData Read(ReadOnlyMemory<byte> data, CffDict owner, long fileOffset, int fdArrayOffset, int index, bool cff2 = false, Func<int, int>? regions = null)
     {

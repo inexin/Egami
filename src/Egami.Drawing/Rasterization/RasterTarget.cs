@@ -407,9 +407,32 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
             return;
         }
 
-        Raster<TPixel>? converted = image as Raster<TPixel>;
+        // A target without alpha takes an image with alpha through a type that keeps it, so its transparent parts stay transparent.
+        if (!TPixel.Layout.HasAlpha && image.Layout.HasAlpha)
+        {
+            if (EightBit)
+            {
+                DrawImageAs<Rgba8>(tools, image, source, destination, matrix, toDevice, sampling, clip, mask, mode, opacity, antialias);
+            }
+            else
+            {
+                DrawImageAs<RgbaF32>(tools, image, source, destination, matrix, toDevice, sampling, clip, mask, mode, opacity, antialias);
+            }
+        }
+        else
+        {
+            DrawImageAs<TPixel>(tools, image, source, destination, matrix, toDevice, sampling, clip, mask, mode, opacity, antialias);
+        }
+    }
+
+    /// <summary>Draws the image as pixels of type <typeparamref name="TWork"/>, placed by <paramref name="toDevice"/>.</summary>
+    private void DrawImageAs<TWork>(DrawTools tools, Raster image, RectF source, RectF destination, Matrix3x2 matrix, Matrix3x2 toDevice, SamplingOptions sampling, Rect clip, ClipMask? mask, BlendMode mode, float opacity, bool antialias)
+        where TWork : unmanaged, IPixelType<TWork>
+    {
+        ColorSpace colorSpace = tools.Options.ColorSpace;
+        Raster<TWork>? converted = image as Raster<TWork>;
         bool owned = converted is null;
-        converted ??= image.As<TPixel>();
+        converted ??= image.As<TWork>();
         try
         {
             if (IsIntegerPlacement(toDevice, source, out Point offset))
@@ -445,7 +468,7 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
                 ColorSpace = sampling.ColorSpace,
                 Viewport = viewport,
             };
-            using Raster<TPixel> placed = converted.Derive(ops =>
+            using Raster<TWork> placed = converted.Derive(ops =>
             {
                 if (crop != new Rect(0, 0, converted.Width, converted.Height))
                 {
@@ -454,7 +477,7 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
 
                 ops.Transform(cropToDevice, options);
             });
-            ImageSink<TPixel> sink = new(this, placed, viewport.Position, mode, opacity, colorSpace, mask);
+            ImageSink<TPixel, TWork> sink = new(this, placed, viewport.Position, mode, opacity, colorSpace, mask);
             tools.Rasterizer.Fill(edges, viewport, FillRule.NonZero, antialias, sink, BytesPerPixel);
         }
         finally
@@ -561,7 +584,8 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
     }
 
     /// <summary>Blends source rows straight onto the destination, as 2.5.1's DrawImage does, through the clip mask when there is one.</summary>
-    private void DrawPlaced(Raster<TPixel> image, Rect source, Point offset, Rect clip, ClipMask? mask, BlendMode mode, float opacity, ColorSpace colorSpace)
+    private void DrawPlaced<TWork>(Raster<TWork> image, Rect source, Point offset, Rect clip, ClipMask? mask, BlendMode mode, float opacity, ColorSpace colorSpace)
+        where TWork : unmanaged, IPixelType<TWork>
     {
         // The source rectangle lands at its own position plus the offset.
         Rect target = new Rect(source.X + offset.X, source.Y + offset.Y, source.Width, source.Height).Intersect(clip);
@@ -572,15 +596,48 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
 
         for (int y = target.Y; y < target.Bottom; y++)
         {
-            ReadOnlySpan<TPixel> from = image.Row(y - offset.Y).Slice(target.X - offset.X, target.Width);
-            Span<TPixel> to = Row(y, target.X, target.Width);
-            if (mask is not null)
+            ReadOnlySpan<TWork> from = image.Row(y - offset.Y).Slice(target.X - offset.X, target.Width);
+            ReadOnlySpan<byte> coverage = mask is null ? [] : mask.Row(y).Slice(target.X - mask.Bounds.X, target.Width);
+            BlendRow(from, y, target.X, coverage, mode, opacity, colorSpace);
+        }
+    }
+
+    /// <summary>
+    /// Composites a run of source pixels onto row <paramref name="y"/> from <paramref name="x"/>, through
+    /// <paramref name="coverage"/> when it is not empty, blending in <typeparamref name="TWork"/>.
+    /// </summary>
+    internal void BlendRow<TWork>(ReadOnlySpan<TWork> source, int y, int x, ReadOnlySpan<byte> coverage, BlendMode mode, float opacity, ColorSpace colorSpace)
+        where TWork : unmanaged, IPixelType<TWork>
+    {
+        Span<TPixel> row = Row(y, x, source.Length);
+        if (typeof(TWork) == typeof(TPixel))
+        {
+            Blend(source, System.Runtime.InteropServices.MemoryMarshal.Cast<TPixel, TWork>(row), coverage, mode, opacity, colorSpace);
+            return;
+        }
+
+        TWork[] work = System.Buffers.ArrayPool<TWork>.Shared.Rent(source.Length);
+        try
+        {
+            Span<TWork> destination = work.AsSpan(0, source.Length);
+            PixelConvert.Convert<TPixel, TWork>(row, destination);
+            Blend(source, destination, coverage, mode, opacity, colorSpace);
+            PixelConvert.Convert<TWork, TPixel>(destination, row);
+        }
+        finally
+        {
+            System.Buffers.ArrayPool<TWork>.Shared.Return(work);
+        }
+
+        static void Blend(ReadOnlySpan<TWork> source, Span<TWork> destination, ReadOnlySpan<byte> coverage, BlendMode mode, float opacity, ColorSpace colorSpace)
+        {
+            if (coverage.IsEmpty)
             {
-                Compositor.Blend(mode, from, to, mask.Row(y).Slice(target.X - mask.Bounds.X, target.Width), opacity, colorSpace);
+                Compositor.Blend(mode, source, destination, opacity, colorSpace);
             }
             else
             {
-                Compositor.Blend(mode, from, to, opacity, colorSpace);
+                Compositor.Blend(mode, source, destination, coverage, opacity, colorSpace);
             }
         }
     }

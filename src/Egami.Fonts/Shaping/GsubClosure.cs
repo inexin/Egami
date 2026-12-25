@@ -17,6 +17,7 @@ internal sealed class GsubClosure
     private const int MaxScripts = 500;
     private const int MaxLangSys = 2000;
     private const int MaxFeatureIndices = 8000;
+    private const int MaxWork = 1 << 26;
     private const uint Invalid = GlyphBitSet.Invalid;
 
     private readonly LayoutTable _gsub;
@@ -29,6 +30,7 @@ internal sealed class GsubClosure
     private int _depth;
     private int _lookupCount;
     private int _nestingLeft = MaxNestingLevel;
+    private int _workLeft = MaxWork;
 
     private GsubClosure(LayoutTable gsub, GlyphBitSet glyphs)
     {
@@ -347,6 +349,11 @@ internal sealed class GsubClosure
     {
         for (int i = 0; i < lookup.Subtables.Length; i++)
         {
+            if (!Spend(1))
+            {
+                return;
+            }
+
             int s = lookup.Subtables[i];
             int format = U16(D, s);
             switch (lookup.SubtableTypes[i], format)
@@ -414,6 +421,7 @@ internal sealed class GsubClosure
             return;
         }
 
+        Spend(intersection.Count);
         foreach (uint g in intersection.Glyphs())
         {
             _output.Add((g + delta) & mask);
@@ -440,8 +448,8 @@ internal sealed class GsubClosure
             return;
         }
 
-        List<uint> glyphs = CoverageGlyphs(d, coverage);
-        for (int i = 0; i < glyphs.Count && i < count; i++)
+        List<uint> glyphs = ListCoverage(d, coverage, count);
+        for (int i = 0; i < glyphs.Count; i++)
         {
             if (active.Contains(glyphs[i]))
             {
@@ -454,10 +462,10 @@ internal sealed class GsubClosure
     private void SequenceOrAlternates(int s)
     {
         ReadOnlySpan<byte> d = D;
-        List<uint> glyphs = CoverageGlyphs(d, Off16(d, s, s + 2));
         int count = U16(d, s + 4);
+        List<uint> glyphs = ListCoverage(d, Off16(d, s, s + 2), count);
         GlyphBitSet active = ParentActive;
-        for (int i = 0; i < glyphs.Count && i < count; i++)
+        for (int i = 0; i < glyphs.Count; i++)
         {
             if (!active.Contains(glyphs[i]))
             {
@@ -471,6 +479,11 @@ internal sealed class GsubClosure
             }
 
             int n = U16(d, list);
+            if (!Spend(n))
+            {
+                return;
+            }
+
             for (int j = 0; j < n; j++)
             {
                 _output.Add(U16(d, list + 2 + (j * 2)));
@@ -481,10 +494,10 @@ internal sealed class GsubClosure
     private void Ligatures(int s)
     {
         ReadOnlySpan<byte> d = D;
-        List<uint> glyphs = CoverageGlyphs(d, Off16(d, s, s + 2));
         int count = U16(d, s + 4);
+        List<uint> glyphs = ListCoverage(d, Off16(d, s, s + 2), count);
         GlyphBitSet active = ParentActive;
-        for (int i = 0; i < glyphs.Count && i < count; i++)
+        for (int i = 0; i < glyphs.Count; i++)
         {
             if (!active.Contains(glyphs[i]))
             {
@@ -503,6 +516,11 @@ internal sealed class GsubClosure
                 // A null ligature reads as HarfBuzz's empty one: glyph 0 with no other components.
                 int ligature = Off16(d, set, set + 2 + (j * 2));
                 int components = ligature == 0 ? 0 : U16(d, ligature + 2);
+                if (!Spend(Math.Max(components, 1)))
+                {
+                    return;
+                }
+
                 bool all = true;
                 for (int k = 0; k < components - 1 && all; k++)
                 {
@@ -546,10 +564,10 @@ internal sealed class GsubClosure
             }
         }
 
-        List<uint> glyphs = CoverageGlyphs(d, coverage);
         int count = U16(d, substituteAt);
+        List<uint> glyphs = ListCoverage(d, coverage, count);
         GlyphBitSet active = ParentActive;
-        for (int i = 0; i < glyphs.Count && i < count; i++)
+        for (int i = 0; i < glyphs.Count; i++)
         {
             if (active.Contains(glyphs[i]))
             {
@@ -593,9 +611,9 @@ internal sealed class GsubClosure
         GlyphBitSet previous = ParentActive;
         IntersectCoverage(d, coverage, previous, PushActive());
         RuleContext context = new(ContextFormat.Simple, 0, 0, 0);
-        List<uint> glyphs = CoverageGlyphs(d, coverage);
         int count = U16(d, s + 4);
-        for (int i = 0; i < glyphs.Count && i < count; i++)
+        List<uint> glyphs = ListCoverage(d, coverage, count);
+        for (int i = 0; i < glyphs.Count; i++)
         {
             if (previous.Contains(glyphs[i]))
             {
@@ -875,11 +893,27 @@ internal sealed class GsubClosure
     private static int At(ReadOnlySpan<byte> d, int table, int offset) =>
         offset == 0 || table + offset >= d.Length ? 0 : table + offset;
 
-    /// <summary>The glyphs of a coverage table in the order HarfBuzz's iterator gives them, stopping at a broken range.</summary>
-    private static List<uint> CoverageGlyphs(ReadOnlySpan<byte> d, int t)
+    /// <summary>Takes from the closure's work limit; false once it is spent, and the closure then adds no more.</summary>
+    private bool Spend(int work)
+    {
+        _workLeft = Math.Max(_workLeft - work, -1);
+        return _workLeft >= 0;
+    }
+
+    private List<uint> ListCoverage(ReadOnlySpan<byte> d, int t, int max)
+    {
+        List<uint> glyphs = CoverageGlyphs(d, t, max);
+        return Spend(glyphs.Count) ? glyphs : [];
+    }
+
+    /// <summary>
+    /// The first <paramref name="max"/> glyphs of a coverage table in the order HarfBuzz's iterator gives them, stopping at a
+    /// broken range.
+    /// </summary>
+    private static List<uint> CoverageGlyphs(ReadOnlySpan<byte> d, int t, int max)
     {
         List<uint> glyphs = [];
-        if (t == 0)
+        if (t == 0 || max <= 0)
         {
             return glyphs;
         }
@@ -888,7 +922,7 @@ internal sealed class GsubClosure
         int count = U16(d, t + 2);
         if (format == 1)
         {
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && i < max; i++)
             {
                 glyphs.Add(U16(d, t + 4 + (i * 2)));
             }
@@ -898,7 +932,7 @@ internal sealed class GsubClosure
             uint coverage = 0;
             int i = 0;
             uint j = U16(d, t + 4);
-            while (i < count)
+            while (i < count && glyphs.Count < max)
             {
                 glyphs.Add(j);
                 int r = t + 4 + (i * 6);

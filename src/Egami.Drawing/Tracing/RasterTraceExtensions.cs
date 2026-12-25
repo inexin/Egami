@@ -123,7 +123,7 @@ public static class RasterTraceExtensions
                     // Other pixel types are read through a 16-bit copy, which keeps their precision for the threshold.
                     if (options.Mode is TraceMode.BlackAndWhite or TraceMode.Centerline)
                     {
-                        options = options with { Threshold = options.Threshold ?? raster.FindThreshold() };
+                        options = options with { Threshold = options.Threshold ?? Tracer.AutomaticThreshold(raster) };
                     }
 
                     using Raster<Rgba16> rgba16 = raster.As<Rgba16>();

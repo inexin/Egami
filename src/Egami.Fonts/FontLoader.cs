@@ -8,6 +8,10 @@ namespace Egami.Fonts;
 /// </example>
 public static class FontLoader
 {
+    // Loading every face at once: more faces than any real collection has, and more table records than that many faces list.
+    private const int MaxFaces = 2048;
+    private const int MaxTableRecords = 1 << 20;
+
     /// <summary>
     /// Says whether the bytes are a single TrueType or OpenType font, a collection (and how many faces), a WOFF, WOFF2 or EOT file (and,
     /// for a WOFF2 collection, how many faces) or a bare CFF stream, from the headers alone, without parsing glyphs or decompressing.
@@ -21,7 +25,8 @@ public static class FontLoader
     /// <param name="path">The file.</param>
     /// <param name="options">How to load, or <see langword="null"/> for <see cref="FontLoadOptions.Default"/>.</param>
     /// <returns>The faces, sharing the file's memory.</returns>
-    /// <exception cref="UnsupportedFormatException">The file is not a font Egami reads.</exception>
+    /// <exception cref="UnsupportedFormatException">The file is not a font Egami reads, or is a collection of more faces or tables than
+    /// are loaded at once (2,048 faces); load such a collection's faces by index.</exception>
     /// <exception cref="CorruptDataException">A face has no readable glyph data, or is damaged and strict loading is set.</exception>
     /// <exception cref="LimitExceededException">The file is larger than the context's <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
@@ -38,7 +43,8 @@ public static class FontLoader
     /// <param name="data">The font data.</param>
     /// <param name="options">How to load, or <see langword="null"/> for <see cref="FontLoadOptions.Default"/>.</param>
     /// <returns>The faces, sharing the memory.</returns>
-    /// <exception cref="UnsupportedFormatException">The data is not a font Egami reads.</exception>
+    /// <exception cref="UnsupportedFormatException">The data is not a font Egami reads, or is a collection of more faces or tables than
+    /// are loaded at once (2,048 faces); load such a collection's faces by index.</exception>
     /// <exception cref="CorruptDataException">A face has no readable glyph data, or is damaged and strict loading is set.</exception>
     /// <exception cref="LimitExceededException">The data is larger than the context's <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <example>
@@ -51,22 +57,55 @@ public static class FontLoader
         {
             options ??= FontLoadOptions.Default;
             Woff.DecodedFont web = Woff.WebFontDecoder.Decode(data, options);
+            CheckFaceCount(web.FaceCount);
             var decoded = new Typeface[web.FaceCount];
+            var parsed = new Typeface.SharedTables();
             for (int i = 0; i < decoded.Length; i++)
             {
-                decoded[i] = Typeface.FromDecoded(web, i, options);
+                decoded[i] = Typeface.FromDecoded(web, i, options, parsed);
+                CheckTableRecords(parsed);
             }
 
             return decoded;
         }
 
         int count = probe.Kind is FontFileKind.Collection or FontFileKind.ResourceFork ? probe.FaceCount : 1;
+        if (probe.Kind != FontFileKind.Collection)
+        {
+            var single = new Typeface[count];
+            for (int i = 0; i < count; i++)
+            {
+                single[i] = Typeface.FromMemory(data, i, options);
+            }
+
+            return single;
+        }
+
+        CheckFaceCount(count);
         var faces = new Typeface[count];
+        var shared = new Typeface.SharedTables();
         for (int i = 0; i < count; i++)
         {
-            faces[i] = Typeface.FromMemory(data, i, options);
+            faces[i] = Typeface.FromCollection(data, i, options ?? FontLoadOptions.Default, shared);
+            CheckTableRecords(shared);
         }
 
         return faces;
+    }
+
+    private static void CheckFaceCount(int count)
+    {
+        if (count > MaxFaces)
+        {
+            throw new UnsupportedFormatException($"The collection has {count:N0} faces; at most {MaxFaces:N0} are loaded at once.");
+        }
+    }
+
+    private static void CheckTableRecords(Typeface.SharedTables shared)
+    {
+        if (shared.TableRecords > MaxTableRecords)
+        {
+            throw new UnsupportedFormatException("The faces of the collection list too many tables to load at once.");
+        }
     }
 }

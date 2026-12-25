@@ -229,6 +229,7 @@ internal static class MetadataEdits
             OutputTemplate? output = options.OutputTemplate(session, result, inputs);
             Done?[] done = new Done?[inputs.Count];
             SaveSpec save = SaveSpec.Default;
+            Batch.CheckOutputs(session, inputs, file => [Target(session, new InputSource(file), save, output).Path]);
             try
             {
                 return Batch.Run(session, inputs, batch, InputSource.Each(input =>
