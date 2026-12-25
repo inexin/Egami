@@ -16,7 +16,8 @@ internal static partial class Codecs
 
     /// <summary>
     /// The tags of a TIFF's first IFD in file order, as GDI+ lists them: the tag, its type, and its values (read from the offset
-    /// when they do not fit in the entry) made little-endian.
+    /// when they do not fit in the entry) made little-endian. Entries can share bytes of the file, so the values held together are
+    /// limited to the file's size plus <see cref="SafetyLimits.MaxMetadataBytes"/>; a tag past that is left out.
     /// </summary>
     private static List<PropertyItem> TiffTags(byte[] data)
     {
@@ -41,6 +42,7 @@ internal static partial class Codecs
         }
 
         int count = U16((int)ifd);
+        long room = data.Length + SafetyLimits.Default.MaxMetadataBytes;
         for (int i = 0; i < count && ifd + 2 + ((i + 1) * 12) <= data.Length; i++)
         {
             int entry = (int)ifd + 2 + (i * 12);
@@ -54,10 +56,12 @@ internal static partial class Codecs
             }
 
             long at = length <= 4 ? entry + 8 : U32(entry + 8);
-            if (at + length > data.Length)
+            if (at + length > data.Length || length > room)
             {
                 continue;
             }
+
+            room -= length;
 
             byte[] value = data.AsSpan((int)at, (int)length).ToArray();
             if (big)
@@ -79,13 +83,20 @@ internal static partial class Codecs
     /// A baseline JPEG's quantization tables in natural order as 16-bit values: table 1 (chrominance, 0x5091) then table 0
     /// (luminance, 0x5090), the order GDI+ lists them in.
     /// </summary>
-    private static List<PropertyItem> QuantizationTables(byte[] data)
+    internal static List<PropertyItem> QuantizationTables(byte[] data)
     {
         byte[]?[] tables = new byte[4][];
         int at = 2;
         while (at + 4 <= data.Length && data[at] == 0xFF)
         {
             byte marker = data[at + 1];
+            if (marker == 0xFF)
+            {
+                // A fill byte before a marker.
+                at++;
+                continue;
+            }
+
             int length = BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(at + 2));
             if (marker == 0xDA || at + 2 + length > data.Length)
             {
@@ -99,8 +110,13 @@ internal static partial class Codecs
                 {
                     int precision = data[p] >> 4, id = data[p] & 3;
                     p++;
+                    if (end - p < (precision == 0 ? 64 : 128))
+                    {
+                        break;
+                    }
+
                     byte[] table = new byte[128];
-                    for (int k = 0; k < 64 && p < end; k++)
+                    for (int k = 0; k < 64; k++)
                     {
                         int value = precision == 0 ? data[p] : BinaryPrimitives.ReadUInt16BigEndian(data.AsSpan(p));
                         p += precision == 0 ? 1 : 2;
