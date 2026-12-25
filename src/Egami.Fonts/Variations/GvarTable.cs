@@ -62,8 +62,10 @@ internal sealed class GvarTable
             offsets[i] = longOffsets ? r.ReadUInt32() : (uint)r.ReadUInt16() * 2;
         }
 
-        var shared = new float[sharedCount * axisCount];
-        var s = new FontReader(BigEndian.Slice(data, sharedOffset, (long)shared.Length * 2), offset + sharedOffset);
+        // The bytes are checked before the array is made: the two counts multiply past an int.
+        ReadOnlySpan<byte> sharedData = BigEndian.Slice(data, sharedOffset, (long)sharedCount * axisCount * 2);
+        var shared = new float[sharedData.Length / 2];
+        var s = new FontReader(sharedData, offset + sharedOffset);
         for (int i = 0; i < shared.Length; i++)
         {
             shared[i] = s.ReadF2Dot14();
