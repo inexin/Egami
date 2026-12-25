@@ -117,6 +117,7 @@ internal sealed class SigningOptions
         }
 
         SigningIdentity identity = SigningIdentity.Load(session.ResolvePath(cert), key is null ? null : session.ResolvePath(key), password, prompt => Ask(session, prompt), optionName);
+        session.DisposeAtExit(identity);
         if (identity.NotAfter < DateTimeOffset.UtcNow)
         {
             session.Warn($"the signing certificate ({identity.Subject}) expired on {SigningIdentity.Day(identity.NotAfter)}; the credentials will not verify as signed in time without a time stamp (--tsa).");

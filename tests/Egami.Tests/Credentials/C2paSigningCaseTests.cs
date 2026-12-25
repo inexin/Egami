@@ -905,11 +905,11 @@ public class C2paSigningCaseTests
     public void ASignerChecksItsArguments()
     {
         using ECDsa p256 = ECDsa.Create(ECCurve.NamedCurves.nistP256);
-        using ECDsa p224 = ECDsa.Create(ECCurve.CreateFromFriendlyName("secp256k1"));
+        using ECDsa secp256k1 = new Secp256k1Key();
         Assert.Throws<ArgumentNullException>(() => C2paSigner.Create((ECDsa)null!, [Leaf.Data]));
         Assert.Throws<ArgumentException>(() => C2paSigner.Create(p256, []));
         Assert.Throws<ArgumentException>(() => C2paSigner.Create(p256, [new byte[] { 1, 2, 3 }]));
-        Assert.Throws<ArgumentException>(() => C2paSigner.Create(p224, [Leaf.Data]));
+        Assert.Throws<ArgumentException>(() => C2paSigner.Create(secp256k1, [Leaf.Data]));
         using RSA small = RSA.Create(1024);
         Assert.Throws<ArgumentException>(() => C2paSigner.Create(small, [Leaf.Data]));
         using RSA rsa = RSA.Create(2048);
@@ -1008,5 +1008,16 @@ public class C2paSigningCaseTests
         long large = Allocated(16 * 1024 * 1024);
         TestContext.Current.TestOutputHelper?.WriteLine($"sidecar {sidecar}: {small:N0} bytes; with 16 MiB more: {large:N0} bytes");
         Assert.True(large < small + 4_000, $"{large:N0} bytes for the large file, {small:N0} for the small one.");
+    }
+
+    // A key on secp256k1, which C2PA does not allow and macOS cannot make: the signer only asks which curve it is on.
+    private sealed class Secp256k1Key : ECDsa
+    {
+        public override ECParameters ExportParameters(bool includePrivateParameters) =>
+            new() { Curve = ECCurve.CreateFromValue("1.3.132.0.10") };
+
+        public override byte[] SignHash(byte[] hash) => throw new NotSupportedException();
+
+        public override bool VerifyHash(byte[] hash, byte[] signature) => throw new NotSupportedException();
     }
 }

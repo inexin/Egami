@@ -260,7 +260,7 @@ public class SignatureValidationTests
             _ => shape,
         };
         TestKey? key = fault == "shortRsa" ? TestKey.Rsa(1024)
-            : fault == "curve" ? TestKey.Ec(ECCurve.NamedCurves.brainpoolP256r1) : null;
+            : fault == "curve" ? TestKey.OnBrainpool() : null;
         TestCertificate leaf = Pki.Issue("Faulty", Authority, faulty, key);
         byte[] store = Signed(claim => Pki.Sign(claim, leaf.Key, [(1, leaf.Key.CoseAlgorithm), (33, Pki.Chain(leaf, Authority))]));
         C2paSignatureVerification result = Verify(store);

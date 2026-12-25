@@ -90,6 +90,7 @@ internal static class Cli
         }
         finally
         {
+            session.DisposeHeld();
             ValueParsers.Session = null;
             System.Globalization.CultureInfo.CurrentCulture = culture;
         }
