@@ -233,7 +233,8 @@ with the default 8-bit palette.</p>
 <code>GetFrameCount</code> and <code>SelectActiveFrame</code> choose one. <code>PropertyItems</code>, <code>GetPropertyItem</code>, <code>SetPropertyItem</code> and
 <code>RemovePropertyItem</code> hold what GDI+ reports as <code>PropertyItem</code> values: the EXIF tags, every tag of a TIFF's first directory, a
 JPEG's quantization tables (0x5090 and 0x5091), a PNG's gamma and pixel size, and a GIF's frame delays, loop count, global
-palette, background and transparent index and comment, each with its tag id, type and little-endian bytes.</p>
+palette, background and transparent index and comment, each with its tag id, type and little-endian bytes. TIFF tags can share
+bytes of the file, so the values of a TIFF's tags together are limited to the file's size plus 16 MB; a tag past that is left out.</p>
 <pre><code class="lang-csharp">// An animated GIF counts its frames in time; property items hold its delays (0x5100) and loop count (0x5101).
 using Image animation = Image.FromFile(System.IO.Path.Combine(Images, &quot;loop.gif&quot;));
 FrameDimension time = new(animation.FrameDimensionsList[0]);  // FrameDimension.Time
@@ -484,14 +485,15 @@ measures the glyphs alone. In a rectangle, lines break after spaces and hyphens 
 line that fits takes the rest of its paragraph, cut by <code>StringTrimming</code> (at a character or word, with an ellipsis, or keeping a
 path's start and end); of the <code>StringFormatFlags</code>, <code>LineLimit</code> draws only whole lines, <code>NoClip</code> draws past the rectangle,
 <code>NoWrap</code> keeps one line per line break and <code>MeasureTrailingSpaces</code> counts trailing spaces. <code>Alignment</code> and <code>LineAlignment</code>
-place the lines, <code>DirectionRightToLeft</code> aligns them from the right, <code>DirectionVertical</code> turns them a quarter clockwise, tab stops
-default to every four ems, and <code>HotkeyPrefix</code> hides ampersands and underlines the marked letters. <code>MeasureCharacterRanges</code>
+place the lines, <code>DirectionVertical</code> turns them a quarter clockwise, tab stops default to every four ems, and <code>HotkeyPrefix</code> hides ampersands and underlines the marked letters. <code>MeasureCharacterRanges</code>
 returns whole-pixel regions placed by the glyphs' hinted advances at the device size, as GDI+ places them.
 <code>TextRenderingHint.SingleBitPerPixel</code> and <code>SingleBitPerPixelGridFit</code> draw aliased text, and <code>AntiAlias</code> and <code>AntiAliasGridFit</code>
 grayscale text. <code>ClearTypeGridFit</code> and <code>SystemDefault</code> (ClearType, as on a Windows desktop) draw a solid brush's text with
 Egami.Drawing's GDI+ ClearType preset: the font's hints for GDI+, grid-fitted advances, GDI+'s LCD filter and a gamma of
 1 + <code>TextContrast</code> / 10; other brushes, rotated or vertical text and translucent pixels fall back to grayscale.
 <code>StringDigitSubstitute</code> and <code>StringUnit</code> are kept and reported; digits are drawn as written.</p>
+<p>Hebrew, Arabic and other right-to-left text is drawn in its visual order. As in GDI+, a paragraph runs left to right unless the
+format has <code>DirectionRightToLeft</code>, which also aligns the lines from the right and counts tab stops from the right.</p>
 <pre><code class="lang-csharp">using Bitmap bitmap = new(240, 80);
 using Graphics g = Graphics.FromImage(bitmap);
 g.Clear(Color.White);
@@ -556,7 +558,8 @@ vectors into the destination. <code>EnumerateMetafile</code> calls an <code>Enum
 <code>EmfPlusRecordType</code>, flags and pinned data: a placeable WMF's records without header and end, an EMF's from header to end, and
 for EMF+ the EMF header, the EMF+ records and the end record. Egami plays metafiles whole, so when the callback calls
 <code>PlayRecord</code>, the metafile is drawn once the walk ends; the <code>PlayRecordCallback</code> GDI+ passes for that is always null. As in GDI+, <code>Graphics.FromImage</code> on a loaded metafile throws
-<code>ExternalException</code> and <code>RotateFlip</code> throws <code>NotImplementedException</code>; saving or copying it into a <code>Bitmap</code> rasterizes it.</p>
+<code>ExternalException</code> and <code>RotateFlip</code> throws <code>NotImplementedException</code>; saving or copying it into a <code>Bitmap</code> rasterizes it.
+A compressed metafile (WMZ, EMZ) may inflate to 256 MB at most.</p>
 <pre><code class="lang-csharp">// A metafile is an Image sized by its frame; DrawImage plays it as vectors, EnumerateMetafile walks its records.
 using Metafile metafile = new(System.IO.Path.Combine(Images, &quot;shapes-plus.emf&quot;));
 MetafileHeader header = metafile.GetMetafileHeader();  // EmfPlusDual, its bounds and resolution
@@ -839,7 +842,8 @@ versions; <code>PlayRecord</code> plays the whole metafile, not one record.</li>
 about a hundredth of a pixel for Arial, Times New Roman, Courier New, Segoe UI and Microsoft Sans Serif. Glyphs are Egami's
 outlines: about 96 percent of the pixels of ClearType text and 90 percent of grayscale text match GDI+, and grayscale and
 aliased glyphs are not hinted.
-Characters a font lacks are not taken from fallback fonts, and digits are not substituted.</li>
+Characters a font lacks are not taken from fallback fonts, and digits are not substituted. Brackets around right-to-left
+text are ordered by the current Unicode bidirectional algorithm, which pairs them; GDI+ treats each on its own.</li>
 <li><code>Flatten</code> takes as many steps as GDI+ but evaluates the curve exactly, so its points differ from GDI+'s, which are rounded to
 sixteenths of a pixel. Rounded rectangles have no zero-length segments, which GDI+'s float arithmetic adds.</li>
 <li>Printing: there are no real printers, only the page writers an app names (see <a href="#printing">Printing</a>), and no printer is the

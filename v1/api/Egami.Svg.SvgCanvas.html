@@ -886,6 +886,63 @@ public sealed class SvgCanvas(float width, float height) : Canvas(width, height)
 
 
 
+  <a id="Egami_Svg_SvgCanvas_OnDrawImageMask_" data-uid="Egami.Svg.SvgCanvas.OnDrawImageMask*"></a>
+
+  <h3 id="Egami_Svg_SvgCanvas_OnDrawImageMask_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_Paint_Egami_Operations_SamplingOptions_" data-uid="Egami.Svg.SvgCanvas.OnDrawImageMask(Egami.Raster,Egami.Drawing.RectF,Egami.Drawing.Paint,Egami.Operations.SamplingOptions)">
+  OnDrawImageMask(Raster, RectF, Paint, SamplingOptions)
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/Output/SvgCanvas.Images.cs/#L50"><i class="bi bi-code-slash"></i></a>
+  </h3>
+
+  <div class="markdown level1 summary"><p>Paints through an image mask. A PDF backend writes it as a stencil mask. By default the paint fills the rectangle in a layer
+and the mask's coverage, as an image drawn with <a class="xref" href="Egami.Operations.BlendMode.html#Egami_Operations_BlendMode_DestinationIn">DestinationIn</a>, cuts it out.</p>
+</div>
+  <div class="markdown level1 conceptual"></div>
+
+  <div class="codewrapper">
+    <pre><code class="lang-csharp hljs">protected override void OnDrawImageMask(Raster mask, RectF destination, Paint paint, SamplingOptions sampling)</code></pre>
+  </div>
+
+  <h4 class="section">Parameters</h4>
+  <dl class="parameters">
+    <dt><code>mask</code> <a class="xref" href="Egami.Raster.html">Raster</a></dt>
+    <dd><p>The mask image.</p>
+</dd>
+    <dt><code>destination</code> <a class="xref" href="Egami.Drawing.RectF.html">RectF</a></dt>
+    <dd><p>Where the mask goes, in local coordinates; not empty.</p>
+</dd>
+    <dt><code>paint</code> <a class="xref" href="Egami.Drawing.Paint.html">Paint</a></dt>
+    <dd><p>What fills the covered pixels.</p>
+</dd>
+    <dt><code>sampling</code> <a class="xref" href="Egami.Operations.SamplingOptions.html">SamplingOptions</a></dt>
+    <dd><p>How the mask is sampled.</p>
+</dd>
+  </dl>
+
+
+
+
+
+
+
+  <h4 class="section" id="Egami_Svg_SvgCanvas_OnDrawImageMask_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_Paint_Egami_Operations_SamplingOptions__examples">Examples</h4>
+  <pre><code class="lang-csharp">// A 1-bit scan as a stencil: its white pixels paint in ink, its black ones leave the page as it is.
+using Raster&lt;Gray8&gt; scan = Raster.Create(32, 16, new Gray8(255));
+canvas.DrawImageMask(scan, new RectF(160, 20, 64, 32), new Rgba8(20, 40, 120, 255), new SamplingOptions { Filter = ResampleFilter.Nearest });
+
+// A knockout group: each shape composites with what the group started as, so overlapping translucent shapes do not darken.
+canvas.SaveLayer(new LayerOptions { Knockout = true });
+canvas.FillCircle(new Vector2(180, 100), 20, new RgbaF32(1, 0, 0, 0.5f));
+canvas.FillCircle(new Vector2(200, 100), 20, new RgbaF32(0, 0, 1, 0.5f));
+canvas.Restore();</code></pre>
+
+
+  <h4 class="section" id="Egami_Svg_SvgCanvas_OnDrawImageMask_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_Paint_Egami_Operations_SamplingOptions__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>Written as the paint's fill under an SVG mask holding the image's coverage.</p>
+</div>
+
+
+
+
   <a id="Egami_Svg_SvgCanvas_OnDrawMesh_" data-uid="Egami.Svg.SvgCanvas.OnDrawMesh*"></a>
 
   <h3 id="Egami_Svg_SvgCanvas_OnDrawMesh_Egami_Drawing_Mesh_Egami_Drawing_Paint_Egami_Operations_BlendMode_System_ReadOnlySpan_Egami_Drawing_GradientStop__" data-uid="Egami.Svg.SvgCanvas.OnDrawMesh(Egami.Drawing.Mesh,Egami.Drawing.Paint,Egami.Operations.BlendMode,System.ReadOnlySpan{Egami.Drawing.GradientStop})">

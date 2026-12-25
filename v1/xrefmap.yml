@@ -111730,6 +111730,19 @@ references:
   isSpec: "True"
   fullName: Egami.Svg.SvgCanvas.OnDrawImage
   nameWithType: SvgCanvas.OnDrawImage
+- uid: Egami.Svg.SvgCanvas.OnDrawImageMask(Egami.Raster,Egami.Drawing.RectF,Egami.Drawing.Paint,Egami.Operations.SamplingOptions)
+  name: OnDrawImageMask(Raster, RectF, Paint, SamplingOptions)
+  href: api/Egami.Svg.SvgCanvas.html#Egami_Svg_SvgCanvas_OnDrawImageMask_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_Paint_Egami_Operations_SamplingOptions_
+  commentId: M:Egami.Svg.SvgCanvas.OnDrawImageMask(Egami.Raster,Egami.Drawing.RectF,Egami.Drawing.Paint,Egami.Operations.SamplingOptions)
+  fullName: Egami.Svg.SvgCanvas.OnDrawImageMask(Egami.Raster, Egami.Drawing.RectF, Egami.Drawing.Paint, Egami.Operations.SamplingOptions)
+  nameWithType: SvgCanvas.OnDrawImageMask(Raster, RectF, Paint, SamplingOptions)
+- uid: Egami.Svg.SvgCanvas.OnDrawImageMask*
+  name: OnDrawImageMask
+  href: api/Egami.Svg.SvgCanvas.html#Egami_Svg_SvgCanvas_OnDrawImageMask_
+  commentId: Overload:Egami.Svg.SvgCanvas.OnDrawImageMask
+  isSpec: "True"
+  fullName: Egami.Svg.SvgCanvas.OnDrawImageMask
+  nameWithType: SvgCanvas.OnDrawImageMask
 - uid: Egami.Svg.SvgCanvas.OnDrawMesh(Egami.Drawing.Mesh,Egami.Drawing.Paint,Egami.Operations.BlendMode,System.ReadOnlySpan{Egami.Drawing.GradientStop})
   name: OnDrawMesh(Mesh, Paint, BlendMode, ReadOnlySpan<GradientStop>)
   href: api/Egami.Svg.SvgCanvas.html#Egami_Svg_SvgCanvas_OnDrawMesh_Egami_Drawing_Mesh_Egami_Drawing_Paint_Egami_Operations_BlendMode_System_ReadOnlySpan_Egami_Drawing_GradientStop__

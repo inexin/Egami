@@ -205,6 +205,8 @@ RectF box = heart.TightBounds;                       // curves measured at their
 <li><code>Transform</code> takes a <code>Matrix3x2</code>, or a <code>Homography</code> for perspective. <code>Warp</code> sends every point through any function of the
 plane (a wave, an arch, text bent between two curves), splitting lines and curves until the result stays within a tolerance.</li>
 </ul>
+<p>A raster canvas flattens curves into at most 8 million lines for one call, fewer under a <code>MaxTotalBytes</code> below 128 MiB, and
+throws <code>LimitExceededException</code> for a path that would need more.</p>
 <h2 id="strokes">Strokes</h2>
 <p><code>Stroke</code> is the pen: <code>Width</code>, <code>Cap</code> (<code>LineCap.Butt</code>, <code>Round</code>, <code>Square</code>), <code>Join</code> (<code>LineJoin.Miter</code>, <code>Round</code>, <code>Bevel</code>) and
 <code>MiterLimit</code> (4). The pen is applied in local coordinates, so a non-uniform scale gives an elliptical pen.</p>
@@ -495,7 +497,7 @@ multiplies the layer, as a PDF soft mask does.</p>
 <p><code>Paint.Blur</code> takes a <code>MaskBlur</code>: the shape's coverage blurred by a sigma in device pixels before the paint is applied, keeping
 the inside and outside as its <code>BlurStyle</code> says, as Skia's blur mask filter. Axis-aligned rectangles with the normal style are
 blurred exactly, from the error function. <code>DrawShadow</code> casts a Material-style shadow from a shape's elevation and
-a light, after Skia's shadow utilities; a group's drop shadow is a layer filter.</p>
+a light, after Skia's shadow utilities, on an ink canvas too; a group's drop shadow is a layer filter.</p>
 <pre><code class="lang-csharp">using (RasterCanvas&lt;Rgba8&gt; canvas = raster.CreateCanvas())
 {
     // A soft-edged card (exact, from the error function) and a neon outline: the stroke's outer blur only, then the stroke.
@@ -701,7 +703,8 @@ colors stay smooth inside each triangle.</p>
 <p>A <code>PictureRecorder</code> is a canvas that records instead of drawing; <code>Finish</code> returns an immutable <code>Picture</code>. <code>DrawPicture</code> replays
 it on any canvas under a matrix, through the public calls, so it stays sharp at any scale and a vector backend receives it as
 vectors. A paint with an opacity or a blend mode merges the whole drawing as one layer; <code>cacheAsImage</code> draws an image of it
-rendered at the current scale and kept with the drawing, for a drawing repeated many times at one scale. <code>ToRaster</code> renders it,
+rendered at the current scale and kept with the drawing, for a drawing repeated many times at one scale (where the images a
+drawing keeps would pass half of <code>MaxTotalBytes</code>, or 1 GiB, it replays as vectors instead). <code>ToRaster</code> renders it,
 and <code>Playback</code> replays it without the state <code>DrawPicture</code> adds. A drawing replays on many threads and canvases at once.</p>
 <pre><code class="lang-csharp">// Record any picture code once...
 PictureRecorder recorder = new(new RectF(0, 0, 40, 40));

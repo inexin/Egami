@@ -558,7 +558,8 @@ data is:</p>
 <p>Egami's reader checks every count against the bytes left before it allocates, puts every value through the constructors that
 check it, reads images with the PNG reader under the context's <code>SafetyLimits</code>, counts what it decodes toward
 <code>MaxTotalBytes</code>, and limits drawings to 64 levels of nesting and 50 million calls with nested drawings expanded, so a small file
-cannot ask for an exponential replay. Any failure is an <code>EgamiException</code>. The reader has a fuzz target, <code>egdr</code>.</p>
+cannot ask for an exponential replay. An image in the file is decoded to its first frame, its pixels count toward
+<code>MaxTotalBytes</code>, and a drawing may only restore states it saved. Any failure is an <code>EgamiException</code>. The reader has a fuzz target, <code>egdr</code>.</p>
 
 </article>
 
