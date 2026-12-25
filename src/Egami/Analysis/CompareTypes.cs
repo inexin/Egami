@@ -163,6 +163,8 @@ public sealed class CompareResult
     /// <remarks>
     /// The color channels are read as sRGB, or as linear light when the image's profile has a linear curve, with sRGB
     /// primaries, 1.0 being 80 nits. Images with alpha are compared over black and over white, and the larger distance counts.
+    /// Pictures and regions under 8 pixels wide or high are padded to 8 by repeating their edge pixels, so their scores differ
+    /// from butteraugli_main, which gives 0 for them.
     /// </remarks>
     public double Butteraugli { get; }
 

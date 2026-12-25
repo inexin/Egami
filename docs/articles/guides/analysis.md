@@ -30,7 +30,9 @@ use `AlphaCompare.Straight` to reproduce its numbers on images with transparency
 sensitivity, frequency bands, edges, masking by busy areas), so it costs far more than SSIM, about half a second a megapixel.
 `Butteraugli3Norm` is its 3-norm, which follows the overall quality more than the single worst spot. The scores match libjxl
 0.12's butteraugli_main within 0.1 %: colors are read as sRGB (or linear light when the profile says so) at 80 nits, and images
-with alpha are compared over black and over white, the larger distance counting.
+with alpha are compared over black and over white, the larger distance counting. Pictures and regions under 8 pixels wide
+or high are the exception: Egami pads them to 8 by repeating their edge pixels and scores them, where butteraugli_main gives
+0.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Analysis.cs#butteraugli)]
 
