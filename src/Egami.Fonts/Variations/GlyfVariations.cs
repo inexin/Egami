@@ -85,6 +85,7 @@ internal static class GlyfVariations
         }
 
         List<GlyphComponent> components = GlyfTable.ReadComponents(ref r);
+        points.CountComponents(components.Count);
         int m = components.Count;
         float[] cx = new float[m + 4], cy = new float[m + 4], cdx = new float[m + 4], cdy = new float[m + 4];
         for (int i = 0; i < m; i++)

@@ -128,7 +128,9 @@ internal sealed class GlyphHinter
         }
 
         _interpreter.ResetScan();
-        Loaded g = Load(glyph, 0);
+        _interpreter.StartGlyph();
+        var total = new Totals();
+        Loaded g = Load(glyph, 0, total);
         int n = g.X.Length - 4;
         float left = g.X[n] / 64f;
         var x = new float[n];
@@ -155,7 +157,26 @@ internal sealed class GlyphHinter
         public bool AdvanceTouched { get; init; }
     }
 
-    private Loaded Load(ushort glyph, int depth)
+    // What one glyph and all its components add up to, against GlyfTable's limits.
+    private sealed class Totals
+    {
+        public int Components;
+        public int Points;
+        public int Contours;
+
+        public void Add(int components, int points, int contours)
+        {
+            Components += components;
+            Points += points;
+            Contours += contours;
+            if (Components > GlyfTable.MaxComponents || Points > GlyfTable.MaxPoints || Contours > GlyfTable.MaxContours)
+            {
+                throw FontErrors.Corrupt(-1, "A composite glyph expands to too many components, points or contours.");
+            }
+        }
+    }
+
+    private Loaded Load(ushort glyph, int depth, Totals total)
     {
         if (depth > GlyfTable.MaxCompositeDepth)
         {
@@ -165,10 +186,10 @@ internal sealed class GlyphHinter
         ReadOnlySpan<byte> data = _glyf.GetGlyphData(glyph, out long offset);
         int contours = data.Length >= 10 ? BigEndian.Int16(data, 0) : 0;
         int xMin = data.Length >= 10 ? BigEndian.Int16(data, 2) : 0;
-        return contours >= 0 ? LoadSimple(glyph, data, offset, contours, xMin) : LoadComposite(glyph, data, offset, xMin, depth);
+        return contours >= 0 ? LoadSimple(glyph, data, offset, contours, xMin, total) : LoadComposite(glyph, data, offset, xMin, depth, total);
     }
 
-    private Loaded LoadSimple(ushort glyph, ReadOnlySpan<byte> data, long offset, int contours, int xMin)
+    private Loaded LoadSimple(ushort glyph, ReadOnlySpan<byte> data, long offset, int contours, int xMin, Totals total)
     {
         var points = new GlyphPoints();
         byte[] program = [];
@@ -182,6 +203,7 @@ internal sealed class GlyphHinter
             program = data.Slice(at + 2, length).ToArray();
         }
 
+        total.Add(0, points.Count, points.ContourCount);
         Zone zone = MakeZone(glyph, points.Count, xMin, i => (points.X(i), points.Y(i), points.IsOnCurve(i)));
         zone.ContourEnds = [.. points.ContourEnds];
         if (program.Length > 0)
@@ -192,7 +214,7 @@ internal sealed class GlyphHinter
         return new Loaded(zone.CurX, zone.CurY, zone.OnCurve, zone.ContourEnds) { AdvanceTouched = (zone.Touched[zone.Count - 3] & Zone.TouchX) != 0 };
     }
 
-    private Loaded LoadComposite(ushort glyph, ReadOnlySpan<byte> data, long offset, int xMin, int depth)
+    private Loaded LoadComposite(ushort glyph, ReadOnlySpan<byte> data, long offset, int xMin, int depth, Totals total)
     {
         var r = new FontReader(data, offset);
         r.Skip(10);
@@ -238,7 +260,8 @@ internal sealed class GlyphHinter
             }
 
             instructions |= (flags & HaveInstructions) != 0;
-            Loaded part = Load(component, depth + 1);
+            total.Add(1, 0, 0);
+            Loaded part = Load(component, depth + 1, total);
             int n = part.X.Length - 4;
             int start = xs.Count;
             bool transformed = a != 1 || b != 0 || c != 0 || d != 1;

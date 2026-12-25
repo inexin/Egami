@@ -11,6 +11,11 @@ internal sealed class GlyfTable
     /// <summary>The most points one glyph may expand to, so nested composites cannot multiply without bound.</summary>
     public const int MaxPoints = 1 << 20;
 
+    /// <summary>The most contours, and the most components at every level together, one glyph may expand to.</summary>
+    public const int MaxContours = 1 << 18;
+
+    public const int MaxComponents = 1 << 17;
+
     private const int OnCurve = 0x01;
     private const int XShort = 0x02;
     private const int YShort = 0x04;
@@ -202,6 +207,11 @@ internal sealed class GlyfTable
             throw FontErrors.Corrupt(-1, "A glyph has too many points.");
         }
 
+        if (points.ContourCount + contours > MaxContours)
+        {
+            throw FontErrors.Corrupt(-1, "A glyph has too many contours.");
+        }
+
         r.Skip(r.ReadUInt16());
 
         // Flags, with repeats expanded.
@@ -269,7 +279,9 @@ internal sealed class GlyfTable
 
     private void AddComposite(ref FontReader r, GlyphPoints points, int depth)
     {
-        foreach (GlyphComponent component in ReadComponents(ref r))
+        List<GlyphComponent> components = ReadComponents(ref r);
+        points.CountComponents(components.Count);
+        foreach (GlyphComponent component in components)
         {
             int start = points.Count;
             AddPoints(component.Glyph, points, depth + 1);
@@ -387,6 +399,8 @@ internal sealed class GlyphPoints
 
     public int ContourCount => _ends.Count;
 
+    private int _components;
+
     public IReadOnlyList<int> ContourEnds => _ends;
 
     public float X(int i) => _x[i];
@@ -419,6 +433,16 @@ internal sealed class GlyphPoints
     {
         _y[i] = y;
         _on[i] = onCurve;
+    }
+
+    /// <summary>Counts a composite's components against the limit for the whole glyph, whether or not they hold points.</summary>
+    public void CountComponents(int count)
+    {
+        _components += count;
+        if (_components > GlyfTable.MaxComponents)
+        {
+            throw FontErrors.Corrupt(-1, "A composite glyph expands to too many components.");
+        }
     }
 
     public void Commit(int count) => Count += count;
