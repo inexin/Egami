@@ -61,7 +61,7 @@ internal static class VideoCli
                 return raw(session, args[1..]);
             }
 
-            ParseResult result = root.Parse(args, new ParserConfiguration { EnablePosixBundling = false });
+            ParseResult result = root.Parse(args, ResponseFiles.Configure(session, args));
             if (result.Errors.Count > 0 && result.Action is not System.CommandLine.Help.HelpAction)
             {
                 bool atRoot = result.CommandResult.Command == root;

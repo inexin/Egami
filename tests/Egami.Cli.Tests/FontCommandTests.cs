@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Text.Json;
 
 using Egami.Cli.Host;
@@ -496,6 +497,56 @@ public sealed class FontCommandTests : IDisposable
         Assert.NotEqual(0, lone.Code);
         Assert.Contains("only metrics were found", lone.Error, StringComparison.Ordinal);
         Expect(ExitCodes.Usage, _tool.Run("font", "convert", "--tex", "egami-no-such-font", "-o", "none.otf"));
+    }
+
+    [Fact]
+    public void InfoReadsAFontOfManyWideCharacterMaps()
+    {
+        File.WriteAllBytes(_tool.PathOf("wide.ttf"), WithMaps(File.ReadAllBytes(Path.Combine(Tool.Images, "..", "fonts", "NotoSans-Regular.ttf")), 32));
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        ToolRun run = _tool.Run("font", "info", "wide.ttf", "--json");
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Expect(0, run);
+        using JsonDocument json = JsonDocument.Parse(run.Text);
+        Assert.Equal(0x110000, json.RootElement.GetProperty("files")[0].GetProperty("faces")[0].GetProperty("characters").GetInt32());
+        Assert.True(allocated < 100_000_000, $"{allocated:N0} bytes allocated");
+    }
+
+    // The font with a cmap of many records that all point at one format 13 subtable mapping every code point to glyph 1.
+    private static byte[] WithMaps(byte[] font, int records)
+    {
+        byte[] cmap = new byte[4 + (records * 8) + 28];
+        BinaryPrimitives.WriteUInt16BigEndian(cmap.AsSpan(2), (ushort)records);
+        int subtable = 4 + (records * 8);
+        for (int i = 0; i < records; i++)
+        {
+            Span<byte> record = cmap.AsSpan(4 + (i * 8));
+            BinaryPrimitives.WriteUInt16BigEndian(record, 3);
+            BinaryPrimitives.WriteUInt16BigEndian(record[2..], 10);
+            BinaryPrimitives.WriteInt32BigEndian(record[4..], subtable);
+        }
+
+        Span<byte> map = cmap.AsSpan(subtable);
+        BinaryPrimitives.WriteUInt16BigEndian(map, 13);
+        BinaryPrimitives.WriteInt32BigEndian(map[4..], 28);
+        BinaryPrimitives.WriteInt32BigEndian(map[12..], 1);
+        BinaryPrimitives.WriteInt32BigEndian(map[20..], 0x10FFFF);
+        BinaryPrimitives.WriteInt32BigEndian(map[24..], 1);
+
+        int tables = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
+        for (int i = 0; i < tables; i++)
+        {
+            Span<byte> entry = font.AsSpan(12 + (i * 16), 16);
+            if (entry[..4].SequenceEqual("cmap"u8))
+            {
+                BinaryPrimitives.WriteInt32BigEndian(entry[8..], font.Length);
+                BinaryPrimitives.WriteInt32BigEndian(entry[12..], cmap.Length);
+            }
+        }
+
+        return [.. font, .. cmap];
     }
 
     private void Seed(string kind, string file, string? name = null) => _tool.Copy(Path.Combine("fuzz", kind + "-seeds", file), name ?? file);

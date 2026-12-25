@@ -285,14 +285,34 @@ internal static class DrawingCommands
             Shadows = options.Shadow is { } shadow ? [new TextShadow(new Vector2(options.Size / 10, options.Size / 10), options.Size / 12, shadow)] : [],
         };
         TextLayout layout = Paragraph.Create(options.Text, new ParagraphStyle { DefaultStyle = text, Align = align }).Layout(wrap);
-        (float x, float y) = Place(options.Anchor, image, wrap, layout.Height, options.Margin);
-        x += options.Offset.X;
-        y += options.Offset.Y;
+        float x, y;
+        Vector2 center = default;
+        if (options.Rotate == 0)
+        {
+            (x, y) = Place(options.Anchor, image, wrap, layout.Height, options.Margin);
+            x += options.Offset.X;
+            y += options.Offset.Y;
+        }
+        else
+        {
+            // Turned text goes around the middle of its lines, not of the box it wraps in, and the box it then covers is what the
+            // anchor places.
+            float left = layout.Lines.Count == 0 ? 0 : layout.Lines.Min(l => l.Left);
+            float width = layout.Lines.Count == 0 ? 0 : layout.Lines.Max(l => l.Left + l.Width) - left;
+            (float sin, float cos) = MathF.SinCos(options.Rotate * (MathF.PI / 180));
+            float turnedWidth = (width * MathF.Abs(cos)) + (layout.Height * MathF.Abs(sin));
+            float turnedHeight = (width * MathF.Abs(sin)) + (layout.Height * MathF.Abs(cos));
+            (float boxX, float boxY) = Place(options.Anchor, image, turnedWidth, turnedHeight, options.Margin);
+            center = new Vector2(boxX + (turnedWidth / 2) + options.Offset.X, boxY + (turnedHeight / 2) + options.Offset.Y);
+            x = center.X - left - (width / 2);
+            y = center.Y - (layout.Height / 2);
+        }
+
         Raster<Rgba8> layer = Raster.Create<Rgba8>(image.Width, image.Height);
         using RasterCanvas<Rgba8> canvas = layer.CreateCanvas();
         if (options.Rotate != 0)
         {
-            canvas.Rotate(options.Rotate, new Vector2(x + (wrap / 2), y + (layout.Height / 2)));
+            canvas.Rotate(options.Rotate, center);
         }
 
         canvas.DrawTextLayout(layout, new Vector2(x, y));
