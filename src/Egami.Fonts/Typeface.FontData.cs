@@ -162,13 +162,21 @@ public sealed partial class Typeface
 
             var names = new string?[GlyphCount];
             bool damaged = false;
-            // Glyphs may share a string id, and a string may be long: each is read once.
-            var strings = new string?[cff.Strings.Count];
+            // Glyphs may share a string id, and a string may be long: a long one is read once.
+            Dictionary<int, string>? longNames = null;
             for (int g = 0; g < names.Length && g < cff.Charset.Length; g++)
             {
                 int sid = cff.Charset[g];
-                int own = sid - CffStandard.StandardStringCount;
-                names[g] = (uint)own < (uint)strings.Length ? strings[own] ??= cff.TryGetString(sid) : cff.TryGetString(sid);
+                if (longNames is null || !longNames.TryGetValue(sid, out string? name))
+                {
+                    name = cff.TryGetString(sid);
+                    if (name?.Length > 127)
+                    {
+                        (longNames ??= [])[sid] = name;
+                    }
+                }
+
+                names[g] = name;
                 damaged |= names[g] is null;
             }
 
