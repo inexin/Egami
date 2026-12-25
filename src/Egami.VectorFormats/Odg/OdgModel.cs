@@ -177,15 +177,12 @@ internal sealed class OdgParagraph
 
     public float SpaceAfter { get; set; }
 
-    /// <summary>Gets or sets the line height: a multiple of the font's (proportional), or null for normal.</summary>
-    public float? LineMultiple { get; set; }
-
     /// <summary>Gets or sets a fixed line height in points, or null.</summary>
     public float? LineFixed { get; set; }
 
     /// <summary>
     /// Gets or sets the line height as a multiple of the font's own line height (its ascent and descent), or null; used when
-    /// neither <see cref="LineFixed"/> nor <see cref="LineMultiple"/> is set.
+    /// <see cref="LineFixed"/> is not set.
     /// </summary>
     public float? LineProportional { get; set; }
 

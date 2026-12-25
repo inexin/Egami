@@ -45,13 +45,23 @@ internal sealed partial class EmfPlusPlayer
     {
         try
         {
-            return Raster.Load<Rgba8>(bytes, (_options.Context ?? _metafile.Context) with { Diagnostics = null });
+            EgamiContext context = (_options.Context ?? _metafile.Context) with { Diagnostics = null };
+            Egami.Formats.RasterInfo info = Raster.Probe(bytes, context);
+            return _report.TryDecode(info.Width, info.Height, context.Limits.MaxTotalBytes) ? Raster.Load<Rgba8>(bytes, context) : null;
         }
         catch (Exception e) when (e is EgamiException or ArgumentException or InvalidOperationException)
         {
             WarnOnce("Metafile.BadBitmap", "An image inside the file cannot be decoded; it is not drawn.", "image-bitmap");
             return null;
         }
+    }
+
+    /// <summary>Whether a bitmap of raw pixels of this size may be made: within the context's limits for one and for all.</summary>
+    private bool Room(int width, int height)
+    {
+        SafetyLimits limits = (_options.Context ?? _metafile.Context).Limits;
+        return width <= limits.MaxWidth && height <= limits.MaxHeight && (long)width * height <= limits.MaxPixels
+            && _report.TryDecode(width, height, limits.MaxTotalBytes);
     }
 
     /// <summary>DrawImage (a destination rectangle) and DrawImagePoints (a parallelogram's first three corners).</summary>
@@ -100,6 +110,11 @@ internal sealed partial class EmfPlusPlayer
         {
             if (image.Metafile is Metafile nested)
             {
+                if (!_report.TryPlayNested(nested.Content.Data.Length))
+                {
+                    return;
+                }
+
                 // A metafile image's source rectangle is in its own pixels at its frame; drawn into the source rectangle's box.
                 _canvas.ClipPath(Path.Rect(src).Transform(full), ClipOp.Intersect, antialias: Smooth);
                 _canvas.Concat(full);

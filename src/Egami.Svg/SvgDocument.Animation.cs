@@ -137,7 +137,15 @@ public sealed partial class SvgDocument
                     // An attributeName no XML attribute can have (a typo such as "fi~l", another prefix) animates nothing.
                     if (IsAttributeName(name))
                     {
-                        target.Attributes[name] = value;
+                        // An attribute as written cannot mix a percentage and a length; the property can.
+                        if (value.StartsWith("calc(", StringComparison.Ordinal) && SvgProperties.Geometry.ContainsKey(name))
+                        {
+                            AppendStyle(target, $"{name}: {value}; ");
+                        }
+                        else
+                        {
+                            target.Attributes[name] = value;
+                        }
                     }
                 }
             }

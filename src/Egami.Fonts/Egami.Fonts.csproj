@@ -43,6 +43,7 @@
     <InternalsVisibleTo Include="Egami.Fonts.Tests" />
     <InternalsVisibleTo Include="Egami.Fonts.Benchmarks" />
     <InternalsVisibleTo Include="Egami.Drawing" />
+    <InternalsVisibleTo Include="Egami.Svg" />
     <InternalsVisibleTo Include="Egami.Fuzz" />
   </ItemGroup>
 

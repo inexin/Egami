@@ -30,6 +30,12 @@ public sealed class GlyphRun
         _advances = advances;
     }
 
+    /// <summary>
+    /// Where the last cluster's text ends in <see cref="Text"/>, when the builder knows: a run of a layout carries the whole
+    /// paragraph. <see langword="null"/> for a run made from glyphs.
+    /// </summary>
+    internal int? TextEnd { get; set; }
+
     /// <summary>Gets the bidi embedding level the run was shaped at: odd for right to left, 0 for a run not built by the shaper.</summary>
     public int BidiLevel { get; internal init; }
 

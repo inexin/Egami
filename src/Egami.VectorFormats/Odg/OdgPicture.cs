@@ -18,11 +18,15 @@ internal abstract class OdgPicture
     /// <summary>Gets the picture's own size in points.</summary>
     public abstract Vector2 Size { get; }
 
+    /// <summary>Gets the bytes of the pixels the picture keeps decoded; 0 for a vector picture.</summary>
+    public long DecodedBytes => AsRaster() is { } raster ? (long)raster.Width * raster.Height * 4 : 0;
+
     /// <summary>
     /// Reads a picture, or returns null and warns when it is no picture this package reads. Vector formats are told by their
-    /// first bytes; everything else goes to core Egami's formats in <paramref name="context"/>.
+    /// first bytes; everything else goes to core Egami's formats in <paramref name="context"/>. A raster whose pixels would
+    /// take more than <paramref name="room"/> bytes is left out before it is decoded.
     /// </summary>
-    public static OdgPicture? Read(byte[] data, string name, EgamiContext context, OdgReport report)
+    public static OdgPicture? Read(byte[] data, string name, EgamiContext context, OdgReport report, long room)
     {
         try
         {
@@ -37,6 +41,13 @@ internal abstract class OdgPicture
             {
                 Metafile metafile = Metafile.Load(data, new MetafileLoadOptions { Context = context with { Diagnostics = null } });
                 return new MetafilePicture(metafile);
+            }
+
+            Formats.RasterInfo info = Raster.Probe(data, context with { Diagnostics = null });
+            if ((long)info.Width * info.Height * 4 > room)
+            {
+                report.Warn("Odg.PictureSkipped", $"The picture {name} is left out: the drawing's pictures together would pass the MaxTotalBytes limit.");
+                return null;
             }
 
             Raster<Rgba8> raster = Raster.Load<Rgba8>(data, context with { Diagnostics = null }, new Formats.ReaderOptions { Frames = ..1 });

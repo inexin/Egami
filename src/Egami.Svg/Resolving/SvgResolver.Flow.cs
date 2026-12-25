@@ -184,11 +184,15 @@ internal sealed partial class SvgResolver
         if (run.Transforms.Length > 0)
         {
             GlyphTransform[] transforms = [.. run.Transforms.ToArray().Select(t => t with { Tx = t.Tx + offset.X, Ty = t.Ty + offset.Y })];
-            return GlyphRun.CreateTransformed(run.Font, run.Glyphs, transforms, run.Text, run.Clusters);
+            GlyphRun turned = GlyphRun.CreateTransformed(run.Font, run.Glyphs, transforms, run.Text, run.Clusters);
+            turned.TextEnd = run.TextEnd;
+            return turned;
         }
 
         Vector2[] positions = [.. run.Positions.ToArray().Select(p => p + offset)];
-        return GlyphRun.Create(run.Font, run.Glyphs, positions, run.Text, run.Clusters);
+        GlyphRun shifted = GlyphRun.Create(run.Font, run.Glyphs, positions, run.Text, run.Clusters);
+        shifted.TextEnd = run.TextEnd;
+        return shifted;
     }
 
     /// <summary>A span's style for paragraph layout: its face's family, style, size, spacing, features and decorations.</summary>

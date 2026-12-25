@@ -56,6 +56,9 @@ internal sealed class SvgStyler
     /// <summary>Gets the @keyframes rules of the document's style sheets by name: the last of each name, those in matching @media rules too.</summary>
     public IReadOnlyDictionary<string, CssKeyframesRule> Keyframes => _sheets.Keyframes;
 
+    /// <summary>The CSS animations a computed style sets; null when there are none.</summary>
+    public SvgCssAnimationSet? Animations(CssComputedStyle style) => _sheets.Animations(style);
+
     /// <summary>Gets a value indicating whether CSS animations are run.</summary>
     public bool Animates => _animator is not null;
 

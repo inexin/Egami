@@ -44,16 +44,20 @@ internal static partial class OdgPainter
         foreach (OdgParagraph paragraph in text.Paragraphs)
         {
             float scale = scales[paragraph] = Scale(paragraph, render);
-            Paragraph content = Content(paragraph, scale, styles, render);
+            if (Content(paragraph, scale, styles, render) is not { } content)
+            {
+                continue;
+            }
+
             float width = wrap ? Math.Max(1, area.Width - paragraph.MarginLeft - paragraph.MarginRight) * Units / scale : NoWrapWidth;
             TextLayout layout = content.Layout(width);
             TextLayout? label = null;
-            if (paragraph.Label is { } labelText)
+            if (paragraph.Label is { } labelText && Clean(labelText) is { Length: > 0 } shown
+                && Style(paragraph.LabelStyle ?? paragraph.Style, paragraph, styles, render) is { FontFamilies.Count: > 0 } labelStyle)
             {
-                OdgRunStyle labelStyle = paragraph.LabelStyle ?? paragraph.Style;
-                label = Paragraph.Create(new RichText(labelText), new ParagraphStyle
+                label = Paragraph.Create(new RichText(shown), new ParagraphStyle
                 {
-                    DefaultStyle = Style(labelStyle, paragraph, styles, render),
+                    DefaultStyle = labelStyle,
                     Fallback = render.Fonts.Fallback,
                 }).Layout(NoWrapWidth);
             }
@@ -140,6 +144,12 @@ internal static partial class OdgPainter
             foreach (OdgRun run in paragraph.Runs)
             {
                 TextStyle style = Style(run.Style, paragraph, styles, render);
+                if (style.FontFamilies is not { Count: > 0 })
+                {
+                    index += run.Text.Length;
+                    continue;
+                }
+
                 for (int i = 0; i < run.Text.Length; i++)
                 {
                     int length = char.IsHighSurrogate(run.Text[i]) && i + 1 < run.Text.Length ? 2 : 1;
@@ -147,6 +157,11 @@ internal static partial class OdgPainter
                     i += length - 1;
                     OdgCharacterPlace place = index < places.Count ? places[index] : default;
                     index += length;
+                    if (character == ObjectReplacement)
+                    {
+                        continue;
+                    }
+
                     TextLayout layout = Paragraph.Create(new RichText(character), new ParagraphStyle { DefaultStyle = style, Fallback = render.Fonts.Fallback }).Layout(NoWrapWidth);
                     int count = canvas.Save();
                     try
@@ -168,7 +183,8 @@ internal static partial class OdgPainter
                         canvas.RestoreToCount(count);
                     }
 
-                    pen += layout.LongestLine / Units;
+                    // The runs' advances, not the line's width, which leaves a trailing space out.
+                    pen += layout.Lines.Sum(l => l.Runs.Sum(r => r.Advance)) / Units;
                 }
             }
         }
@@ -237,27 +253,51 @@ internal static partial class OdgPainter
         }
     }
 
-    /// <summary>A paragraph's runs as rich text in its style; an empty paragraph keeps its line.</summary>
-    private static Paragraph Content(OdgParagraph paragraph, float scale, Dictionary<OdgRunStyle, TextStyle> styles, OdgRenderContext render)
+    /// <summary>U+FFFC stands for an inline object, which a text of a drawing has none of; it is left out.</summary>
+    private const string ObjectReplacement = "\uFFFC";
+
+    private static string Clean(string text) =>
+        text.Contains(ObjectReplacement, StringComparison.Ordinal) ? text.Replace(ObjectReplacement, "", StringComparison.Ordinal) : text;
+
+    /// <summary>
+    /// A paragraph's runs as rich text in its style; an empty paragraph keeps its line. Null when there is no font to set it in.
+    /// </summary>
+    private static Paragraph? Content(OdgParagraph paragraph, float scale, Dictionary<OdgRunStyle, TextStyle> styles, OdgRenderContext render)
     {
         RichTextBuilder builder = new();
         foreach (OdgRun run in paragraph.Runs)
         {
-            builder.Push(Style(run.Style, paragraph, styles, render)).Append(run.Text).Pop();
+            TextStyle style = Style(run.Style, paragraph, styles, render);
+            if (style.FontFamilies is { Count: > 0 })
+            {
+                builder.Push(style).Append(Clean(run.Text)).Pop();
+            }
         }
 
         if (builder.Length == 0)
         {
-            builder.Push(Style(paragraph.Style, paragraph, styles, render)).Append(" ").Pop();
+            TextStyle style = Style(paragraph.Style, paragraph, styles, render);
+            if (style.FontFamilies is not { Count: > 0 })
+            {
+                return null;
+            }
+
+            builder.Push(style).Append(" ").Pop();
         }
 
         // The paragraph's own style sizes only an empty paragraph's line: as in LibreOffice, a line is as tall as its runs, so
         // the runs' first style stands in for it (the default style is also the line's strut in Egami.Fonts).
         OdgRunStyle root = paragraph.Runs.Count > 0 && !paragraph.StyleSetsLines ? paragraph.Runs[0].Style : paragraph.Style;
+        TextStyle rootStyle = Style(root, paragraph, styles, render);
+        if (rootStyle.FontFamilies is not { Count: > 0 })
+        {
+            return null;
+        }
+
         return Paragraph.Create(builder.ToRichText(), new ParagraphStyle
         {
             Align = paragraph.Align,
-            DefaultStyle = Style(root, paragraph, styles, render),
+            DefaultStyle = rootStyle,
             Fallback = render.Fonts.Fallback,
 
             // A list paragraph's indent places its label, which is drawn on its own, so its text keeps the margin.
@@ -280,9 +320,7 @@ internal static partial class OdgPainter
     /// <summary>A run's style for Egami.Fonts in <see cref="Units"/>, with the paragraph's line height.</summary>
     private static TextStyle Style(OdgRunStyle run, OdgParagraph paragraph, Dictionary<OdgRunStyle, TextStyle> styles, OdgRenderContext render)
     {
-        LineHeight? lineHeight = paragraph.LineFixed is { } fixedHeight ? LineHeight.Absolute(fixedHeight * Units)
-            : paragraph.LineMultiple is { } multiple ? LineHeight.Multiple(multiple)
-            : null;
+        LineHeight? lineHeight = paragraph.LineFixed is { } fixedHeight ? LineHeight.Absolute(fixedHeight * Units) : null;
         if (lineHeight is null && paragraph.LineProportional is null && paragraph.LineAtLeast is null && paragraph.LineSpacing == 0 && styles.TryGetValue(run, out TextStyle? cached))
         {
             return cached;
@@ -318,7 +356,7 @@ internal static partial class OdgPainter
             Features = run.Kerning ? null : s_noKerning,
         };
 
-        if (paragraph.LineFixed is null && paragraph.LineMultiple is null && paragraph.LineProportional is null)
+        if (paragraph.LineFixed is null && paragraph.LineProportional is null)
         {
             styles[run] = style;
         }

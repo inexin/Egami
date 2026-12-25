@@ -310,7 +310,7 @@ internal sealed partial class EmfPlusPlayer
 
         try
         {
-            _objects[index] = PlusObjectReader.Read(type, d, LoadMetafile, LoadImage);
+            _objects[index] = PlusObjectReader.Read(type, d, LoadMetafile, LoadImage, Room);
         }
         catch (Exception e) when (e is ArgumentException or IndexOutOfRangeException or OverflowException)
         {

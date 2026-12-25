@@ -113,7 +113,8 @@ public sealed class SvgAnimationInfo
         }
 
         // CSS animations: one that repeats forever loops every duration (two for alternate directions); a paused one never moves.
-        foreach ((_, SvgCssAnimation css) in timeline.CssAnimations)
+        HashSet<List<SvgCssAnimation>> seen = [];
+        foreach (SvgCssAnimation css in timeline.CssAnimations.Where(c => seen.Add(c.Animations)).SelectMany(c => c.Animations))
         {
             if (css.Paused || css.Duration == 0)
             {

@@ -15,12 +15,24 @@ internal enum NamespaceMode : byte
     Specific,
 }
 
-/// <summary>What matching needs besides the element: the scoping root for <c>:scope</c> and the anchor of a <c>:has()</c>.</summary>
-internal readonly struct MatchContext(ICssElement? scope, ICssElement? anchor)
+/// <summary>
+/// What matching needs besides the element: the scoping root for <c>:scope</c>, the anchor of a <c>:has()</c> and the steps
+/// left, one for each compound tested and each sibling walked past.
+/// </summary>
+internal readonly ref struct MatchContext
 {
-    public ICssElement? Scope { get; } = scope;
+    public readonly ref int Steps;
 
-    public ICssElement? Anchor { get; } = anchor;
+    public MatchContext(ICssElement? scope, ICssElement? anchor, ref int steps)
+    {
+        Scope = scope;
+        Anchor = anchor;
+        Steps = ref steps;
+    }
+
+    public ICssElement? Scope { get; }
+
+    public ICssElement? Anchor { get; }
 }
 
 /// <summary>A compound selector: an optional type selector and the simple selectors that follow it.</summary>
@@ -94,6 +106,24 @@ internal sealed class ComplexSelector
     // Combinators[i] relates Compounds[i] to Compounds[i + 1], the compound on its left.
     public required Combinator[] Combinators { get; init; }
 
+    // How deep matching can recurse: the compounds, plus those of the deepest selector list inside one of them.
+    public int Depth
+    {
+        get
+        {
+            int nested = 0;
+            foreach (Compound compound in Compounds)
+            {
+                foreach (SimpleSelector simple in compound.Simples)
+                {
+                    nested = Math.Max(nested, simple.Depth);
+                }
+            }
+
+            return Compounds.Length + nested;
+        }
+    }
+
     public string? PseudoElement { get; init; }
 
     public CssSpecificity Specificity { get; init; }
@@ -118,6 +148,12 @@ internal sealed class ComplexSelector
 /// <summary>Right-to-left matching, with the early exits that keep descendant combinators from backtracking exponentially.</summary>
 internal static class SelectorMatcher
 {
+    /// <summary>The steps one selector may take on one element; a match that needs more counts as not matching.</summary>
+    public const int MaxSteps = 1 << 24;
+
+    /// <summary>The most compounds matching one selector may recurse through; a selector with more is invalid.</summary>
+    public const int MaxDepth = 512;
+
     private enum Result : byte
     {
         Matches,
@@ -126,9 +162,17 @@ internal static class SelectorMatcher
         FailsCompletely,
     }
 
+    // Once the steps run out every test fails, which ':not()' turns into a match, so the steps are checked here too.
     public static bool Matches(ComplexSelector selector, ICssElement element, in MatchContext context)
     {
-        return Match(selector, 0, element, context) == Result.Matches;
+        return Match(selector, 0, element, context) == Result.Matches && context.Steps >= 0;
+    }
+
+    // The same for a style rule in the cascade. Testing the first compound is one step by definition, and most rules fail
+    // on it, so that test is not counted.
+    public static bool MatchesRule(ComplexSelector selector, ICssElement element, in MatchContext context)
+    {
+        return selector.Compounds[0].Matches(element, context) && MatchLeft(selector, 0, element, context) == Result.Matches && context.Steps >= 0;
     }
 
     public static bool MatchesAny(ComplexSelector[] selectors, ICssElement element, in MatchContext context)
@@ -146,11 +190,17 @@ internal static class SelectorMatcher
 
     private static Result Match(ComplexSelector selector, int index, ICssElement element, in MatchContext context)
     {
-        if (!selector.Compounds[index].Matches(element, context))
+        if (--context.Steps < 0)
         {
-            return Result.FailsLocally;
+            return Result.FailsCompletely;
         }
 
+        return selector.Compounds[index].Matches(element, context) ? MatchLeft(selector, index, element, context) : Result.FailsLocally;
+    }
+
+    // What is left of the selector once compound 'index' matches the element.
+    private static Result MatchLeft(ComplexSelector selector, int index, ICssElement element, in MatchContext context)
+    {
         if (index == selector.Compounds.Length - 1)
         {
             return Result.Matches;
@@ -202,9 +252,9 @@ internal static class SelectorMatcher
     }
 
     // :has(): whether some element related to the anchor as the relative selectors say matches one of them.
-    public static bool MatchesRelative(ComplexSelector[] selectors, ICssElement anchor, ICssElement? scope)
+    public static bool MatchesRelative(ComplexSelector[] selectors, ICssElement anchor, ICssElement? scope, ref int steps)
     {
-        MatchContext context = new(scope, anchor);
+        MatchContext context = new(scope, anchor, ref steps);
         foreach (ComplexSelector selector in selectors)
         {
             Combinator leading = selector.Combinators[^1];
@@ -287,6 +337,9 @@ internal static class SelectorMatcher
 /// <summary>A simple selector after the type selector: ID, class, attribute or pseudo-class.</summary>
 internal abstract class SimpleSelector
 {
+    // The compounds matching can recurse through inside this selector.
+    public virtual int Depth => 0;
+
     public abstract bool Matches(ICssElement element, in MatchContext context);
 }
 
@@ -468,11 +521,11 @@ internal sealed class StructuralSelector(StructuralKind kind) : SimpleSelector
             case StructuralKind.OnlyChild:
                 return element.PreviousSibling is null && element.NextSibling is null;
             case StructuralKind.FirstOfType:
-                return FirstOfType(element, previous: true);
+                return FirstOfType(element, previous: true, context);
             case StructuralKind.LastOfType:
-                return FirstOfType(element, previous: false);
+                return FirstOfType(element, previous: false, context);
             case StructuralKind.OnlyOfType:
-                return FirstOfType(element, previous: true) && FirstOfType(element, previous: false);
+                return FirstOfType(element, previous: true, context) && FirstOfType(element, previous: false, context);
             case StructuralKind.Scope:
                 return context.Scope is not null ? ReferenceEquals(element, context.Scope) : element.Parent is null;
             case StructuralKind.Defined:
@@ -482,11 +535,12 @@ internal sealed class StructuralSelector(StructuralKind kind) : SimpleSelector
         }
     }
 
-    private static bool FirstOfType(ICssElement element, bool previous)
+    private static bool FirstOfType(ICssElement element, bool previous, in MatchContext context)
     {
         for (ICssElement? sibling = previous ? element.PreviousSibling : element.NextSibling; sibling is not null; sibling = previous ? sibling.PreviousSibling : sibling.NextSibling)
         {
-            if (SameType(sibling, element))
+            context.Steps--;
+            if (context.Steps < 0 || SameType(sibling, element))
             {
                 return false;
             }
@@ -513,6 +567,8 @@ internal sealed class NthSelector : SimpleSelector
 
     public ComplexSelector[]? Of { get; init; }
 
+    public override int Depth => Of is null ? 0 : LogicalSelector.DepthOf(Of);
+
     public override bool Matches(ICssElement element, in MatchContext context)
     {
         if (Of is not null && !SelectorMatcher.MatchesAny(Of, element, context))
@@ -523,6 +579,11 @@ internal sealed class NthSelector : SimpleSelector
         long index = 1;
         for (ICssElement? sibling = Last ? element.NextSibling : element.PreviousSibling; sibling is not null; sibling = Last ? sibling.NextSibling : sibling.PreviousSibling)
         {
+            if (--context.Steps < 0)
+            {
+                return false;
+            }
+
             if (OfType ? StructuralSelector.SameType(sibling, element) : Of is null || SelectorMatcher.MatchesAny(Of, sibling, context))
             {
                 index++;
@@ -557,6 +618,19 @@ internal sealed class LogicalSelector(LogicalKind kind, ComplexSelector[] select
 
     public ComplexSelector[] Selectors { get; } = selectors;
 
+    public override int Depth { get; } = DepthOf(selectors);
+
+    public static int DepthOf(ComplexSelector[] selectors)
+    {
+        int depth = 0;
+        foreach (ComplexSelector selector in selectors)
+        {
+            depth = Math.Max(depth, selector.Depth);
+        }
+
+        return depth;
+    }
+
     public override bool Matches(ICssElement element, in MatchContext context)
     {
         bool any = SelectorMatcher.MatchesAny(Selectors, element, context);
@@ -568,7 +642,9 @@ internal sealed class HasSelector(ComplexSelector[] selectors) : SimpleSelector
 {
     public ComplexSelector[] Selectors { get; } = selectors;
 
-    public override bool Matches(ICssElement element, in MatchContext context) => SelectorMatcher.MatchesRelative(Selectors, element, context.Scope);
+    public override int Depth { get; } = LogicalSelector.DepthOf(selectors);
+
+    public override bool Matches(ICssElement element, in MatchContext context) => SelectorMatcher.MatchesRelative(Selectors, element, context.Scope, ref context.Steps);
 }
 
 internal sealed class LangSelector(string[] ranges) : SimpleSelector

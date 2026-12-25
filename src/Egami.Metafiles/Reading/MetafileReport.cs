@@ -3,7 +3,52 @@ namespace Egami.Metafiles.Reading;
 /// <summary>Collects what a load or a playback skipped, as warnings with Metafile.* ids, and hands them to the context.</summary>
 internal sealed class MetafileReport
 {
+    /// <summary>The bytes of metafiles inside metafiles one playback plays in all, each play counted.</summary>
+    private const long MaxNestedBytes = 256 << 20;
+
     private readonly List<EgamiDiagnostic> _warnings = [];
+    private long _decoded;
+    private long _nested;
+
+    /// <summary>
+    /// Counts a bitmap's pixels toward what one playback, nested metafiles included, decodes in all. False, with nothing counted
+    /// and a warning, past <paramref name="limit"/>.
+    /// </summary>
+    public bool TryDecode(long width, long height, long limit)
+    {
+        // Four bytes a pixel; the sizes are checked apart so that their product cannot overflow.
+        if (width > 0 && height > 0 && (width > (limit - _decoded) / 4 || height > (limit - _decoded) / 4 / width))
+        {
+            if (_overBudget.Add("bitmap"))
+            {
+                Warn("Metafile.BadBitmap", "Bitmaps past what one playback decodes in all (SafetyLimits.MaxTotalBytes) are not drawn.");
+            }
+
+            return false;
+        }
+
+        _decoded += Math.Max(0, width) * Math.Max(0, height) * 4;
+        return true;
+    }
+
+    /// <summary>Counts one play of a metafile inside a metafile. False, with a warning, once they are past the budget.</summary>
+    public bool TryPlayNested(long length)
+    {
+        if (_nested >= MaxNestedBytes)
+        {
+            if (_overBudget.Add("nested"))
+            {
+                Warn("Metafile.TooDeep", "Metafiles inside this one are drawn so often that the rest of them are left out.");
+            }
+
+            return false;
+        }
+
+        _nested += length + 4096;
+        return true;
+    }
+
+    private readonly HashSet<string> _overBudget = [];
 
     /// <summary>Gets the warnings so far.</summary>
     public IReadOnlyList<EgamiDiagnostic> Warnings => _warnings;

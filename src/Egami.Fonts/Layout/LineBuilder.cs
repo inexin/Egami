@@ -2470,6 +2470,7 @@ internal sealed partial class LineBuilder
                     BidiLevel = piece.Level,
                     Script = piece.Script,
                     Language = piece.Language,
+                    TextEnd = piece.Start + piece.Length,
                 };
             }
             else if (piece.Kind == RunKind.Text)
@@ -2909,6 +2910,7 @@ internal sealed partial class LineBuilder
                 BidiLevel = piece.Level,
                 Script = piece.Script,
                 Language = piece.Language,
+                TextEnd = piece.Start + piece.Length,
             };
         }
 
@@ -2928,6 +2930,7 @@ internal sealed partial class LineBuilder
             BidiLevel = piece.Level,
             Script = piece.Script,
             Language = piece.Language,
+            TextEnd = piece.Start + piece.Length,
         };
     }
 

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 using Egami.Drawing;
 using Egami.Pixels;
@@ -13,6 +14,9 @@ internal sealed partial class CgmPlayer
 
     /// <summary>The dash and gap pairs' worth of length a picture may ask for; lines past it are drawn solid.</summary>
     private const double DashBudget = 500_000;
+
+    /// <summary>The times a picture's protection regions are clipped with; past them, what they would protect is not drawn.</summary>
+    private const int MaximumRegionClips = 4096;
 
     private readonly List<CgmPoint> _points = [];
     private readonly List<int> _flags = [];
@@ -30,6 +34,9 @@ internal sealed partial class CgmPlayer
     private int _clipSave;
     private bool _clipDirty;
     private float _clipInflate;
+    private RegionLayer? _regionLayer;
+    private int _regionVersion;
+    private int _regionClips;
     private double _dashBudget = DashBudget;
 
     /// <summary>Gets the picture's width in points, known once its body has begun.</summary>
@@ -83,6 +90,7 @@ internal sealed partial class CgmPlayer
         }
 
         _clipSave = canvas.Save();
+        _regionLayer = null;
         _clipDirty = true;
     }
 
@@ -142,27 +150,63 @@ internal sealed partial class CgmPlayer
 
         _clipDirty = false;
         _clipInflate = inflate;
-        _canvas!.RestoreToCount(_clipSave);
-        _clipSave = _canvas.Save();
+        Canvas canvas = _canvas!;
         bool antialias = _options!.Antialias;
-        foreach (Drawing.Path outer in _outerClips)
+
+        // The protection regions lie under the CLIP RECTANGLE, so their masks are kept while only it changes.
+        if (_regionLayer is { } kept && kept.Canvas == canvas && kept.Version == _regionVersion
+            && kept.Protection.AsSpan().SequenceEqual(_a.Protection)
+            && kept.Outer.AsSpan().SequenceEqual(CollectionsMarshal.AsSpan(_outerClips), ReferenceEqualityComparer.Instance))
         {
-            _canvas.ClipPath(outer, ClipOp.Intersect, antialias);
+            canvas.RestoreToCount(kept.Above);
+            canvas.Save();
+        }
+        else
+        {
+            canvas.RestoreToCount(_clipSave);
+            _clipSave = canvas.Save();
+            foreach (Drawing.Path outer in _outerClips)
+            {
+                canvas.ClipPath(outer, ClipOp.Intersect, antialias);
+            }
+
+            _regionLayer = null;
+            if (_a.Protection.Length > 0)
+            {
+                ClipToRegions(canvas, antialias);
+                _regionLayer = new RegionLayer(canvas, _a.Protection, [.. _outerClips], _regionVersion, canvas.Save());
+            }
         }
 
         if (ClipQuad(inflate) is Drawing.Path clip)
         {
-            _canvas.ClipPath(clip, ClipOp.Intersect, antialias);
-        }
-
-        foreach ((int index, int indicator) in _a.Protection)
-        {
-            if (_regions.TryGetValue(index, out Drawing.Path? region))
-            {
-                _canvas.ClipPath(region, indicator == 3 ? ClipOp.Difference : ClipOp.Intersect, antialias);
-            }
+            canvas.ClipPath(clip, ClipOp.Intersect, antialias);
         }
     }
+
+    private void ClipToRegions(Canvas canvas, bool antialias)
+    {
+        foreach ((int index, int indicator) in _a.Protection)
+        {
+            if (!_regions.TryGetValue(index, out Drawing.Path? region))
+            {
+                continue;
+            }
+
+            if (_regionClips >= MaximumRegionClips)
+            {
+                NotApplied("protection regions changed this often are not clipped again; what they protect is left out");
+                canvas.ClipRect(default, ClipOp.Intersect, antialias: false);
+                return;
+            }
+
+            _regionClips++;
+            canvas.ClipPath(region, indicator == 3 ? ClipOp.Difference : ClipOp.Intersect, antialias);
+        }
+    }
+
+    /// <summary>What the clips under the CLIP RECTANGLE were made from, and the save count above them.</summary>
+    private sealed record RegionLayer(Canvas Canvas, (int Index, int Indicator)[] Protection, Drawing.Path[] Outer, int Version, int Above);
 
     private void Primitive(CgmElement element)
     {

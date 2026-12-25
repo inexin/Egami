@@ -140,7 +140,7 @@ public sealed partial class SvgCanvas
     /// <summary>
     /// Writes a run as a text element: the font's family, weight, style and size, and each cluster's characters at its glyph's
     /// position, so the viewer's text lines up with Egami's even in another copy of the font. A right-to-left run is one chunk
-    /// anchored at its end. Returns <see langword="false"/> when the paint needs a path.
+    /// that starts at its right end, read right to left whatever the file around it says. Returns <see langword="false"/> when the paint needs a path.
     /// </summary>
     private bool WriteText(GlyphRun run, Vector2 origin, Paint paint)
     {
@@ -178,7 +178,7 @@ public sealed partial class SvgCanvas
             (int start, int end) = RunRange(run, text, face);
             string chars = text[start..end];
             used.Append(chars);
-            inner.Append("<tspan x=\"").Append(Num.F(origin.X + run.Advance)).Append("\" y=\"").Append(Num.F(origin.Y)).Append("\" text-anchor=\"end\">");
+            inner.Append("<tspan x=\"").Append(Num.F(origin.X + run.Advance)).Append("\" y=\"").Append(Num.F(origin.Y)).Append("\" direction=\"rtl\" unicode-bidi=\"bidi-override\">");
             SvgMarkup.Escape(inner, chars, attribute: false);
             inner.Append("</tspan>");
         }
@@ -257,7 +257,7 @@ public sealed partial class SvgCanvas
             }
 
             int next = Array.BinarySearch(starts, c) + 1;
-            int end = next < starts.Length ? starts[next] : LastClusterEnd(text, c, face);
+            int end = next < starts.Length ? starts[next] : LastClusterEnd(run, text, c, face);
             chunks.Add((i, c, end));
         }
 
@@ -276,16 +276,28 @@ public sealed partial class SvgCanvas
             }
         }
 
-        return max < 0 ? (0, 0) : (min, LastClusterEnd(text, max, face));
+        return max < 0 ? (0, 0) : (min, LastClusterEnd(run, text, max, face));
     }
 
     /// <summary>
-    /// Where the last cluster of a run ends: its grapheme, and the characters after it the face can draw up to a space or line
-    /// break (a ligature's other letters), since a run does not say where its text ends.
+    /// Where the last cluster of a run ends: where the run says its text does, else its grapheme and the characters after it
+    /// the face can draw up to a space or line break (a ligature's other letters).
     /// </summary>
-    private static int LastClusterEnd(string text, int start, Typeface face)
+    private static int LastClusterEnd(GlyphRun run, string text, int start, Typeface face)
     {
         int end = start + StringInfo.GetNextTextElementLength(text, start);
+        if (run.TextEnd is int known)
+        {
+            // Without the line break that ends the run's text.
+            known = Math.Min(known, text.Length);
+            while (known > end && char.IsControl(text[known - 1]))
+            {
+                known--;
+            }
+
+            return Math.Max(known, end);
+        }
+
         while (end < text.Length && !char.IsWhiteSpace(text[end]) && !char.IsControl(text[end]))
         {
             if (Rune.DecodeFromUtf16(text.AsSpan(end), out Rune rune, out _) != System.Buffers.OperationStatus.Done || !face.TryGetGlyph(rune.Value, out _))

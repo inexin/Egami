@@ -28,6 +28,12 @@ internal sealed class TupleVariation(short[] peak, short[] start, short[] end, b
     public int[]? Y { get; } = y;
 }
 
+/// <summary>One packed tuple's header: its data's size, flags, peak and, for an intermediate region, start and end.</summary>
+internal readonly record struct PackedTuple(int Size, int Flags, short[] Peak, short[]? Start, short[]? End);
+
+/// <summary>A tuple variation store with its data packed (<see cref="TupleVariations.Encode"/>).</summary>
+internal sealed record PackedTuples(PackedTuple[] Tuples, bool SharedPoints, byte[] Data);
+
 /// <summary>
 /// Reads and writes tuple variation stores (OpenType 1.9.1, "The TrueType tuple variation common format"): a glyph's variation
 /// data in gvar, and cvar.
@@ -40,6 +46,10 @@ internal static class TupleVariations
     private const int IntermediateRegion = 0x4000;
     private const int PrivatePointNumbers = 0x2000;
     private const int TupleIndexMask = 0x0FFF;
+
+    // A tuple's deltas are read into an array of the glyph's points, and a few bytes of packed zeros fill one: the tuples times
+    // the points of one store are bounded, many times what real fonts have.
+    private const long MaxStoreDeltas = 16_000_000;
 
     /// <summary>
     /// Reads the tuples of a store whose count and data offset are at <paramref name="at"/> of <paramref name="data"/> (the data
@@ -58,6 +68,11 @@ internal static class TupleVariations
 
         var serialized = new FontReader(data[serializedAt..], fileOffset + serializedAt);
         int[]? sharedPoints = (tupleCount & SharedPointNumbers) != 0 ? GvarTable.ReadPoints(ref serialized, pointCount) : null;
+        if ((long)(tupleCount & CountMask) * pointCount > MaxStoreDeltas)
+        {
+            throw FontErrors.Corrupt(fileOffset, "A tuple variation store has too many tuples for its points.");
+        }
+
         var tuples = new List<TupleVariation>();
         for (int t = 0; t < (tupleCount & CountMask); t++)
         {
@@ -152,7 +167,14 @@ internal static class TupleVariations
     /// Writes a store: its count and data offset (after <paramref name="prefix"/>, cvar's version), the headers with each peak
     /// shared where <paramref name="sharedIndex"/> has it, then the data, with the point numbers most tuples use shared.
     /// </summary>
-    public static byte[] Write(List<TupleVariation> tuples, Dictionary<string, int>? sharedIndex, ReadOnlySpan<byte> prefix)
+    public static byte[] Write(List<TupleVariation> tuples, Dictionary<string, int>? sharedIndex, ReadOnlySpan<byte> prefix) =>
+        Assemble(Encode(tuples), sharedIndex, prefix);
+
+    /// <summary>
+    /// A store's deltas and point numbers packed, and what its headers need: a byte or two for what <see cref="TupleVariation"/>
+    /// holds in 4 or more, so many glyphs' stores can wait for the shared peaks to be chosen.
+    /// </summary>
+    public static PackedTuples Encode(List<TupleVariation> tuples)
     {
         // The point set two or more tuples have, the most, is shared.
         Dictionary<string, int> counts = [];
@@ -180,9 +202,10 @@ internal static class TupleVariations
             Points(data, sharedPoints);
         }
 
-        var headers = new ByteWriter();
-        foreach (TupleVariation t in tuples)
+        var headers = new PackedTuple[tuples.Count];
+        for (int i = 0; i < headers.Length; i++)
         {
+            TupleVariation t = tuples[i];
             int dataStart = data.Length;
             bool shared = sharedPoints is not null && t.Points is not null && t.Points.AsSpan().SequenceEqual(sharedPoints);
             if (!shared)
@@ -209,11 +232,24 @@ internal static class TupleVariations
                 throw new NotSupportedException("A partly instanced tuple's deltas take more than 65,535 bytes.");
             }
 
-            int index = !shared ? PrivatePointNumbers : 0;
-            index |= t.Intermediate ? IntermediateRegion : 0;
+            int flags = !shared ? PrivatePointNumbers : 0;
+            flags |= t.Intermediate ? IntermediateRegion : 0;
+            headers[i] = new PackedTuple(size, flags, t.Peak, t.Intermediate ? t.Start : null, t.Intermediate ? t.End : null);
+        }
+
+        return new PackedTuples(headers, sharedPoints is not null, data.ToArray());
+    }
+
+    /// <summary>The store <see cref="Encode"/> packed, each peak shared where <paramref name="sharedIndex"/> has it.</summary>
+    public static byte[] Assemble(PackedTuples packed, Dictionary<string, int>? sharedIndex, ReadOnlySpan<byte> prefix)
+    {
+        var headers = new ByteWriter();
+        foreach (PackedTuple t in packed.Tuples)
+        {
+            int index = t.Flags;
             int peakIndex = sharedIndex is not null && sharedIndex.TryGetValue(string.Join(',', t.Peak), out int s) ? s : -1;
             index |= peakIndex >= 0 ? peakIndex : EmbeddedPeak;
-            headers.U16(size);
+            headers.U16(t.Size);
             headers.U16(index);
             if (peakIndex < 0)
             {
@@ -223,26 +259,26 @@ internal static class TupleVariations
                 }
             }
 
-            if (t.Intermediate)
+            if (t.Start is not null)
             {
                 foreach (short v in t.Start)
                 {
                     headers.U16(v);
                 }
 
-                foreach (short v in t.End)
+                foreach (short v in t.End!)
                 {
                     headers.U16(v);
                 }
             }
         }
 
-        var w = new ByteWriter(prefix.Length + 4 + headers.Length + data.Length);
+        var w = new ByteWriter(prefix.Length + 4 + headers.Length + packed.Data.Length);
         w.Bytes(prefix);
-        w.U16(tuples.Count | (sharedPoints is not null ? SharedPointNumbers : 0));
+        w.U16(packed.Tuples.Length | (packed.SharedPoints ? SharedPointNumbers : 0));
         w.U16(prefix.Length + 4 + headers.Length);
         w.Bytes(headers.Written);
-        w.Bytes(data.Written);
+        w.Bytes(packed.Data);
         return w.ToArray();
     }
 

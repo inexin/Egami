@@ -176,6 +176,11 @@ internal sealed partial class GdiPlayer
             int absH = Math.Abs(h);
             if (w > 0 && absH > 0 && offBits >= 0 && (long)w * absH * 4 <= cbBits && offBits <= r.Length - cbBits)
             {
+                if (!TryDecode(w, absH))
+                {
+                    return null;
+                }
+
                 Raster<Rgba8> image = Raster.Create<Rgba8>(w, absH, DibContext);
                 for (int y = 0; y < absH; y++)
                 {

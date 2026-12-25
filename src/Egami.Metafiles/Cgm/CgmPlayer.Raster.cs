@@ -204,18 +204,30 @@ internal sealed partial class CgmPlayer
             {
                 EnsureClip();
                 SolidPaint paint = new(Resolve(CgmColour.Background)) { Antialias = false };
-                for (int i = tiles.Next; i < all; i++)
+                // The tiles not given are the rest of the row begun and the whole rows after it: two areas at most.
+                int column = tiles.Next % tiles.Columns, row = tiles.Next / tiles.Columns;
+                if (column > 0)
                 {
-                    if (tiles.Window(i, out long x, out long y, out int width, out int height))
-                    {
-                        (Vector2 origin, Vector2 across, Vector2 down) = Place(tiles, x, y);
-                        _canvas.FillPath(Quad(origin, across * width, down * height), paint);
-                    }
+                    FillTiles(tiles, column, row, tiles.Columns, row + 1, paint);
+                    row++;
                 }
+
+                FillTiles(tiles, 0, row, tiles.Columns, tiles.Rows, paint);
             }
         }
 
         _tiles = null;
+    }
+
+    /// <summary>Fills the image's cells in a block of tiles.</summary>
+    private void FillTiles(TileArray tiles, int column, int row, int endColumn, int endRow, SolidPaint paint)
+    {
+        if (tiles.Block(column, row, endColumn, endRow, out long x, out long y, out long width, out long height))
+        {
+            CgmPoint corner = tiles.Position + (tiles.Across * (x - tiles.SkipAcross)) + (tiles.Down * (y - tiles.SkipDown));
+            Vector2 origin = Map(corner);
+            _canvas!.FillPath(Quad(origin, Map(corner + (tiles.Across * width)) - origin, Map(corner + (tiles.Down * height)) - origin), paint);
+        }
     }
 
     /// <summary>Where the cell (x, y) of the tiling space stands, and the steps to the next cell and the next line.</summary>
@@ -465,9 +477,15 @@ internal sealed partial class CgmPlayer
                 NotApplied("a tile's image is smaller than the tile; the rest is left clear");
             }
 
-            Raster<Rgba8> image = Raster.Create<Rgba8>(window.Width, window.Height, Context);
-            int width = Math.Min(window.Width, whole.Width - window.X);
-            for (int y = 0; y < window.Height && window.Y + y < whole.Height && width > 0; y++)
+            // Only as far as the decoded image goes, whatever size the tile array claims.
+            int width = Math.Min(window.Width, whole.Width - window.X), height = Math.Min(window.Height, whole.Height - window.Y);
+            if (width <= 0 || height <= 0)
+            {
+                return null;
+            }
+
+            Raster<Rgba8> image = Raster.Create<Rgba8>(width, height, Context);
+            for (int y = 0; y < height; y++)
             {
                 Span<Rgba8> row = image.Row(y);
                 whole.Row(window.Y + y).Slice(window.X, width).CopyTo(row);
@@ -610,11 +628,19 @@ internal sealed partial class CgmPlayer
         /// <summary>The part of a tile that holds the image, from the tiling space's corner; false when none of it does.</summary>
         public bool Window(int tile, out long x, out long y, out int width, out int height)
         {
-            long left = (long)(tile % Columns) * CellsAcross, top = (long)(tile / Columns) * CellsDown;
-            x = Math.Max(left, SkipAcross);
-            y = Math.Max(top, SkipDown);
-            width = (int)Math.Max(Math.Min(left + CellsAcross, endAcross) - x, 0);
-            height = (int)Math.Max(Math.Min(top + CellsDown, endDown) - y, 0);
+            int column = tile % Columns, row = tile / Columns;
+            bool any = Block(column, row, column + 1, row + 1, out x, out y, out long across, out long down);
+            (width, height) = ((int)across, (int)down);
+            return any;
+        }
+
+        /// <summary>The part of a block of tiles that holds the image; false when none of it does.</summary>
+        public bool Block(int column, int row, int endColumn, int endRow, out long x, out long y, out long width, out long height)
+        {
+            x = Math.Max((long)column * CellsAcross, SkipAcross);
+            y = Math.Max((long)row * CellsDown, SkipDown);
+            width = Math.Max(Math.Min((long)endColumn * CellsAcross, endAcross) - x, 0);
+            height = Math.Max(Math.Min((long)endRow * CellsDown, endDown) - y, 0);
             return width > 0 && height > 0;
         }
     }

@@ -1,4 +1,6 @@
 
+using System.Runtime.InteropServices;
+
 using Egami.Fonts.Cff;
 using Egami.Fonts.Parsing;
 
@@ -31,6 +33,16 @@ internal sealed class CharStringWriter
     // Passes over the glyphs before every subroutine is inlined; each pass only adds subroutines to inline.
     private const int MaxPasses = 24;
 
+    // Nested subroutines let a few bytes call a great deal, so what is written is bounded: the operands the operators of one run of
+    // a glyph take or leave, the subroutines the glyphs call (each once for a glyph) and the bytes of the glyphs' charstrings. All
+    // are many times what real fonts hold.
+    private const int MaxGlyphOperands = 4_000_000;
+    private const int MaxHeldCalls = 8_000_000;
+    private const long MaxHeldBytes = 256 << 20;
+
+    // A run with more calls than this keeps each subroutine once; one with fewer is not worth the looking up.
+    private const int FewCalls = 32;
+
     private readonly CffFont _font;
     private readonly float[]? _scalars;
     private readonly bool _round;
@@ -53,6 +65,11 @@ internal sealed class CharStringWriter
     private double? _widthOperand;
     private readonly List<CharStringId> _marked = [];
     private readonly List<CharStringId> _seen = [];
+    private readonly HashSet<CharStringId> _seenSet = [];
+    // A run's calls encoded: each subroutine's first charstring in _calledEncoded, and whether one that differs follows it.
+    private readonly Dictionary<CharStringId, (int At, bool Differs)> _calledAt = [];
+    private long _runBytes;
+    private int _operands;
     private readonly List<(CharStringId Id, Frame Frame)> _called = [];
     private readonly double[] _stack = new double[CharStringInterpreter.MaxStackCff2];
     private readonly double[] _rounded = new double[CharStringInterpreter.MaxStackCff2];
@@ -130,6 +147,9 @@ internal sealed class CharStringWriter
         var seen = new CharStringId[]?[oldIds.Length];
         var called = new (CharStringId, Encoded)[]?[oldIds.Length];
         var markedAt = new int[oldIds.Length];
+        var bytes = new long[oldIds.Length];
+        long heldBytes = 0;
+        int heldCalls = 0;
         bool inlineAllBefore = false;
         for (int pass = 0; ; pass++)
         {
@@ -179,6 +199,15 @@ internal sealed class CharStringWriter
                     }
 
                     break;
+                }
+
+                heldCalls += _seen.Count + _calledEncoded.Count - (seen[g]?.Length ?? 0) - (called[g]?.Length ?? 0);
+                long glyphBytes = roots[g] is Encoded root ? root.Size + _runBytes : 0;
+                heldBytes += glyphBytes - bytes[g];
+                bytes[g] = glyphBytes;
+                if (heldCalls > MaxHeldCalls || heldBytes > MaxHeldBytes)
+                {
+                    throw Error("The charstrings and their subroutine calls are too large to write.");
                 }
 
                 seen[g] = [.. _seen];
@@ -397,6 +426,8 @@ internal sealed class CharStringWriter
         _ended = false;
         _abort = false;
         _moved = false;
+        _operands = 0;
+        _runBytes = 0;
         _vsindex = _font.Privates[_fontDict].VsIndex;
 
         // The frames of the run before were copied out: their lists are used again.
@@ -422,12 +453,60 @@ internal sealed class CharStringWriter
         _widthOperand = width is null ? _width : width(glyph);
         Encoded encoded = Encode(root, _widthOperand);
         _calledEncoded.Clear();
-        foreach ((CharStringId id, Frame child) in _called)
+        if (_called.Count <= FewCalls)
         {
-            _calledEncoded.Add((id, Encode(child, null)));
+            foreach ((CharStringId id, Frame child) in _called)
+            {
+                Encoded call = Encode(child, null);
+                _runBytes += call.Size;
+                _calledEncoded.Add((id, call));
+            }
+        }
+        else
+        {
+            _calledAt.Clear();
+            foreach ((CharStringId id, Frame child) in _called)
+            {
+                AddCalled(id, child);
+            }
+        }
+
+        if (_seen.Count > FewCalls)
+        {
+            _seenSet.Clear();
+            _seen.RemoveAll(id => !_seenSet.Add(id));
         }
 
         return encoded;
+    }
+
+    // A call's charstring, kept once for each subroutine and once more for one that differs, which inlines it; an object a glyph
+    // before committed is taken again.
+    private void AddCalled(CharStringId id, Frame child)
+    {
+        bool endsWithEndchar = WriteTokens(child, null);
+        if (_calledAt.TryGetValue(id, out (int At, bool Differs) first))
+        {
+            Encoded one = _calledEncoded[first.At].Encoded;
+            if (first.Differs || one.Matches(_out.Written, _calls, child.Ends))
+            {
+                return;
+            }
+
+            _calledAt[id] = (first.At, true);
+        }
+        else
+        {
+            _calledAt[id] = (_calledEncoded.Count, false);
+        }
+
+        if (!_subrs.TryGetValue(id, out Encoded? encoded) || !encoded.Matches(_out.Written, _calls, child.Ends))
+        {
+            encoded = new Encoded(_out.Written.ToArray(), _calls.Count == 0 ? [] : [.. _calls], child.Ends, endsWithEndchar);
+            _runBytes += encoded.Size;
+        }
+
+        _calledEncoded.Add((id, encoded));
     }
 
     // Each kept subroutine's charstring must be the one its other calls wrote.
@@ -515,6 +594,11 @@ internal sealed class CharStringWriter
             if (++_operators > CharStringInterpreter.MaxOperators)
             {
                 throw Error("A charstring runs more operators than allowed.");
+            }
+
+            if ((_operands += _sp) > MaxGlyphOperands)
+            {
+                throw Error("A charstring is too large with its subroutines inlined.");
             }
 
             i++;
@@ -714,6 +798,7 @@ internal sealed class CharStringWriter
 
         var id = new CharStringId(global ? CharStringKind.Global : CharStringKind.Local, global ? 0 : _fontDict, index);
         _seen.Add(id);
+
         if (_inlineAll || _inline.Contains(id))
         {
             Drop(_sp - 1);
@@ -1431,6 +1516,13 @@ internal sealed class CharStringWriter
     // A charstring's encoding, the width operand first when it has one.
     private Encoded Encode(Frame frame, double? width)
     {
+        bool endsWithEndchar = WriteTokens(frame, width);
+        return new Encoded(_out.Written.ToArray(), _calls.Count == 0 ? [] : [.. _calls], frame.Ends, endsWithEndchar);
+    }
+
+    // Writes a charstring to _out and its calls to _calls; whether its last operator is endchar.
+    private bool WriteTokens(Frame frame, double? width)
+    {
         _written.Clear();
         foreach (Token token in frame.Tokens)
         {
@@ -1449,7 +1541,7 @@ internal sealed class CharStringWriter
         }
 
         Encode(frame, _written, w, _calls, width is not null, _paths);
-        return new Encoded(w.ToArray(), _calls.Count == 0 ? [] : [.. _calls], frame.Ends, _written.Count > 0 && _written[^1].Kind == Kind.End);
+        return _written.Count > 0 && _written[^1].Kind == Kind.End;
     }
 
     // Writes the tokens that write something, operators with their shortest forms; each call's operand is left out and its
@@ -1596,9 +1688,10 @@ internal sealed class CharStringWriter
     {
         int chunk = room - (room % 2);
         double edge = 0;
-        for (int at = 0; at < count; at += chunk)
+        int n;
+        for (int at = 0; at < count; at += n)
         {
-            int n = Math.Min(chunk, count - at);
+            n = Math.Min(chunk, count - at);
             for (int k = 0; k < n; k++)
             {
                 double value = v[start + at + k];
@@ -2021,6 +2114,9 @@ internal sealed class CharStringWriter
 
         public bool SameAs(Encoded other) =>
             Ends == other.Ends && bytes.AsSpan().SequenceEqual(other.Bytes) && Calls.AsSpan().SequenceEqual(other.Calls);
+
+        public bool Matches(ReadOnlySpan<byte> written, List<(int At, CharStringId Callee)> calls, bool ends) =>
+            Ends == ends && written.SequenceEqual(bytes) && CollectionsMarshal.AsSpan(calls).SequenceEqual(Calls);
 
         private byte[] Bytes => bytes;
     }

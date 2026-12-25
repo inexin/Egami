@@ -278,9 +278,10 @@ internal sealed partial class CgmPlayer
         float fitX = 1, fitY = 1;
         if (text.Box is (double boxWidth, double boxHeight))
         {
-            float width = (float)(boxWidth * broad * _scale), height = (float)(boxHeight * tall * _scale);
+            // Bounded as coordinates are, so that the factors and places below stay finite.
+            float width = (float)Math.Min(boxWidth * broad * _scale, 1e7), height = (float)Math.Min(boxHeight * tall * _scale, 1e7);
             float wide = x1 - x0, all = bottom - top, caps = yBottom - capLine;
-            float Ratio(float to, float from) => from > 0 ? to / from : 1;
+            float Ratio(float to, float from) => from > 0 ? Math.Min(to / from, 1e9f) : 1;
             switch (place.RestrictedTextType)
             {
                 case 2: // boxed, baseline to capline

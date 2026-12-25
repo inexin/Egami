@@ -22,6 +22,17 @@ internal sealed class OdgStyles
 
     private const int MaxDepth = 32;
 
+    /// <summary>The bytes of the load's limit one merged property stands for.</summary>
+    private const long BytesPerProperty = 96;
+
+    private const long MostProperties = 5_000_000;
+    private const long LeastProperties = 100_000;
+
+    /// <summary>The attribute that asks for the automatic text colour.</summary>
+    private static readonly XName UseWindowColor = StyleNs + "use-window-font-color";
+
+    private static readonly XName Opacity = LoExtNs + "opacity";
+
     private static readonly Dictionary<XName, string> s_empty = [];
 
     private readonly Dictionary<(string Family, string Name), XElement> _common = [];
@@ -33,10 +44,20 @@ internal sealed class OdgStyles
     private readonly Dictionary<(string Kind, string Name), XElement> _named = [];
     private readonly Dictionary<string, XElement> _pageLayouts = new(StringComparer.Ordinal);
     private readonly Dictionary<(int Scope, string Family, string Name, XName Properties), Dictionary<XName, string>> _cache = [];
+    private readonly Dictionary<(int Scope, string Family, string Name, XName Element), XElement?> _styleElements = [];
+    private readonly Dictionary<XElement, Dictionary<XName, XElement>> _children = [];
+    private readonly Dictionary<(XElement, XName), XElement?> _descendants = [];
+    private readonly Dictionary<XElement, (Dictionary<int, XElement> ByLevel, XElement? Last)> _levels = [];
+    private readonly Dictionary<string, XElement> _masters = new(StringComparer.Ordinal);
+
+    /// <summary>The most properties every resolved style may hold together: each copies its parents' and the defaults'.</summary>
+    private readonly long _propertyLimit;
+    private long _properties;
 
     /// <summary>Reads the styles of a styles.xml and a content.xml (or of one flat file, both in <paramref name="content"/>).</summary>
-    public OdgStyles(XElement? stylesRoot, XElement content, bool flat)
+    public OdgStyles(XElement? stylesRoot, XElement content, bool flat, long byteLimit)
     {
+        _propertyLimit = Math.Clamp(byteLimit / BytesPerProperty, LeastProperties, MostProperties);
         foreach (XElement root in new[] { stylesRoot, content }.OfType<XElement>().Distinct())
         {
             foreach (XElement faces in root.Elements(OfficeNs + "font-face-decls"))
@@ -97,6 +118,13 @@ internal sealed class OdgStyles
         if (masters is not null)
         {
             MasterPages = [.. masters.Elements(StyleNs + "master-page")];
+            foreach (XElement master in MasterPages)
+            {
+                if (master.Attr(StyleNs, "name") is { } masterName)
+                {
+                    _masters.TryAdd(masterName, master);
+                }
+            }
         }
 
         // The layer set is in the master styles; older files and some writers put it in content.xml's drawing.
@@ -112,7 +140,54 @@ internal sealed class OdgStyles
 
     /// <summary>A master page by name, or the first one, or null.</summary>
     public XElement? MasterPage(string? name) =>
-        MasterPages.FirstOrDefault(m => m.Attr(StyleNs, "name") == name) ?? (MasterPages.Count > 0 ? MasterPages[0] : null);
+        name is not null && _masters.TryGetValue(name, out XElement? master) ? master
+            : MasterPages.Count > 0 ? MasterPages[0] : null;
+
+    /// <summary>The first child of an element by name, or null; indexed, for elements many shapes ask.</summary>
+    public XElement? Child(XElement? parent, XName name)
+    {
+        if (parent is null)
+        {
+            return null;
+        }
+
+        if (!_children.TryGetValue(parent, out Dictionary<XName, XElement>? index))
+        {
+            index = [];
+            foreach (XElement child in parent.Elements())
+            {
+                index.TryAdd(child.Name, child);
+            }
+
+            _children[parent] = index;
+        }
+
+        return index.GetValueOrDefault(name);
+    }
+
+    /// <summary>A list style's level (text:level from 1), or its last level when it has none of that number.</summary>
+    public XElement? Level(XElement? listStyle, int level)
+    {
+        if (listStyle is null)
+        {
+            return null;
+        }
+
+        if (!_levels.TryGetValue(listStyle, out (Dictionary<int, XElement> ByLevel, XElement? Last) index))
+        {
+            Dictionary<int, XElement> byLevel = [];
+            XElement? last = null;
+            foreach (XElement element in listStyle.Elements())
+            {
+                byLevel.TryAdd(OdfUnits.Int(element.Attr(TextNs, "level")) ?? 1, element);
+                last = element;
+            }
+
+            _levels[listStyle] = index = (byLevel, last);
+        }
+
+        return index.ByLevel.GetValueOrDefault(level) ?? index.Last;
+    }
 
     /// <summary>A page layout (style:page-layout) by name, or null.</summary>
     public XElement? PageLayout(string? name) => name is not null && _pageLayouts.TryGetValue(name, out XElement? layout) ? layout : null;
@@ -169,9 +244,10 @@ internal sealed class OdgStyles
         Dictionary<XName, string> merged = new(DefaultProperties(family, properties));
         for (int i = chain.Count - 1; i >= 0; i--)
         {
-            Merge(merged, chain[i].Element(properties));
+            Merge(merged, Child(chain[i], properties));
         }
 
+        Take(merged.Count);
         _cache[(scope, family, name, properties)] = merged;
         return merged;
     }
@@ -193,9 +269,10 @@ internal sealed class OdgStyles
         Dictionary<XName, string> merged = [];
         for (int i = chain.Count - 1; i >= 0; i--)
         {
-            Merge(merged, chain[i].Element(properties));
+            Merge(merged, Child(chain[i], properties));
         }
 
+        Take(merged.Count);
         _cache[(scope, "own:" + family, name, properties)] = merged;
         return merged;
     }
@@ -203,19 +280,32 @@ internal sealed class OdgStyles
     /// <summary>The first element of a kind inside a style or its parents, such as the text:list-style a graphic style holds.</summary>
     public XElement? StyleElement(int scope, string family, string? name, XName element)
     {
-        HashSet<string> seen = new(StringComparer.Ordinal);
-        string? current = name;
-        while (current is not null && seen.Count < MaxDepth && seen.Add(current) && Style(scope, family, current) is { } style)
+        if (name is null)
         {
-            if (style.Descendants(element).FirstOrDefault() is { } found)
-            {
-                return found;
-            }
-
-            current = style.Attr(StyleNs, "parent-style-name");
+            return null;
         }
 
-        return null;
+        if (_styleElements.TryGetValue((scope, family, name, element), out XElement? cached))
+        {
+            return cached;
+        }
+
+        XElement? found = null;
+        foreach (XElement style in Chain(scope, family, name))
+        {
+            if (!_descendants.TryGetValue((style, element), out found))
+            {
+                _descendants[(style, element)] = found = style.Descendants(element).FirstOrDefault();
+            }
+
+            if (found is not null)
+            {
+                break;
+            }
+        }
+
+        _styleElements[(scope, family, name, element)] = found;
+        return found;
     }
 
     /// <summary>Copies a properties element's attributes into <paramref name="into"/>, overwriting what is there.</summary>
@@ -233,6 +323,19 @@ internal sealed class OdgStyles
                 into[attribute.Name] = attribute.Value;
             }
         }
+
+        OneColorWins(into, properties.Attribute(FoNs + "color") is not null, properties.Attribute(UseWindowColor)?.Value, properties.Attribute(Opacity) is not null);
+    }
+
+    /// <summary>Copies a style's properties over <paramref name="into"/>, as a style over what it refines.</summary>
+    public static void Overlay(Dictionary<XName, string> into, IReadOnlyDictionary<XName, string> over)
+    {
+        foreach ((XName key, string value) in over)
+        {
+            into[key] = value;
+        }
+
+        OneColorWins(into, over.ContainsKey(FoNs + "color"), over.GetValueOrDefault(UseWindowColor), over.ContainsKey(Opacity));
     }
 
     /// <summary>A font family as written in svg:font-family or fo:font-family, without the quotes a family with spaces may carry.</summary>
@@ -240,6 +343,30 @@ internal sealed class OdgStyles
     {
         string first = family.Split(',')[0].Trim();
         return first.Length >= 2 && first[0] is '\'' or '"' && first[^1] == first[0] ? first[1..^1] : first;
+    }
+
+    /// <summary>
+    /// fo:color and style:use-window-font-color override each other: whichever the nearer style sets stands, and the
+    /// automatic colour when it sets both. The opacity that came with the automatic colour goes with it.
+    /// </summary>
+    private static void OneColorWins(Dictionary<XName, string> into, bool setsColor, string? useWindowColor, bool setsOpacity)
+    {
+        if (useWindowColor == "true")
+        {
+            into.Remove(FoNs + "color");
+        }
+        else if (setsColor && into.Remove(UseWindowColor) && !setsOpacity)
+        {
+            into.Remove(Opacity);
+        }
+    }
+
+    private void Take(int properties)
+    {
+        if ((_properties += properties) > _propertyLimit)
+        {
+            throw new LimitExceededException("MaxStyleProperties", _propertyLimit, _properties);
+        }
     }
 
     private List<XElement> Chain(int scope, string family, string name)
@@ -268,10 +395,11 @@ internal sealed class OdgStyles
         // A presentation style's defaults are the graphic family's.
         if (family == "presentation")
         {
-            Merge(merged, Default("graphic")?.Element(properties));
+            Merge(merged, Child(Default("graphic"), properties));
         }
 
-        Merge(merged, Default(family)?.Element(properties));
+        Merge(merged, Child(Default(family), properties));
+        Take(merged.Count);
         _cache[(-1, family, "", properties)] = merged;
         return merged;
     }
