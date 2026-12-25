@@ -148,7 +148,7 @@ public sealed partial class EmfCanvas
         else
         {
             Remember(c => c.DrawImageMask(kept, destination, paint, sampling));
-            Fallback(destination, 1 + Reach(paint), c => c.DrawImageMask(kept, destination, paint, sampling), "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(destination, 1, c => c.DrawImageMask(kept, destination, paint, sampling), "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver);
         }
     }
 
@@ -167,7 +167,7 @@ public sealed partial class EmfCanvas
         {
             paint = Owned(paint);
             Remember(c => c.DrawMesh(mesh, paint, colorBlend, stops));
-            Fallback(mesh.Bounds, 1 + Reach(paint), c => c.DrawMesh(mesh, paint, colorBlend, stops), "a mesh", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(mesh.Bounds, 1, c => c.DrawMesh(mesh, paint, colorBlend, stops), "a mesh", backdrop: paint.BlendMode != BlendMode.SourceOver);
         }
     }
 

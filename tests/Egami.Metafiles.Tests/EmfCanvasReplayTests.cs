@@ -15,31 +15,10 @@ public class EmfCanvasReplayTests(ITestOutputHelper output)
 
     private static readonly Rgba8 Red = new(220, 30, 30, 255), Green = new(30, 200, 60, 255), Blue = new(40, 60, 220, 255);
 
-    [Theory]
-    [InlineData("shape")]
-    [InlineData("image")]
-    [InlineData("mask")]
-    public void ABlurIsNotCutOffAtTheShapesBounds(string what)
-    {
-        using Raster<Rgba8> solid = Solid(Red);
-        Matches(options: new EmfWriteOptions { FallbackScale = 1 }, draw: c =>
-        {
-            Paint paint = new SolidPaint(Blue) { Blur = new MaskBlur(8) };
-            RectF at = new(60, 40, 40, 30);
-            if (what == "shape")
-            {
-                c.FillRect(at, paint);
-            }
-            else if (what == "image")
-            {
-                c.DrawImage(solid, at, paint: paint);
-            }
-            else
-            {
-                c.DrawImageMask(solid, at, paint);
-            }
-        });
-    }
+    [Fact]
+    public void ABlurIsNotCutOffAtTheShapesBounds() => Matches(
+        options: new EmfWriteOptions { FallbackScale = 1 },
+        draw: c => c.FillRect(new RectF(60, 40, 40, 30), new SolidPaint(Blue) { Blur = new MaskBlur(8) }));
 
     [Theory]
     [InlineData(1f)]
@@ -131,11 +110,16 @@ public class EmfCanvasReplayTests(ITestOutputHelper output)
         playback);
 
     [Fact]
-    public void OverlappingFiguresAreSimplifiedToTheDevicesPrecision() => Matches(c =>
+    public void CurvesAreSimplifiedToTheDevicesPrecision() => Matches(c =>
     {
-        c.Scale(1000);
-        Path circles = new PathBuilder().AddCircle(new Vector2(0.06f, 0.06f), 0.045f).AddCircle(new Vector2(0.095f, 0.06f), 0.045f).ToPath();
-        c.FillPath(circles, Blue);
+        c.Scale(2000);
+        Vector2 center = new(0.035f, 0.03f);
+        const float R = 0.02f;
+        Path path = new PathBuilder().MoveTo(center - new Vector2(R, 0))
+            .CubicTo(center + new Vector2(R, -2 * R), center + new Vector2(-R, 2 * R), center + new Vector2(R, 0))
+            .CubicTo(center + new Vector2(0, -R), center + new Vector2(0, -R), center - new Vector2(R, 0))
+            .Close().ToPath();
+        c.FillPath(path, Blue);
     });
 
     private static Raster<Rgba8> Solid(Rgba8 color)

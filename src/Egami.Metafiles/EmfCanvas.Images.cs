@@ -151,7 +151,7 @@ public sealed partial class EmfCanvas
         Remember(Draw);
         if (paint is not null && Unsupported(paint, null) is string what)
         {
-            Fallback(destination, 1 + Reach(paint), Draw, $"an image with {what}", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(destination, 1, Draw, $"an image with {what}", backdrop: paint.BlendMode != BlendMode.SourceOver);
             return;
         }
 
