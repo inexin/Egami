@@ -64,6 +64,7 @@ internal sealed class TextSetting
             foreach (string line in Wrap(paragraph, document, setter))
             {
                 float x = 0, width = 0;
+                int first = letters.Count;
                 foreach (TextLetter letter in setter.Set(line))
                 {
                     letter.X += x;
@@ -71,20 +72,17 @@ internal sealed class TextSetting
                     letters.Add(letter);
                 }
 
-                for (int i = letters.Count - 1; i >= 0 && letters[i].Line == widths.Count && letters[i].IsSpace; i--)
+                for (int i = letters.Count - 1; i >= first && letters[i].IsSpace; i--)
                 {
                     width -= letters[i].Advance + document.Tracking;
                 }
 
                 int count = 0;
-                foreach (TextLetter letter in letters)
+                for (int i = first; i < letters.Count; i++)
                 {
-                    if (letter.Line == widths.Count)
-                    {
-                        // Tracking opens a gap after each letter; the letters stand in the order they are read.
-                        letter.X += document.Tracking * count++;
-                        width += letter.Advance + document.Tracking;
-                    }
+                    // Tracking opens a gap after each letter; the letters stand in the order they are read.
+                    letters[i].X += document.Tracking * count++;
+                    width += letters[i].Advance + document.Tracking;
                 }
 
                 widths.Add(count > 0 ? width - document.Tracking : 0);

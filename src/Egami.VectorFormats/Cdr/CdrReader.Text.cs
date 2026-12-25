@@ -20,6 +20,8 @@ internal sealed partial class CdrReader
     /// <summary>Reads a text body (<c>txsm</c>) into the texts by frame id; the last frame of a body gets its paragraphs (9.4).</summary>
     private void ReadTextBody(CdrNode node)
     {
+        // Many records may point at the same bytes, so each body is counted by what it reads to.
+        _budget.Charge(node.Data.Length);
         (List<uint> frames, List<CdrTextParagraph> paragraphs) = CdrText.Read(node.Data.Span, _version, Font);
         if (frames.Count > 0 && paragraphs.Count > 0)
         {
@@ -87,6 +89,19 @@ internal sealed partial class CdrReader
             }
         }
 
+        // Many objects may show one body, so each is counted.
+        long characters = 0, runs = 0;
+        foreach (CdrTextParagraph paragraph in body)
+        {
+            foreach (CdrTextRun run in paragraph.Runs)
+            {
+                characters += run.Text.Length;
+            }
+
+            runs += paragraph.Runs.Count + 1;
+        }
+
+        _budget.Charge((characters * 16) + (runs * CdrBudget.ObjectBytes));
         float opacity = Opacity(arguments, record);
         OdgText text = new();
         bool fitted = false;
@@ -271,10 +286,10 @@ internal sealed partial class CdrReader
 
     private CdrStyleLayout LayoutOf(uint style, CdrRunStyle baseStyle)
     {
-        uint align = baseStyle.Align ?? _styles.Resolve<uint>(style, s => s.AlignRef != 0 && _styles.Aligns.TryGetValue(s.AlignRef, out uint a) ? a : null) ?? 1;
-        CdrIndent indent = _styles.Resolve<CdrIndent>(style, s => s.IndentRef != 0 && _styles.Indents.TryGetValue(s.IndentRef, out CdrIndent i) ? i : null) ?? default;
-        CdrSpacing? spacing = _styles.Resolve<CdrSpacing>(style, s => s.SpacingRef != 0 && _styles.Spacings.TryGetValue(s.SpacingRef, out CdrSpacing sp) ? sp : null);
-        float size = (float)((baseStyle.Size ?? DefaultTextSize) * 72);
+        uint align = baseStyle.Align ?? _styles.Of(style).Align ?? 1;
+        CdrIndent indent = _styles.Of(style).Indent ?? default;
+        CdrSpacing? spacing = _styles.Of(style).Spacing;
+        float size = Points(baseStyle);
         float? line = null, multiple = null;
         float before = 0, after = 0;
         if (spacing is { Unit: <= 1 } sp && sp.Line > 0 && sp.Before >= 0 && sp.After >= 0)
@@ -304,8 +319,8 @@ internal sealed partial class CdrReader
             4 or 5 => TextAlign.Justify,
             _ => TextAlign.Left,
         };
-        static float Points(double inches) => double.IsFinite(inches) ? (float)Math.Clamp(inches * 72, -1e6, 1e6) : 0;
-        return new CdrStyleLayout(textAlign, Points(indent.Left), Points(indent.Right), Points(indent.FirstLine), before, after, line, multiple);
+        static float Indent(double inches) => double.IsFinite(inches) ? (float)Math.Clamp(inches * 72, -1e6, 1e6) : 0;
+        return new CdrStyleLayout(textAlign, Indent(indent.Left), Indent(indent.Right), Indent(indent.FirstLine), before, after, line, multiple);
     }
 
     /// <summary>The character formatting a style gives (9.3), following its parents, then the object's style for what it leaves.</summary>
@@ -313,7 +328,7 @@ internal sealed partial class CdrReader
     {
         CdrRunStyle Of(uint s)
         {
-            CdrFontEntry? font = _styles.Resolve<CdrFontEntry>(s, st => st.FontRef != 0 && _styles.Fonts.TryGetValue(st.FontRef, out CdrFontEntry fe) ? fe : null);
+            CdrFontEntry? font = _styles.Of(s).Font;
             return new CdrRunStyle
             {
                 Font = font?.Font,
@@ -329,11 +344,14 @@ internal sealed partial class CdrReader
         return style != objectStyle && objectStyle != 0 ? Of(objectStyle).Over(own) : own;
     }
 
+    /// <summary>The size of text in points, kept within what lays out.</summary>
+    private static float Points(CdrRunStyle style) => (float)Math.Clamp((style.Size ?? DefaultTextSize) * 72, 0.1, 10_000);
+
     /// <summary>A run's formatting for the painter: its font, size, weight, slant, colour and shift.</summary>
     private OdgRunStyle RunStyle(CdrRunStyle style, float opacity)
     {
         string family = style.FontName ?? (style.Font is ushort f && Font(f) is { } font ? font.Name : "");
-        float size = (float)Math.Clamp((style.Size ?? DefaultTextSize) * 72, 0.1, 10_000);
+        float size = Points(style);
         uint word = style.StyleWord ?? 0x40;
         bool bold = word is 0x1000 or 0x2000, italic = word is 0x80 or 0x2000;
         RgbaF32 color = style.Color is CdrColor c ? _colors.ToRgb(c) : TextColor(style.Fill);

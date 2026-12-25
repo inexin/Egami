@@ -332,6 +332,11 @@ internal sealed class AnimatablePath
         _keys = keys;
     }
 
+    public bool IsAnimated => _keys is not null;
+
+    /// <summary>The same keyframes, looping another way.</summary>
+    public AnimatablePath WithLoop(Loop? loop) => new(_keys!) { Loop = loop };
+
     /// <summary>Gets or sets how the shape goes on outside its keyframes; a shape only repeats, so adding on is left out.</summary>
     public Loop? Loop { get; set; }
 

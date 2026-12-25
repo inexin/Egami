@@ -19,6 +19,12 @@ internal static class CdrGeometry
     /// <summary>The most elements a polygon or star builds (4.4).</summary>
     private const int MaxPolygonPoints = 16384;
 
+    /// <summary>The most base points a polygon or star walks: points that merge add nothing, so the elements alone do not end it.</summary>
+    private const int MaxPolygonSteps = 16 * MaxPolygonPoints;
+
+    /// <summary>The largest size or radius factor, in inches: far past any page, and short of what overflows a float once placed.</summary>
+    private const double MaxExtent = 1e6;
+
     /// <summary>Reads a rectangle (4.1) and builds its outline: corners round, scalloped or chamfered.</summary>
     public static Path Rectangle(ref CdrData data)
     {
@@ -64,6 +70,7 @@ internal static class CdrGeometry
             }
         }
 
+        CheckExtent(w, h);
         return RoundedRectangle(w, h, [Math.Abs(r0), Math.Abs(r1), Math.Abs(r2), Math.Abs(r3)], sx, sy, corner);
     }
 
@@ -114,6 +121,14 @@ internal static class CdrGeometry
             default:
                 builder.CubicTo(from + ((at - from) * Kappa), to + ((at - to) * Kappa), to);
                 break;
+        }
+    }
+
+    private static void CheckExtent(double x, double y)
+    {
+        if (!(Math.Abs(x) <= MaxExtent && Math.Abs(y) <= MaxExtent))
+        {
+            throw new CdrTruncatedException("its size is out of range");
         }
     }
 
@@ -204,8 +219,9 @@ internal static class CdrGeometry
     /// A polygon or star (4.4): the base segment from the geometry turned round the centre for each corner, scaled by the
     /// radii and moved to the centre.
     /// </summary>
-    public static Path Polygon(ref CdrData geometry, ref CdrData parameters)
+    public static Path Polygon(ref CdrData geometry, ref CdrData parameters, out int built)
     {
+        built = 0;
         int count = geometry.U16();
         geometry.Skip(2);
         int size = geometry.Wide ? 8 : 4;
@@ -231,6 +247,7 @@ internal static class CdrGeometry
 
         double rx = parameters.F64(), ry = parameters.F64();
         double cx = parameters.Coord(), cy = parameters.Coord();
+        CheckExtent(rx, ry);
         uint step = k > 1 ? k : k2;
         if (corners == 0 || corners > MaxPolygonPoints || count == 0)
         {
@@ -240,10 +257,12 @@ internal static class CdrGeometry
         List<Vector2> points = [];
         List<byte> kinds = [];
         double angle = 2 * Math.PI / corners;
+        long steps = 0;
         void Append(Vector2[] segment, int turnSteps, double unit)
         {
             double t = turnSteps * unit;
             float c = (float)Math.Cos(t), s = (float)Math.Sin(t);
+            steps += segment.Length;
             for (int i = 0; i < segment.Length; i++)
             {
                 Vector2 p = segment[i];
@@ -267,7 +286,7 @@ internal static class CdrGeometry
 
         if (step != 0 && corners % step != 0)
         {
-            for (int i = 0; i < corners && points.Count < MaxPolygonPoints; i++)
+            for (int i = 0; i < corners && points.Count < MaxPolygonPoints && steps < MaxPolygonSteps; i++)
             {
                 Append(base_, (int)(i * step), angle);
             }
@@ -277,10 +296,10 @@ internal static class CdrGeometry
         else
         {
             int loops = (int)Math.Max(1, step);
-            for (int loop = 0; loop < loops && points.Count < MaxPolygonPoints; loop++)
+            for (int loop = 0; loop < loops && points.Count < MaxPolygonPoints && steps < MaxPolygonSteps; loop++)
             {
                 int first = points.Count;
-                for (int i = 0; i < corners / loops && points.Count < MaxPolygonPoints; i++)
+                for (int i = 0; i < corners / loops && points.Count < MaxPolygonPoints && steps < MaxPolygonSteps; i++)
                 {
                     Append(base_, (int)(loop + (i * loops)), angle);
                 }
@@ -299,6 +318,7 @@ internal static class CdrGeometry
             points[i] = Vector2.Transform(points[i], place);
         }
 
+        built = points.Count;
         return CdrPaths.FromPoints(points.ToArray(), kinds.ToArray(), out _);
 
         static void Close(List<byte> kinds)
@@ -365,63 +385,32 @@ internal static class CdrGeometry
                 return;
         }
 
-        // A clamped uniform cubic B-spline: knots 0,0,0,0,1,...,m,m,m,m. Inserting every inner knot until it is triple
-        // leaves the Bézier control points.
-        int n = run.Length;
-        int m = n - 3;
-        List<double> knots = [0, 0, 0, 0];
-        for (int i = 1; i < m; i++)
+        // A clamped uniform cubic B-spline: knots 0,0,0,0,1,...,m,m,m,m. Each span's Bezier points are its blossom at the
+        // span's two knots, taken from the four control points that reach it, so a run takes time in proportion to its length.
+        int m = run.Length - 3;
+        for (int span = 0; span < m; span++)
         {
-            knots.Add(i);
-        }
-
-        knots.AddRange([m, m, m, m]);
-        List<Vector2> control = [.. run];
-        for (int i = 1; i < m; i++)
-        {
-            for (int times = 0; times < 2; times++)
-            {
-                Insert(knots, control, i);
-            }
-        }
-
-        for (int i = 1; i + 2 < control.Count; i += 3)
-        {
-            builder.CubicTo(control[i], control[i + 1], control[i + 2]);
+            double a = span, b = span + 1;
+            builder.CubicTo(Blossom(run, span, a, a, b), Blossom(run, span, a, b, b), Blossom(run, span, b, b, b));
         }
     }
 
-    /// <summary>Boehm's knot insertion of the value <paramref name="u"/> into a cubic B-spline.</summary>
-    private static void Insert(List<double> knots, List<Vector2> control, double u)
+    /// <summary>The blossom of one span of a clamped uniform cubic B-spline at three values, by de Boor's steps.</summary>
+    private static Vector2 Blossom(ReadOnlySpan<Vector2> run, int span, double u1, double u2, double u3)
     {
-        const int degree = 3;
-        int k = knots.FindLastIndex(t => t <= u);
-        if (k >= knots.Count - degree - 1)
+        int m = run.Length - 3;
+        Span<Vector2> d = [run[span], run[span + 1], run[span + 2], run[span + 3]];
+        for (int r = 1; r <= 3; r++)
         {
-            k = knots.Count - degree - 2;
-        }
-
-        List<Vector2> next = new(control.Count + 1);
-        for (int i = 0; i <= control.Count; i++)
-        {
-            if (i <= k - degree)
+            double u = r == 1 ? u1 : r == 2 ? u2 : u3;
+            for (int j = 3; j >= r; j--)
             {
-                next.Add(control[i]);
-            }
-            else if (i > k)
-            {
-                next.Add(control[i - 1]);
-            }
-            else
-            {
-                double span = knots[i + degree] - knots[i];
-                float a = span > 0 ? (float)((u - knots[i]) / span) : 0;
-                next.Add(((1 - a) * control[i - 1]) + (a * control[i]));
+                double from = Math.Clamp(span + j - 3, 0, m), to = Math.Clamp(span + j + 1 - r, 0, m);
+                float t = to > from ? (float)((u - from) / (to - from)) : 0;
+                d[j] = ((1 - t) * d[j - 1]) + (t * d[j]);
             }
         }
 
-        knots.Insert(k + 1, u);
-        control.Clear();
-        control.AddRange(next);
+        return d[3];
     }
 }

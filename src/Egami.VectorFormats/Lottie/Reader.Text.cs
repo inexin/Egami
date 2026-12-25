@@ -143,10 +143,15 @@ internal sealed partial class Reader
             return null;
         }
 
-        List<TextDocument> documents = [];
-        foreach ((float time, JsonElement document) in Documents(d))
+        // Layers of one text slot share its documents, read and set once.
+        string? sid = Text(d, "sid") is string named && _slots.TryGetValue(named, out JsonElement slot) && KindOf(slot) == SlotKind.Text ? named : null;
+        if (sid is null || !_slotText.TryGetValue(sid, out TextDocument[]? documents))
         {
-            documents.Add(ReadTextDocument(document, time));
+            documents = [.. Documents(d).Select(entry => ReadTextDocument(entry.Document, entry.Time))];
+            if (sid is not null)
+            {
+                _slotText[sid] = documents;
+            }
         }
 
         List<TextAnimator> animators = [];
@@ -168,7 +173,7 @@ internal sealed partial class Reader
             _report.Warn("Lottie.Unsupported", "Text on a path is drawn straight.");
         }
 
-        return new TextData { Documents = [.. documents], Animators = [.. animators], Sources = _text, Grouping = grouping, Alignment = alignment };
+        return new TextData { Documents = documents, Animators = [.. animators], Sources = _text, Grouping = grouping, Alignment = alignment };
     }
 
     private TextDocument ReadTextDocument(JsonElement item, float time)

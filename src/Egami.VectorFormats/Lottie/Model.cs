@@ -66,7 +66,8 @@ internal sealed class Transform
         return Matrix3x2.CreateRotation(axis) * new Matrix3x2(1, 0, slant, 1, 0, 0) * Matrix3x2.CreateRotation(-axis);
     }
 
-    // The direction of travel, taken over a hundredth of a frame inside the keyframes' range.
+    // The direction of travel, taken over a hundredth of a frame inside the keyframes' range, or over more where the move in
+    // that time is too small to tell from the position's own rounding, as where it eases in or out.
     private float Heading(double frame)
     {
         IReadOnlyList<Keyframe> x = (Position ?? PositionX)?.Keys ?? [];
@@ -79,8 +80,36 @@ internal sealed class Transform
         double first = Math.Min(x.Count > 0 ? x[0].Time : float.MaxValue, y.Count > 0 ? y[0].Time : float.MaxValue);
         double last = Math.Max(x.Count > 0 ? x[^1].Time : float.MinValue, y.Count > 0 ? y[^1].Time : float.MinValue);
         double at = Math.Max(first, Math.Min(frame, last - 0.01));
-        Vector2 step = PositionAt(at + 0.01) - PositionAt(at);
+        Vector2 from = PositionAt(at), step = PositionAt(at + 0.01) - from;
+        float least = 3e-5f * MathF.Max(1, MathF.Max(MathF.Abs(from.X), MathF.Abs(from.Y)));
+        if (step.LengthSquared() < least * least)
+        {
+            // Within the keyframes around the frame only, so that a hold or a pause keeps no direction.
+            double start = first, end = last;
+            Narrow(x, at, ref start, ref end);
+            Narrow(y, at, ref start, ref end);
+            for (double span = 0.02; span / 2 < end - start && step.LengthSquared() < least * least; span *= 2)
+            {
+                double low = Math.Max(start, Math.Min(at, end - span));
+                step = PositionAt(Math.Min(end, low + span)) - PositionAt(low);
+            }
+        }
+
         return step == Vector2.Zero ? 0 : MathF.Atan2(step.Y, step.X);
+    }
+
+    // Narrows a time range to the two keyframes around a frame. A hold moves nowhere between them, so it empties the range.
+    private static void Narrow(IReadOnlyList<Keyframe> keys, double frame, ref double start, ref double end)
+    {
+        for (int i = keys.Count - 2; i >= 0; i--)
+        {
+            if (keys[i].Time <= frame)
+            {
+                start = Math.Max(start, keys[i].Time);
+                end = keys[i].Hold ? start : Math.Min(end, keys[i + 1].Time);
+                return;
+            }
+        }
     }
 }
 
@@ -309,4 +338,7 @@ internal sealed class Layer
 internal sealed class Composition
 {
     public required Layer[] Layers { get; init; }
+
+    /// <summary>Gets how many compositions nest in it, itself counted.</summary>
+    public int Height { get; init; } = 1;
 }

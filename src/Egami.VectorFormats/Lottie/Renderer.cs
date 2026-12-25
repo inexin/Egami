@@ -17,7 +17,27 @@ internal sealed partial class Renderer(Document document)
     private static readonly LayerOptions IntersectLayer = new() { BlendMode = Operations.BlendMode.DestinationIn };
     private static readonly SolidPaint White = new(new RgbaF32(1, 1, 1, 1));
 
+    /// <summary>
+    /// How many pixels the layers for opacity, blending, masks and mattes of one frame may cover together, or as many as 1,024
+    /// layers the size of a larger canvas.
+    /// </summary>
+    private const long MaxLayerPixels = 4_000_000_000;
+
+    /// <summary>What a layer counts at least, however little the clip shows.</summary>
+    private const long LeastLayerPixels = 4096;
+
+    /// <summary>How deep repeaters may draw within repeaters.</summary>
+    private const int MaxRepeaterDepth = 128;
+
+    /// <summary>The most dashes a stroke is cut into, and what one counts, as points of outlines do.</summary>
+    private const int MaxDashes = 1_000_000;
+
+    private const long DashWork = 16;
+
     private long _work;
+    private long _layerPixels;
+    private int _mattes;
+    private int _repeaters;
 
     public void Draw(Canvas canvas, double frame) => DrawComposition(canvas, document.Root, frame);
 
@@ -26,6 +46,24 @@ internal sealed partial class Renderer(Document document)
         if ((_work += work) > MaxWork)
         {
             throw new LimitExceededException("MaxDrawingWork", MaxWork, _work);
+        }
+    }
+
+    // Counts a layer about to start: it takes the memory and the time of the pixels its clip shows.
+    private void CountLayer(Canvas canvas)
+    {
+        if (_measuring)
+        {
+            return;
+        }
+
+        RectF shown = canvas.DeviceClipBounds;
+        double pixels = (double)shown.Width * shown.Height;
+        _layerPixels += pixels >= LeastLayerPixels ? (long)Math.Min(pixels, int.MaxValue) : LeastLayerPixels;
+        long most = Math.Max(MaxLayerPixels, (long)(1024.0 * canvas.Width * canvas.Height));
+        if (_layerPixels > most)
+        {
+            throw new LimitExceededException("MaxLayerPixels", most, _layerPixels);
         }
     }
 
@@ -62,6 +100,7 @@ internal sealed partial class Renderer(Document document)
                 return;
             }
 
+            CountLayer(canvas);
             int blended = canvas.SaveLayer(new LayerOptions { BlendMode = layer.Blend });
             DrawContent(canvas, layer, frame, opacity);
             canvas.RestoreToCount(blended);
@@ -76,11 +115,21 @@ internal sealed partial class Renderer(Document document)
                 // A hidden layer still shapes a matte.
                 if (InTime(source, frame))
                 {
+                    // Mattes within precompositions within mattes add up past what one composition's chain may hold.
+                    if (_mattes >= Reader.MaxDepth)
+                    {
+                        throw new LimitExceededException("MaxMatteDepth", Reader.MaxDepth, _mattes + 1L);
+                    }
+
+                    _mattes++;
+                    CountLayer(to);
                     DrawLayer(to, source, frame);
+                    _mattes--;
                 }
             },
             kind,
             transfer: transfer);
+        CountLayer(canvas);
         int count = canvas.SaveLayer(new LayerOptions { Mask = mask, BlendMode = layer.Blend });
         DrawContent(canvas, layer, frame, opacity);
         canvas.RestoreToCount(count);
@@ -122,6 +171,7 @@ internal sealed partial class Renderer(Document document)
         bool direct = !effects && layer.Kind is LayerKind.Solid or LayerKind.Image;
         if (opacity < 1 && !direct)
         {
+            CountLayer(canvas);
             canvas.SaveLayer(opacity);
         }
 
@@ -172,6 +222,7 @@ internal sealed partial class Renderer(Document document)
                     // Blend modes inside a precomposition mix with its own layers only.
                     if (Array.Exists(content.Layers, l => l.Blend != Operations.BlendMode.SourceOver))
                     {
+                        CountLayer(canvas);
                         canvas.SaveLayer(1f);
                     }
 
@@ -213,6 +264,7 @@ internal sealed partial class Renderer(Document document)
             canvas.Concat(look.Matrix);
             if (look.Opacity < 1)
             {
+                CountLayer(canvas);
                 canvas.SaveLayer(look.Opacity);
             }
 
@@ -282,6 +334,7 @@ internal sealed partial class Renderer(Document document)
             return;
         }
 
+        CountLayer(canvas);
         canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(to => DrawMasks(to, layer.Masks, frame), SoftMaskKind.Alpha) });
     }
 
@@ -345,6 +398,7 @@ internal sealed partial class Renderer(Document document)
             }
             else
             {
+                CountLayer(canvas);
                 int count = canvas.SaveLayer(IntersectLayer);
                 canvas.FillPath(path, paint);
                 canvas.RestoreToCount(count);
@@ -356,9 +410,20 @@ internal sealed partial class Renderer(Document document)
     // Only the items before position count are drawn; the modifiers after them still shape them.
     private void DrawGroup(Canvas canvas, ShapeItem[] items, int count, double frame, List<ShapeItem>? modifiers)
     {
-        for (int i = count - 1; i >= 0; i--)
+        // The modifiers after the item looked at, the last first, and what a group there is shaped by.
+        List<ShapeItem>? after = null;
+        List<ShapeItem>? inherited = modifiers;
+        bool changed = false;
+        Count(items.Length - count);
+        for (int i = items.Length - 1; i >= 0; i--)
         {
             ShapeItem item = items[i];
+            if (i >= count)
+            {
+                Keep(item);
+                continue;
+            }
+
             Count(1);
             switch (item.Kind)
             {
@@ -372,21 +437,17 @@ internal sealed partial class Renderer(Document document)
                         }
 
                         // The group's own modifiers come first, then those of the groups around it.
-                        List<ShapeItem>? inherited = modifiers;
-                        if (items.AsSpan(i + 1).ToArray().Where(x => x.Kind != ShapeKind.Repeater && Modifiers.Is(x.Kind)).ToList() is { Count: > 0 } own)
+                        if (changed)
                         {
-                            if (modifiers is not null)
-                            {
-                                own.AddRange(modifiers);
-                            }
-
-                            inherited = own;
+                            inherited = Shaping(after!, modifiers);
+                            changed = false;
                         }
 
                         int saved = canvas.Save();
                         canvas.Concat(matrix);
                         if (opacity < 1 || item.Blend != Operations.BlendMode.SourceOver)
                         {
+                            CountLayer(canvas);
                             canvas.SaveLayer(new LayerOptions { Opacity = Math.Min(opacity, 1), BlendMode = item.Blend });
                         }
 
@@ -423,20 +484,50 @@ internal sealed partial class Renderer(Document document)
 
                         if (contours.Count > 0)
                         {
-                            Count(PaintWork + Modifiers.Points(contours));
+                            Count(PaintWork + Modifiers.Points(contours) + (item.Kind is ShapeKind.GradientFill or ShapeKind.GradientStroke ? item.Gradient.Size : 0));
                             Paint(canvas, item, contours, opacity, frame);
                         }
 
                         break;
                     }
             }
+
+            Keep(item);
         }
+
+        void Keep(ShapeItem item)
+        {
+            if (item.Kind != ShapeKind.Repeater && Modifiers.Is(item.Kind))
+            {
+                (after ??= []).Add(item);
+                changed = true;
+            }
+        }
+    }
+
+    // A group's modifiers in file order, then those around it.
+    private List<ShapeItem> Shaping(List<ShapeItem> after, List<ShapeItem>? around)
+    {
+        Count(after.Count + (around?.Count ?? 0L));
+        List<ShapeItem> all = [.. after];
+        all.Reverse();
+        if (around is not null)
+        {
+            all.AddRange(around);
+        }
+
+        return all;
     }
 
     private void DrawCopies(Canvas canvas, ShapeItem[] items, int at, double frame, List<ShapeItem>? modifiers)
     {
         ShapeItem repeater = items[at];
         int copies = Modifiers.Copies(repeater, frame);
+        if (++_repeaters > MaxRepeaterDepth)
+        {
+            throw new LimitExceededException("MaxRepeaterDepth", MaxRepeaterDepth, _repeaters);
+        }
+
         for (int k = 0; k < copies; k++)
         {
             Count(1);
@@ -454,12 +545,15 @@ internal sealed partial class Renderer(Document document)
             canvas.Concat(matrix);
             if (opacity < 1)
             {
+                CountLayer(canvas);
                 canvas.SaveLayer(opacity);
             }
 
             DrawGroup(canvas, items, at, frame, modifiers);
             canvas.RestoreToCount(saved);
         }
+
+        _repeaters--;
     }
 
     // The outlines of the shapes before position limit, reshaped by the modifiers that follow each.
@@ -573,7 +667,7 @@ internal sealed partial class Renderer(Document document)
         }
     }
 
-    private static void Paint(Canvas canvas, ShapeItem style, List<Contour> contours, float opacity, double frame)
+    private void Paint(Canvas canvas, ShapeItem style, List<Contour> contours, float opacity, double frame)
     {
         PathBuilder builder = new();
         foreach (Contour contour in contours)
@@ -622,6 +716,12 @@ internal sealed partial class Renderer(Document document)
             return;
         }
 
+        DashPattern? dash = Dashes(style, frame);
+        if (dash is not null)
+        {
+            CountDashes(contours, dash);
+        }
+
         canvas.StrokePath(
             path,
             new Stroke(width)
@@ -629,9 +729,37 @@ internal sealed partial class Renderer(Document document)
                 Cap = style.Cap,
                 Join = style.Join,
                 MiterLimit = Math.Max(1, style.MiterLimit.Scalar(frame, 4)),
-                Dash = Dashes(style, frame),
+                Dash = dash,
             },
             paint);
+    }
+
+    // Each dash is outlined by itself. The lines through the control points are no shorter than the curves they steer.
+    private void CountDashes(List<Contour> contours, DashPattern dash)
+    {
+        IReadOnlyList<float> intervals = dash.Intervals;
+        double period = 0;
+        for (int i = 0; i < intervals.Count; i++)
+        {
+            period += intervals[i];
+        }
+
+        double length = 0;
+        foreach (Contour contour in contours)
+        {
+            for (int i = 1; i < contour.Points.Count; i++)
+            {
+                length += Vector2.Distance(contour.Points[i - 1], contour.Points[i]);
+            }
+
+            if (contour.Points.Count > 1)
+            {
+                length += Vector2.Distance(contour.Points[^1], contour.Points[0]);
+            }
+        }
+
+        double dashes = length / period * (intervals.Count / 2);
+        Count(dashes < MaxDashes ? (long)dashes * DashWork : MaxDashes * DashWork);
     }
 
     private static DashPattern? Dashes(ShapeItem style, double frame)
@@ -694,13 +822,11 @@ internal sealed partial class Renderer(Document document)
         }
 
         int alphas = (values.Length - (colors * 4)) / 2;
-        SortedSet<float> offsets = [];
         float last = 0;
         float[] colorAt = new float[colors];
         for (int i = 0; i < colors; i++)
         {
             colorAt[i] = last = Math.Clamp(values[i * 4], last, 1);
-            offsets.Add(last);
         }
 
         float[] alphaAt = new float[alphas];
@@ -708,7 +834,6 @@ internal sealed partial class Renderer(Document document)
         for (int i = 0; i < alphas; i++)
         {
             alphaAt[i] = last = Math.Clamp(values[(colors * 4) + (i * 2)], last, 1);
-            offsets.Add(last);
         }
 
         if (alphas == 0)
@@ -723,27 +848,33 @@ internal sealed partial class Renderer(Document document)
             return plain;
         }
 
+        // Both lists rise, so one walk meets every offset of either once, in order.
         List<GradientStop> stops = [];
-        foreach (float offset in offsets)
+        for (int c = 0, o = 0; c < colors || o < alphas;)
         {
-            (int a, int b, float f) = Between(colorAt, offset);
-            float Channel(int c) => Unit(float.Lerp(values[(a * 4) + c], values[(b * 4) + c], f));
-            (int x, int y, float g) = Between(alphaAt, offset);
+            float offset = o >= alphas || (c < colors && colorAt[c] <= alphaAt[o]) ? colorAt[c] : alphaAt[o];
+            (int a, int b, float f) = Between(colorAt, c, offset);
+            float Channel(int channel) => Unit(float.Lerp(values[(a * 4) + channel], values[(b * 4) + channel], f));
+            (int x, int y, float g) = Between(alphaAt, o, offset);
             float alpha = Unit(float.Lerp(values[(colors * 4) + (x * 2) + 1], values[(colors * 4) + (y * 2) + 1], g));
             stops.Add(new GradientStop(offset, new RgbaF32(Channel(1), Channel(2), Channel(3), alpha)));
+            while (c < colors && colorAt[c] <= offset)
+            {
+                c++;
+            }
+
+            while (o < alphas && alphaAt[o] <= offset)
+            {
+                o++;
+            }
         }
 
         return [.. stops];
     }
 
-    private static (int Before, int After, float Factor) Between(float[] offsets, float at)
+    // The stops around an offset, where after is the first stop not before it.
+    private static (int Before, int After, float Factor) Between(float[] offsets, int after, float at)
     {
-        int after = 0;
-        while (after < offsets.Length && offsets[after] < at)
-        {
-            after++;
-        }
-
         if (after == 0)
         {
             return (0, 0, 0);

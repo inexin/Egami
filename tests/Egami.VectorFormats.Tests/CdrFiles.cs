@@ -157,6 +157,9 @@ internal sealed class CdrFiles(int version = 1300)
 
     public byte[] Uniform(uint id, byte[] color) => Fild(id, 1, [.. Zeros(Version >= 1300 ? 13 : 2), .. color]);
 
+    /// <summary>A vector pattern fill of a <c>vect</c> list, on a tile one inch square (version 13 and later).</summary>
+    public byte[] VectorFill(uint id, uint vector) => Fild(id, 10, [.. Coord(1), .. Coord(1), .. Zeros(4), .. U16(0), 0, .. Zeros(17), .. U32(vector)]);
+
     /// <summary>A fountain fill: kind 1 linear, 2 radial, 3 conical, 4 square; angle in degrees; stops at 0 to 100.</summary>
     public byte[] Fountain(uint id, int kind, double angle, (int Position, byte[] Color)[] stops, int pad = 0, int cx = 0, int cy = 0, int mid = 50)
     {

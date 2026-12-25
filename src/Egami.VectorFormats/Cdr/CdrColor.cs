@@ -17,12 +17,28 @@ internal readonly record struct CdrColor(ushort Model, ushort Palette, uint Valu
     public static CdrColor? Parse(string text)
     {
         string[] fields = text.Split(',');
-        int tilde = Array.IndexOf(fields, "~");
-        if (tilde >= 0 && tilde + 3 < fields.Length && Parse(string.Join(',', fields[(tilde + 3)..])) is { } fallback)
+
+        // Each "~" starts a further fallback: the last that is a colour wins. A loop, since a file may hold any number.
+        List<int> starts = [0];
+        for (int tilde; (tilde = Array.IndexOf(fields, "~", starts[^1])) >= 0 && tilde + 3 < fields.Length;)
         {
-            return fallback;
+            starts.Add(tilde + 3);
         }
 
+        for (int i = starts.Count - 1; i >= 0; i--)
+        {
+            if (ParseAt(fields.AsSpan(starts[i])) is { } color)
+            {
+                return color;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>The colour that fields start, or null.</summary>
+    private static CdrColor? ParseAt(ReadOnlySpan<string> fields)
+    {
         if (fields.Length < 3)
         {
             return null;
@@ -65,7 +81,7 @@ internal readonly record struct CdrColor(ushort Model, ushort Palette, uint Valu
             _ => 0,
         };
         List<uint> values = [];
-        for (int i = 2; i < fields.Length && (tilde < 0 || i < tilde); i++)
+        for (int i = 2; i < fields.Length && values.Count < 5; i++)
         {
             if (!double.TryParse(fields[i], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out double v))
             {

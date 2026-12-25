@@ -93,11 +93,15 @@ internal sealed class CdrFile
     private readonly List<byte[]> _streams = [];
     private int _nodes;
 
-    private CdrFile(OdgReport report, long limit)
+    private CdrFile(OdgReport report, long limit, CdrBudget budget)
     {
         _report = report;
         _limit = limit;
+        Budget = budget;
     }
+
+    /// <summary>Gets the memory the load may still take, which the reader counts against too.</summary>
+    public CdrBudget Budget { get; }
 
     /// <summary>Gets the version from the RIFF header, 100 times CorelDRAW's major version.</summary>
     public int Version { get; private set; }
@@ -141,7 +145,7 @@ internal sealed class CdrFile
     /// <exception cref="LimitExceededException">Past a limit.</exception>
     public static CdrFile Read(byte[] data, SafetyLimits limits, OdgReport report)
     {
-        CdrFile file = new(report, Math.Min(limits.MaxTotalBytes, OdfPackage.MaxPackageBytes));
+        CdrFile file = new(report, Math.Min(limits.MaxTotalBytes, OdfPackage.MaxPackageBytes), new CdrBudget(limits.MaxTotalBytes));
         if (IsWl(data))
         {
             throw new UnsupportedFormatException("The file is a CorelDRAW 1 or 2 drawing (WL); drawings that old are not read. Save it from a later CorelDRAW.");
@@ -204,6 +208,7 @@ internal sealed class CdrFile
 
                 byte[] bytes = OdfPackage.ReadEntry(entry, _limit - total);
                 total += bytes.Length;
+                Budget.Charge(bytes.Length);
                 files.TryAdd(OdfPackage.NormalizePath(entry.FullName), bytes);
             }
         }
@@ -400,6 +405,8 @@ internal sealed class CdrFile
                     throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _limit, output.Length + read);
                 }
 
+                // Every list's inflated bytes are kept, so they count together.
+                Budget.Charge(read);
                 output.Write(chunk, 0, read);
             }
 

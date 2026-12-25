@@ -48,6 +48,7 @@ internal sealed partial class Renderer
                         canvas.Concat(matrix);
                         if (opacity < 1)
                         {
+                            CountLayer(canvas);
                             canvas.SaveLayer(opacity);
                         }
 
@@ -71,6 +72,7 @@ internal sealed partial class Renderer
                     int style = (int)MathF.Round(effect.Number(10, frame, 1));
                     if (style == 3)
                     {
+                        CountLayer(canvas);
                         canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(to => StrokeMasks(to, layer, effect, frame, world), SoftMaskKind.Alpha) });
                         DrawEffects(canvas, layer, count - 1, frame, world);
                     }
@@ -148,6 +150,8 @@ internal sealed partial class Renderer
 
         Matrix3x2 matrix = canvas.Matrix;
         RectF shown = canvas.DeviceClipBounds, area = shown;
+        // The drawing that follows counts what measuring did, so it is not counted twice; a layer left out keeps it.
+        long before = _work;
         if (!fills && RasterOps.Reach(Filter) is OperationReach reach && Measure(canvas, layer, first, frame, world) is RectF content)
         {
             // What the content reaches, grown by the filters' reach: the pixels beyond stay empty whatever the filters do.
@@ -161,6 +165,7 @@ internal sealed partial class Renderer
             area = RectF.FromEdges(MathF.Floor(grown.X), MathF.Floor(grown.Y), MathF.Ceiling(grown.Right), MathF.Ceiling(grown.Bottom));
         }
 
+        _work = before;
         double pixels = area.Intersect(shown).Width * (double)area.Intersect(shown).Height;
         Count(double.IsFinite(pixels) ? (long)Math.Min(pixels / PixelsPerWork, int.MaxValue) * steps.Count : 0);
 
@@ -177,12 +182,9 @@ internal sealed partial class Renderer
         using BoundsCanvas bounds = new(canvas.Width, canvas.Height);
         bounds.SetMatrix(canvas.Matrix);
 
-        // The drawing that follows counts the same work, so it is not counted twice.
-        long work = _work;
         _measuring = true;
         DrawEffects(bounds, layer, count, frame, world);
         _measuring = false;
-        _work = work;
         return bounds.Extent;
     }
 
@@ -249,6 +251,7 @@ internal sealed partial class Renderer
         if (sigma > 0.05f && float.IsFinite(sigma))
         {
             SolidPaint soft = White with { Blur = new MaskBlur(Math.Min(sigma, MaskBlur.MaxSigma)) };
+            CountLayer(canvas);
             canvas.SaveLayer(new LayerOptions { Mask = new SoftMask(to => to.FillPath(kept, soft), SoftMaskKind.Alpha) });
         }
         else
@@ -309,9 +312,15 @@ internal sealed partial class Renderer
         }
 
         RgbaF32 color = effect.Color(3, frame, 1);
+        DashPattern? dots = gap > width ? new DashPattern([0.01f, gap]) : null;
+        if (dots is not null)
+        {
+            CountDashes(contours, dots);
+        }
+
         canvas.StrokePath(
             path,
-            new Stroke(width) { Cap = LineCap.Round, Join = LineJoin.Round, Dash = gap > width ? new DashPattern([0.01f, gap]) : null },
+            new Stroke(width) { Cap = LineCap.Round, Join = LineJoin.Round, Dash = dots },
             new SolidPaint(color with { A = opacity }));
         canvas.RestoreToCount(saved);
     }

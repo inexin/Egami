@@ -39,17 +39,22 @@ internal sealed class CmxReader
     private readonly List<(int Flags, int CapJoin)> _lineStyles = [];
     private readonly List<CdrOutline> _outlines = [];
     private readonly HashSet<string> _warned = [];
+    private readonly HashSet<int> _jumpedBack = [];
+    private readonly Dictionary<int, (int Width, int Height, byte[] Bits)?> _patternsAt = [];
+    private readonly Dictionary<int, CdrImage?> _imagesAt = [];
+    private readonly CdrBudget _budget;
     private int _commands;
 
-    private CmxReader(byte[] data, EgamiContext context, OdgReport report)
+    private CmxReader(byte[] data, EgamiContext context, OdgReport report, CdrBudget budget)
     {
+        _budget = budget;
         _data = data;
         _report = report;
         _context = context;
         _big = data[..4].AsSpan().SequenceEqual("RIFX"u8) || data[Header + 0x30] == '4';
         _wide = data[Header + 0x34] != '2';
         _version = _wide ? 600 : 500;
-        _looks = new CdrReader(report, context, _version);
+        _looks = new CdrReader(report, context, _version, budget);
     }
 
     /// <summary>Returns whether bytes start a CMX drawing: <c>RIFF</c> or <c>RIFX</c>, a length, then <c>CMX</c> in either case, or CorelDRAW 7's <c>CDRX</c>.</summary>
@@ -63,9 +68,10 @@ internal sealed class CmxReader
     /// <exception cref="LimitExceededException">The drawing is past a limit.</exception>
     public static OdgDocument Read(byte[] data, EgamiContext context, OdgReport report)
     {
+        CdrBudget budget = new(context.Limits.MaxTotalBytes);
         if (data.Length >= 12 && data.AsSpan(8, 4).SequenceEqual("CDRX"u8))
         {
-            data = Unpack(data, context.Limits);
+            data = Unpack(data, context.Limits, budget);
         }
 
         if (data.Length < Header + 0x70 || !data.AsSpan(12, 4).SequenceEqual("cont"u8))
@@ -73,7 +79,7 @@ internal sealed class CmxReader
             throw Corrupt("the file has no CMX header.");
         }
 
-        return new CmxReader(data, context, report).ReadDocument();
+        return new CmxReader(data, context, report, budget).ReadDocument();
     }
 
     private static CorruptDataException Corrupt(string problem, Exception? inner = null) => new("CMX", -1, problem, inner);
@@ -82,7 +88,7 @@ internal sealed class CmxReader
     /// The CMX file a CorelDRAW 7 clip-art file (<c>CDRX</c>) holds: the bytes before its <c>pack</c> chunk, then the chunk's
     /// deflated body (a <c>u32</c> size, <c>CPng</c>, two <c>u16</c>s, then a zlib stream), which the header's offsets count into.
     /// </summary>
-    private static byte[] Unpack(byte[] data, SafetyLimits limits)
+    private static byte[] Unpack(byte[] data, SafetyLimits limits, CdrBudget budget)
     {
         int offset = 12;
         while (offset + 8 <= data.Length)
@@ -103,6 +109,13 @@ internal sealed class CmxReader
                     throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, total);
                 }
 
+                // Deflate packs no tighter than about 1032 to 1, so a larger size is not one the body can give.
+                if (unpacked > (size - 12) * 1032L)
+                {
+                    throw Corrupt("the clip-art file's packed body is shorter than the size it declares.");
+                }
+
+                budget.Charge(total);
                 byte[] result = new byte[total];
                 data.AsSpan(0, offset).CopyTo(result);
                 try
@@ -111,7 +124,7 @@ internal sealed class CmxReader
                     using ZLibStream inflate = new(source, CompressionMode.Decompress);
                     inflate.ReadAtLeast(result.AsSpan(offset), (int)unpacked, throwOnEndOfStream: true);
                 }
-                catch (Exception e) when (e is InvalidDataException or EndOfStreamException)
+                catch (Exception e) when (e is InvalidDataException or IOException)
                 {
                     throw Corrupt("the clip-art file's packed body does not inflate.", e);
                 }
@@ -495,9 +508,18 @@ internal sealed class CmxReader
         {
             uint offset = table.U32();
             table.Skip(Math.Min(table.Remaining, Math.Max(0, recordSize - 4)));
-            if (Image((int)Math.Min(offset, int.MaxValue)) is { } bytes && Bmp(bytes) is { } bits)
+            // Entries may name the same picture: it is decoded and kept once.
+            int at = (int)Math.Min(offset, int.MaxValue);
+            if (!_patternsAt.TryGetValue(at, out (int Width, int Height, byte[] Bits)? bits))
             {
-                _looks.Patterns[(uint)i] = bits;
+                bits = Image(at) is { } bytes ? Bmp(bytes) : null;
+                _budget.Charge(bits?.Bits.Length ?? 0);
+                _patternsAt[at] = bits;
+            }
+
+            if (bits is { } found)
+            {
+                _looks.Patterns[(uint)i] = found;
             }
         }
     }
@@ -511,17 +533,35 @@ internal sealed class CmxReader
             uint offset = table.U32();
             int type = table.U16();
             table.Skip(Math.Min(table.Remaining, Math.Max(0, recordSize - 6)));
-            if (type != 0x11 || Image((int)Math.Min(offset, int.MaxValue)) is not { } bytes)
+            int at = (int)Math.Min(offset, int.MaxValue);
+            if (type != 0x11)
             {
                 continue;
             }
 
+            if (_imagesAt.TryGetValue(at, out CdrImage? known))
+            {
+                if (known is not null)
+                {
+                    _looks.Images[(uint)i] = known;
+                }
+
+                continue;
+            }
+
+            _imagesAt[at] = null;
+            if (Image(at) is not { } bytes)
+            {
+                continue;
+            }
+
+            _budget.Charge(bytes.Length);
             try
             {
                 CdrData block = new(bytes, _version, _big);
                 if (bytes.Length >= 2 && bytes[0] == 'R' && bytes[1] == 'I')
                 {
-                    _looks.Images[(uint)i] = CdrImage.ReadBlock(ref block, _looks.Colors, _context);
+                    _looks.Images[(uint)i] = _imagesAt[at] = CdrImage.ReadBlock(ref block, _looks.Colors, _context, _budget);
                 }
             }
             catch (CdrTruncatedException e)
@@ -684,6 +724,7 @@ internal sealed class CmxReader
         List<OdgItem> items = top;
         bool skipped = false;
         int position = offset + 8;
+        _jumpedBack.Clear();
         while (position >= 0 && position + 4 <= _data.Length)
         {
             if (++_commands > MaxCommands)
@@ -800,6 +841,14 @@ internal sealed class CmxReader
 
                         uint target = data.U32();
                         next = target < _data.Length ? (int)target : -1;
+
+                        // Each command leads to one other, so a jump back taken a second time would be taken for ever.
+                        if (next >= 0 && next < position && !_jumpedBack.Add(position))
+                        {
+                            WarnOnce("Cdr.RecordSkipped", "A CMX page jumps back to commands it has already run; the page ends there.");
+                            next = -1;
+                        }
+
                         break;
                     }
 
@@ -861,6 +910,8 @@ internal sealed class CmxReader
     /// <summary>A drawing command (5.1): an ellipse, curve, rectangle or image with its rendering attributes.</summary>
     private OdgShape? Shape(int code, CdrData data, Matrix3x2 place)
     {
+        // Pages and jumps may reach the same bytes more than once, so each object is counted.
+        _budget.Charge(CdrBudget.ObjectBytes + data.Length);
         CdrData attributes = data, geometry = data;
         Dictionary<int, (int Start, int End)>? tags = null;
         if (_wide)
@@ -999,7 +1050,8 @@ internal sealed class CmxReader
         Raster<Rgba8> raster = image.Raster ?? image.Colored(
             outline is { } l && (l.Flags & 0x01) == 0 ? _looks.Colors.ToRgb(l.Color) : new RgbaF32(0, 0, 0, 1),
             fill is CdrSolid s ? _looks.Colors.ToRgb(s.Color) : new RgbaF32(0, 0, 0, 0),
-            _context);
+            _context,
+            _budget);
         RectF destination = RectF.FromEdges((float)Math.Min(x0, x1), (float)Math.Min(y0, y1), (float)Math.Max(x0, x1), (float)Math.Max(y0, y1));
         return new OdgShape
         {

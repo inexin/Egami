@@ -206,6 +206,8 @@ internal static class EffectFilters
         float angle = effect.Number(2, frame) * (MathF.PI / 180);
         float distance = Math.Clamp(effect.Number(3, frame), -10_000, 10_000);
         Vector2 offset = Vector2.TransformNormal(new Vector2(MathF.Sin(angle), -MathF.Cos(angle)) * distance, space);
+        // The space scales the offset past what a shadow takes.
+        offset = Vector2.Clamp(offset, new Vector2(-10_000), new Vector2(10_000));
         float sigma = Math.Clamp(effect.Number(4, frame) * SoftnessToSigma * Scale(space), 0, MaxSigma);
         if (!float.IsFinite(offset.X) || !float.IsFinite(offset.Y) || !float.IsFinite(sigma))
         {
