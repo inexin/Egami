@@ -131,7 +131,15 @@ public sealed partial class SvgElement : ICssElement
             return _indexHint;
         }
 
-        _indexHint = siblings.IndexOf(this);
-        return _indexHint;
+        // One pass sets every sibling's hint, so asking all of them in turn stays linear.
+        for (int i = 0; i < siblings.Count; i++)
+        {
+            if (siblings[i] is SvgElement sibling)
+            {
+                sibling._indexHint = i;
+            }
+        }
+
+        return (uint)_indexHint < (uint)siblings.Count && ReferenceEquals(siblings[_indexHint], this) ? _indexHint : -1;
     }
 }
