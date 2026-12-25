@@ -472,6 +472,8 @@ internal sealed class LayoutTableWriter
                 {
                     graph.PopScope();
                 }
+
+                subtables.ForgetPairPos2(i + 1 < lookup.Subtables.Length ? lookup.Subtables[i + 1] : -1);
             }
 
             graph.Group = 0;

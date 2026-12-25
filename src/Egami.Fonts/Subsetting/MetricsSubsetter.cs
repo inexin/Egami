@@ -1,6 +1,7 @@
 // The kern subsetting follows fontTools' subset module (MIT) and the shaper's reading of the table (after HarfBuzz's hb-kern.hh;
 // see THIRD-PARTY-NOTICES.md); vmtx, vhea and VORG follow the OpenType specification.
 using Egami.Fonts.Layout;
+using Egami.Fonts.Parsing;
 using Egami.Fonts.Shaping;
 using Egami.Fonts.Unicode;
 
@@ -120,11 +121,29 @@ internal static class MetricsSubsetter
         long count = apple ? U32(d, 4) : U16(d, 2);
         int at = apple ? 8 : 4;
         List<byte[]> subtables = [];
+
+        // A subtable is read by its counts, not its length, so many can name the same bytes: what they read is counted together.
+        // Far above what a font needs, whose pairs are read once and whose class subtables are few.
+        long read = 0, budget = Math.Max(1 << 24, 4L * d.Length);
         for (long i = 0; i < count && at + headerSize <= d.Length; i++)
         {
             long length = apple ? U32(d, at) : U16(d, at + 2);
             int format = apple ? d[at + 5] : d[at + 4];
             int end = (int)Math.Min(d.Length, at + Math.Max(length, headerSize));
+            if (format == 0 && at + headerSize + 8 <= d.Length)
+            {
+                read += Math.Min(U16(d, at + headerSize), (d.Length - at - headerSize - 8) / 6);
+            }
+            else if (format == 2 && !retain)
+            {
+                read += map.Count;
+            }
+
+            if (read > budget)
+            {
+                throw FontErrors.Corrupt(at, "The kern table's subtables overlap.");
+            }
+
             if (format == 0)
             {
                 if (Format0(d, at, headerSize, map, apple) is byte[] pairs)
@@ -144,7 +163,7 @@ internal static class MetricsSubsetter
                 subtables.Add(d[at..end].ToArray());
             }
 
-            if (length < headerSize || length > int.MaxValue)
+            if (length < headerSize || length > d.Length - at)
             {
                 break;
             }
@@ -263,6 +282,15 @@ internal static class MetricsSubsetter
         }
 
         int[] rowValues = [.. rows], columnValues = [.. columns];
+
+        // Row i is at the array plus i rows, less the 2 that column 0's value adds; column j at 2 + 2j, so neither class is 0.
+        // Where the last row's offset would not fit, nothing is kept, so the values are not read either.
+        int leftAt = headerSize + 8, rightAt = leftAt + ClassTableSize(leftOf), arrayAt = rightAt + ClassTableSize(rightOf);
+        if (arrayAt - 2 + ((rowValues.Length - 1L) * columnValues.Length * 2) > 0xFFFF)
+        {
+            return null;
+        }
+
         short[] values = new short[rowValues.Length * columnValues.Length];
         bool any = false;
         for (int i = 0; i < rowValues.Length; i++)
@@ -281,11 +309,9 @@ internal static class MetricsSubsetter
             return null;
         }
 
-        // Row i is at the array plus i rows, less the 2 that column 0's value adds; column j at 2 + 2j, so neither class is 0.
         int rowWidth = columnValues.Length * 2;
-        int leftAt = headerSize + 8, rightAt = leftAt + ClassTableSize(leftOf), arrayAt = rightAt + ClassTableSize(rightOf);
         int length = arrayAt + (values.Length * 2);
-        if (arrayAt - 2 + ((rowValues.Length - 1) * rowWidth) > 0xFFFF || (!apple && length > 0xFFFF))
+        if (!apple && length > 0xFFFF)
         {
             return null;
         }
@@ -307,8 +333,8 @@ internal static class MetricsSubsetter
         w.U16(leftAt);
         w.U16(rightAt);
         w.U16(arrayAt);
-        ClassTable(w, leftOf, l => arrayAt - 2 + (Array.IndexOf(rowValues, l) * rowWidth));
-        ClassTable(w, rightOf, r => 2 + (Array.IndexOf(columnValues, r) * 2));
+        ClassTable(w, leftOf, l => arrayAt - 2 + (Array.BinarySearch(rowValues, l) * rowWidth));
+        ClassTable(w, rightOf, r => 2 + (Array.BinarySearch(columnValues, r) * 2));
         foreach (short value in values)
         {
             w.U16((ushort)value);

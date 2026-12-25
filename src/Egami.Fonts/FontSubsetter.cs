@@ -1,3 +1,4 @@
+using Egami.Fonts.Parsing;
 using Egami.Fonts.Shaping;
 using Egami.Fonts.Subsetting;
 using Egami.Fonts.Unicode;
@@ -587,22 +588,40 @@ public static class FontSubsetter
     /// <summary>Adds the larger variants and assembly parts MATH gives the kept glyphs; true when any were added.</summary>
     private static bool AddMathGlyphs(TypefaceMath math, SortedSet<ushort> wanted, int glyphCount)
     {
-        var added = new List<ushort>();
+        var added = new HashSet<ushort>();
+
+        // Glyphs share constructions, which are read once; distinct ones can still overlap, so what is read is counted.
+        var read = new HashSet<int>();
+        long bytes = 0;
         foreach (ushort glyph in wanted)
         {
             foreach (MathDirection direction in (ReadOnlySpan<MathDirection>)[MathDirection.Vertical, MathDirection.Horizontal])
             {
-                foreach (MathGlyphVariant variant in math.GetVariants(glyph, direction))
+                int construction = math.ConstructionOffset(glyph, direction);
+                if (construction == 0 || !read.Add(construction))
+                {
+                    continue;
+                }
+
+                IReadOnlyList<MathGlyphVariant> variants = math.GetVariants(glyph, direction);
+                bytes += 4L * variants.Count;
+                foreach (MathGlyphVariant variant in variants)
                 {
                     added.Add(variant.Glyph);
                 }
 
                 if (math.GetAssembly(glyph, direction) is { } assembly)
                 {
+                    bytes += 10L * assembly.Parts.Count;
                     foreach (MathGlyphPart part in assembly.Parts)
                     {
                         added.Add(part.Glyph);
                     }
+                }
+
+                if (bytes > Math.Max(1 << 20, 16L * math.Length))
+                {
+                    throw FontErrors.Corrupt(0, "The MATH table's structures overlap.");
                 }
             }
         }

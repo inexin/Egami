@@ -97,6 +97,11 @@ internal static partial class VariationSubsetter
         }
 
         int kept = 0;
+        if (instanceSize < 4 + (axisCount * 4))
+        {
+            instanceCount = 0;
+        }
+
         for (int i = 0; i < instanceCount && instancesAt + ((i + 1) * instanceSize) <= f.Length; i++)
         {
             int at = instancesAt + (i * instanceSize);
@@ -264,10 +269,26 @@ internal static partial class VariationSubsetter
 
         bool Ruled(int axis, Func<int, bool> holds) => axis < axisCount && pinOf[axis] is int pin && !holds(pin);
         int Fixed(int at) => (int)BigEndian.UInt32(s, at);
-        var values = new List<byte[]>();
+        // Many offsets can name one table, which is looked at and written once: values holds each kept offset's table, and
+        // tableOf the table of each offset seen (-1 for one dropped).
+        var values = new List<int>();
+        var tables = new List<byte[]>();
+        var tableOf = new Dictionary<int, int>();
+        long read = 0;
         for (int i = 0; i < valueCount; i++)
         {
             int at = (int)valuesAt + BigEndian.UInt16(s, (int)valuesAt + (i * 2));
+            if (tableOf.TryGetValue(at, out int seen))
+            {
+                if (seen >= 0)
+                {
+                    values.Add(seen);
+                }
+
+                continue;
+            }
+
+            tableOf[at] = -1;
             if (at + 8 > s.Length)
             {
                 continue;
@@ -280,6 +301,12 @@ internal static partial class VariationSubsetter
                 continue;
             }
 
+            read += size;
+            if (read > 4L * s.Length)
+            {
+                throw FontErrors.Corrupt(at, "The STAT table's axis value tables overlap.");
+            }
+
             bool dropped = format switch
             {
                 // A range's value names it where the pin is its nominal value, as fontTools' instancer keeps it.
@@ -288,7 +315,9 @@ internal static partial class VariationSubsetter
             };
             if (!dropped)
             {
-                values.Add(s.AsSpan(at, size).ToArray());
+                tableOf[at] = tables.Count;
+                values.Add(tables.Count);
+                tables.Add(s.AsSpan(at, size).ToArray());
             }
         }
 
@@ -301,13 +330,24 @@ internal static partial class VariationSubsetter
         w.PatchU16(12, values.Count);
         w.PatchU32(14, (uint)(values.Count == 0 ? 0 : offsetsAt));
         int next = values.Count * 2;
-        foreach (byte[] value in values)
+        var offsetOf = new int[tables.Count];
+        for (int t = 0; t < tables.Count; t++)
         {
-            w.U16(next);
-            next += value.Length;
+            offsetOf[t] = next;
+            next += tables[t].Length;
         }
 
-        foreach (byte[] value in values)
+        foreach (int table in values)
+        {
+            if (offsetOf[table] > ushort.MaxValue)
+            {
+                throw FontErrors.Corrupt(0, "The STAT table's axis value tables are too large for their offsets.");
+            }
+
+            w.U16(offsetOf[table]);
+        }
+
+        foreach (byte[] value in tables)
         {
             w.Bytes(value);
         }
@@ -400,8 +440,9 @@ internal static partial class VariationSubsetter
         GlyfTable glyf = face.Glyf!;
         HmtxTable? hmtx = face.Hmtx;
         GvarTable? gvar = pins.Instance?.Data.Gvar;
-        var written = new List<TupleVariation>?[oldIds.Length];
+        var written = new PackedTuples?[oldIds.Length];
         var peaks = new Dictionary<string, (short[] Peak, int Count)>();
+        long held = 0, deltas = 0;
         for (int i = 0; i < oldIds.Length; i++)
         {
             int glyph = oldIds[i];
@@ -422,8 +463,14 @@ internal static partial class VariationSubsetter
                 throw FontErrors.Corrupt(fileOffset + dataAt + start, $"Glyph {glyph}'s variation data runs past the end of the gvar table.");
             }
 
-            List<TupleVariation> tuples = PinGlyph(glyf, hmtx, gvar, pins, glyph, d.Slice((int)(dataAt + start), (int)(end - start)), shared, fileOffset + dataAt + start);
-            written[i] = tuples;
+            HoldGlyphData(ref held, end - start, d.Length, fileOffset);
+            List<TupleVariation> tuples = PinGlyph(glyf, hmtx, gvar, pins, glyph, d.Slice((int)(dataAt + start), (int)(end - start)), shared, fileOffset + dataAt + start, ref deltas);
+            if (deltas > MaxPinnedDeltas)
+            {
+                throw FontErrors.Corrupt(fileOffset, "The gvar table has too many tuples for its glyphs' points.");
+            }
+
+            written[i] = tuples.Count > 0 ? TupleVariations.Encode(tuples) : null;
             foreach (TupleVariation t in tuples)
             {
                 string key = string.Join(',', t.Peak);
@@ -443,7 +490,7 @@ internal static partial class VariationSubsetter
         long total = 0;
         for (int i = 0; i < oldIds.Length; i++)
         {
-            glyphData[i] = written[i] is { Count: > 0 } tuples ? TupleVariations.Write(tuples, sharedIndex, []) : [];
+            glyphData[i] = written[i] is { } packed ? TupleVariations.Assemble(packed, sharedIndex, []) : [];
             total += (glyphData[i].Length + 1) & ~1;
         }
 
@@ -498,11 +545,14 @@ internal static partial class VariationSubsetter
         return w.ToArray();
     }
 
+    // The tuples times the points of all the glyphs pinned, which bounds the work; large multiple-axis fonts have a tenth of it.
+    private const long MaxPinnedDeltas = 1L << 31;
+
     // A tuple's header indexes at most 4,096 shared peaks.
     private const int TupleIndexLimit = 4096;
 
     /// <summary>One glyph's tuples partly instanced at the pins.</summary>
-    private static List<TupleVariation> PinGlyph(GlyfTable glyf, HmtxTable? hmtx, GvarTable? gvar, AxisPins pins, int glyph, ReadOnlySpan<byte> data, short[] shared, long fileOffset)
+    private static List<TupleVariation> PinGlyph(GlyfTable glyf, HmtxTable? hmtx, GvarTable? gvar, AxisPins pins, int glyph, ReadOnlySpan<byte> data, short[] shared, long fileOffset, ref long deltas)
     {
         // The default outline (its points, then the four phantom points), as the instancer reads it.
         ReadOnlySpan<byte> outline = glyf.GetGlyphData(glyph, out long outlineOffset);
@@ -562,6 +612,7 @@ internal static partial class VariationSubsetter
 
         int pointCount = n + 4;
         List<TupleVariation> tuples = TupleVariations.Read(data, 0, pins.AxisCount, shared, pointCount, hasY: true, fileOffset);
+        deltas += (long)tuples.Count * pointCount;
 
         // The new default outline, as the glyf writer rounds it: only a simple glyph's points infer deltas.
         float[]? bx = null, by = null;
