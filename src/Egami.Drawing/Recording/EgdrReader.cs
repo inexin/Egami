@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Numerics;
 
 using Egami.Colors;
+using Egami.Formats;
 using Egami.Formats.Png;
 using Egami.Operations;
 using Egami.Pixels;
@@ -23,6 +24,8 @@ internal sealed class EgdrReader
     private readonly List<EncodedImage> _encoded = [];
     private readonly List<Path> _paths = [];
     private readonly List<(Picture Picture, int Depth, long Expanded)> _pictures = [];
+    private static readonly ReaderOptions FirstFrame = new() { Frames = 0..1 };
+
     private long _budget;
 
     // What all the file's pictures together may keep of rendered images.
@@ -94,14 +97,17 @@ internal sealed class EgdrReader
 
             if (type == Egdr.Image)
             {
-                Raster image = Raster.Load(payload, PngFormat.Info, _context);
+                // Only an image's first frame is ever drawn, so only it is decoded.
+                Raster image = Raster.Load(payload, PngFormat.Info, _context, FirstFrame);
                 _images.Add(image);
                 Spend(length + (image.Width * (long)image.Height * 16));
             }
             else if (type == Egdr.EncodedImageChunk)
             {
-                Spend(length);
-                _encoded.Add(EncodedImage.Load(payload.ToArray(), _context));
+                // Drawing decodes the image and keeps it, so it is charged here with its pixels, not only its bytes.
+                EncodedImage encoded = EncodedImage.Load(payload.ToArray(), _context, FirstFrame);
+                Spend(length + (encoded.Width * (long)encoded.Height * encoded.Info.Layout.BytesPerPixel));
+                _encoded.Add(encoded);
             }
             else if (type == Egdr.PathChunk)
             {
@@ -417,11 +423,19 @@ internal sealed class EgdrReader
             switch (op)
             {
                 case Egdr.Op.Save:
+                    _saves++;
                     return SaveCall.Instance;
                 case Egdr.Op.Restore:
+                    // A picture restores only what it saved, never the state of the canvas it is drawn on.
+                    if (--_saves < 0)
+                    {
+                        throw Problem("a picture restores a state it did not save.");
+                    }
+
                     return RestoreCall.Instance;
                 case Egdr.Op.SaveLayer:
                     {
+                        _saves++;
                         float opacity = F32();
                         BlendMode mode = Enum<BlendMode>();
                         byte group = U8();
@@ -883,6 +897,7 @@ internal sealed class EgdrReader
 
         private int _paintDepth;
         private int _marked;
+        private int _saves;
 
         private string ReadString()
         {

@@ -18,12 +18,12 @@ public sealed class EncodedImage
     private readonly EgamiContext? _context;
     private readonly Lazy<Raster> _decoded;
 
-    private EncodedImage(ReadOnlyMemory<byte> data, RasterInfo info, EgamiContext? context)
+    private EncodedImage(ReadOnlyMemory<byte> data, RasterInfo info, EgamiContext? context, ReaderOptions? options = null)
     {
         _data = data;
         Info = info;
         _context = context;
-        _decoded = new Lazy<Raster>(() => Raster.Load(_data, _context), LazyThreadSafetyMode.ExecutionAndPublication);
+        _decoded = new Lazy<Raster>(() => Raster.Load(_data, _context, options), LazyThreadSafetyMode.ExecutionAndPublication);
     }
 
     /// <summary>Gets the file's bytes.</summary>
@@ -48,6 +48,10 @@ public sealed class EncodedImage
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Advanced.cs" region="encoded-image"/>
     /// </example>
     public static EncodedImage Load(ReadOnlyMemory<byte> data, EgamiContext? context = null) => new(data, Raster.Probe(data, context), context);
+
+    /// <summary>An encoded image whose decode takes <paramref name="options"/>.</summary>
+    internal static EncodedImage Load(ReadOnlyMemory<byte> data, EgamiContext? context, ReaderOptions options)
+        => new(data, Raster.Probe(data, context), context, options);
 
     /// <summary>Reads a stream to its end into an encoded image.</summary>
     /// <param name="stream">The stream.</param>
