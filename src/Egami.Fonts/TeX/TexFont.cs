@@ -121,6 +121,9 @@ public sealed class TexFont
     /// </remarks>
     /// <returns>The typeface.</returns>
     /// <exception cref="InvalidOperationException"><see cref="Kind"/> is <see cref="TexFontKind.MetricsOnly"/>.</exception>
+    /// <exception cref="LimitExceededException">A bitmap glyph is larger than the context's <see cref="SafetyLimits.MaxWidth"/>,
+    /// <see cref="SafetyLimits.MaxHeight"/> or <see cref="SafetyLimits.MaxPixels"/>, or the glyphs of a bitmap font together have
+    /// more pixels than <see cref="SafetyLimits.MaxPixels"/>.</exception>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/Text.cs" region="tex-typeface"/>
     /// </example>
@@ -128,6 +131,9 @@ public sealed class TexFont
 
     /// <summary>Gets where the typeface <see cref="ToTypeface"/> makes differs from the TeX font, making it if needed.</summary>
     /// <exception cref="InvalidOperationException"><see cref="Kind"/> is <see cref="TexFontKind.MetricsOnly"/>.</exception>
+    /// <exception cref="LimitExceededException">A bitmap glyph is larger than the context's <see cref="SafetyLimits.MaxWidth"/>,
+    /// <see cref="SafetyLimits.MaxHeight"/> or <see cref="SafetyLimits.MaxPixels"/>, or the glyphs of a bitmap font together have
+    /// more pixels than <see cref="SafetyLimits.MaxPixels"/>.</exception>
     public TexTypefaceLimits TypefaceLimits
     {
         get
