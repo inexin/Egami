@@ -27,6 +27,26 @@ internal static class OdgGeometry
     /// <summary>Kappa, the control distance of a cubic Bézier quarter ellipse, as a share of the radius.</summary>
     private const double Kappa = 0.5522847498307936;
 
+    /// <summary>The furthest a point of an outline may lie from its shape's origin, in points.</summary>
+    private const float MaxCoordinate = 1e8f;
+
+    /// <summary>Returns whether a point is a number and within range.</summary>
+    public static bool InRange(Vector2 point) => Math.Abs(point.X) <= MaxCoordinate && Math.Abs(point.Y) <= MaxCoordinate;
+
+    /// <summary>Returns whether a path's points stay within range under a transform.</summary>
+    public static bool InRange(Path path, Matrix3x2 transform)
+    {
+        foreach (Vector2 point in path.Points)
+        {
+            if (!InRange(Vector2.Transform(point, transform)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>
     /// The outline of a draw:custom-shape of <paramref name="width"/> by <paramref name="height"/> points, from its enhanced
     /// path, or by its type when it has none (null when the type is not one this knows); also its text area in the shape's box
@@ -42,13 +62,16 @@ internal static class OdgGeometry
             return Preset(type, width, height);
         }
 
-        (double x, double y, double w, double h) = ViewBox(geometry.Attr(SvgNs, "viewBox")) ?? (0, 0, 21600, 21600);
+        (double x, double y, double w, double h) = CustomViewBox(geometry.Attr(SvgNs, "viewBox"), width, height);
+        Mapping map = Mapping.Create(geometry, x, y, w, h, width, height);
         Evaluator evaluator;
         List<PathOp> ops;
+        List<OdgOutline> outlines;
         try
         {
             evaluator = new(geometry, x, y, w, h, width, height);
             ops = EnhancedPath(path, evaluator);
+            outlines = Build(ops, map);
         }
         catch (FormatException)
         {
@@ -63,11 +86,10 @@ internal static class OdgGeometry
                 double[] values = [.. Tokens(areas).Take(4).Select(evaluator.Value)];
                 if (values.Length == 4)
                 {
-                    float l = (float)((values[0] - x) / w * width), t = (float)((values[1] - y) / h * height);
-                    float r = (float)((values[2] - x) / w * width), b = (float)((values[3] - y) / h * height);
-                    if (float.IsFinite(l) && float.IsFinite(t) && float.IsFinite(r) && float.IsFinite(b))
+                    Vector2 a = map.Map(values[0], values[1]), b = map.Map(values[2], values[3]);
+                    if (InRange(a) && InRange(b))
                     {
-                        textArea = RectF.FromEdges(Math.Min(l, r), Math.Min(t, b), Math.Max(l, r), Math.Max(t, b));
+                        textArea = RectF.FromEdges(Math.Min(a.X, b.X), Math.Min(a.Y, b.Y), Math.Max(a.X, b.X), Math.Max(a.Y, b.Y));
                     }
                 }
             }
@@ -77,7 +99,54 @@ internal static class OdgGeometry
             }
         }
 
-        return Build(ops, x, y, w, h, width, height);
+        return outlines;
+    }
+
+    /// <summary>
+    /// A custom shape's coordinate space. A view box of no width or height, as LibreOffice writes for the shapes of Office
+    /// files, leaves that side in the shape's own size in 1/100 mm; no view box is 21600 square.
+    /// </summary>
+    private static (double X, double Y, double Width, double Height) CustomViewBox(string? value, float width, float height)
+    {
+        double[] numbers = [.. Numbers(value ?? "")];
+        if (numbers.Length != 4 || !(numbers[2] >= 0) || !(numbers[3] >= 0))
+        {
+            return (0, 0, 21600, 21600);
+        }
+
+        return (numbers[0], numbers[1],
+            numbers[2] > 0 ? numbers[2] : Math.Max(1, width * 2540.0 / 72),
+            numbers[3] > 0 ? numbers[3] : Math.Max(1, height * 2540.0 / 72));
+    }
+
+    /// <summary>
+    /// From path coordinates to the shape's box: the view box stretched to it, or, on the longer side of a shape that names a
+    /// stretch point (draw:path-stretchpoint-x and -y), scaled as the other side and lengthened only past that point.
+    /// </summary>
+    private readonly record struct Mapping(double X, double Y, double ScaleX, double ScaleY, double StretchX, double StretchY, double ExtraX, double ExtraY)
+    {
+        public static Mapping Create(XElement geometry, double x, double y, double w, double h, float width, float height)
+        {
+            double scaleX = width / w, scaleY = height / h, extraX = 0, extraY = 0;
+            double? stretchX = OdfUnits.Number(geometry.Attr(DrawNs, "path-stretchpoint-x"));
+            double? stretchY = OdfUnits.Number(geometry.Attr(DrawNs, "path-stretchpoint-y"));
+            if (stretchX is not null && scaleX > scaleY && scaleY > 0)
+            {
+                extraX = (width / scaleY) - w;
+                scaleX = scaleY;
+            }
+            else if (stretchY is not null && scaleY > scaleX && scaleX > 0)
+            {
+                extraY = (height / scaleX) - h;
+                scaleY = scaleX;
+            }
+
+            return new Mapping(x, y, scaleX, scaleY, stretchX ?? 0, stretchY ?? 0, extraX, extraY);
+        }
+
+        public Vector2 Map(double px, double py) => new(
+            (float)((px - X + (px > StretchX ? ExtraX : 0)) * ScaleX),
+            (float)((py - Y + (py > StretchY ? ExtraY : 0)) * ScaleY));
     }
 
     /// <summary>The outline of an SVG path (svg:d) in the viewBox's space, stretched to the box; null when it does not read.</summary>
@@ -94,10 +163,10 @@ internal static class OdgGeometry
         if (ViewBox(viewBox) is (double x, double y, double w, double h))
         {
             Matrix3x2 map = Matrix3x2.CreateTranslation((float)-x, (float)-y) * Matrix3x2.CreateScale(width / (float)w, height / (float)h);
-            return float.IsFinite(map.M11) && float.IsFinite(map.M22) ? path.Transform(map) : null;
+            return InRange(path, map) ? path.Transform(map) : null;
         }
 
-        return path;
+        return InRange(path, Matrix3x2.Identity) ? path : null;
     }
 
     /// <summary>The points of a polygon or polyline (svg:points) in the viewBox's space, stretched to the box; null with fewer than two.</summary>
@@ -114,6 +183,10 @@ internal static class OdgGeometry
         for (int i = 0; i < result.Length; i++)
         {
             result[i] = new Vector2((float)((numbers[2 * i] - x) / w * width), (float)((numbers[(2 * i) + 1] - y) / h * height));
+            if (!InRange(result[i]))
+            {
+                return null;
+            }
         }
 
         return result;
@@ -185,8 +258,15 @@ internal static class OdgGeometry
 
             for (int i = 0; i + arity <= values.Count; i += arity)
             {
-                // A moveto's further pairs are linetos, as in SVG.
-                char each = command == 'M' && i > 0 ? 'L' : command;
+                // A moveto's further pairs are linetos, as in SVG; an elliptical quadrant's further points start along the
+                // other axis each time (ODF 1.3 Part 3, 19.145).
+                char each = command switch
+                {
+                    'M' when i > 0 => 'L',
+                    'X' when i / arity % 2 == 1 => 'Y',
+                    'Y' when i / arity % 2 == 1 => 'X',
+                    _ => command,
+                };
                 ops.Add(new(each, values.GetRange(i, arity).ToArray()));
             }
         }
@@ -290,10 +370,11 @@ internal static class OdgGeometry
         }
     }
 
-    /// <summary>The outline parts of path ops in a viewBox, stretched to a box of <paramref name="width"/> by <paramref name="height"/>.</summary>
-    private static List<OdgOutline> Build(List<PathOp> ops, double x, double y, double w, double h, float width, float height)
+    /// <summary>The outline parts of path ops, mapped into the shape's box.</summary>
+    /// <exception cref="FormatException">A point falls out of range.</exception>
+    private static List<OdgOutline> Build(List<PathOp> ops, Mapping map)
     {
-        double scaleX = width / w, scaleY = height / h;
+        double x = map.X, y = map.Y;
         List<OdgOutline> outlines = [];
         PathBuilder builder = new();
         bool fill = true, stroke = true;
@@ -301,7 +382,11 @@ internal static class OdgGeometry
         double currentX = x, currentY = y, startX = x, startY = y;
         bool open = false;
 
-        Vector2 P(double px, double py) => new((float)((px - x) * scaleX), (float)((py - y) * scaleY));
+        Vector2 P(double px, double py)
+        {
+            Vector2 point = map.Map(px, py);
+            return InRange(point) ? point : throw new FormatException("A point of the path is out of range.");
+        }
 
         void Finish()
         {
