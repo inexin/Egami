@@ -23,12 +23,13 @@ public sealed partial class EmfCanvas
         NoteBlur(paint);
         if (Recording())
         {
-            _recorder!.DrawImage(image, source, destination, sampling, paint);
+            _recorder!.DrawImage(Snapshot(image), source, destination, sampling, paint);
             _foldable = false;
+            Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
-            DrawBitmap(image, null, source, destination, sampling, paint);
+            DrawBitmap(Snapshot(image), null, source, destination, sampling, paint);
         }
     }
 
@@ -40,6 +41,7 @@ public sealed partial class EmfCanvas
         {
             _recorder!.DrawImage(image, source, destination, sampling, paint);
             _foldable = false;
+            Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
@@ -99,12 +101,13 @@ public sealed partial class EmfCanvas
         SamplingOptions how = sampling ?? new SamplingOptions();
         if (Recording())
         {
-            _recorder!.DrawImage(image, clipped, destination, how, paint);
+            _recorder!.DrawImage(Snapshot(image), clipped, destination, how, paint);
             _foldable = false;
+            Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
-            DrawBitmap(image, null, clipped, destination, how, paint, (emfPlusImage, emfPlusSource));
+            DrawBitmap(Snapshot(image), null, clipped, destination, how, paint, (Snapshot(emfPlusImage), emfPlusSource));
         }
     }
 
@@ -126,7 +129,7 @@ public sealed partial class EmfCanvas
     /// the GDI part, an AlphaBlend of a premultiplied 32-bit DIB of the source's pixels. A paint's opacity is baked into the
     /// pixels; other blend modes and blurs fall back to an image of the call, and so does the GDI part of a turned or mirrored one.
     /// </summary>
-    private void DrawBitmap(Raster? raster, EncodedImage? encoded, RectF source, RectF destination, SamplingOptions sampling, Paint? paint, (Raster Image, RectF Source)? plus = null)
+    private void DrawBitmap(Raster<Rgba8>? raster, EncodedImage? encoded, RectF source, RectF destination, SamplingOptions sampling, Paint? paint, (Raster Image, RectF Source)? plus = null)
     {
         if (paint?.BlendMode == BlendMode.Destination)
         {
@@ -148,7 +151,7 @@ public sealed partial class EmfCanvas
         Remember(Draw);
         if (paint is not null && Unsupported(paint, null) is string what)
         {
-            Fallback(destination, 1, Draw, $"an image with {what}", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(destination, 1 + Reach(paint), Draw, $"an image with {what}", backdrop: paint.BlendMode != BlendMode.SourceOver);
             return;
         }
 
@@ -184,8 +187,8 @@ public sealed partial class EmfCanvas
         }
         else if (_gdi)
         {
-            Raster pixels = raster ?? encoded!.Decode();
-            using Raster<Rgba8> rgba = pixels.As<Rgba8>();
+            using Raster<Rgba8>? decoded = raster is null ? encoded!.Decode().As<Rgba8>() : null;
+            Raster<Rgba8> rgba = raster ?? decoded!;
 
             // AlphaBlend takes whole source pixels: a source between pixels is widened to them and clipped to its destination.
             int x0 = (int)MathF.Floor(source.Left), y0 = (int)MathF.Floor(source.Top), x1 = (int)MathF.Ceiling(source.Right), y1 = (int)MathF.Ceiling(source.Bottom);
@@ -216,6 +219,100 @@ public sealed partial class EmfCanvas
                     GdiRestore();
                 }
             }
+        }
+    }
+
+    // Calls are replayed, and a recorded layer is played, after the caller may have changed or disposed an image: the pixels as
+    // they are at the call are kept, once while they stay the same.
+    private readonly Dictionary<Raster, Raster<Rgba8>> _snapshots = [];
+    private readonly Dictionary<Raster, Raster<Rgba8>> _masks = [];
+    private readonly HashSet<Raster> _kept = [];
+
+    private Raster<Rgba8> Snapshot(Raster image)
+    {
+        if (image is Raster<Rgba8> own && _kept.Contains(own))
+        {
+            return own;
+        }
+
+        Raster<Rgba8>? same = image as Raster<Rgba8>;
+        Raster<Rgba8> now = same ?? image.As<Rgba8>();
+        if (_snapshots.TryGetValue(image, out Raster<Rgba8>? last) && SamePixels(last, now))
+        {
+            if (same is null)
+            {
+                now.Dispose();
+            }
+
+            return last;
+        }
+
+        Raster<Rgba8> copy = same is null ? now : same.Copy();
+        _snapshots[image] = copy;
+        _kept.Add(copy);
+        return copy;
+    }
+
+    /// <summary>A mask's snapshot: as it is when it has alpha, else white with its gray level as alpha, as a mask is read.</summary>
+    private Raster<Rgba8> MaskSnapshot(Raster mask)
+    {
+        if (mask.Layout.HasAlpha || (mask is Raster<Rgba8> own && _kept.Contains(own)))
+        {
+            return Snapshot(mask);
+        }
+
+        Raster<Rgba8> now = mask.As<Rgba8>();
+        for (int y = 0; y < now.Height; y++)
+        {
+            foreach (ref Rgba8 p in now.Row(y))
+            {
+                p = new Rgba8(255, 255, 255, (byte)(((p.R * 54) + (p.G * 183) + (p.B * 19) + 128) >> 8));
+            }
+        }
+
+        if (_masks.TryGetValue(mask, out Raster<Rgba8>? last) && SamePixels(last, now))
+        {
+            now.Dispose();
+            return last;
+        }
+
+        _masks[mask] = now;
+        _kept.Add(now);
+        return now;
+    }
+
+    private static bool SamePixels(Raster<Rgba8> a, Raster<Rgba8> b)
+    {
+        if (a.Width != b.Width || a.Height != b.Height)
+        {
+            return false;
+        }
+
+        for (int y = 0; y < a.Height; y++)
+        {
+            if (!a.Row(y).SequenceEqual(b.Row(y)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>A paint whose images are snapshots.</summary>
+    private Paint Owned(Paint paint) => paint switch
+    {
+        ImagePaint image => image with { Image = Snapshot(image.Image) },
+        ColorMatrixPaint matrix => matrix with { Source = Owned(matrix.Source) },
+        BlendPaint blend => blend with { Destination = Owned(blend.Destination), Source = Owned(blend.Source) },
+        _ => paint,
+    };
+
+    private void ReleaseSnapshots()
+    {
+        foreach (Raster kept in _kept)
+        {
+            kept.Dispose();
         }
     }
 

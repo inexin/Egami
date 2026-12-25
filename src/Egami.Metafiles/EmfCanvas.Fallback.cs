@@ -24,6 +24,39 @@ public sealed partial class EmfCanvas
     private float _fold = 1;
     private bool _foldEnter;
 
+    // An isolated layer is recorded to see whether anything in it blends with what is beneath the call: whether this recording is
+    // such a plain layer, whether something blends with the layer's own backdrop or with any, the depth of an isolated layer
+    // inside it that keeps blending to itself, and whether a layer with nothing that blends is being played back.
+    private bool _plain;
+    private bool _blends;
+    private bool _anyBlends;
+    private int _containedAt;
+    private bool _inline;
+
+    /// <summary>How far a paint's blur reaches beyond a shape, in device units.</summary>
+    private static float Reach(Paint? paint) => paint?.Blur is { Sigma: > 0 } blur ? MathF.Ceiling(3 * blur.Sigma) + 1 : 0;
+
+    /// <summary>Whether a shape's paint does anything but draw over what is beneath it.</summary>
+    private static bool Blends(Paint paint) => paint.BlendMode switch
+    {
+        BlendMode.SourceOver or BlendMode.Destination => false,
+        BlendMode.Source => Constant(paint) is not RgbaF32 color || color.A * paint.Opacity < 1,
+        _ => true,
+    };
+
+    /// <summary>Whether an image's or mesh's paint does: their own pixels may be clear where it replaces.</summary>
+    private static bool BlendsPixels(Paint? paint) => paint is not null && paint.BlendMode is not (BlendMode.SourceOver or BlendMode.Destination);
+
+    /// <summary>Notes a call recorded into a layer.</summary>
+    private void Note(bool blends)
+    {
+        if (blends)
+        {
+            _anyBlends = true;
+            _blends |= _containedAt == 0;
+        }
+    }
+
     /// <inheritdoc/>
     protected override void OnSaveLayer(LayerOptions options)
     {
@@ -32,6 +65,13 @@ public sealed partial class EmfCanvas
             _recorder!.SaveLayer(options);
             _recordDepth++;
             _foldable = false;
+            bool blends = options.BlendMode != BlendMode.SourceOver || options.Backdrop is not null;
+            Note(blends);
+            if (_containedAt == 0 && !blends && options.Isolated)
+            {
+                _containedAt = _recordDepth;
+            }
+
             return;
         }
 
@@ -61,7 +101,7 @@ public sealed partial class EmfCanvas
             : options.BlendMode != BlendMode.SourceOver ? $"a layer with the {options.BlendMode} blend mode"
             : options.Opacity < 1 ? "a layer with opacity"
             : null;
-        if (reason is null)
+        if (reason is null && (!options.Isolated || _inline))
         {
             // A plain layer draws as its content does: a saved state, clipped to its bounds.
             WriteSave();
@@ -73,7 +113,7 @@ public sealed partial class EmfCanvas
             return;
         }
 
-        // The layer's content is recorded. At its Restore a layer with only an opacity whose shapes do not overlap is played back
+        // The layer's content is recorded. A plain isolated layer is played back at its Restore unless something in it blends.  a layer with only an opacity whose shapes do not overlap is played back
         // with the opacity in each shape's paint; any other is drawn by Egami and placed as one image.
         _foldable = options.Opacity < 1 && reason == "a layer with opacity";
         _foldOpacity = options.Opacity;
@@ -82,7 +122,9 @@ public sealed partial class EmfCanvas
         _recorder.SetMatrix(Matrix);
         _recorder.SaveLayer(options);
         _recordDepth = 1;
-        _recordReason = reason;
+        _plain = reason is null;
+        (_blends, _anyBlends, _containedAt) = (false, false, 0);
+        _recordReason = reason ?? "an isolated layer with a blend mode inside";
         _recordBackdrop = options.BlendMode != BlendMode.SourceOver || options.Backdrop is not null;
     }
 
@@ -90,15 +132,23 @@ public sealed partial class EmfCanvas
     protected override void OnDrawImageMask(Raster mask, RectF destination, Paint paint, SamplingOptions sampling)
     {
         NoteBlur(paint);
+        if (!Recording() && _quiet > 0)
+        {
+            return;
+        }
+
+        Raster kept = MaskSnapshot(mask);
+        paint = Owned(paint);
         if (Recording())
         {
-            _recorder!.DrawImageMask(mask, destination, paint, sampling);
+            _recorder!.DrawImageMask(kept, destination, paint, sampling);
             _foldable = false;
+            Note(BlendsPixels(paint));
         }
-        else if (_quiet == 0)
+        else
         {
-            Remember(c => c.DrawImageMask(mask, destination, paint, sampling));
-            Fallback(destination, 1, c => c.DrawImageMask(mask, destination, paint, sampling), "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Remember(c => c.DrawImageMask(kept, destination, paint, sampling));
+            Fallback(destination, 1 + Reach(paint), c => c.DrawImageMask(kept, destination, paint, sampling), "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver);
         }
     }
 
@@ -109,13 +159,15 @@ public sealed partial class EmfCanvas
         GradientStop[] stops = valueStops.ToArray();
         if (Recording())
         {
-            _recorder!.DrawMesh(mesh, paint, colorBlend, stops);
+            _recorder!.DrawMesh(mesh, Owned(paint), colorBlend, stops);
             _foldable = false;
+            Note(BlendsPixels(paint));
         }
         else if (_quiet == 0)
         {
+            paint = Owned(paint);
             Remember(c => c.DrawMesh(mesh, paint, colorBlend, stops));
-            Fallback(mesh.Bounds, 1, c => c.DrawMesh(mesh, paint, colorBlend, stops), "a mesh", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(mesh.Bounds, 1 + Reach(paint), c => c.DrawMesh(mesh, paint, colorBlend, stops), "a mesh", backdrop: paint.BlendMode != BlendMode.SourceOver);
         }
     }
 
@@ -135,7 +187,9 @@ public sealed partial class EmfCanvas
     {
         Picture picture = _recorder!.Finish();
         _recorder = null;
-        if (!_foldable)
+        bool plain = _plain, clean = !_anyBlends;
+        _plain = false;
+        if (plain ? _blends : !_foldable)
         {
             _history.Add((c, under) =>
             {
@@ -149,7 +203,9 @@ public sealed partial class EmfCanvas
         // Shapes that cover no pixel in common look the same drawn one by one at the layer's opacity: no image needed.
         _foldable = false;
         float before = _fold;
-        _fold *= _foldOpacity;
+        _fold *= plain ? 1 : _foldOpacity;
+        bool held = _inline;
+        _inline |= plain && clean;
         _foldEnter = true;
         int count = Save();
         try
@@ -161,6 +217,7 @@ public sealed partial class EmfCanvas
         {
             RestoreToCount(count);
             _fold = before;
+            _inline = held;
             _foldEnter = false;
         }
     }
