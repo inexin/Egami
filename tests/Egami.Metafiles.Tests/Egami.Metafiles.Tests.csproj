@@ -18,7 +18,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Egami.Metafiles\Egami.Metafiles.csproj" />
-    <ProjectReference Include="..\..\src\Egami.Svg\Egami.Svg.csproj" />
   </ItemGroup>
 
   <ItemGroup>

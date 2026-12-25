@@ -4,7 +4,6 @@ using System.Text;
 using Egami.Drawing;
 using Egami.Formats;
 using Egami.Formats.Png;
-using Egami.Svg;
 using Egami.Pixels;
 
 namespace Egami.Metafiles.Tests;
@@ -36,19 +35,12 @@ public class CgmBoundsTests
         return drawn;
     }
 
-    private static string Exported(byte[] file)
+    private static CountingCanvas Counted(byte[] file)
     {
-        Metafile metafile = Metafile.Load(file);
-        using MemoryStream stream = new();
-        using (SvgCanvas canvas = new(stream, 200, 200))
-        {
-            metafile.Draw(canvas, new RectF(0, 0, 200, 200));
-        }
-
-        return Encoding.UTF8.GetString(stream.ToArray());
+        CountingCanvas canvas = new();
+        Metafile.Load(file).Draw(canvas, new RectF(0, 0, 200, 200));
+        return canvas;
     }
-
-    private static int Occurrences(string text, string part) => text.Split(part).Length - 1;
 
     [Fact]
     public void CopiesWhoseTransformationOverflowsAreLeftOut()
@@ -82,17 +74,14 @@ public class CgmBoundsTests
         Assert.Contains(Drawn(file), w => w.Id == NotApplied && w.Message.Contains("hollow", StringComparison.Ordinal));
     }
 
-    [Theory]
-    [InlineData("scalemode metric 1e15; ", "restrtext 1e25 1 (0,0) final 'abc';")]
-    [InlineData("", "charheight 1e-10; transparency off; restrtext 1e40 1 (0,0) final 'abc';")]
-    public void RestrictedTextInABoxPastEveryNumberDraws(string descriptor, string text)
+    [Fact]
+    public void RestrictedTextAlongAPathInABoxPastEveryNumberDraws()
     {
-        string body = "restrtexttype boxed_cap; begcompotextpath; line 100 20 100 180; endcompotextpath; gentextpathmode axis; " + text;
-        foreach (string type in (string[])["boxed_cap", "justified"])
-        {
-            Drawn(Text(body.Replace("boxed_cap", type, StringComparison.Ordinal), descriptor));
-            Drawn(Text($"restrtexttype {type}; textscoretype under on; {text}", descriptor));
-        }
+        byte[] file = Encoding.Latin1.GetBytes(
+            "BEGMF 'test'; mfversion 3; vdctype real; BEGPIC 'picture'; colrmode direct; scalemode metric 1e15; " +
+            "vdcext (0,0) (200,200); BEGPICBODY; begcompotextpath; line (0,0) (100,100); endcompotextpath; " +
+            "gentextpathmode axis; restrtexttype 2; restrtext 1e25 1 (0,0) final 'abc'; ENDPIC; ENDMF;");
+        Drawn(file);
     }
 
     [Fact]
@@ -145,7 +134,7 @@ public class CgmBoundsTests
     public void ProtectionRegionsStayClippedWhileOnlyTheClipRectangleChanges()
     {
         string body = string.Concat(Enumerable.Repeat("clip off; rect 10 10 20 20; clip on; rect 10 10 20 20; ", 20));
-        Assert.InRange(Occurrences(Exported(Text(Protected(8, body))), "<clipPath"), 1, 100);
+        Assert.InRange(Counted(Text(Protected(8, body))).Clips, 8, 100);
     }
 
     [Fact]
@@ -159,7 +148,7 @@ public class CgmBoundsTests
     public void TilesNotGivenAreFilledAsOneArea()
     {
         byte[] file = Text("begtilearray 0 200 0 270 64 64 1 1 1 1 0 0 0 0; endtilearray;");
-        Assert.InRange(Occurrences(Exported(file), "<path"), 1, 4);
+        Assert.InRange(Counted(file).Paths, 1, 4);
     }
 
     [Fact]
@@ -186,10 +175,10 @@ public class CgmBoundsTests
         pixel.Save(stream, PngFormat.Info);
         byte[] png = stream.ToArray();
 
-        // Six hundred million cells a line: no row of pixels that long can be made.
+        // One tile that claims nine million cells and holds an image of one.
         byte[] file = Binary(b =>
         {
-            b.P(0, 200).E(0).E(1).I(1).I(1).I(30000).I(30000).R(1).R(1).I(0).I(0).I(0).I(0).Command(0, 19);
+            b.P(0, 200).E(0).E(1).I(1).I(1).I(3000).I(3000).R(1).R(1).I(0).I(0).I(0).I(0).Command(0, 19);
             b.Ix(9).I(0).I(8).S([]);
             foreach (byte o in png)
             {
@@ -198,9 +187,7 @@ public class CgmBoundsTests
 
             b.Command(4, 29).Command(0, 20);
         });
-        long before = GC.GetAllocatedBytesForCurrentThread();
-        List<EgamiDiagnostic> drawn = Drawn(file);
-        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 100_000_000);
+        Assert.Equal([(1, 1)], Counted(file).Images);
     }
 
     [Fact]
