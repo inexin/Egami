@@ -10,7 +10,7 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
-    private readonly Dictionary<SvgNode, long> _drawnSizes = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<SvgNode, long>? _drawnSizes;
     private long _markersDrawn;
     private int _markerDepth;
 
@@ -182,7 +182,7 @@ internal sealed partial class SvgResolver
             return 1;
         }
 
-        if (_drawnSizes.TryGetValue(node, out long known))
+        if ((_drawnSizes ??= new(ReferenceEqualityComparer.Instance)).TryGetValue(node, out long known))
         {
             return known;
         }

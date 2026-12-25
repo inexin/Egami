@@ -11,7 +11,7 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
-    private readonly Dictionary<(SvgElement, Vector2, bool), (Picture Picture, RectF Area)?> _meshes = [];
+    private Dictionary<(SvgElement, Vector2, bool), (Picture Picture, RectF Area)?>? _meshes;
 
     /// <summary>
     /// A meshgradient (question 10, the mesh Inkscape writes) as a picture of Coons patches: rows of meshpatch elements whose stops
@@ -56,7 +56,7 @@ internal sealed partial class SvgResolver
 
         // Sampled once, however many shapes it paints: they differ only in the local matrix.
         bool bicubic = Inherited(chain, "type") == "bicubic";
-        if (!_meshes.TryGetValue((source, origin, bicubic), out (Picture Picture, RectF Area)? cached))
+        if (!(_meshes ??= []).TryGetValue((source, origin, bicubic), out (Picture Picture, RectF Area)? cached))
         {
             _meshes[(source, origin, bicubic)] = cached = Sample(source, origin, bicubic);
         }
@@ -105,7 +105,7 @@ internal sealed partial class SvgResolver
             return null;
         }
 
-        if (!_budget.TryAllocate(rows.Sum(r => (long)r.Count) * SvgMesh.BytesPerPatch))
+        if (!Budget.TryAllocate(rows.Sum(r => (long)r.Count) * SvgMesh.BytesPerPatch))
         {
             _report.Warn("Svg.BadReference", "The mesh gradients have more patches than the context's MaxTotalBytes allows; this one is not drawn.", source);
             return null;

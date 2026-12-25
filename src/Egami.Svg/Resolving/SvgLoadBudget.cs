@@ -9,12 +9,14 @@ namespace Egami.Svg.Resolving;
 internal sealed class SvgLoadBudget(SafetyLimits limits)
 {
     private long _bytes = limits.MaxTotalBytes;
+    private Dictionary<Uri, EncodedImage>? _rasters;
+    private Dictionary<Uri, SvgDocument>? _documents;
 
     /// <summary>The raster images decoded so far, by location.</summary>
-    public Dictionary<Uri, EncodedImage> Rasters { get; } = [];
+    public Dictionary<Uri, EncodedImage> Rasters => _rasters ??= [];
 
     /// <summary>The SVG images loaded so far, by location.</summary>
-    public Dictionary<Uri, SvgDocument> Documents { get; } = [];
+    public Dictionary<Uri, SvgDocument> Documents => _documents ??= [];
 
     /// <summary>Whether <paramref name="bytes"/> more could be taken.</summary>
     public bool CanAllocate(long bytes) => bytes <= _bytes;

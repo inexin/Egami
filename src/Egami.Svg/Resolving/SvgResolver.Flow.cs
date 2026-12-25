@@ -24,7 +24,7 @@ internal sealed partial class SvgResolver
     private SvgGroup? FlowText(SvgElement element, SvgStyle style, in SvgContext context, float? inlineSize, List<string> shapes)
     {
         string whiteSpace = Keyword(style.Css, "white-space") ?? "normal";
-        SvgTextTree tree = SvgTextTree.Build(element, _document, ReferencedText, whiteSpace);
+        SvgTextTree tree = SvgTextTree.Build(element, _document, _referencedText ??= ReferencedText, whiteSpace);
         Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles = new(ReferenceEqualityComparer.Instance) { [tree] = (style, context.Css!) };
         StyleTree(tree, styles);
         int count = tree.CharCount();

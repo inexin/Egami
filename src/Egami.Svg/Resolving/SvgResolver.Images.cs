@@ -13,7 +13,7 @@ internal sealed partial class SvgResolver
     /// <summary>How deep SVG images may hold SVG images; deeper ones are not drawn.</summary>
     private const int MaxImageDepth = 8;
 
-    private readonly Dictionary<string, (EncodedImage? Raster, SvgDocument? Document)> _images = new(ReferenceEqualityComparer.Instance);
+    private Dictionary<string, (EncodedImage? Raster, SvgDocument? Document)>? _images;
     private long _imagesDrawn;
 
     /// <summary>
@@ -35,7 +35,7 @@ internal sealed partial class SvgResolver
         }
 
         // Each copy of an element asks for the same text: the file is opened and read once, and what failed stays failed.
-        if (!_images.TryGetValue(href, out (EncodedImage? Raster, SvgDocument? Document) loaded))
+        if (!(_images ??= new(ReferenceEqualityComparer.Instance)).TryGetValue(href, out (EncodedImage? Raster, SvgDocument? Document) loaded))
         {
             _images[href] = loaded = LoadImage(element, href);
         }
@@ -132,7 +132,7 @@ internal sealed partial class SvgResolver
             return null;
         }
 
-        if (location is not null && _budget.Documents.TryGetValue(location, out SvgDocument? loaded))
+        if (location is not null && Budget.Documents.TryGetValue(location, out SvgDocument? loaded))
         {
             return loaded;
         }
@@ -140,10 +140,10 @@ internal sealed partial class SvgResolver
         try
         {
             SvgDocument document = SvgDocument.Load(
-                new MemoryStream(data), _options with { BaseUri = location, ImageDepth = _options.ImageDepth + 1, ImageChain = chain, Strict = false, Budget = _budget });
+                new MemoryStream(data), _options with { BaseUri = location, ImageDepth = _options.ImageDepth + 1, ImageChain = chain, Strict = false, Budget = Budget });
             if (location is not null)
             {
-                _budget.Documents[location] = document;
+                Budget.Documents[location] = document;
             }
 
             return document;
@@ -157,7 +157,7 @@ internal sealed partial class SvgResolver
 
     private EncodedImage? LoadRaster(SvgElement element, string href, byte[] data, Uri? location)
     {
-        if (location is not null && _budget.Rasters.TryGetValue(location, out EncodedImage? loaded))
+        if (location is not null && Budget.Rasters.TryGetValue(location, out EncodedImage? loaded))
         {
             return loaded;
         }
@@ -167,7 +167,7 @@ internal sealed partial class SvgResolver
             EncodedImage raster = EncodedImage.Load(data, _options.EffectiveContext);
 
             // Every decoded image stays in the tree, so together they stay within MaxTotalBytes.
-            if (!_budget.CanAllocate((long)raster.Width * raster.Height * 4))
+            if (!Budget.CanAllocate((long)raster.Width * raster.Height * 4))
             {
                 TooManyPixels(element, href);
                 return null;
@@ -175,7 +175,7 @@ internal sealed partial class SvgResolver
 
             // Decoded now (and kept for drawing), so damaged data is reported here and drawing never meets it.
             Raster decoded = raster.Decode();
-            if (!_budget.TryAllocate((long)decoded.Width * decoded.Height * decoded.Layout.BytesPerPixel * decoded.FrameCount))
+            if (!Budget.TryAllocate((long)decoded.Width * decoded.Height * decoded.Layout.BytesPerPixel * decoded.FrameCount))
             {
                 TooManyPixels(element, href);
                 return null;
@@ -183,7 +183,7 @@ internal sealed partial class SvgResolver
 
             if (location is not null)
             {
-                _budget.Rasters[location] = raster;
+                Budget.Rasters[location] = raster;
             }
 
             return raster;

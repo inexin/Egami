@@ -25,10 +25,10 @@ internal enum PaintResult : byte
 
 internal sealed partial class SvgResolver
 {
-    private readonly Dictionary<SvgElement, GradientStop[]> _stops = new(IdentityComparer.Instance);
+    private Dictionary<SvgElement, GradientStop[]>? _stops;
 
     /// <summary>Gradients without their local matrix, shared by the shapes they paint: the stops are held once.</summary>
-    private readonly Dictionary<(SvgElement, Vector2, Vector2, float, float, TileMode), Gradient> _gradients = [];
+    private Dictionary<(SvgElement, Vector2, Vector2, float, float, TileMode), Gradient>? _gradients;
 
     /// <summary>A gradient or pattern as a paint for a shape with the given bounding box.</summary>
     private PaintResult PaintServer(SvgElement server, RectF bounds, in SvgContext context, out Paint? paint)
@@ -157,7 +157,7 @@ internal sealed partial class SvgResolver
             }
 
             (SvgElement, Vector2, Vector2, float, float, TileMode) line = (chain[0], start, end, -1, -1, tile);
-            if (!_gradients.TryGetValue(line, out Gradient? made))
+            if (!(_gradients ??= []).TryGetValue(line, out Gradient? made))
             {
                 _gradients[line] = made = new LinearGradient(start, end, stops) { Tile = tile, Premultiplied = false };
             }
@@ -186,7 +186,7 @@ internal sealed partial class SvgResolver
         }
 
         (SvgElement, Vector2, Vector2, float, float, TileMode) circles = (chain[0], focal, center, focalRadius, radius, tile);
-        if (!_gradients.TryGetValue(circles, out Gradient? conical))
+        if (!(_gradients ??= []).TryGetValue(circles, out Gradient? conical))
         {
             _gradients[circles] = conical = new ConicalGradient(focal, focalRadius, center, radius, stops) { Tile = tile, Premultiplied = false };
         }
@@ -223,7 +223,7 @@ internal sealed partial class SvgResolver
             return [];
         }
 
-        if (_stops.TryGetValue(gradient, out GradientStop[]? known))
+        if ((_stops ??= new(IdentityComparer.Instance)).TryGetValue(gradient, out GradientStop[]? known))
         {
             return known;
         }

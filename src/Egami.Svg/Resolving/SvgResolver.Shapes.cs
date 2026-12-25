@@ -10,7 +10,7 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
-    private readonly Dictionary<(SvgLength[], SvgLength, SvgLengthContext), DashPattern?> _dashes = [];
+    private Dictionary<(SvgLength[], SvgLength, SvgLengthContext), DashPattern?>? _dashes;
 
     /// <summary>A shape: its path, fill and stroke paints (paint servers resolved against its bounding box), stroke and markers.</summary>
     private SvgNode? Shape(SvgElement element, SvgStyle style, in SvgContext context)
@@ -105,7 +105,7 @@ internal sealed partial class SvgResolver
     private DashPattern? Dashes(SvgLength[] array, SvgLength offset, in SvgLengthContext lengths)
     {
         (SvgLength[], SvgLength, SvgLengthContext) key = (array, offset, lengths);
-        if (_dashes.TryGetValue(key, out DashPattern? known))
+        if ((_dashes ??= []).TryGetValue(key, out DashPattern? known))
         {
             return known;
         }

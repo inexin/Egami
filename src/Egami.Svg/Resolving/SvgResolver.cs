@@ -85,7 +85,7 @@ internal sealed partial class SvgResolver
     private bool _measuring;
 
     /// <summary>What this load shares with the SVG images in it.</summary>
-    private readonly SvgLoadBudget _budget;
+    private SvgLoadBudget? _budget;
     private int _depth;
     private int _level;
     private long _elements;
@@ -96,7 +96,6 @@ internal sealed partial class SvgResolver
         _options = document.Options;
         _report = report;
         _limits = new SvgLimits(_options.EffectiveContext.Limits);
-        _budget = _options.Budget ?? new SvgLoadBudget(_options.EffectiveContext.Limits);
         _languages = languages ?? ["en"];
         Vector2 size = document.Size;
         CssMediaContext media = new() { Width = size.X, Height = size.Y };
@@ -109,6 +108,9 @@ internal sealed partial class SvgResolver
         }
         _frame = frame;
     }
+
+    /// <summary>Gets what this load shares with the SVG images inside it, made when first needed.</summary>
+    private SvgLoadBudget Budget => _budget ??= _options.Budget ?? new SvgLoadBudget(_options.EffectiveContext.Limits);
 
     /// <summary>Gets how many elements drawing what was resolved visits: copies, markers and SVG images' elements included.</summary>
     public long DrawnElements => _elements + _markersDrawn + _imagesDrawn;

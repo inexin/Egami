@@ -13,7 +13,8 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
-    private readonly Dictionary<(SvgElement, bool), (string Source, string Text)> _referenced = [];
+    private Dictionary<(SvgElement, bool), (string Source, string Text)>? _referenced;
+    private Func<SvgElement, SvgElement, bool, (string Source, string Text)>? _referencedText;
     private long _copiedCharacters;
     private SvgFonts? _fonts;
 
@@ -73,7 +74,7 @@ internal sealed partial class SvgResolver
             }
         }
 
-        SvgTextTree tree = SvgTextTree.Build(element, _document, ReferencedText);
+        SvgTextTree tree = SvgTextTree.Build(element, _document, _referencedText ??= ReferencedText);
         Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles = new(ReferenceEqualityComparer.Instance) { [tree] = (style, context.Css!) };
         StyleTree(tree, styles);
 
@@ -249,7 +250,7 @@ internal sealed partial class SvgResolver
     /// </summary>
     private (string Source, string Text) ReferencedText(SvgElement target, SvgElement tref, bool preserve)
     {
-        if (!_referenced.TryGetValue((target, preserve), out (string Source, string Text) text))
+        if (!(_referenced ??= []).TryGetValue((target, preserve), out (string Source, string Text) text))
         {
             string source = target.Text;
             _referenced[(target, preserve)] = text = (source, SvgTextTree.Collapse(source, preserve));
