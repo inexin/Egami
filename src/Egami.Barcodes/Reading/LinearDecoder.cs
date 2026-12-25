@@ -116,7 +116,7 @@ internal static partial class LinearDecoder
     private static float Sum(ReadOnlySpan<float> runs)
     {
         float total = 0;
-        foreach (int r in runs)
+        foreach (float r in runs)
         {
             total += r;
         }

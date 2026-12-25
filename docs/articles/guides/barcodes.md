@@ -16,7 +16,8 @@ format chosen at run time with the default options.
 
 `Barcode.Qr` writes a QR Code from text, bytes or GS1 element strings. Text is split into numeric, alphanumeric, byte and
 Kanji segments that give the fewest bits. Text in ISO 8859-1 is written as it is, text that Shift JIS holds is written in
-Shift JIS (its kanji in Kanji mode), and anything else as UTF-8 with an ECI that tells readers so.
+Shift JIS (its kanji in Kanji mode), and anything else as UTF-8 with an ECI that tells readers so. Shift JIS text with
+characters that Kanji mode cannot hold, such as half-width katakana, has those in bytes and an ECI that names Shift JIS.
 
 By default the symbol is the smallest that holds the data at level M, and the level is then raised to Q or H while the
 symbol stays the same size, so spare room goes to error correction. `QrOptions` fixes the level, the version (1 to 40) or the
@@ -29,7 +30,8 @@ mask instead.
 `Barcode.MicroQr` writes a Micro QR Code, the small form of QR Code with one finder pattern: versions M1 to M4, 11 x 11 to
 17 x 17 modules, for marks on parts and small labels. It holds at most 35 digits, 21 alphanumeric characters or 15 bytes (M4
 at level L). Segments are chosen as for QR Code, as far as the version has the mode: M1 holds digits only, M2 adds
-alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or what Shift JIS holds.
+alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or what Shift JIS holds, and
+characters that Kanji mode holds are always written in it.
 
 By default the symbol is the smallest version that holds the data at level L, and the level is raised to M and then Q while
 the symbol stays the same version. `MicroQrOptions` sets the level (L, M from M2, Q in M4 only; M1 only detects errors), the
@@ -76,7 +78,8 @@ Symbols are square by default. `DataMatrixOptions.Shape` allows rectangular symb
 `Barcode.Pdf417` writes PDF417 from text or bytes, as on boarding passes and driving licences. Text, numeric and byte
 compaction are chosen run by run. The error correction level follows the standard's recommended minimum for the amount of
 data, and the columns are picked so the symbol is about three times as wide as tall; `Pdf417Options` sets either, or asks for
-compact PDF417, which leaves out the right row indicators for a narrower symbol. Rows are 3 modules tall.
+compact PDF417, which leaves out the right row indicators for a narrower symbol. Rows are 3 modules tall. A symbol holds at
+most 928 codewords, rows times columns; data that the columns asked for cannot hold within that is refused.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-pdf417)]
 

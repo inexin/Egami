@@ -10,7 +10,7 @@ public sealed partial class Barcode
     /// Makes a Micro QR Code (ISO/IEC 18004, versions M1 to M4, 11 x 11 to 17 x 17 modules) from text. The text is split into
     /// numeric, alphanumeric, byte and Kanji segments that give the fewest bits, as far as the version has the modes: M1 holds
     /// digits only, M2 adds alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or
-    /// what Shift JIS holds. At most 35 digits, 21 alphanumeric characters or 15 bytes fit (M4 at level L).
+    /// what Shift JIS holds, whose kanji are written in Kanji mode. At most 35 digits, 21 alphanumeric characters or 15 bytes fit (M4 at level L).
     /// </summary>
     /// <param name="text">The text.</param>
     /// <param name="options">The level and smallest version, or <see langword="null"/> for <see cref="MicroQrOptions.Default"/>.</param>
