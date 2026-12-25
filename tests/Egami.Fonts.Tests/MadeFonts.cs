@@ -89,6 +89,28 @@ internal static class MadeFonts
     public static byte[] OpenTypeCff2(int glyphs, byte[] cff2)
         => Sfnt(0x4F54544F, ("head", Head()), ("maxp", new Be().U32(0x00005000).U16(glyphs).ToArray()), ("hhea", Hhea(glyphs)), ("hmtx", Hmtx(glyphs)), ("cmap", Cmap()), ("CFF2", cff2));
 
+    /// <summary>A CFF font whose glyphs after the first are all named by one string.</summary>
+    public static byte[] OpenTypeCff(int glyphs, byte[] name)
+    {
+        byte[] head = new Be().U32(0x01000401).ToArray();
+        byte[] names = Index(["f"u8.ToArray()]);
+        byte[] strings = Index([name]);
+        byte[] subrs = Index([]);
+        const int TopLength = 15;
+        int topIndex = Index([new byte[TopLength]]).Length;
+        int charsetAt = head.Length + names.Length + topIndex + strings.Length + subrs.Length;
+        var charset = new Be().U8(0);
+        for (int g = 1; g < glyphs; g++)
+        {
+            charset.U16(391);
+        }
+
+        byte[] charStrings = Index([.. Enumerable.Repeat(new byte[] { 14 }, glyphs)]);
+        byte[] top = new Be().Add(DictInt(charsetAt)).U8(15).Add(DictInt(charsetAt + charset.Length)).U8(17).U8(139).U8(139).U8(18).ToArray();
+        byte[] cff = Be.Join(head, names, Index([top]), strings, subrs, charset.ToArray(), charStrings);
+        return Sfnt(0x4F54544F, ("head", Head()), ("maxp", new Be().U32(0x00005000).U16(glyphs).ToArray()), ("hhea", Hhea(glyphs)), ("hmtx", Hmtx(glyphs)), ("cmap", Cmap()), ("CFF ", cff));
+    }
+
     /// <summary>A format 12 cmap giving the characters from <paramref name="first"/> on the glyphs from 1 on.</summary>
     public static byte[] Cmap(int first = 'A', int count = 1)
         => new Be().U16(0).U16(1).U16(3).U16(10).U32(12).U16(12).U16(0).U32(28).U32(0).U32(1).U32(first).U32(first + count - 1).U32(1).ToArray();

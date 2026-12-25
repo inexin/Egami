@@ -1,5 +1,6 @@
 using System.Collections.Frozen;
 using System.Globalization;
+using System.Text;
 
 namespace Egami.Fonts.Type1;
 
@@ -8,8 +9,11 @@ internal static partial class AdobeGlyphNames
 {
     private static readonly Lazy<FrozenDictionary<string, string>> s_list = new(Read);
 
-    /// <summary>The characters a glyph name stands for, empty for a name that says none.</summary>
-    public static string ToText(ReadOnlySpan<char> name)
+    /// <summary>
+    /// The characters a glyph name stands for, empty for a name that says none; past <paramref name="maxLength"/> characters the
+    /// rest of the name is not read.
+    /// </summary>
+    public static string ToText(ReadOnlySpan<char> name, int maxLength = int.MaxValue)
     {
         int period = name.IndexOf('.');
         if (period >= 0)
@@ -18,20 +22,39 @@ internal static partial class AdobeGlyphNames
         }
 
         FrozenDictionary<string, string>.AlternateLookup<ReadOnlySpan<char>> list = s_list.Value.GetAlternateLookup<ReadOnlySpan<char>>();
+        // One component, as almost every name is, allocates nothing for a listed glyph.
         string text = string.Empty;
+        StringBuilder? several = null;
         foreach (Range part in name.Split('_'))
         {
             ReadOnlySpan<char> component = name[part];
-            text += list.TryGetValue(component, out string? listed) ? listed : FromNumber(component);
+            string characters = list.TryGetValue(component, out string? listed) ? listed : FromNumber(component);
+            if (several is not null)
+            {
+                several.Append(characters);
+            }
+            else if (text.Length == 0)
+            {
+                text = characters;
+            }
+            else if (characters.Length > 0)
+            {
+                several = new StringBuilder(text).Append(characters);
+            }
+
+            if ((several?.Length ?? text.Length) > maxLength)
+            {
+                break;
+            }
         }
 
-        return text;
+        return several?.ToString() ?? text;
     }
 
     /// <summary>The single code point a glyph name stands for, or -1 for none or several.</summary>
     public static int ToCodePoint(string name)
     {
-        string text = ToText(name);
+        string text = ToText(name, 2);
         return text.Length == 1 ? text[0]
             : text.Length == 2 && char.IsSurrogatePair(text[0], text[1]) ? char.ConvertToUtf32(text[0], text[1])
             : -1;
