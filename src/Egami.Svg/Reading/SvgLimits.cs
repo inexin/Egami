@@ -1,3 +1,7 @@
+using System.Numerics;
+
+using Egami.Drawing;
+
 namespace Egami.Svg.Reading;
 
 /// <summary>
@@ -17,6 +21,31 @@ internal sealed class SvgLimits
     /// How deep the resolved tree may get, counting what use references add. Also bounded by the stack of the calling thread.
     /// </summary>
     public const int MaxTreeDepth = 512;
+
+    /// <summary>
+    /// The largest coordinate or size drawing works with: products of two such values are still finite floats. Far beyond
+    /// any real document.
+    /// </summary>
+    public const float MaxCoordinate = 1e18f;
+
+    /// <summary>The largest magnitude <see cref="Clamp(float)"/> leaves.</summary>
+    private const float MaxClamped = 1e15f;
+
+    /// <summary>Whether a number is finite and no larger than <see cref="MaxCoordinate"/>.</summary>
+    public static bool IsSane(float value) => MathF.Abs(value) <= MaxCoordinate;
+
+    /// <summary>Whether every edge of a rectangle is sane.</summary>
+    public static bool IsSane(RectF r) => IsSane(r.X) && IsSane(r.Y) && IsSane(r.Width) && IsSane(r.Height);
+
+    /// <summary>A number brought into range: 0 for one that is not a number.</summary>
+    public static float Clamp(float value) => float.IsNaN(value) ? 0 : Math.Clamp(value, -MaxClamped, MaxClamped);
+
+    /// <summary>A rectangle with each of its numbers brought into range.</summary>
+    public static RectF Clamp(RectF r) => new(Clamp(r.X), Clamp(r.Y), Clamp(r.Width), Clamp(r.Height));
+
+    /// <summary>Whether a matrix's elements are finite, as paints and canvases require.</summary>
+    public static bool HasFiniteElements(Matrix3x2 m) =>
+        float.IsFinite(m.M11) && float.IsFinite(m.M12) && float.IsFinite(m.M21) && float.IsFinite(m.M22) && float.IsFinite(m.M31) && float.IsFinite(m.M32);
 
     public SvgLimits(SafetyLimits limits)
     {

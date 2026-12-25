@@ -14,9 +14,14 @@ namespace Egami.Svg.Rendering;
 /// </summary>
 internal static class SvgGaussianBlur
 {
+    private const float MaxSigma = 1e6f;
+
     /// <summary>Blurs straight-alpha pixels (width × height, row by row) by the deviations along x and y, in pixels.</summary>
     public static void Blur(RgbaF32[] pixels, int width, int height, float sigmaX, float sigmaY)
     {
+        // A deviation far past the raster's size blurs everything away already, and keeps the box's indexes in range.
+        sigmaX = Math.Min(sigmaX, MaxSigma);
+        sigmaY = Math.Min(sigmaY, MaxSigma);
         Span<Vector4> data = MemoryMarshal.Cast<RgbaF32, Vector4>(pixels.AsSpan(0, width * height));
         for (int i = 0; i < data.Length; i++)
         {

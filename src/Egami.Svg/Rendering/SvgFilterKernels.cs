@@ -34,18 +34,15 @@ internal static class SvgFilterKernels
             for (int x = 0; x < width; x++)
             {
                 Vector4 sum = Vector4.Zero;
-                for (int j = 0; j < c.OrderY; j++)
+                foreach ((int i, int j, float weight) in c.Taps)
                 {
-                    for (int i = 0; i < c.OrderX; i++)
+                    int sx = x - c.TargetX + i, sy = y - c.TargetY + j;
+                    if (!Edge(ref sx, width, c.Edge) || !Edge(ref sy, height, c.Edge))
                     {
-                        int sx = x - c.TargetX + i, sy = y - c.TargetY + j;
-                        if (!Edge(ref sx, width, c.Edge) || !Edge(ref sy, height, c.Edge))
-                        {
-                            continue;
-                        }
-
-                        sum += source[(sy * width) + sx] * c.Kernel[((c.OrderY - 1 - j) * c.OrderX) + (c.OrderX - 1 - i)];
+                        continue;
                     }
+
+                    sum += source[(sy * width) + sx] * weight;
                 }
 
                 float alpha = c.PreserveAlpha ? source[(y * width) + x].W : (sum.W / c.Divisor) + c.Bias;

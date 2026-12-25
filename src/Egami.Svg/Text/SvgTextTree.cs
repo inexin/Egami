@@ -44,11 +44,11 @@ internal sealed class SvgTextTree
     /// white-space property says (<paramref name="breaks"/>: pre, pre-wrap and break-spaces keep every space and line break,
     /// pre-line keeps line breaks and collapses spaces).
     /// </summary>
-    public static SvgTextTree Build(SvgElement text, SvgDocument document, string? breaks = null)
+    public static SvgTextTree Build(SvgElement text, SvgDocument document, Func<SvgElement, SvgElement, bool, (string Source, string Text)> referenced, string? breaks = null)
     {
         bool preserve = Space(text) ?? Ancestors(text).Select(Space).FirstOrDefault(s => s is not null) ?? false;
         SvgTextTree root = new(text, "text", null, 0, preserve);
-        Add(root, text, document);
+        Add(root, text, document, referenced);
         if (breaks is "pre" or "pre-wrap" or "break-spaces" or "pre-line")
         {
             foreach (SvgTextTree node in root.Descendants().Where(n => n.IsText))
@@ -159,7 +159,7 @@ internal sealed class SvgTextTree
     private static bool? Space(SvgElement element) =>
         element.Attributes.Get("space", SvgNamespaces.Xml) is string value ? value == "preserve" : null;
 
-    private static void Add(SvgTextTree parent, SvgElement element, SvgDocument document)
+    private static void Add(SvgTextTree parent, SvgElement element, SvgDocument document, Func<SvgElement, SvgElement, bool, (string Source, string Text)> referenced)
     {
         foreach (SvgContent item in element.Children)
         {
@@ -194,22 +194,22 @@ internal sealed class SvgTextTree
                 string? href = child.Attributes.Get("href", SvgNamespaces.XLink) ?? child.Attributes["href"];
                 if (href is not null && Styling.SvgStyleValues.LocalId(href) is string id && document.FindById(id) is SvgElement target && target.IsSvgOrBare(document) && KnownElements.Contains(target.Name))
                 {
-                    string referenced = target.Text;
-                    if (referenced.Length > 0)
+                    (string source, string processed) = referenced(target, child, preserve);
+                    if (source.Length > 0)
                     {
-                        node.Children.Add(new SvgTextTree(null, "#text", node, node.Depth + 1, preserve) { Text = Collapse(referenced, preserve), Source = referenced });
+                        node.Children.Add(new SvgTextTree(null, "#text", node, node.Depth + 1, preserve) { Text = processed, Source = source });
                     }
                 }
             }
             else
             {
-                Add(node, child, document);
+                Add(node, child, document, referenced);
             }
         }
     }
 
     /// <summary>Tabs and line breaks become spaces; without xml:space="preserve" runs of spaces become one.</summary>
-    private static string Collapse(string text, bool preserve)
+    public static string Collapse(string text, bool preserve)
     {
         StringBuilder s = new(text.Length);
         char previous = '\0';
@@ -264,7 +264,8 @@ internal sealed class SvgTextTree
             char? c1 = First(node1.Text), c2 = Last(node1.Text), c3 = First(node2.Text);
             if (node1.Depth < node2.Depth)
             {
-                if (c3 == ' ' && !preserve2)
+                // The space at the start of a span separates words unless what came before ends in one, or nothing came before.
+                if (c3 == ' ' && !preserve2 && c2 is null or ' ')
                 {
                     node2.Text = node2.Text[1..];
                 }

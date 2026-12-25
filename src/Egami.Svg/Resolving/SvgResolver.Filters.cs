@@ -5,6 +5,7 @@ using Egami.Drawing;
 using Egami.Operations;
 using Egami.Pixels;
 using Egami.Svg.Filters;
+using Egami.Svg.Reading;
 using Egami.Svg.Styling;
 using Egami.Svg.Values;
 
@@ -98,9 +99,9 @@ internal sealed partial class SvgResolver
             }
 
             // Filter functions have no region; resvg uses a generous one around the bounding box.
-            RectF region = largeRegion
+            RectF region = SvgLimits.Clamp(largeRegion
                 ? new RectF(b.X - (0.5f * b.Width), b.Y - (0.5f * b.Height), 2 * b.Width, 2 * b.Height)
-                : new RectF(b.X - (0.1f * b.Width), b.Y - (0.1f * b.Height), 1.2f * b.Width, 1.2f * b.Height);
+                : new RectF(b.X - (0.1f * b.Width), b.Y - (0.1f * b.Height), 1.2f * b.Width, 1.2f * b.Height));
             graphs.Add(new SvgFilterGraph(region, [primitive! with { Region = region }]));
         }
 
@@ -154,7 +155,7 @@ internal sealed partial class SvgResolver
             };
         }
 
-        RectF region = new(Region("x", "-10%", SvgAxis.X), Region("y", "-10%", SvgAxis.Y), Region("width", "120%", SvgAxis.X), Region("height", "120%", SvgAxis.Y));
+        RectF region = SvgLimits.Clamp(new RectF(Region("x", "-10%", SvgAxis.X), Region("y", "-10%", SvgAxis.Y), Region("width", "120%", SvgAxis.X), Region("height", "120%", SvgAxis.Y)));
         if (!(region.Width > 0 && region.Height > 0))
         {
             return null;
@@ -186,10 +187,14 @@ internal sealed partial class SvgResolver
                 }
 
                 RectF? sub = Subregion(child, primitiveBox, defaults, b, lengths);
-                if (sub is not RectF subregion)
+                if (sub is not RectF unbounded)
                 {
                     break;
                 }
+
+                // Primitives and merge nodes count with the elements: every element a filter is on resolves them again.
+                RectF subregion = SvgLimits.Clamp(unbounded);
+                CountElements(child, child.Name == "feMerge" ? 1 + child.Elements("feMergeNode").LongCount() : 1);
 
                 SvgStyle style = OriginalStyle(child).Style;
                 SvgPrimitive? primitive = Primitive(child, subregion, style.LinearRgbFilters, style, scale, primitiveBox, b, primitives, results, context);
@@ -282,7 +287,7 @@ internal sealed partial class SvgResolver
     {
         SvgFilterInput In() => Input(fe, "in", primitives, results);
         SvgFilterInput In2() => Input(fe, "in2", primitives, results);
-        float Number(string name, float fallback) => Attr(fe, name) is string t && SvgNumbers.TryParse(t, out double v) ? (float)v : fallback;
+        float Number(string name, float fallback) => Attr(fe, name) is string t && SvgNumbers.TryParse(t, out double v) ? Filtered(v) : fallback;
         List<double>? List(string name)
         {
             if (Attr(fe, name) is not string text)
@@ -291,7 +296,17 @@ internal sealed partial class SvgResolver
             }
 
             List<double> values = [];
-            return SvgNumbers.TryParseList(text, values) ? values : [];
+            if (!SvgNumbers.TryParseList(text, values))
+            {
+                return [];
+            }
+
+            for (int i = 0; i < values.Count; i++)
+            {
+                values[i] = Filtered(values[i]);
+            }
+
+            return values;
         }
 
         switch (fe.Name)
@@ -473,7 +488,7 @@ internal sealed partial class SvgResolver
             List<double> values = [];
             if (SvgNumbers.TryParseList(text, values) && values.Count is 1 or 2)
             {
-                (x, y) = values.Count == 2 ? ((float)values[0], (float)values[1]) : ((float)values[0], (float)values[0]);
+                (x, y) = values.Count == 2 ? (Filtered(values[0]), Filtered(values[1])) : (Filtered(values[0]), Filtered(values[0]));
             }
             else
             {
@@ -483,6 +498,9 @@ internal sealed partial class SvgResolver
 
         return (Math.Max(0, x * scale.X), Math.Max(0, y * scale.Y));
     }
+
+    /// <summary>A filter's number as a float: one past what rendering can multiply is brought into range.</summary>
+    private static float Filtered(double value) => SvgLimits.Clamp((float)value);
 
     /// <summary>feColorMatrix's matrix for its type and values; a matrix whose values cannot be used is the identity.</summary>
     private static float[] ColorMatrixValues(string? type, List<double>? values)
@@ -537,14 +555,14 @@ internal sealed partial class SvgResolver
             return null;
         }
 
-        float Number(string name, float fallback) => Attr(func, name) is string t && SvgNumbers.TryParse(t, out double v) ? (float)v : fallback;
+        float Number(string name, float fallback) => Attr(func, name) is string t && SvgNumbers.TryParse(t, out double v) ? Filtered(v) : fallback;
         List<double> table = [];
         if (Attr(func, "tableValues") is string text)
         {
             _ = SvgNumbers.TryParseList(text, table);
         }
 
-        return new SvgTransferFunction(type, [.. table.Select(v => (float)v)], Number("slope", 1), Number("intercept", 0), Number("amplitude", 1), Number("exponent", 1), Number("offset", 0));
+        return new SvgTransferFunction(type, [.. table.Select(Filtered)], Number("slope", 1), Number("intercept", 0), Number("amplitude", 1), Number("exponent", 1), Number("offset", 0));
     }
 
     private SvgConvolve? Convolve(SvgElement fe, RectF region, bool linear, SvgFilterInput input, Func<string, List<double>?> list)
@@ -559,14 +577,15 @@ internal sealed partial class SvgResolver
             }
         }
 
-        float[] kernel = list("kernelMatrix") is List<double> k && k.Count == orderX * orderY ? [.. k.Select(v => (float)v)] : new float[orderX * orderY];
+        // A list of another length than orderX * orderY (which may not fit an int) gives a kernel of zeros, kept empty.
+        float[] kernel = list("kernelMatrix") is List<double> k && k.Count == (long)orderX * orderY ? [.. k.Select(v => (float)v)] : [];
         float sum = MathF.Round(kernel.Sum() * 1_000_000) / 1_000_000;
         if (sum == 0)
         {
             sum = 1;
         }
 
-        float divisor = Attr(fe, "divisor") is string d && SvgNumbers.TryParse(d, out double dv) ? (float)dv : sum;
+        float divisor = Attr(fe, "divisor") is string d && SvgNumbers.TryParse(d, out double dv) ? Filtered(dv) : sum;
         if (divisor == 0)
         {
             return null;
@@ -585,7 +604,7 @@ internal sealed partial class SvgResolver
         }
 
         EdgeMode edge = Attr(fe, "edgeMode")?.Trim() switch { "none" => EdgeMode.Transparent, "wrap" => EdgeMode.Wrap, _ => EdgeMode.Clamp };
-        float bias = Attr(fe, "bias") is string bt && SvgNumbers.TryParse(bt, out double bv) ? (float)bv : 0;
+        float bias = Attr(fe, "bias") is string bt && SvgNumbers.TryParse(bt, out double bv) ? Filtered(bv) : 0;
         return new SvgConvolve(region, linear, input, orderX, orderY, kernel, divisor, bias, targetX, targetY, edge, Attr(fe, "preserveAlpha")?.Trim() == "true");
     }
 
@@ -593,7 +612,7 @@ internal sealed partial class SvgResolver
     {
         foreach (SvgElement child in fe.Elements())
         {
-            float Number(string name, float fallback) => Attr(child, name) is string t && SvgNumbers.TryParse(t, out double v) ? (float)v : fallback;
+            float Number(string name, float fallback) => Attr(child, name) is string t && SvgNumbers.TryParse(t, out double v) ? Filtered(v) : fallback;
             switch (child.Name)
             {
                 case "feDistantLight":
@@ -603,7 +622,7 @@ internal sealed partial class SvgResolver
                 case "feSpotLight":
                     {
                         float exponent = Number("specularExponent", 1);
-                        float? cone = Attr(child, "limitingConeAngle") is string c && SvgNumbers.TryParse(c, out double cv) ? (float)cv : null;
+                        float? cone = Attr(child, "limitingConeAngle") is string c && SvgNumbers.TryParse(c, out double cv) ? Filtered(cv) : null;
                         return new SvgSpotLight(
                             new Vector3(Number("x", 0), Number("y", 0), Number("z", 0)),
                             new Vector3(Number("pointsAtX", 0), Number("pointsAtY", 0), Number("pointsAtZ", 0)),
@@ -693,7 +712,7 @@ internal sealed partial class SvgResolver
             }
 
             return args[0] is CssTokenValue { Token: var t } && t.Kind is CssTokenKind.Number or CssTokenKind.Percentage
-                ? Math.Min((float)(t.Kind == CssTokenKind.Percentage ? t.Number / 100 : t.Number), max)
+                ? Math.Min((float)Math.Min(t.Kind == CssTokenKind.Percentage ? t.Number / 100 : t.Number, 1e15), max)
                 : float.NaN;
         }
 
@@ -833,7 +852,7 @@ internal sealed partial class SvgResolver
                             return false;
                         }
 
-                        sigma = l.ToPixels(context.Lengths, SvgAxis.Other);
+                        sigma = SvgLimits.Clamp(l.ToPixels(context.Lengths, SvgAxis.Other));
                     }
 
                     primitive = new SvgBlur(none, false, SvgFilterInput.Graphic, sigma, sigma);
@@ -849,7 +868,7 @@ internal sealed partial class SvgResolver
                     {
                         if (SvgStyleValues.TryLength(arg, out SvgLength l) && !l.IsPercent)
                         {
-                            lengths.Add(l.ToPixels(context.Lengths, SvgAxis.Other));
+                            lengths.Add(SvgLimits.Clamp(l.ToPixels(context.Lengths, SvgAxis.Other)));
                         }
                         else if (SvgStyleValues.TryColor([arg], out CssColor c, out _))
                         {

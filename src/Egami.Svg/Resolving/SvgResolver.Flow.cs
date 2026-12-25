@@ -6,6 +6,7 @@ using Egami.Drawing;
 using Egami.Fonts;
 using Egami.Fonts.Layout;
 using Egami.Fonts.Shaping;
+using Egami.Svg.Reading;
 using Egami.Svg.Styling;
 using Egami.Svg.Text;
 using Egami.Svg.Values;
@@ -23,7 +24,7 @@ internal sealed partial class SvgResolver
     private SvgGroup? FlowText(SvgElement element, SvgStyle style, in SvgContext context, float? inlineSize, List<string> shapes)
     {
         string whiteSpace = Keyword(style.Css, "white-space") ?? "normal";
-        SvgTextTree tree = SvgTextTree.Build(element, _document, whiteSpace);
+        SvgTextTree tree = SvgTextTree.Build(element, _document, ReferencedText, whiteSpace);
         Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles = new(ReferenceEqualityComparer.Instance) { [tree] = (style, context.Css!) };
         StyleTree(tree, styles);
         int count = tree.CharCount();
@@ -78,7 +79,8 @@ internal sealed partial class SvgResolver
         {
             float x = Attr(element, "x") is string xs && SvgLength.TryParse(FirstValue(xs), out SvgLength lx) ? lx.ToPixels(context.Lengths, SvgAxis.X) : 0;
             float y = Attr(element, "y") is string ys && SvgLength.TryParse(FirstValue(ys), out SvgLength ly) ? ly.ToPixels(context.Lengths, SvgAxis.Y) : 0;
-            float size = inlineSize!.Value;
+            (x, y) = (SvgLimits.Clamp(x), SvgLimits.Clamp(y));
+            float size = SvgLimits.Clamp(inlineSize!.Value);
             TextLayout layout = paragraph.Layout(size);
             float left = x - (anchor switch { "middle" => size / 2, "end" => size, _ => 0 });
             Vector2 origin = new(left, y - layout.FirstBaseline);
@@ -217,13 +219,21 @@ internal sealed partial class SvgResolver
         LineHeight? lineHeight = inShape ? LineHeight.Multiple(1.25f) : null;
         if (span.Style.Css is CssComputedStyle css && css.TryGetValue("line-height", out IReadOnlyList<CssComponentValue>? lh) && !SvgStyleValues.IsKeyword(lh, "normal"))
         {
+            // A negative line height, or one past the float range, is invalid: the declaration is ignored.
             if (SvgStyleValues.TryNumber(lh, out float factor))
             {
-                lineHeight = LineHeight.Multiple(factor);
+                if (factor >= 0 && SvgLimits.IsSane(factor))
+                {
+                    lineHeight = LineHeight.Multiple(factor);
+                }
             }
             else if (SvgStyleValues.TryLength(lh, out SvgLength length))
             {
-                lineHeight = length.IsPercent ? LineHeight.Multiple(length.Value / 100) : LineHeight.Absolute(length.ToPixels(new SvgLengthContext(_options.Dpi, span.Style.FontSize, 16, 0, 0, 0, 0), SvgAxis.Other));
+                float value = length.IsPercent ? length.Value / 100 : length.ToPixels(new SvgLengthContext(_options.Dpi, span.Style.FontSize, 16, 0, 0, 0, 0), SvgAxis.Other);
+                if (value >= 0 && SvgLimits.IsSane(value))
+                {
+                    lineHeight = length.IsPercent ? LineHeight.Multiple(value) : LineHeight.Absolute(value);
+                }
             }
         }
 
@@ -268,6 +278,12 @@ internal sealed partial class SvgResolver
 
         SvgLengthContext lengths = context.Lengths with { FontSize = style.FontSize };
         float margin = Length(style.Css, "shape-margin", lengths);
+        // A margin past any real size leaves no room for text.
+        if (!SvgLimits.IsSane(margin))
+        {
+            return;
+        }
+
         Path? cut = null;
         if (style.Css is CssComputedStyle css && css.TryGetValue("shape-subtract", out IReadOnlyList<CssComponentValue>? subtract))
         {
@@ -300,6 +316,13 @@ internal sealed partial class SvgResolver
             Path area = cut is null ? shape : shape.Op(cut, PathOp.Difference);
             if (padding > 0)
             {
+                // Padding of half the shape's longer side or more leaves nothing inside it.
+                RectF outline = area.TightBounds;
+                if (!(padding * 2 < Math.Max(outline.Width, outline.Height)))
+                {
+                    continue;
+                }
+
                 area = area.Op(new Stroke(padding * 2) { Join = LineJoin.Round }.ToPath(area), PathOp.Difference);
             }
 
@@ -310,8 +333,16 @@ internal sealed partial class SvgResolver
 
             List<Vector2[]> polygons = Polygons(area);
             RectF box = area.TightBounds;
+            long corners = polygons.Sum(p => (long)p.Length) + 1;
             for (float y = box.Top; !flow.IsComplete && y + lineHeight <= box.Bottom + 0.01f;)
             {
+                // Each band samples every corner; a line height of nothing or next to it would make bands without end.
+                if ((_bandWork += corners) > MaxBandWork || !(y + lineHeight > y))
+                {
+                    _report.Warn("Svg.BadStyle", "The line height is too small for the shape the text flows in; the rest of the text is not drawn.", element);
+                    break;
+                }
+
                 bool placed = false;
                 float advance = lineHeight;
                 foreach ((float left, float right) in Free(polygons, y + ((lineHeight - em) / 2), y + ((lineHeight + em) / 2)))
@@ -368,6 +399,11 @@ internal sealed partial class SvgResolver
     private static float Length(CssComputedStyle? css, string name, in SvgLengthContext lengths) =>
         css is not null && css.TryGetValue(name, out IReadOnlyList<CssComponentValue>? v) && SvgStyleValues.TryLength(v, out SvgLength l) ? Math.Max(0, l.ToPixels(lengths, SvgAxis.Other)) : 0;
 
+    /// <summary>The most band and corner pairs flowing text in shapes visits in one load.</summary>
+    private const long MaxBandWork = 1 << 26;
+
+    private long _bandWork;
+
     /// <summary>A shape element's outline in the text's coordinates, its own transform applied.</summary>
     private Path? ShapeGeometry(string url, in SvgContext context)
     {
@@ -394,7 +430,7 @@ internal sealed partial class SvgResolver
         }
 
         Matrix3x2 m = ElementTransform(target, targetStyle, path.TightBounds, context.Lengths);
-        return m.IsIdentity ? path : path.Transform(m);
+        return Placed(path, m);
     }
 
     /// <summary>The area's outline as polygons, its curves cut into short lines.</summary>

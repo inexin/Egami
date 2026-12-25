@@ -4,6 +4,7 @@ using Egami.Css;
 using Egami.Drawing;
 using Egami.Fonts;
 using Egami.Pixels;
+using Egami.Svg.Reading;
 using Egami.Svg.Styling;
 using Egami.Svg.Text;
 using Egami.Svg.Values;
@@ -12,6 +13,8 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
+    private readonly Dictionary<(SvgElement, bool), (string Source, string Text)> _referenced = [];
+    private long _copiedCharacters;
     private SvgFonts? _fonts;
 
     private SvgFonts Fonts
@@ -70,7 +73,7 @@ internal sealed partial class SvgResolver
             }
         }
 
-        SvgTextTree tree = SvgTextTree.Build(element, _document);
+        SvgTextTree tree = SvgTextTree.Build(element, _document, ReferencedText);
         Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles = new(ReferenceEqualityComparer.Instance) { [tree] = (style, context.Css!) };
         StyleTree(tree, styles);
 
@@ -240,6 +243,28 @@ internal sealed partial class SvgResolver
         return builder.ToPath();
     }
 
+    /// <summary>
+    /// The text a tref names, as written and with its white space processed: read once, and counted each time against what a
+    /// document may expand to. Empty when that is used up.
+    /// </summary>
+    private (string Source, string Text) ReferencedText(SvgElement target, SvgElement tref, bool preserve)
+    {
+        if (!_referenced.TryGetValue((target, preserve), out (string Source, string Text) text))
+        {
+            string source = target.Text;
+            _referenced[(target, preserve)] = text = (source, SvgTextTree.Collapse(source, preserve));
+        }
+
+        if (_copiedCharacters + text.Source.Length > _limits.MaxEntityCharacters)
+        {
+            _report.Warn("Svg.BadReference", $"The tref elements copy more than {_limits.MaxEntityCharacters:N0} characters; the rest are left empty.", tref);
+            return ("", "");
+        }
+
+        _copiedCharacters += text.Source.Length;
+        return text;
+    }
+
     /// <summary>The computed styles of every element node of a text tree.</summary>
     private void StyleTree(SvgTextTree node, Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles)
     {
@@ -292,6 +317,13 @@ internal sealed partial class SvgResolver
                 for (int i = 0; i < Math.Min(lengths.Count, chars); i++)
                 {
                     float v = lengths[i].ToPixels(l, axis);
+
+                    // A position past any real size counts as not given.
+                    if (!SvgLimits.IsSane(v))
+                    {
+                        continue;
+                    }
+
                     ref SvgCharPosition p = ref list[offset + i];
                     switch (name)
                     {
@@ -341,7 +373,7 @@ internal sealed partial class SvgResolver
             {
                 if (i < values.Count)
                 {
-                    last = (float)values[i];
+                    last = SvgLimits.Clamp((float)values[i]);
                 }
 
                 list[offset + i] = last;
@@ -539,7 +571,7 @@ internal sealed partial class SvgResolver
         float? textLength = null;
         if (Attr(element, "textLength") is string tl && SvgLength.TryParse(tl, out SvgLength length) && length.Value >= 0)
         {
-            textLength = length.ToPixels(lengths, SvgAxis.Other);
+            textLength = SvgLimits.Clamp(length.ToPixels(lengths, SvgAxis.Other));
         }
 
         return new SvgTextSpan
@@ -610,11 +642,12 @@ internal sealed partial class SvgResolver
 
             if (t.Kind == CssTokenKind.String)
             {
-                tag = t.Value.Length == 4 ? t.Value : null;
+                // A tag is four printable ASCII characters; anything else is ignored.
+                tag = t.Value.Length == 4 && !t.Value.AsSpan().ContainsAnyExceptInRange(' ', '~') ? t.Value : null;
             }
             else if (t.Kind == CssTokenKind.Number && tag is not null)
             {
-                result.Add(new FontVariation(tag, (float)t.Number));
+                result.Add(new FontVariation(tag, SvgLimits.Clamp((float)t.Number)));
                 tag = null;
             }
         }
@@ -639,7 +672,7 @@ internal sealed partial class SvgResolver
                     return 0;
                 }
 
-                return SvgStyleValues.TryLength(values, out SvgLength l) ? l.ToPixels(context.Lengths with { FontSize = s.Style.FontSize }, SvgAxis.Other) : 0;
+                return SvgStyleValues.TryLength(values, out SvgLength l) ? SvgLimits.Clamp(l.ToPixels(context.Lengths with { FontSize = s.Style.FontSize }, SvgAxis.Other)) : 0;
             }
         }
 
@@ -673,7 +706,7 @@ internal sealed partial class SvgResolver
             if (SvgStyleValues.TryLength(values, out SvgLength l))
             {
                 float v = l.IsPercent ? l.Of(s.Style.FontSize) : l.ToPixels(context.Lengths with { FontSize = s.Style.FontSize }, SvgAxis.Other);
-                shifts.Add((SvgBaselineShiftKind.Length, v));
+                shifts.Add((SvgBaselineShiftKind.Length, SvgLimits.Clamp(v)));
             }
         }
 
@@ -758,7 +791,7 @@ internal sealed partial class SvgResolver
                 if (path is not null)
                 {
                     Matrix3x2 m = ElementTransform(target, targetStyle, path.TightBounds, context.Lengths);
-                    path = m.IsIdentity ? path : path.Transform(m);
+                    path = Placed(path, m);
                 }
             }
         }

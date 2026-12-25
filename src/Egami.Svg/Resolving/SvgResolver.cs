@@ -79,7 +79,13 @@ internal sealed partial class SvgResolver
     /// <summary>The elements whose filters are being resolved, and whether an feImage named one of them.</summary>
     private readonly HashSet<SvgElement> _filtering = new(IdentityComparer.Instance);
     private bool _filterNamesItsUser;
-    private readonly Dictionary<SvgElement, bool> _useCycles = new(IdentityComparer.Instance);
+    private SvgUseCycles? _useCycles;
+
+    /// <summary>Set while a use's copy is only measured: the uses inside it need no measuring of their own.</summary>
+    private bool _measuring;
+
+    /// <summary>What this load shares with the SVG images in it.</summary>
+    private readonly SvgLoadBudget _budget;
     private int _depth;
     private int _level;
     private long _elements;
@@ -90,6 +96,7 @@ internal sealed partial class SvgResolver
         _options = document.Options;
         _report = report;
         _limits = new SvgLimits(_options.EffectiveContext.Limits);
+        _budget = _options.Budget ?? new SvgLoadBudget(_options.EffectiveContext.Limits);
         _languages = languages ?? ["en"];
         Vector2 size = document.Size;
         CssMediaContext media = new() { Width = size.X, Height = size.Y };
@@ -102,6 +109,9 @@ internal sealed partial class SvgResolver
         }
         _frame = frame;
     }
+
+    /// <summary>Gets how many elements drawing what was resolved visits: copies, markers and SVG images' elements included.</summary>
+    public long DrawnElements => _elements + _markersDrawn + _imagesDrawn;
 
     /// <summary>Gets the styler, whose CSS animation values Freeze reads after a resolve.</summary>
     public SvgStyler Styler => _styler;
@@ -212,10 +222,7 @@ internal sealed partial class SvgResolver
             return null;
         }
 
-        if (++_elements > _limits.MaxElements)
-        {
-            throw new SvgException(element.Line, element.Column, $"The document expands to more than {_limits.MaxElements:N0} elements (use copies count).");
-        }
+        CountElements(element, 1);
 
         if (s_neverRendered.Contains(element.Name))
         {
@@ -256,6 +263,14 @@ internal sealed partial class SvgResolver
         SvgNode? node = Content(element, style, inner);
         _level--;
         return node;
+    }
+
+    private void CountElements(SvgElement at, long count)
+    {
+        if ((_elements += count) > _limits.MaxElements)
+        {
+            throw new SvgException(at.Line, at.Column, $"The document expands to more than {_limits.MaxElements:N0} elements (use copies count).");
+        }
     }
 
     private SvgNode? Content(SvgElement element, SvgStyle style, in SvgContext inner)
@@ -339,7 +354,8 @@ internal sealed partial class SvgResolver
         SvgLength hl = useHeight ?? (_geometry.Read(content, "height", out SvgLength h) ? h : full);
         float width = wl.ToPixels(lengths, SvgAxis.X);
         float height = hl.ToPixels(lengths, SvgAxis.Y);
-        if (width <= 0 || height <= 0)
+        // A viewport that is not finite, or too large to multiply, draws nothing.
+        if (!(width > 0 && height > 0) || !SvgLimits.IsSane(new RectF(x, y, width, height)))
         {
             return null;
         }
@@ -412,13 +428,14 @@ internal sealed partial class SvgResolver
             SvgLength? height = _geometry.Read(element, "height", out SvgLength h) ? h : null;
             SvgContext inner = context with { Depth = context.Depth + 1, ContextPaint = ContextPaints(style, context, null, Matrix3x2.Identity) };
             SvgNode? node;
-            if (style.Fill.Kind == SvgPaintKind.Server || style.Stroke.Kind == SvgPaintKind.Server)
+            if (!_measuring && (style.Fill.Kind == SvgPaintKind.Server || style.Stroke.Kind == SvgPaintKind.Server))
             {
                 // context-fill and context-stroke take the use's gradient or pattern over the use's bounding box, which is known
                 // only once the copy is resolved: a first, silent pass measures it.
-                long elements = _elements;
+                long elements = _elements, markers = _markersDrawn, images = _imagesDrawn, characters = _copiedCharacters;
                 SvgReport report = _report;
                 _report = new SvgReport(strict: false);
+                _measuring = true;
                 try
                 {
                     node = UseContent(target, style, inner, context, width, height);
@@ -426,7 +443,8 @@ internal sealed partial class SvgResolver
                 finally
                 {
                     _report = report;
-                    _elements = elements;
+                    (_elements, _markersDrawn, _imagesDrawn, _copiedCharacters) = (elements, markers, images, characters);
+                    _measuring = false;
                 }
 
                 if (node is not null)
@@ -551,7 +569,7 @@ internal sealed partial class SvgResolver
 
     /// <summary>
     /// Whether using <paramref name="target"/> from <paramref name="use"/> loops: the target holds the use, or a use inside the
-    /// target leads, through other uses, back to the target or one of its ancestors.
+    /// target leads, through other uses, back to the target or one of its ancestors (<see cref="SvgUseCycles"/>).
     /// </summary>
     private bool UseCycles(SvgElement target, SvgElement use)
     {
@@ -563,49 +581,13 @@ internal sealed partial class SvgResolver
             }
         }
 
-        if (_useCycles.TryGetValue(target, out bool known))
-        {
-            return known;
-        }
-
-        bool cycle = false;
-        HashSet<SvgElement> seen = new(IdentityComparer.Instance) { target };
-        Stack<SvgElement> pending = new();
-        pending.Push(target);
-        while (pending.Count > 0 && !cycle)
-        {
-            SvgElement current = pending.Pop();
-            foreach (SvgElement inner in current.Descendants().Prepend(current))
-            {
-                if (inner.Name != "use" || !inner.IsSvgOrBare(_document))
-                {
-                    continue;
-                }
-
-                string? href = Href(inner);
-                if (href is null || SvgStyleValues.LocalId(href) is not string id || FindById(id) is not SvgElement next)
-                {
-                    continue;
-                }
-
-                for (SvgElement? e = target; e is not null; e = e.Parent)
-                {
-                    if (ReferenceEquals(e, next))
-                    {
-                        cycle = true;
-                    }
-                }
-
-                if (!cycle && seen.Add(next))
-                {
-                    pending.Push(next);
-                }
-            }
-        }
-
-        _useCycles[target] = cycle;
-        return cycle;
+        _useCycles ??= new SvgUseCycles(UseTarget);
+        return _useCycles.Contains(target);
     }
+
+    /// <summary>The element a use names, or null for any other element.</summary>
+    private SvgElement? UseTarget(SvgElement element) =>
+        element.Name == "use" && element.IsSvgOrBare(_document) && Href(element) is string href && SvgStyleValues.LocalId(href) is string id ? FindById(id) : null;
 
     /// <summary>An element's computed styles where its parent's are given.</summary>
     private (SvgStyle Style, CssComputedStyle Css) Style(SvgElement element, SvgStyle parent, CssComputedStyle? parentCss)
@@ -806,7 +788,7 @@ internal sealed partial class SvgResolver
         foreach (SvgNode node in nodes)
         {
             RectF b = Transformed(node);
-            if (b.Width <= 0 && b.Height <= 0 && b.X == 0 && b.Y == 0)
+            if ((b.Width <= 0 && b.Height <= 0 && b.X == 0 && b.Y == 0) || !SvgLimits.IsSane(b))
             {
                 continue;
             }
@@ -819,22 +801,35 @@ internal sealed partial class SvgResolver
     }
 
     /// <summary>A node's bounds in its parent's coordinates.</summary>
-    internal static RectF Transformed(SvgNode node)
+    internal static RectF Transformed(SvgNode node) => Mapped(node.Bounds, node.Transform);
+
+    /// <summary>The rectangle around a rectangle's corners after a transform.</summary>
+    private static RectF Mapped(RectF b, Matrix3x2 transform)
     {
-        RectF b = node.Bounds;
-        if (node.Transform.IsIdentity)
+        if (transform.IsIdentity)
         {
             return b;
         }
 
         Span<Vector2> corners =
         [
-            Vector2.Transform(new Vector2(b.Left, b.Top), node.Transform),
-            Vector2.Transform(new Vector2(b.Right, b.Top), node.Transform),
-            Vector2.Transform(new Vector2(b.Left, b.Bottom), node.Transform),
-            Vector2.Transform(new Vector2(b.Right, b.Bottom), node.Transform),
+            Vector2.Transform(new Vector2(b.Left, b.Top), transform),
+            Vector2.Transform(new Vector2(b.Right, b.Top), transform),
+            Vector2.Transform(new Vector2(b.Left, b.Bottom), transform),
+            Vector2.Transform(new Vector2(b.Right, b.Bottom), transform),
         ];
         return RectF.FromPoints(corners);
+    }
+
+    /// <summary>A path under a transform, or null when that takes its points out of range.</summary>
+    private static Path? Placed(Path path, Matrix3x2 transform)
+    {
+        if (transform.IsIdentity)
+        {
+            return path;
+        }
+
+        return SvgLimits.HasFiniteElements(transform) && SvgLimits.IsSane(Mapped(path.Bounds, transform)) ? path.Transform(transform) : null;
     }
 
     /// <summary>
@@ -850,8 +845,7 @@ internal sealed partial class SvgResolver
 
         SvgContextPaint paints = context.ContextPaint!;
 
-        static Paint? Move(Paint? paint, Matrix3x2 inverse) => paint is null or SolidPaint ? paint : paint with { LocalMatrix = paint.LocalMatrix * inverse };
-        return context with { ContextPaint = new SvgContextPaint(Move(paints.Fill, inverse), Move(paints.Stroke, inverse)) };
+        return context with { ContextPaint = new SvgContextPaint(InSpace(paints.Fill, inverse), InSpace(paints.Stroke, inverse)) };
     }
 
     /// <summary>Whether the context holds a gradient or pattern context paint that coordinate changes move.</summary>

@@ -11,6 +11,8 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
+    private readonly Dictionary<(SvgElement, Vector2, bool), (Picture Picture, RectF Area)?> _meshes = [];
+
     /// <summary>
     /// A meshgradient (question 10, the mesh Inkscape writes) as a picture of Coons patches: rows of meshpatch elements whose stops
     /// each give one edge (a c, C, l or L path from the end of the edge before) and the color of the corner it starts at. Edges
@@ -47,8 +49,19 @@ internal sealed partial class SvgResolver
         }
 
         Vector2 origin = new(Start("x", SvgAxis.X), Start("y", SvgAxis.Y));
-        List<List<SvgMeshPatch>> rows = Patches(source, origin);
-        if (rows.Count == 0)
+        if (!SvgLimits.IsSane(origin.X) || !SvgLimits.IsSane(origin.Y))
+        {
+            return PaintResult.None;
+        }
+
+        // Sampled once, however many shapes it paints: they differ only in the local matrix.
+        bool bicubic = Inherited(chain, "type") == "bicubic";
+        if (!_meshes.TryGetValue((source, origin, bicubic), out (Picture Picture, RectF Area)? cached))
+        {
+            _meshes[(source, origin, bicubic)] = cached = Sample(source, origin, bicubic);
+        }
+
+        if (cached is not (Picture picture, RectF area))
         {
             return PaintResult.None;
         }
@@ -60,28 +73,50 @@ internal sealed partial class SvgResolver
             transform = Matrix3x2.Identity;
         }
 
-        if (!Matrix3x2.Invert(transform, out _))
+        if (!SvgLimits.HasFiniteElements(transform) || !Matrix3x2.Invert(transform, out _))
         {
             transform = Matrix3x2.Identity;
         }
 
         transform = AboutOrigin(mesh, transform, context);
         Matrix3x2 local = boundingBox ? transform * new Matrix3x2(bounds.Width, 0, 0, bounds.Height, bounds.X, bounds.Y) : transform;
+        if (!SvgLimits.HasFiniteElements(local))
+        {
+            return PaintResult.None;
+        }
+
+        paint = new PicturePaint(picture, TileMode.Decal, TileMode.Decal, area) { LocalMatrix = local };
+        return PaintResult.Paint;
+    }
+
+    /// <summary>A mesh's patches drawn into a picture, or null when there are none to draw.</summary>
+    private (Picture Picture, RectF Area)? Sample(SvgElement source, Vector2 origin, bool bicubic)
+    {
+        List<List<SvgMeshPatch>> rows = Patches(source, origin);
+        if (rows.Count == 0)
+        {
+            return null;
+        }
 
         List<Vector2> all = [.. rows.SelectMany(r => r).SelectMany(p => p.Points)];
         RectF area = RectF.FromPoints(all.ToArray());
         if (!(area.Width > 0 && area.Height > 0))
         {
-            return PaintResult.None;
+            return null;
+        }
+
+        if (!_budget.TryAllocate(rows.Sum(r => (long)r.Count) * SvgMesh.BytesPerPatch))
+        {
+            _report.Warn("Svg.BadReference", "The mesh gradients have more patches than the context's MaxTotalBytes allows; this one is not drawn.", source);
+            return null;
         }
 
         // A transparent margin keeps the tile's own edge, which the paint samples softly, away from the mesh's edge.
         float margin = Math.Max(area.Width, area.Height) / 16;
         area = area.Inflate(margin, margin);
         using PictureRecorder recorder = new(area);
-        SvgMesh.Draw(recorder, rows, Inherited(chain, "type") == "bicubic");
-        paint = new PicturePaint(recorder.Finish(), TileMode.Decal, TileMode.Decal, area) { LocalMatrix = local };
-        return PaintResult.Paint;
+        SvgMesh.Draw(recorder, rows, bicubic);
+        return (recorder.Finish(), area);
     }
 
     /// <summary>The patches of a mesh, row by row; a patch whose stops cannot be read ends its row, and a short row ends the mesh.</summary>

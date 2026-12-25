@@ -2,6 +2,8 @@ using System.Numerics;
 
 using Egami.Css;
 using Egami.Drawing;
+using Egami.Svg.Reading;
+using Egami.Svg.Rendering;
 using Egami.Svg.Styling;
 using Egami.Svg.Values;
 
@@ -70,7 +72,7 @@ internal sealed partial class SvgResolver
                 }
 
                 SvgNode? node = Element(child, inner);
-                if (node is not null && ClipChildClip(child, node, inner) is { Opacity: > 0 } clipped)
+                if (node is not null && SvgRenderer.IsFinite(node.Transform) && ClipChildClip(child, node, inner) is { Opacity: > 0 } clipped)
                 {
                     children.Add(clipped);
                 }
@@ -94,11 +96,12 @@ internal sealed partial class SvgResolver
 
             if (own is null && children.Count == 1 && children[0] is SvgPath { Clip: null, Mask: null } single)
             {
-                return new SvgClip(single.Path.Transform(single.Transform * transform));
+                return Placed(single.Path, single.Transform * transform) is Path path ? new SvgClip(path) : null;
             }
 
             SvgGroup content = new() { Children = children, Transform = transform, Bounds = Bounds(children), Clip = own };
-            return new SvgClip(Path.Rect(Transformed(content))) { Content = content };
+            RectF area = Transformed(content);
+            return SvgLimits.HasFiniteElements(transform) && SvgLimits.IsSane(area) ? new SvgClip(Path.Rect(area)) { Content = content } : null;
         }
         finally
         {
@@ -174,7 +177,7 @@ internal sealed partial class SvgResolver
             };
         }
 
-        RectF region = new(Region("x", "-10%", SvgAxis.X), Region("y", "-10%", SvgAxis.Y), Region("width", "120%", SvgAxis.X), Region("height", "120%", SvgAxis.Y));
+        RectF region = SvgLimits.Clamp(new RectF(Region("x", "-10%", SvgAxis.X), Region("y", "-10%", SvgAxis.Y), Region("width", "120%", SvgAxis.X), Region("height", "120%", SvgAxis.Y)));
         if (!(region.Width > 0 && region.Height > 0))
         {
             return null;

@@ -25,6 +25,11 @@ internal enum PaintResult : byte
 
 internal sealed partial class SvgResolver
 {
+    private readonly Dictionary<SvgElement, GradientStop[]> _stops = new(IdentityComparer.Instance);
+
+    /// <summary>Gradients without their local matrix, shared by the shapes they paint: the stops are held once.</summary>
+    private readonly Dictionary<(SvgElement, Vector2, Vector2, float, float, TileMode), Gradient> _gradients = [];
+
     /// <summary>A gradient or pattern as a paint for a shape with the given bounding box.</summary>
     private PaintResult PaintServer(SvgElement server, RectF bounds, in SvgContext context, out Paint? paint)
     {
@@ -87,13 +92,13 @@ internal sealed partial class SvgResolver
     {
         paint = null;
         List<SvgElement> chain = Chain(gradient, "gradient");
-        List<GradientStop> stops = Stops(chain);
-        if (stops.Count == 0)
+        GradientStop[] stops = Stops(chain);
+        if (stops.Length == 0)
         {
             return PaintResult.None;
         }
 
-        if (stops.Count == 1)
+        if (stops.Length == 1)
         {
             paint = new SolidPaint(stops[0].Color);
             return PaintResult.Paint;
@@ -113,13 +118,17 @@ internal sealed partial class SvgResolver
             transform = Matrix3x2.Identity;
         }
 
-        if (!Matrix3x2.Invert(transform, out _))
+        if (!SvgLimits.HasFiniteElements(transform) || !Matrix3x2.Invert(transform, out _))
         {
             transform = Matrix3x2.Identity;
         }
 
         transform = AboutOrigin(gradient, transform, context);
         Matrix3x2 local = boundingBox ? transform * new Matrix3x2(bounds.Width, 0, 0, bounds.Height, bounds.X, bounds.Y) : transform;
+        if (!SvgLimits.HasFiniteElements(local))
+        {
+            return PaintResult.None;
+        }
 
         SvgLengthContext lengths = context.Lengths;
         List<SvgElement> sameKind = chain.FindAll(e => e.Name == gradient.Name);
@@ -132,7 +141,8 @@ internal sealed partial class SvgResolver
                 _ = SvgLength.TryParse(fallback, out l);
             }
 
-            return boundingBox ? l.ToFraction() : l.ToPixels(lengths, axis);
+            // A number past the float range is brought into it.
+            return SvgLimits.Clamp(boundingBox ? l.ToFraction() : l.ToPixels(lengths, axis));
         }
 
         bool linear = gradient.Name == "linearGradient";
@@ -146,7 +156,13 @@ internal sealed partial class SvgResolver
                 return PaintResult.Paint;
             }
 
-            paint = new LinearGradient(start, end, [.. stops]) { Tile = tile, LocalMatrix = local, Premultiplied = false };
+            (SvgElement, Vector2, Vector2, float, float, TileMode) line = (chain[0], start, end, -1, -1, tile);
+            if (!_gradients.TryGetValue(line, out Gradient? made))
+            {
+                _gradients[line] = made = new LinearGradient(start, end, stops) { Tile = tile, Premultiplied = false };
+            }
+
+            paint = made with { LocalMatrix = local };
             return PaintResult.Paint;
         }
 
@@ -169,7 +185,13 @@ internal sealed partial class SvgResolver
             focalRadius = radius * 0.9999f;
         }
 
-        paint = new ConicalGradient(focal, focalRadius, center, radius, [.. stops]) { Tile = tile, LocalMatrix = local, Premultiplied = false };
+        (SvgElement, Vector2, Vector2, float, float, TileMode) circles = (chain[0], focal, center, focalRadius, radius, tile);
+        if (!_gradients.TryGetValue(circles, out Gradient? conical))
+        {
+            _gradients[circles] = conical = new ConicalGradient(focal, focalRadius, center, radius, stops) { Tile = tile, Premultiplied = false };
+        }
+
+        paint = conical with { LocalMatrix = local };
         return PaintResult.Paint;
     }
 
@@ -190,76 +212,78 @@ internal sealed partial class SvgResolver
             : transform;
     }
 
-    /// <summary>The stops of the first gradient in the chain that has any: offsets clamped to 0 to 1 and never decreasing.</summary>
-    private List<GradientStop> Stops(List<SvgElement> chain)
+    /// <summary>
+    /// The stops of the first gradient in the chain that has any: offsets clamped to 0 to 1 and never decreasing. Read once
+    /// per gradient, however many shapes it paints.
+    /// </summary>
+    private GradientStop[] Stops(List<SvgElement> chain)
     {
-        List<GradientStop> stops = [];
-        foreach (SvgElement gradient in chain)
+        if (chain.Find(e => e.Elements("stop").Any()) is not SvgElement gradient)
         {
-            float last = 0;
-            foreach (SvgElement stop in gradient.Elements("stop"))
-            {
-                // A missing or unreadable offset repeats the previous one, as resvg reads stops.
-                float offset = last;
-                if (Attr(stop, "offset") is string text)
-                {
-                    ReadOnlySpan<char> t = text.AsSpan().Trim();
-                    bool percent = t.EndsWith("%");
-                    if (SvgNumbers.TryParse(percent ? t[..^1] : t, out double value))
-                    {
-                        offset = (float)(percent ? value / 100 : value);
-                    }
-                    else
-                    {
-                        _report.Warn("Svg.BadAttribute", $"The stop's offset \"{SvgGeometry.Clip(text)}\" is not a number; the previous offset is used.", stop);
-                    }
-                }
+            return [];
+        }
 
-                offset = Math.Max(Math.Clamp(offset, 0, 1), last);
-                last = offset;
-                SvgStyle style = OriginalStyle(stop).Style;
-                CssColor color = style.StopColor;
-                stops.Add(new GradientStop(offset, new RgbaF32(color.R, color.G, color.B, color.A * style.StopOpacity)));
-            }
+        if (_stops.TryGetValue(gradient, out GradientStop[]? known))
+        {
+            return known;
+        }
 
-            // Of three stops at one offset the middle one cannot show.
-            for (int i = 0; i + 2 < stops.Count;)
+        List<GradientStop> stops = [];
+        float last = 0;
+        foreach (SvgElement stop in gradient.Elements("stop"))
+        {
+            // A missing or unreadable offset repeats the previous one, as resvg reads stops.
+            float offset = last;
+            if (Attr(stop, "offset") is string text)
             {
-                if (stops[i].Offset == stops[i + 1].Offset && stops[i + 1].Offset == stops[i + 2].Offset)
+                ReadOnlySpan<char> t = text.AsSpan().Trim();
+                bool percent = t.EndsWith("%");
+                if (SvgNumbers.TryParse(percent ? t[..^1] : t, out double value))
                 {
-                    stops.RemoveAt(i + 1);
+                    offset = (float)(percent ? value / 100 : value);
                 }
                 else
                 {
-                    i++;
+                    _report.Warn("Svg.BadAttribute", $"The stop's offset \"{SvgGeometry.Clip(text)}\" is not a number; the previous offset is used.", stop);
                 }
             }
 
-            if (stops.Count > 0)
+            offset = Math.Max(Math.Clamp(offset, 0, 1), last);
+            last = offset;
+            SvgStyle style = OriginalStyle(stop).Style;
+            CssColor color = style.StopColor;
+            GradientStop added = new(offset, new RgbaF32(color.R, color.G, color.B, color.A * style.StopOpacity));
+
+            // Of three stops at one offset the middle one cannot show: the last of them takes its place.
+            if (stops.Count >= 2 && stops[^2].Offset == offset && stops[^1].Offset == offset)
             {
-                for (int i = 0; i + 1 < stops.Count; i++)
-                {
-                    if (stops[i].Offset == 0 && stops[i + 1].Offset == 0)
-                    {
-                        stops[i + 1] = new GradientStop(float.Epsilon * 8, stops[i + 1].Color);
-                    }
-                }
-
-                for (int i = 1; i < stops.Count; i++)
-                {
-                    if (stops[i - 1].Offset >= stops[i].Offset)
-                    {
-                        float at = stops[i - 1].Offset;
-                        stops[i - 1] = new GradientStop(Math.Max(0, at - 1e-6f), stops[i - 1].Color);
-                        stops[i] = new GradientStop(at, stops[i].Color);
-                    }
-                }
-
-                break;
+                stops[^1] = added;
+            }
+            else
+            {
+                stops.Add(added);
             }
         }
 
-        return stops;
+        for (int i = 0; i + 1 < stops.Count; i++)
+        {
+            if (stops[i].Offset == 0 && stops[i + 1].Offset == 0)
+            {
+                stops[i + 1] = new GradientStop(float.Epsilon * 8, stops[i + 1].Color);
+            }
+        }
+
+        for (int i = 1; i < stops.Count; i++)
+        {
+            if (stops[i - 1].Offset >= stops[i].Offset)
+            {
+                float at = stops[i - 1].Offset;
+                stops[i - 1] = new GradientStop(Math.Max(0, at - 1e-6f), stops[i - 1].Color);
+                stops[i] = new GradientStop(at, stops[i].Color);
+            }
+        }
+
+        return _stops[gradient] = [.. stops];
     }
 
     /// <summary>A pattern: its tile recorded once as a picture and repeated, so it stays vector on a PDF page.</summary>
@@ -299,7 +323,7 @@ internal sealed partial class SvgResolver
         }
 
         RectF tile = new(Value("x", SvgAxis.X), Value("y", SvgAxis.Y), Value("width", SvgAxis.X), Value("height", SvgAxis.Y));
-        if (!(tile.Width > 0 && tile.Height > 0))
+        if (!(tile.Width > 0 && tile.Height > 0) || !SvgLimits.IsSane(tile))
         {
             return PaintResult.None;
         }
@@ -330,12 +354,17 @@ internal sealed partial class SvgResolver
             patternTransform = Matrix3x2.Identity;
         }
 
-        if (!Matrix3x2.Invert(patternTransform, out _))
+        if (!SvgLimits.HasFiniteElements(patternTransform) || !Matrix3x2.Invert(patternTransform, out _))
         {
             patternTransform = Matrix3x2.Identity;
         }
 
         patternTransform = AboutOrigin(pattern, patternTransform, context);
+        Matrix3x2 placement = Matrix3x2.CreateTranslation(tile.X, tile.Y) * patternTransform;
+        if (!SvgLimits.HasFiniteElements(placement))
+        {
+            return PaintResult.None;
+        }
 
         if (!Enter(pattern, pattern))
         {
@@ -361,7 +390,7 @@ internal sealed partial class SvgResolver
         using PictureRecorder recorder = new(cell);
         recorder.ClipRect(cell);
         SvgRenderer.Draw(recorder, group, SvgRenderOptions.Default);
-        paint = new PicturePaint(recorder.Finish(), TileMode.Repeat, TileMode.Repeat, cell) { LocalMatrix = Matrix3x2.CreateTranslation(tile.X, tile.Y) * patternTransform };
+        paint = new PicturePaint(recorder.Finish(), TileMode.Repeat, TileMode.Repeat, cell) { LocalMatrix = placement };
         return PaintResult.Paint;
     }
 }

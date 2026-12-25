@@ -19,6 +19,20 @@ internal static class SvgFilterRenderer
     /// <summary>The largest filter raster, in pixels; a larger region is drawn at a lower resolution.</summary>
     private const long MaxPixels = 4096L * 4096;
 
+    /// <summary>
+    /// The most one filter may do, in units of roughly one operation on one pixel; a filter that would do more (many primitives
+    /// or merge inputs, or a large kernel, over a large region) is drawn at a lower resolution.
+    /// </summary>
+    private const long MaxWork = 1L << 32;
+
+    /// <summary>The weight of a primitive in <see cref="MaxWork"/>'s units, per pixel.</summary>
+    private const long PrimitiveWork = 8;
+
+    private const int BytesPerPixel = 16;
+
+    /// <summary>The largest radius one dilate or erode takes.</summary>
+    private const int MaxRadius = 1000;
+
     public static void Draw(Canvas canvas, SvgFilter filter, Action<Canvas> content, SvgRenderOptions options, int depth)
     {
         Matrix3x2 m = canvas.Matrix;
@@ -36,8 +50,9 @@ internal static class SvgFilterRenderer
         }
 
         RectF region = filter.Region;
-        double area = region.Width * (double)sx * region.Height * sy;
-        if (area > MaxPixels)
+        long budget = PixelBudget(filter, (options.Context ?? EgamiContext.Default).Limits.MaxTotalBytes);
+        double area = Area(region, sx, sy);
+        if (area > budget)
         {
             // A region far larger than what can show is cut to the visible area with a margin, so it keeps its resolution.
             RectF visible = canvas.LocalClipBounds;
@@ -51,18 +66,36 @@ internal static class SvgFilterRenderer
             }
 
             region = new RectF(x0, y0, x1 - x0, y1 - y0);
-            area = region.Width * (double)sx * region.Height * sy;
-        }
-
-        if (area > MaxPixels)
-        {
-            float down = (float)Math.Sqrt(MaxPixels / area);
-            sx *= down;
-            sy *= down;
+            area = Area(region, sx, sy);
         }
 
         // On a raster canvas without rotation or skew the raster lines up with the device pixels, so drawing it back copies them.
-        bool aligned = IsRaster(canvas) && m.M12 == 0 && m.M21 == 0 && m.M11 > 0 && m.M22 > 0 && area <= MaxPixels;
+        bool aligned = IsRaster(canvas) && m.M12 == 0 && m.M21 == 0 && m.M11 > 0 && m.M22 > 0 && area <= budget;
+        if (area > budget)
+        {
+            float down = (float)Math.Sqrt(budget / area);
+            sx *= down;
+            sy *= down;
+
+            // A side that is down to one pixel shrinks no further, so the other side takes the rest.
+            if (Area(region, sx, sy) > budget)
+            {
+                if (region.Width * (double)sx > region.Height * (double)sy)
+                {
+                    sx = (float)(budget / Math.Max(1, region.Height * (double)sy) / region.Width);
+                }
+                else
+                {
+                    sy = (float)(budget / Math.Max(1, region.Width * (double)sx) / region.Height);
+                }
+            }
+
+            if (!(sx > 0 && sy > 0 && float.IsFinite(1 / sx) && float.IsFinite(1 / sy)))
+            {
+                return;
+            }
+        }
+
         Frame frame = Frame.Of(region, sx, sy, aligned ? new Vector2(m.M31, m.M32) : Vector2.Zero);
         if (frame.Width <= 0 || frame.Height <= 0)
         {
@@ -94,6 +127,118 @@ internal static class SvgFilterRenderer
         finally
         {
             current.Dispose();
+        }
+    }
+
+    /// <summary>A region's size in raster pixels; a side takes at least one, however thin the region.</summary>
+    private static double Area(RectF region, float sx, float sy) => Math.Max(1, region.Width * (double)sx) * Math.Max(1, region.Height * (double)sy);
+
+    /// <summary>
+    /// The most pixels a filter's raster may have: <see cref="MaxPixels"/>, fewer when its work would pass
+    /// <see cref="MaxWork"/> or the results it holds at once would pass <paramref name="maxBytes"/>.
+    /// </summary>
+    internal static long PixelBudget(SvgFilter filter, long maxBytes)
+    {
+        long work = 0, held = 1;
+        foreach (SvgFilterGraph graph in filter.Graphs)
+        {
+            Plan plan = Plan.Of(graph);
+            work += plan.Work;
+            held = Math.Max(held, plan.Held);
+        }
+
+        return Math.Max(1, Math.Min(MaxPixels, Math.Min(MaxWork / Math.Max(1, work), maxBytes / (held * BytesPerPixel))));
+    }
+
+    private static int InputCount(SvgPrimitive primitive) => primitive switch
+    {
+        SvgFlood or SvgTurbulence or SvgFeImage => 0,
+        SvgBlend or SvgComposite or SvgDisplacement => 2,
+        SvgMerge merge => merge.Inputs.Count,
+        _ => 1,
+    };
+
+    private static SvgFilterInput InputAt(SvgPrimitive primitive, int i) => primitive switch
+    {
+        SvgBlur p => p.In,
+        SvgOffset p => p.In,
+        SvgDropShadow p => p.In,
+        SvgMerge p => p.Inputs[i],
+        SvgBlend p => i == 0 ? p.In : p.In2,
+        SvgComposite p => i == 0 ? p.In : p.In2,
+        SvgDisplacement p => i == 0 ? p.In : p.In2,
+        SvgColorMatrix p => p.In,
+        SvgComponentTransfer p => p.In,
+        SvgConvolve p => p.In,
+        SvgMorphology p => p.In,
+        SvgLighting p => p.In,
+        SvgTile p => p.In,
+        _ => SvgFilterInput.Graphic,
+    };
+
+    /// <summary>
+    /// What running a graph takes: for each primitive the last one that reads its result (-1 for a result nothing uses, whose
+    /// primitive is not run), the work per pixel, and the most results held at once.
+    /// </summary>
+    private readonly record struct Plan(int[] LastUse, long Work, int Held)
+    {
+        public static Plan Of(SvgFilterGraph graph)
+        {
+            IReadOnlyList<SvgPrimitive> primitives = graph.Primitives;
+            int[] lastUse = new int[primitives.Count];
+            lastUse.AsSpan().Fill(-1);
+            if (primitives.Count > 0)
+            {
+                lastUse[^1] = primitives.Count;
+            }
+
+            long work = 0;
+            for (int i = primitives.Count - 1; i >= 0; i--)
+            {
+                if (lastUse[i] < 0)
+                {
+                    continue;
+                }
+
+                SvgPrimitive primitive = primitives[i];
+                work += primitive switch
+                {
+                    SvgConvolve convolve => Math.Max(PrimitiveWork, convolve.Taps.Length),
+                    SvgMerge merge => PrimitiveWork + (merge.Inputs.Count * (PrimitiveWork / 2)),
+                    _ => PrimitiveWork,
+                };
+                for (int k = InputCount(primitive) - 1; k >= 0; k--)
+                {
+                    SvgFilterInput input = InputAt(primitive, k);
+                    if (input.Source == SvgFilterSource.Result && input.Index >= 0 && input.Index < i && lastUse[input.Index] < 0)
+                    {
+                        lastUse[input.Index] = i;
+                    }
+                }
+            }
+
+            int[] ending = new int[primitives.Count + 1];
+            foreach (int last in lastUse)
+            {
+                if (last >= 0)
+                {
+                    ending[last]++;
+                }
+            }
+
+            int held = 0, most = 0;
+            for (int i = 0; i < primitives.Count; i++)
+            {
+                if (lastUse[i] < 0)
+                {
+                    continue;
+                }
+
+                most = Math.Max(most, ++held);
+                held -= ending[i];
+            }
+
+            return new Plan(lastUse, work, most);
         }
     }
 
@@ -141,7 +286,7 @@ internal static class SvgFilterRenderer
     /// <summary>One filter of the list, run over the previous filter's result.</summary>
     private sealed class Graph(SvgFilterGraph graph, Frame frame, Raster<RgbaF32> source, SvgRenderOptions options, int depth)
     {
-        private readonly List<Image> _results = [];
+        private readonly Image?[] _results = new Image?[graph.Primitives.Count];
         private readonly Dictionary<(SvgFilterSource, bool), Image> _sources = [];
         private readonly Rect _region = frame.Pixels(graph.Region);
 
@@ -151,8 +296,15 @@ internal static class SvgFilterRenderer
 
         public Raster<RgbaF32> Run()
         {
-            foreach (SvgPrimitive primitive in graph.Primitives)
+            Plan plan = Plan.Of(graph);
+            for (int i = 0; i < _results.Length; i++)
             {
+                if (plan.LastUse[i] < 0)
+                {
+                    continue;
+                }
+
+                SvgPrimitive primitive = graph.Primitives[i];
                 Rect sub = Intersect(frame.Pixels(primitive.Region), _region);
                 RgbaF32[] pixels = Primitive(primitive, sub);
 
@@ -165,10 +317,20 @@ internal static class SvgFilterRenderer
                     Clear(pixels, sub);
                 }
 
-                _results.Add(new Image(pixels, primitive.Linear, sub));
+                _results[i] = new Image(pixels, primitive.Linear, sub);
+
+                // A result nothing reads any more is let go.
+                for (int k = InputCount(primitive) - 1; k >= 0; k--)
+                {
+                    SvgFilterInput input = InputAt(primitive, k);
+                    if (input.Source == SvgFilterSource.Result && input.Index >= 0 && input.Index < i && plan.LastUse[input.Index] == i)
+                    {
+                        _results[input.Index] = null;
+                    }
+                }
             }
 
-            Image last = _results.Count > 0 ? _results[^1] : Source(SvgFilterSource.SourceGraphic, false);
+            Image last = _results.Length > 0 ? _results[^1]! : Source(SvgFilterSource.SourceGraphic, false);
             RgbaF32[] result = last.Linear ? Convert(last.Pixels, toLinear: false) : (RgbaF32[])last.Pixels.Clone();
             Clear(result, _region);
             return Raster.Wrap<RgbaF32>(result.AsMemory(), W, H);
@@ -230,12 +392,11 @@ internal static class SvgFilterRenderer
         /// <summary>An input in the color space a primitive works in.</summary>
         private Image Input(SvgFilterInput input, bool linear)
         {
-            if (input.Source != SvgFilterSource.Result || input.Index < 0 || input.Index >= _results.Count)
+            if (input.Source != SvgFilterSource.Result || input.Index < 0 || input.Index >= _results.Length || _results[input.Index] is not Image image)
             {
                 return Source(input.Source == SvgFilterSource.SourceAlpha ? SvgFilterSource.SourceAlpha : SvgFilterSource.SourceGraphic, linear);
             }
 
-            Image image = _results[input.Index];
             return image.Linear == linear ? image : image with { Pixels = Convert(image.Pixels, linear), Linear = linear };
         }
 
@@ -263,7 +424,7 @@ internal static class SvgFilterRenderer
                         }
 
                         shade = Offset(Blur(shade, shadow.SigmaX * frame.Sx, shadow.SigmaY * frame.Sy), shadow.Dx * frame.Sx, shadow.Dy * frame.Sy);
-                        return Over(input, shade);
+                        return Draw(shade, input, BlendMode.SourceOver);
                     }
 
                 case SvgFlood flood:
@@ -283,7 +444,7 @@ internal static class SvgFilterRenderer
                         RgbaF32[] pixels = new RgbaF32[W * H];
                         foreach (SvgFilterInput input in merge.Inputs)
                         {
-                            pixels = Over(Input(input, linear).Pixels, pixels);
+                            Draw(pixels, Input(input, linear).Pixels, BlendMode.SourceOver);
                         }
 
                         return pixels;
@@ -341,14 +502,22 @@ internal static class SvgFilterRenderer
                 case SvgMorphology morphology:
                     {
                         RgbaF32[] pixels = Copy(morphology.In, linear);
-                        int rx = (int)MathF.Round(morphology.RadiusX * frame.Sx), ry = (int)MathF.Round(morphology.RadiusY * frame.Sy);
+                        // A radius past the raster's side changes nothing more; a large one is applied in steps.
+                        int rx = (int)Math.Clamp(MathF.Round(morphology.RadiusX * frame.Sx), 0, W), ry = (int)Math.Clamp(MathF.Round(morphology.RadiusY * frame.Sy), 0, H);
                         if (rx <= 0 && ry <= 0)
                         {
                             return pixels;
                         }
 
                         using Raster<RgbaF32> r = Wrap(pixels);
-                        Operate(r, pixels, ops => _ = morphology.Dilate ? ops.Dilate(Math.Max(rx, 0), Math.Max(ry, 0)) : ops.Erode(Math.Max(rx, 0), Math.Max(ry, 0)));
+                        while (rx > 0 || ry > 0)
+                        {
+                            int stepX = Math.Min(rx, MaxRadius), stepY = Math.Min(ry, MaxRadius);
+                            Operate(r, pixels, ops => _ = morphology.Dilate ? ops.Dilate(stepX, stepY) : ops.Erode(stepX, stepY));
+                            rx -= stepX;
+                            ry -= stepY;
+                        }
+
                         return pixels;
                     }
 
@@ -468,14 +637,11 @@ internal static class SvgFilterRenderer
             return result;
         }
 
-        /// <summary>Source-over of <paramref name="top"/> on <paramref name="bottom"/>, into a new array.</summary>
-        private RgbaF32[] Over(RgbaF32[] top, RgbaF32[] bottom) => Draw((RgbaF32[])bottom.Clone(), top, BlendMode.SourceOver);
-
         /// <summary>Draws <paramref name="top"/> onto <paramref name="destination"/> with a blend or compositing mode, in place.</summary>
         private RgbaF32[] Draw(RgbaF32[] destination, RgbaF32[] top, BlendMode mode)
         {
             using Raster<RgbaF32> d = Wrap(destination);
-            using Raster<RgbaF32> s = Wrap((RgbaF32[])top.Clone());
+            using Raster<RgbaF32> s = Wrap(top);
             Operate(d, destination, ops => ops.DrawImage(s, new Point(0, 0), mode));
             return destination;
         }

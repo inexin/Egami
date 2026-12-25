@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Egami.Drawing;
 using Egami.Pixels;
+using Egami.Svg.Reading;
 
 namespace Egami.Svg.Resolving;
 
@@ -54,7 +55,7 @@ internal static class SvgMesh
 
             Vector2 to = end ?? Point(0);
             edge = [start, Vector2.Lerp(start, to, 1 / 3f), Vector2.Lerp(start, to, 2 / 3f), to];
-            return true;
+            return AreSane(edge);
         }
 
         if (numbers.Count < 4 || (numbers.Count < 6 && end is null))
@@ -63,8 +64,14 @@ internal static class SvgMesh
         }
 
         edge = [start, Point(0), Point(1), end ?? Point(2)];
-        return true;
+        return AreSane(edge);
     }
+
+    /// <summary>Whether every point is finite and small enough that the patch's net and area stay finite.</summary>
+    private static bool AreSane(Vector2[] points) => points.All(p => SvgLimits.IsSane(p.X) && SvgLimits.IsSane(p.Y));
+
+    /// <summary>The bytes drawing one patch holds: its vertices with their colors, and the triangles' indexes.</summary>
+    public const long BytesPerPatch = ((Divisions + 1) * (Divisions + 1) * 24) + (Divisions * Divisions * 6 * sizeof(int));
 
     /// <summary>
     /// Draws the patches as one triangle mesh, so neighbouring patches meet without seams, and without antialiasing, as cairo
