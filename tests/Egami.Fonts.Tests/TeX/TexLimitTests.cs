@@ -65,7 +65,7 @@ public sealed class TexLimitTests : IDisposable
     [Fact]
     public void AVirtualFontThatUsesItselfAtOtherSizesIsNotBuiltAgain()
     {
-        const int Sizes = 6;
+        const int Sizes = 32;
         var virtualFont = new VfBuilder();
         var packet = new List<byte>();
         for (int i = 0; i < Sizes; i++)
@@ -76,12 +76,14 @@ public sealed class TexLimitTests : IDisposable
 
         Put("fonts/tfm/x/v.tfm", new TfmBuilder().Characters("A").Build());
         Put("fonts/vf/x/v.vf", virtualFont.Character('A', 1 << 19, [.. packet]).Build());
+        // The first typeface of a process also reads the lists every typeface uses.
+        _ = Font("v").TypefaceLimits;
         TexFont font = Font("v");
 
         long before = GC.GetAllocatedBytesForCurrentThread();
         TexTypefaceLimits limits = font.TypefaceLimits;
 
-        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 8 << 20);
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 1 << 20);
         Assert.True(limits.HasFlag(TexTypefaceLimits.MissingGlyphs));
     }
 
