@@ -65,6 +65,9 @@ internal sealed class InkResolver
     /// <summary>Gets the space a group layer blends in, or <see langword="null"/> for the canvas's inks.</summary>
     internal ColorProfile? Space => _space;
 
+    /// <summary>Gets the canvas's own resolver: this one unless this is a group layer's.</summary>
+    internal InkResolver Canvas => _canvas ?? this;
+
     /// <summary>Returns the resolver and the layout of a layer that blends in <paramref name="space"/>.</summary>
     internal (InkResolver Resolver, InkSet Layout) ForSpace(ColorProfile space)
     {

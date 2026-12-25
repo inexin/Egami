@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 using System.Numerics;
 
 using Egami.Colors;
@@ -245,7 +247,44 @@ internal sealed class InkTarget : RasterTarget
         }
     }
 
-    internal override void Filter(Action<RasterOps> filter) => throw new NotSupportedException("Layer filters run on RGB pixels; an ink canvas's layers take none.");
+    internal override void Filter(Action<RasterOps> filter)
+    {
+        if (filter.Target is not Canvas.ShadowBlur)
+        {
+            throw new NotSupportedException("Layer filters run on RGB pixels; an ink canvas's layers take none.");
+        }
+
+        for (int p = 0; p < _planes.Length; p++)
+        {
+            if (Wide)
+            {
+                FilterPlane<Gray16>(p, filter);
+            }
+            else
+            {
+                FilterPlane<Gray8>(p, filter);
+            }
+        }
+    }
+
+    private void FilterPlane<TGray>(int p, Action<RasterOps> filter)
+        where TGray : unmanaged, IPixelType<TGray>
+    {
+        using Raster<TGray> plane = Raster.Create<TGray>(Area.Width, Area.Height);
+        for (int y = 0; y < Area.Height; y++)
+        {
+            PlaneBytes(p, y).CopyTo(MemoryMarshal.AsBytes(plane.Row(y)));
+        }
+
+        plane.Apply(filter);
+        for (int y = 0; y < Area.Height; y++)
+        {
+            MemoryMarshal.AsBytes(plane.Row(y)).CopyTo(PlaneBytes(p, y));
+        }
+    }
+
+    private Span<byte> PlaneBytes(int p, int y)
+        => Wide ? MemoryMarshal.AsBytes(Row16(p, Area.Y + y, Area.X, Area.Width)) : Row8(p, Area.Y + y, Area.X, Area.Width);
 
     internal override void Multiply(int y, int x, ReadOnlySpan<float> mask)
     {
@@ -276,17 +315,21 @@ internal sealed class InkTarget : RasterTarget
     /// </summary>
     internal override void DrawImage(DrawTools tools, Raster image, RectF source, RectF destination, Matrix3x2 matrix, SamplingOptions sampling, Paint? paint, Rect clip, ClipMask? mask, Vector2 shift = default)
     {
-        using InkRaster plates = InkImages.ToPlates(image, Resolver, _raster.Depth, tools.Context);
-        DrawInks(tools, plates, source, destination, matrix, sampling, paint, clip, mask, shift);
+        // In a group's space RGB and gray images become its own planes; CMYK ones go the way of any inks.
+        bool own = Resolver.Space is not null && image.Layout.ChannelOrder != PixelChannelOrder.Cmyk;
+        using InkRaster plates = InkImages.ToPlates(image, own ? Resolver : Resolver.Canvas, _raster.Depth, tools.Context);
+        DrawInks(tools, plates, source, destination, matrix, sampling, paint, clip, mask, shift, own);
     }
 
     /// <summary>Draws an ink image's plates over a destination, mapped by name.</summary>
-    internal void DrawInks(DrawTools tools, InkRaster image, RectF source, RectF destination, Matrix3x2 matrix, SamplingOptions sampling, Paint? paint, Rect clip, ClipMask? mask, Vector2 shift = default)
+    internal void DrawInks(DrawTools tools, InkRaster image, RectF source, RectF destination, Matrix3x2 matrix, SamplingOptions sampling, Paint? paint, Rect clip, ClipMask? mask, Vector2 shift = default,
+        bool layerPlates = false)
     {
         Matrix3x2 imageToLocal = Matrix3x2.CreateTranslation(-source.X, -source.Y) * Matrix3x2.CreateScale(destination.Width / source.Width, destination.Height / source.Height)
             * Matrix3x2.CreateTranslation(destination.X, destination.Y) * LocalShift(matrix, shift);
         InkImagePaint fill = new(image, sampling)
         {
+            LayerPlates = layerPlates,
             LocalMatrix = imageToLocal,
             BlendMode = paint?.BlendMode ?? BlendMode.SourceOver,
             Opacity = paint?.Opacity ?? 1,
