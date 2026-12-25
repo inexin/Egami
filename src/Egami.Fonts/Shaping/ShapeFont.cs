@@ -393,18 +393,18 @@ internal sealed class ShapeFont
             }
         }
 
-        Phantoms result = new(left, right, top, bottom);
+        // The last component that lends its metrics decides them all, so only that one is followed.
         if (components is not null)
         {
-            foreach (GlyphComponent component in components)
+            for (int i = components.Count - 1; i >= 0; i--)
             {
-                if ((component.Flags & UseMyMetrics) != 0)
+                if ((components[i].Flags & UseMyMetrics) != 0)
                 {
-                    result = GetPhantoms(component.Glyph, depth + 1);
+                    return GetPhantoms(components[i].Glyph, depth + 1);
                 }
             }
         }
 
-        return result;
+        return new(left, right, top, bottom);
     }
 }

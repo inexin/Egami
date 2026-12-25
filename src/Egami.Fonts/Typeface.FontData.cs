@@ -122,11 +122,14 @@ public sealed partial class Typeface
     private static Dictionary<string, ushort> BuildNameMap(string?[]? names)
     {
         var map = new Dictionary<string, ushort>(names?.Length ?? 0, StringComparer.Ordinal);
-        for (int g = (names?.Length ?? 0) - 1; g >= 0; g--)
+        // The lowest glyph of a name keeps it. A long name several glyphs share is hashed once.
+        HashSet<string>? shared = null;
+        for (int g = 0; g < (names?.Length ?? 0); g++)
         {
-            if (names![g] is string name)
+            if (names![g] is string name &&
+                (name.Length <= 127 || (shared ??= new HashSet<string>(ReferenceEqualityComparer.Instance)).Add(name)))
             {
-                map[name] = (ushort)g;
+                map.TryAdd(name, (ushort)g);
             }
         }
 
@@ -159,9 +162,21 @@ public sealed partial class Typeface
 
             var names = new string?[GlyphCount];
             bool damaged = false;
+            // Glyphs may share a string id, and a string may be long: a long one is read once.
+            Dictionary<int, string>? longNames = null;
             for (int g = 0; g < names.Length && g < cff.Charset.Length; g++)
             {
-                names[g] = cff.TryGetString(cff.Charset[g]);
+                int sid = cff.Charset[g];
+                if (longNames is null || !longNames.TryGetValue(sid, out string? name))
+                {
+                    name = cff.TryGetString(sid);
+                    if (name?.Length > 127)
+                    {
+                        (longNames ??= [])[sid] = name;
+                    }
+                }
+
+                names[g] = name;
                 damaged |= names[g] is null;
             }
 

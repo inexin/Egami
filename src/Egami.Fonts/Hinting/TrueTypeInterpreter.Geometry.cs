@@ -454,7 +454,7 @@ internal sealed partial class TrueTypeInterpreter
         Zone z0 = Z(_gs.Zp0), z1 = Z(_gs.Zp1);
         int rp0 = _gs.Rp0;
         CheckPoint(z0, rp0);
-        for (int n = _gs.Loop; n > 0; n--)
+        for (int n = TakeLoop(); n > 0; n--)
         {
             int p = Pop();
             CheckPoint(z1, p);
@@ -490,7 +490,7 @@ internal sealed partial class TrueTypeInterpreter
     {
         (_, _, int dx, int dy) = Reference(useRp1);
         Zone z = Z(_gs.Zp2);
-        for (int n = _gs.Loop; n > 0; n--)
+        for (int n = TakeLoop(); n > 0; n--)
         {
             int p = Pop();
             CheckPoint(z, p);
@@ -521,6 +521,8 @@ internal sealed partial class TrueTypeInterpreter
             end = z.ContourEnds[contour];
         }
 
+        Charge((end - start + 1) >> 2);
+
         for (int p = start; p <= end; p++)
         {
             if (!(ReferenceEquals(rz, z) && p == rp))
@@ -537,6 +539,7 @@ internal sealed partial class TrueTypeInterpreter
         (Zone rz, int rp, int dx, int dy) = Reference(useRp1);
         Zone z = Z(zone);
         int count = z.IsTwilight ? z.Count : z.OutlineCount;
+        Charge(count >> 2);
         for (int p = 0; p < count; p++)
         {
             if (!(ReferenceEquals(rz, z) && p == rp))
@@ -553,7 +556,7 @@ internal sealed partial class TrueTypeInterpreter
         int d = Pop();
         Zone z = Z(_gs.Zp2);
         int dx = (int)MulDiv(d, _gs.FreeX, One), dy = (int)MulDiv(d, _gs.FreeY, One);
-        for (int n = _gs.Loop; n > 0; n--)
+        for (int n = TakeLoop(); n > 0; n--)
         {
             int p = Pop();
             CheckPoint(z, p);
@@ -594,7 +597,7 @@ internal sealed partial class TrueTypeInterpreter
         bool rp2Valid = (uint)rp2 < (uint)z1.Count;
         int originalRange = rp2Valid ? OriginalDistance(z1, rp2, z0, rp1) : 0;
         int currentRange = rp2Valid ? Project(z1.CurX[rp2] - z0.CurX[rp1], z1.CurY[rp2] - z0.CurY[rp1]) : 0;
-        for (int n = _gs.Loop; n > 0; n--)
+        for (int n = TakeLoop(); n > 0; n--)
         {
             int p = Pop();
             CheckPoint(z2, p);
@@ -664,6 +667,7 @@ internal sealed partial class TrueTypeInterpreter
         }
 
         Zone z = _glyph;
+        Charge((z.Count + z.ContourEnds.Length) >> 2);
         byte flag = xAxis ? Zone.TouchX : Zone.TouchY;
         int[] cur = xAxis ? z.CurX : z.CurY, org = xAxis ? z.OrgX : z.OrgY, unscaled = xAxis ? z.UnscaledX : z.UnscaledY;
         int start = 0;
@@ -837,7 +841,7 @@ internal sealed partial class TrueTypeInterpreter
     private void FlipPoints()
     {
         Zone z = Z(_gs.Zp0);
-        for (int n = _gs.Loop; n > 0; n--)
+        for (int n = TakeLoop(); n > 0; n--)
         {
             int p = Pop();
             CheckPoint(z, p);
@@ -861,6 +865,7 @@ internal sealed partial class TrueTypeInterpreter
             return;
         }
 
+        Charge((hi - lo) >> 2);
         for (int p = lo; p <= hi; p++)
         {
             z.OnCurve[p] = on;

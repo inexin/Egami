@@ -8,6 +8,8 @@ internal sealed class OutlineRecorder : IGlyphOutlineSink
     [ThreadStatic]
     private static OutlineRecorder? t_shared;
 
+    private const int KeptCoordinates = 1 << 16;
+
     private OutlineVerb[] _verbs = new OutlineVerb[64];
     private float[] _coordinates = new float[256];
     private int _verbCount;
@@ -40,7 +42,17 @@ internal sealed class OutlineRecorder : IGlyphOutlineSink
         return recorder;
     }
 
-    public void Release() => _inUse = false;
+    public void Release()
+    {
+        // An unusually large glyph does not keep its buffers on the thread for good.
+        if (_coordinates.Length > KeptCoordinates)
+        {
+            _verbs = new OutlineVerb[64];
+            _coordinates = new float[256];
+        }
+
+        _inUse = false;
+    }
 
     public void Clear()
     {
@@ -187,6 +199,7 @@ internal sealed class OutlineRecorder : IGlyphOutlineSink
         float x0 = 0, y0 = 0;
         int c = 0;
         bool any = false;
+        Span<float> roots = stackalloc float[4];
         for (int i = 0; i < _verbCount; i++)
         {
             switch (_verbs[i])
@@ -225,7 +238,6 @@ internal sealed class OutlineRecorder : IGlyphOutlineSink
                         float c1x = _coordinates[c], c1y = _coordinates[c + 1], c2x = _coordinates[c + 2], c2y = _coordinates[c + 3];
                         float x = _coordinates[c + 4], y = _coordinates[c + 5];
                         Include(x, y);
-                        Span<float> roots = stackalloc float[4];
                         int n = CubicExtremes(x0, c1x, c2x, x, roots);
                         n += CubicExtremes(y0, c1y, c2y, y, roots[n..]);
                         for (int k = 0; k < n; k++)

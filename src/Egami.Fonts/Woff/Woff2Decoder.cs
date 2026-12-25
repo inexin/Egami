@@ -186,7 +186,11 @@ internal static class Woff2Decoder
         byte[]? metadata = null, priv = null;
         if (metaLength > 0)
         {
-            if (metaOffset > data.Length || metaLength > data.Length - metaOffset)
+            if (metaOrigLength > Array.MaxLength && metaOrigLength <= limit)
+            {
+                Typeface.Report(options, "Font.BadContainer", "The WOFF2 metadata block is too long; it is left out.", 36);
+            }
+            else if (metaOffset > data.Length || metaLength > data.Length - metaOffset)
             {
                 Typeface.Report(options, "Font.BadContainer", "The WOFF2 metadata block lies outside the file; it is left out.", 28);
             }

@@ -77,6 +77,9 @@ internal static class ResourceFork
         }
 
         int types = BigEndian.UInt16(map, typeList) + 1;
+
+        // Type entries may list the same references again, so what is looked at is bounded, not only what is found.
+        int left = (map.Length / 12) + MaxFonts;
         for (int t = 0; t < types; t++)
         {
             int entry = typeList + 2 + (8 * t);
@@ -92,7 +95,7 @@ internal static class ResourceFork
 
             int count = BigEndian.UInt16(map, entry + 4) + 1;
             int references = typeList + BigEndian.UInt16(map, entry + 6);
-            for (int r = 0; r < count && result.Count < MaxFonts; r++)
+            for (int r = 0; r < count && result.Count < MaxFonts && left > 0; r++, left--)
             {
                 int at = references + (12 * r);
                 if (at + 12 > map.Length)

@@ -20,7 +20,11 @@ internal sealed partial class TexTypefaceBuilder
     // Outline segments all virtual characters together may draw: a small packet can repeat a large glyph without end.
     private const int MaxSegments = 1 << 21;
 
+    // Local fonts one typeface may have built for it: each size of a local font is a font of its own.
+    private const int MaxBuiltFonts = 512;
+
     private int _segments;
+    private readonly TexBuildState _state;
 
     private readonly TexFont _font;
     private readonly TexFontMetrics _metrics;
@@ -29,22 +33,35 @@ internal sealed partial class TexTypefaceBuilder
     private readonly int[] _codeGlyphs = new int[256];
     private TexTypefaceLimits _limits;
 
-    private TexTypefaceBuilder(TexFont font, int depth)
+    private TexTypefaceBuilder(TexFont font, int depth, TexBuildState state)
     {
+        _state = state;
         _font = font;
         _metrics = font.Metrics;
         _depth = depth;
     }
 
-    public static (Typeface Face, TexTypefaceLimits Limits) Build(TexFont font, int depth)
+    public static (Typeface Face, TexTypefaceLimits Limits) Build(TexFont font, int depth, TexBuildState state)
     {
         if (font.Kind == TexFontKind.MetricsOnly)
         {
             throw new InvalidOperationException($"The TeX font {font.Name} has metrics only: no outline, virtual or bitmap font was found.");
         }
 
-        var builder = new TexTypefaceBuilder(font, depth);
-        builder.AddGlyphs();
+        var builder = new TexTypefaceBuilder(font, depth, state);
+        bool virtualFont = font.Kind == TexFontKind.Virtual && state.Using.Add(font.Name);
+        try
+        {
+            builder.AddGlyphs();
+        }
+        finally
+        {
+            if (virtualFont)
+            {
+                state.Using.Remove(font.Name);
+            }
+        }
+
         var tables = new SortedDictionary<uint, byte[]>();
         builder.AddLayout(tables);
         byte[] data = builder.Write(tables);
@@ -213,13 +230,17 @@ internal sealed partial class TexTypefaceBuilder
 
         long scale = reference.Scale.Raw;
         long width = (character.Width.Raw * scale) >> 20;
-        if (local.Kind == TexFontKind.MetricsOnly || _depth >= MaxDepth)
+        // A virtual font that uses itself, at this size or another, never ends.
+        if (local.Kind == TexFontKind.MetricsOnly || _depth >= MaxDepth ||
+            (local.Kind == TexFontKind.Virtual && _state.Using.Contains(local.Name)) ||
+            (!local.IsBuilt && _state.Fonts >= MaxBuiltFonts))
         {
             _limits |= TexTypefaceLimits.MissingGlyphs;
             return width;
         }
 
-        Typeface face = local.Build(_depth + 1);
+        _state.Fonts += local.IsBuilt ? 0 : 1;
+        Typeface face = local.Build(_depth + 1, _state);
         _limits |= local.BuiltLimits & TexTypefaceLimits.MissingGlyphs;
         ushort glyph = face.GetGlyph(CodeArea + code);
         part.Clear();
@@ -253,4 +274,12 @@ internal sealed partial class TexTypefaceBuilder
 
         public EmbeddedBitmap? Bitmap { get; init; }
     }
+}
+
+/// <summary>What one typeface's virtual fonts share: the fonts in use above, and how many have been built.</summary>
+internal sealed class TexBuildState
+{
+    public HashSet<string> Using { get; } = new(StringComparer.Ordinal);
+
+    public int Fonts { get; set; }
 }
