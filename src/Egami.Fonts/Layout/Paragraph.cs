@@ -156,9 +156,22 @@ public sealed class Paragraph
         if (balanced is not null)
         {
             int start = 0;
+            float height = 0;
             foreach (int end in balanced)
             {
-                drafts.Add(flow.Builder.FillTo(start, end, width));
+                if (Style.MaxLines is int max && drafts.Count >= max)
+                {
+                    break;
+                }
+
+                LineDraft draft = flow.Builder.FillTo(start, end, width);
+                height += draft.Ascent + draft.Descent;
+                if (Style.MaxHeight is float limit && height > limit + 1e-4f)
+                {
+                    break;
+                }
+
+                drafts.Add(draft);
                 start = end;
             }
         }
@@ -286,7 +299,7 @@ public sealed class Paragraph
 
         string s = text.Text;
         CombineTable? combine = CombineTable.Create(text, style, styles);
-        LineBreak[] breaks = [.. Collect(LineBreaks.Enumerate(combine is null ? s : combine.BreakText(s), LineBreakOptionsFor(style, styles[0])), style.Hyphens == Hyphens.None)];
+        LineBreak[] breaks = [.. Collect(LineBreaks.Enumerate(combine is null ? s : combine.BreakText(s), LineBreakOptionsFor(style, styles[0])), style.Hyphens == Hyphens.None, s.Length)];
         if (combine is not null)
         {
             // A tate-chu-yoko unit breaks as one ideograph.
@@ -328,8 +341,8 @@ public sealed class Paragraph
     private static LineBreakOptions LineBreakOptionsFor(ParagraphStyle style, ResolvedStyle defaults) =>
         style.LineBreaking.Language is null && defaults.Language is not null ? style.LineBreaking with { Language = defaults.Language } : style.LineBreaking;
 
-    // With hyphens: none, a soft hyphen is no break opportunity (CSS Text 3).
-    private static List<LineBreak> Collect(LineBreakEnumerator breaks, bool noSoftHyphens)
+    // With hyphens: none, a soft hyphen is no break opportunity (CSS Text 3). The break at the end of the text stays.
+    private static List<LineBreak> Collect(LineBreakEnumerator breaks, bool noSoftHyphens, int length)
     {
         List<LineBreak> list = [];
         foreach (LineBreak b in breaks)
@@ -337,6 +350,10 @@ public sealed class Paragraph
             if (!(noSoftHyphens && b.IsSoftHyphen && !b.IsMandatory))
             {
                 list.Add(b);
+            }
+            else if (b.Index == length)
+            {
+                list.Add(b with { IsSoftHyphen = false });
             }
         }
 
@@ -412,15 +429,22 @@ internal sealed class BidiData(byte[] levels, BidiClass[] classes, (int Start, i
     /// <summary>The paragraph level at a UTF-16 index (the last paragraph's at the end of the text).</summary>
     public int ParagraphLevelAt(int index)
     {
-        foreach ((int start, int end, int level) in Paragraphs)
+        // The paragraphs are in order: the first that ends past the index.
+        int lo = 0, hi = Paragraphs.Length;
+        while (lo < hi)
         {
-            if (index < end)
+            int mid = (lo + hi) >>> 1;
+            if (index < Paragraphs[mid].End)
             {
-                return level;
+                hi = mid;
+            }
+            else
+            {
+                lo = mid + 1;
             }
         }
 
-        return Paragraphs.Length == 0 ? 0 : Paragraphs[^1].Level;
+        return lo < Paragraphs.Length ? Paragraphs[lo].Level : Paragraphs.Length == 0 ? 0 : Paragraphs[^1].Level;
     }
 
     public static BidiData Resolve(string text, TextDirection direction)

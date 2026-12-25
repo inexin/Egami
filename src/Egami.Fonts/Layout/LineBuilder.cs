@@ -2967,9 +2967,23 @@ internal sealed partial class LineBuilder
 
         int styleIndex = _paragraph.RichText.SpanAt(Math.Max(line.Start, cut - 1)) + 1;
         float room = _paragraph.Ellipses![styleIndex].Glyphs.Advance;
-        while (cut > line.Start && float.IsFinite(width) && Measure(line.Start, cut) + room > width + Epsilon)
+        if (cut > line.Start && float.IsFinite(width) && Measure(line.Start, cut) + room > width + Epsilon)
         {
-            cut = PreviousGrapheme(cut, line.Start);
+            // The boundaries are found once; text far wider than the width is passed over without measuring it.
+            List<int> bounds = [];
+            for (int g = line.Start; g < cut; g = TextSegmenter.NextGraphemeBoundary(_text, g))
+            {
+                bounds.Add(g);
+            }
+
+            float[] prefix = _m.Prefix;
+            int at = bounds.Count - 1;
+            while (at > 0 && (prefix[bounds[at]] - prefix[line.Start] > (2 * width) + 100 || Measure(line.Start, bounds[at]) + room > width + Epsilon))
+            {
+                at--;
+            }
+
+            cut = bounds[at];
         }
 
         int content = cut;

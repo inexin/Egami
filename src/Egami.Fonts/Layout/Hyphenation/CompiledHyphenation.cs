@@ -146,12 +146,12 @@ internal static class CompiledHyphenation
         for (int i = 0; i < alphabetSize; i++)
         {
             int gap = r.V();
-            unit = i == 0 ? gap : unit + gap;
-            if ((i > 0 && gap == 0) || unit > char.MaxValue)
+            if ((i > 0 && gap == 0) || (uint)gap > char.MaxValue - (i == 0 ? 0 : unit))
             {
                 throw new InvalidDataException("The hyphenation alphabet is out of order.");
             }
 
+            unit = i == 0 ? gap : unit + gap;
             alphabet[i] = (char)unit;
         }
 
@@ -161,11 +161,13 @@ internal static class CompiledHyphenation
         for (int s = 0; s < states; s++)
         {
             edgeStart[s] = edges;
-            edges += r.V();
-            if (edges >= states)
+            int children = r.V();
+            if ((uint)children >= (uint)(states - edges))
             {
                 throw new InvalidDataException("The hyphenation trie has more edges than states.");
             }
+
+            edges += children;
         }
 
         edgeStart[states] = edges;
