@@ -562,15 +562,13 @@ internal sealed class ImageShader : Shader
     /// <summary>The filter's kernel at distance <paramref name="x"/> texels.</summary>
     private static float Kernel(ResampleFilter filter, float x)
     {
-        // The box is half-open, so a pixel whose center lies on a texel boundary takes exactly one texel.
-        if (filter == ResampleFilter.Box)
-        {
-            return x >= -0.5f && x < 0.5f ? 1 : 0;
-        }
-
+        float signed = x;
         x = MathF.Abs(x);
         switch (filter)
         {
+            case ResampleFilter.Box:
+                // Half-open, so a pixel whose center lies on a texel boundary takes exactly one texel.
+                return signed >= -0.5f && signed < 0.5f ? 1 : 0;
             case ResampleFilter.Bilinear:
                 return x < 1 ? 1 - x : 0;
             case ResampleFilter.Hermite:

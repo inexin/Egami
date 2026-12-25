@@ -19,9 +19,10 @@ public class TextGammaTests
     private static Typeface Source => TextTests.Source.Value;
 
     // SHA-256 of Scenes(CanvasOptions.Default) and its linear twin as Egami 1.2.0 (v1.2.0, unchanged on main until 2.7.5) drew them.
-    // The scenes draw without hinting: light hinting is opt-in, and 2.7.5 stage 4 upgrades it.
-    private const string Encoded120 = "BFB29C18F28A999B8BCD9BCEF910D75E57E9FC193250068B45A968979B4F49CA";
-    private const string Linear120 = "8386B0A96EB32D3547128D29F85DDD8B7841E1D76F8CA3EEB67BE0CE33C5A9E2";
+    // The scenes draw without hinting: light hinting is opt-in, and 2.7.5 stage 4 upgrades it. The translucent scene has since
+    // changed: text over pixels that are not opaque is composited source-over by their alpha. The other scenes are as 1.2.0 drew them.
+    private const string Encoded120 = "B6048BEA5DEA86224AD25F6F33443A0AD8A5866CB3657E5D1B61480AF8CFCCC7";
+    private const string Linear120 = "FB3DFA92AD73EEBFE755196457107A2E781F8F426F4D48E899C494B71EA76DB9";
 
     [Fact]
     public void DefaultsDrawAsEgami120()
