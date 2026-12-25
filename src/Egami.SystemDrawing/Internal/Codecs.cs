@@ -295,8 +295,9 @@ internal static partial class Codecs
 
         if (format == ImageFormat.Gif.Guid)
         {
-            // GDI+ writes other formats with the default 8-bit palette, as a lock in 8bppIndexed maps them.
-            Frame indexed = frame.Format == PixelFormat.Format8bppIndexed ? frame : frame.Convert(new Rectangle(0, 0, frame.Width, frame.Height), PixelFormat.Format8bppIndexed, lockPalette: true);
+            // GDI+ writes other formats with the default 8-bit palette, as a lock in 8bppIndexed maps them; 1 and 4-bit bitmaps have
+            // their colors mapped into the halftone one.
+            Frame indexed = frame.Format == PixelFormat.Format8bppIndexed ? frame : ToDepth(frame, PixelFormat.Format8bppIndexed, lockPalette: true);
             using Raster<Rgba8> colors = Colors(indexed);
             Palette palette = Palette.FromColors([.. indexed.Palette.Select(c => new Rgba8((byte)(c >> 16), (byte)(c >> 8), (byte)c, (byte)(c >> 24)))]);
             colors.Save(output, GifFormat.Info, new GifWriterOptions { Palette = new PaletteOptions { FixedPalette = palette, Dither = DitherMode.None }, StripMetadata = true });
@@ -352,9 +353,9 @@ internal static partial class Codecs
 
         Frame source = depth switch
         {
-            1 => frame.Convert(new Rectangle(0, 0, frame.Width, frame.Height), PixelFormat.Format1bppIndexed),
-            4 => frame.Convert(new Rectangle(0, 0, frame.Width, frame.Height), PixelFormat.Format4bppIndexed),
-            8 => frame.Convert(new Rectangle(0, 0, frame.Width, frame.Height), PixelFormat.Format8bppIndexed),
+            1 => ToDepth(frame, PixelFormat.Format1bppIndexed),
+            4 => ToDepth(frame, PixelFormat.Format4bppIndexed),
+            8 => ToDepth(frame, PixelFormat.Format8bppIndexed),
             24 => frame.Convert(new Rectangle(0, 0, frame.Width, frame.Height), PixelFormat.Format24bppRgb),
             32 => frame.Convert(new Rectangle(0, 0, frame.Width, frame.Height), PixelFormat.Format32bppArgb),
             _ => frame,
@@ -362,6 +363,18 @@ internal static partial class Codecs
         Raster raster = depth == 1 ? Gray(source) : ToRaster(bitmap, source, false);
         raster.Metadata.Resolution = new Resolution(bitmap.HorizontalResolution, bitmap.VerticalResolution, ResolutionUnit.PerInch);
         return raster;
+    }
+
+    /// <summary>
+    /// A frame in an indexed format to save. From another indexed format the colors are mapped, not the indices: the two palettes
+    /// differ.
+    /// </summary>
+    private static Frame ToDepth(Frame frame, PixelFormat format, bool lockPalette = false)
+    {
+        Rectangle all = new(0, 0, frame.Width, frame.Height);
+        return GdiPixels.IsIndexed(frame.Format) && frame.Format != format
+            ? frame.Convert(all, PixelFormat.Format32bppArgb).Convert(all, format)
+            : frame.Convert(all, format, lockPalette);
     }
 
     /// <summary>A frame as an Egami raster: opaque formats as Rgb8, the others as Rgba8; JPEG always Rgb8.</summary>

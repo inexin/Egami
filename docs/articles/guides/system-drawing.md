@@ -107,7 +107,8 @@ A multipage TIFF counts its pages in `FrameDimension.Page` and an animated GIF i
 `GetFrameCount` and `SelectActiveFrame` choose one. `PropertyItems`, `GetPropertyItem`, `SetPropertyItem` and
 `RemovePropertyItem` hold what GDI+ reports as `PropertyItem` values: the EXIF tags, every tag of a TIFF's first directory, a
 JPEG's quantization tables (0x5090 and 0x5091), a PNG's gamma and pixel size, and a GIF's frame delays, loop count, global
-palette, background and transparent index and comment, each with its tag id, type and little-endian bytes.
+palette, background and transparent index and comment, each with its tag id, type and little-endian bytes. TIFF tags can share
+bytes of the file, so the values of a TIFF's tags together are limited to the file's size plus 16 MB; a tag past that is left out.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#frames)]
 
@@ -250,14 +251,16 @@ measures the glyphs alone. In a rectangle, lines break after spaces and hyphens 
 line that fits takes the rest of its paragraph, cut by `StringTrimming` (at a character or word, with an ellipsis, or keeping a
 path's start and end); of the `StringFormatFlags`, `LineLimit` draws only whole lines, `NoClip` draws past the rectangle,
 `NoWrap` keeps one line per line break and `MeasureTrailingSpaces` counts trailing spaces. `Alignment` and `LineAlignment`
-place the lines, `DirectionRightToLeft` aligns them from the right, `DirectionVertical` turns them a quarter clockwise, tab stops
-default to every four ems, and `HotkeyPrefix` hides ampersands and underlines the marked letters. `MeasureCharacterRanges`
+place the lines, `DirectionVertical` turns them a quarter clockwise, tab stops default to every four ems, and `HotkeyPrefix` hides ampersands and underlines the marked letters. `MeasureCharacterRanges`
 returns whole-pixel regions placed by the glyphs' hinted advances at the device size, as GDI+ places them.
 `TextRenderingHint.SingleBitPerPixel` and `SingleBitPerPixelGridFit` draw aliased text, and `AntiAlias` and `AntiAliasGridFit`
 grayscale text. `ClearTypeGridFit` and `SystemDefault` (ClearType, as on a Windows desktop) draw a solid brush's text with
 Egami.Drawing's GDI+ ClearType preset: the font's hints for GDI+, grid-fitted advances, GDI+'s LCD filter and a gamma of
 1 + `TextContrast` / 10; other brushes, rotated or vertical text and translucent pixels fall back to grayscale.
 `StringDigitSubstitute` and `StringUnit` are kept and reported; digits are drawn as written.
+
+Hebrew, Arabic and other right-to-left text is drawn in its visual order. As in GDI+, a paragraph runs left to right unless the
+format has `DirectionRightToLeft`, which also aligns the lines from the right and counts tab stops from the right.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#text)]
 
@@ -293,6 +296,7 @@ vectors into the destination. `EnumerateMetafile` calls an `EnumerateMetafilePro
 for EMF+ the EMF header, the EMF+ records and the end record. Egami plays metafiles whole, so when the callback calls
 `PlayRecord`, the metafile is drawn once the walk ends; the `PlayRecordCallback` GDI+ passes for that is always null. As in GDI+, `Graphics.FromImage` on a loaded metafile throws
 `ExternalException` and `RotateFlip` throws `NotImplementedException`; saving or copying it into a `Bitmap` rasterizes it.
+A compressed metafile (WMZ, EMZ) may inflate to 256 MB at most.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#metafiles)]
 
@@ -491,7 +495,8 @@ The package is measured against System.Drawing on Windows with the same probe pr
   about a hundredth of a pixel for Arial, Times New Roman, Courier New, Segoe UI and Microsoft Sans Serif. Glyphs are Egami's
   outlines: about 96 percent of the pixels of ClearType text and 90 percent of grayscale text match GDI+, and grayscale and
   aliased glyphs are not hinted.
-  Characters a font lacks are not taken from fallback fonts, and digits are not substituted.
+  Characters a font lacks are not taken from fallback fonts, and digits are not substituted. Brackets around right-to-left
+  text are ordered by the current Unicode bidirectional algorithm, which pairs them; GDI+ treats each on its own.
 - `Flatten` takes as many steps as GDI+ but evaluates the curve exactly, so its points differ from GDI+'s, which are rounded to
   sixteenths of a pixel. Rounded rectangles have no zero-length segments, which GDI+'s float arithmetic adds.
 - Printing: there are no real printers, only the page writers an app names (see [Printing](#printing)), and no printer is the

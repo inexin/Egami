@@ -217,12 +217,13 @@ public sealed partial class Bitmap : Image
     public Bitmap Clone(Rectangle rect, PixelFormat format)
     {
         Frame frame = Unlocked();
-        if (rect.Width <= 0 || rect.Height <= 0 || rect.X < 0 || rect.Y < 0 || rect.Right > frame.Width || rect.Bottom > frame.Height || !GdiPixels.IsValid(format))
+        if (rect.Width <= 0 || rect.Height <= 0 || rect.X < 0 || rect.Y < 0 || rect.Width > frame.Width - rect.X || rect.Height > frame.Height - rect.Y || !GdiPixels.IsValid(format))
         {
             throw rect.Width <= 0 || rect.Height <= 0 ? GdiErrors.InvalidParameter() : GdiErrors.Generic();
         }
 
-        if (format == PixelFormat.Format16bppGrayScale && frame.Format != format)
+        if (frame.Format != format && (format == PixelFormat.Format16bppGrayScale
+            || (frame.Format == PixelFormat.Format16bppGrayScale && GdiPixels.IsExtended(format))))
         {
             throw GdiErrors.Generic();
         }
@@ -274,7 +275,7 @@ public sealed partial class Bitmap : Image
     {
         ArgumentNullException.ThrowIfNull(bitmapData);
         Frame frame = Unlocked();
-        if (rect.Width <= 0 || rect.Height <= 0 || rect.X < 0 || rect.Y < 0 || rect.Right > frame.Width || rect.Bottom > frame.Height || !GdiPixels.IsValid(format))
+        if (rect.Width <= 0 || rect.Height <= 0 || rect.X < 0 || rect.Y < 0 || rect.Width > frame.Width - rect.X || rect.Height > frame.Height - rect.Y || !GdiPixels.IsValid(format))
         {
             throw GdiErrors.InvalidParameter();
         }
@@ -394,7 +395,9 @@ public sealed partial class Bitmap : Image
     public void ConvertFormat(PixelFormat format)
     {
         Frame frame = Unlocked();
-        if (!GdiPixels.IsValid(format))
+        // As GDI+: nothing converts to 16-bit gray, and it does not convert to the 48 and 64-bit formats.
+        if (!GdiPixels.IsValid(format) || (frame.Format != format && (format == PixelFormat.Format16bppGrayScale
+            || (frame.Format == PixelFormat.Format16bppGrayScale && GdiPixels.IsExtended(format)))))
         {
             throw GdiErrors.InvalidParameter();
         }
@@ -411,7 +414,7 @@ public sealed partial class Bitmap : Image
     public void ConvertFormat(PixelFormat format, DitherType ditherType, PaletteType paletteType = PaletteType.Custom, ColorPalette? palette = null, float alphaThresholdPercent = 0)
     {
         Frame frame = Unlocked();
-        if (!GdiPixels.IsValid(format))
+        if (!GdiPixels.IsValid(format) || (format == PixelFormat.Format16bppGrayScale && frame.Format != format))
         {
             throw GdiErrors.InvalidParameter();
         }
