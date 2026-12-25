@@ -677,7 +677,12 @@ written as Full ASCII pairs when <a class="xref" href="Egami.Barcodes.Code39Opti
   <h4 class="section" id="Egami_Barcodes_Barcode_Code39_System_String_Egami_Barcodes_Code39Options__examples">Examples</h4>
   <pre><code class="lang-csharp">// Capitals, digits and a few symbols; lowercase switches to Full ASCII on its own.
 Barcode part = Barcode.Code39("PART-0042", new Code39Options { CheckDigit = true });
-Console.WriteLine(part.HumanReadableText); // PART-0042 and its mod 43 check character</code></pre>
+Console.WriteLine(part.HumanReadableText); // PART-0042 and its mod 43 check character
+
+// A reader takes Code 39 as printed unless it is set to Full ASCII.
+using Raster&lt;Gray8&gt; label = Barcode.Code39("Part-42").ToRaster();
+string? printed = label.ReadBarcode()?.Text; // P+A+R+T-42
+string? full = label.ReadBarcode(new BarcodeReaderOptions { Code39FullAscii = true })?.Text; // Part-42</code></pre>
 
 
 
@@ -2063,13 +2068,14 @@ Barcode narrow = Barcode.MicroPdf417("PART 4711-A", new MicroPdf417Options { Col
 
   <h3 id="Egami_Barcodes_Barcode_MicroQr_System_String_Egami_Barcodes_MicroQrOptions_" data-uid="Egami.Barcodes.Barcode.MicroQr(System.String,Egami.Barcodes.MicroQrOptions)">
   MicroQr(string, MicroQrOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.MicroQr.cs/#L22"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.MicroQr.cs/#L23"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a Micro QR Code (ISO/IEC 18004, versions M1 to M4, 11 x 11 to 17 x 17 modules) from text. The text is split into
 numeric, alphanumeric, byte and Kanji segments that give the fewest bits, as far as the version has the modes: M1 holds
 digits only, M2 adds alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or
-what Shift JIS holds. At most 35 digits, 21 alphanumeric characters or 15 bytes fit (M4 at level L).</p>
+what Shift JIS holds, and of the latter only characters that Kanji mode holds: not half-width katakana, for one, which
+<a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Qr_System_String_Egami_Barcodes_QrOptions_">Qr(string, QrOptions?)</a> and <a class="xref" href="Egami.Barcodes.Barcode.html#Egami_Barcodes_Barcode_Rmqr_System_String_Egami_Barcodes_RmqrOptions_">Rmqr(string, RmqrOptions?)</a> take. At most 35 digits, 21 alphanumeric characters or 15 bytes fit (M4 at level L).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -2364,7 +2370,7 @@ IReadOnlyList&lt;Barcode&gt; segments = Barcode.Pdf417Sequence(log, 3, new Pdf41
 
   <h3 id="Egami_Barcodes_Barcode_Qr_System_Collections_Generic_IReadOnlyList_Egami_Barcodes_Gs1ElementString__Egami_Barcodes_QrOptions_" data-uid="Egami.Barcodes.Barcode.Qr(System.Collections.Generic.IReadOnlyList{Egami.Barcodes.Gs1ElementString},Egami.Barcodes.QrOptions)">
   Qr(IReadOnlyList&lt;Gs1ElementString&gt;, QrOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Qr.cs/#L86"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Qr.cs/#L87"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a GS1 QR Code: FNC1 in first position and the element strings after it, separated where their AIs need it.</p>
@@ -2425,7 +2431,7 @@ using Raster&lt;Gray8&gt; image = link.ToRaster(pixelsPerModule: 4);</code></pre
 
   <h3 id="Egami_Barcodes_Barcode_Qr_System_ReadOnlySpan_System_Byte__Egami_Barcodes_QrOptions_" data-uid="Egami.Barcodes.Barcode.Qr(System.ReadOnlySpan{System.Byte},Egami.Barcodes.QrOptions)">
   Qr(ReadOnlySpan&lt;byte&gt;, QrOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Qr.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Qr.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a QR Code from bytes, written in byte mode (and numeric and alphanumeric where shorter) without an ECI.</p>
@@ -2486,12 +2492,13 @@ using Raster&lt;Gray8&gt; image = link.ToRaster(pixelsPerModule: 4);</code></pre
 
   <h3 id="Egami_Barcodes_Barcode_Qr_System_String_Egami_Barcodes_QrOptions_" data-uid="Egami.Barcodes.Barcode.Qr(System.String,Egami.Barcodes.QrOptions)">
   Qr(string, QrOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Qr.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Barcodes/Barcode.Qr.cs/#L34"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes a QR Code (ISO/IEC 18004) from text. The text is split into numeric, alphanumeric, byte and Kanji segments that
 give the fewest bits. Text in ISO 8859-1 is written as it is; text that Shift JIS holds is written in Shift JIS, its kanji
-in Kanji mode; other text is written as UTF-8 with ECI 26 before it.</p>
+in Kanji mode, and with ECI 20 before it when it has characters Kanji mode cannot hold, such as half-width katakana; other
+text is written as UTF-8 with ECI 26 before it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

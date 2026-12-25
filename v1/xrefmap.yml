@@ -2902,6 +2902,19 @@ references:
   commentId: T:Egami.Barcodes.BarcodeReaderOptions
   fullName: Egami.Barcodes.BarcodeReaderOptions
   nameWithType: BarcodeReaderOptions
+- uid: Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii
+  name: Code39FullAscii
+  href: api/Egami.Barcodes.BarcodeReaderOptions.html#Egami_Barcodes_BarcodeReaderOptions_Code39FullAscii
+  commentId: P:Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii
+  fullName: Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii
+  nameWithType: BarcodeReaderOptions.Code39FullAscii
+- uid: Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii*
+  name: Code39FullAscii
+  href: api/Egami.Barcodes.BarcodeReaderOptions.html#Egami_Barcodes_BarcodeReaderOptions_Code39FullAscii_
+  commentId: Overload:Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii
+  isSpec: "True"
+  fullName: Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii
+  nameWithType: BarcodeReaderOptions.Code39FullAscii
 - uid: Egami.Barcodes.BarcodeReaderOptions.Context
   name: Context
   href: api/Egami.Barcodes.BarcodeReaderOptions.html#Egami_Barcodes_BarcodeReaderOptions_Context

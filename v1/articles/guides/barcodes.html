@@ -110,7 +110,8 @@ foreach ((BarcodeFormat format, string data) in rows)
 </code></pre><h2 id="qr-code">QR Code</h2>
 <p><code>Barcode.Qr</code> writes a QR Code from text, bytes or GS1 element strings. Text is split into numeric, alphanumeric, byte and
 Kanji segments that give the fewest bits. Text in ISO 8859-1 is written as it is, text that Shift JIS holds is written in
-Shift JIS (its kanji in Kanji mode), and anything else as UTF-8 with an ECI that tells readers so.</p>
+Shift JIS (its kanji in Kanji mode), and anything else as UTF-8 with an ECI that tells readers so. Shift JIS text with
+characters that Kanji mode cannot hold, such as half-width katakana, has those in bytes and an ECI that names Shift JIS.</p>
 <p>By default the symbol is the smallest that holds the data at level M, and the level is then raised to Q or H while the
 symbol stays the same size, so spare room goes to error correction. <code>QrOptions</code> fixes the level, the version (1 to 40) or the
 mask instead.</p>
@@ -129,7 +130,8 @@ using Raster&lt;Gray8&gt; image = link.ToRaster(pixelsPerModule: 4);
 <p><code>Barcode.MicroQr</code> writes a Micro QR Code, the small form of QR Code with one finder pattern: versions M1 to M4, 11 x 11 to
 17 x 17 modules, for marks on parts and small labels. It holds at most 35 digits, 21 alphanumeric characters or 15 bytes (M4
 at level L). Segments are chosen as for QR Code, as far as the version has the mode: M1 holds digits only, M2 adds
-alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or what Shift JIS holds.</p>
+alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or Japanese text that Kanji
+mode holds throughout: half-width katakana and other characters outside it are refused, and go in a QR Code or rMQR symbol.</p>
 <p>By default the symbol is the smallest version that holds the data at level L, and the level is raised to M and then Q while
 the symbol stays the same version. <code>MicroQrOptions</code> sets the level (L, M from M2, Q in M4 only; M1 only detects errors), the
 smallest version and whether the level is raised. The quiet zone is 2 modules.</p>
@@ -191,7 +193,8 @@ Barcode pack = Barcode.DataMatrix(Gs1.Parse(&quot;(01)09501101530003(17)261231(1
 <p><code>Barcode.Pdf417</code> writes PDF417 from text or bytes, as on boarding passes and driving licences. Text, numeric and byte
 compaction are chosen run by run. The error correction level follows the standard's recommended minimum for the amount of
 data, and the columns are picked so the symbol is about three times as wide as tall; <code>Pdf417Options</code> sets either, or asks for
-compact PDF417, which leaves out the right row indicators for a narrower symbol. Rows are 3 modules tall.</p>
+compact PDF417, which leaves out the right row indicators for a narrower symbol. Rows are 3 modules tall. A symbol holds at
+most 928 codewords, rows times columns; data that the columns asked for cannot hold within that is refused.</p>
 <pre><code class="lang-csharp">// About three times as wide as tall, error level from the standard's table for the amount of data.
 Barcode ticket = Barcode.Pdf417(&quot;PASSENGER DOE/JANE  FLIGHT EG1234  SEAT 12A  GATE B17&quot;);
 
@@ -286,11 +289,17 @@ prefixes) and the rules about which AIs go together are not applied.</p>
 <h3 id="code-39">Code 39</h3>
 <p><code>Barcode.Code39</code> writes digits, capital letters, space and <code>- . $ / + %</code>. Text with other ASCII characters, such as
 lowercase letters, is written as Full ASCII, which spells them as pairs; <code>Code39Options.FullAscii</code> forces it on or off. A
-reader has to be set to Full ASCII to read such text back. <code>Code39Options.CheckDigit</code> adds the mod 43 check character, and
+reader has to be set to Full ASCII, with <code>BarcodeReaderOptions.Code39FullAscii</code>, to read such text back; without it the
+characters come back as printed, <code>+A+B</code> for <code>ab</code>. <code>Code39Options.CheckDigit</code> adds the mod 43 check character, and
 <code>WideRatio</code> makes wide elements 2 (the default) or 3 times as wide as narrow ones.</p>
 <pre><code class="lang-csharp">// Capitals, digits and a few symbols; lowercase switches to Full ASCII on its own.
 Barcode part = Barcode.Code39(&quot;PART-0042&quot;, new Code39Options { CheckDigit = true });
 Console.WriteLine(part.HumanReadableText); // PART-0042 and its mod 43 check character
+
+// A reader takes Code 39 as printed unless it is set to Full ASCII.
+using Raster&lt;Gray8&gt; label = Barcode.Code39(&quot;Part-42&quot;).ToRaster();
+string? printed = label.ReadBarcode()?.Text; // P+A+R+T-42
+string? full = label.ReadBarcode(new BarcodeReaderOptions { Code39FullAscii = true })?.Text; // Part-42
 </code></pre><h3 id="code-93">Code 93</h3>
 <p><code>Barcode.Code93</code> writes digits, capital letters, space and <code>- . $ / + %</code>, in a symbol shorter than Code 39's for the same
 text. Two check characters, C and K, are always added; they are not part of the human-readable text. Text with other ASCII

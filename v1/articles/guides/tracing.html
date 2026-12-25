@@ -155,7 +155,7 @@ TraceResult polygon = scan.Trace(TraceOptions.BlackAndWhite with { Corners = 1 }
 <tr>
 <td><code>Threshold</code></td>
 <td><code>null</code></td>
-<td>Black and white and centerline: the level from 0 (black) to 1 (white) that splits ink from paper. A pixel is ink when its intensity, over white by its alpha, is at most this. <code>null</code> finds it with Otsu's method, as <code>Raster.FindThreshold</code> does.</td>
+<td>Black and white and centerline: the level from 0 (black) to 1 (white) that splits ink from paper. A pixel is ink when its intensity, over white by its alpha, is at most this. <code>null</code> finds it with Otsu's method, as <code>Raster.FindThreshold</code> does, and takes in the whole of the level's histogram bin.</td>
 </tr>
 <tr>
 <td><code>Colors</code></td>
@@ -457,7 +457,8 @@ egami trace sprite.png --mode pixel-art -o sprite.svg
 Selinger's &quot;Potrace: a polygon-based tracing algorithm&quot; (2003).</li>
 <li><strong>Edge points.</strong> Each pixel edge gives a point, moved across the edge by how much the pixels on either side blend the two
 colors, so an antialiased edge lands where it was drawn. A hard staircase gives one point per step, on the line it draws,
-and a pixel corner between two sides stays.</li>
+and a pixel corner between two sides stays. Steps longer than two pixels count as a staircase only where short risers
+join them into a line, so the sides of an L or of large stairs keep their corners.</li>
 <li><strong>Corners.</strong> A point where the outline turns by more than the <code>Corners</code> angle, over a few points and over twice as many,
 is a corner; it moves to where lines fitted to the points on either side meet.</li>
 <li><strong>Curves.</strong> Between corners, straight runs become lines and runs on a circle arcs; the rest is fitted with cubic curves
@@ -469,7 +470,8 @@ with a radius of 29.95.</p>
 <p>Centerline mode replaces steps 2 to 4:</p>
 <ol>
 <li><strong>Skeleton.</strong> The ink is thinned to lines one pixel wide, after T. Y. Zhang and C. Y. Suen, &quot;A fast parallel algorithm for
-thinning digital patterns&quot; (1984), and read as a graph of lines between ends and junctions.</li>
+thinning digital patterns&quot; (1984), keeping the ends of diagonal lines two pixels wide, which the method would eat, and
+read as a graph of lines between ends and junctions.</li>
 <li><strong>Clean-up.</strong> Each pixel's distance to the paper, from P. F. Felzenszwalb and D. P. Huttenlocher's exact distance
 transform, &quot;Distance transforms of sampled functions&quot; (2012), tells how thick the ink is there: branches shorter than
 that are thinning's spurs and go, and forks closer together than that are one crossing. Lines that meet nearly straight

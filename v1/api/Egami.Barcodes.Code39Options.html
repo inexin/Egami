@@ -152,7 +152,12 @@ Class Code39Options  <a class="header-action link-secondary" title="View source"
   <h2 id="Egami_Barcodes_Code39Options_examples">Examples</h2>
   <pre><code class="lang-csharp">// Capitals, digits and a few symbols; lowercase switches to Full ASCII on its own.
 Barcode part = Barcode.Code39("PART-0042", new Code39Options { CheckDigit = true });
-Console.WriteLine(part.HumanReadableText); // PART-0042 and its mod 43 check character</code></pre>
+Console.WriteLine(part.HumanReadableText); // PART-0042 and its mod 43 check character
+
+// A reader takes Code 39 as printed unless it is set to Full ASCII.
+using Raster&lt;Gray8&gt; label = Barcode.Code39("Part-42").ToRaster();
+string? printed = label.ReadBarcode()?.Text; // P+A+R+T-42
+string? full = label.ReadBarcode(new BarcodeReaderOptions { Code39FullAscii = true })?.Text; // Part-42</code></pre>
 
 
 
@@ -234,7 +239,7 @@ Console.WriteLine(part.HumanReadableText); // PART-0042 and its mod 43 check cha
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether to write Full ASCII, which spells the ASCII characters beyond the 43 of Code 39 as pairs,
 or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, the default, for Full ASCII only when the text needs it. <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a> rejects text
-that needs it. A reader must be set to Full ASCII to read such text back.</p>
+that needs it. A reader must be set to Full ASCII (<a class="xref" href="Egami.Barcodes.BarcodeReaderOptions.html#Egami_Barcodes_BarcodeReaderOptions_Code39FullAscii">Code39FullAscii</a>) to read such text back.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
