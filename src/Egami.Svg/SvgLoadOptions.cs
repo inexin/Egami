@@ -53,5 +53,8 @@ public sealed record class SvgLoadOptions
     /// <summary>Gets the URIs of the documents that hold this one as an image, so an image of itself is not drawn again.</summary>
     internal IReadOnlyList<Uri> ImageChain { get; init; } = [];
 
+    /// <summary>Gets what the load of the outermost document shares with its SVG images, or null for that document itself.</summary>
+    internal Resolving.SvgLoadBudget? Budget { get; init; }
+
     internal EgamiContext EffectiveContext => Context ?? EgamiContext.Default;
 }

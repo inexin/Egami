@@ -151,11 +151,16 @@ public sealed partial class SvgDocument
         SvgDocument document = new(content, options, report.Warnings) { _size = size, _sizeVersion = 0 };
 
         // Styles are applied and references resolved at load, so what cannot be drawn is reported (or thrown, in strict mode) here.
-        document._tree = new SvgResolver(document, report).Resolve();
+        SvgResolver resolver = new(document, report);
+        document._tree = resolver.Resolve();
+        document.DrawnElements = resolver.DrawnElements;
         document._treeVersion = document.Version;
         report.Deliver(context);
         return document;
     }
+
+    /// <summary>Gets how many elements drawing the document resolved at load visits, those of its SVG images included.</summary>
+    internal long DrawnElements { get; private set; }
 
     /// <summary>Reads SVG text.</summary>
     /// <param name="text">The SVG markup.</param>

@@ -182,17 +182,31 @@ internal sealed class SvgTextChunk
 
     public List<SvgTextSpan> Spans { get; } = [];
 
-    public SvgTextSpan? SpanAt(int index)
+    public SvgTextSpan? SpanAt(int index) => SpanIndex(index) is int i and >= 0 ? Spans[i] : null;
+
+    /// <summary>The position in <see cref="Spans"/>, which are in the order of their characters, of the span holding an index, or -1.</summary>
+    public int SpanIndex(int index)
     {
-        foreach (SvgTextSpan span in Spans)
+        int low = 0, high = Spans.Count - 1;
+        while (low <= high)
         {
-            if (span.Contains(index))
+            int middle = (low + high) / 2;
+            SvgTextSpan span = Spans[middle];
+            if (index < span.Start)
             {
-                return span;
+                high = middle - 1;
+            }
+            else if (index >= span.End)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                return middle;
             }
         }
 
-        return null;
+        return -1;
     }
 }
 

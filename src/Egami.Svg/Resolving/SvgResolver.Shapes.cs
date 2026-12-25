@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Egami.Css;
 using Egami.Drawing;
+using Egami.Svg.Reading;
 using Egami.Svg.Styling;
 using Egami.Svg.Values;
 
@@ -9,6 +10,8 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
+    private Dictionary<(SvgLength[], SvgLength, SvgLengthContext), DashPattern?>? _dashes;
+
     /// <summary>A shape: its path, fill and stroke paints (paint servers resolved against its bounding box), stroke and markers.</summary>
     private SvgNode? Shape(SvgElement element, SvgStyle style, in SvgContext context)
     {
@@ -78,46 +81,55 @@ internal sealed partial class SvgResolver
     }
 
     /// <summary>The stroke geometry, or null when the width is zero or the dashes draw nothing.</summary>
-    private static Stroke? StrokeOf(SvgStyle style, in SvgLengthContext lengths)
+    private Stroke? StrokeOf(SvgStyle style, in SvgLengthContext lengths)
     {
         float width = style.StrokeWidth.Value < 0 ? 0 : style.StrokeWidth.ToPixels(lengths, SvgAxis.Other);
-        if (!(width > 0) || !float.IsFinite(width))
+        if (!(width > 0) || !SvgLimits.IsSane(width))
         {
             return null;
-        }
-
-        DashPattern? dash = null;
-        if (style.DashArray is SvgLength[] array)
-        {
-            int n = array.Length % 2 == 1 ? array.Length * 2 : array.Length;
-            float[] intervals = new float[n];
-            float sum = 0;
-            for (int i = 0; i < n; i++)
-            {
-                intervals[i] = array[i % array.Length].ToPixels(lengths, SvgAxis.Other);
-                if (intervals[i] < 0 || !float.IsFinite(intervals[i]))
-                {
-                    intervals = [];
-                    break;
-                }
-
-                sum += intervals[i];
-            }
-
-            // A pattern that sums to zero draws a solid line, as SVG says.
-            if (intervals.Length > 0 && sum > 0)
-            {
-                dash = new DashPattern(intervals, style.DashOffset.ToPixels(lengths, SvgAxis.Other));
-            }
         }
 
         return new Stroke(width)
         {
             Cap = style.LineCap,
             Join = style.LineJoin,
-            MiterLimit = style.MiterLimit,
-            Dash = dash,
+            MiterLimit = Math.Min(style.MiterLimit, SvgLimits.MaxCoordinate),
+            Dash = style.DashArray is SvgLength[] array ? Dashes(array, style.DashOffset, lengths) : null,
         };
+    }
+
+    /// <summary>
+    /// The dash pattern of a stroke-dasharray, made once for the shapes that inherit it: the array and offset as written and
+    /// what their units resolve against.
+    /// </summary>
+    private DashPattern? Dashes(SvgLength[] array, SvgLength offset, in SvgLengthContext lengths)
+    {
+        (SvgLength[], SvgLength, SvgLengthContext) key = (array, offset, lengths);
+        if ((_dashes ??= []).TryGetValue(key, out DashPattern? known))
+        {
+            return known;
+        }
+
+        int n = array.Length % 2 == 1 ? array.Length * 2 : array.Length;
+        float[] intervals = new float[n];
+        float sum = 0;
+        for (int i = 0; i < n; i++)
+        {
+            intervals[i] = array[i % array.Length].ToPixels(lengths, SvgAxis.Other);
+            if (intervals[i] < 0 || !SvgLimits.IsSane(intervals[i]))
+            {
+                intervals = [];
+                break;
+            }
+
+            sum += intervals[i];
+        }
+
+        // A pattern that sums to zero draws a solid line, as SVG says. An offset out of range counts as 0.
+        float phase = offset.ToPixels(lengths, SvgAxis.Other);
+        return _dashes[key] = intervals.Length > 0 && sum > 0 && SvgLimits.IsSane(sum)
+            ? new DashPattern(intervals, SvgLimits.IsSane(phase) ? phase : 0)
+            : null;
     }
 
     /// <summary>

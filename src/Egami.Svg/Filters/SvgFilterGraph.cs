@@ -99,7 +99,35 @@ internal sealed record SvgComponentTransfer(RectF Region, bool Linear, SvgFilter
 
 internal sealed record SvgConvolve(
     RectF Region, bool Linear, SvgFilterInput In, int OrderX, int OrderY, float[] Kernel, float Divisor, float Bias, int TargetX, int TargetY,
-    EdgeMode Edge, bool PreserveAlpha) : SvgPrimitive(Region, Linear);
+    EdgeMode Edge, bool PreserveAlpha) : SvgPrimitive(Region, Linear)
+{
+    /// <summary>
+    /// Gets the kernel's weights that are not zero, turned half a turn, each with its column and row from the kernel's first;
+    /// an empty <see cref="Kernel"/> stands for all zeros.
+    /// </summary>
+    public (int Column, int Row, float Weight)[] Taps { get; } = TapsOf(Kernel, OrderX);
+
+    private static (int, int, float)[] TapsOf(float[] kernel, int orderX)
+    {
+        int count = 0;
+        foreach (float weight in kernel)
+        {
+            count += weight != 0 ? 1 : 0;
+        }
+
+        (int, int, float)[] taps = new (int, int, float)[count];
+        for (int k = 0, n = 0; k < kernel.Length; k++)
+        {
+            float weight = kernel[kernel.Length - 1 - k];
+            if (weight != 0)
+            {
+                taps[n++] = (k % orderX, k / orderX, weight);
+            }
+        }
+
+        return taps;
+    }
+}
 
 internal sealed record SvgMorphology(RectF Region, bool Linear, SvgFilterInput In, bool Dilate, float RadiusX, float RadiusY) : SvgPrimitive(Region, Linear);
 

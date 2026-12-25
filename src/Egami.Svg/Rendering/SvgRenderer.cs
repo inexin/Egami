@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Egami.Drawing;
 using Egami.Operations;
+using Egami.Svg.Reading;
 
 namespace Egami.Svg.Rendering;
 
@@ -32,7 +33,8 @@ internal static class SvgRenderer
         {
             if (!node.Transform.IsIdentity)
             {
-                if (!IsFinite(node.Transform))
+                // Checked together with what is already there: finite transforms can multiply past the float range.
+                if (!IsFinite(node.Transform) || !SvgLimits.HasFiniteElements(node.Transform * canvas.Matrix))
                 {
                     return;
                 }
@@ -48,9 +50,10 @@ internal static class SvgRenderer
             bool fold = node is SvgPath p && CanFoldOpacity(p);
             if (node.NeedsLayer && !fold)
             {
+                RectF? bounds = node.Filter is SvgFilter region ? region.Region : SvgVisualBounds.Of(node);
                 canvas.SaveLayer(new LayerOptions
                 {
-                    Bounds = node.Filter is SvgFilter region ? region.Region : SvgVisualBounds.Of(node),
+                    Bounds = bounds is RectF b && !SvgLimits.IsSane(b) ? null : bounds,
                     Opacity = Math.Clamp(node.Opacity, 0, 1),
                     BlendMode = node.BlendMode,
                     Isolated = true,
@@ -209,6 +212,11 @@ internal static class SvgRenderer
 
         // A non-scaling stroke is drawn in device pixels: the path goes to the device, the paint keeps its user space.
         Matrix3x2 matrix = canvas.Matrix;
+        if (!SvgLimits.HasFiniteElements(paint.LocalMatrix * matrix) || !SvgLimits.IsSane(node.Bounds))
+        {
+            return;
+        }
+
         int count = canvas.Save();
         canvas.ResetMatrix();
         canvas.StrokePath(node.Path.Transform(matrix), stroke, paint with { LocalMatrix = paint.LocalMatrix * matrix });
@@ -251,7 +259,7 @@ internal static class SvgRenderer
                 0, image.Destination.Height / image.Source.Height,
                 image.Destination.X - (image.Source.X * image.Destination.Width / image.Source.Width),
                 image.Destination.Y - (image.Source.Y * image.Destination.Height / image.Source.Height));
-            if (!IsFinite(fit))
+            if (!IsFinite(fit) || !SvgLimits.HasFiniteElements(fit * canvas.Matrix))
             {
                 return;
             }

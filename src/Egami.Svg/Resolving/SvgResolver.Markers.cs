@@ -2,6 +2,7 @@ using System.Numerics;
 
 using Egami.Css;
 using Egami.Drawing;
+using Egami.Svg.Reading;
 using Egami.Svg.Styling;
 using Egami.Svg.Values;
 
@@ -9,6 +10,10 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
+    private Dictionary<SvgNode, long>? _drawnSizes;
+    private long _markersDrawn;
+    private int _markerDepth;
+
     /// <summary>
     /// The markers of a path, line, polyline or polygon: each marker's content resolved once (inheriting from the marker
     /// element, with context-fill and context-stroke the shape's paints), then placed at each vertex as resvg places it:
@@ -58,7 +63,7 @@ internal sealed partial class SvgResolver
         float refY = _geometry.Length(marker, "refY", lengths, SvgAxis.Y, 0);
         float width = _geometry.Length(marker, "markerWidth", lengths, SvgAxis.X, 3);
         float height = _geometry.Length(marker, "markerHeight", lengths, SvgAxis.Y, 3);
-        if (!(width > 0 && height > 0))
+        if (!(width > 0 && height > 0) || !SvgLimits.IsSane(new RectF(refX, refY, width, height)))
         {
             return;
         }
@@ -81,6 +86,10 @@ internal sealed partial class SvgResolver
         Vector2 viewport = viewBox?.Size ?? new Vector2(width, height);
         SvgContext inner = new(markerStyle, markerCss, lengths with { ViewportWidth = viewport.X, ViewportHeight = viewport.Y }, context.Depth + 1, new SvgContextPaint(fill, stroke), false);
         RectF? clip = markerStyle.OverflowVisible ? null : viewBox ?? new RectF(0, 0, width, height);
+        if (clip is RectF box && !SvgLimits.IsSane(box))
+        {
+            return;
+        }
 
         // Gradients and patterns of the shape live in the shape's space: a marker's copy takes them through its own transform,
         // so its content is resolved once per vertex; solid paints let one content serve every vertex.
@@ -109,12 +118,14 @@ internal sealed partial class SvgResolver
                     return;
                 }
 
+                _markerDepth++;
                 try
                 {
                     content = Children(marker, vertex);
                 }
                 finally
                 {
+                    _markerDepth--;
                     Leave(marker);
                 }
 
@@ -126,13 +137,84 @@ internal sealed partial class SvgResolver
 
             if (content.Count > 0)
             {
+                if (!CountMarker(content, element))
+                {
+                    return;
+                }
+
                 groups.Add(new SvgGroup { Children = content, Transform = transform, ClipRect = clip, Bounds = Bounds(content), Element = marker, Id = marker.Id });
             }
         }
     }
 
-    private static Paint? InSpace(Paint? paint, Matrix3x2 inverse) =>
-        paint is null or SolidPaint ? paint : paint with { LocalMatrix = paint.LocalMatrix * inverse };
+    /// <summary>
+    /// Counts what drawing one more marker takes, the markers inside it included: they are resolved once and drawn once for
+    /// every way down to them. Within the element limit for one marker, and for all markers not inside markers together.
+    /// </summary>
+    private bool CountMarker(List<SvgNode> content, SvgElement element)
+    {
+        long size = 1;
+        foreach (SvgNode node in content)
+        {
+            size += DrawnSize(node);
+        }
+
+        long total = _markerDepth == 0 ? _markersDrawn + size : size;
+        if (total > _limits.MaxElements)
+        {
+            _report.Warn("Svg.BadReference", $"Markers draw more than {_limits.MaxElements:N0} elements; the rest are left out.", element);
+            return false;
+        }
+
+        if (_markerDepth == 0)
+        {
+            _markersDrawn = total;
+        }
+
+        return true;
+    }
+
+    /// <summary>How many nodes drawing a node visits; a marker's content shared between vertices counts at each.</summary>
+    private long DrawnSize(SvgNode node)
+    {
+        if (node is not (SvgGroup or SvgPath { Markers: not null }))
+        {
+            return 1;
+        }
+
+        if ((_drawnSizes ??= new(ReferenceEqualityComparer.Instance)).TryGetValue(node, out long known))
+        {
+            return known;
+        }
+
+        long size = 1;
+        if (node is SvgGroup group)
+        {
+            foreach (SvgNode child in group.Children)
+            {
+                size = Math.Min(size + DrawnSize(child), int.MaxValue);
+            }
+        }
+        else if (node is SvgPath { Markers: SvgGroup markers })
+        {
+            size = Math.Min(size + DrawnSize(markers), int.MaxValue);
+        }
+
+        _drawnSizes[node] = size;
+        return size;
+    }
+
+    /// <summary>A paint moved by a matrix, or null when the two multiply past the float range.</summary>
+    private static Paint? InSpace(Paint? paint, Matrix3x2 inverse)
+    {
+        if (paint is null or SolidPaint)
+        {
+            return paint;
+        }
+
+        Matrix3x2 local = paint.LocalMatrix * inverse;
+        return SvgLimits.HasFiniteElements(local) ? paint with { LocalMatrix = local } : null;
+    }
 
     /// <summary>The orient attribute: auto, auto-start-reverse, or an angle (a number of degrees, or deg, grad, rad or turn).</summary>
     private (string Kind, float Degrees) Orient(SvgElement marker)
