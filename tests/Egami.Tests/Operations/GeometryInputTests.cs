@@ -14,10 +14,10 @@ public class GeometryInputTests
     private static CancellationToken Ct => TestContext.Current.CancellationToken;
 
     [Fact]
-    public void ARowRunningPastTheIntegerRangeSamplesBackground()
+    public void ARowFarOutsideThePictureSamplesBackground()
     {
         using Raster<Rgba8> source = Raster.Create(100, 100, Red);
-        // Output pixel x reads source position 16384 x + 16744446.5, which reaches the last int values at x = 130050.
+        // Output pixel x reads source position 16384 x + 16744446.5: every one read here is far outside the picture.
         Matrix3x2 matrix = Matrix3x2.CreateTranslation(-16736255, 0) * Matrix3x2.CreateScale(1 / 16384f, 1);
         TransformOptions options = new() { Filter = ResampleFilter.GdiPlusBicubic, Viewport = new Rect(0, 0, 130060, 4) };
         using Raster<Rgba8> result = source.Derive(o => o.Transform(matrix, options), Ct);
@@ -28,7 +28,7 @@ public class GeometryInputTests
     [InlineData(EdgeMode.Wrap, 300)]
     [InlineData(EdgeMode.Wrap, 101)]
     [InlineData(EdgeMode.Mirror, 300)]
-    public void AHugeCoordinateFoldsBackIntoThePicture(EdgeMode edges, int width)
+    public void AFarCoordinateFoldsBackIntoThePicture(EdgeMode edges, int width)
     {
         using Raster<Rgba8> source = Raster.Create(width, 100, Red);
         IWarp warp = Warp.FromFunction(p => new Vector2(1e31f, p.Y));
@@ -59,7 +59,7 @@ public class GeometryInputTests
     }
 
     [Fact]
-    public void AVeryTallPictureResizesWithoutUsingUpTheStack()
+    public void AVeryTallPictureResizes()
     {
         using Raster<Gray8> tall = Raster.Create(1, 3_000_000, new Gray8(77));
         tall.Apply(o => o.Resize(1, 1), Ct);
