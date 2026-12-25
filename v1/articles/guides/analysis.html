@@ -114,7 +114,9 @@ use <code>AlphaCompare.Straight</code> to reproduce its numbers on images with t
 sensitivity, frequency bands, edges, masking by busy areas), so it costs far more than SSIM, about half a second a megapixel.
 <code>Butteraugli3Norm</code> is its 3-norm, which follows the overall quality more than the single worst spot. The scores match libjxl
 0.12's butteraugli_main within 0.1 %: colors are read as sRGB (or linear light when the profile says so) at 80 nits, and images
-with alpha are compared over black and over white, the larger distance counting.</p>
+with alpha are compared over black and over white, the larger distance counting. Pictures and regions under 8 pixels wide
+or high are the exception: Egami pads them to 8 by repeating their edge pixels and scores them, where butteraugli_main gives
+0.</p>
 <pre><code class="lang-csharp">// How far a lossy save moved the picture to the eye: under about 1 it looks the same.
 CompareResult result = Raster.Compare(original, saved, new CompareOptions { Butteraugli = true });
 Console.WriteLine($&quot;Butteraugli {result.Butteraugli:F2}, 3-norm {result.Butteraugli3Norm:F2}&quot;);
