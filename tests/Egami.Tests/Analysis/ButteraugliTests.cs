@@ -18,6 +18,20 @@ public class ButteraugliTests
     public static TheoryData<string> Pairs() => [.. Json.Value.EnumerateObject().Select(p => p.Name)];
 
     [Theory]
+    [InlineData(7, 7)]
+    [InlineData(5, 100)]
+    [InlineData(100, 3)]
+    public void SmallPicturesThatDifferHaveADistance(int width, int height)
+    {
+        using Raster<Rgb8> black = Raster.Create<Rgb8>(width, height);
+        using Raster<Rgb8> white = Raster.Create(width, height, new Rgb8(255, 255, 255));
+        CompareResult result = Raster.Compare(black, white, new CompareOptions { Butteraugli = true });
+        Assert.True(result.Butteraugli > 1, $"distance {result.Butteraugli}");
+        Assert.True(result.Butteraugli3Norm > 0, $"3-norm {result.Butteraugli3Norm}");
+        Assert.Equal(0, Raster.Compare(black, black, new CompareOptions { Butteraugli = true }).Butteraugli);
+    }
+
+    [Theory]
     [MemberData(nameof(Pairs))]
     public void MatchesButteraugliMain(string pair)
     {
