@@ -50,6 +50,9 @@ directions with its edges placed between pixels, so low-resolution and blurred p
 through the local threshold, which keeps bars under glare apart. A linear barcode counts once two scan lines agree on it.
 ITF, whose check is weakest, is read from 4 digits on.
 
+Code 39 comes back as printed, with any check character. A symbol does not say whether it was written as Full ASCII, so set
+`BarcodeReaderOptions.Code39FullAscii` to read the pairs that start with `$ % / +` as one character each.
+
 Code 93 comes back without its check characters C and K, which are verified, and with Full ASCII decoded. Codabar comes back
 with its start and stop characters, A to D, as zxing-cpp returns it, and with any check character, as a reader cannot tell
 whether a symbol has one; it is read from four characters on, start and stop included, with its quiet zones, as bars in

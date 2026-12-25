@@ -21,7 +21,7 @@ internal static class SymbolElements
     }
 
     /// <summary>Decodes a line: <paramref name="widths"/> are the elements from the first bar to the last, bar first.</summary>
-    public static bool TryRead(ReadOnlySpan<float> widths, BarcodeResult barcode, out double decodability, out double narrow)
+    public static bool TryRead(ReadOnlySpan<float> widths, BarcodeResult barcode, bool code39FullAscii, out double decodability, out double narrow)
     {
         decodability = 0;
         narrow = 0;
@@ -63,7 +63,7 @@ internal static class SymbolElements
 
         narrow = NarrowWidth(measured, modules, barcode.Format);
         decodability = reading.Decodability;
-        return decodability >= 0 && SameData(modules, barcode);
+        return decodability >= 0 && SameData(modules, barcode, code39FullAscii);
     }
 
     /// <summary>The measured width of one module, or of a narrow element of a two-width symbology.</summary>
@@ -84,7 +84,7 @@ internal static class SymbolElements
     }
 
     /// <summary>Whether a perfect symbol of these widths reads as the same data: check characters and all.</summary>
-    private static bool SameData(int[] modules, BarcodeResult barcode)
+    private static bool SameData(int[] modules, BarcodeResult barcode, bool code39FullAscii)
     {
         const int Module = 4, Quiet = 20 * Module;
         float[] runs = new float[modules.Length + 2], offsets = new float[modules.Length + 3];
@@ -100,7 +100,7 @@ internal static class SymbolElements
             offsets[i + 1] = offsets[i] + runs[i];
         }
 
-        return LinearDecoder.Read(runs, offsets.AsSpan(0, runs.Length + 1), barcode.Format) is LinearRead read
+        return LinearDecoder.Read(runs, offsets.AsSpan(0, runs.Length + 1), barcode.Format, code39FullAscii) is LinearRead read
             && read.Data.Text == barcode.Text && read.Data.AddOn == barcode.AddOn;
     }
 

@@ -31,6 +31,46 @@ public class Code39AndItfTests
         Assert.Equal(Barcode.Code39("/D").Modules.Runs.ToArray(), Barcode.Code39("$", new Code39Options { FullAscii = true }).Modules.Runs.ToArray());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Code39ReadsAsPrinted(bool pure)
+    {
+        var options = new BarcodeReaderOptions { PureBarcode = pure };
+        foreach ((string text, string printed) in new[] { ("A+B", "A+B"), ("$ABC", "$ABC"), ("ab", "+A+B") })
+        {
+            using Raster<Gray8> raster = Barcode.Code39(text).ToRaster(3);
+            Assert.Equal(printed, raster.ReadBarcode(options)?.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Code39ReadsFullAsciiWhenSet(bool pure)
+    {
+        var options = new BarcodeReaderOptions { PureBarcode = pure, Code39FullAscii = true };
+
+        // The last text ends in a pair that stands for nothing, so it stays as printed.
+        foreach ((string text, string read) in new[] { ("ab", "ab"), ("Part 42!", "Part 42!"), ("A+B", "Ab"), ("A+", "A+") })
+        {
+            using Raster<Gray8> raster = Barcode.Code39(text).ToRaster(3);
+            Assert.Equal(read, raster.ReadBarcode(options)?.Text);
+        }
+    }
+
+    [Theory]
+    [InlineData(false, "+A+B")]
+    [InlineData(true, "ab")]
+    public void Code39PrintCheckReadsAsTheReaderDoes(bool fullAscii, string text)
+    {
+        using Raster<Gray8> raster = Barcode.Code39("ab").ToRaster(4);
+        var options = new BarcodePrintCheckOptions { AcceptClipped = true, Reader = new BarcodeReaderOptions { Code39FullAscii = fullAscii } };
+        BarcodePrintCheck check = Assert.Single(raster.CheckBarcodePrint(options));
+        Assert.Equal(text, check.Barcode.Text);
+        Assert.Equal(4.0, check.Score);
+    }
+
     [Fact]
     public void WideRatioWidensWideElements()
     {

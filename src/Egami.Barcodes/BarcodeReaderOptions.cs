@@ -35,6 +35,14 @@ public sealed record class BarcodeReaderOptions
     /// </summary>
     public bool PureBarcode { get; init; }
 
+    /// <summary>
+    /// Gets a value indicating whether to read Code 39 as Full ASCII, where the pairs that start with $, %, / or + stand for
+    /// one character each: the symbol reads "+A+B" without it and "ab" with it. Off by default, so that a symbol holding those
+    /// characters as printed reads as it is; a symbol does not say which of the two it is. A text whose pairs are not all valid
+    /// stays as printed.
+    /// </summary>
+    public bool Code39FullAscii { get; init; }
+
     /// <summary>Gets the part of the image to search, in pixels, or <see langword="null"/>, the default, for all of it.</summary>
     public Rect? Region { get; init; }
 

@@ -13,7 +13,7 @@ internal static class LinearScanner
     /// Scans the image; with <paramref name="inverted"/> each line is also read with light and dark swapped (its runs shifted by
     /// one), for light bars on a dark background, and those reads come back apart.
     /// </summary>
-    public static (List<Found> Normal, List<Found> Inverted) Scan(LuminanceImage image, BitImage? local, BarcodeFormat formats, int effort, bool inverted)
+    public static (List<Found> Normal, List<Found> Inverted) Scan(LuminanceImage image, BitImage? local, BarcodeFormat formats, int effort, bool inverted, bool code39FullAscii)
     {
         formats &= BarcodeFormat.Linear;
         if (formats == 0)
@@ -23,7 +23,7 @@ internal static class LinearScanner
 
         var normal = new Reads(false);
         Reads? swapped = inverted ? new Reads(true) : null;
-        var line = new LineBuffers();
+        var line = new LineBuffers { Code39FullAscii = code39FullAscii };
 
         // Angles in degrees: rows always, columns from effort 3, diagonals from effort 7.
         int[] angles = effort < 3 ? [0] : effort < 7 ? [0, 90] : [0, 90, 45, 135];
@@ -95,6 +95,7 @@ internal static class LinearScanner
     /// <summary>Buffers reused from line to line.</summary>
     private sealed class LineBuffers
     {
+        public bool Code39FullAscii;
         public byte[] Samples = [];
         public byte[] Work = [];
         public int[] Prefix = [];
@@ -277,7 +278,7 @@ internal static class LinearScanner
     /// <summary>Reads the runs left to right, then right to left (the symbol upside down).</summary>
     private static void ReadRuns(LineBuffers line, ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, int length, Vector2 start, Vector2 step, BarcodeFormat formats, Reads reads)
     {
-        if (LinearDecoder.Read(runs, offsets, formats) is LinearRead read)
+        if (LinearDecoder.Read(runs, offsets, formats, line.Code39FullAscii) is LinearRead read)
         {
             Vote(read, start + (step * read.Start), start + (step * read.End), (start, step, length), reads);
         }
@@ -308,7 +309,7 @@ internal static class LinearScanner
         }
 
         backPositions[count] = length;
-        if (LinearDecoder.Read(back, backPositions, formats) is LinearRead reversed)
+        if (LinearDecoder.Read(back, backPositions, formats, line.Code39FullAscii) is LinearRead reversed)
         {
             Vote(reversed, start + (step * (length - reversed.Start)), start + (step * (length - reversed.End)), (start, step, length), reads);
         }

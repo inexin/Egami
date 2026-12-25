@@ -157,7 +157,8 @@ prefixes) and the rules about which AIs go together are not applied.
 
 `Barcode.Code39` writes digits, capital letters, space and `- . $ / + %`. Text with other ASCII characters, such as
 lowercase letters, is written as Full ASCII, which spells them as pairs; `Code39Options.FullAscii` forces it on or off. A
-reader has to be set to Full ASCII to read such text back. `Code39Options.CheckDigit` adds the mod 43 check character, and
+reader has to be set to Full ASCII, with `BarcodeReaderOptions.Code39FullAscii`, to read such text back; without it the
+characters come back as printed, `+A+B` for `ab`. `Code39Options.CheckDigit` adds the mod 43 check character, and
 `WideRatio` makes wide elements 2 (the default) or 3 times as wide as narrow ones.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Barcodes.cs#barcode-code39)]

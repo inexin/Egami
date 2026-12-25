@@ -15,7 +15,7 @@ public sealed record class Code39Options
     /// <summary>
     /// Gets a value indicating whether to write Full ASCII, which spells the ASCII characters beyond the 43 of Code 39 as pairs,
     /// or <see langword="null"/>, the default, for Full ASCII only when the text needs it. <see langword="false"/> rejects text
-    /// that needs it. A reader must be set to Full ASCII to read such text back.
+    /// that needs it. A reader must be set to Full ASCII (<see cref="BarcodeReaderOptions.Code39FullAscii"/>) to read such text back.
     /// </summary>
     public bool? FullAscii { get; init; }
 
