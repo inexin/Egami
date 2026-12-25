@@ -64,6 +64,9 @@ internal sealed class CharStringInterpreter
     public const int MaxSubrDepth = 10;
     public const int MaxOperators = 200_000;
 
+    /// <summary>The lines and curves one glyph may draw: one operator draws up to 513 of them in CFF2.</summary>
+    public const int MaxSegments = 500_000;
+
     [ThreadStatic]
     private static CharStringInterpreter? t_shared;
 
@@ -77,6 +80,7 @@ internal sealed class CharStringInterpreter
     private int _sp;
     private int _stems;
     private int _operators;
+    private int _segments;
     private bool _haveWidth;
     private double _width;
     private double _x;
@@ -162,6 +166,7 @@ internal sealed class CharStringInterpreter
         _sp = 0;
         _stems = 0;
         _operators = 0;
+        _segments = 0;
         _haveWidth = false;
         _width = priv.DefaultWidthX;
         _x = _y = 0;
@@ -798,8 +803,17 @@ internal sealed class CharStringInterpreter
         _sink?.MoveTo((float)(x + _offsetX), (float)(y + _offsetY));
     }
 
+    private void CountSegment()
+    {
+        if (++_segments > MaxSegments)
+        {
+            throw Error("A charstring draws more lines and curves than allowed.");
+        }
+    }
+
     private void LineTo(double x, double y)
     {
+        CountSegment();
         _x = x;
         _y = y;
         _sink?.LineTo((float)(x + _offsetX), (float)(y + _offsetY));
@@ -809,6 +823,7 @@ internal sealed class CharStringInterpreter
     {
         double x1 = _x + dx1, y1 = _y + dy1;
         double x2 = x1 + dx2, y2 = y1 + dy2;
+        CountSegment();
         _x = x2 + dx3;
         _y = y2 + dy3;
         _sink?.CubicTo(

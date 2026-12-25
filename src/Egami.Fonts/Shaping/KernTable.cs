@@ -52,7 +52,7 @@ internal sealed class KernTable
                 int coverage = d[at + 4];
                 int format = d[at + 5];
                 _subtables.Add((at, format, (coverage & 0x80) == 0, (coverage & 0x40) != 0, (coverage & 0x20) != 0));
-                if (length < 8 || length > int.MaxValue)
+                if (length < 8 || length > d.Length - at)
                 {
                     break;
                 }
