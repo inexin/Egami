@@ -310,8 +310,10 @@ internal abstract class MediaNode
         while (true)
         {
             MediaCursor save = cursor;
-            bool whitespace = cursor.SkipWhitespace();
-            if (cursor.AtEnd || !whitespace || cursor.Current is not CssTokenValue { Token: { Kind: CssTokenKind.Ident } word })
+
+            // No whitespace is needed here: the ')' before 'and' or 'or' already ends the condition.
+            cursor.SkipWhitespace();
+            if (cursor.AtEnd || cursor.Current is not CssTokenValue { Token: { Kind: CssTokenKind.Ident } word })
             {
                 cursor = save;
                 break;

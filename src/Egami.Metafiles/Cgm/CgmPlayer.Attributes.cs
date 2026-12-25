@@ -160,8 +160,12 @@ internal sealed partial class CgmPlayer
                     while (_reader.HasMore && _colours.Count < 65536)
                     {
                         RgbaF32 colour = _space.Read(_reader);
-                        _colours[index] = colour;
-                        _colourChanges++;
+                        if (!_colours.TryGetValue(index, out RgbaF32 old) || old != colour)
+                        {
+                            _colours[index] = colour;
+                            _colourChanges++;
+                        }
+
                         if (index == 0 && !_inBody)
                         {
                             _background = new CgmColour(0, colour);
@@ -296,7 +300,7 @@ internal sealed partial class CgmPlayer
             CgmSizeMode.Fractional => (value ?? (marker ? 0.01 : 0.001)) * _width,
             _ => (value ?? (marker ? 2.5 : 0.35)) * 72 / 25.4,
         };
-        return (float)Math.Clamp(points, 0, 1e6);
+        return double.IsNaN(points) ? 0 : (float)Math.Clamp(points, 0, 1e6);
     }
 
     /// <summary>How a line or an edge is stroked, as the LINE or EDGE attributes and bundles give it.</summary>

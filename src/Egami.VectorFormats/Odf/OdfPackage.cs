@@ -29,9 +29,12 @@ internal sealed class OdfPackage
 
     private readonly Dictionary<string, byte[]> _files = new(StringComparer.Ordinal);
 
+    private readonly XmlNodeBudget _nodes;
+
     private OdfPackage(long limit)
     {
         Limit = limit;
+        _nodes = new XmlNodeBudget(limit);
     }
 
     /// <summary>Gets the most bytes the package's files may add up to.</summary>
@@ -175,7 +178,7 @@ internal sealed class OdfPackage
 
         try
         {
-            using XmlReader reader = XmlReader.Create(new MemoryStream(data, writable: false), settings);
+            using LimitedXmlReader reader = new(XmlReader.Create(new MemoryStream(data, writable: false), settings), _nodes);
             XDocument xml = XDocument.Load(reader, LoadOptions.PreserveWhitespace);
             return xml.Root ?? throw Corrupt($"{name} has no root element.");
         }

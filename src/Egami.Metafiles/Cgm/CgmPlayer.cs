@@ -40,6 +40,7 @@ internal sealed partial class CgmPlayer
         _drawing = canvas is not null;
         _options = options;
         _reader = CgmReader.Create(data);
+        _replayBytes = ReplayBytes + (2L * data.Length);
     }
 
     /// <summary>Gets the metafile's description, or null.</summary>
@@ -116,8 +117,9 @@ internal sealed partial class CgmPlayer
         {
             Handle(_reader.Element);
         }
-        catch (CorruptDataException e)
+        catch (Exception e) when (e is CorruptDataException or ArgumentException)
         {
+            // An ArgumentException is a value the drawing backend does not take.
             Warn("Metafile.CgmCorruptElement", _reader.Element, "broken", $"{_reader.Element} is broken and is left out: {e.Message}");
         }
     }
@@ -221,8 +223,12 @@ internal sealed partial class CgmPlayer
         }
 
         double alpha = record.ReadReal();
-        _a.Alpha = (float)Math.Clamp(double.IsFinite(alpha) ? alpha : 1, 0, 1);
-        _colourChanges++;
+        float applied = (float)Math.Clamp(double.IsFinite(alpha) ? alpha : 1, 0, 1);
+        if (applied != _a.Alpha)
+        {
+            _a.Alpha = applied;
+            _colourChanges++;
+        }
     }
 
     /// <summary>

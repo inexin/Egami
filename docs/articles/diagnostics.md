@@ -467,11 +467,11 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Lottie.TooDeep` | Warning | Lottie precompositions or shape groups nest more than 32 deep; the deeper ones were left out (Egami.VectorFormats) |
 | `Lottie.Unsupported` | Warning | A feature of a Lottie animation is not drawn (the message says which) (Egami.VectorFormats) |
 | `Lottie.Version` | Warning | A Lottie file states a newer specification version than 1.0.1 (Egami.VectorFormats) |
-| `Metafile.BadBitmap` | Warning | A bitmap in a record or a pattern brush cannot be decoded; it is not drawn, or the brush draws black (Egami.Metafiles) |
+| `Metafile.BadBitmap` | Warning | A bitmap in a record or a pattern brush cannot be decoded, or the bitmaps of one playback are past `SafetyLimits.MaxTotalBytes` in all; it is not drawn, or the brush draws black (Egami.Metafiles) |
 | `Metafile.BadChecksum` | Warning | A placeable WMF header's checksum does not match; the header is used anyway, as Windows does (Egami.Metafiles) |
 | `Metafile.BadHeader` | Warning | A header field cannot be used (0 units per inch, a description outside the header); a default is used or the field ignored (Egami.Metafiles) |
 | `Metafile.BadObject` | Warning | An EMF+ object split over several records is broken (no size, interrupted, larger than the file); it is skipped (Egami.Metafiles) |
-| `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn; that record is skipped and playback goes on (Egami.Metafiles) |
+| `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn, or clip outlines cross too often to combine; that record is skipped, or the clip applied a part at a time, and playback goes on (Egami.Metafiles) |
 | `Metafile.CgmApplicationData` | Warning | A CGM holds application data, which draws nothing (Egami.Metafiles) |
 | `Metafile.CgmCorruptElement` | Warning | A CGM element is broken (it ends before its parameters do); it is left out (Egami.Metafiles) |
 | `Metafile.CgmElementNotDrawn` | Warning | A CGM element this version does not draw or apply, such as a symbol of a library or a generalized drawing primitive; it is left out, and the warning names it once (Egami.Metafiles) |
@@ -488,7 +488,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Metafile.RasterOperation` | Warning | A mix mode or raster operation has no Egami equivalent; it is drawn as a copy (design question 7) (Egami.Metafiles) |
 | `Metafile.SkippedRecord` | Warning | Records Egami.Metafiles does not draw (flood fills, OpenGL, escapes, unknown types); they are skipped, once reported per kind (Egami.Metafiles) |
 | `Metafile.TextApproximated` | Warning | An EMF+ DrawString has no layout width; its text is aligned from its origin instead (Egami.Metafiles) |
-| `Metafile.TooDeep` | Warning | A metafile inside a metafile is nested deeper than 8 levels; it is not drawn (design question 12) (Egami.Metafiles) |
+| `Metafile.TooDeep` | Warning | A metafile inside a metafile is nested deeper than 8 levels, or metafiles inside one are drawn more often than one playback allows; it is not drawn (design question 12) (Egami.Metafiles) |
 | `Metafile.TruncatedRecord` | Warning | A record claims more bytes than the file or its EMF+ comment holds, or a CGM ends before END METAFILE; reading stops there and what came before is kept (Egami.Metafiles) |
 | `Odg.ConnectorRoute` | Warning | A connector stores no route (`svg:d`); it is drawn as a straight line between its ends (Egami.VectorFormats) |
 | `Odg.ControlSkipped` | Warning | A form control is not drawn; it was left out (Egami.VectorFormats) |
@@ -604,7 +604,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Svg.BadAnimation` | Warning | An animation element's attribute cannot be read (begin, end, dur, repeatCount, keyTimes, keySplines, values) or names no target; the value is ignored, or the animation has no effect (Egami.Svg) |
 | `Svg.BadAttribute` | Warning | An attribute's value cannot be read (a length, number, list, viewBox or keyword); it is ignored, as browsers ignore it (Egami.Svg) |
 | `Svg.BadPathData` | Warning | Path data breaks the grammar; the path is drawn up to the error, as SVG says (Egami.Svg) |
-| `Svg.BadReference` | Warning | A reference (href, url(#id) in fill, stroke, clip-path, mask, marker) names no element of the right kind, or forms a cycle; what refers to it draws as SVG says for a missing reference (Egami.Svg) |
+| `Svg.BadReference` | Warning | A reference (href, url(#id) in fill, stroke, clip-path, mask, marker) names no element of the right kind, forms a cycle, or nests too deep; what refers to it draws as SVG says for a missing reference (Egami.Svg) |
 | `Svg.BadStyle` | Warning | A property's value cannot be used where it is applied; the inherited or initial value is used (Egami.Svg) |
 | `Svg.BadStyleSheet` | Warning | A style sheet or style attribute has a CSS syntax error; the declaration or rule is dropped and the rest applies, as CSS says (Egami.Svg) |
 | `Svg.DefaultSize` | Warning | The root has no width, height or viewBox to size it; it is drawn at 100 by 100 pixels, as resvg does (Egami.Svg) |
@@ -616,6 +616,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Svg.NoNamespace` | Warning | The root svg element has no namespace; its elements are read as SVG anyway (Egami.Svg) |
 | `Svg.Unsupported` | Warning | An element Egami.Svg does not draw (foreignObject, and text until stage C); it is skipped (Egami.Svg) |
 | `Svg.UnsupportedColor` | Warning | A color uses CSS Color 4 syntax, which SVG here does not read (question 5); the initial value is used (Egami.Svg) |
+| `Svg.WarningsLeftOut` | Warning | A load had more than 1,000 warnings; this one stands for the rest (Egami.Svg) |
 | `Text.LcdFallback` | Warning | LCD text edging could not be drawn (no pixel geometry, a canvas without 8-bit RGB, a layer, or a paint other than solid source-over); the text was drawn with grayscale antialiasing, reported once per canvas (Egami.Drawing) |
 | `Tga.ExtensionInPixels` | Warning | The TGA 2.0 extension area starts inside the image data, which is damage |
 | `Tga.IndexOutOfRange` | Warning | Pixels use indices outside the color map; they are drawn black |

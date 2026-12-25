@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Numerics;
 
 using Egami.Drawing;
@@ -42,6 +43,9 @@ internal sealed partial class EmfPlusPlayer
         /// <summary>Gets the clip in device space, or null for none.</summary>
         public Path? Clip { get; init; }
 
+        /// <summary>Gets clips that apply beside <see cref="Clip"/>, for intersections too costly to work out as paths.</summary>
+        public ImmutableArray<Path> Stacked { get; init; } = [];
+
         public int Smoothing { get; init; }
 
         public int PixelOffset { get; init; }
@@ -52,7 +56,7 @@ internal sealed partial class EmfPlusPlayer
 
         public int Interpolation { get; init; }
 
-        /// <summary>Gets a container's transform from its source to its destination, applied before the world transform.</summary>
+        /// <summary>Gets a container's transform from its source to its destination, applied after the world transform set inside it.</summary>
         public Matrix3x2 Container { get; init; } = Matrix3x2.Identity;
     }
 
@@ -172,7 +176,7 @@ internal sealed partial class EmfPlusPlayer
         };
     }
 
-    /// <summary>World units to the canvas's device space: container, world, page unit and scale, device, then GDI+'s pixel offset.</summary>
+    /// <summary>World units to the canvas's device space: world, container, page unit and scale, device, then GDI+'s pixel offset.</summary>
     private Matrix3x2 Full
     {
         get
@@ -197,7 +201,7 @@ internal sealed partial class EmfPlusPlayer
     }
 
     /// <summary>World units to the canvas's device space without the pixel offset, which GDI+ does not apply to images.</summary>
-    private Matrix3x2 Unshifted => _state.Container * _state.World * Matrix3x2.CreateScale(UnitScale(_state.PageUnit) * _state.PageScale) * _gdi.Device;
+    private Matrix3x2 Unshifted => _state.World * _state.Container * Matrix3x2.CreateScale(UnitScale(_state.PageUnit) * _state.PageScale) * _gdi.Device;
 
     /// <summary>Gets a value indicating whether shapes are antialiased: SmoothingModeHighQuality (2), AntiAlias (4) and AntiAlias8x8 (5).</summary>
     private bool Smooth => _state.Smoothing is 2 or 4 or 5;
@@ -228,6 +232,11 @@ internal sealed partial class EmfPlusPlayer
         {
             _canvas.ClipPath(clip, ClipOp.Intersect, antialias: Smooth);
         }
+
+        foreach (Path stacked in _state.Stacked)
+        {
+            _canvas.ClipPath(stacked, ClipOp.Intersect, antialias: Smooth);
+        }
     }
 
     /// <summary>Combines a world-space shape with the clip (null shape: infinite).</summary>
@@ -237,6 +246,24 @@ internal sealed partial class EmfPlusPlayer
         if (device is not null && !GdiPlayer.Sane(device))
         {
             WarnOnce("Metafile.BadRecord", "A clip lies more than a million pixels away; it is ignored.", "insane-clip");
+            return;
+        }
+
+        if (mode == GdiPlusRegions.Replace || (mode == 0 && world is null))
+        {
+            _state = _state with { Stacked = [] };
+        }
+
+        if (device is not null && mode is >= GdiPlusRegions.Intersect and <= GdiPlusRegions.Complement
+            && _state.Clip is Path current && !PathOverlaps.Fits(current, device))
+        {
+            WarnOnce("Metafile.BadRecord", "A clip whose outlines cross too often to combine was applied on its own or left out.", "costly-region");
+            if (mode == GdiPlusRegions.Intersect && _state.Stacked.Length < 64)
+            {
+                _state = _state with { Stacked = _state.Stacked.Add(device) };
+                ApplyClip();
+            }
+
             return;
         }
 

@@ -39,15 +39,22 @@ internal sealed class SvgGeometry(SvgReport report)
     public bool Read(SvgElement element, string name, out SvgLength length)
     {
         string? style = StyleValue?.Invoke(element, name);
-        string? text = style ?? Attribute(element, name);
+        string? animated = null;
+        if (style is null)
+        {
+            Frame?.TryGet(element, name, out animated);
+        }
+
+        string? text = style ?? animated ?? element.Attributes[name];
         if (text is null || text.AsSpan().Trim().Equals("auto", StringComparison.OrdinalIgnoreCase))
         {
             length = default;
             return false;
         }
 
-        // A CSS value may be a calc() mixing a percentage and a length, as animations interpolate them; attributes may not.
-        if (style is not null ? SvgLength.TryParseCss(text, out length) : SvgLength.TryParse(text, out length))
+        // A CSS or animated value may be a calc() mixing a percentage and a length, as animations interpolate them; attributes
+        // as written may not.
+        if (style is not null || animated is not null ? SvgLength.TryParseCss(text, out length) : SvgLength.TryParse(text, out length))
         {
             return true;
         }

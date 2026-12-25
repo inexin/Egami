@@ -20,7 +20,9 @@ Loading is lenient. Anything the reader leaves out or draws differently is a war
 [diagnostics catalog](../diagnostics.md) lists them): a linked picture, an embedded chart with no replacement picture, a 3D scene,
 a form control. A file that is not a drawing or is broken past reading throws an `EgamiException`, and a file of any size or
 shape finishes: `VectorLoadOptions.Context` sets the limits (the package's size, what its parts inflate to) and the diagnostics
-handler.
+handler. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
+first four in proportion to `MaxTotalBytes`: past a limit `Load` throws a `LimitExceededException`, except that further
+pictures are left out with an `Odg.PictureSkipped` warning.
 
 ## Drawing
 

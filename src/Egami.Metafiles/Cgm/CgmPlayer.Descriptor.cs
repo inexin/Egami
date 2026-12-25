@@ -342,12 +342,22 @@ internal sealed partial class CgmPlayer
                 _a.Transparent = _reader.ReadEnum(["OFF", "ON"]) == 1;
                 break;
             case 5:
-                _a.ClipRectangle = (_reader.ReadPoint(), _reader.ReadPoint());
-                ClipChanged();
+                (CgmPoint, CgmPoint) rectangle = (_reader.ReadPoint(), _reader.ReadPoint());
+                if (_a.ClipRectangle != rectangle)
+                {
+                    _a.ClipRectangle = rectangle;
+                    ClipChanged();
+                }
+
                 break;
             case 6:
-                _a.ClipOn = _reader.ReadEnum(["OFF", "ON"]) == 1;
-                ClipChanged();
+                bool clipOn = _reader.ReadEnum(["OFF", "ON"]) == 1;
+                if (_a.ClipOn != clipOn)
+                {
+                    _a.ClipOn = clipOn;
+                    ClipChanged();
+                }
+
                 break;
             case 7:
                 _a.LineClipMode = ReadClipMode();

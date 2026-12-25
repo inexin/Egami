@@ -157,6 +157,7 @@ public sealed class ShapedRun
             BidiLevel = BidiLevel,
             Script = Script,
             Language = Language,
+            TextEnd = text is null ? null : Start + Length,
         };
     }
 }

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 using Egami.Css;
 using Egami.Drawing;
@@ -80,6 +81,7 @@ internal sealed partial class SvgResolver
     private bool _filterNamesItsUser;
     private readonly Dictionary<SvgElement, bool> _useCycles = new(IdentityComparer.Instance);
     private int _depth;
+    private int _level;
     private long _elements;
 
     public SvgResolver(SvgDocument document, SvgReport report, IReadOnlyList<string>? languages = null, SvgAnimationFrame? frame = null)
@@ -243,6 +245,21 @@ internal sealed partial class SvgResolver
             Lengths = context.Lengths with { FontSize = style.FontSize },
         };
 
+        // Nesting and use references add up, and each level recurses here, in the renderer and in the bounds walk.
+        if (_level >= SvgLimits.MaxTreeDepth || !RuntimeHelpers.TryEnsureSufficientExecutionStack())
+        {
+            _report.Warn("Svg.BadReference", $"Elements and use references nest too deep at <{element.Name}>; the rest is not drawn.", element);
+            return null;
+        }
+
+        _level++;
+        SvgNode? node = Content(element, style, inner);
+        _level--;
+        return node;
+    }
+
+    private SvgNode? Content(SvgElement element, SvgStyle style, in SvgContext inner)
+    {
         switch (element.Name)
         {
             case "g":

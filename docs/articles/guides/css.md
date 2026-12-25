@@ -64,6 +64,11 @@ Egami.Css supports the Selectors 4 set: type, universal and namespaces; IDs, cla
 `:where()` and `:has()`; `:lang()` with wildcards, `:dir()`, `:scope` and `:defined`; and the pseudo-elements. An unknown
 pseudo-class makes a selector invalid.
 
+Matching is bounded. A selector that recurses through more than 512 compounds, counting those inside `:not()` and the like,
+is invalid. A selector that needs more than about 16 million steps (compounds tested and siblings walked past) on one
+element does not match it. A cascade also has an allowance for matches that take many steps; once it is spent, each match
+gets at most 65,536.
+
 ## The cascade and computed styles
 
 `CssCascade` takes the sheets in document order, each with a `CssOrigin`, and `CssCascadeOptions`: the media context, a
@@ -78,6 +83,10 @@ longhand.
 `CssCascade.Compute` turns it into a `CssComputedStyle`: it resolves `inherit`, `initial`, `unset` and `revert`, applies
 inheritance, and substitutes `var()` with fallbacks. Properties in a reference cycle become invalid. A computed style stores
 only what its element sets and looks the rest up in its parent.
+
+`var()` substitution is bounded too. Counting every component value inside brackets and functions, one value may hold at
+most 65,536 and the substitutions for one element 262,144, nested at most 256 deep. A value past a limit is invalid at
+computed-value time.
 
 The registry says which properties inherit and what their initial values are. `CssPropertyRegistry.CreateDefault` knows the
 common text properties of CSS. Consumers add their own with a `CssPropertyDefinition`, and shorthands with a
