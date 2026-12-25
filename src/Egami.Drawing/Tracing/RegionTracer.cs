@@ -20,6 +20,9 @@ internal sealed class RegionTracer
     internal static readonly int[] Dx = [1, 0, -1, 0];
     internal static readonly int[] Dy = [0, 1, 0, -1];
 
+    /// <summary>A step or riser of a digitized line that is this short needs nothing around it to be read as one.</summary>
+    private const int ShortRun = 2;
+
     private readonly LabelImage _image;
     private readonly float[]? _margins;
     private readonly double _unit;
@@ -132,7 +135,9 @@ internal sealed class RegionTracer
     /// <summary>
     /// The points of a run of edges: one per edge, except on a hard staircase. There each step (a straight run between a turn one
     /// way and a turn the other way, with no blend on either side) gives one point at its middle, which lies on the line the
-    /// staircase draws, where the middles of its edges zigzag half a pixel either side of it.
+    /// staircase draws, where the middles of its edges zigzag half a pixel either side of it. A step longer than two pixels counts
+    /// only as part of a digitized line: its risers on both sides are short, or one is and the line goes on the same way beyond
+    /// it. Other long runs, such as the sides of an L or of large stairs, keep their points and corners.
     /// </summary>
     /// <param name="x">The lattice x of each edge's start.</param>
     /// <param name="y">The lattice y of each edge's start.</param>
@@ -166,7 +171,7 @@ internal sealed class RegionTracer
         }
 
         // The straight runs, each a staircase step (turns of opposite sense at its ends, no blend) or not.
-        List<(int Start, int Length, bool Staircase, bool Hard)> runs = [];
+        List<(int Start, int Length, int Direction, bool Staircase, bool Hard)> runs = [];
         if (!closed)
         {
             start = 0;
@@ -189,15 +194,24 @@ internal sealed class RegionTracer
 
             bool interior = closed || (at > 0 && at + length < n);
             bool staircase = all && interior && Sense(directions[(s + n - 1) % n], directions[s]) != Sense(directions[e], directions[(e + 1) % n]);
-            runs.Add((s, length, staircase, all));
+            runs.Add((s, length, directions[s], staircase, all));
             at += length;
+        }
+
+        // A long step counts only where the runs around it are those of a digitized line.
+        for (int r = 0; r < runs.Count; r++)
+        {
+            (int s, int length, int direction, bool staircase, bool all) = runs[r];
+            if (staircase && length > ShortRun && !(IsShort(r - 1) && IsShort(r + 1)) && !GoesOn(r, -1) && !GoesOn(r, 1))
+            {
+                runs[r] = (s, length, direction, false, all);
+            }
         }
 
         List<Vec> points = new(n + runs.Count);
         for (int r = 0; r < runs.Count; r++)
         {
-            (int s, int length, bool staircase, bool all) = runs[r];
-            int d = directions[s];
+            (int s, int length, int d, bool staircase, bool all) = runs[r];
             if (staircase)
             {
                 points.Add(new Vec(x[s] + (0.5 * length * Dx[d]), y[s] + (0.5 * length * Dy[d])));
@@ -226,6 +240,14 @@ internal sealed class RegionTracer
         }
 
         return [.. points];
+
+        // The index of run k, round a closed loop; -1 past the end of an open run.
+        int At(int k) => closed ? ((k % runs.Count) + runs.Count) % runs.Count : (uint)k < (uint)runs.Count ? k : -1;
+
+        bool IsShort(int k) => At(k) is >= 0 and var i && runs[i].Length <= ShortRun;
+
+        // Whether the run beyond the riser on one side goes the same way as run r.
+        bool GoesOn(int r, int side) => IsShort(r + side) && At(r + (2 * side)) is >= 0 and var i && runs[i].Direction == runs[r].Direction;
     }
 
     /// <summary>A lattice point in output pixels.</summary>

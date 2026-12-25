@@ -1,4 +1,6 @@
 #nullable enable
+Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii.get -> bool
+Egami.Barcodes.BarcodeReaderOptions.Code39FullAscii.init -> void
 Egami.Barcodes.BarcodePrintCalibration
 Egami.Barcodes.BarcodePrintCalibration.BarcodePrintCalibration() -> void
 Egami.Barcodes.BarcodePrintCalibration.BarcodePrintCalibration(byte WhiteValue, double WhiteReflectance, byte BlackValue, double BlackReflectance) -> void

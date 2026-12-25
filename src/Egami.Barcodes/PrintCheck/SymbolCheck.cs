@@ -22,6 +22,9 @@ internal sealed class SymbolCheck
 
     private BarcodePrintEdition _edition;
 
+    // The reader's setting, to read a measured Code 39 symbol the same way again.
+    private bool _code39FullAscii;
+
     private SymbolCheck(ReflectanceImage image) => _image = image;
 
     public static BarcodePrintCheck Run(ReflectanceImage image, BarcodeResult barcode, BarcodePrintCheckOptions options, double? dotsPerInch)
@@ -36,6 +39,7 @@ internal sealed class SymbolCheck
 
     private BarcodePrintCheck Check(BarcodeResult barcode, BarcodePrintCheckOptions options, double? dotsPerInch)
     {
+        _code39FullAscii = options.Reader?.Code39FullAscii ?? false;
         var none = new BarcodePrintCheck(barcode, BarcodePrintIssue.NotMeasurable);
         Vector2 from = barcode.Corners[0], to = barcode.Corners[1];
 
@@ -70,7 +74,7 @@ internal sealed class SymbolCheck
 
         // The bar width, from the middle line.
         Span<float> widths = Widths(reference);
-        if (!SymbolElements.TryRead(widths, barcode, out _, out double width) || !(width > 0))
+        if (!SymbolElements.TryRead(widths, barcode, _code39FullAscii, out _, out double width) || !(width > 0))
         {
             width = narrowest;
         }
@@ -434,7 +438,7 @@ internal sealed class SymbolCheck
             widths[i] = (edges[i + 1] - edges[i]) * step;
         }
 
-        bool decoded = SymbolElements.TryRead(widths, barcode, out double decodability, out _);
+        bool decoded = SymbolElements.TryRead(widths, barcode, _code39FullAscii, out double decodability, out _);
         double quietBefore = left * step / width, quietAfter = right * step / width;
 
         // Half a pixel of room for where an edge falls.

@@ -148,6 +148,11 @@ internal static class Gs1Checks
         // A two-digit year is in a window around today (GS1 General Specifications 7.12); for days, a leap year every four
         // years is close enough between 1951 and 2099.
         int fullYear = yearDigits == 4 ? year : 2000 + year;
+        if (fullYear < 1)
+        {
+            return $"year 0000 in '{part}' is not a year.";
+        }
+
         int days = DateTime.DaysInMonth(fullYear, month);
         return (day == 0 && allowZeroDay) || (day >= 1 && day <= days) ? null : $"day {day:00} in '{part}' is not in month {month:00}.";
     }

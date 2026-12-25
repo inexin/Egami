@@ -71,7 +71,7 @@ internal static class Pdf417Encoder
         for (int c = columns ?? 1; c <= (columns ?? 30); c++)
         {
             int r = Math.Max(3, (total + c - 1) / c);
-            if (r > 90)
+            if (r > 90 || r * c > 928)
             {
                 continue;
             }

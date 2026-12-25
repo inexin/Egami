@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Text;
 
 using Egami.Barcodes;
@@ -22,6 +23,8 @@ namespace Egami.Fuzz;
 /// </summary>
 internal static class BarcodeFuzzTarget
 {
+    private static readonly SearchValues<char> s_code39Characters = SearchValues.Create("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%");
+
     public static void Encode(string kind, byte[] data)
     {
         if (data.Length < 2)
@@ -33,6 +36,7 @@ internal static class BarcodeFuzzTarget
         string text = Encoding.Latin1.GetString(data, 1, data.Length - 1);
         Barcode barcode;
         string? expected = text;
+        bool code39FullAscii = false;
         try
         {
             switch (kind)
@@ -101,9 +105,13 @@ internal static class BarcodeFuzzTarget
 
                     break;
                 case "code39":
-                    // Without Full ASCII forced, a text with $, %, / or + pairs reads back as the characters they stand for.
+                    // A symbol written as Full ASCII reads back as its text only with the reader set to Full ASCII.
                     barcode = Barcode.Code39(text, new Code39Options { CheckDigit = (o & 1) != 0, FullAscii = (o & 2) != 0 ? true : null });
-                    expected = null;
+                    code39FullAscii = (o & 2) != 0 || text.AsSpan().ContainsAnyExcept(s_code39Characters);
+                    if ((o & 1) != 0)
+                    {
+                        expected = null;
+                    }
                     break;
                 case "code93":
                     barcode = Barcode.Code93(text, new Code93Options { FullAscii = (o & 1) != 0 ? false : null });
@@ -154,7 +162,7 @@ internal static class BarcodeFuzzTarget
         }
 
         using Raster<Gray8> raster = barcode.ToRaster(pixelsPerModule: barcode.Format == BarcodeFormat.MaxiCode ? 3 : 2);
-        BarcodeResult? read = raster.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true, Formats = barcode.Format });
+        BarcodeResult? read = raster.ReadBarcode(new BarcodeReaderOptions { PureBarcode = true, Formats = barcode.Format, Code39FullAscii = code39FullAscii });
         if (read is null)
         {
             throw new InvalidOperationException($"{barcode.Format} symbol did not read back.");
