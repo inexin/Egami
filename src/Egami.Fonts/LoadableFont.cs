@@ -365,16 +365,23 @@ public static partial class LoadableFont
         return w.ToArray();
     }
 
+    // The most records whose table keeps its strings within a 16-bit offset, room for the added ones left.
+    private const int MaxNameRecords = 5400;
+
     // The name table with Windows records for the names the font has none of there: the family (1), style (2), unique name (3, which
     // GDI will not do without), full name (4), version (5) and PostScript name (6), from the face's own names where it has them and
     // made up from the others where not. Every record already there is kept as stored. Null when nothing is missing.
     private static byte[]? WithWindowsNames(Typeface face, byte[]? name)
     {
         var records = new List<(int Platform, int Encoding, int Language, int Id, byte[] Text)>();
+
+        // Records may share or overlap their bytes: each slice is copied once, and the copies stop at what 16-bit offsets reach.
+        var slices = new Dictionary<(int Offset, int Length), byte[]>();
+        int copied = 0;
         if (name is { Length: >= 6 })
         {
             int count = BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(2)), storage = BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(4));
-            for (int i = 0; i < count && 6 + (12 * (i + 1)) <= name.Length; i++)
+            for (int i = 0; i < count && 6 + (12 * (i + 1)) <= name.Length && records.Count < MaxNameRecords; i++)
             {
                 int at = 6 + (12 * i);
                 int language = BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at + 4)), length = BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at + 8)), offset = BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at + 10));
@@ -382,7 +389,18 @@ public static partial class LoadableFont
                 // A language tag record (format 1, 0x8000 and up) would need its tag list; it is left out.
                 if (language < 0x8000 && storage + offset + length <= name.Length)
                 {
-                    records.Add((BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at)), BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at + 2)), language, BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at + 6)), name.AsSpan(storage + offset, length).ToArray()));
+                    if (!slices.TryGetValue((offset, length), out byte[]? text))
+                    {
+                        if (copied + length > 2 * ushort.MaxValue)
+                        {
+                            continue;
+                        }
+
+                        copied += length;
+                        slices[(offset, length)] = text = name.AsSpan(storage + offset, length).ToArray();
+                    }
+
+                    records.Add((BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at)), BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at + 2)), language, BinaryPrimitives.ReadUInt16BigEndian(name.AsSpan(at + 6)), text));
                 }
             }
         }
@@ -407,20 +425,44 @@ public static partial class LoadableFont
 
         records.AddRange(missing.Select(m => (3, windowsEncoding, windowsLanguage, m.Id, Encoding.BigEndianUnicode.GetBytes(m.Text))));
         records = [.. records.OrderBy(r => r.Platform).ThenBy(r => r.Encoding).ThenBy(r => r.Language).ThenBy(r => r.Id)];
-        var header = new ByteWriter(6 + (12 * records.Count));
+        // Strings are written once for each record, unless together they pass what the offsets reach: then records share them, and
+        // one whose string would still start past it is left out.
+        bool share = records.Sum(r => (long)r.Text.Length) > ushort.MaxValue;
+        var shared = new Dictionary<byte[], int>(ReferenceEqualityComparer.Instance);
         var strings = new ByteWriter(256);
-        header.U16(0);
-        header.U16(records.Count);
-        header.U16(6 + (12 * records.Count));
+        var placed = new List<(int Platform, int Encoding, int Language, int Id, int Length, int Offset)>(records.Count);
         foreach ((int platform, int encoding, int language, int id, byte[] text) in records)
+        {
+            if (!share || !shared.TryGetValue(text, out int offset))
+            {
+                offset = strings.Length;
+                if (offset > ushort.MaxValue)
+                {
+                    continue;
+                }
+
+                strings.Bytes(text);
+                if (share)
+                {
+                    shared[text] = offset;
+                }
+            }
+
+            placed.Add((platform, encoding, language, id, text.Length, offset));
+        }
+
+        var header = new ByteWriter(6 + (12 * placed.Count));
+        header.U16(0);
+        header.U16(placed.Count);
+        header.U16(6 + (12 * placed.Count));
+        foreach ((int platform, int encoding, int language, int id, int length, int offset) in placed)
         {
             header.U16(platform);
             header.U16(encoding);
             header.U16(language);
             header.U16(id);
-            header.U16(text.Length);
-            header.U16(strings.Length);
-            strings.Bytes(text);
+            header.U16(length);
+            header.U16(offset);
         }
 
         header.Bytes(strings.ToArray());

@@ -250,6 +250,29 @@ internal static class FaceIndexer
     private const int MaxNameTable = 1 << 20;
     private const long MaxResourceMap = 1 << 24;
 
+    // What one file may add up to over all its faces.
+    private const int MaxTableRecords = 1 << 20;
+    private const int MaxEntries = 1 << 17;
+
+    /// <summary>What the faces of one file have read, and the name tables they share.</summary>
+    private sealed class FileScan(long length)
+    {
+        private long _bytes = (length * 2) + (1 << 24);
+        private int _records;
+
+        public Dictionary<(long Offset, int Length), NameTable> Names { get; } = [];
+
+        public int Entries { get; set; }
+
+        public bool Spent => _bytes < 0 || _records > MaxTableRecords || Entries > MaxEntries;
+
+        public void Charge(int bytes, int records = 0)
+        {
+            _bytes -= bytes;
+            _records += records;
+        }
+    }
+
     public static void Index(string path, List<FaceEntry> into, FontLoadOptions options)
     {
         using SafeFileHandle handle = File.OpenHandle(path, FileMode.Open, FileAccess.Read, FileShare.Read, FileOptions.RandomAccess);
@@ -263,13 +286,21 @@ internal static class FaceIndexer
         }
 
         var source = new FontFileSource(path);
+        var scan = new FileScan(length);
         uint magic = BigEndian.UInt32(header, 0);
         if (magic is SfntDirectory.WoffTag or SfntDirectory.Woff2Tag || Woff.Eot.IsEot(header[..read]))
         {
             // Web fonts are compressed: their names are only reachable by decoding, so the faces load now.
             foreach (Typeface face in FontLoader.LoadAll(path, options))
             {
-                into.AddRange(FaceEntry.Of(face, path));
+                if (scan.Spent)
+                {
+                    break;
+                }
+
+                List<FaceEntry> entries = FaceEntry.Of(face, path);
+                scan.Entries += entries.Count;
+                into.AddRange(entries);
             }
 
             return;
@@ -279,9 +310,9 @@ internal static class FaceIndexer
         {
             int count = (int)Math.Min(BigEndian.UInt32(header, 8), 1024);
             byte[] offsets = Read(handle, 12, count * 4, length);
-            for (int i = 0; i < count; i++)
+            for (int i = 0; i < count && !scan.Spent; i++)
             {
-                IndexFace(handle, length, BigEndian.UInt32(offsets, i * 4), 0, source, i, into);
+                IndexFace(handle, length, BigEndian.UInt32(offsets, i * 4), 0, source, i, into, scan);
             }
         }
         else if (magic is not (SfntDirectory.TrueTypeVersion or SfntDirectory.OpenTypeVersion or SfntDirectory.AppleTrueVersion)
@@ -295,19 +326,23 @@ internal static class FaceIndexer
                 long size = BigEndian.UInt32(resource, 0), start = reference.Offset + 4;
                 if (size >= 12 && start + size <= layout.DataOffset + layout.DataLength && ResourceFork.IsSfntVersion(BigEndian.UInt32(resource, 4)))
                 {
-                    IndexFace(handle, length, start, start, source, face++, into);
+                    IndexFace(handle, length, start, start, source, face++, into, scan);
+                    if (scan.Spent)
+                    {
+                        break;
+                    }
                 }
             }
         }
         else
         {
-            IndexFace(handle, length, 0, 0, source, 0, into);
+            IndexFace(handle, length, 0, 0, source, 0, into, scan);
         }
     }
 
     // offset is where the face's table directory starts; tableBase is what its table offsets count from: the start of the file, or of a
     // resource in a .dfont file.
-    private static void IndexFace(SafeFileHandle handle, long length, long offset, long tableBase, FontFileSource source, int index, List<FaceEntry> into)
+    private static void IndexFace(SafeFileHandle handle, long length, long offset, long tableBase, FontFileSource source, int index, List<FaceEntry> into, FileScan scan)
     {
         byte[] head = Read(handle, offset, 12, length);
         uint version = BigEndian.UInt32(head, 0);
@@ -318,22 +353,33 @@ internal static class FaceIndexer
 
         int tables = BigEndian.UInt16(head, 4);
         byte[] directory = Read(handle, offset + 12, tables * 16, length);
+        scan.Charge(directory.Length, tables);
         NameTable name = NameTable.Empty;
         Os2Table? os2 = null;
         int macStyle = 0;
         bool hasGlyphs = false;
         byte[]? fvar = null;
+        bool named = false, styled = false;
         for (int t = 0; t < tables; t++)
         {
             var tag = new FontTag(BigEndian.UInt32(directory, t * 16));
             long at = tableBase + BigEndian.UInt32(directory, (t * 16) + 8);
             uint size = BigEndian.UInt32(directory, (t * 16) + 12);
-            if (tag == Tags.Name)
+            if (tag == Tags.Name && !named)
             {
-                name = NameTable.Read(Read(handle, at, (int)Math.Min(size, MaxNameTable), length), at);
+                named = true;
+                (long, int) key = (at, (int)Math.Min(size, MaxNameTable));
+                if (!scan.Names.TryGetValue(key, out NameTable? shared))
+                {
+                    scan.Charge(key.Item2);
+                    scan.Names[key] = shared = NameTable.Read(Read(handle, at, key.Item2, length), at);
+                }
+
+                name = shared;
             }
-            else if (tag == Tags.OS2)
+            else if (tag == Tags.OS2 && !styled)
             {
+                styled = true;
                 os2 = Os2Table.Read(Read(handle, at, (int)Math.Min(size, 128), length));
             }
             else if (tag == Tags.Head && size >= 46)
@@ -344,9 +390,10 @@ internal static class FaceIndexer
             {
                 hasGlyphs = true;
             }
-            else if (tag == Tags.Fvar && size <= MaxNameTable)
+            else if (tag == Tags.Fvar && fvar is null && size <= MaxNameTable)
             {
                 fvar = Read(handle, at, (int)size, length);
+                scan.Charge(fvar.Length);
             }
         }
 
@@ -373,7 +420,9 @@ internal static class FaceIndexer
             }
         }
 
-        into.AddRange(FaceEntry.Expand(entry, space, name, style));
+        List<FaceEntry> expanded = FaceEntry.Expand(entry, space, name, style);
+        scan.Entries += expanded.Count;
+        into.AddRange(expanded);
     }
 
     internal static FontStyle StyleOf(Os2Table? os2, int macStyle)
