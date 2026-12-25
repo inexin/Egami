@@ -263,6 +263,10 @@ bool valid = CssSelectorList.TryParse(&quot;rect:nonsense&quot;, out _); // fals
 <code>i</code> and <code>s</code> flags; the four combinators; the structural pseudo-classes, including <code>:nth-child(An+B of S)</code>; <code>:not()</code>, <code>:is()</code>,
 <code>:where()</code> and <code>:has()</code>; <code>:lang()</code> with wildcards, <code>:dir()</code>, <code>:scope</code> and <code>:defined</code>; and the pseudo-elements. An unknown
 pseudo-class makes a selector invalid.</p>
+<p>Matching is bounded. A selector that recurses through more than 512 compounds, counting those inside <code>:not()</code> and the like,
+is invalid. A selector that needs more than about 16 million steps (compounds tested and siblings walked past) on one
+element does not match it. A cascade also has an allowance for matches that take many steps; once it is spent, each match
+gets at most 65,536.</p>
 <h2 id="the-cascade-and-computed-styles">The cascade and computed styles</h2>
 <p><code>CssCascade</code> takes the sheets in document order, each with a <code>CssOrigin</code>, and <code>CssCascadeOptions</code>: the media context, a
 callback for <code>@supports</code>, and a <code>CssPropertyRegistry</code>. It indexes the rules by ID, class and type, so each element tests
@@ -274,6 +278,9 @@ longhand.</p>
 <p><code>CssCascade.Compute</code> turns it into a <code>CssComputedStyle</code>: it resolves <code>inherit</code>, <code>initial</code>, <code>unset</code> and <code>revert</code>, applies
 inheritance, and substitutes <code>var()</code> with fallbacks. Properties in a reference cycle become invalid. A computed style stores
 only what its element sets and looks the rest up in its parent.</p>
+<p><code>var()</code> substitution is bounded too. Counting every component value inside brackets and functions, one value may hold at
+most 65,536 and the substitutions for one element 262,144, nested at most 256 deep. A value past a limit is invalid at
+computed-value time.</p>
 <p>The registry says which properties inherit and what their initial values are. <code>CssPropertyRegistry.CreateDefault</code> knows the
 common text properties of CSS. Consumers add their own with a <code>CssPropertyDefinition</code>, and shorthands with a
 <code>CssShorthandDefinition</code>. A definition can validate values, so an invalid declaration is dropped and an earlier one wins.</p>

@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Fonts_SubsetOptions" data-uid="Egami.Fonts.SubsetOptions" class="text-break">
-Class SubsetOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L30"><i class="bi bi-code-slash"></i></a>
+Class SubsetOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L31"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -174,7 +174,7 @@ bool restricted = face.Embedding.HasFlag(FontEmbedding.Restricted);</code></pre>
 
   <h3 id="Egami_Fonts_SubsetOptions_Characters" data-uid="Egami.Fonts.SubsetOptions.Characters">
   Characters
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L109"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L110"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the characters the subset is for, as passed to <a class="xref" href="Egami.Fonts.FontSubsetter.html#Egami_Fonts_FontSubsetter_GlyphsFor_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_Int32__">GlyphsFor(Typeface, IEnumerable&lt;int&gt;)</a>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the
@@ -218,7 +218,7 @@ FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, tex
 
   <h3 id="Egami_Fonts_SubsetOptions_Default" data-uid="Egami.Fonts.SubsetOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L34"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options: the input's format, dense renumbering, a character map, no extra tables, no name prefix.</p>
@@ -250,7 +250,7 @@ FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, tex
 
   <h3 id="Egami_Fonts_SubsetOptions_DropHinting" data-uid="Egami.Fonts.SubsetOptions.DropHinting">
   DropHinting
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L123"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L124"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether hinting is left out, so the subset is smaller and renderers rasterize it unhinted. Defaults to false. For
@@ -291,7 +291,7 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
   <h3 id="Egami_Fonts_SubsetOptions_FontNamePrefix" data-uid="Egami.Fonts.SubsetOptions.FontNamePrefix">
   FontNamePrefix
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L51"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the prefix put before the PostScript and CFF font names, such as the six-letter PDF subset tag &quot;ABCDEF+&quot;.</p>
@@ -323,7 +323,7 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
   <h3 id="Egami_Fonts_SubsetOptions_Format" data-uid="Egami.Fonts.SubsetOptions.Format">
   Format
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L37"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the output format. Defaults to <a class="xref" href="Egami.Fonts.SubsetFormat.html#Egami_Fonts_SubsetFormat_Auto">Auto</a>.</p>
@@ -355,7 +355,7 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
   <h3 id="Egami_Fonts_SubsetOptions_KeepCmap" data-uid="Egami.Fonts.SubsetOptions.KeepCmap">
   KeepCmap
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L45"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L46"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a character map for the kept glyphs is written (sfnt output only; PDF CIDFontType2 needs none). Defaults to true.</p>
@@ -387,7 +387,7 @@ FontSubset unhinted = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Dro
 
   <h3 id="Egami_Fonts_SubsetOptions_KeepDottedCircle" data-uid="Egami.Fonts.SubsetOptions.KeepDottedCircle">
   KeepDottedCircle
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L135"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L136"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a> subset always keeps the face's dotted circle (U+25CC). Defaults to false: it is
@@ -429,7 +429,7 @@ FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, cha
 
   <h3 id="Egami_Fonts_SubsetOptions_KeepTables" data-uid="Egami.Fonts.SubsetOptions.KeepTables">
   KeepTables
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L48"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L49"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets tables copied unchanged, such as 'GSUB'; the caller answers for glyph ids inside them.</p>
@@ -461,7 +461,7 @@ FontSubset subset = FontSubsetter.Subset(face, FontSubsetter.GlyphsFor(face, cha
 
   <h3 id="Egami_Fonts_SubsetOptions_KeepVariations" data-uid="Egami.Fonts.SubsetOptions.KeepVariations">
   KeepVariations
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L168"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L169"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a variable face's subset stays variable, with every axis of the full face that <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_Variations">Variations</a> does not
@@ -526,7 +526,7 @@ hints.
 
   <h3 id="Egami_Fonts_SubsetOptions_LayoutClosure" data-uid="Egami.Fonts.SubsetOptions.LayoutClosure">
   LayoutClosure
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L89"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the subset can be shaped again as the full face would be: the kept glyphs gain every glyph GSUB can substitute
@@ -585,7 +585,7 @@ features, and vertical advances and origins are those of the position.
 
   <h3 id="Egami_Fonts_SubsetOptions_LayoutFeatures" data-uid="Egami.Fonts.SubsetOptions.LayoutFeatures">
   LayoutFeatures
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L98"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L99"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the layout features a <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a> subset keeps, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for
@@ -628,7 +628,7 @@ FontSubset subset = FontSubsetter.Subset(face, glyphs, new SubsetOptions
 
   <h3 id="Egami_Fonts_SubsetOptions_RetainGlyphIds" data-uid="Egami.Fonts.SubsetOptions.RetainGlyphIds">
   RetainGlyphIds
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L42"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L43"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether glyphs keep their ids, with empty glyphs in the gaps, rather than being renumbered densely in ascending order.
@@ -661,7 +661,7 @@ Defaults to false.</p>
 
   <h3 id="Egami_Fonts_SubsetOptions_Variations" data-uid="Egami.Fonts.SubsetOptions.Variations">
   Variations
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L60"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L61"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the position a variable face's subset is written at, applied over the face's own position, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>
@@ -697,7 +697,7 @@ default instance. With <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egam
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L30" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L31" class="edit-link">Edit this page</a>
         </div>
 
 

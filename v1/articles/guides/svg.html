@@ -368,7 +368,8 @@ warning. Set <code>Length</code> to draw longer. <code>SafetyLimits.MaxFrames</c
 anything is drawn, so a high frame rate over a long stretch fails at once with a <code>LimitExceededException</code> rather than
 after minutes of work. SMIL timing that would need more interval steps than the timeline allows stops with
 <code>Svg.AnimationLimit</code>, and begin values that depend on each other in a loop are cut with <code>Svg.AnimationCycle</code>. Animations
-that wait for a click, a key or a wall-clock time never begin.</p>
+that wait for a click, a key or a wall-clock time never begin. An element runs at most 128 CSS animations, and a CSS
+animation takes at most 262,144 property keyframes.</p>
 <p>Frames share what does not change between them (the parsed style sheets, the cascade of each element no animation touches,
 the keyframes of CSS animations), so an animated frame costs about what a static draw of the same moment does.</p>
 <h3 id="known-gaps">Known gaps</h3>
@@ -383,8 +384,11 @@ differ between the copies (because they inherit from each <code>use</code>), the
 <h2 id="untrusted-files">Untrusted files</h2>
 <p>An SVG file is untrusted input. A load honors the context's <code>SafetyLimits</code>: the file, after gzip, is bounded by
 <code>MaxTotalBytes</code> (a gzip bomb stops there), entity expansion by <code>MaxMetadataBytes</code> (so a billion-laughs DTD stops), the number
-of elements grows with <code>MaxTotalBytes</code>, and elements nest at most 256 deep. Internal DTD entities are expanded, because
-Illustrator writes them; external entities and DTDs are never opened. Images, style sheets and fonts the file refers to open
+of elements grows with <code>MaxTotalBytes</code>, and elements nest at most 256 deep. The attribute defaults a DTD adds count
+against the same number as elements. With what <code>use</code> references add, the drawn tree goes at most 512 levels deep (less on a
+thread with a small stack); what is deeper is left out with <code>Svg.BadReference</code>. A load keeps each warning once and at most
+1,000 of them, then <code>Svg.WarningsLeftOut</code>. A root width or height too large or too small to draw falls back to 100. Internal
+DTD entities are expanded, because Illustrator writes them; external entities and DTDs are never opened. Images, style sheets and fonts the file refers to open
 only through <code>SvgLoadOptions.Resolver</code>; <code>SvgResolvers.SameDirectory</code> allows files in one folder and nothing else, and <code>data:</code>
 URIs always work. Egami never opens a network connection itself.</p>
 <pre><code class="lang-csharp">// Images, style sheets and fonts the file refers to open only through a resolver; data: URIs always work.

@@ -1858,7 +1858,7 @@ are one activity each.</p>
 <tr>
 <td><code>Metafile.BadBitmap</code></td>
 <td>Warning</td>
-<td>A bitmap in a record or a pattern brush cannot be decoded; it is not drawn, or the brush draws black (Egami.Metafiles)</td>
+<td>A bitmap in a record or a pattern brush cannot be decoded, or the bitmaps of one playback are past <code>SafetyLimits.MaxTotalBytes</code> in all; it is not drawn, or the brush draws black (Egami.Metafiles)</td>
 </tr>
 <tr>
 <td><code>Metafile.BadChecksum</code></td>
@@ -1878,7 +1878,7 @@ are one activity each.</p>
 <tr>
 <td><code>Metafile.BadRecord</code></td>
 <td>Warning</td>
-<td>A record's fields do not fit its size, or describe geometry that cannot be drawn; that record is skipped and playback goes on (Egami.Metafiles)</td>
+<td>A record's fields do not fit its size, or describe geometry that cannot be drawn, or clip outlines cross too often to combine; that record is skipped, or the clip applied a part at a time, and playback goes on (Egami.Metafiles)</td>
 </tr>
 <tr>
 <td><code>Metafile.CgmApplicationData</code></td>
@@ -1963,7 +1963,7 @@ are one activity each.</p>
 <tr>
 <td><code>Metafile.TooDeep</code></td>
 <td>Warning</td>
-<td>A metafile inside a metafile is nested deeper than 8 levels; it is not drawn (design question 12) (Egami.Metafiles)</td>
+<td>A metafile inside a metafile is nested deeper than 8 levels, or metafiles inside one are drawn more often than one playback allows; it is not drawn (design question 12) (Egami.Metafiles)</td>
 </tr>
 <tr>
 <td><code>Metafile.TruncatedRecord</code></td>
@@ -2543,7 +2543,7 @@ are one activity each.</p>
 <tr>
 <td><code>Svg.BadReference</code></td>
 <td>Warning</td>
-<td>A reference (href, url(#id) in fill, stroke, clip-path, mask, marker) names no element of the right kind, or forms a cycle; what refers to it draws as SVG says for a missing reference (Egami.Svg)</td>
+<td>A reference (href, url(#id) in fill, stroke, clip-path, mask, marker) names no element of the right kind, forms a cycle, or nests too deep; what refers to it draws as SVG says for a missing reference (Egami.Svg)</td>
 </tr>
 <tr>
 <td><code>Svg.BadStyle</code></td>
@@ -2599,6 +2599,11 @@ are one activity each.</p>
 <td><code>Svg.UnsupportedColor</code></td>
 <td>Warning</td>
 <td>A color uses CSS Color 4 syntax, which SVG here does not read (question 5); the initial value is used (Egami.Svg)</td>
+</tr>
+<tr>
+<td><code>Svg.WarningsLeftOut</code></td>
+<td>Warning</td>
+<td>A load had more than 1,000 warnings; this one stands for the rest (Egami.Svg)</td>
 </tr>
 <tr>
 <td><code>Text.LcdFallback</code></td>
