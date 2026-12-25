@@ -383,6 +383,17 @@ internal sealed partial class GdiPlayer
     private void AngleArc(Vector2 center, float radius, float start, float sweep)
     {
         // Angles are counterclockwise from the x axis in logical units (y down on screen), so negate them for the y-down parameter.
+        if (!float.IsFinite(start) || !float.IsFinite(sweep))
+        {
+            return;
+        }
+
+        // More than a turn draws the same circle again: one turn and the rest, so that the arc still ends where it should.
+        if (MathF.Abs(sweep) > 360)
+        {
+            sweep = MathF.CopySign(360 + (MathF.Abs(sweep) % 360), sweep);
+        }
+
         Vector2 radii = new(radius);
         Vector2 first = center + (radii * new Vector2(MathF.Cos(-start * MathF.PI / 180), MathF.Sin(-start * MathF.PI / 180)));
         PathBuilder logical = new PathBuilder().MoveTo(_dc.Position).LineTo(first);

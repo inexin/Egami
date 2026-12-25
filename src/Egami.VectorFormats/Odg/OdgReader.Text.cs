@@ -20,6 +20,17 @@ internal sealed partial class OdgReader
     /// <summary>The deepest lists and spans may nest.</summary>
     private const int MaxTextDepth = 32;
 
+    /// <summary>The relative luminance below which a fill is dark for automatic text, as LibreOffice was seen to draw it.</summary>
+    private const double DarkFill = 0.325;
+
+    /// <summary>The colour of text in the automatic colour, in the shape being read.</summary>
+    private Rgba8 _windowColor = new(0, 0, 0, 255);
+
+    // The run being read: its text grows in a builder, so that many short pieces cost their length and no more.
+    private readonly StringBuilder _runText = new();
+    private string? _runFirst;
+    private OdgRunStyle? _runStyle;
+
     /// <summary>
     /// The text of a shape, laid out in <paramref name="area"/> of its box less the style's padding; null when it holds no text.
     /// The style is <paramref name="owner"/>'s (a frame holding a text box) or <paramref name="element"/>'s own.
@@ -33,6 +44,7 @@ internal sealed partial class OdgReader
 
         (string family, string? styleName) = StyleOf(owner ?? element);
         IReadOnlyDictionary<XName, string> graphic = _styles.Properties(scope, family, styleName, StyleNs + "graphic-properties");
+        _windowColor = WindowColor(graphic);
         TextScope text = new(
             scope,
             _styles.Properties(scope, family, styleName, StyleNs + "text-properties"),
@@ -51,13 +63,27 @@ internal sealed partial class OdgReader
         result.Area = new RectF(area.X + left, area.Y + top, Math.Max(0, area.Width - left - right), Math.Max(0, area.Height - top - bottom));
         result.VerticalAlign = graphic.Get(DrawNs, "textarea-vertical-align") ?? "top";
         result.HorizontalAlign = graphic.Get(DrawNs, "textarea-horizontal-align") ?? "justify";
-        result.Wrap = graphic.Get(DrawNs, "auto-grow-width") != "true" && graphic.Get(FoNs, "wrap-option") != "no-wrap";
+        // A text box wraps whatever fo:wrap-option says; only a shape's own text may be set not to.
+        result.Wrap = graphic.Get(DrawNs, "auto-grow-width") != "true" && (owner is not null || graphic.Get(FoNs, "wrap-option") != "no-wrap");
         if (graphic.Get(StyleNs, "writing-mode") is "tb-rl" or "tb-lr" or "tb")
         {
             _report.Warn("Odg.VerticalText", "Vertical text (style:writing-mode tb-rl) is laid out horizontally.");
         }
 
         return result;
+    }
+
+    /// <summary>The automatic text colour in a shape: black, or white on a dark solid fill.</summary>
+    private static Rgba8 WindowColor(IReadOnlyDictionary<XName, string> graphic)
+    {
+        string? fill = graphic.Get(DrawNs, "fill");
+        string? color = graphic.Get(DrawNs, "fill-color");
+        bool solid = fill == "solid" || (fill is null && color is not null);
+        Rgba8 paper = (solid ? OdfUnits.Color(color) : null) ?? new Rgba8(255, 255, 255, 255);
+        double luminance = (0.2126 * Linear(paper.R)) + (0.7152 * Linear(paper.G)) + (0.0722 * Linear(paper.B));
+        return luminance < DarkFill ? new Rgba8(255, 255, 255, 255) : new Rgba8(0, 0, 0, 255);
+
+        static double Linear(byte value) => value <= 10 ? value / (255 * 12.92) : Math.Pow(((value / 255.0) + 0.055) / 1.055, 2.4);
     }
 
     /// <summary>The text defaults of a shape: its style's text and paragraph properties and its list style.</summary>
@@ -134,16 +160,11 @@ internal sealed partial class OdgReader
     {
         string? styleName = p.Attr(TextNs, "style-name");
         Dictionary<XName, string> paragraphProps = new(shape.Paragraph);
-        foreach ((XName key, string value) in _styles.Own(shape.Scope, "paragraph", styleName, StyleNs + "paragraph-properties"))
-        {
-            paragraphProps[key] = value;
-        }
+        IReadOnlyDictionary<XName, string> ownParagraph = _styles.Own(shape.Scope, "paragraph", styleName, StyleNs + "paragraph-properties");
+        OdgStyles.Overlay(paragraphProps, ownParagraph);
 
         Dictionary<XName, string> textProps = new(shape.Text);
-        foreach ((XName key, string value) in _styles.Own(shape.Scope, "paragraph", styleName, StyleNs + "text-properties"))
-        {
-            textProps[key] = value;
-        }
+        OdgStyles.Overlay(textProps, _styles.Own(shape.Scope, "paragraph", styleName, StyleNs + "text-properties"));
 
         OdgRunStyle style = RunStyle(textProps, DefaultFontSize);
         OdgParagraph paragraph = new()
@@ -171,7 +192,8 @@ internal sealed partial class OdgReader
         {
             if (lineHeight.EndsWith('%'))
             {
-                paragraph.LineMultiple = OdfUnits.Percent(lineHeight) is { } percent && percent > 0 ? (float)(percent / 100) : null;
+                // A share of the font's own line height, its ascent and descent, as LibreOffice takes it.
+                paragraph.LineProportional = OdfUnits.Percent(lineHeight) is { } percent && percent > 0 ? (float)(percent / 100) : null;
             }
             else if (OdfUnits.Length(lineHeight) is { } fixedHeight && fixedHeight > 0)
             {
@@ -181,27 +203,26 @@ internal sealed partial class OdgReader
 
         if (level >= 0)
         {
-            ListLabel(paragraph, listStyle, level, number, textProps, paragraphProps);
+            ListLabel(paragraph, listStyle, level, number, textProps, ownParagraph.ContainsKey(FoNs + "margin-left"));
         }
 
         Runs(p, shape.Scope, textProps, style.Size, paragraph.Runs, 0);
+        EndRun(paragraph.Runs);
         return paragraph;
     }
 
     /// <summary>A list item's bullet or number, its style and where it goes, from the list style's level.</summary>
-    private void ListLabel(OdgParagraph paragraph, XElement? listStyle, int level, int? number, Dictionary<XName, string> textProps, Dictionary<XName, string> paragraphProps)
+    private void ListLabel(OdgParagraph paragraph, XElement? listStyle, int level, int? number, Dictionary<XName, string> textProps, bool ownMargin)
     {
-        XElement? levelStyle = listStyle?.Elements().FirstOrDefault(e => (OdfUnits.Int(e.Attr(TextNs, "level")) ?? 1) == level + 1)
-            ?? listStyle?.Elements().LastOrDefault();
+        XElement? levelStyle = _styles.Level(listStyle, level + 1);
         if (levelStyle is null)
         {
             return;
         }
 
         // Where the label and the text start: the level's label alignment (ODF 1.2 and later) or its space-before.
-        XElement? properties = levelStyle.Element(StyleNs + "list-level-properties");
-        XElement? alignment = properties?.Element(StyleNs + "list-level-label-alignment");
-        bool ownMargin = paragraphProps.ContainsKey(FoNs + "margin-left");
+        XElement? properties = _styles.Child(levelStyle, StyleNs + "list-level-properties");
+        XElement? alignment = _styles.Child(properties, StyleNs + "list-level-label-alignment");
         if (alignment is not null)
         {
             float margin = (float)(OdfUnits.Length(alignment.Attr(FoNs, "margin-left")) ?? 0);
@@ -222,11 +243,9 @@ internal sealed partial class OdgReader
         {
             float before = (float)(OdfUnits.Length(properties.Attr(TextNs, "space-before")) ?? 0);
             float width = (float)(OdfUnits.Length(properties.Attr(TextNs, "min-label-width")) ?? 0);
+            // Both add to the paragraph's margin (ODF 1.3 Part 3, 19.891 text:space-before).
             paragraph.LabelIndent = paragraph.MarginLeft + before;
-            if (!ownMargin)
-            {
-                paragraph.MarginLeft += before + width;
-            }
+            paragraph.MarginLeft += before + width;
         }
         else
         {
@@ -239,7 +258,7 @@ internal sealed partial class OdgReader
         }
 
         Dictionary<XName, string> labelProps = new(textProps);
-        OdgStyles.Merge(labelProps, levelStyle.Element(StyleNs + "text-properties"));
+        OdgStyles.Merge(labelProps, _styles.Child(levelStyle, StyleNs + "text-properties"));
         float size = RunStyle(textProps, DefaultFontSize).Size;
         if (levelStyle.Name.LocalName == "list-level-style-bullet")
         {
@@ -255,6 +274,7 @@ internal sealed partial class OdgReader
                 labelProps[FoNs + "font-size"] = (size * relative / 100).ToString("0.###", CultureInfo.InvariantCulture) + "pt";
             }
 
+            TakeText(bullet.Length);
             paragraph.Label = bullet;
         }
         else if (levelStyle.Name.LocalName == "list-level-style-number")
@@ -265,7 +285,9 @@ internal sealed partial class OdgReader
                 return;
             }
 
-            paragraph.Label = levelStyle.Attr(StyleNs, "num-prefix") + Numeral(number.Value, format) + levelStyle.Attr(StyleNs, "num-suffix");
+            string? prefix = levelStyle.Attr(StyleNs, "num-prefix"), suffix = levelStyle.Attr(StyleNs, "num-suffix");
+            TakeText((long)(prefix?.Length ?? 0) + (suffix?.Length ?? 0));
+            paragraph.Label = prefix + Numeral(number.Value, format) + suffix;
         }
         else
         {
@@ -382,10 +404,7 @@ internal sealed partial class OdgReader
                         if (child.Attr(TextNs, "style-name") is { } spanStyle)
                         {
                             spanProps = new Dictionary<XName, string>(props);
-                            foreach ((XName key, string value) in _styles.Own(scope, "text", spanStyle, StyleNs + "text-properties"))
-                            {
-                                spanProps[key] = value;
-                            }
+                            OdgStyles.Overlay(spanProps, _styles.Own(scope, "text", spanStyle, StyleNs + "text-properties"));
                         }
 
                         Runs(child, scope, spanProps, style.Size, runs, depth + 1);
@@ -413,22 +432,46 @@ internal sealed partial class OdgReader
             }
         }
 
-        void Add(string value, OdgRunStyle runStyle)
+        void Add(string value, OdgRunStyle runStyle) => AddText(runs, value, runStyle);
+    }
+
+    private void AddText(List<OdgRun> runs, string value, OdgRunStyle style)
+    {
+        if (value.Length == 0)
         {
-            if (value.Length == 0)
+            return;
+        }
+
+        TakeText(value.Length);
+        if (ReferenceEquals(_runStyle, style))
+        {
+            if (_runFirst is not null)
             {
-                return;
+                _runText.Append(_runFirst);
+                _runFirst = null;
             }
 
-            if (runs.Count > 0 && ReferenceEquals(runs[^1].Style, runStyle))
-            {
-                runs[^1] = runs[^1] with { Text = runs[^1].Text + value };
-            }
-            else
-            {
-                runs.Add(new OdgRun(value, runStyle));
-            }
+            _runText.Append(value);
+            return;
         }
+
+        EndRun(runs);
+        _runStyle = style;
+        _runFirst = value;
+    }
+
+    /// <summary>Adds the run being read, if there is one, to <paramref name="runs"/>.</summary>
+    private void EndRun(List<OdgRun> runs)
+    {
+        if (_runStyle is null)
+        {
+            return;
+        }
+
+        runs.Add(new OdgRun(_runFirst ?? _runText.ToString(), _runStyle));
+        _runText.Clear();
+        _runFirst = null;
+        _runStyle = null;
     }
 
     private static string Collapse(string text)
@@ -488,8 +531,10 @@ internal sealed partial class OdgReader
         };
 
         bool italic = props.Get(FoNs, "font-style") is "italic" or "oblique";
-        RgbaF32 color = Color(props.Get(FoNs, "color"), new Rgba8(0, 0, 0, 255));
-        if (OdfUnits.Percent(props.Get(LoExtNs, "opacity")) is { } opacity)
+        // Text in the automatic colour is opaque: LibreOffice writes it with an opacity of 0 % that does not apply.
+        bool automatic = props.Get(StyleNs, "use-window-font-color") == "true";
+        RgbaF32 color = automatic ? RgbaF32.FromRgba8(_windowColor) : Color(props.Get(FoNs, "color"), new Rgba8(0, 0, 0, 255));
+        if (!automatic && OdfUnits.Percent(props.Get(LoExtNs, "opacity")) is { } opacity)
         {
             color.A *= (float)Math.Clamp(opacity / 100, 0, 1);
         }
@@ -532,12 +577,14 @@ internal sealed partial class OdgReader
                 rise = (float)(size * raise / 100);
                 if (raise != 0)
                 {
-                    size = (float)Math.Max(1, size * scale / 100);
+                    size = (float)Math.Clamp(size * scale / 100, 1, 4000);
                 }
             }
         }
 
-        float letterSpacing = props.Get(FoNs, "letter-spacing") is { } spacing && spacing != "normal" ? (float)(OdfUnits.Length(spacing) ?? 0) : 0;
+        // Within the font's size backwards and ten times it forwards, far past any spacing text is set with.
+        float letterSpacing = props.Get(FoNs, "letter-spacing") is { } spacing && spacing != "normal"
+            ? Math.Clamp((float)(OdfUnits.Length(spacing) ?? 0), -size, 10 * size) : 0;
         RgbaF32? highlight = props.Get(FoNs, "background-color") is { } background && OdfUnits.Color(background) is { } bg ? RgbaF32.FromRgba8(bg) : null;
         bool shadow = props.Get(FoNs, "text-shadow") is { } textShadow && textShadow != "none";
         if (props.Get(StyleNs, "text-outline") == "true")
@@ -547,7 +594,7 @@ internal sealed partial class OdgReader
 
         // Pair kerning only where the style asks for it: LibreOffice writes style:letter-kerning="true" when it is on.
         bool kerning = props.Get(StyleNs, "letter-kerning") == "true";
-        float widthScale = props.Get(StyleNs, "text-scale") is { } textScale && OdfUnits.Percent(textScale) is { } percent && percent is > 0 and <= 1000
+        float widthScale = props.Get(StyleNs, "text-scale") is { } textScale && OdfUnits.Percent(textScale) is { } percent && percent is >= 1 and <= 1000
             ? (float)(percent / 100) : 1;
         return new OdgRunStyle(family, size, weight, italic, color, lines, lineStyle, rise, letterSpacing, highlight, shadow, kerning, widthScale);
     }

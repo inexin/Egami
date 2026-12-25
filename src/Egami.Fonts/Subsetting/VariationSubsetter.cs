@@ -135,8 +135,8 @@ internal static partial class VariationSubsetter
         int glyphCount = BigEndian.UInt16(d, 12), flags = BigEndian.UInt16(d, 14);
         long dataAt = BigEndian.UInt32(d, 16);
         bool longOffsets = (flags & 1) != 0;
-        int sharedLength = sharedCount * axisCount * 2;
-        if (sharedAt + sharedLength > d.Length || 20 + ((glyphCount + 1L) * (longOffsets ? 4 : 2)) > d.Length)
+        long sharedSize = sharedCount * axisCount * 2L;
+        if (sharedAt + sharedSize > d.Length || 20 + ((glyphCount + 1L) * (longOffsets ? 4 : 2)) > d.Length)
         {
             throw FontErrors.Corrupt(fileOffset, "The gvar table is shorter than its header says.");
         }
@@ -165,10 +165,16 @@ internal static partial class VariationSubsetter
         }
 
         // Each glyph's data padded to an even length, so the short offsets (halved) can address it.
-        long total = 0;
+        int sharedLength = (int)sharedSize;
+        long total = 0, held = 0;
         for (int i = 0; i < oldIds.Length; i++)
         {
-            total += kept(i) ? (Data(oldIds[i]).Length + 1) & ~1 : 0;
+            if (kept(i))
+            {
+                int length = Data(oldIds[i]).Length;
+                HoldGlyphData(ref held, length, d.Length, fileOffset);
+                total += (length + 1) & ~1;
+            }
         }
 
         bool shortOffsets = total <= 0x1FFFE;
@@ -214,6 +220,17 @@ internal static partial class VariationSubsetter
         }
 
         return w.ToArray();
+    }
+
+    // Offsets out of order let glyphs share data, each copied again; glyphs with data of their own cannot together hold more
+    // than the table.
+    private static void HoldGlyphData(ref long held, long length, int tableLength, long fileOffset)
+    {
+        held += length;
+        if (held > tableLength)
+        {
+            throw FontErrors.Corrupt(fileOffset, "The gvar table's glyph data overlaps.");
+        }
     }
 
     /// <summary>
@@ -305,9 +322,29 @@ internal static partial class VariationSubsetter
             return mapped;
         }
 
+        // The implicit form has a row for every glyph: where even a byte for each column its rows need would not be smaller, it
+        // is not built.
+        StoreCut probe = StoreCut.Read(table, storeAt, fileOffset, pins);
+        if (outer >= 0 && (long)oldIds.Length * probe.Width(outer) > SmallImplicit)
+        {
+            var rows = new HashSet<uint>();
+            for (int i = 0; i < oldIds.Length; i++)
+            {
+                rows.Add(Old(0, i));
+            }
+
+            if ((long)oldIds.Length * probe.ColumnsNeeded(rows) >= mapped.Length)
+            {
+                return mapped;
+            }
+        }
+
         byte[] implicitMap = Build(StoreCut.Read(table, storeAt, fileOffset, pins), implicitAdvances: true);
         return implicitMap.Length < mapped.Length ? implicitMap : mapped;
     }
+
+    // The glyphs times columns past which the implicit form's size is estimated before it is built.
+    internal const long SmallImplicit = 1 << 22;
 
     /// <summary>
     /// MVAR with its store cut to the rows its value records name; with pins, partly instanced, without the records whose rows no
@@ -424,6 +461,9 @@ internal sealed partial class StoreCut
 {
     private const int ZeroSet = -1;
 
+    // A set's row count is 16 bits.
+    private const int MaxSetRows = 0xFFFF;
+
     private readonly ReadOnlyMemory<byte> _table;
     private readonly int _axisCount;
     private readonly int _regionsAt;
@@ -532,12 +572,22 @@ internal sealed partial class StoreCut
         }
 
         var sets = new OldSet[setCount];
+
+        // Sets at one offset are read once; sets that do not overlap name no more regions than the table has bytes.
+        var read = new Dictionary<uint, OldSet>();
+        long named = 0;
         for (int s = 0; s < setCount; s++)
         {
             uint relative = BigEndian.UInt32(d, offset + 8 + (s * 4));
             if (relative == 0)
             {
                 sets[s] = new OldSet(0, 0, 0, false, []);
+                continue;
+            }
+
+            if (read.TryGetValue(relative, out OldSet shared))
+            {
+                sets[s] = shared;
                 continue;
             }
 
@@ -556,6 +606,12 @@ internal sealed partial class StoreCut
                 throw FontErrors.Corrupt(fileOffset + at, "An item variation data set runs past the end of its table.");
             }
 
+            named += indexCount;
+            if (named > d.Length)
+            {
+                throw FontErrors.Corrupt(fileOffset + at, "The item variation data sets overlap.");
+            }
+
             var regions = new int[indexCount];
             for (int i = 0; i < indexCount; i++)
             {
@@ -566,7 +622,7 @@ internal sealed partial class StoreCut
                 }
             }
 
-            sets[s] = new OldSet((int)at + 6 + (indexCount * 2), items, words, longWords, regions);
+            sets[s] = read[relative] = new OldSet((int)at + 6 + (indexCount * 2), items, words, longWords, regions);
         }
 
         return new StoreCut(table, axisCount, regionsAt, regionCount, sets, pins, mapped, regroup);
@@ -583,12 +639,51 @@ internal sealed partial class StoreCut
     public uint Add(uint packed)
     {
         int outer = (int)(packed >> 16), inner = (int)(packed & 0xFFFF);
-        if (packed == ItemVariationStore.NoVariation || outer >= _sets.Length || inner >= _sets[outer].Items || (_pin is not null && !Varies(packed)))
+        if (packed == ItemVariationStore.NoVariation || outer >= _sets.Length || inner >= _sets[outer].Items)
         {
             return ItemVariationStore.NoVariation;
         }
 
-        return Shared(outer, inner);
+        if (_pin is null)
+        {
+            return Shared(outer, inner);
+        }
+
+        // With pins a row is decoded to tell where it goes: once for each, however many glyphs name it.
+        if (!_pin.Added.TryGetValue(packed, out uint added))
+        {
+            _pin.Added[packed] = added = Varies(packed) ? Shared(outer, inner) : ItemVariationStore.NoVariation;
+        }
+
+        return added;
+    }
+
+    /// <summary>The columns of old set <paramref name="outer"/>.</summary>
+    public int Width(int outer) => (uint)outer < (uint)_sets.Length ? _sets[outer].Regions.Length : 0;
+
+    /// <summary>How many columns the rows at the old packed indexes <paramref name="packed"/>, all of one set, have a delta in.</summary>
+    public int ColumnsNeeded(HashSet<uint> packed)
+    {
+        bool[]? needed = null;
+        List<int> one = [0];
+        foreach (uint p in packed)
+        {
+            int outer = (int)(p >> 16), inner = (int)(p & 0xFFFF);
+            if (p == ItemVariationStore.NoVariation || outer >= _sets.Length || inner >= _sets[outer].Items)
+            {
+                continue;
+            }
+
+            one[0] = inner;
+            int[] row = Rows(outer, one).Rows[0];
+            needed ??= new bool[row.Length];
+            for (int c = 0; c < row.Length; c++)
+            {
+                needed[c] |= row[c] != 0;
+            }
+        }
+
+        return needed?.Count(n => n) ?? 0;
     }
 
     /// <summary>As <see cref="Add"/>, but no variation gets a row of zero deltas, for a delta-set index map, which must name one.</summary>
@@ -667,22 +762,27 @@ internal sealed partial class StoreCut
             _new.Add(new MergedSet([], [], [], varying));
         }
 
+        // The sets of the same regions share one index, of each row's new packed index.
         NewSet s = _new[set];
         int packed = (outer << 16) | (inner & 0xFFFF);
-        if (!s.Index!.TryGetValue(packed, out int row))
+        if (!s.Index!.TryGetValue(packed, out int now))
         {
-            row = s.Rows.Count;
-            if (row > 0xFFFF)
+            if (s.Rows.Count == MaxSetRows)
             {
-                throw new InvalidOperationException("A cut item variation data set has more than 65,536 rows.");
+                // A set is full: the rows after it go into another for the same regions.
+                set = _new.Count;
+                byRegions[key] = set;
+                _new.Add(new MergedSet([], s.Index, [], varying));
+                s = _new[set];
             }
 
-            s.Index[packed] = row;
+            now = (set << 16) | s.Rows.Count;
+            s.Index![packed] = now;
             s.Rows.Add(outer == ZeroSet ? -1 : inner);
             ((MergedSet)s).Outers.Add(outer);
         }
 
-        return ((uint)set << 16) | (uint)row;
+        return (uint)now;
     }
 
     /// <summary>
@@ -730,22 +830,14 @@ internal sealed partial class StoreCut
     public (int[] Columns, float[] Scalars, int Width) Blend(int outer)
     {
         int[] oldRegions = (uint)outer < (uint)_sets.Length ? _sets[outer].Regions : [];
-        var regions = new List<int>();
-        int[] column = new int[oldRegions.Length];
+        (int[] column, int[] regions) = Columns((uint)outer < (uint)_sets.Length ? outer : ZeroSet);
         float[] scalars = new float[oldRegions.Length];
         for (int c = 0; c < oldRegions.Length; c++)
         {
-            int region = _pin!.Region[oldRegions[c]];
             scalars[c] = _pin!.Scalars[oldRegions[c]];
-            column[c] = region < 0 ? -1 : regions.IndexOf(region);
-            if (region >= 0 && column[c] < 0)
-            {
-                column[c] = regions.Count;
-                regions.Add(region);
-            }
         }
 
-        return (column, scalars, regions.Count);
+        return (column, scalars, regions.Length);
     }
 
     /// <summary>
@@ -840,26 +932,13 @@ internal sealed partial class StoreCut
             return (oldRegions, plain);
         }
 
-        // Each old column's new column: where its region over the axes left first appears.
-        var regions = new List<int>();
-        int[] column = new int[width];
-        for (int c = 0; c < width; c++)
-        {
-            int region = _pin!.Region[oldRegions[c]];
-            column[c] = region < 0 ? -1 : regions.IndexOf(region);
-            if (region >= 0 && column[c] < 0)
-            {
-                column[c] = regions.Count;
-                regions.Add(region);
-            }
-        }
-
+        (int[] column, int[] regions) = Columns(outer);
         int[] raw = new int[width];
-        double[] sums = new double[regions.Count];
+        double[] sums = new double[regions.Length];
         var rows = new int[inners.Count][];
         for (int r = 0; r < inners.Count; r++)
         {
-            rows[r] = new int[regions.Count];
+            rows[r] = new int[regions.Length];
             if (inners[r] < 0)
             {
                 continue;
@@ -881,13 +960,76 @@ internal sealed partial class StoreCut
             }
         }
 
-        return ([.. regions], rows);
+        return (regions, rows);
+    }
+
+    // With pins, each old column's new column (where its region over the axes left first appears, -1 for one that drops or
+    // folds) and the new columns' regions, worked out once for each old set.
+    private (int[] Column, int[] Regions) Columns(int outer)
+    {
+        if (!_pin!.Columns.TryGetValue(outer, out var columns))
+        {
+            int[] oldRegions = outer == ZeroSet ? [] : _sets[outer].Regions;
+            var at = new Dictionary<int, int>();
+            var regions = new List<int>();
+            int[] column = new int[oldRegions.Length];
+            for (int c = 0; c < oldRegions.Length; c++)
+            {
+                int region = _pin.Region[oldRegions[c]];
+                column[c] = -1;
+                if (region >= 0 && !at.TryGetValue(region, out column[c]))
+                {
+                    at[region] = column[c] = regions.Count;
+                    regions.Add(region);
+                }
+            }
+
+            _pin.Columns[outer] = columns = (column, [.. regions]);
+        }
+
+        return columns;
+    }
+
+    // Rows() for the in-order set, whose items can name a row many times over: a large one holds each row once, and also gives
+    // the rows that differ.
+    private (int[] Regions, int[][] Rows, int[][] Distinct) InOrderRows(int outer, List<int> inners)
+    {
+        if ((long)inners.Count * Width(outer) <= VariationSubsetter.SmallImplicit)
+        {
+            (int[] small, int[][] all) = Rows(outer, inners);
+            return (small, all, all);
+        }
+
+        var at = new Dictionary<int, int>();
+        var one = new List<int>();
+        foreach (int inner in inners)
+        {
+            if (at.TryAdd(inner, one.Count))
+            {
+                one.Add(inner);
+            }
+        }
+
+        (int[] regions, int[][] distinct) = Rows(outer, one);
+        var rows = new int[inners.Count][];
+        for (int r = 0; r < rows.Length; r++)
+        {
+            rows[r] = distinct[at[inners[r]]];
+        }
+
+        return (regions, rows, distinct);
     }
 
     /// <summary>A set of rows from several old sets, by its regions left: each row's deltas moved to those regions' columns.</summary>
     private (int[] Regions, int[][] Rows) MergedRows(MergedSet set)
     {
         int[] regions = set.Regions;
+        var columnOf = new Dictionary<int, int>(regions.Length);
+        for (int c = 0; c < regions.Length; c++)
+        {
+            columnOf[regions[c]] = c;
+        }
+
         var rows = new int[set.Rows.Count][];
         for (int r = 0; r < rows.Length; r++)
         {
@@ -902,7 +1044,7 @@ internal sealed partial class StoreCut
             {
                 if (values[0][c] != 0)
                 {
-                    rows[r][Array.IndexOf(regions, own[c])] = values[0][c];
+                    rows[r][columnOf[own[c]]] = values[0][c];
                 }
             }
         }
@@ -925,7 +1067,21 @@ internal sealed partial class StoreCut
         for (int s = 0; s < _new.Count; s++)
         {
             NewSet set = _new[s];
-            (int[] regionsOfSet, deltas[s]) = set is MergedSet merged ? MergedRows(merged) : Rows(set.OldOuter, set.Rows);
+            int[] regionsOfSet;
+            int[][]? differing = null;
+            if (set is MergedSet merged)
+            {
+                (regionsOfSet, deltas[s]) = MergedRows(merged);
+            }
+            else if (set.Index is null)
+            {
+                (regionsOfSet, deltas[s], differing) = InOrderRows(set.OldOuter, set.Rows);
+            }
+            else
+            {
+                (regionsOfSet, deltas[s]) = Rows(set.OldOuter, set.Rows);
+            }
+
             if (regionsBySet is not null)
             {
                 regionsBySet[s] = regionsOfSet;
@@ -933,7 +1089,7 @@ internal sealed partial class StoreCut
 
             int width = regionsOfSet.Length;
             var any = new bool[width];
-            foreach (int[] row in deltas[s])
+            foreach (int[] row in differing ?? deltas[s])
             {
                 for (int c = 0; c < width; c++)
                 {
@@ -1112,5 +1268,10 @@ internal sealed partial class StoreCut
         public List<short[]> Regions { get; } = regions;
 
         public Dictionary<string, int>? SharedByRegions { get; set; }
+
+        // Each row's new packed index, by its old one, and each old set's new columns.
+        public Dictionary<uint, uint> Added { get; } = [];
+
+        public Dictionary<int, (int[] Column, int[] Regions)> Columns { get; } = [];
     }
 }

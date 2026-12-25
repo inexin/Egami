@@ -52,24 +52,35 @@ internal static class SvgRootSize
         SvgLength length = new(100, SvgUnit.Percent);
         if (root.Attributes[name] is string text && !(text.Trim().Equals("auto", StringComparison.Ordinal)))
         {
-            if (!SvgLength.TryParse(text, out length) || length.Value <= 0)
+            if (!SvgLength.TryParse(text, out length) || !(length.Value > 0 && float.IsFinite(length.Value)))
             {
                 report?.Warn("Svg.BadAttribute", $"The root's {name} \"{text}\" is not a positive length; 100% is used.", root);
                 length = new SvgLength(100, SvgUnit.Percent);
             }
         }
 
-        if (length.IsPercent)
+        float pixels;
+        if (!length.IsPercent)
         {
-            if (viewBoxSide is float side)
-            {
-                return side * length.Value / 100;
-            }
-
+            pixels = length.ToPixels(context, axis);
+        }
+        else if (viewBoxSide is float side)
+        {
+            pixels = side * length.Value / 100;
+        }
+        else
+        {
             defaulted = true;
-            return DefaultSide * length.Value / 100;
+            pixels = DefaultSide * length.Value / 100;
         }
 
-        return length.ToPixels(context, axis);
+        // A side can still overflow, or underflow to nothing.
+        if (pixels > 0 && float.IsFinite(pixels))
+        {
+            return pixels;
+        }
+
+        report?.Warn("Svg.BadAttribute", $"The root's {name} is too large or too small to draw; {DefaultSide} is used.", root);
+        return DefaultSide;
     }
 }

@@ -1,5 +1,7 @@
 // After the OpenType MATH table specification, with HarfBuzz's hb-ot-math-table.hh subset methods (MIT; see
 // THIRD-PARTY-NOTICES.md) as the reference for what a subset keeps.
+using Egami.Fonts.Parsing;
+
 using static Egami.Fonts.Shaping.OtData;
 
 namespace Egami.Fonts.Subsetting;
@@ -18,6 +20,12 @@ internal sealed class MathSubsetter
     private readonly GlyphRemap _glyphs;
     private readonly VariationBake? _bake;
     private readonly OtGraph _graph;
+
+    // Structures many glyphs share are built once, by their offset; distinct offsets can still read the same bytes over, so
+    // the bytes built are counted against the table's size.
+    private readonly Dictionary<int, OtObject?> _kerns = [];
+    private readonly Dictionary<int, OtObject?> _constructions = [];
+    private long _built;
 
     private MathSubsetter(ReadOnlyMemory<byte> data, GlyphRemap glyphs, VariationBake? bake, StoreCut? devices)
     {
@@ -112,6 +120,15 @@ internal sealed class MathSubsetter
         return _graph.Add(w);
     }
 
+    private void Count(int bytes)
+    {
+        _built += bytes;
+        if (_built > Math.Max(1 << 20, 16L * _data.Length))
+        {
+            throw FontErrors.Corrupt(0, "The MATH table's structures overlap.");
+        }
+    }
+
     /// <summary>MathItalicsCorrectionInfo or MathTopAccentAttachment: a coverage and a value per covered glyph.</summary>
     private OtObject? CoveredValues(int t)
     {
@@ -166,8 +183,20 @@ internal sealed class MathSubsetter
             return null;
         }
 
+        if (_kerns.TryGetValue(t, out OtObject? built))
+        {
+            return built;
+        }
+
+        // A kern table whose values run past the table is damaged: it is left out.
         ReadOnlySpan<byte> d = D;
         int heights = U16(d, t);
+        if (t + 2 + (4L * ((2 * heights) + 1)) > d.Length && heights > 0)
+        {
+            return _kerns[t] = null;
+        }
+
+        Count(4 * ((2 * heights) + 1));
         OtWriter w = OtGraph.Writer();
         w.U16(heights);
         for (int i = 0; i < (2 * heights) + 1; i++)
@@ -175,7 +204,7 @@ internal sealed class MathSubsetter
             Value(w, t, t + 2 + (i * 4));
         }
 
-        return _graph.Add(w);
+        return _kerns[t] = _graph.Add(w);
     }
 
     private OtObject? Variants(int t)
@@ -229,9 +258,16 @@ internal sealed class MathSubsetter
             return null;
         }
 
+        if (_constructions.TryGetValue(t, out OtObject? built))
+        {
+            return built;
+        }
+
+        // Variant records past the end of the table are left out.
         ReadOnlySpan<byte> d = D;
         OtObject? assembly = Assembly(Off16(d, t, t));
-        int count = U16(d, t + 2);
+        int count = Math.Min(U16(d, t + 2), Math.Max(0, d.Length - t - 4) / 4);
+        Count(4 * count);
         List<(int Glyph, int Advance)> variants = [];
         for (int i = 0; i < count; i++)
         {
@@ -244,7 +280,7 @@ internal sealed class MathSubsetter
 
         if (assembly is null && variants.Count == 0)
         {
-            return null;
+            return _constructions[t] = null;
         }
 
         OtWriter w = OtGraph.Writer();
@@ -256,7 +292,7 @@ internal sealed class MathSubsetter
             w.U16(advance);
         }
 
-        return _graph.Add(w);
+        return _constructions[t] = _graph.Add(w);
     }
 
     private OtObject? Assembly(int t)
@@ -268,6 +304,13 @@ internal sealed class MathSubsetter
 
         ReadOnlySpan<byte> d = D;
         int parts = U16(d, t + 4);
+        if (t + 6 + (10L * parts) > d.Length && parts > 0)
+        {
+            // An assembly whose parts run past the table is damaged: it is left out.
+            return null;
+        }
+
+        Count(10 * parts);
         OtWriter w = OtGraph.Writer();
         Value(w, t, t);
         w.U16(parts);

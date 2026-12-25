@@ -90,9 +90,11 @@ internal static partial class OdgPainter
 
     private static void DrawShape(Canvas canvas, OdgShape shape, OdgRenderContext render)
     {
+        // A blur's sigma is in device pixels: the page's scale takes points to them.
+        float pixelsPerPoint = shape.Shadow is null && shape.Glow is null ? 1 : MathF.Sqrt(Math.Abs(canvas.Matrix.GetDeterminant()));
         if (shape.Shadow is { } shadow)
         {
-            DrawShadow(canvas, shape, shadow);
+            DrawShadow(canvas, shape, shadow, pixelsPerPoint);
         }
 
         int count = canvas.Save();
@@ -101,7 +103,7 @@ internal static partial class OdgPainter
             canvas.Concat(shape.Transform);
             if (shape.Glow is { } glow)
             {
-                DrawGlow(canvas, shape, glow);
+                DrawGlow(canvas, shape, glow, pixelsPerPoint);
             }
 
             if (shape.StrokeBehind)
@@ -173,11 +175,11 @@ internal static partial class OdgPainter
     }
 
     /// <summary>The shape's silhouette in the shadow colour, moved by the offset on the page and blurred.</summary>
-    private static void DrawShadow(Canvas canvas, OdgShape shape, OdgShadow shadow)
+    private static void DrawShadow(Canvas canvas, OdgShape shape, OdgShadow shadow, float pixelsPerPoint)
     {
         Paint paint = new SolidPaint(shadow.Color)
         {
-            Blur = shadow.Blur > 0 ? new MaskBlur(Math.Min(shadow.Blur / 2, MaskBlur.MaxSigma)) : null,
+            Blur = Softness(shadow.Blur, pixelsPerPoint),
         };
 
         int count = canvas.Save();
@@ -210,9 +212,9 @@ internal static partial class OdgPainter
     }
 
     /// <summary>A glow: the outline widened by the radius in the glow colour, softened, behind the shape.</summary>
-    private static void DrawGlow(Canvas canvas, OdgShape shape, OdgGlow glow)
+    private static void DrawGlow(Canvas canvas, OdgShape shape, OdgGlow glow, float pixelsPerPoint)
     {
-        Paint paint = new SolidPaint(glow.Color) { Blur = new MaskBlur(Math.Min(glow.Radius / 2, MaskBlur.MaxSigma)) };
+        Paint paint = new SolidPaint(glow.Color) { Blur = Softness(glow.Radius, pixelsPerPoint) };
         Stroke wide = new(glow.Radius * 2) { Join = LineJoin.Round, Cap = LineCap.Round };
         foreach (OdgOutline outline in shape.Outlines)
         {
@@ -223,6 +225,13 @@ internal static partial class OdgPainter
 
             canvas.StrokePath(outline.Path, wide, paint);
         }
+    }
+
+    /// <summary>The blur of a shadow or glow radius in points, or null for none.</summary>
+    private static MaskBlur? Softness(float radius, float pixelsPerPoint)
+    {
+        float sigma = radius / 2 * pixelsPerPoint;
+        return sigma > 0 ? new MaskBlur(Math.Min(sigma, MaskBlur.MaxSigma)) : null;
     }
 
     private static Stroke ToStroke(OdgStroke stroke) => new(stroke.Width)

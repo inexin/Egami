@@ -264,14 +264,26 @@ public abstract partial class Canvas
     {
         ushort[] glyphs = [.. indices.Select(i => run.Glyphs[i])];
         int[] clusters = run.Clusters.IsEmpty ? [] : [.. indices.Select(i => run.Clusters[i])];
-        if (!run.Transforms.IsEmpty)
+        GlyphRun sub = run.Transforms.IsEmpty
+            ? GlyphRun.Create(run.Font, glyphs, [.. indices.Select(i => run.Positions[i])], run.Text, clusters)
+            : GlyphRun.CreateTransformed(run.Font, glyphs, [.. indices.Select(i => run.Transforms[i])], run.Text, clusters);
+        sub.TextEnd = clusters.Length == 0 ? run.TextEnd : TextEndAfter(run, clusters.Max());
+        return sub;
+    }
+
+    /// <summary>Where the text of the cluster at <paramref name="cluster"/> ends: at the run's next cluster, else where the run's text does.</summary>
+    private static int? TextEndAfter(GlyphRun run, int cluster)
+    {
+        int? end = run.TextEnd;
+        foreach (int c in run.Clusters)
         {
-            GlyphTransform[] transforms = [.. indices.Select(i => run.Transforms[i])];
-            return GlyphRun.CreateTransformed(run.Font, glyphs, transforms, run.Text, clusters);
+            if (c > cluster && !(c >= end))
+            {
+                end = c;
+            }
         }
 
-        Vector2[] positions = [.. indices.Select(i => run.Positions[i])];
-        return GlyphRun.Create(run.Font, glyphs, positions, run.Text, clusters);
+        return end;
     }
 
     private static void CheckFont(Font font)

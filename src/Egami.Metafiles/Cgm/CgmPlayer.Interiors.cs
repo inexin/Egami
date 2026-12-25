@@ -12,12 +12,19 @@ internal sealed partial class CgmPlayer
     private const int MaximumCells = 1 << 18;
     private const int MaximumHatchLines = 20_000;
 
+    /// <summary>
+    /// The cells a picture's pattern images may be made again for when the colour table changes, and the least one making
+    /// counts, so that small patterns are bounded too.
+    /// </summary>
+    private const int MaximumRebuiltCells = MaximumCells * 16, SmallestRebuildCost = 1024;
+
     private readonly Dictionary<int, CgmHatch> _hatches = [];
     private readonly Dictionary<int, (int Columns, int Rows, CgmColour[] Cells)> _patterns = [];
     private readonly Dictionary<int, (int Changes, Raster<Rgba8> Image)> _patternImages = [];
     private readonly CgmPath _lines = new();
     private int _colourChanges;
     private int _patternCells;
+    private int _rebuiltCells;
     private int _hatchLines;
 
     /// <summary>HATCH STYLE DEFINITION.</summary>
@@ -64,6 +71,8 @@ internal sealed partial class CgmPlayer
             return;
         }
 
+        // Counted before the cells are read: a table that ends early has been allocated all the same.
+        _patternCells += (int)cells;
         CgmColour[] colours = new CgmColour[cells];
         Span<uint> components = stackalloc uint[4];
         for (int y = 0; y < rows; y++)
@@ -91,7 +100,6 @@ internal sealed partial class CgmPlayer
             }
         }
 
-        _patternCells += (int)cells;
         _patterns[index] = (columns, rows, colours);
         _patternImages.Remove(index);
     }
@@ -208,7 +216,23 @@ internal sealed partial class CgmPlayer
             return false;
         }
 
-        if (!_patternImages.TryGetValue(index, out (int Changes, Raster<Rgba8> Image) cached) || cached.Changes != _colourChanges)
+        bool made = _patternImages.TryGetValue(index, out (int Changes, Raster<Rgba8> Image) cached);
+        bool stale = !made || cached.Changes != _colourChanges;
+        if (made && stale)
+        {
+            int cost = Math.Max(table.Columns * table.Rows, SmallestRebuildCost);
+            if (cost > MaximumRebuiltCells - _rebuiltCells)
+            {
+                NotApplied("a pattern whose colours change this often keeps the ones it has");
+                stale = false;
+            }
+            else
+            {
+                _rebuiltCells += cost;
+            }
+        }
+
+        if (stale)
         {
             // Not disposed: a recording canvas may keep the paint that reads it.
             Raster<Rgba8> image = Raster.Create<Rgba8>(table.Columns, table.Rows);
@@ -435,24 +459,30 @@ internal sealed partial class CgmPlayer
         for (int i = 1; i < stops.Length; i++)
         {
             offset = Math.Clamp(Math.Max(offset, (float)gradient.Stages[i - 1] / reach), 0, 1);
+            if (float.IsNaN(offset))
+            {
+                return false;
+            }
+
             stops[i] = new GradientStop(offset, Resolve(gradient.Colours[i]));
         }
 
         Paint paint;
         if (gradient.Style == 1)
         {
-            if (!(one.LengthSquared() > 0))
+            Vector2 end = reference + (one * reach);
+            if (!(one.LengthSquared() > 0 && float.IsFinite(end.X) && float.IsFinite(end.Y)))
             {
                 return false;
             }
 
-            paint = new LinearGradient(reference, reference + (one * reach), stops);
+            paint = new LinearGradient(reference, end, stops);
         }
         else
         {
             // The reference ellipse is the unit circle mapped by its two conjugate radii.
             Matrix3x2 local = new(one.X * reach, one.Y * reach, two.X * reach, two.Y * reach, reference.X, reference.Y);
-            if (!(Math.Abs(local.GetDeterminant()) > 1e-6f))
+            if (!(Math.Abs(local.GetDeterminant()) > 1e-6f && IsFinite(local)))
             {
                 return false;
             }
@@ -468,7 +498,7 @@ internal sealed partial class CgmPlayer
     private bool TriangleFill(Drawing.Path outline, Vector2 reference, Vector2 one, Vector2 two, CgmColour[] colours)
     {
         float determinant = (one.X * two.Y) - (one.Y * two.X);
-        if (!(Math.Abs(determinant) > 1e-6f))
+        if (!(Math.Abs(determinant) > 1e-6f && float.IsFinite(determinant)))
         {
             return false;
         }
@@ -488,6 +518,11 @@ internal sealed partial class CgmPlayer
                 points[i] = new Vector2(bounds.X + (bounds.Width * x / Cells), bounds.Y + (bounds.Height * y / Cells));
                 Vector2 p = points[i] - reference;
                 float u = ((p.X * two.Y) - (p.Y * two.X)) / determinant, v = ((one.X * p.Y) - (one.Y * p.X)) / determinant;
+                if (!(float.IsFinite(u) && float.IsFinite(v)))
+                {
+                    return false;
+                }
+
                 Vector4 tone = Vector4.Clamp((a * (1 - u - v)) + (b * u) + (c * v), Vector4.Zero, Vector4.One);
                 tones[i] = new RgbaF32(tone.X, tone.Y, tone.Z, tone.W);
             }
@@ -509,6 +544,11 @@ internal sealed partial class CgmPlayer
         _canvas.RestoreToCount(saved);
         return true;
     }
+
+    /// <summary>Whether every element of a matrix, and its determinant, is finite.</summary>
+    private static bool IsFinite(Matrix3x2 m) =>
+        float.IsFinite(m.M11) && float.IsFinite(m.M12) && float.IsFinite(m.M21) && float.IsFinite(m.M22)
+        && float.IsFinite(m.M31) && float.IsFinite(m.M32) && float.IsFinite(m.GetDeterminant());
 }
 
 /// <summary>A hatch style: its directions, its duty cycle and the lines that share it.</summary>

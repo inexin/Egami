@@ -33,7 +33,10 @@ public sealed partial class EmfCanvas
     {
         if (Recording())
         {
+            // A clear replaces what the layer holds: folded into the calls, it would erase what is beneath the layer.
             _recorder!.Clear(color);
+            _foldable = false;
+            Note(color.A < 1);
             return;
         }
 
@@ -72,11 +75,17 @@ public sealed partial class EmfCanvas
         Matrix3x2 m = Matrix;
         RectF local = path?.Bounds ?? rect;
         float scale = MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
-        float outset = stroke is null ? 1 : (MathF.Max(stroke.Width * scale, 1) * MathF.Max(stroke.MiterLimit, 1) / 2) + 1;
+        float outset = (stroke is null ? 1 : (MathF.Max(stroke.Width * scale, 1) * MathF.Max(stroke.MiterLimit, 1) / 2) + 1) + Reach(paint);
+        if (Recording() || _quiet == 0)
+        {
+            paint = Owned(paint);
+        }
+
         Path Geometry() => path ?? (kind == ShapeKind.Oval ? Path.Oval(rect) : Path.Rect(rect));
         if (Recording())
         {
             NoteLayerShape(local, outset, paint);
+            Note(Blends(paint));
             switch (kind, stroke)
             {
                 case (ShapeKind.Rect, null):
@@ -195,7 +204,7 @@ public sealed partial class EmfCanvas
         Touch(local, outset);
         if (_plus)
         {
-            if (TryEvenOdd(fill, out Path resolved))
+            if (TryEvenOdd(fill, scale, out Path resolved))
             {
                 SetPlusWorld(m);
                 SetSmooth(paint.Antialias);
@@ -253,7 +262,7 @@ public sealed partial class EmfCanvas
     private bool WritePlusShape(ShapeKind kind, Path? path, RectF rect, Stroke? stroke, Rgba8 color, bool antialias, float scale)
     {
         Path? filled = null;
-        if (stroke is null && kind == ShapeKind.Path && !TryEvenOdd(path!, out filled))
+        if (stroke is null && kind == ShapeKind.Path && !TryEvenOdd(path!, scale, out filled))
         {
             return false;
         }
@@ -406,19 +415,27 @@ public sealed partial class EmfCanvas
         }
 
         (Vector2[] points, byte[] types) = GdiPlusData.ToPointsAndTypes(path);
-        float max = 0;
+        float extent = 0;
         foreach (Vector2 p in points)
         {
-            max = MathF.Max(max, MathF.Max(MathF.Abs(p.X), MathF.Abs(p.Y)) * Fixed);
+            extent = MathF.Max(extent, MathF.Max(MathF.Abs(p.X), MathF.Abs(p.Y)));
         }
 
+        // Coarser parts where the finer ones would not fit 32 bits.
+        float factor = FixedFor(m);
+        while (factor > Fixed && !(extent * factor < 2e9f))
+        {
+            factor /= 2;
+        }
+
+        float max = extent * factor;
         if (!(max < 2e9f))
         {
             return false;
         }
 
         bool small = max <= short.MaxValue;
-        SetGdiWorld(m);
+        SetGdiWorld(m, factor);
         _w.Gdi(59, []); // EMR_BEGINPATH
         Vector2 start = default;
         bool open = false;
@@ -505,7 +522,7 @@ public sealed partial class EmfCanvas
         _w.Gdi(bezier ? (small ? 88 : 5) : (small ? 89 : 6), b.Span);
     }
 
-    private static int Fix(float v) => (int)MathF.Round(v * Fixed);
+    private int Fix(float v) => (int)MathF.Round(v * _file.Factor);
 
     /// <summary>A RECTL of device bounds, inclusive, as records that carry bounds start.</summary>
     private static byte[] Bounds16(RectF device)
@@ -551,7 +568,7 @@ public sealed partial class EmfCanvas
         if (dashes is not null)
         {
             style |= 7; // PS_USERSTYLE
-            entries = [.. Rotate(dashes, stroke.Dash!.Phase).Select(v => (uint)Math.Clamp(MathF.Round(v * Fixed), 0, int.MaxValue))];
+            entries = [.. Rotate(dashes, stroke.Dash!.Phase).Select(v => (uint)Math.Clamp(MathF.Round(v * _file.Factor), 0, int.MaxValue))];
         }
 
         b.U32(style).U32((uint)Math.Max(1, Fix(stroke.Width))).U32(0).U32(ColorRef(color)).U32(0).U32((uint)(entries?.Count ?? 0));

@@ -256,14 +256,15 @@ internal static class GdiPlusData
     }
 
     /// <summary>EmfPlusRegion: version, node count, then the node tree, as a path in world units, or null for an infinite region.</summary>
-    public static Path? Region(ReadOnlySpan<byte> d, ref int at)
+    /// <remarks>Two nodes that <paramref name="fits"/> says are too costly to combine are refused as a broken region is.</remarks>
+    public static Path? Region(ReadOnlySpan<byte> d, ref int at, Func<Path, Path, bool>? fits = null)
     {
         at += 8; // version, node count
-        return RegionNode(d, ref at, 0);
+        return RegionNode(d, ref at, 0, fits);
     }
 
     /// <summary>A region node: a combine of two children, a rectangle, a path, empty, or infinite (null).</summary>
-    private static Path? RegionNode(ReadOnlySpan<byte> d, ref int at, int depth)
+    private static Path? RegionNode(ReadOnlySpan<byte> d, ref int at, int depth, Func<Path, Path, bool>? fits)
     {
         if (depth > 64)
         {
@@ -292,7 +293,12 @@ internal static class GdiPlusData
                 return null;
             case >= 1 and <= 6:
                 {
-                    Path? left = RegionNode(d, ref at, depth + 1), right = RegionNode(d, ref at, depth + 1);
+                    Path? left = RegionNode(d, ref at, depth + 1, fits), right = RegionNode(d, ref at, depth + 1, fits);
+                    if (left is not null && right is not null && fits?.Invoke(left, right) == false)
+                    {
+                        throw new ArgumentException("An EMF+ region's outlines cross too often to combine.");
+                    }
+
                     return GdiPlusRegions.Combine(left, right, (int)type);
                 }
 

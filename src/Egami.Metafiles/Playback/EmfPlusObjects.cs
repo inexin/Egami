@@ -124,16 +124,16 @@ internal sealed class PlusImageAttributes : PlusObject
 internal static class PlusObjectReader
 {
     /// <summary>Reads an object of the given type (the EmfPlusObject record's flags bits 8 to 14).</summary>
-    public static PlusObject? Read(int type, ReadOnlySpan<byte> d, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage)
+    public static PlusObject? Read(int type, ReadOnlySpan<byte> d, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage, Func<int, int, bool> room)
     {
         int at = 0;
         return type switch
         {
-            1 => Brush(d, ref at, loadMetafile, loadImage),
-            2 => Pen(d, ref at, loadMetafile, loadImage),
+            1 => Brush(d, ref at, loadMetafile, loadImage, room),
+            2 => Pen(d, ref at, loadMetafile, loadImage, room),
             3 => new PlusPath { Path = GdiPlusData.PathData(d, ref at) },
-            4 => new PlusRegion { Path = GdiPlusData.Region(d, ref at) },
-            5 => Image(d, ref at, loadMetafile, loadImage),
+            4 => new PlusRegion { Path = GdiPlusData.Region(d, ref at, PathOverlaps.Fits) },
+            5 => Image(d, ref at, loadMetafile, loadImage, room),
             6 => Font(d, ref at),
             7 => StringFormat(d, ref at),
             8 => new PlusImageAttributes { Attributes = new GdiPlusImageAttributes { WrapMode = I32(d, 8), ClampColor = Argb(U32(d, 12)) } },
@@ -176,7 +176,7 @@ internal static class PlusObjectReader
         return n;
     }
 
-    public static PlusBrush Brush(ReadOnlySpan<byte> d, ref int at, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage)
+    public static PlusBrush Brush(ReadOnlySpan<byte> d, ref int at, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage, Func<int, int, bool> room)
     {
         at += 4; // version
         int type = I(d, ref at);
@@ -190,7 +190,7 @@ internal static class PlusObjectReader
                 {
                     int flags = I(d, ref at), wrap = I(d, ref at);
                     Matrix3x2 transform = (flags & 0x02) != 0 ? Matrix(d, ref at) : Matrix3x2.Identity;
-                    PlusImage image = Image(d, ref at, loadMetafile, loadImage);
+                    PlusImage image = Image(d, ref at, loadMetafile, loadImage, room);
                     return new PlusBrush { Type = type, WrapMode = wrap, Transform = transform, Texture = image };
                 }
 
@@ -326,7 +326,7 @@ internal static class PlusObjectReader
         return stops;
     }
 
-    private static PlusPen Pen(ReadOnlySpan<byte> d, ref int at, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage)
+    private static PlusPen Pen(ReadOnlySpan<byte> d, ref int at, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage, Func<int, int, bool> room)
     {
         at += 8; // version, type
         int flags = I(d, ref at), unit = I(d, ref at);
@@ -377,7 +377,7 @@ internal static class PlusObjectReader
             at += size;
         }
 
-        PlusBrush brush = Brush(d, ref at, loadMetafile, loadImage);
+        PlusBrush brush = Brush(d, ref at, loadMetafile, loadImage, room);
         GdiPlusPen pen = new()
         {
             Width = width,
@@ -439,7 +439,7 @@ internal static class PlusObjectReader
         return null;
     }
 
-    public static PlusImage Image(ReadOnlySpan<byte> d, ref int at, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage)
+    public static PlusImage Image(ReadOnlySpan<byte> d, ref int at, Func<byte[], Metafile?> loadMetafile, Func<byte[], Raster<Rgba8>?> loadImage, Func<int, int, bool> room)
     {
         at += 4; // version
         int type = I(d, ref at);
@@ -461,13 +461,14 @@ internal static class PlusObjectReader
             return new PlusImage { Bitmap = loadImage(bytes), Encoded = bytes, Width = width, Height = height };
         }
 
-        return new PlusImage { Bitmap = PixelData(d[at..], width, height, stride, format), Width = width, Height = height };
+        return new PlusImage { Bitmap = PixelData(d[at..], width, height, stride, format, room), Width = width, Height = height };
     }
 
     /// <summary>Uncompressed EMF+ bitmap pixels in the common formats; others are not decoded.</summary>
-    private static Raster<Rgba8>? PixelData(ReadOnlySpan<byte> d, int width, int height, int stride, int format)
+    private static Raster<Rgba8>? PixelData(ReadOnlySpan<byte> d, int width, int height, int stride, int format, Func<int, int, bool> room)
     {
-        if (width <= 0 || height <= 0 || width > 65535 || height > 65535 || stride <= 0)
+        // A row holds the width's pixels, at the format's bits each.
+        if (width <= 0 || height <= 0 || width > 65535 || height > 65535 || stride < ((width * (long)((format >> 8) & 0xFF)) + 7) / 8 || stride <= 0)
         {
             return null;
         }
@@ -487,7 +488,7 @@ internal static class PlusObjectReader
             at = 8 + (n * 4);
         }
 
-        if ((long)stride * height > d.Length - at)
+        if ((long)stride * height > d.Length - at || !room(width, height))
         {
             return null;
         }

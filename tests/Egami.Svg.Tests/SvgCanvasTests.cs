@@ -3,6 +3,7 @@ using System.Text;
 
 using Egami.Drawing;
 using Egami.Fonts;
+using Egami.Fonts.Layout;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -546,14 +547,45 @@ public class SvgCanvasTests
     }
 
     [Fact]
-    public void RightToLeftTextIsOneChunkAnchoredAtItsEnd()
+    public void RightToLeftTextIsOneChunkAtItsRightEnd()
     {
         Typeface hebrew = Typeface.FromFile(FontPath("shaping/NotoSansHebrew-Regular.ttf"));
         (_, SvgDocument doc) = Write(c => c.DrawText("שלום", new Vector2(10, 30), new Font(hebrew, 20), new Rgba8(0, 0, 0, 255)), new SvgWriteOptions { Text = SvgTextMode.Text });
         SvgElement span = Assert.Single(Assert.Single(Elements(doc, "text")).Elements("tspan"));
         Assert.Equal("שלום", span.Text);
-        Assert.Equal("end", span.Attributes["text-anchor"]);
+        Assert.Equal("rtl", span.Attributes["direction"]);
+        Assert.Equal("bidi-override", span.Attributes["unicode-bidi"]);
+        Assert.Null(span.Attributes["text-anchor"]);
         Assert.True(float.Parse(span.Attributes["x"]!, System.Globalization.CultureInfo.InvariantCulture) > 30);
+    }
+
+    [Fact]
+    public void ARunOfAWrappedParagraphWritesOnlyItsLine()
+    {
+        string word = string.Concat(Enumerable.Repeat("abc-", 6));
+        Paragraph paragraph = Paragraph.Create(word, new ParagraphStyle { DefaultStyle = NotoStyle(default) });
+        (_, SvgDocument doc) = Write(c => c.DrawTextLayout(paragraph.Layout(100), new Vector2(10, 10)), new SvgWriteOptions { Text = SvgTextMode.Text });
+        List<SvgElement> texts = Elements(doc, "text");
+        Assert.True(texts.Count > 2);
+        Assert.Equal(word, string.Concat(texts.SelectMany(t => t.Elements("tspan")).Select(s => s.Text)));
+    }
+
+    [Fact]
+    public void ARunOfOneStyleDoesNotWriteTheNextStylesText()
+    {
+        RichText text = new RichTextBuilder()
+            .Push(NotoStyle(new Rgba8(255, 0, 0, 255))).Append("foo").Pop()
+            .Push(NotoStyle(new Rgba8(0, 0, 255, 255))).Append("Bar").Pop()
+            .ToRichText();
+        (_, SvgDocument doc) = Write(c => c.DrawTextLayout(Paragraph.Create(text, new ParagraphStyle { DefaultStyle = NotoStyle(default) }).Layout(500), new Vector2(10, 10)), new SvgWriteOptions { Text = SvgTextMode.Text });
+        Assert.Equal(["foo", "Bar"], Elements(doc, "text").Select(t => string.Concat(t.Elements("tspan").Select(s => s.Text))));
+    }
+
+    private static TextStyle NotoStyle(Rgba8 color)
+    {
+        FontCollection fonts = new();
+        fonts.Add(Noto);
+        return new TextStyle { FontFamilies = [fonts.Families[0]], Size = 20, Color = color == default ? null : color };
     }
 
     [Fact]

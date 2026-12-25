@@ -121,7 +121,29 @@ internal static class SvgTiming
             }
         }
 
+        RemoveRepeats(values);
         return values;
+    }
+
+    // A value written again adds no instance time, and each would be resolved again.
+    private static void RemoveRepeats(List<SvgTimingValue> values)
+    {
+        if (values.Count < 2)
+        {
+            return;
+        }
+
+        HashSet<SvgTimingValue>? seen = values.Count > 16 ? [] : null;
+        int kept = 0;
+        for (int i = 0; i < values.Count; i++)
+        {
+            if (seen?.Add(values[i]) ?? values.IndexOf(values[i], 0, kept) < 0)
+            {
+                values[kept++] = values[i];
+            }
+        }
+
+        values.RemoveRange(kept, values.Count - kept);
     }
 
     /// <summary>Reads one begin or end value.</summary>

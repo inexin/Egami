@@ -7,6 +7,9 @@ namespace Egami.VectorFormats.Odf;
 /// <summary>ODF's value syntaxes (ODF 1.3 Part 3, 18): lengths, percentages, angles and colours.</summary>
 internal static class OdfUnits
 {
+    /// <summary>The longest length read, in points (3.5 km), and the largest percentage; further out is brought back to it.</summary>
+    public const double MaxMagnitude = 1e7;
+
     /// <summary>A length such as "2.5cm", "12pt" or "0.5in" in points, or null when it is not one.</summary>
     public static double? Length(string? value)
     {
@@ -46,7 +49,7 @@ internal static class OdfUnits
             _ => double.NaN,
         };
 
-        return double.IsNaN(scale) ? null : number * scale;
+        return double.IsNaN(scale) ? null : Math.Clamp(number * scale, -MaxMagnitude, MaxMagnitude);
     }
 
     /// <summary>A percentage such as "150%" as a number (150), or null when it is not one.</summary>
@@ -59,7 +62,7 @@ internal static class OdfUnits
 
         ReadOnlySpan<char> s = value.AsSpan().Trim();
         return s.EndsWith('%') && double.TryParse(s[..^1], NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number)
-            ? number
+            ? Math.Clamp(number, -MaxMagnitude, MaxMagnitude)
             : null;
     }
 
@@ -73,7 +76,7 @@ internal static class OdfUnits
 
     /// <summary>
     /// An angle in degrees: a number with a deg, rad or grad unit, or a bare number, which ODF 1.2's gradients and hatches give
-    /// in tenths of a degree (<paramref name="tenths"/>) and other attributes in degrees.
+    /// in tenths of a degree (<paramref name="tenths"/>) and other attributes in degrees. Whole turns are taken off.
     /// </summary>
     public static double? Degrees(string? value, bool tenths)
     {
@@ -103,8 +106,8 @@ internal static class OdfUnits
             scale = 0.1;
         }
 
-        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number)
-            ? number * scale
+        return double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out double number) && double.IsFinite(number * scale)
+            ? number * scale % 360
             : null;
     }
 

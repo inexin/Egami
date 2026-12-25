@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 
@@ -35,6 +36,9 @@ public sealed partial class EmfCanvas : Canvas
     /// <summary>GDI coordinates are integers: they are written in sixteenths, with a world transform that scales them back, as GDI+ does.</summary>
     private const float Fixed = 16;
 
+    /// <summary>The largest scale at which sixteenths still give quarters of a device pixel.</summary>
+    private const float FixedScale = 4;
+
     /// <summary>The default tolerance of <see cref="Path.Simplify"/>.</summary>
     private const float SimplifyTolerance = 0.05f;
 
@@ -46,6 +50,11 @@ public sealed partial class EmfCanvas : Canvas
 
     /// <summary>Nonzero paths already made into contours that do not overlap, while the path lives.</summary>
     private static readonly ConditionalWeakTable<Path, Path> Simplified = new();
+
+    /// <summary>
+    /// The same for paths drawn under a scale above 1, simplified with a tolerance that much finer; one for each power of two.
+    /// </summary>
+    private static readonly ConditionalWeakTable<Path, ConcurrentDictionary<int, Path>> Finer = new();
 
     /// <summary>In <see cref="Simplified"/>, a path past the work budget of <see cref="PathOverlaps"/>.</summary>
     private static readonly Path PastBudget = new PathBuilder().ToPath();
@@ -102,6 +111,7 @@ public sealed partial class EmfCanvas : Canvas
             FillMode = 1,
             Miter = 10,
             TextColor = uint.MaxValue,
+            Factor = Fixed,
         };
         Prologue();
     }
@@ -131,6 +141,7 @@ public sealed partial class EmfCanvas : Canvas
         public uint Font;
         public uint TextColor;
         public int TextAlign;
+        public float Factor;
     }
 
     /// <inheritdoc/>
@@ -153,7 +164,12 @@ public sealed partial class EmfCanvas : Canvas
         if (_recorder is not null)
         {
             _recorder.Restore();
-            if (--_recordDepth == 0)
+            if (--_recordDepth < _containedAt)
+            {
+                _containedAt = 0;
+            }
+
+            if (_recordDepth == 0)
             {
                 FinishRecording();
             }
@@ -208,6 +224,7 @@ public sealed partial class EmfCanvas : Canvas
     {
         _finished = true;
         ReleaseBackdrop();
+        ReleaseSnapshots();
         if (_plus)
         {
             _w.Plus(0x4002, 0, []); // EmfPlusEndOfFile
@@ -296,10 +313,23 @@ public sealed partial class EmfCanvas : Canvas
         }
     }
 
-    /// <summary>Sets GDI's world transform for coordinates in sixteenths of a local unit.</summary>
-    private void SetGdiWorld(Matrix3x2 m)
+    /// <summary>
+    /// The parts of a local unit GDI coordinates are written in under a transform: sixteenths, and finer by a power of two where
+    /// the transform scales up so far that a sixteenth is a visible step.
+    /// </summary>
+    private static float FixedFor(Matrix3x2 m)
     {
-        Matrix3x2 world = Matrix3x2.CreateScale(1 / Fixed) * m;
+        float scale = MathF.Max(new Vector2(m.M11, m.M12).Length(), new Vector2(m.M21, m.M22).Length());
+        return scale > FixedScale && float.IsFinite(scale)
+            ? Fixed * (1 << Math.Min((int)MathF.Ceiling(MathF.Log2(scale / FixedScale)), 16))
+            : Fixed;
+    }
+
+    /// <summary>Sets GDI's world transform for coordinates in parts of a local unit, <see cref="FixedFor"/> the transform by default.</summary>
+    private void SetGdiWorld(Matrix3x2 m, float? factor = null)
+    {
+        _file.Factor = factor ?? FixedFor(m);
+        Matrix3x2 world = Matrix3x2.CreateScale(1 / _file.Factor) * m;
         if (_file.GdiWorld != world)
         {
             _w.Gdi(35, _w.Data().Matrix(world).Span); // EMR_SETWORLDTRANSFORM
@@ -330,7 +360,7 @@ public sealed partial class EmfCanvas : Canvas
         _gdiSaved.RemoveAt(_gdiSaved.Count - 1);
         _w.Gdi(34, _w.Data().I32(-1).Span); // EMR_RESTOREDC
         (_file.GdiWorld, _file.Pen, _file.Brush, _file.FillMode, _file.Miter) = (s.GdiWorld, s.Pen, s.Brush, s.FillMode, s.Miter);
-        (_file.Font, _file.TextColor, _file.TextAlign) = (s.Font, s.TextColor, s.TextAlign);
+        (_file.Font, _file.TextColor, _file.TextAlign, _file.Factor) = (s.Font, s.TextColor, s.TextAlign, s.Factor);
     }
 
     /// <summary>SetAntiAliasMode: SmoothingModeAntiAlias (4) with the antialias bit, or SmoothingModeNone (3).</summary>
@@ -432,7 +462,7 @@ public sealed partial class EmfCanvas : Canvas
             else
             {
                 // A clip cannot be an image: a path past the budget goes as it is, with its winding flag, which GDI+ reads.
-                TryEvenOdd(path, out Path clip);
+                TryEvenOdd(path, MathF.Sqrt(MathF.Abs(m.GetDeterminant())), out Path clip);
                 int id = _w.PlusObject(3, Egami.GdiPlus.GdiPlusData.WritePath(clip));
                 _w.Plus(0x4033, (ushort)((mode << 8) | id), []);
             }
@@ -475,7 +505,7 @@ public sealed partial class EmfCanvas : Canvas
     /// simplified once. False for a path with too many overlapping parts to resolve (<see cref="PathOverlaps"/>), which
     /// <paramref name="result"/> then is.
     /// </summary>
-    private static bool TryEvenOdd(Path path, out Path result)
+    private static bool TryEvenOdd(Path path, float scale, out Path result)
     {
         result = path;
         if (path.FillRule == FillRule.EvenOdd || path.IsConvex)
@@ -483,23 +513,11 @@ public sealed partial class EmfCanvas : Canvas
             return true;
         }
 
-        Path resolved = Simplified.GetValue(path, static p =>
-        {
-            try
-            {
-                Path? simplified = PathOverlaps.Resolve(p, SimplifyTolerance, out Path once);
-                if (once != p)
-                {
-                    Once.AddOrUpdate(p, once);
-                }
-
-                return simplified ?? PastBudget;
-            }
-            catch (ArgumentException)
-            {
-                return p;
-            }
-        });
+        // The tolerance is a length on the device, so it shrinks in path units as the scale grows.
+        int step = scale > 1 && float.IsFinite(scale) ? Math.Min((int)MathF.Ceiling(MathF.Log2(scale)), 20) : 0;
+        Path resolved = step == 0
+            ? Simplified.GetValue(path, static p => EvenOdd(p, 0))
+            : Finer.GetValue(path, static _ => new ConcurrentDictionary<int, Path>()).GetOrAdd(step, static (s, p) => EvenOdd(p, s), path);
         if (resolved == PastBudget)
         {
             return false;
@@ -507,6 +525,28 @@ public sealed partial class EmfCanvas : Canvas
 
         result = resolved;
         return true;
+    }
+
+    private static Path EvenOdd(Path path, int step)
+    {
+        // Not below what single precision tells apart at the path's coordinates.
+        RectF bounds = path.Bounds;
+        float extent = MathF.Max(MathF.Max(MathF.Abs(bounds.Left), MathF.Abs(bounds.Right)), MathF.Max(MathF.Abs(bounds.Top), MathF.Abs(bounds.Bottom)));
+        float tolerance = step == 0 ? SimplifyTolerance : Math.Min(SimplifyTolerance, MathF.Max(SimplifyTolerance / (1 << step), extent * 4e-7f));
+        try
+        {
+            Path? simplified = PathOverlaps.Resolve(path, tolerance, out Path once);
+            if (once != path)
+            {
+                Once.AddOrUpdate(path, once);
+            }
+
+            return simplified ?? PastBudget;
+        }
+        catch (ArgumentException)
+        {
+            return path;
+        }
     }
 
     /// <summary>

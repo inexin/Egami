@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Text;
 
+using Egami.Fonts.Parsing;
 using Egami.Fonts.Tables;
 
 namespace Egami.Fonts.Subsetting;
@@ -75,10 +76,25 @@ internal sealed class ByteWriter
 
     private void Ensure(int extra)
     {
-        if (Length + extra > _buffer.Length)
+        if ((uint)(Length + extra) > (uint)_buffer.Length)
         {
-            Array.Resize(ref _buffer, Math.Max(_buffer.Length * 2, Length + extra));
+            Array.Resize(ref _buffer, GrownSize(_buffer.Length, Length, extra));
         }
+    }
+
+    /// <summary>
+    /// The size a buffer of <paramref name="capacity"/> bytes grows to for <paramref name="extra"/> bytes past
+    /// <paramref name="length"/>: twice as large, or all that an array can hold; past that the font cannot be written.
+    /// </summary>
+    internal static int GrownSize(int capacity, int length, int extra)
+    {
+        long needed = (long)length + extra;
+        if (needed > Array.MaxLength)
+        {
+            throw FontErrors.Corrupt(0, "The font's data would be larger than 2 GB.");
+        }
+
+        return (int)Math.Max(Math.Min(2L * capacity, Array.MaxLength), needed);
     }
 }
 

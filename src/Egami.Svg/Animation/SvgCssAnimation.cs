@@ -37,6 +37,9 @@ internal sealed record class SvgCssAnimation(
     CssEasingFunction Easing,
     SvgCssComposite Composite)
 {
+    // The most animations one element runs; later names are left out.
+    private const int MaxPerElement = 128;
+
     /// <summary>Gets the length of the active interval: the duration times the iteration count.</summary>
     public double ActiveDuration => Duration == 0 || Iterations == 0 ? 0 : Duration * Iterations;
 
@@ -70,7 +73,7 @@ internal sealed record class SvgCssAnimation(
         List<List<CssComponentValue>> composites = List(style, "animation-composition", "replace");
 
         List<SvgCssAnimation>? animations = null;
-        for (int i = 0; i < names.Count; i++)
+        for (int i = 0; i < names.Count && animations?.Count != MaxPerElement; i++)
         {
             if (SvgStyleValues.Single(names[i]) is not CssTokenValue { Token: { Kind: CssTokenKind.Ident or CssTokenKind.String } name }
                 || (name.Kind == CssTokenKind.Ident && name.Value.Equals("none", StringComparison.OrdinalIgnoreCase))

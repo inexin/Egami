@@ -10,8 +10,15 @@ internal sealed class CssVariables(
     Dictionary<string, IReadOnlyList<CssComponentValue>?> own,
     CssComputedStyle? parent)
 {
-    // Substitution results longer than this many component values are invalid, which stops exponential growth.
+    // Substitution results of more than this many component values, counted at every depth, are invalid, which stops
+    // exponential growth.
     private const int MaxLength = 65536;
+
+    // What all substitutions for one element may add up to; past it, the remaining values are invalid.
+    private const int MaxTotalLength = 4 * MaxLength;
+
+    // Substituted values nested deeper than this are invalid, since they are walked recursively.
+    private const int MaxNesting = 256;
 
     // Deeper chains of custom properties referring to each other are invalid, which bounds the recursion.
     private const int MaxDepth = 200;
@@ -22,6 +29,7 @@ internal sealed class CssVariables(
     private readonly Dictionary<string, int> _state = new(StringComparer.Ordinal);
     private readonly List<string> _stack = [];
     private readonly HashSet<string> _cyclic = new(StringComparer.Ordinal);
+    private int _remaining = MaxTotalLength;
 
     public static bool ContainsVar(IReadOnlyList<CssComponentValue> values)
     {
@@ -182,33 +190,75 @@ internal sealed class CssVariables(
         return _parent?.Lookup(name);
     }
 
-    /// <summary>Substitutes var() in a value; null when a reference fails without a fallback or the result is too long.</summary>
+    /// <summary>Substitutes var() in a value; null when a reference fails without a fallback or the result is too large.</summary>
     public IReadOnlyList<CssComponentValue>? Substitute(IReadOnlyList<CssComponentValue> values)
     {
-        List<CssComponentValue> result = [];
-        int budget = MaxLength;
-        return Substitute(values, result, ref budget, 0) ? result : null;
-    }
-
-    private bool Substitute(IReadOnlyList<CssComponentValue> values, List<CssComponentValue> result, ref int budget, int depth)
-    {
-        if (depth > MaxDepth)
+        int limit = Math.Min(MaxLength, _remaining);
+        int budget = limit;
+        IReadOnlyList<CssComponentValue>? result = null;
+        if (values.Count == 1 && values[0] is CssFunction only && only.NameIs("var") && ParseVar(only, out string? name, out _) && Lookup(name) is { } shared)
         {
-            return false;
+            // A value that is one var() is the referenced value: share it instead of copying it.
+            budget--;
+            if (Measure(shared, 0, ref budget))
+            {
+                result = shared;
+            }
+        }
+        else
+        {
+            List<CssComponentValue> list = [];
+            if (Substitute(values, list, ref budget, 0, 0))
+            {
+                result = list;
+            }
         }
 
-        foreach (CssComponentValue value in values)
+        _remaining -= limit - Math.Max(budget, 0);
+        return result;
+    }
+
+    // Takes a value's component values at every depth from the budget; false when they, or its nesting, are too much.
+    private static bool Measure(IReadOnlyList<CssComponentValue> values, int nesting, ref int budget)
+    {
+        int count = values.Count;
+        for (int i = 0; i < count; i++)
         {
             if (--budget < 0)
             {
                 return false;
             }
 
+            IReadOnlyList<CssComponentValue>? inner = values[i] switch
+            {
+                CssFunction function => function.Arguments,
+                CssSimpleBlock block => block.Content,
+                _ => null,
+            };
+            if (inner is not null && (nesting >= MaxNesting || !Measure(inner, nesting + 1, ref budget)))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    // 'depth' counts the fallbacks and brackets being substituted, 'nesting' only the brackets around the result.
+    private bool Substitute(IReadOnlyList<CssComponentValue> values, List<CssComponentValue> result, ref int budget, int depth, int nesting)
+    {
+        if (depth > MaxDepth || nesting > MaxNesting)
+        {
+            return false;
+        }
+
+        foreach (CssComponentValue value in values)
+        {
             switch (value)
             {
                 case CssFunction function when function.NameIs("var"):
                     {
-                        if (!ParseVar(function, out string? name, out List<CssComponentValue>? fallback))
+                        if (--budget < 0 || !ParseVar(function, out string? name, out List<CssComponentValue>? fallback))
                         {
                             return false;
                         }
@@ -216,15 +266,14 @@ internal sealed class CssVariables(
                         IReadOnlyList<CssComponentValue>? referenced = Lookup(name);
                         if (referenced is not null)
                         {
-                            budget -= referenced.Count;
-                            if (budget < 0)
+                            if (!Measure(referenced, nesting, ref budget))
                             {
                                 return false;
                             }
 
                             result.AddRange(referenced);
                         }
-                        else if (fallback is null || !Substitute(fallback, result, ref budget, depth + 1))
+                        else if (fallback is null || !Substitute(fallback, result, ref budget, depth + 1, nesting))
                         {
                             return false;
                         }
@@ -235,7 +284,7 @@ internal sealed class CssVariables(
                 case CssFunction function when ContainsVar(function.Arguments):
                     {
                         List<CssComponentValue> arguments = [];
-                        if (!Substitute(function.Arguments, arguments, ref budget, depth + 1))
+                        if (--budget < 0 || !Substitute(function.Arguments, arguments, ref budget, depth + 1, nesting + 1))
                         {
                             return false;
                         }
@@ -247,7 +296,7 @@ internal sealed class CssVariables(
                 case CssSimpleBlock block when ContainsVar(block.Content):
                     {
                         List<CssComponentValue> content = [];
-                        if (!Substitute(block.Content, content, ref budget, depth + 1))
+                        if (--budget < 0 || !Substitute(block.Content, content, ref budget, depth + 1, nesting + 1))
                         {
                             return false;
                         }
@@ -256,7 +305,30 @@ internal sealed class CssVariables(
                         break;
                     }
 
+                case CssFunction function:
+                    if (--budget < 0 || (function.Arguments.Count > 0 && (nesting >= MaxNesting || !Measure(function.Arguments, nesting + 1, ref budget))))
+                    {
+                        return false;
+                    }
+
+                    result.Add(value);
+                    break;
+
+                case CssSimpleBlock block:
+                    if (--budget < 0 || (block.Content.Count > 0 && (nesting >= MaxNesting || !Measure(block.Content, nesting + 1, ref budget))))
+                    {
+                        return false;
+                    }
+
+                    result.Add(value);
+                    break;
+
                 default:
+                    if (--budget < 0)
+                    {
+                        return false;
+                    }
+
                     result.Add(value);
                     break;
             }
