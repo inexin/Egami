@@ -60,19 +60,16 @@ internal sealed class MetafileScan
         || (d.Length >= 18 && BinaryPrimitives.ReadUInt16LittleEndian(d) is 1 or 2 && BinaryPrimitives.ReadUInt16LittleEndian(d[2..]) == 9 && BinaryPrimitives.ReadUInt16LittleEndian(d[4..]) is 0x100 or 0x300)
         || (d.Length >= 2 && d[0] == 0x1F && d[1] == 0x8B);
 
+    /// <summary>The most bytes a compressed metafile (WMZ, EMZ) may inflate to.</summary>
+    private const long MaxInflatedBytes = 256 << 20;
+
     /// <summary>Reads a metafile's header and records.</summary>
     /// <exception cref="System.Runtime.InteropServices.ExternalException">Not a metafile GDI+ reads, as GDI+ reports it.</exception>
-    public static MetafileScan Read(byte[] data)
+    public static MetafileScan Read(byte[] data, long maxInflated = MaxInflatedBytes)
     {
-        if (data.Length >= 2 && data[0] == 0x1F && data[1] == 0x8B)
+        if (IsGzip(data))
         {
-            using MemoryStream inflated = new();
-            using (GZipStream zip = new(new MemoryStream(data), CompressionMode.Decompress))
-            {
-                zip.CopyTo(inflated);
-            }
-
-            data = inflated.ToArray();
+            data = Inflate(data, maxInflated);
         }
 
         MetafileScan scan = new(data);
@@ -101,6 +98,41 @@ internal sealed class MetafileScan
         }
 
         return scan;
+    }
+
+    private static bool IsGzip(ReadOnlySpan<byte> d) => d.Length >= 2 && d[0] == 0x1F && d[1] == 0x8B;
+
+    // Gzip data is inflated only as far as it starts like a metafile and stays within the limit.
+    private static byte[] Inflate(byte[] data, long max)
+    {
+        try
+        {
+            using GZipStream zip = new(new MemoryStream(data, writable: false), CompressionMode.Decompress);
+            byte[] buffer = new byte[81920];
+            int read = zip.ReadAtLeast(buffer, 88, throwOnEndOfStream: false);
+            if (IsGzip(buffer.AsSpan(0, read)) || !IsMetafile(buffer.AsSpan(0, read)))
+            {
+                throw GdiErrors.Generic();
+            }
+
+            using MemoryStream inflated = new();
+            do
+            {
+                if (inflated.Length + read > max)
+                {
+                    throw GdiErrors.Generic();
+                }
+
+                inflated.Write(buffer, 0, read);
+            }
+            while ((read = zip.Read(buffer, 0, buffer.Length)) > 0);
+
+            return inflated.ToArray();
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException)
+        {
+            throw GdiErrors.Generic();
+        }
     }
 
     private static short S16(byte[] d, int at) => BinaryPrimitives.ReadInt16LittleEndian(d.AsSpan(at));

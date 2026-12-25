@@ -91,6 +91,14 @@ internal static class Globber
             }
         }
 
+        foreach (InputFile file in files)
+        {
+            if (file.Path is { } path && !file.IsUrl)
+            {
+                session.AddSource(path);
+            }
+        }
+
         return files;
     }
 

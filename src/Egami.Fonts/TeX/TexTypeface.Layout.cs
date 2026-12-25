@@ -18,6 +18,9 @@ internal sealed partial class TexTypefaceBuilder
     // Bytes of subtables past which they are split and go behind 32-bit extension offsets.
     private const int SubtableBytes = 30000;
 
+    // What one first character's ligatures may take: they cannot be split over subtables, whose offsets reach 64 KB.
+    private const int MaxSetBytes = 60000;
+
     private readonly Dictionary<int, TexLigKernRule>[] _rules = new Dictionary<int, TexLigKernRule>[256];
     private readonly Dictionary<(int Code, int First), int> _variants = [];
 
@@ -92,6 +95,12 @@ internal sealed partial class TexTypefaceBuilder
             }
         }
 
+        var setBytes = new int[256];
+        foreach ((int[] codes, _) in found)
+        {
+            setBytes[codes[0]] += 6 + (2 * codes.Length);
+        }
+
         for (int i = 0; i < found.Count; i++)
         {
             (int[] codes, int result) = found[i];
@@ -99,8 +108,10 @@ internal sealed partial class TexTypefaceBuilder
             {
                 if (rule.Op == 0 && Has(next) && Has(rule.Character))
                 {
-                    if (codes.Length < MaxLigatureLength && found.Count < MaxLigatures)
+                    int bytes = 8 + (2 * codes.Length);
+                    if (codes.Length < MaxLigatureLength && found.Count < MaxLigatures && setBytes[codes[0]] + bytes <= MaxSetBytes)
                     {
+                        setBytes[codes[0]] += bytes;
                         found.Add(([.. codes, next], rule.Character));
                     }
                     else

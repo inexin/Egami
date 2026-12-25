@@ -9,6 +9,8 @@ namespace Egami.Fonts.TeX;
 // strike at the size's pixels per em.
 internal sealed partial class TexTypefaceBuilder
 {
+    private long _pixels;
+
     private EmbeddedBitmap? DrawBitmap(int code, OutlineRecorder outline)
     {
         TexBitmapFont bitmaps = _font.BitmapFont!;
@@ -19,6 +21,14 @@ internal sealed partial class TexTypefaceBuilder
             return null;
         }
 
+        // All the characters together may be as large as one frame.
+        SafetyLimits limits = (_font.Library.LoadOptions.Context ?? _font.Library.LoadOptions.EffectiveContext).Limits;
+        _pixels += (long)glyph.MaskWidth * glyph.MaskHeight;
+        if (_pixels > limits.MaxPixels)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limits.MaxPixels, _pixels);
+        }
+
         using Raster<Gray8>? mask = glyph.CreateMask(_font.Library.LoadOptions.Context);
         if (mask is null)
         {
@@ -27,7 +37,9 @@ internal sealed partial class TexTypefaceBuilder
 
         float unit = (float)(UnitsPerEm / pixelsPerEm);
         int width = mask.Width, height = mask.Height, rowBytes = (width + 7) / 8;
-        var bits = new byte[rowBytes * height];
+
+        // The strike holds no glyph over 255 pixels either way, so a larger one needs its outline only.
+        byte[] bits = width <= 255 && height <= 255 ? new byte[rowBytes * height] : [];
 
         // Runs of ink; a run the rows below repeat makes one rectangle with them.
         var open = new Dictionary<(int Left, int Right), int>();
@@ -42,7 +54,11 @@ internal sealed partial class TexTypefaceBuilder
                 {
                     if (x < width && row[x].L >= 128)
                     {
-                        bits[(y * rowBytes) + (x >> 3)] |= (byte)(0x80 >> (x & 7));
+                        if (bits.Length > 0)
+                        {
+                            bits[(y * rowBytes) + (x >> 3)] |= (byte)(0x80 >> (x & 7));
+                        }
+
                         start = start < 0 ? x : start;
                     }
                     else if (start >= 0)

@@ -284,6 +284,9 @@ public sealed partial class IndexedImage : IDisposable
         return shortRows;
     }
 
+    /// <summary>Whether <see cref="ToRaster"/> shows any pixel as other than its index's palette color.</summary>
+    internal bool HasHiddenPixels => _display.Missing is { } missing && missing.AsSpan(0, Width * Height).ContainsAnyExcept((byte)0);
+
     /// <summary>Returns the pooled indices.</summary>
     public void Dispose() => _frame.Dispose();
 

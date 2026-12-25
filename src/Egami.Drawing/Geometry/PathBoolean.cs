@@ -41,7 +41,9 @@ internal static class PathBoolean
         finally
         {
             engine.Reset([], op, tolerance);
-            t_engine = engine;
+
+            // An engine that a very large operation grew is not kept for the thread's life.
+            t_engine = engine.Oversized ? null : engine;
         }
     }
 
@@ -241,7 +243,6 @@ internal static class PathBoolean
         private readonly List<Edge> _live = [];
         private readonly List<double> _areas = [];
         private readonly List<int> _firstHalf = [];
-        private readonly Queue<int> _queue = new();
         private readonly List<Edge> _contour = [];
         private int[] _around = [];
         private int[] _aroundStart = [];
@@ -256,8 +257,23 @@ internal static class PathBoolean
         private int[] _leftmost = [];
         private int[] _pieceOf = [];
         private int[] _winding = [];
-        private bool[] _done = [];
+        private bool[] _inside = [];
+        private int[] _queued = [];
+        private int[] _via = [];
+        private int[] _child = [];
+        private int[] _sibling = [];
         private bool[] _member = [];
+        private readonly List<(int Input, int Count)> _crossed = [];
+
+        // How many inputs the face being visited is inside, and, for a reverse difference of many, the ones it is outside.
+        private int _insideCount;
+        private SortedSet<int>? _outsideInputs;
+
+        // Up to this many inputs a face's membership is folded over all of them; above it, it follows from the running counts.
+        private const int FoldedInputs = 64;
+
+        /// <summary>Whether the engine's arrays have grown past what is worth keeping for the next operation.</summary>
+        internal bool Oversized => _around.Length > 1 << 20 || _edgePool.Count > 1 << 19;
 
         internal void Reset(IReadOnlyList<Path> inputs, PathOp op, double tolerance)
         {
@@ -272,6 +288,8 @@ internal static class PathBoolean
             _vertexNext.Clear();
             _found.Clear();
             _live.Clear();
+            _crossed.Clear();
+            _outsideInputs = null;
             (_snapped, _together, _piecesUsed, _edgesUsed) = (false, false, 0, 0);
         }
 
@@ -1619,49 +1637,37 @@ internal static class PathBoolean
                 }
             }
 
-            // Every face's windings in one array, n to a face; a face not reached yet is marked in done.
-            int n = _inputs.Count;
-            int[] winding = Rent(ref _winding, faces * n);
-            Array.Clear(winding, 0, faces * n);
-            bool[] done = Rent(ref _done, faces);
-            Array.Clear(done, 0, faces);
-            _rays.Build(live);
-            Queue<int> queue = _queue;
-            queue.Clear();
+            // A spanning tree of the faces from each piece's outside, breadth first: each face is reached across one half-edge of
+            // its parent.
+            int[] via = Rent(ref _via, faces), child = Rent(ref _child, faces), sibling = Rent(ref _sibling, faces);
+            Array.Fill(via, -1, 0, faces);
+            Array.Fill(child, -1, 0, faces);
+            int[] queue = Rent(ref _queued, faces);
+            int head = 0, tail = 0;
             for (int piece = 0; piece < points; piece++)
             {
                 int f = outside[piece];
-                if (f < 0)
+                if (f >= 0)
                 {
-                    continue;
+                    via[f] = int.MaxValue;
+                    queue[tail++] = f;
                 }
-
-                _rays.Winding(_vertices[leftmost[piece]], pieceOf, piece, winding.AsSpan(f * n, n));
-                done[f] = true;
-                queue.Enqueue(f);
             }
 
             // Across each edge: the face on its left winds more by the edge's runs than the face on its right.
-            while (queue.Count > 0)
+            while (head < tail)
             {
-                int f = queue.Dequeue();
+                int f = queue[head++];
                 int h = firstHalf[f];
                 do
                 {
                     int other = face[h ^ 1];
-                    if (!done[other])
+                    if (via[other] < 0)
                     {
-                        winding.AsSpan(f * n, n).CopyTo(winding.AsSpan(other * n, n));
-                        int sign = (h & 1) == 0 ? 1 : -1;
-                        Edge e = live[h >> 1];
-                        for (int r = 0; r < e.RunCount; r++)
-                        {
-                            (int input, int count) = e.Run(r);
-                            winding[(other * n) + input] += sign * count;
-                        }
-
-                        done[other] = true;
-                        queue.Enqueue(other);
+                        via[other] = h;
+                        sibling[other] = child[f];
+                        child[f] = other;
+                        queue[tail++] = other;
                     }
 
                     h = next[h];
@@ -1669,17 +1675,65 @@ internal static class PathBoolean
                 while (h != firstHalf[f] && face[h] == f);
             }
 
-            Span<bool> inside = n <= 64 ? stackalloc bool[n] : new bool[n];
-            bool[] member = Rent(ref _member, faces);
-            for (int f = 0; f < faces; f++)
+            // The tree is walked depth first with one winding number to an input, each edge's runs added on the way down and taken
+            // back on the way up, so memory grows with the faces and the inputs, not with their product.
+            int n = _inputs.Count;
+            int[] winding = Rent(ref _winding, n);
+            Array.Clear(winding, 0, n);
+            bool[] inside = Rent(ref _inside, n);
+            Array.Clear(inside, 0, n);
+            _insideCount = 0;
+            if (_op == PathOp.ReverseDifference && n > FoldedInputs)
             {
-                for (int k = 0; k < n; k++)
+                _outsideInputs = new SortedSet<int>(Enumerable.Range(0, n));
+            }
+
+            bool[] member = Rent(ref _member, faces);
+            Array.Clear(member, 0, faces);
+            _rays.Build(live);
+            List<(int Input, int Count)> crossed = _crossed;
+            for (int piece = 0; piece < points; piece++)
+            {
+                int root = outside[piece];
+                if (root < 0)
                 {
-                    int w = winding[(f * n) + k];
-                    inside[k] = _inputs[k].FillRule == FillRule.NonZero ? w != 0 : (w & 1) != 0;
+                    continue;
                 }
 
-                member[f] = PathBoolean.Combine(_op, inside);
+                crossed.Clear();
+                _rays.Winding(_vertices[leftmost[piece]], pieceOf, piece, crossed);
+                foreach ((int input, int count) in crossed)
+                {
+                    Wind(input, count);
+                }
+
+                int f = root;
+                member[f] = Member();
+                while (true)
+                {
+                    int c = child[f];
+                    if (c >= 0)
+                    {
+                        child[f] = sibling[c];
+                        Cross(via[c], 1);
+                        f = c;
+                        member[f] = Member();
+                    }
+                    else if (f != root)
+                    {
+                        Cross(via[f], -1);
+                        f = face[via[f]];
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+
+                foreach ((int input, int count) in crossed)
+                {
+                    Wind(input, -count);
+                }
             }
 
             for (int i = 0; i < live.Count; i++)
@@ -1701,6 +1755,67 @@ internal static class PathBoolean
                 }
 
                 return v;
+            }
+        }
+
+        /// <summary>Adds (<paramref name="direction"/> 1) or takes back (−1) the runs of the edge crossed by a half-edge.</summary>
+        private void Cross(int half, int direction)
+        {
+            int sign = (half & 1) == 0 ? direction : -direction;
+            Edge e = _live[half >> 1];
+            for (int r = 0; r < e.RunCount; r++)
+            {
+                (int input, int count) = e.Run(r);
+                Wind(input, sign * count);
+            }
+        }
+
+        /// <summary>Changes one input's winding number and keeps the running membership counts.</summary>
+        private void Wind(int input, int delta)
+        {
+            int w = _winding[input] += delta;
+            bool now = _inputs[input].FillRule == FillRule.NonZero ? w != 0 : (w & 1) != 0;
+            if (now == _inside[input])
+            {
+                return;
+            }
+
+            _inside[input] = now;
+            _insideCount += now ? 1 : -1;
+            if (now)
+            {
+                _outsideInputs?.Remove(input);
+            }
+            else
+            {
+                _outsideInputs?.Add(input);
+            }
+        }
+
+        /// <summary>Whether the face the winding numbers are at is in the result.</summary>
+        private bool Member()
+        {
+            int n = _inputs.Count;
+            if (n <= FoldedInputs)
+            {
+                return PathBoolean.Combine(_op, _inside.AsSpan(0, n));
+            }
+
+            // The same fold, left to right, from the counts alone.
+            switch (_op)
+            {
+                case PathOp.Union:
+                    return _insideCount > 0;
+                case PathOp.Intersect:
+                    return _insideCount == n;
+                case PathOp.Difference:
+                    return _inside[0] && _insideCount == 1;
+                case PathOp.ReverseDifference:
+                    // Only the unbroken run of inputs the face is inside at the end of the list counts, by its parity.
+                    int run = _outsideInputs!.Count == 0 ? n : n - 1 - _outsideInputs.Max;
+                    return (run & 1) != 0;
+                default:
+                    return (_insideCount & 1) != 0;
             }
         }
 
@@ -2077,10 +2192,10 @@ internal static class PathBoolean
             }
 
             /// <summary>
-            /// Adds each input's crossings of the ray left from <paramref name="at"/> to <paramref name="winding"/>, through the edges
+            /// Lists in <paramref name="crossed"/> each input's crossings of the ray left from <paramref name="at"/>, through the edges
             /// of every piece but <paramref name="piece"/>.
             /// </summary>
-            internal void Winding(D2 at, int[] pieceOf, int piece, Span<int> winding)
+            internal void Winding(D2 at, int[] pieceOf, int piece, List<(int Input, int Count)> crossed)
             {
                 int bucket = Bucket(at.Y);
                 for (int k = _start[bucket]; k < _start[bucket + 1]; k++)
@@ -2103,7 +2218,7 @@ internal static class PathBoolean
                     for (int r = 0; r < e.RunCount; r++)
                     {
                         (int input, int count) = e.Run(r);
-                        winding[input] += down ? count : -count;
+                        crossed.Add((input, down ? count : -count));
                     }
                 }
             }

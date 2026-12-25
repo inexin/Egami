@@ -236,6 +236,7 @@ internal static class MetadataCommands
         Action<RasterMetadata> edit = change();
         Plan plan = new([new EditItem(name, image => edit(image.Metadata)), new SaveItem(save)], ReadSpec.Default);
         MetadataEdits.Done?[] done = new MetadataEdits.Done?[inputs.Count];
+        Batch.CheckOutputs(session, inputs, file => [MetadataEdits.Target(session, new InputSource(file), save, output).Path]);
         try
         {
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>

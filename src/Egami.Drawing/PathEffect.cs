@@ -574,7 +574,7 @@ public abstract record class PathEffect
             ];
             RectF box = RectF.FromPoints(corners);
             // The cells' centers, as Skia's lattice has them.
-            float left = MathF.Ceiling(box.Left - 0.5f) + 0.5f, top = MathF.Ceiling(box.Top - 0.5f) + 0.5f;
+            double left = Math.Ceiling(box.Left - 0.5) + 0.5, top = Math.Ceiling(box.Top - 0.5) + 0.5;
             double columns = Math.Floor(box.Right - left) + 1, rows = Math.Floor(box.Bottom - top) + 1;
             if (!(columns > 0 && rows > 0))
             {
@@ -587,11 +587,12 @@ public abstract record class PathEffect
             }
 
             PathBuilder builder = new();
-            for (float j = top; j <= box.Bottom; j++)
+            // Cells are counted with integers: far from the origin, a float coordinate plus one is the same float.
+            for (int j = 0; j < (int)rows; j++)
             {
-                for (float i = left; i <= box.Right; i++)
+                for (int i = 0; i < (int)columns; i++)
                 {
-                    Vector2 point = Vector2.Transform(new Vector2(i, j), Lattice);
+                    Vector2 point = Vector2.Transform(new Vector2((float)(left + i), (float)(top + j)), Lattice);
                     if (path.Contains(point))
                     {
                         builder.AddPath(Shape, Matrix3x2.CreateTranslation(point));

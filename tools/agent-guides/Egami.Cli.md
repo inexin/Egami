@@ -45,7 +45,7 @@ vector drawings and Lottie animations; `egami formats` lists them.
   `--recursive`. `-` reads standard input.
 - `-o` is a file, a folder or a template with `{name}`, `{ext}`, `{dir}`, `{index}` and `{format}`. The extension picks the
   format; `-f` names it when the extension does not say.
-- Outputs never replace inputs unless `--in-place` is given.
+- Outputs never replace inputs unless `--in-place` is given, and two inputs never write one file.
 - Results (`info`, `stats`, `compare`) go to standard output; messages go to standard error. Add `--json` where a script reads
   the result, and `-q` to keep only errors.
 - Batches run one file per processor (`--jobs` changes that) and keep going past a failed file; `--fail-fast` stops at the

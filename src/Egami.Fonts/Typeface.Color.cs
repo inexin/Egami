@@ -221,7 +221,7 @@ public sealed partial class Typeface
     {
         CpalTable cpal = Cpal;
         int index = cpal.Choose(palette);
-        Rgba8[] colors = index < 0 ? [] : (Rgba8[])cpal.Palettes[index].Clone();
+        Rgba8[] colors = index < 0 ? [] : cpal.Palettes[index].ToArray();
         if (palette.Overrides.Count == 0)
         {
             return colors;

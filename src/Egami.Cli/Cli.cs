@@ -55,7 +55,7 @@ internal static class Cli
                 return RunCommand.Execute(session, args[1..]);
             }
 
-            ParseResult result = root.Parse(SvgOptions.Normalize(args), new ParserConfiguration { EnablePosixBundling = false });
+            ParseResult result = root.Parse(SvgOptions.Normalize(args), ResponseFiles.Configure(session, args));
             if (result.Errors.Count > 0 && result.Action is not System.CommandLine.Help.HelpAction)
             {
                 bool atRoot = result.CommandResult.Command == root;

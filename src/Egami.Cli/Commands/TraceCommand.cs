@@ -89,6 +89,12 @@ internal static class TraceCommand
             }
 
             BatchOptions batch = options.Batch(session, result) with { Jobs = template.IsStdout || previewTemplate?.IsStdout == true ? 1 : result.GetValue(options.Jobs) };
+            Batch.CheckOutputs(session, inputs, file =>
+            {
+                InputSource source = new(file);
+                string svgPath = Target(session, template, source, "svg");
+                return previewTemplate is null ? [svgPath] : [svgPath, Target(session, previewTemplate, source, "png")];
+            });
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
                 using Raster image = input.Load(session, new Formats.ReaderOptions { Frames = ..1 });

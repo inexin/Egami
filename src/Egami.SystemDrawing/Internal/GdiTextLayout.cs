@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Egami.Fonts.Shaping;
+using Egami.Fonts.Unicode;
 using Egami.SystemDrawing.Text;
 
 using EgamiFonts = Egami.Fonts;
@@ -23,11 +24,16 @@ internal sealed class GdiTextLayout
         Features = [new FontFeature(new EgamiFonts.FontTag("liga"), 0), new FontFeature(new EgamiFonts.FontTag("clig"), 0)],
     };
 
+    private static readonly ShapingOptions s_leftToRight = s_noLigatures with { Direction = TextDirection.LeftToRight };
+
+    private static readonly ShapingOptions s_rightToLeft = s_noLigatures with { Direction = TextDirection.RightToLeft };
+
     private readonly string _text;
-    // The original index of each character, and whether the hotkey prefix marks it; null when the text has no prefixes, so the
-    // indices are the same and nothing is marked.
+    // The bidi level of each character, or null when every one runs left to right.
+    private readonly byte[]? _levels;
+    // The original index of each character, complemented where the hotkey prefix marks it; null when the text has no prefixes, so
+    // the indices are the same and nothing is marked.
     private readonly int[]? _source;
-    private readonly bool[]? _hotkey;
     private readonly float[] _advance;
     private readonly float[] _drawAdvance;
     private readonly List<(ushort Glyph, float Dx, float Dy)>?[] _glyphs;
@@ -38,12 +44,11 @@ internal sealed class GdiTextLayout
     private readonly EgamiFonts.Font _font;
     private readonly bool _sizeOnly;
 
-    private GdiTextLayout(string text, int[]? source, bool[]? hotkey, Font font, float em, SizeF box, StringFormat format, float gridScale, bool glyphs, bool sizeOnly)
+    private GdiTextLayout(string text, int[]? source, Font font, float em, SizeF box, StringFormat format, float gridScale, bool glyphs, bool sizeOnly)
     {
         _sizeOnly = sizeOnly;
         _text = text;
         _source = source;
-        _hotkey = hotkey;
         _em = em;
         _format = format;
         bool typographic = format.Typographic;
@@ -55,6 +60,7 @@ internal sealed class GdiTextLayout
         Ascent = em * ascent / emHeight;
         Descent = em * descent / emHeight;
         _font = font.ToEgamiFont(em, kerning: false);
+        _levels = Levels(text, RightToLeft);
 
         // Advances per character from the shaped paragraphs: widened design advances for the layout, and for drawing the hinted
         // advances at the device size GDI+ places glyphs by (grid-fitted, or near design with the typographic format).
@@ -137,13 +143,12 @@ internal sealed class GdiTextLayout
         bool prefix = format.HotkeyPrefix != HotkeyPrefix.None;
         if (!prefix || !text.Contains('&'))
         {
-            return new GdiTextLayout(text.ToString(), null, null, font, em, box, format, gridScale, glyphs, sizeOnly);
+            return new GdiTextLayout(text.ToString(), null, font, em, box, format, gridScale, glyphs, sizeOnly);
         }
 
         // The hotkey prefix: an ampersand marks the next character (Show underlines it); two make one ampersand.
         var display = new System.Text.StringBuilder(text.Length);
         List<int> source = new(text.Length);
-        List<bool> hotkey = new(text.Length);
         for (int i = 0; i < text.Length; i++)
         {
             bool mark = false;
@@ -154,11 +159,10 @@ internal sealed class GdiTextLayout
             }
 
             display.Append(text[i]);
-            source.Add(i);
-            hotkey.Add(mark);
+            source.Add(mark ? ~i : i);
         }
 
-        return new GdiTextLayout(display.ToString(), [.. source], [.. hotkey], font, em, box, format, gridScale, glyphs, sizeOnly);
+        return new GdiTextLayout(display.ToString(), [.. source], font, em, box, format, gridScale, glyphs, sizeOnly);
     }
 
     /// <summary>Gets the size MeasureString reports: the widest line and the padding, the lines and an eighth em.</summary>
@@ -248,7 +252,7 @@ internal sealed class GdiTextLayout
         {
             foreach (Item item in line.Items)
             {
-                if (item.Char >= 0 && _hotkey is not null && _hotkey[item.Char])
+                if (item.Char >= 0 && _source is not null && _source[item.Char] < 0)
                 {
                     yield return (line, line.X + item.X, line.X + item.X + item.Advance);
                 }
@@ -278,35 +282,85 @@ internal sealed class GdiTextLayout
         }
     }
 
+    private ShapingOptions Shaping => _levels is null ? s_noLigatures : RightToLeft ? s_rightToLeft : s_leftToRight;
+
+    private bool RightToLeft => (_format.FormatFlags & StringFormatFlags.DirectionRightToLeft) != 0;
+
+    // As GDI+, the paragraph runs left to right whatever its first letter, unless the format says right to left.
+    private static byte[]? Levels(string text, bool rightToLeft)
+    {
+        if (!rightToLeft && !MayRunRightToLeft(text))
+        {
+            return null;
+        }
+
+        using BidiResult bidi = Bidi.Resolve(text, rightToLeft ? TextDirection.RightToLeft : TextDirection.LeftToRight);
+        return bidi.Levels.ContainsAnyExcept((byte)0) ? bidi.Levels.ToArray() : null;
+    }
+
+    // Whether the text has a character of a right-to-left script's blocks, or a bidi control that turns text around.
+    private static bool MayRunRightToLeft(ReadOnlySpan<char> text)
+    {
+        int first = text.IndexOfAnyExceptInRange('\0', '\u058F');
+        for (int i = first; i >= 0 && i < text.Length; i++)
+        {
+            if (text[i] is (>= '\u0590' and <= '\u08FF') or '\u200F' or '\u202B' or '\u202E' or '\u2067' or (>= '\uD802' and <= '\uD803')
+                or (>= '\uD83A' and <= '\uD83B') or (>= '\uFB1D' and <= '\uFDFF') or (>= '\uFE70' and <= '\uFEFC'))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Where each glyph's cluster stands on the pen, as positions. In a left-to-right cluster that is where the glyphs are; in a
+    // right-to-left one the marks stand before their base and are offset from it, so it is where the last glyph, the base, is.
+    private Vector2[] Pens(string piece, int start, EgamiFonts.GlyphRun run)
+    {
+        ReadOnlySpan<int> clusters = run.Clusters;
+        Vector2[] pens = run.Positions.ToArray();
+        for (int g = run.Count - 2; g >= 0; g--)
+        {
+            if (clusters[g] == clusters[g + 1] && (_levels![Math.Clamp(clusters[g], 0, piece.Length - 1) + start] & 1) != 0)
+            {
+                pens[g] = pens[g + 1];
+            }
+        }
+
+        return pens;
+    }
+
     private void Shape(EgamiFonts.Font font, int start, int end, float scale, float widen, float[] advances, bool keepGlyphs)
     {
         string piece = _text[start..end];
-        EgamiFonts.GlyphRun run = ShapeCache.Shape(font, piece, s_noLigatures);
+        EgamiFonts.GlyphRun run = ShapeCache.Shape(font, piece, Shaping);
         ReadOnlySpan<ushort> glyphs = run.Glyphs;
         ReadOnlySpan<Vector2> positions = run.Positions;
         ReadOnlySpan<int> clusters = run.Clusters;
+        ReadOnlySpan<Vector2> pens = _levels is null ? positions : Pens(piece, start, run);
         for (int g = 0; g < glyphs.Length; g++)
         {
             int c = Math.Clamp(clusters[g], 0, piece.Length - 1) + start;
-            float next = g + 1 < glyphs.Length ? positions[g + 1].X : run.Advance;
-            advances[c] += (next - positions[g].X) * scale * widen;
+            float next = g + 1 < glyphs.Length ? pens[g + 1].X : run.Advance;
+            advances[c] += (next - pens[g].X) * scale * widen;
             if (!keepGlyphs)
             {
                 continue;
             }
 
             List<(ushort, float, float)> list = _glyphs[c] ??= [];
-            float clusterStart = positions[g].X;
+            float clusterStart = pens[g].X;
             for (int h = g - 1; h >= 0 && clusters[h] == clusters[g]; h--)
             {
-                clusterStart = positions[h].X;
+                clusterStart = pens[h].X;
             }
 
             list.Add((glyphs[g], (positions[g].X - clusterStart) * scale, positions[g].Y * scale));
         }
     }
 
-    private int Source(int i) => _source is null ? i : _source[i];
+    private int Source(int i) => _source is null ? i : _source[i] < 0 ? ~_source[i] : _source[i];
 
     private bool Wraps => (_format.FormatFlags & StringFormatFlags.NoWrap) == 0 && !float.IsPositiveInfinity(_available);
 
@@ -428,9 +482,13 @@ internal sealed class GdiTextLayout
 
         // Alignment goes by the width as placed.
         float placed = ReferenceEquals(_drawAdvance, _advance) ? line.Width : inked;
+        if (_levels is not null)
+        {
+            Reorder(line, placed);
+        }
 
         line.Top = Lines.Count * LineSpacing;
-        bool rtl = (_format.FormatFlags & StringFormatFlags.DirectionRightToLeft) != 0;
+        bool rtl = RightToLeft;
         StringAlignment align = _format.Alignment;
         if (rtl)
         {
@@ -442,6 +500,77 @@ internal sealed class GdiTextLayout
             ? align switch { StringAlignment.Center => -(placed / 2) - _pad, StringAlignment.Far => -placed - (2 * _pad), _ => 0 }
             : align switch { StringAlignment.Center => (room - placed) / 2, StringAlignment.Far => room - placed, _ => 0 });
         Lines.Add(line);
+    }
+
+    // Moves a line's characters from their logical places to their visual ones (UAX #9, rules L1 and L2), each stretch between
+    // tabs on its own. A right-to-left line is then mirrored about its width, so its tab stops count from the right and trailing
+    // spaces hang off the left.
+    private void Reorder(Line line, float placed)
+    {
+        List<Item> items = line.Items;
+        int paragraph = RightToLeft ? 1 : 0;
+        int start = 0;
+        for (int k = 1; k <= items.Count; k++)
+        {
+            if (k == items.Count || (items[k - 1].Char >= 0 && items[k].Char >= 0 && _text.AsSpan(items[k - 1].Char, items[k].Char - items[k - 1].Char).Contains('\t')))
+            {
+                ReorderStretch(items, start, k - start, paragraph);
+                start = k;
+            }
+        }
+
+        if (paragraph == 1)
+        {
+            for (int k = 0; k < items.Count; k++)
+            {
+                items[k] = items[k] with { X = placed - items[k].X - items[k].Advance };
+            }
+        }
+    }
+
+    private void ReorderStretch(List<Item> items, int start, int count, int paragraph)
+    {
+        byte[] levels = new byte[count];
+        int[] order = new int[count];
+        int highest = 0;
+        bool trailing = true;
+        for (int i = count - 1; i >= 0; i--)
+        {
+            int c = items[start + i].Char;
+            trailing &= c >= 0 && Space(c);
+            levels[i] = c < 0 || trailing ? (byte)paragraph : _levels![c];
+            order[i] = start + i;
+            highest = Math.Max(highest, levels[i]);
+        }
+
+        // Reverse the runs at each level from the highest down; level 1 of a right-to-left line is the mirroring.
+        for (int level = highest; level > paragraph; level--)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                int end = i;
+                while (end < count && levels[order[end] - start] >= level)
+                {
+                    end++;
+                }
+
+                if (end > i)
+                {
+                    order.AsSpan(i, end - i).Reverse();
+                    i = end;
+                }
+            }
+        }
+
+        if (highest > paragraph)
+        {
+            float x = items[start].X;
+            foreach (int k in order)
+            {
+                items[k] = items[k] with { X = x };
+                x += items[k].Advance;
+            }
+        }
     }
 
     /// <summary>Where a line starting at <paramref name="start"/> breaks: after the last space or hyphen that fits, else mid-word.</summary>

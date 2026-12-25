@@ -121,6 +121,7 @@ internal static class DicomCommands
             List<InputFile> files = Globber.Expand(session, result.GetValue(inputs) ?? [], result.GetValue(recursive));
             GlobalOptions.Configure(session, result, files.Count > 1 && jobCount != 1 ? 1 : 0);
             Dictionary<InputFile, string> paths = Outputs(session, result.GetValue(output), files);
+            Batch.CheckOutputs(session, files, file => [paths[file]]);
             if (newKey is not null)
             {
                 string keyPath = session.ResolvePath(result.GetValue(saveKey)!);

@@ -41,6 +41,20 @@ public class SvgCanvasRoundTripTests(ITestOutputHelper output)
             c.FillCircle(new Vector2(50, 110), 35, new RadialGradient(new Vector2(50, 110), 18, s_rainbow) { Tile = TileMode.Mirror });
             c.FillCircle(new Vector2(150, 110), 35, new ConicalGradient(new Vector2(140, 100), 5, new Vector2(150, 110), 35, s_rainbow));
         },
+        ["image-mask"] = c =>
+        {
+            using Raster<Gray8> gray = Raster.Create(8, 8, new Gray8(0));
+            using Raster<Rgba8> alpha = Raster.Create(8, 8, new Rgba8(0, 0, 0, 0));
+            for (int i = 0; i < 64; i++)
+            {
+                gray.Row(i / 8)[i % 8] = new Gray8((byte)((i / 8 + (i % 8)) % 2 == 0 ? 255 : 64));
+                alpha.Row(i / 8)[i % 8] = new Rgba8(0, 0, 0, (byte)(i * 4));
+            }
+
+            var nearest = new SamplingOptions { Filter = ResampleFilter.Nearest };
+            c.DrawImageMask(gray, new RectF(10, 10, 80, 80), new SolidPaint(new Rgba8(200, 40, 40, 255)), nearest);
+            c.DrawImageMask(alpha, new RectF(110, 10, 80, 80), new LinearGradient(new Vector2(110, 0), new Vector2(190, 0), s_rainbow), nearest);
+        },
         ["sweep-fallback"] = c => c.FillCircle(new Vector2(100, 75), 60, new SweepGradient(new Vector2(100, 75), s_rainbow)),
         ["patterns"] = c =>
         {

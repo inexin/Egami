@@ -51,6 +51,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="Egami.Tests" />
     <InternalsVisibleTo Include="Egami.Benchmarks" />
+    <InternalsVisibleTo Include="Egami.Cli" />
     <InternalsVisibleTo Include="Egami.Fuzz" />
     <!-- Egami.Heic plugs its HEVC decoder into the HEIF reader, at exactly this version (2.9.4 design, question 8). -->
     <InternalsVisibleTo Include="Egami.Heic" />

@@ -17,12 +17,21 @@ internal sealed class NameTable
 
     public FontNameRecord[] Records { get; }
 
+    // Each id's English value, built for tables too long to search for every id asked.
+    private Dictionary<int, string>? _english;
+
     /// <summary>
     /// Returns the English value of <paramref name="nameId"/>: Windows US English first, then any Windows English, then Mac English,
     /// then Unicode platform, then the first record of that id; <see langword="null"/> when there is none.
     /// </summary>
     public string? GetEnglish(int nameId)
     {
+        if (Records.Length > 256)
+        {
+            Dictionary<int, string> english = Volatile.Read(ref _english) ?? Index();
+            return english.GetValueOrDefault(nameId);
+        }
+
         FontNameRecord? best = null;
         int bestRank = int.MaxValue;
         foreach (FontNameRecord record in Records)
@@ -32,14 +41,7 @@ internal sealed class NameTable
                 continue;
             }
 
-            int rank = record switch
-            {
-                { PlatformId: 3, LanguageId: 0x409 } => 0,
-                { PlatformId: 3 } when (record.LanguageId & 0x3FF) == 0x09 => 1,
-                { PlatformId: 1, EncodingId: 0, LanguageId: 0 } => 2,
-                { PlatformId: 0 } => 3,
-                _ => 4,
-            };
+            int rank = Rank(record);
             if (rank < bestRank)
             {
                 best = record;
@@ -48,6 +50,32 @@ internal sealed class NameTable
         }
 
         return best?.Value;
+    }
+
+    private static int Rank(FontNameRecord record) => record switch
+    {
+        { PlatformId: 3, LanguageId: 0x409 } => 0,
+        { PlatformId: 3 } when (record.LanguageId & 0x3FF) == 0x09 => 1,
+        { PlatformId: 1, EncodingId: 0, LanguageId: 0 } => 2,
+        { PlatformId: 0 } => 3,
+        _ => 4,
+    };
+
+    private Dictionary<int, string> Index()
+    {
+        var best = new Dictionary<int, (int Rank, string Value)>();
+        foreach (FontNameRecord record in Records)
+        {
+            int rank = Rank(record);
+            if (record.Value.Length != 0 && (!best.TryGetValue(record.NameId, out var held) || rank < held.Rank))
+            {
+                best[record.NameId] = (rank, record.Value);
+            }
+        }
+
+        var english = best.ToDictionary(p => p.Key, p => p.Value.Value);
+        Volatile.Write(ref _english, english);
+        return english;
     }
 
     public static NameTable Read(ReadOnlySpan<byte> data, long offset)

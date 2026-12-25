@@ -121,6 +121,7 @@ internal sealed partial class TrueTypeInterpreter
                     break;
                 case 0x1B: // ELSE: the IF branch ran, skip to EIF
                     next = SkipBranch(code, ip, stopAtElse: false);
+                    Charge((next - ip) >> 2);
                     break;
                 case 0x1C: // JMPR
                     next = Jump(code, ip, Pop());
@@ -176,6 +177,7 @@ internal sealed partial class TrueTypeInterpreter
 
                         int v = _stack[_sp - k];
                         Array.Copy(_stack, _sp - k + 1, _stack, _sp - k, k - 1);
+                        Charge((k - 1) >> 4);
                         _stack[_sp - 1] = v;
                         break;
                     }
@@ -238,6 +240,7 @@ internal sealed partial class TrueTypeInterpreter
 
                         _functions[f] = new Def(code, next, true);
                         next = SkipDefinition(code, ip);
+                        Charge((next - ip) >> 2);
                         break;
                     }
 
@@ -246,6 +249,7 @@ internal sealed partial class TrueTypeInterpreter
                         int opcode = Pop();
                         _instructionDefs[opcode & 0xFF] = new Def(code, next, true);
                         next = SkipDefinition(code, ip);
+                        Charge((next - ip) >> 2);
                         break;
                     }
 
@@ -466,6 +470,7 @@ internal sealed partial class TrueTypeInterpreter
                     if (Pop() == 0)
                     {
                         next = SkipBranch(code, ip, stopAtElse: true);
+                        Charge((next - ip) >> 2);
                     }
 
                     break;
@@ -700,6 +705,16 @@ internal sealed partial class TrueTypeInterpreter
     }
 
     private int Pop() => _sp > 0 ? _stack[--_sp] : 0;
+
+    // Instructions that walk code, points or the stack cost more than one of the budget, so it bounds the time too.
+    private void Charge(int cost) => _budget -= cost;
+
+    // The loop count of an instruction that repeats, charged for its repeats.
+    private int TakeLoop()
+    {
+        Charge(_gs.Loop - 1);
+        return _gs.Loop;
+    }
 
     // |v| wrapping like the rest of the arithmetic: int.MinValue stays as it is instead of throwing.
     internal static int Abs(int v) => v < 0 ? unchecked(-v) : v;

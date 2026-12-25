@@ -103,10 +103,95 @@ internal static class Batch
         return limited > 0 ? ExitCodes.Limit : failed > 0 ? ExitCodes.Failed : ExitCodes.Success;
     }
 
-    /// <summary>Whether two paths name the same file.</summary>
+    /// <summary>Whether two paths name the same file, however they are written, links followed.</summary>
     public static bool SamePath(string a, string b)
     {
-        return a != "-" && b != "-" && string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+        if (a == "-" || b == "-")
+        {
+            return false;
+        }
+
+        if (string.Equals(Path.GetFullPath(a), Path.GetFullPath(b), PathPolicy.Comparison))
+        {
+            return true;
+        }
+
+        // A file that is there and one that is not are two files, which is the usual case of a new output.
+        return File.Exists(a) == File.Exists(b) && string.Equals(FileKey(a), FileKey(b), PathPolicy.Comparison);
+    }
+
+    /// <summary>
+    /// Refuses a batch in which one input's output would replace another input (without <c>--in-place</c>) or another
+    /// input's output. Call it before <see cref="Run"/>, so that nothing is written when it refuses.
+    /// </summary>
+    /// <param name="session">The session.</param>
+    /// <param name="inputs">The batch's inputs.</param>
+    /// <param name="outputs">The full paths an input writes. An input it cannot tell for, such as a damaged file, is left to the batch.</param>
+    /// <exception cref="UsageException">Two files of the batch would get in each other's way.</exception>
+    public static void CheckOutputs(CliHostSession session, IReadOnlyList<InputFile> inputs, Func<InputFile, IEnumerable<string>> outputs)
+    {
+        if (inputs.Count < 2)
+        {
+            return;
+        }
+
+        StringComparer comparer = StringComparer.FromComparison(PathPolicy.Comparison);
+        Dictionary<string, InputFile> sources = new(comparer);
+        foreach (InputFile input in inputs)
+        {
+            if (input.Path is { } path && !input.IsUrl)
+            {
+                sources.TryAdd(FileKey(path), input);
+            }
+        }
+
+        Dictionary<string, InputFile> claimed = new(comparer);
+        foreach (InputFile input in inputs)
+        {
+            // Standard input can only be read once, by the batch itself.
+            if (input.IsStdin)
+            {
+                continue;
+            }
+
+            string[] paths;
+            try
+            {
+                paths = [.. outputs(input)];
+            }
+            catch (Exception error) when (error is not UsageException && session.Failure(error) is not null)
+            {
+                continue;
+            }
+
+            foreach (string path in paths)
+            {
+                if (path == "-")
+                {
+                    continue;
+                }
+
+                string key = FileKey(path);
+                if (!session.InPlace && sources.TryGetValue(key, out InputFile? source) && source != input)
+                {
+                    throw new UsageException($"{input.Display}: the output would replace the input {source.Display}; give another -o, or --in-place to replace it.");
+                }
+
+                if (claimed.TryGetValue(key, out InputFile? other) && other != input)
+                {
+                    throw new UsageException($"{other.Display} and {input.Display} would both write {path}; use a template that tells them apart, such as out/{{dir}}/{{name}}.{{ext}}.");
+                }
+
+                claimed[key] = input;
+            }
+        }
+    }
+
+    /// <summary>The one name a file goes by: its full path with links followed, or as written when that cannot be told.</summary>
+    internal static string FileKey(string path)
+    {
+        string full = Path.GetFullPath(path);
+        return PathPolicy.RealPath(full) ?? full;
     }
 }
 
@@ -134,6 +219,7 @@ internal static class Output
         }
 
         session.Paths?.Check(Path.GetFullPath(path, session.WorkingDirectory));
+        session.CheckNotAnInput(Path.GetFullPath(path, session.WorkingDirectory));
         string? folder = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(folder))
         {

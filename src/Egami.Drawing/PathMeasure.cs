@@ -62,6 +62,9 @@ public sealed class ContourMeasure
     private static readonly double[] Nodes = [0, -0.5384693101056831, 0.5384693101056831, -0.9061798459386640, 0.9061798459386640];
     private static readonly double[] Weights = [0.5688888888888889, 0.4786286704993665, 0.4786286704993665, 0.2369268850561891, 0.2369268850561891];
 
+    // How many table entries one segment's length may take before the rest of it is accepted as it stands.
+    private const int MaxIntervals = 4096;
+
     private readonly Segment[] _segments;
 
     // Where each segment starts along the contour; one more entry at the end for the total.
@@ -302,21 +305,24 @@ public sealed class ContourMeasure
     {
         // Start from quarters, so short wiggles inside one interval cannot hide from the comparison.
         double total = 0;
+
+        // The speed carries rounding noise in proportion to the coordinates, so splitting cannot agree more closely than that.
+        double tolerance = Math.Max(1e-6, 1e-12 * s.Hull());
         for (int i = 0; i < 4; i++)
         {
             double a = i / 4.0, b = (i + 1) / 4.0;
-            total = Adaptive(s, a, b, GaussLegendre(s, a, b), total, 0, ts, lengths);
+            total = Adaptive(s, a, b, GaussLegendre(s, a, b), total, 0, tolerance, ts, lengths);
         }
 
         return total;
     }
 
-    private static double Adaptive(Segment s, double a, double b, double whole, double before, int depth, List<double> ts, List<double> lengths)
+    private static double Adaptive(Segment s, double a, double b, double whole, double before, int depth, double tolerance, List<double> ts, List<double> lengths)
     {
         double m = (a + b) / 2;
         double left = GaussLegendre(s, a, m), right = GaussLegendre(s, m, b);
         double error = Math.Abs(left + right - whole);
-        if (depth >= 30 || error <= Math.Max(1e-6 * (b - a), 1e-14 * Math.Abs(whole)) || !double.IsFinite(error))
+        if (depth >= 30 || ts.Count >= MaxIntervals || error <= Math.Max(tolerance * (b - a), 1e-14 * Math.Abs(whole)) || !double.IsFinite(error))
         {
             double total = before + left + right;
             ts.Add(m);
@@ -326,8 +332,8 @@ public sealed class ContourMeasure
             return total;
         }
 
-        double afterLeft = Adaptive(s, a, m, left, before, depth + 1, ts, lengths);
-        return Adaptive(s, m, b, right, afterLeft, depth + 1, ts, lengths);
+        double afterLeft = Adaptive(s, a, m, left, before, depth + 1, tolerance, ts, lengths);
+        return Adaptive(s, m, b, right, afterLeft, depth + 1, tolerance, ts, lengths);
     }
 
     private static double GaussLegendre(Segment s, double a, double b)

@@ -52,9 +52,13 @@ order of a batch never depend on the file system.
 | `web/{dir}/{name}.webp` | A template: `{name}` (the input's name without extension), `{ext}` (its extension), `{dir}` (its folder below the glob's start), `{index}` (its position from 0, padded with `{index:000}`), `{format}` (the output format's extension). `{{` and `}}` write braces. |
 | `-` | Standard output. The format is `--format`, or the input's. |
 
-With several inputs, `-o` must be a folder or a template that names each input. An output never replaces its input unless
-`--in-place` is given; `--in-place` without `-o` writes each file over itself. Files are written to a temporary name first and
-replace the target only when complete.
+With several inputs, `-o` must be a folder or a template that names each input. An output never replaces an input, its own or
+another, unless `--in-place` is given; `--in-place` without `-o` writes each file over itself. Two inputs never write one
+file: egami refuses such a batch before it writes anything. Files are written to a temporary name first and replace the target
+only when complete.
+
+On a command line, `@args.rsp` reads more arguments from the file `args.rsp`. An argument that names a file as
+written, such as `@2x.png`, has a wildcard or names an output (the value of `-o`) is taken as it stands. A call to the `mcp` server reads no such files.
 
 ## Formats and writer settings
 

@@ -814,11 +814,12 @@ internal sealed partial class LayoutApplier
         return true;
     }
 
-    private static int ResolveCrossOffset(GlyphPos[] pos, int len, int glyphPos, LayoutDirection direction)
+    internal static int ResolveCrossOffset(GlyphPos[] pos, int len, int glyphPos, LayoutDirection direction)
     {
         bool horizontal = IsHorizontalDirection(direction);
         int offset = horizontal ? pos[glyphPos].YOffset : pos[glyphPos].XOffset;
-        while ((pos[glyphPos].AttachType & AttachTypeCursive) != 0)
+        // A chain visits each glyph at most once; links that lead round in a ring are followed no further than that.
+        for (int steps = 0; steps < len && (pos[glyphPos].AttachType & AttachTypeCursive) != 0; steps++)
         {
             int chain = pos[glyphPos].AttachChain;
             if (chain == 0)

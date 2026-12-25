@@ -57,6 +57,11 @@ internal sealed partial class TrueTypeInterpreter
 {
     private const int Fpgm = 1, Prep = 2, GlyphRange = 3;
 
+    // The most a budget gets however long the program or many the points are, and what all the programs of one composite glyph share.
+    private const long MaxProgramBudget = 16_000_000;
+    private const long MaxGlyphBudget = 4_000_000;
+    private const long MaxHintBudget = 16_000_000;
+
     private readonly HintingData _data;
     private readonly InterpreterTarget _target;
     private readonly Def[] _functions;
@@ -75,6 +80,7 @@ internal sealed partial class TrueTypeInterpreter
     private Zone _glyph;
     private int _sp;
     private long _budget;
+    private long _allowance = long.MaxValue;
     private int _range;
     private bool _iupX;
     private bool _iupY;
@@ -140,7 +146,7 @@ internal sealed partial class TrueTypeInterpreter
             _storage = new int[Math.Max(_data.MaxStorage, 0)];
             _cvt = [];
             _gs = new GraphicsState();
-            _fpgmFailed = !Run(Fpgm, _data.Fpgm, Empty, 100_000 + (100L * _data.Fpgm.Length));
+            _fpgmFailed = !Run(Fpgm, _data.Fpgm, Empty, Math.Min(MaxProgramBudget, 100_000 + (100L * _data.Fpgm.Length)));
         }
 
         if (_fpgmFailed)
@@ -158,7 +164,7 @@ internal sealed partial class TrueTypeInterpreter
         _twilight.Reset();
         _gs = new GraphicsState();
         _glyphScale = scale;
-        if (!Run(Prep, _data.Prep, Empty, 300_000 + (22L * _cvt.Length) + (100L * _data.Prep.Length)))
+        if (!Run(Prep, _data.Prep, Empty, Math.Min(MaxProgramBudget, 300_000 + (22L * _cvt.Length) + (100L * _data.Prep.Length))))
         {
             return false;
         }
@@ -167,6 +173,9 @@ internal sealed partial class TrueTypeInterpreter
         IsReady = true;
         return true;
     }
+
+    /// <summary>Gives the programs of the next glyph, its components' among them, one budget to share.</summary>
+    internal void StartGlyph() => _allowance = MaxHintBudget;
 
     /// <summary>
     /// Runs a glyph's program on <paramref name="glyph"/>. Its control value and storage writes are dropped afterwards. With
@@ -181,6 +190,13 @@ internal sealed partial class TrueTypeInterpreter
             return IsReady;
         }
 
+        // Every run copies the control values and storage, so the copies count too.
+        _allowance -= (_cvt.Length + _storage.Length) >> 4;
+        if (_allowance <= 0)
+        {
+            return false;
+        }
+
         int[] cvt = _cvt, storage = _storage;
         _cvt = (int[])cvt.Clone();
         _storage = (int[])storage.Clone();
@@ -190,7 +206,10 @@ internal sealed partial class TrueTypeInterpreter
             _composite = composite;
             _glyphScale = composite ? 0x10000 : Scale;
             long budget = Math.Max(100_000L, 1000L * (glyph.Count + cvt.Length)) + (100L * program.Length);
-            return Run(GlyphRange, program, glyph, budget);
+            budget = Math.Min(Math.Min(budget, MaxGlyphBudget), _allowance);
+            bool ran = Run(GlyphRange, program, glyph, budget);
+            _allowance -= budget - Math.Max(0, _budget);
+            return ran;
         }
         finally
         {

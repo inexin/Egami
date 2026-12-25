@@ -551,4 +551,98 @@ public class TextTests
 
         return (x0, y0, x1, y1);
     }
+
+    // The left edge of each character of a string laid out in a 400 wide box, the typographic format.
+    private static float[] Lefts(string text, StringFormatFlags flags, float width = 400, StringTrimming trimming = StringTrimming.None)
+    {
+        using Graphics g = NewGraphics(out Bitmap bitmap);
+        using Bitmap b = bitmap;
+        using Font font = new(DejaVu, 20, GraphicsUnit.Pixel);
+        using StringFormat format = (StringFormat)StringFormat.GenericTypographic.Clone();
+        format.FormatFlags |= flags;
+        format.Trimming = trimming;
+        format.SetMeasurableCharacterRanges([.. Enumerable.Range(0, text.Length).Select(i => new CharacterRange(i, 1))]);
+        Region[] regions = g.MeasureCharacterRanges(text, font, new RectangleF(0, 0, width, 40), format);
+        return [.. regions.Select(r => r.GetBounds(g).X)];
+    }
+
+    // The order, left to right, in which the characters stand.
+    private static string Visual(string text, StringFormatFlags flags = 0)
+    {
+        float[] lefts = Lefts(text, flags);
+        return new string([.. Enumerable.Range(0, text.Length).OrderBy(i => lefts[i]).Select(i => text[i])]);
+    }
+
+    [Theory]
+    [InlineData("\u05E9\u05DC\u05D5\u05DD", false, "\u05DD\u05D5\u05DC\u05E9")]
+    [InlineData("\u05E9\u05DC\u05D5\u05DD", true, "\u05DD\u05D5\u05DC\u05E9")]
+    [InlineData("\u0633\u0644\u0645", false, "\u0645\u0644\u0633")]
+    [InlineData("ab \u05E9\u05DC cd", false, "ab \u05DC\u05E9 cd")]
+    [InlineData("ab \u05E9\u05DC cd", true, "cd \u05DC\u05E9 ab")]
+    [InlineData("\u05E9\u05DC ab.", false, "\u05DC\u05E9 ab.")]
+    [InlineData("\u05E9\u05DC ab.", true, ".ab \u05DC\u05E9")]
+    [InlineData("ab.", true, ".ab")]
+    public void RightToLeftTextIsDrawnInItsVisualOrder(string text, bool rightToLeft, string visual)
+    {
+        // The orders GDI+ draws these in.
+        Assert.Equal(visual, Visual(text, rightToLeft ? StringFormatFlags.DirectionRightToLeft : 0));
+    }
+
+    [Fact]
+    public void ARightToLeftParagraphCountsItsTabStopsFromTheRight()
+    {
+        using Graphics g = NewGraphics(out Bitmap bitmap);
+        using Bitmap b = bitmap;
+        using Font font = new(DejaVu, 20, GraphicsUnit.Pixel);
+        using StringFormat format = (StringFormat)StringFormat.GenericTypographic.Clone();
+        format.FormatFlags |= StringFormatFlags.DirectionRightToLeft;
+        format.SetTabStops(0, [100f]);
+        format.SetMeasurableCharacterRanges([new CharacterRange(0, 2), new CharacterRange(3, 2)]);
+        Region[] regions = g.MeasureCharacterRanges("\u05D0\u05D1\tcd", font, new RectangleF(0, 0, 400, 40), format);
+        Assert.InRange(regions[0].GetBounds(g).Right, 399, 401);
+        Assert.InRange(regions[1].GetBounds(g).Right, 299, 301);
+    }
+
+    [Fact]
+    public void ATrimmedRightToLeftLineHasItsEllipsisOnTheLeft()
+    {
+        const string Text = "\u05D0\u05D1\u05D2\u05D3\u05D4\u05D5\u05D6\u05D7";
+        float[] lefts = Lefts(Text, StringFormatFlags.DirectionRightToLeft | StringFormatFlags.NoWrap, 60, StringTrimming.EllipsisCharacter);
+
+        // The first letters are kept, the first rightmost, with room left of them for the ellipsis.
+        Assert.True(lefts[0] > lefts[1], $"{lefts[0]} {lefts[1]}");
+        Assert.InRange(lefts[0], 40, 60);
+        Assert.True(lefts[1] > 10, $"{lefts[1]}");
+    }
+
+    [Fact]
+    public void RightToLeftTextIsDrawnWithItsFirstLetterOnTheRight()
+    {
+        // Shin is much wider than vav: with shin first in the string, the wide letter is the right one.
+        using Bitmap b = new(100, 40);
+        using (Graphics g = Graphics.FromImage(b))
+        using (Font font = new(DejaVu, 24, GraphicsUnit.Pixel))
+        {
+            g.Clear(Color.White);
+            g.DrawString("\u05E9\u05D5", font, Brushes.Black, 5, 5);
+        }
+
+        List<int> widths = [];
+        int run = 0;
+        for (int x = 0; x < b.Width; x++)
+        {
+            if (Enumerable.Range(0, b.Height).Any(y => b.GetPixel(x, y).R < 128))
+            {
+                run++;
+            }
+            else if (run > 0)
+            {
+                widths.Add(run);
+                run = 0;
+            }
+        }
+
+        Assert.Equal(2, widths.Count);
+        Assert.True(widths[1] > 2 * widths[0], string.Join(",", widths));
+    }
 }
