@@ -5,27 +5,20 @@ namespace Egami.Fonts.Shaping;
 /// <summary>One lookup of GSUB or GPOS: its type, flags and subtables, with extension subtables resolved.</summary>
 internal sealed class LayoutLookup
 {
-    public LayoutLookup(int type, int props, int[] subtableTypes, int[] subtables, HashSet<int>? coverage)
+    public LayoutLookup(int type, int props, int[] subtableTypes, int[] subtables, ulong[]? coverageBits)
     {
         Type = type;
         Props = props;
         SubtableTypes = subtableTypes;
         Subtables = subtables;
-        Coverage = coverage;
-        if (coverage is not null)
-        {
-            int max = coverage.Count == 0 ? 0 : coverage.Max();
-            _bits = new ulong[(max >> 6) + 1];
-            foreach (int glyph in coverage)
-            {
-                _bits[glyph >> 6] |= 1UL << glyph;
-            }
-        }
+        _bits = coverageBits;
     }
 
     private readonly ulong[]? _bits;
 
-    /// <summary>Whether a glyph is in <see cref="Coverage"/> (any glyph when the lookup may start anywhere), from a bit set.</summary>
+    /// <summary>
+    /// Whether the subtables' first coverages list a glyph, from a bit set (any glyph when the lookup may start anywhere).
+    /// </summary>
     public bool Covers(uint glyph)
     {
         ulong[]? bits = _bits;
@@ -48,9 +41,6 @@ internal sealed class LayoutLookup
 
     /// <summary>Gets each subtable's offset from the start of the table.</summary>
     public int[] Subtables { get; }
-
-    /// <summary>Gets every glyph the subtables' first coverage lists, or null when the lookup may start anywhere.</summary>
-    public HashSet<int>? Coverage { get; }
 }
 
 /// <summary>A GSUB or GPOS table: script, feature and lookup lists, and feature variations.</summary>
@@ -61,6 +51,10 @@ internal sealed class LayoutTable
     private readonly int _lookupList;
     private readonly int _featureVariations;
     private readonly LayoutLookup?[] _lookups;
+    private readonly Dictionary<int, LayoutLookup> _lookupsByOffset = [];
+
+    // What the coverage bit sets of all lookups may cost together (ranges read and words kept); lookups past it have none.
+    private long _coverageBudget = 1 << 21;
 
     public LayoutTable(ReadOnlyMemory<byte> data, bool isGpos)
     {
@@ -410,6 +404,15 @@ internal sealed class LayoutTable
             return new LayoutLookup(0, 0, [], [], []);
         }
 
+        // Lookups that share a table are read once.
+        lock (_lookupsByOffset)
+        {
+            if (_lookupsByOffset.TryGetValue(offset, out LayoutLookup? shared))
+            {
+                return shared;
+            }
+        }
+
         int type = U16(d, offset);
         int flag = U16(d, offset + 2);
         int count = U16(d, offset + 4);
@@ -451,21 +454,46 @@ internal sealed class LayoutTable
             subtables.Add(sub);
         }
 
-        HashSet<int>? coverage = new();
-        for (int i = 0; i < subtables.Count && coverage is not null; i++)
+        LayoutLookup lookup = new(lookupType, props, [.. types], [.. subtables], ReadCoverageBits(d, types, subtables));
+        lock (_lookupsByOffset)
+        {
+            _lookupsByOffset[offset] = lookup;
+        }
+
+        return lookup;
+    }
+
+    /// <summary>
+    /// The glyphs the subtables' first coverages list, as a bit set; null when the lookup may start anywhere, or when the table's
+    /// coverages have cost so much that no more sets are made.
+    /// </summary>
+    private ulong[]? ReadCoverageBits(ReadOnlySpan<byte> d, List<int> types, List<int> subtables)
+    {
+        if (Interlocked.Read(ref _coverageBudget) <= 0)
+        {
+            return null;
+        }
+
+        Span<ulong> words = stackalloc ulong[1024];
+        words.Clear();
+        int used = 0;
+        HashSet<int> read = [];
+        for (int i = 0; i < subtables.Count; i++)
         {
             int first = FirstCoverage(d, types[i], subtables[i]);
             if (first < 0)
             {
-                coverage = null;
+                return null;
             }
-            else
+
+            if (read.Add(first) && Interlocked.Add(ref _coverageBudget, -CollectCoverage(d, first, words, ref used)) <= 0)
             {
-                CollectCoverage(d, first, coverage);
+                return null;
             }
         }
 
-        return new LayoutLookup(lookupType, props, [.. types], [.. subtables], coverage);
+        Interlocked.Add(ref _coverageBudget, -used);
+        return words[..used].ToArray();
     }
 
     /// <summary>The coverage that decides whether a subtable applies to the current glyph; -1 when it may apply to any glyph.</summary>
