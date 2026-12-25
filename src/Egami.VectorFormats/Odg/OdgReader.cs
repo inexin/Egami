@@ -58,6 +58,12 @@ internal sealed partial class OdgReader
     private readonly OdgReport _report;
     private readonly EgamiContext _context;
     private readonly Dictionary<string, OdgPicture?> _pictures = new(StringComparer.Ordinal);
+    private readonly Dictionary<XElement, OdgPicture?> _inlinePictures = [];
+    private long _pictureBytes;
+    private readonly long _maxPathPoints;
+    private long _pathPoints;
+    private readonly long _maxTextCharacters;
+    private long _textCharacters;
     private int _elements;
     private int _depth;
 
@@ -66,7 +72,11 @@ internal sealed partial class OdgReader
         _package = package;
         _report = report;
         _context = context;
-        _styles = new OdgStyles(package.Styles, package.Content, package.IsFlat);
+        _styles = new OdgStyles(package.Styles, package.Content, package.IsFlat, package.Limit);
+
+        // What shapes and text hold is limited for the drawing as a whole: a few bytes of XML can ask for a great many.
+        _maxPathPoints = Math.Clamp(package.Limit / 24, 100_000, 20_000_000);
+        _maxTextCharacters = Math.Clamp(package.Limit / 32, 1_000_000, 16_000_000);
     }
 
     /// <summary>Reads a drawing.</summary>
@@ -150,12 +160,12 @@ internal sealed partial class OdgReader
     {
         XElement? master = _styles.MasterPage(page.Attr(DrawNs, "master-page-name"));
         XElement? layout = _styles.PageLayout(master?.Attr(StyleNs, "page-layout-name"));
-        XElement? layoutProperties = layout?.Element(StyleNs + "page-layout-properties");
+        XElement? layoutProperties = _styles.Child(layout, StyleNs + "page-layout-properties");
 
         // A4 portrait, LibreOffice Draw's default, when no page layout says otherwise.
         float width = (float)(OdfUnits.Length(layoutProperties?.Attr(FoNs, "page-width")) ?? (21.0 * 72 / 2.54));
         float height = (float)(OdfUnits.Length(layoutProperties?.Attr(FoNs, "page-height")) ?? (29.7 * 72 / 2.54));
-        if (!(width > 0 && height > 0 && float.IsFinite(width) && float.IsFinite(height)))
+        if (!(width >= 0.01f && height >= 0.01f && float.IsFinite(width) && float.IsFinite(height)))
         {
             _report.Warn("Odg.PageSize", "The page layout gives no usable page size; the page is A4.");
             (width, height) = ((float)(21.0 * 72 / 2.54), (float)(29.7 * 72 / 2.54));
@@ -168,7 +178,7 @@ internal sealed partial class OdgReader
         IReadOnlyDictionary<XName, string> masterProperties = _styles.Own(OdgStyles.MasterScope, "drawing-page", master?.Attr(DrawNs, "style-name"), StyleNs + "drawing-page-properties");
         bool pageFills = pageProperties.Get(DrawNs, "fill") is not null;
         IReadOnlyDictionary<XName, string> background = pageFills ? pageProperties : masterProperties;
-        OdgFillLook? fill = Fill(background, pageFills ? OdgStyles.ContentScope : OdgStyles.MasterScope, new Vector2(width, height));
+        OdgFillLook? fill = Fill(background, pageFills ? OdgStyles.ContentScope : OdgStyles.MasterScope);
         bool full = (pageProperties.Get(DrawNs, "background-size") ?? masterProperties.Get(DrawNs, "background-size")) != "border";
 
         IReadOnlyList<OdgItem> masterItems = [];
@@ -217,23 +227,52 @@ internal sealed partial class OdgReader
         }
     }
 
+    /// <summary>Counts the points of an outline, a dash or a marker the drawing keeps, against the limit.</summary>
+    private void TakePoints(long points)
+    {
+        if ((_pathPoints += points) > _maxPathPoints)
+        {
+            throw new LimitExceededException("MaxPathPoints", _maxPathPoints, _pathPoints);
+        }
+    }
+
+    /// <summary>Counts characters of text the drawing keeps, against the limit.</summary>
+    private void TakeText(long characters)
+    {
+        if ((_textCharacters += characters) > _maxTextCharacters)
+        {
+            throw new LimitExceededException("MaxTextCharacters", _maxTextCharacters, _textCharacters);
+        }
+    }
+
+    private OdgPicture? ReadPicture(byte[] bytes, string name)
+    {
+        OdgPicture? picture = OdgPicture.Read(bytes, name, _context, _report, _context.Limits.MaxTotalBytes - _pictureBytes);
+        _pictureBytes += picture?.DecodedBytes ?? 0;
+        return picture;
+    }
+
     /// <summary>A picture of the package by its xlink:href, or inline office:binary-data, read once.</summary>
     private OdgPicture? Picture(XElement element)
     {
-        if (element.Element(OfficeNs + "binary-data") is { } binary)
+        if (_styles.Child(element, OfficeNs + "binary-data") is { } binary)
         {
-            byte[] bytes;
+            if (_inlinePictures.TryGetValue(binary, out OdgPicture? inline))
+            {
+                return inline;
+            }
+
             try
             {
-                bytes = Convert.FromBase64String(binary.Value);
+                inline = ReadPicture(Convert.FromBase64String(binary.Value), "inline picture");
             }
             catch (FormatException)
             {
                 _report.Warn("Odg.PictureSkipped", "An inline picture's base64 data is broken; it is left out.");
-                return null;
             }
 
-            return OdgPicture.Read(bytes, "inline picture", _context, _report);
+            _inlinePictures[binary] = inline;
+            return inline;
         }
 
         string? href = element.Attr(XLinkNs, "href");
@@ -242,20 +281,25 @@ internal sealed partial class OdgReader
             return null;
         }
 
-        if (_pictures.TryGetValue(href, out OdgPicture? cached))
+        bool data = href.StartsWith("data:", StringComparison.OrdinalIgnoreCase);
+        bool external = !data && (href.Contains("://", StringComparison.Ordinal) || href.StartsWith("../", StringComparison.Ordinal) || href.StartsWith('/') || href.StartsWith("file:", StringComparison.OrdinalIgnoreCase));
+
+        // One file of the package is one picture, however its path is written.
+        string key = data || external ? href : OdfPackage.NormalizePath(href);
+        if (_pictures.TryGetValue(key, out OdgPicture? cached))
         {
             return cached;
         }
 
         OdgPicture? picture = null;
-        if (href.StartsWith("data:", StringComparison.OrdinalIgnoreCase))
+        if (data)
         {
             int comma = href.IndexOf(',', StringComparison.Ordinal);
             if (comma > 0 && href.AsSpan(0, comma).EndsWith(";base64", StringComparison.OrdinalIgnoreCase))
             {
                 try
                 {
-                    picture = OdgPicture.Read(Convert.FromBase64String(href[(comma + 1)..]), "data URI picture", _context, _report);
+                    picture = ReadPicture(Convert.FromBase64String(href[(comma + 1)..]), "data URI picture");
                 }
                 catch (FormatException)
                 {
@@ -267,20 +311,20 @@ internal sealed partial class OdgReader
                 _report.Warn("Odg.PictureSkipped", "A data URI picture that is not base64 is left out.");
             }
         }
-        else if (href.Contains("://", StringComparison.Ordinal) || href.StartsWith("../", StringComparison.Ordinal) || href.StartsWith('/') || href.StartsWith("file:", StringComparison.OrdinalIgnoreCase))
+        else if (external)
         {
             _report.Warn("Odg.ExternalPicture", $"The picture {href} is linked from outside the drawing; linked files are not read, so it is left out.");
         }
         else if (_package.GetFile(href) is { } bytes)
         {
-            picture = OdgPicture.Read(bytes, href, _context, _report);
+            picture = ReadPicture(bytes, href);
         }
         else
         {
             _report.Warn("Odg.PictureMissing", $"The picture {href} is not in the package; it is left out.");
         }
 
-        _pictures[href] = picture;
+        _pictures[key] = picture;
         return picture;
     }
 }

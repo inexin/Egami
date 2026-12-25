@@ -11,6 +11,9 @@ namespace Egami.VectorFormats.Odg;
 /// </summary>
 internal static class OdgTransform
 {
+    /// <summary>The largest element of a transform; with it a shape's matrix times a page's stays finite.</summary>
+    private const float MaxElement = 1e9f;
+
     /// <summary>The transform of a draw:transform value, or null when it cannot be read.</summary>
     public static Matrix3x2? Parse(string value)
     {
@@ -96,7 +99,9 @@ internal static class OdgTransform
         }
 
         Matrix3x2 matrix = new((float)result.A, (float)result.B, (float)result.C, (float)result.D, (float)result.E, (float)result.F);
-        return float.IsFinite(matrix.M11) && float.IsFinite(matrix.M12) && float.IsFinite(matrix.M21) && float.IsFinite(matrix.M22)
-            && float.IsFinite(matrix.M31) && float.IsFinite(matrix.M32) ? matrix : null;
+        return InRange(matrix.M11) && InRange(matrix.M12) && InRange(matrix.M21) && InRange(matrix.M22)
+            && InRange(matrix.M31) && InRange(matrix.M32) ? matrix : null;
+
+        static bool InRange(float v) => Math.Abs(v) <= MaxElement; // false for NaN too
     }
 }
