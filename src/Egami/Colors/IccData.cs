@@ -19,6 +19,9 @@ public sealed class IccData
 {
     private const int HeaderSize = 128;
 
+    // Real profiles have under 100 tags.
+    private const int MaxTags = 1024;
+
     private readonly byte[] _bytes;
     private readonly List<string> _warnings = [];
     private readonly List<IccTag> _tags = [];
@@ -204,6 +207,12 @@ public sealed class IccData
         {
             Warn($"The tag table lists {count} tags, but there is room for {room}.");
             count = (uint)room;
+        }
+
+        if (count > MaxTags)
+        {
+            Warn($"The tag table lists {count} tags; only the first {MaxTags} were read.");
+            count = MaxTags;
         }
 
         for (int i = 0; i < count; i++)

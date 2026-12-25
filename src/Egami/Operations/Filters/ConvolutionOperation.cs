@@ -449,7 +449,7 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                 opaque = _converter.Load(_input.Source.Row(row), middle);
                 if (_preserveAlpha)
                 {
-                    ResizeKernels.Unpremultiply(middle, opaque);
+                    _converter.Unpremultiply(middle, opaque);
                 }
             }
 
@@ -549,7 +549,7 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
             {
                 // The color was convolved straight; take the source pixel's alpha and premultiply by it.
                 bool centerOpaque = _converter.Load(_input.Source.Row(y), center);
-                ResizeKernels.Unpremultiply(center, centerOpaque);
+                _converter.Unpremultiply(center, centerOpaque);
                 ReadOnlySpan<Vector4> c = MemoryMarshal.Cast<float, Vector4>(center);
                 for (int x = 0; x < o.Length; x++)
                 {
@@ -563,10 +563,12 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
 
             if (_op._offset != 0)
             {
-                // The offset is a straight color change, so in premultiplied form it scales with alpha.
+                // The offset is a straight color change, so in premultiplied form it scales with alpha. Rows stored without
+                // dividing by alpha (opaque ones, types without alpha, inks) take it as it is.
+                bool straight = opaque || TPixel.Layout.Alpha == AlphaKind.None || RowConverter<TPixel>.Ink;
                 for (int x = 0; x < o.Length; x++)
                 {
-                    float a = o[x].W;
+                    float a = straight ? 1 : o[x].W;
                     o[x] += new Vector4(_op._offset * a, _op._offset * a, _op._offset * a, 0);
                 }
             }

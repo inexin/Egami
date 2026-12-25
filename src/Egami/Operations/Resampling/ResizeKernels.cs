@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -263,7 +264,8 @@ internal static class ResizeKernels
         {
             ref float r = ref MemoryMarshal.GetReference(ring);
             ref float d = ref MemoryMarshal.GetReference(destination);
-            Span<nuint> rows = stackalloc nuint[weights.Length];
+            nuint[]? rented = weights.Length > MaxStackTaps ? ArrayPool<nuint>.Shared.Rent(weights.Length) : null;
+            Span<nuint> rows = rented is null ? stackalloc nuint[weights.Length] : rented.AsSpan(0, weights.Length);
             for (int k = 0; k < rows.Length; k++)
             {
                 rows[k] = (nuint)((first + k) % ringRows * rowLength);
@@ -279,12 +281,15 @@ internal static class ResizeKernels
 
                 sum.StoreUnsafe(ref d, (nuint)i);
             }
+
+            Return(rented);
         }
         else if (Vector128.IsHardwareAccelerated)
         {
             ref float r = ref MemoryMarshal.GetReference(ring);
             ref float d = ref MemoryMarshal.GetReference(destination);
-            Span<nuint> rows = stackalloc nuint[weights.Length];
+            nuint[]? rented = weights.Length > MaxStackTaps ? ArrayPool<nuint>.Shared.Rent(weights.Length) : null;
+            Span<nuint> rows = rented is null ? stackalloc nuint[weights.Length] : rented.AsSpan(0, weights.Length);
             for (int k = 0; k < rows.Length; k++)
             {
                 rows[k] = (nuint)((first + k) % ringRows * rowLength);
@@ -300,10 +305,23 @@ internal static class ResizeKernels
 
                 sum.StoreUnsafe(ref d, (nuint)i);
             }
+
+            Return(rented);
         }
 
         VerticalScalar(ring, rowLength, ringRows, first, weights, destination, i);
+
+        static void Return(nuint[]? rented)
+        {
+            if (rented is not null)
+            {
+                ArrayPool<nuint>.Shared.Return(rented);
+            }
+        }
     }
+
+    /// <summary>The most vertical taps whose row offsets go on the stack; a very tall reduction has millions.</summary>
+    private const int MaxStackTaps = 512;
 
     /// <summary>The reference for <see cref="Vertical"/>, from element <paramref name="from"/> on.</summary>
     internal static void VerticalScalar(ReadOnlySpan<float> ring, int rowLength, int ringRows, int first, ReadOnlySpan<float> weights, Span<float> destination, int from = 0)

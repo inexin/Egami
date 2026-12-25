@@ -349,9 +349,10 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Colors.LinearCurve, float[]> Slopes = new();
 
         /// <summary>
-        /// Measures the mean squared gradient of red, green and blue, Immerkær's noise estimate when <paramref name="measureNoise"/>
-        /// asks for it, and, in linear light, how much larger noise is there than in stored values: the root mean square of the
-        /// curve's slope over the picture's values.
+        /// Measures the mean squared gradient of red, green and blue (of alpha, or CMYK black, where the colors hold next to
+        /// nothing), Immerkær's noise estimate of the same when <paramref name="measureNoise"/> asks for it, and, in linear
+        /// light, how much larger noise is there than in stored values: the root mean square of the curve's slope over the
+        /// picture's values.
         /// </summary>
         internal static Statistics Measure<TPixel>(OperationInput<TPixel> input, RowConverter<TPixel> converter, Colors.LinearCurve? curve, bool measureNoise)
             where TPixel : unmanaged, IPixelType<TPixel>
@@ -360,7 +361,7 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
             int width = source.Width, height = source.Height, bands = (height + Band - 1) / Band;
             bool slopes = !measureNoise && curve is not null;
             float[]? slopeTable = slopes ? SlopeTable(curve!) : null;
-            double[] sums = ArrayPool<double>.Shared.Rent(bands * 4);
+            double[] sums = ArrayPool<double>.Shared.Rent(bands * Sums);
             try
             {
                 Chunks.Run(bands, (long)width * height * 16, input.Context.MaxParallelism, (start, end) =>
@@ -371,7 +372,7 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                         for (int b = start; b < end; b++)
                         {
                             input.CancellationToken.ThrowIfCancellationRequested();
-                            MeasureBand(source, converter, rows, b, measureNoise, slopeTable, sums.AsSpan(b * 4, 4));
+                            MeasureBand(source, converter, rows, b, measureNoise, slopeTable, sums.AsSpan(b * Sums, Sums));
                         }
                     }
                     finally
@@ -380,20 +381,25 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                     }
                 }, input.CancellationToken);
 
-                double gx = 0, gy = 0, immerkaer = 0, slope = 0;
+                Span<double> total = stackalloc double[Sums];
+                total.Clear();
                 for (int b = 0; b < bands; b++)
                 {
-                    gx += sums[b * 4];
-                    gy += sums[(b * 4) + 1];
-                    immerkaer += sums[(b * 4) + 2];
-                    slope += sums[(b * 4) + 3];
+                    for (int i = 0; i < Sums; i++)
+                    {
+                        total[i] += sums[(b * Sums) + i];
+                    }
                 }
 
-                double gradient = (width > 1 ? gx / (3.0 * (width - 1) * height) : 0) + (height > 1 ? gy / (3.0 * width * (height - 1)) : 0);
+                // A picture drawn in alpha or black ink alone (black on transparent) has its detail in the fourth value: the
+                // colors, under a hundredth of its gradient, say nothing about how sharp or noisy it is.
+                bool inFourth = (total[0] + total[1]) / 3 < (total[4] + total[5]) / 100;
+                int first = inFourth ? 4 : 0, lanes = inFourth ? 1 : 3;
+                double gradient = (width > 1 ? total[first] / ((double)lanes * (width - 1) * height) : 0) + (height > 1 ? total[first + 1] / ((double)lanes * width * (height - 1)) : 0);
                 double noise = measureNoise && width >= 3 && height >= 3
-                    ? Math.Sqrt(Math.PI / 2) * immerkaer / (6.0 * 3 * (width - 2) * (height - 2))
+                    ? Math.Sqrt(Math.PI / 2) * total[first + 2] / (6.0 * lanes * (width - 2) * (height - 2))
                     : 0;
-                double scale = slopes ? Math.Sqrt(slope / (3.0 * width * height)) : 1;
+                double scale = slopes ? Math.Sqrt(total[3] / (3.0 * width * height)) : 1;
                 return new Statistics(gradient, noise, scale);
             }
             finally
@@ -401,6 +407,8 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                 ArrayPool<double>.Shared.Return(sums);
             }
         }
+
+        private const int Sums = 7;
 
         /// <summary>The squared slope of linear value over stored value, at 1024 linear values from 0 to 1, from a small cache.</summary>
         private static float[] SlopeTable(Colors.LinearCurve curve)
@@ -437,7 +445,7 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         {
             int width = source.Width, height = source.Height, stride = width * 4;
             int first = band * Band, last = Math.Min(height, first + Band);
-            double gx = 0, gy = 0, immerkaer = 0, slope = 0;
+            double gx = 0, gy = 0, immerkaer = 0, slope = 0, gx3 = 0, gy3 = 0, immerkaer3 = 0;
 
             // Three rows in turn: the one above, the row itself and the one below, each loaded once.
             int Slot(int y) => (y + 3) % 3 * stride;
@@ -461,6 +469,9 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                         float d = row[i + 4 + c] - row[i + c];
                         gx += d * d;
                     }
+
+                    float d3 = row[i + 7] - row[i + 3];
+                    gx3 += d3 * d3;
                 }
 
                 if (y + 1 < height)
@@ -473,6 +484,9 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                             float d = below[i + c] - row[i + c];
                             gy += d * d;
                         }
+
+                        float d3 = below[i + 3] - row[i + 3];
+                        gy3 += d3 * d3;
                     }
 
                     if (measureNoise && y > 0 && width >= 3)
@@ -488,6 +502,11 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                                     + below[l] - (2 * below[m]) + below[r];
                                 immerkaer += Math.Abs(v);
                             }
+
+                            float v3 = above[i - 1] - (2 * above[i + 3]) + above[i + 7]
+                                - (2 * (row[i - 1] - (2 * row[i + 3]) + row[i + 7]))
+                                + below[i - 1] - (2 * below[i + 3]) + below[i + 7];
+                            immerkaer3 += Math.Abs(v3);
                         }
                     }
                 }
@@ -508,6 +527,9 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
             sums[1] = gy;
             sums[2] = immerkaer;
             sums[3] = slope;
+            sums[4] = gx3;
+            sums[5] = gy3;
+            sums[6] = immerkaer3;
         }
     }
 
@@ -566,7 +588,8 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         internal void Run(int x0, int y0, int x1, int y1)
         {
             bool opaque = Load(x0, y0, 0, 1, 2, 3);
-            if (x1 >= 0 && opaque && !Tapers(x0, y0) && !Tapers(x1, y1))
+            // CMYK rows count as opaque, but their fourth plane is black ink, which the pairing would overwrite.
+            if (x1 >= 0 && opaque && !RowConverter<TPixel>.Ink && !Tapers(x0, y0) && !Tapers(x1, y1))
             {
                 // The second tile's blue takes the place of the first's alpha, which is all ones.
                 if (Load(x1, y1, 4, 5, 3, -1))

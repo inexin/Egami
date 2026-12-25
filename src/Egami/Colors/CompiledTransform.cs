@@ -652,7 +652,8 @@ internal sealed class ToneTable
     public ToneTable(ToneMapping method, double peak, double target = 1)
     {
         (_method, _peak, _target) = (method, peak, target);
-        _high = (float)Math.Log2(Math.Max(peak, 1) * 1.01);
+        // The table ends far above any real peak, so that its length stays small whatever peak is asked for.
+        _high = (float)Math.Log2(Math.Clamp(peak, 1, 1e12) * 1.01);
         int n = (int)Math.Ceiling((_high - Low) * PerOctave) + 2;
         _ratios = new float[n];
         for (int i = 0; i < n; i++)

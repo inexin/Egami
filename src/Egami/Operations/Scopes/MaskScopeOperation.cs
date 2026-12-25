@@ -76,7 +76,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         try
         {
             MaskCoverage reading = snapshot is null ? coverage : coverage.From(snapshot);
-            if (_steps.Count == 1 && _steps[0] is IRunsOnViews and not FlipOperation)
+            if (_steps.Count == 1 && _steps[0] is IRunsOnViews and not FlipOperation and not IReadsWholeView { ReadsWholeView: true })
             {
                 Fused(input, area, reading);
             }

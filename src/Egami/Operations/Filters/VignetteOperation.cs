@@ -186,12 +186,12 @@ internal sealed class VignetteOperation : IRasterOperation, Scopes.IAreaStep
         Vector2 center = _center ?? new Vector2(width * 0.5f, height * 0.5f);
         float ca = _color.A / 255f;
         Vector4 color = new Vector4(_color.R / 255f, _color.G / 255f, _color.B / 255f, 1) * ca;
-        if (typeof(TPixel) == typeof(PremulBgra8))
+        RowConverter<TPixel> converter = new(null, inksAsRgb: true);
+        if (converter.BlueFirst)
         {
-            // Its rows load as they are stored, blue first.
             (color.X, color.Z) = (color.Z, color.X);
         }
-        RowConverter<TPixel> converter = new(null, inksAsRgb: true);
+
         RowRunner.Run(area.Height, (long)area.Width * 16, input.Context.MaxParallelism, (start, end) =>
         {
             float[] buffer = ArrayPool<float>.Shared.Rent(area.Width * 5);

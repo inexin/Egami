@@ -65,7 +65,11 @@ public class LinearLightTests
 
         using Raster<RgbaF32> direct = raster.Derive(ops => ops.Blur(1.5f, ColorSpace.Linear), TestContext.Current.CancellationToken);
         using Raster<RgbaF32> lit = raster.ConvertColor<RgbaF32>(linear2020, keep);
+
+        // An encoded blur clips at 1, so the reference blurs the light dimmed below that; a blur is linear.
+        Scale(lit, 1f / 64);
         lit.Apply(ops => ops.Blur(1.5f, ColorSpace.Encoded), TestContext.Current.CancellationToken);
+        Scale(lit, 64);
         using Raster<RgbaF32> expected = lit.ConvertColor<RgbaF32>(ColorProfile.Rec2100Pq, keep);
         for (int y = 0; y < raster.Height; y += 5)
         {
@@ -73,6 +77,17 @@ public class LinearLightTests
             {
                 RgbaF32 a = direct.GetPixel(x, y), b = expected.GetPixel(x, y);
                 Assert.True(Math.Abs(a.R - b.R) < 2e-4 && Math.Abs(a.G - b.G) < 2e-4 && Math.Abs(a.B - b.B) < 2e-4, $"({x}, {y}): {a} against {b}");
+            }
+        }
+    }
+
+    private static void Scale(Raster<RgbaF32> raster, float by)
+    {
+        for (int y = 0; y < raster.Height; y++)
+        {
+            foreach (ref RgbaF32 p in raster.Row(y))
+            {
+                p = new RgbaF32(p.R * by, p.G * by, p.B * by, p.A);
             }
         }
     }

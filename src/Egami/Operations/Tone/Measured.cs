@@ -30,8 +30,10 @@ internal sealed record MeasureScope(Rect Area, IReadOnlyList<MaskCoverage> Masks
 }
 
 /// <summary>Runs a measured step's per-frame result on the matching frame, for perFrame.</summary>
-internal sealed class PerFrameOperation(IRasterOperation[] steps) : IRasterOperation, IRunsOnViews, Geometry.IHoldsBuffers
+internal sealed class PerFrameOperation(IRasterOperation[] steps) : IRasterOperation, IRunsOnViews, IReadsWholeView, Geometry.IHoldsBuffers
 {
+    public bool ReadsWholeView => Array.Exists(steps, s => s is IReadsWholeView { ReadsWholeView: true });
+
     public Size OutputSize(Size input) => input;
 
     public void ReleaseBuffers()

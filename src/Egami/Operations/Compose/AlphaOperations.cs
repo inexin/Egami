@@ -135,6 +135,11 @@ internal sealed class FlattenOperation(Rgba8 background, bool linear, Colors.Lin
         (float br, float bg, float bb) = light is null
             ? (background.R / 255f, background.G / 255f, background.B / 255f)
             : (light.LinearFrom8[background.R], light.LinearFrom8[background.G], light.LinearFrom8[background.B]);
+        if (converter.BlueFirst)
+        {
+            (br, bb) = (bb, br);
+        }
+
         int width = input.Destination.Width;
         input.ForEachBand((start, end) =>
         {

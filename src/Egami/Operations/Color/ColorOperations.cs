@@ -330,7 +330,8 @@ internal sealed class LinearGrayscaleOperation(LumaWeights mode, float amount, C
 
     private static float Encode(Colors.LinearCurve curve, float linear, bool eightBit)
     {
-        return eightBit ? curve.FromLinearTo8(linear) / 255f : (float)curve.FromLinear(Math.Clamp(linear, 0f, 1f));
+        // Linear light ends where the curve does: at 1 for SDR, far above it for PQ and HLG.
+        return eightBit ? curve.FromLinearTo8(linear) / 255f : (float)curve.FromLinear(Math.Clamp(linear, 0f, (float)curve.ToLinear(1)));
     }
 }
 

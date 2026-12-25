@@ -364,6 +364,9 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     where TPixel : unmanaged, IPixelType<TPixel>
 {
     private readonly bool _linear = curve is not null;
+
+    // The linear value of the curve's brightest: 1 for SDR curves, far above it for PQ and HLG, whose linear 1 is reference white.
+    private readonly float _top = curve is null ? 1 : (float)curve.ToLinear(1);
     private readonly bool _ink = Ink && !inksAsRgb;
 
     private static readonly bool HasAlpha = TPixel.Layout.Alpha != AlphaKind.None;
@@ -381,6 +384,12 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
 
     // Premultiplied rows load and store as they are, except in linear light, which needs straight values to decode.
     private readonly bool _raw = (Premul8 || PremulFloat) && curve is null;
+
+    /// <summary>
+    /// Gets whether working pixels of this type hold blue first: Bgra8 rows load in their stored order, and so do PremulBgra8
+    /// ones except in linear light. A color given as red, green, blue has to be swapped to meet them.
+    /// </summary>
+    internal bool BlueFirst => typeof(TPixel) == typeof(Bgra8) || (typeof(TPixel) == typeof(PremulBgra8) && !_linear);
 
     /// <summary>Converts <paramref name="source"/> to working pixels at the start of <paramref name="destination"/>.</summary>
     /// <returns><see langword="true"/> if every pixel is opaque, so nothing was premultiplied.</returns>
@@ -471,7 +480,7 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
             return;
         }
 
-        ResizeKernels.Unpremultiply(pixels, opaque);
+        Unpremultiply(pixels, opaque);
         if (FourByte)
         {
             Span<byte> bytes = MemoryMarshal.AsBytes(destination);
@@ -492,6 +501,32 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
         }
 
         PixelConvert.Convert<RgbaF32, TPixel>(MemoryMarshal.Cast<float, RgbaF32>(pixels), destination);
+    }
+
+    /// <summary>
+    /// Divides working pixels by their alpha (not for opaque rows) and clamps them to what the type and the curve can hold,
+    /// as <see cref="ResizeKernels.Unpremultiply"/> does to 0..1.
+    /// </summary>
+    internal void Unpremultiply(Span<float> pixels, bool opaque)
+    {
+        if (!(_top > 1.001f))
+        {
+            ResizeKernels.Unpremultiply(pixels, opaque);
+            return;
+        }
+
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            float alpha = pixels[i + 3];
+            float scale = opaque ? 1 : alpha > 0 ? 1 / alpha : 0;
+            for (int c = 0; c < 3; c++)
+            {
+                float value = pixels[i + c] * scale;
+                pixels[i + c] = value > 0 ? Math.Min(value, _top) : 0;
+            }
+
+            pixels[i + 3] = opaque ? 1 : alpha > 0 ? Math.Min(alpha, 1) : 0;
+        }
     }
 
     private void ToLinear(Span<float> pixels)

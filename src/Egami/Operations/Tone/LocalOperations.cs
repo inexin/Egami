@@ -90,7 +90,7 @@ internal static class LightnessPlane
 /// bin, equalized, and the tiles' curves blended bilinearly between tile centers; past the outer centers the edge tiles' curves
 /// hold, as mirrored border tiles give. a* and b* are kept.
 /// </summary>
-internal sealed class ClaheOperation(int tilesX, int tilesY, float clipLimit, int bins) : IRasterOperation, Scopes.IRunsOnViews
+internal sealed class ClaheOperation(int tilesX, int tilesY, float clipLimit, int bins) : IRasterOperation, Scopes.IRunsOnViews, Scopes.IReadsWholeView
 {
     public Size OutputSize(Size input) => input;
 
@@ -246,7 +246,7 @@ internal sealed class ClaheOperation(int tilesX, int tilesY, float clipLimit, in
 /// down the columns with the edge rows repeated and then along the rows with the columns mirrored, and is computed from running
 /// sums, so its cost does not grow with the radius.
 /// </summary>
-internal sealed class LocalContrastOperation(float radius, float strength) : IRasterOperation, Scopes.IRunsOnViews
+internal sealed class LocalContrastOperation(float radius, float strength) : IRasterOperation, Scopes.IRunsOnViews, Scopes.IReadsWholeView
 {
     public Size OutputSize(Size input) => input;
 
@@ -377,7 +377,8 @@ internal sealed class LocalContrastOperation(float radius, float strength) : IRa
         double total = (w + 1.0) * (w + 1.0);
         for (int i = 0; i < n; i++)
         {
-            double value = (window - Sample(line, i + w, mirror)) / total;
+            // The tap to take off comes from the sums: the line at and before i already holds blurred values.
+            double value = (window - (sums[i + (2 * w) + 1] - sums[i + (2 * w)])) / total;
             if (i + 1 < n)
             {
                 window += Box(i + 1) - Box(i - w);
@@ -419,7 +420,7 @@ internal sealed class LocalContrastOperation(float radius, float strength) : IRa
 /// Bradley and Roth's (2007) adaptive threshold: a pixel is dark when its luminance times its window's pixel count is at most the
 /// window's sum times 1 − limit. Window sums come from column sums slid down the rows, so memory stays one luminance plane.
 /// </summary>
-internal sealed class AdaptiveThresholdOperation(float limit, int? window, Rgba8 below, Rgba8 above) : IRasterOperation, Scopes.IRunsOnViews
+internal sealed class AdaptiveThresholdOperation(float limit, int? window, Rgba8 below, Rgba8 above) : IRasterOperation, Scopes.IRunsOnViews, Scopes.IReadsWholeView
 {
     public Size OutputSize(Size input) => input;
 

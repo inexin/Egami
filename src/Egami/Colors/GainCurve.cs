@@ -88,7 +88,8 @@ public sealed class GainCurve : IEquatable<GainCurve>
             return points[0].Y;
         }
 
-        if (x >= points[^1].X)
+        // Written so that NaN goes this way too, and comes out as NaN.
+        if (!(x < points[^1].X))
         {
             return x == points[^1].X ? points[^1].Y : points[^1].Y + Math.Log2(points[^1].X / x);
         }

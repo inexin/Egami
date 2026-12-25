@@ -393,6 +393,15 @@ internal sealed class LightingOperation : IRasterOperation, INeedsNewPlane, Scop
                 }
                 else
                 {
+                    // The light map is red first; rows stored blue first need it that way round.
+                    if (converter.BlueFirst)
+                    {
+                        for (int i = 0; i < map.Length; i += 4)
+                        {
+                            (map[i], map[i + 2]) = (map[i + 2], map[i]);
+                        }
+                    }
+
                     converter.Store(map, row, opaque: !_specular);
                 }
             }

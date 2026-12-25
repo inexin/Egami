@@ -25,6 +25,16 @@ internal interface IRunsOnViews
 }
 
 /// <summary>
+/// A view step whose result at a pixel depends on the rest of its view (tiles or windows over it), so it cannot be run one band
+/// of rows at a time.
+/// </summary>
+internal interface IReadsWholeView
+{
+    /// <summary>Gets a value indicating whether the step has to see the whole area at once.</summary>
+    bool ReadsWholeView => true;
+}
+
+/// <summary>
 /// A built-in filter that reads a neighbourhood around each pixel, so inside a scope it runs on the band of real pixels its reach
 /// covers and only the area is copied back, as a convolution does.
 /// </summary>

@@ -129,7 +129,19 @@ internal readonly struct BlendRows<TPixel>
             Span<float> s = floats.AsSpan(0, source.Length * 4), d = floats.AsSpan(n, n);
             _source!.Load(source, s);
             _converter!.Load(destination, d);
+
+            // The source is red first, and so must the destination be for the blend, whose luminosity weighs each channel.
+            if (_converter.BlueFirst)
+            {
+                SwapRedBlue(d);
+            }
+
             BlendKernels.BlendFloat(_mode, s, d, coverage, _opacity, x, y);
+            if (_converter.BlueFirst)
+            {
+                SwapRedBlue(d);
+            }
+
             _converter.Store(d, destination, opaque: false);
         }
         finally
@@ -176,6 +188,14 @@ internal readonly struct BlendRows<TPixel>
         // A four-float source is a solid color to the float kernel.
         Span<RgbaF32> straight = [RgbaF32.FromRgba8(color)];
         BlendStraight(straight, destination, coverage, x, y);
+    }
+
+    private static void SwapRedBlue(Span<float> pixels)
+    {
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            (pixels[i], pixels[i + 2]) = (pixels[i + 2], pixels[i]);
+        }
     }
 
     /// <summary>Gets whether a mode gives an opaque result wherever the destination is opaque, whatever the source.</summary>

@@ -57,9 +57,12 @@ internal sealed record HeadroomPlan(HeadroomCurve Curve, double CurveWhite, doub
         return toneMap is not null && (!from.IsHdr || light) ? new HdrMetadata { AdaptiveToneMap = toneMap } : null;
     }
 
-    /// <summary>Returns whether there is a curve, the options follow it, and pixels in <paramref name="from"/> can take it.</summary>
+    /// <summary>
+    /// Returns whether there is a curve, the options follow it, its primaries can form the color space the gains are worked out
+    /// in, and pixels in <paramref name="from"/> can take it.
+    /// </summary>
     public static bool Follows(AdaptiveToneMap? toneMap, ColorProfile from, ColorTransformOptions options) =>
-        toneMap?.Curve is not null && options.FollowHeadroomCurve && options.ToneMapping != ToneMapping.Clip
+        toneMap?.Curve is { Primaries.IsValid: true } && options.FollowHeadroomCurve && options.ToneMapping != ToneMapping.Clip
         && from.Model is ColorModel.Rgb or ColorModel.Gray;
 }
 

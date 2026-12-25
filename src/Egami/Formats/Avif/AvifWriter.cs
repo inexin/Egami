@@ -67,7 +67,9 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
         where TSample : unmanaged
     {
         int width = yuv.Width, height = yuv.Height;
-        (int primaries, int transfer) = yuv.Metadata.CodePoints is ColorCodePoints points ? (points.Primaries, points.TransferCharacteristics) : (1, 13);
+        FileMetadata extras = FileMetadata.From(yuv.Metadata, options, yuv.ChromaFormat == ChromaFormat.Yuv400);
+        (int primaries, int transfer) = yuv.Metadata.CodePoints is ColorCodePoints points ? (points.Primaries, points.TransferCharacteristics)
+            : !extras.Icc.IsEmpty ? (2, 2) : (1, 13);
         int matrix = yuv.ChromaFormat == ChromaFormat.Yuv400 ? 2 : yuv.Color.ToH273();
         List<ushort[]> planes = [Samples(yuv.Y)];
         if (yuv.U is YuvPlane<TSample> u && yuv.V is YuvPlane<TSample> v)
@@ -118,7 +120,11 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
             });
         }
 
-        WriteFile(output, width, height, colorStream, alphaStream, primaries, transfer, matrix);
+        // A map the planes have since been cropped or turned away from is left out.
+        GainMapItem? gainMap = !options.StripMetadata && yuv.Metadata.GainMap is GainMap map && Jpeg.JpegGainMapWriter.Fits(map, width, height)
+            ? EncodeGainMap(map, options, context.MaxParallelism, primaries, options.GainMapQuality ?? options.Quality)
+            : null;
+        WriteFile(output, width, height, colorStream, alphaStream, primaries, transfer, matrix, extras, gainMap);
 
         static ushort[] Samples(YuvPlane<TSample> plane)
         {

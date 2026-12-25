@@ -26,8 +26,43 @@ public class ButteraugliTests
         using Raster b = Raster.Load(Path.Combine(Images, names[1]));
         CompareResult result = Raster.Compare(a, b, new CompareOptions { Butteraugli = true });
         JsonElement expected = Json.Value.GetProperty(pair);
+        if (a.Width < 8 || a.Height < 8)
+        {
+            // butteraugli_main gives 0 for pictures this small; Egami pads them to 8 and scores them.
+            Assert.Equal(0, expected.GetProperty("distance").GetDouble());
+            Assert.True(result.Butteraugli > 0 && result.Butteraugli3Norm > 0, $"{pair}: {result.Butteraugli}");
+            return;
+        }
+
         Near(result.Butteraugli, expected.GetProperty("distance").GetDouble(), pair);
         Near(result.Butteraugli3Norm, expected.GetProperty("norm3").GetDouble(), pair + " 3-norm");
+    }
+
+    [Theory]
+    [InlineData(7, 7, false)]
+    [InlineData(5, 100, false)]
+    [InlineData(100, 3, false)]
+    [InlineData(7, 7, true)]
+    public void SmallPicturesThatDifferHaveADistance(int width, int height, bool alpha)
+    {
+        using Raster<Rgba8> black = Raster.Create(width, height, new Rgba8(0, 0, 0, 255));
+        using Raster<Rgba8> white = Raster.Create(width, height, new Rgba8(255, 255, 255, 255));
+        using Raster first = alpha ? black.As<Rgba8>() : black.As<Rgb8>();
+        using Raster second = alpha ? white.As<Rgba8>() : white.As<Rgb8>();
+        CompareOptions options = new() { Butteraugli = true };
+        CompareResult result = Raster.Compare(first, second, options);
+        Assert.True(result.Butteraugli > 1, $"distance {result.Butteraugli}");
+        Assert.True(result.Butteraugli3Norm > 0, $"3-norm {result.Butteraugli3Norm}");
+        Assert.Equal(0, Raster.Compare(first, first, options).Butteraugli);
+    }
+
+    [Fact]
+    public void ASmallRegionThatDiffersHasADistance()
+    {
+        using Raster<Rgb8> black = Raster.Create<Rgb8>(64, 64);
+        using Raster<Rgb8> white = Raster.Create(64, 64, new Rgb8(255, 255, 255));
+        CompareResult result = Raster.Compare(black, white, new CompareOptions { Butteraugli = true, Region = new Rect(8, 8, 7, 40) });
+        Assert.True(result.Butteraugli > 1 && result.Butteraugli3Norm > 0, $"distance {result.Butteraugli}");
     }
 
     [Fact]

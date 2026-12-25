@@ -190,13 +190,14 @@ public sealed partial class GainMap
         return result;
     }
 
-    /// <summary>The raster as linear light in <paramref name="linear"/>'s primaries.</summary>
+    /// <summary>The raster as linear light in <paramref name="linear"/>'s primaries, with what is above SDR white kept.</summary>
     private static Raster<RgbF32> Linear(Raster raster, ColorProfile linear)
     {
         Raster<RgbF32> result = raster.As<RgbF32>();
         try
         {
-            result.Apply(ops => ops.ConvertColor(linear));
+            // By default PQ and HLG would be tone mapped on the way to linear light, leaving nothing for the gains to hold.
+            result.Apply(ops => ops.ConvertColor(linear, new ColorTransformOptions { ToneMapping = ToneMapping.Clip }));
             return result;
         }
         catch
