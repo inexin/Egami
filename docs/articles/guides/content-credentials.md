@@ -316,7 +316,9 @@ egami credentials verify signed.jpg --trust root.pem
   encrypted PKCS #8) for a PEM certificate file that does not hold the key; it must be the key of one of the certificates.
 - **The password** of an encrypted key or a `.pfx` file comes from the environment variable that `--password-env` names, or is
   asked for at the terminal without being shown. There is no option that takes the password itself: a command line is
-  visible to other programs. Egami never writes a password or a key to its output or its messages.
+  visible to other programs. Egami never writes a password or a key to its output or its messages. On macOS, which cannot
+  hold the key of a `.pfx` file in memory only, the key is in a temporary keychain on disk while egami uses it. The keychain
+  has a random password that is never stored, and is deleted afterwards.
 - **Where it writes** follows the other commands: `-o` names a file, a folder or a template, `--in-place` replaces the
   input (the new file is written beside it and put in its place once complete) and nothing is replaced without one of them.
   `-` reads standard input and writes standard output. Signing never converts: an output named for another format is refused.

@@ -29,6 +29,12 @@ internal abstract class TestKey
 
     internal static TestKey Ec() => new EcKey(ECCurve.NamedCurves.nistP256);
 
+    /// <summary>
+    /// A public key on brainpoolP256r1, a curve C2PA does not allow, for a certificate that only has to name it: macOS can
+    /// neither make nor load such a key. The point is the curve's base point (RFC 5639, 3.4), and it signs nothing real.
+    /// </summary>
+    internal static TestKey OnBrainpool() => new BrainpoolKey();
+
     internal static TestKey Rsa(int bits = 2048) => new RsaKey(bits);
 
     internal static TestKey Edwards(byte[] seed) => new EdKey(seed);
@@ -47,6 +53,22 @@ internal abstract class TestKey
 
         internal override byte[] Sign(byte[] data, int algorithm) =>
             _key.SignData(data, HashOf(algorithm), DSASignatureFormat.IeeeP1363FixedFieldConcatenation);
+    }
+
+    private sealed class BrainpoolKey : TestKey
+    {
+        // The DER of the object identifier 1.3.36.3.3.2.8.1.1.7, and the uncompressed base point.
+        private static readonly byte[] Curve = Convert.FromHexString("06092B2403030208010107");
+        private static readonly byte[] Point = Convert.FromHexString(
+            "04"
+            + "8BD2AEB9CB7E57CB2C4B482FFC81B7AFB9DE27E1E3BD23C23A4453BD9ACE3262"
+            + "547EF835C3DAC4FD97F8461A14611DC9C27745132DED8E545C1D54C72F046997");
+
+        internal override int CoseAlgorithm => -7;
+
+        internal override PublicKey Public => new(new Oid("1.2.840.10045.2.1"), new AsnEncodedData(Curve), new AsnEncodedData(Point));
+
+        internal override byte[] Sign(byte[] data, int algorithm) => new byte[64];
     }
 
     private sealed class RsaKey : TestKey

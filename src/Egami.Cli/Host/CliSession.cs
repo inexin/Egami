@@ -24,6 +24,18 @@ internal sealed class CliSession : CliHostSession
         Context = Base;
     }
 
+    private readonly List<IDisposable> _held = [];
+
+    /// <summary>Keeps something the run holds, such as a signing key, to be disposed when the run ends.</summary>
+    public void DisposeAtExit(IDisposable held) => _held.Add(held);
+
+    /// <summary>Disposes what <see cref="DisposeAtExit"/> was given.</summary>
+    public void DisposeHeld()
+    {
+        _held.ForEach(held => held.Dispose());
+        _held.Clear();
+    }
+
     /// <summary>Gets the safety limits in force.</summary>
     public SafetyLimits Limits { get; private set; } = SafetyLimits.Default;
 

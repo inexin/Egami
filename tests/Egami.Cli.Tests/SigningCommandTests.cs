@@ -1,3 +1,4 @@
+using Egami.Cli.Commands;
 using Egami.ContentCredentials;
 
 namespace Egami.Cli.Tests;
@@ -45,6 +46,17 @@ public sealed class SigningCommandTests : IDisposable
         using Raster signed = Raster.Load(_tool.PathOf(output));
         Assert.Equal(original.Width, signed.Width);
         Assert.Equal(original.Height, signed.Height);
+    }
+
+    [Fact]
+    public void DisposingTheIdentityReleasesTheKey()
+    {
+        string name = _tool.Copy(Png);
+        SigningIdentity identity = SigningIdentity.Load(_tool.PathOf(SigningFiles.Pfx), null, SigningFiles.Password, _ => null);
+        identity.Dispose();
+        using FileStream source = File.OpenRead(_tool.PathOf(name));
+        using MemoryStream destination = new();
+        Assert.Throws<ObjectDisposedException>(() => Raster.SignContentCredentials(source, destination, identity.Signer));
     }
 
     [Fact]

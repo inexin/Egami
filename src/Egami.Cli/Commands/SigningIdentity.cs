@@ -11,10 +11,13 @@ namespace Egami.Cli.Commands;
 /// A signing certificate and its key, loaded from files with .NET's own certificate types, ready to sign Content Credentials
 /// (C2PA, 13.5): the signer's certificate and the certificate authorities between it and the trust anchor, in that order.
 /// </summary>
-internal sealed class SigningIdentity
+internal sealed class SigningIdentity : IDisposable
 {
-    private SigningIdentity(C2paSigner signer, string subject, string issuer, DateTimeOffset notBefore, DateTimeOffset notAfter, int chainLength, bool droppedRoot)
+    private readonly IDisposable _key;
+
+    private SigningIdentity(IDisposable key, C2paSigner signer, string subject, string issuer, DateTimeOffset notBefore, DateTimeOffset notAfter, int chainLength, bool droppedRoot)
     {
+        _key = key;
         Signer = signer;
         Subject = subject;
         Issuer = issuer;
@@ -23,6 +26,9 @@ internal sealed class SigningIdentity
         ChainLength = chainLength;
         DroppedRoot = droppedRoot;
     }
+
+    /// <summary>Disposes the private key; the signer signs nothing afterwards.</summary>
+    public void Dispose() => _key.Dispose();
 
     /// <summary>Gets the signer.</summary>
     public C2paSigner Signer { get; }
@@ -249,12 +255,16 @@ internal sealed class SigningIdentity
 
         X509Certificate2Collection? all = null;
         string? secret = password;
+
+        // The key stays in memory only, except on macOS, which cannot do that and throws: its default puts the key in a temporary
+        // keychain, a file under a random password that is deleted when the key is disposed.
+        X509KeyStorageFlags storage = OperatingSystem.IsMacOS() ? X509KeyStorageFlags.DefaultKeySet : X509KeyStorageFlags.EphemeralKeySet;
         for (int attempt = 0; all is null; attempt++)
         {
             try
             {
                 // An empty password is tried first, as a PFX made without one asks for none.
-                all = X509CertificateLoader.LoadPkcs12Collection(bytes, secret ?? string.Empty, X509KeyStorageFlags.EphemeralKeySet);
+                all = X509CertificateLoader.LoadPkcs12Collection(bytes, secret ?? string.Empty, storage);
             }
             catch (CryptographicException error)
             {
@@ -334,19 +344,23 @@ internal sealed class SigningIdentity
 
         List<ReadOnlyMemory<byte>> der = [.. chain.Select(c => (ReadOnlyMemory<byte>)c.RawData)];
         C2paSigner signer;
+        IDisposable? key = null;
         try
         {
             if (leaf.GetECDsaPrivateKey() is { } ec)
             {
+                key = ec;
                 signer = C2paSigner.Create(ec, der);
             }
             else if (leaf.GetRSAPrivateKey() is { } rsa)
             {
+                key = rsa;
                 signer = C2paSigner.Create(rsa, der);
             }
 #pragma warning disable SYSLIB5006 // .NET marks ML-DSA keys in certificates as experimental, as C2PA's own ML-DSA signatures are in Egami.
             else if (leaf.GetMLDsaPrivateKey() is { } mldsa)
             {
+                key = mldsa;
                 signer = C2paSigner.Create(mldsa, der);
             }
 #pragma warning restore SYSLIB5006
@@ -357,10 +371,11 @@ internal sealed class SigningIdentity
         }
         catch (Exception error) when (error is ArgumentException or CryptographicException or PlatformNotSupportedException)
         {
+            key?.Dispose();
             throw new UsageException($"The key cannot sign Content Credentials: {error.Message}");
         }
 
-        return new SigningIdentity(signer, Safe(leaf.Subject), Safe(leaf.Issuer), leaf.NotBefore, leaf.NotAfter, chain.Count, droppedRoot);
+        return new SigningIdentity(key!, signer, Safe(leaf.Subject), Safe(leaf.Issuer), leaf.NotBefore, leaf.NotAfter, chain.Count, droppedRoot);
     }
 
     private static bool IsSelfSigned(X509Certificate2 certificate) => certificate.SubjectName.RawData.AsSpan().SequenceEqual(certificate.IssuerName.RawData);
