@@ -737,8 +737,9 @@ internal static class CdrText
 
             return baseStyle.Over(new CdrRunStyle { FontName = fontName, Charset = charset, Size = size, StyleWord = styleWord, XShift = x, YShift = y, Color = color, Align = align });
         }
-        catch (JsonException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException)
         {
+            // InvalidOperationException: a string that is not valid text, such as half of a surrogate pair.
             return baseStyle;
         }
     }

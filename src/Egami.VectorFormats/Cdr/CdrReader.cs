@@ -19,6 +19,12 @@ internal sealed partial class CdrReader
     /// <summary>The deepest groups may nest.</summary>
     private const int MaxDepth = 64;
 
+    /// <summary>The deepest vector patterns may use one another.</summary>
+    private const int MaxPatternDepth = 8;
+
+    /// <summary>The most shapes of the patterns it uses that one tile of a vector pattern may draw.</summary>
+    private const int MaxNestedShapes = 10_000;
+
     /// <summary>A US Letter page, CorelDRAW's default, when the file gives no page size.</summary>
     private static readonly Vector2 DefaultPage = new(8.5f, 11f);
 
@@ -33,6 +39,11 @@ internal sealed partial class CdrReader
     private readonly Dictionary<uint, (int Width, int Height, byte[] Bits)> _patterns = [];
     private readonly Dictionary<uint, CdrNode> _vectors = [];
     private readonly Dictionary<uint, OdgPicture?> _vectorPictures = [];
+    private readonly Dictionary<(uint Pattern, Rgba8 Fore, Rgba8 Back), OdgPicture> _patternPictures = [];
+    private readonly CdrBudget _budget;
+    private readonly Dictionary<uint, long> _vectorCosts = [];
+    private int _patternDepth;
+    private long _nestedShapes;
     private CdrStyles _styles = new();
     private int _version;
     private Raster<Rgba8>? _thumbnail;
@@ -40,6 +51,7 @@ internal sealed partial class CdrReader
     private CdrReader(CdrFile file, OdgReport report, EgamiContext context)
     {
         _file = file;
+        _budget = file.Budget;
         _report = report;
         _context = context;
         _colors = new CdrColors(report, context);
@@ -50,8 +62,9 @@ internal sealed partial class CdrReader
     /// A reader with no CorelDRAW file behind it, for a CMX drawing (<see cref="CmxReader"/>): it keeps the drawing's colours,
     /// images and bitmap patterns, and makes the fill and outline looks CDR and CMX share.
     /// </summary>
-    internal CdrReader(OdgReport report, EgamiContext context, int version)
+    internal CdrReader(OdgReport report, EgamiContext context, int version, CdrBudget budget)
     {
+        _budget = budget;
         _report = report;
         _context = context;
         _colors = new CdrColors(report, context);
@@ -254,6 +267,8 @@ internal sealed partial class CdrReader
         // Page space: inches, y up, the origin at the page's centre; the page drawn in points, y down (3.2).
         Matrix3x2 place = Matrix3x2.CreateScale(72, -72) * Matrix3x2.CreateTranslation(size.X * 36, size.Y * 36);
         OdgPage result = new() { Size = size * 72 };
+        List<List<OdgItem>> layers = [];
+        HashSet<CdrNode> mastered = [];
         foreach (CdrNode layer in Lists(page, "layr"))
         {
             uint flags = Flags(layer);
@@ -265,9 +280,20 @@ internal sealed partial class CdrReader
             // A master layer: the master page holds its objects (2.3).
             CdrNode source = (flags & 0x00FF0000) != 0 && masterLayers.TryGetValue(flags, out CdrNode? shared) ? shared : layer;
 
+            // A page shows a master layer once, however many empty layers name it.
+            if (source != layer && !mastered.Add(source))
+            {
+                continue;
+            }
+
             List<OdgItem> items = [];
             ReadItems(source, place, items, 0);
-            result.Items.InsertRange(0, items);
+            layers.Add(items);
+        }
+
+        for (int i = layers.Count - 1; i >= 0; i--)
+        {
+            result.Items.AddRange(layers[i]);
         }
 
         return result;

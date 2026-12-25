@@ -19,6 +19,8 @@ internal readonly record struct CdrIndent(double Right, double FirstLine, double
 /// </summary>
 internal sealed class CdrStyles
 {
+    private readonly Dictionary<uint, CdrStyleValues> _resolved = [];
+
     public Dictionary<uint, CdrStyle> Styles { get; } = [];
 
     public Dictionary<uint, uint> Fills { get; } = [];
@@ -262,6 +264,7 @@ internal sealed class CdrStyles
         // A parent id of 0xFFFE (or past the ids a file uses) means none.
         uint parentId = parent is 0xFFFE or 0xFFFF or 0xFFFFFFFE or 0xFFFFFFFF ? 0 : parent;
         Styles[id] = new CdrStyle(id, parentId, "", fill, outline, font, align, spacing, 0);
+        _resolved.Clear();
     }
 
     /// <summary>A <c>styd</c> font argument (0xDC): font id and charset, size, and the style word in CorelDRAW 5's values.</summary>
@@ -312,26 +315,76 @@ internal sealed class CdrStyles
     private static int Count(ref CdrData data, int entrySize) => (int)Math.Min(data.U32(), (uint)(data.Remaining / Math.Max(1, entrySize)));
 
     /// <summary>The fill id a style gives, following its parents, or null.</summary>
-    public uint? FillOf(uint style) => Resolve<uint>(style, s => s.FillRef != 0 && Fills.TryGetValue(s.FillRef, out uint f) ? f : null);
+    public uint? FillOf(uint style) => Of(style).Fill;
 
     /// <summary>The outline id a style gives, following its parents, or null.</summary>
-    public uint? OutlineOf(uint style) => Resolve<uint>(style, s => s.OutlineRef != 0 && Outlines.TryGetValue(s.OutlineRef, out uint o) ? o : null);
+    public uint? OutlineOf(uint style) => Of(style).Outline;
 
-    /// <summary>The first value along a style's parent chain, stopping on a cycle.</summary>
-    public T? Resolve<T>(uint style, Func<CdrStyle, T?> pick)
-        where T : struct
+    /// <summary>
+    /// What a style and its parents give: of each kind the first along the chain, stopping on a cycle. Each style is resolved
+    /// once, so chains of any length cost no more than their styles.
+    /// </summary>
+    public CdrStyleValues Of(uint style)
     {
-        HashSet<uint> seen = [];
-        while (style != 0 && seen.Add(style) && Styles.TryGetValue(style, out CdrStyle? s))
+        if (_resolved.TryGetValue(style, out CdrStyleValues known))
         {
-            if (pick(s) is T value)
-            {
-                return value;
-            }
-
-            style = s.Parent;
+            return known;
         }
 
-        return null;
+        List<CdrStyle> chain = [];
+        Dictionary<uint, int> seen = [];
+        CdrStyleValues values = default;
+        uint at = style;
+        while (at != 0 && Styles.TryGetValue(at, out CdrStyle? s))
+        {
+            if (_resolved.TryGetValue(at, out values))
+            {
+                break;
+            }
+
+            if (!seen.TryAdd(at, chain.Count))
+            {
+                // The styles from here on are each other's parents: each takes the first value going round from itself.
+                int first = seen[at], length = chain.Count - first;
+                for (int i = (2 * length) - 1; i >= 0; i--)
+                {
+                    values = Own(chain[first + (i % length)]).Or(values);
+                    if (i < length)
+                    {
+                        _resolved[chain[first + i].Id] = values;
+                    }
+                }
+
+                chain.RemoveRange(first, length);
+                break;
+            }
+
+            chain.Add(s);
+            at = s.Parent;
+        }
+
+        for (int i = chain.Count - 1; i >= 0; i--)
+        {
+            values = Own(chain[i]).Or(values);
+            _resolved[chain[i].Id] = values;
+        }
+
+        return values;
     }
+
+    private CdrStyleValues Own(CdrStyle s) => new(
+        s.FillRef != 0 && Fills.TryGetValue(s.FillRef, out uint fill) ? fill : null,
+        s.OutlineRef != 0 && Outlines.TryGetValue(s.OutlineRef, out uint outline) ? outline : null,
+        s.FontRef != 0 && Fonts.TryGetValue(s.FontRef, out CdrFontEntry font) ? font : null,
+        s.AlignRef != 0 && Aligns.TryGetValue(s.AlignRef, out uint align) ? align : null,
+        s.SpacingRef != 0 && Spacings.TryGetValue(s.SpacingRef, out CdrSpacing spacing) ? spacing : null,
+        s.IndentRef != 0 && Indents.TryGetValue(s.IndentRef, out CdrIndent indent) ? indent : null);
+}
+
+/// <summary>What a style gives with its parents, null for what none of them sets.</summary>
+internal readonly record struct CdrStyleValues(uint? Fill, uint? Outline, CdrFontEntry? Font, uint? Align, CdrSpacing? Spacing, CdrIndent? Indent)
+{
+    /// <summary>These values, with the parents' where one is unset.</summary>
+    public CdrStyleValues Or(CdrStyleValues parent) =>
+        new(Fill ?? parent.Fill, Outline ?? parent.Outline, Font ?? parent.Font, Align ?? parent.Align, Spacing ?? parent.Spacing, Indent ?? parent.Indent);
 }

@@ -30,7 +30,7 @@ internal sealed class CdrImage
     public byte[]? Bits { get; private init; }
 
     /// <summary>A black-and-white image in two colours (transparent ones allowed), made once per pair.</summary>
-    public Raster<Rgba8> Colored(RgbaF32 black, RgbaF32 white, EgamiContext context)
+    public Raster<Rgba8> Colored(RgbaF32 black, RgbaF32 white, EgamiContext context, CdrBudget budget)
     {
         if (Raster is { } raster)
         {
@@ -47,6 +47,7 @@ internal sealed class CdrImage
             }
 
             Rgba8 b = Rgba8.FromScaled(black.ToScaled()), w = Rgba8.FromScaled(white.ToScaled());
+            budget.Charge(4L * Width * Height);
             Raster<Rgba8> image = Egami.Raster.Create<Rgba8>(Width, Height, context);
             for (int y = 0; y < Height; y++)
             {
@@ -65,7 +66,7 @@ internal sealed class CdrImage
     /// <summary>Reads a <c>bmp </c> record into its id and image.</summary>
     /// <exception cref="CdrTruncatedException">The record ends early.</exception>
     /// <exception cref="NotSupportedException">The image's pixel layout is one this reader does not decode.</exception>
-    public static (uint Id, CdrImage Image) Read(ref CdrData data, CdrColors colors, EgamiContext context)
+    public static (uint Id, CdrImage Image) Read(ref CdrData data, CdrColors colors, EgamiContext context, CdrBudget budget)
     {
         if (data.Version < 600)
         {
@@ -73,16 +74,17 @@ internal sealed class CdrImage
             uint small = data.U16();
             if (data.Version >= 500)
             {
-                return (small, ReadBlock(ref data, colors, context));
+                return (small, ReadBlock(ref data, colors, context, budget));
             }
 
             Raster<Rgba8> bmp = Egami.Raster.Load<Rgba8>(data.Bytes(data.Remaining).ToArray(), context with { Diagnostics = null });
+            budget.Charge(4L * bmp.Width * bmp.Height);
             return (small, new CdrImage(bmp.Width, bmp.Height) { Raster = bmp });
         }
 
         uint id = data.U32();
         data.Skip(data.Version >= 700 ? 36 : 32);
-        return (id, ReadBlock(ref data, colors, context));
+        return (id, ReadBlock(ref data, colors, context, budget));
     }
 
     /// <summary>
@@ -91,7 +93,7 @@ internal sealed class CdrImage
     /// </summary>
     /// <exception cref="CdrTruncatedException">The block ends early.</exception>
     /// <exception cref="NotSupportedException">The image's pixel layout is one this reader does not decode.</exception>
-    public static CdrImage ReadBlock(ref CdrData data, CdrColors colors, EgamiContext context)
+    public static CdrImage ReadBlock(ref CdrData data, CdrColors colors, EgamiContext context, CdrBudget budget)
     {
         ReadOnlySpan<byte> header = data.Bytes(14);
         if (header[0] != 'R' || header[1] != 'I')
@@ -141,6 +143,7 @@ internal sealed class CdrImage
                 throw new CdrTruncatedException("the image's rows are shorter than its width");
             }
 
+            budget.Charge((long)w * h);
             byte[] bits = new byte[w * h];
             for (int y = 0; y < h; y++)
             {
@@ -165,6 +168,7 @@ internal sealed class CdrImage
             throw new CdrTruncatedException("the image's rows are shorter than its width");
         }
 
+        budget.Charge(4L * w * h);
         Raster<Rgba8> raster = Egami.Raster.Create<Rgba8>(w, h, context);
         Dictionary<uint, Rgba8> cache = [];
         for (int y = 0; y < h; y++)

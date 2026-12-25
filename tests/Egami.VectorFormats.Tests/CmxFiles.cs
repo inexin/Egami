@@ -228,10 +228,17 @@ internal sealed class CmxFiles(bool wide = true, bool big = false)
 
         if (patterns is not null)
         {
+            // The same array given twice is stored once, and both entries point at it.
             List<int> lists = [];
+            Dictionary<byte[], int> stored = [];
             foreach (byte[] bmp in patterns)
             {
-                lists.Add(Add(Chunk("LIST", [.. "imag"u8, .. Chunk("data", bmp)])));
+                if (!stored.TryGetValue(bmp, out int at))
+                {
+                    stored[bmp] = at = Add(Chunk("LIST", [.. "imag"u8, .. Chunk("data", bmp)]));
+                }
+
+                lists.Add(at);
             }
 
             index[5] = Add(Chunk("ixtl", [.. U16(lists.Count), .. Wide ? U16(4) : [], .. U16(5), .. lists.SelectMany(l => U32((uint)l))]));

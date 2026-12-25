@@ -17,6 +17,9 @@ internal sealed partial class Reader
     private const long MaxMergedLength = 16 << 20;
 
     private readonly Dictionary<string, Keyframe[]> _slotKeys = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Id, bool Gradient), float[]?> _slotNumbers = [];
+    private readonly Dictionary<(string Id, bool? Closed, bool Absolute), AnimatablePath> _slotPaths = [];
+    private readonly Dictionary<string, TextDocument[]> _slotText = new(StringComparer.Ordinal);
     private readonly HashSet<IReadOnlyList<Keyframe>> _scaled = [];
     private int _merges;
     private long _mergedLength;

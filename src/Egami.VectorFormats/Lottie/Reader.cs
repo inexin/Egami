@@ -259,7 +259,13 @@ internal sealed partial class Reader
         }
 
         Link(read);
-        return new Composition { Layers = [.. read] };
+        int height = 1;
+        foreach (Layer layer in read)
+        {
+            height = Math.Max(height, 1 + (layer.Content is Composition content ? content.Height : 0));
+        }
+
+        return new Composition { Layers = [.. read], Height = height };
     }
 
     // Ties parents and matte sources to their layers, cutting cycles.
@@ -345,6 +351,35 @@ internal sealed partial class Reader
 
             clean.UnionWith(seen);
         }
+
+        CutMatteChains(layers);
+    }
+
+    // A matte is drawn inside the layer it shapes, so a chain of them nests as deep as it is long: one past the limit is cut.
+    private void CutMatteChains(List<Layer> layers)
+    {
+        Dictionary<Layer, int> lengths = [];
+        Stack<Layer> chain = [];
+        foreach (Layer layer in layers)
+        {
+            for (Layer? at = layer; at is not null && !lengths.ContainsKey(at); at = at.Matte)
+            {
+                chain.Push(at);
+            }
+
+            while (chain.TryPop(out Layer? at))
+            {
+                int length = at.Matte is Layer matte ? lengths[matte] + 1 : 0;
+                if (length > MaxDepth)
+                {
+                    _report.Warn("Lottie.TooDeep", "Mattes of mattes go more than 32 deep; the chain was cut.");
+                    at.Matte = null;
+                    length = 0;
+                }
+
+                lengths[at] = length;
+            }
+        }
     }
 
     private Layer ReadLayer(JsonElement item, int depth)
@@ -427,12 +462,14 @@ internal sealed partial class Reader
             return null;
         }
 
-        if (_compositions.TryGetValue(id, out Composition? read))
+        // One read before brings what nests in it along, which must fit from here too.
+        bool known = _compositions.TryGetValue(id, out Composition? read);
+        if (known && depth + read!.Height - 1 <= MaxDepth)
         {
             return read;
         }
 
-        if (depth > MaxDepth)
+        if (known || depth > MaxDepth)
         {
             _report.Warn("Lottie.TooDeep", "Precompositions nest more than 32 deep; the deeper ones were left out.");
             return null;
@@ -833,9 +870,11 @@ internal sealed partial class Reader
     private ShapeItem? Gradient(JsonElement item, ShapeKind kind, Animatable opacity, Func<string, float[], Animatable> property)
     {
         bool found = item.TryGetProperty("g", out JsonElement g) && g.ValueKind == JsonValueKind.Object;
+        string? from = null;
         if (found && Text(g, "sid") is string sid && _slots.TryGetValue(sid, out JsonElement slot) && slot.ValueKind == JsonValueKind.Object)
         {
             g = slot;
+            from = sid;
             _taken.Add(sid);
         }
 
@@ -861,7 +900,7 @@ internal sealed partial class Reader
             Opacity = opacity,
             FillRule = Rule(item),
             ColorStops = (int)Math.Clamp(stops, 0, 10_000),
-            Gradient = ReadProperty(colors),
+            Gradient = ReadProperty(colors, from, []),
             Radial = Number(item, "t", 1) == 2,
             Start = property("s", [0, 0]),
             End = property("e", [0, 0]),
@@ -945,9 +984,12 @@ internal sealed partial class Reader
             : null;
 
     /// <summary>Reads an animatable number or vector; a fixed one lacking components takes them from <paramref name="fallback"/>.</summary>
-    private Animatable ReadProperty(JsonElement property, params float[] fallback)
+    private Animatable ReadProperty(JsonElement property, params float[] fallback) => ReadProperty(property, null, fallback);
+
+    // gradient names the slot a gradient's colours came with, where the property itself names none.
+    private Animatable ReadProperty(JsonElement property, string? gradient, float[] fallback)
     {
-        // A slot's keyframes are read once, however many properties take them.
+        // A slot's keyframes and numbers are read once, however many properties take them.
         property = Resolve(property, out string? slot);
         Animatable read;
         if (slot is not null && _slotKeys.TryGetValue(slot, out Keyframe[]? keys))
@@ -956,7 +998,7 @@ internal sealed partial class Reader
         }
         else
         {
-            read = ReadValues(property, fallback);
+            read = ReadValues(property, fallback, slot is not null ? (slot, false) : gradient is not null ? (gradient, true) : null);
             if (slot is not null && read.IsAnimated && read.Keys is Keyframe[] made)
             {
                 _slotKeys[slot] = made;
@@ -971,7 +1013,7 @@ internal sealed partial class Reader
         return read;
     }
 
-    private static Animatable ReadValues(JsonElement property, float[] fallback)
+    private Animatable ReadValues(JsonElement property, float[] fallback, (string Id, bool Gradient)? slot)
     {
         JsonElement k = property;
         if (property.ValueKind == JsonValueKind.Object && !property.TryGetProperty("k", out k))
@@ -984,7 +1026,16 @@ internal sealed partial class Reader
             return ReadKeyframes(k) is Keyframe[] keys ? new Animatable(keys) : new Animatable(fallback);
         }
 
-        float[]? value = Numbers(k);
+        float[]? value;
+        if (slot is not (string, bool) key)
+        {
+            value = Numbers(k);
+        }
+        else if (!_slotNumbers.TryGetValue(key, out value))
+        {
+            _slotNumbers[key] = value = Numbers(k);
+        }
+
         if (value is null)
         {
             return new Animatable(fallback);
@@ -1031,18 +1082,20 @@ internal sealed partial class Reader
 
         // A keyframe without a value takes the one the keyframe before it moved to (the last one of old files).
         float[]? carried = null;
+        int kept = 0;
         for (int n = 0; n < read.Count; n++)
         {
             float[]? start = read[n].Start ?? carried;
             if (start is null)
             {
-                read.RemoveAt(n--);
                 continue;
             }
 
-            read[n] = read[n] with { Start = start };
             carried = read[n].End ?? start;
+            read[kept++] = read[n] with { Start = start };
         }
+
+        read.RemoveRange(kept, read.Count - kept);
 
         if (read.Count == 0)
         {
@@ -1075,7 +1128,23 @@ internal sealed partial class Reader
 
     private AnimatablePath ReadPath(JsonElement property, bool? closed)
     {
-        property = Resolve(property);
+        property = Resolve(property, out string? slot);
+        if (slot is null)
+        {
+            return ReadPathValue(property, closed);
+        }
+
+        // A slot's path is read once; each layer still counts its own loop from where it starts.
+        if (!_slotPaths.TryGetValue((slot, closed, _absoluteTangents), out AnimatablePath? shared))
+        {
+            _slotPaths[(slot, closed, _absoluteTangents)] = shared = ReadPathValue(property, closed);
+        }
+
+        return shared.IsAnimated ? shared.WithLoop(LoopOf(property)) : shared;
+    }
+
+    private AnimatablePath ReadPathValue(JsonElement property, bool? closed)
+    {
         if (property.ValueKind != JsonValueKind.Object || !property.TryGetProperty("k", out JsonElement k))
         {
             return new AnimatablePath(BezierShape.Empty);
@@ -1112,18 +1181,20 @@ internal sealed partial class Reader
         }
 
         BezierShape? carried = null;
+        int kept = 0;
         for (int n = 0; n < read.Count; n++)
         {
             BezierShape? start = read[n].Start ?? carried;
             if (start is null)
             {
-                read.RemoveAt(n--);
                 continue;
             }
 
-            read[n] = read[n] with { Start = start };
             carried = read[n].End ?? start;
+            read[kept++] = read[n] with { Start = start };
         }
+
+        read.RemoveRange(kept, read.Count - kept);
 
         if (read.Count == 0)
         {

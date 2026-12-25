@@ -90,6 +90,7 @@ internal sealed partial class CdrReader
                     Guard("arrowhead", node, n =>
                     {
                         CdrData data = new(n.Data.Span, _version);
+                        _budget.Charge(n.Data.Length);
                         (uint id, Path shape) = CdrArrow.Read(ref data);
                         _arrows.TryAdd(id, shape);
                     });
@@ -98,7 +99,7 @@ internal sealed partial class CdrReader
                     Guard("image", node, n =>
                     {
                         CdrData data = new(n.Data.Span, _version);
-                        (uint id, CdrImage image) = CdrImage.Read(ref data, _colors, _context);
+                        (uint id, CdrImage image) = CdrImage.Read(ref data, _colors, _context, _budget);
                         _images.TryAdd(id, image);
                     });
                     break;
@@ -107,6 +108,7 @@ internal sealed partial class CdrReader
                     {
                         CdrData data = new(n.Data.Span, _version);
                         (uint id, int w, int h, byte[] bits) = CdrImage.ReadPattern(ref data);
+                        _budget.Charge(bits.Length);
                         _patterns.TryAdd(id, (w, h, bits));
                     });
                     break;
@@ -154,7 +156,7 @@ internal sealed partial class CdrReader
         {
             _report.Warn("Cdr.RecordSkipped", $"A {what} record is left out: {e.Message}.");
         }
-        catch (LimitExceededException e)
+        catch (LimitExceededException e) when (!_budget.IsSpent)
         {
             _report.Warn("Cdr.RecordSkipped", $"A {what} record is left out: {e.Message}");
         }
@@ -202,6 +204,8 @@ internal sealed partial class CdrReader
             return null;
         }
 
+        // Many objects may point at the same bytes, so each is counted.
+        _budget.Charge(CdrBudget.ObjectBytes + loda.Data.Length);
         ReadOnlySpan<byte> record = loda.Data.Span;
         List<(uint Type, int Offset, int Length)> arguments = Arguments(record);
         uint objectType;
@@ -260,7 +264,8 @@ internal sealed partial class CdrReader
                         }
 
                         CdrData polygon = new(record[arguments[parameters].Offset..], _version);
-                        path = CdrGeometry.Polygon(ref data, ref polygon);
+                        path = CdrGeometry.Polygon(ref data, ref polygon, out int built);
+                        _budget.Charge(16L * built);
                         break;
                     case 0x26:
                         if (Own(obj, "ppdt").FirstOrDefault() is not { } ppdt)
@@ -268,6 +273,7 @@ internal sealed partial class CdrReader
                             return null;
                         }
 
+                        _budget.Charge(ppdt.Data.Length);
                         CdrData spline = new(ppdt.Data.Span, _version);
                         path = CdrGeometry.Spline(ref spline);
                         closed = false;
@@ -492,7 +498,7 @@ internal sealed partial class CdrReader
 
     /// <summary>
     /// An arrowhead as a line end: its shape in arrowhead units, scaled to points, turned so its axis (the x axis, pointing
-    /// out of the line) points to negative y with the tip at (0, 0), as line ends are drawn.
+    /// out of the line) points to negative y with the tip at (0, 0) and the body at positive y, as line ends are drawn.
     /// </summary>
     private OdgMarker? Arrow(uint id, double unit)
     {
@@ -501,9 +507,9 @@ internal sealed partial class CdrReader
             return null;
         }
 
-        // The arrowhead's y axis is up and its tip at its largest x; turned, the tip goes to (0, 0).
+        // The arrowhead's y axis is up and its tip at its largest x; turned without mirroring, the tip goes to (0, 0).
         RectF bounds = shape.Bounds;
-        Matrix3x2 turn = Matrix3x2.CreateTranslation(-bounds.Right, 0) * new Matrix3x2(0, 1, 1, 0, 0, 0) * Matrix3x2.CreateScale((float)unit);
+        Matrix3x2 turn = Matrix3x2.CreateTranslation(-bounds.Right, 0) * new Matrix3x2(0, -1, -1, 0, 0, 0) * Matrix3x2.CreateScale((float)unit);
         Path marker = shape.Transform(turn);
         RectF size = marker.Bounds;
         return new OdgMarker(marker, size.Width, size.Height, Center: false);
@@ -633,8 +639,14 @@ internal sealed partial class CdrReader
             return new OdgSolidFill(background);
         }
 
-        Raster<Rgba8> raster = Raster.Create<Rgba8>(bits.Width, bits.Height, _context);
         Rgba8 fore = Rgba8.FromScaled(foreground.ToScaled()), back = Rgba8.FromScaled(background.ToScaled());
+        if (_patternPictures.TryGetValue((pattern.Pattern, fore, back), out OdgPicture? shared))
+        {
+            return Tiled(shared, tile, pattern.Tile.RowOffset);
+        }
+
+        _budget.Charge(4L * bits.Width * bits.Height);
+        Raster<Rgba8> raster = Raster.Create<Rgba8>(bits.Width, bits.Height, _context);
         for (int y = 0; y < bits.Height; y++)
         {
             Span<Rgba8> row = raster.Row(y);
@@ -644,7 +656,9 @@ internal sealed partial class CdrReader
             }
         }
 
-        return Tiled(OdgPicture.FromRaster(raster), tile, pattern.Tile.RowOffset);
+        OdgPicture made = OdgPicture.FromRaster(raster);
+        _patternPictures[(pattern.Pattern, fore, back)] = made;
+        return Tiled(made, tile, pattern.Tile.RowOffset);
     }
 
     private OdgBitmapFill Tiled(OdgPicture picture, (Vector2 Size, Vector2 Offset) tile, int rowOffset)
@@ -688,15 +702,24 @@ internal sealed partial class CdrReader
             return null;
         }
 
-        return Tiled(OdgPicture.FromRaster(image.Colored(new RgbaF32(0, 0, 0, 1), new RgbaF32(1, 1, 1, 1), _context)), tile, pattern.Tile.RowOffset);
+        return Tiled(OdgPicture.FromRaster(image.Colored(new RgbaF32(0, 0, 0, 1), new RgbaF32(1, 1, 1, 1), _context, _budget)), tile, pattern.Tile.RowOffset);
     }
 
-    /// <summary>A vector pattern's drawing (a <c>vect</c> list) as a picture of its tile, made once.</summary>
+    /// <summary>
+    /// A vector pattern's drawing (a <c>vect</c> list) as a picture of its tile, made once. A pattern may use others only so deep,
+    /// and only while one tile of it stays within <see cref="MaxNestedShapes"/>, since each level draws the next once a fill.
+    /// </summary>
     private OdgPicture? VectorPattern(CdrImagePattern pattern)
     {
+        if (_patternDepth >= MaxPatternDepth)
+        {
+            _report.Warn("Cdr.PatternSkipped", $"Patterns nested deeper than {MaxPatternDepth} levels are left out.");
+            return null;
+        }
+
         if (_vectorPictures.TryGetValue(pattern.Image, out OdgPicture? made))
         {
-            return made;
+            return made is null || Nest(_vectorCosts.GetValueOrDefault(pattern.Image)) ? made : null;
         }
 
         _vectorPictures[pattern.Image] = null;
@@ -732,10 +755,46 @@ internal sealed partial class CdrReader
         // The pattern's own space, inches with y up, into points with y down from the tile's top left.
         Matrix3x2 place = Matrix3x2.CreateTranslation((float)-left, (float)-top) * Matrix3x2.CreateScale(72, -72);
         List<OdgItem> items = [];
+        long outer = _nestedShapes;
+        _nestedShapes = 0;
+        _patternDepth++;
         ReadItems(list, place, items, 1);
+        _patternDepth--;
+        long cost = Math.Min(CountShapes(items) + _nestedShapes, int.MaxValue);
+        _nestedShapes = outer;
+        _vectorCosts[pattern.Image] = cost;
         OdgPicture picture = OdgPicture.FromItems(items, new RectF(0, 0, (float)((right - left) * 72), (float)((top - bottom) * 72)));
         _vectorPictures[pattern.Image] = picture;
-        return picture;
+        return Nest(cost) ? picture : null;
+    }
+
+    /// <summary>Adds a pattern's shapes to the pattern that uses it; false, with a warning, when they are too many.</summary>
+    private bool Nest(long cost)
+    {
+        if (_patternDepth == 0)
+        {
+            return true;
+        }
+
+        if (_nestedShapes + cost > MaxNestedShapes)
+        {
+            _report.Warn("Cdr.PatternSkipped", $"A pattern that would draw more than {MaxNestedShapes} shapes of other patterns in one tile leaves them out.");
+            return false;
+        }
+
+        _nestedShapes += cost;
+        return true;
+    }
+
+    private static long CountShapes(List<OdgItem> items)
+    {
+        long count = 0;
+        foreach (OdgItem item in items)
+        {
+            count += item is OdgGroup group ? CountShapes(group.Items) : 1;
+        }
+
+        return count;
     }
 
     /// <summary>
@@ -804,7 +863,7 @@ internal sealed partial class CdrReader
         {
             RgbaF32 black = line is { } l && (l.Flags & 0x01) == 0 ? _colors.ToRgb(l.Color) : new RgbaF32(0, 0, 0, 1);
             RgbaF32 white = fill is CdrSolid s ? _colors.ToRgb(s.Color) : new RgbaF32(0, 0, 0, 0);
-            raster = image.Colored(black, white, _context);
+            raster = image.Colored(black, white, _context, _budget);
         }
         else
         {
