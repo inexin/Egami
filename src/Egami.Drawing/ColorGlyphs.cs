@@ -37,23 +37,23 @@ internal static class ColorGlyphDrawing
             canvas.SaveLayer(new LayerOptions { Opacity = alpha, BlendMode = paint.BlendMode });
         }
 
-        canvas.Translate(origin.X, origin.Y);
+        Apply(canvas, Matrix3x2.CreateTranslation(origin));
         if (glyphTransform is Matrix3x2 transform)
         {
-            canvas.Concat(transform);
+            Apply(canvas, transform);
         }
 
         if ((font.AppliedSynthesis & FontSynthesis.Italic) != 0)
         {
             // y down: x moves right by the skew times the height above the baseline.
-            canvas.Concat(new Matrix3x2(1, 0, -Synthesis.Skew, 1, 0, 0));
+            Apply(canvas, new Matrix3x2(1, 0, -Synthesis.Skew, 1, 0, 0));
         }
 
         float scale = font.Scale;
         switch (glyph)
         {
             case PaintColorGlyph paintGlyph:
-                canvas.Scale(scale, -scale);
+                Apply(canvas, Matrix3x2.CreateScale(scale, -scale));
                 if (paintGlyph.ClipBox is GlyphExtents box && !box.IsEmpty)
                 {
                     canvas.ClipRect(RectF.FromEdges(box.XMin, box.YMin, box.XMax, box.YMax));
@@ -77,6 +77,10 @@ internal static class ColorGlyphDrawing
 
         canvas.RestoreToCount(count);
     }
+
+    // As Concat, but a product that leaves the float range draws nothing instead of throwing: a paint graph multiplies its
+    // transforms together without limit.
+    private static void Apply(Canvas canvas, Matrix3x2 matrix) => canvas.SetMatrix(Canvas.Compose(matrix, canvas.Matrix));
 
     /// <summary>The box a color glyph can paint, in font units with y up, or <see langword="null"/> when it is unbounded.</summary>
     public static GlyphExtents? Bounds(Typeface face, ColorGlyph glyph)
@@ -271,7 +275,7 @@ internal static class ColorGlyphDrawing
         public void VisitTransform(ColorTransformPaint paint)
         {
             int count = canvas.Save();
-            canvas.Concat(paint.Matrix);
+            Apply(canvas, paint.Matrix);
             paint.Paint.Accept(this);
             canvas.RestoreToCount(count);
         }
@@ -323,6 +327,12 @@ internal static class ColorGlyphDrawing
             Vector2 a = Vector2.Transform(new Vector2(e.XMin, e.YMin), _matrix), b = Vector2.Transform(new Vector2(e.XMax, e.YMin), _matrix);
             Vector2 c = Vector2.Transform(new Vector2(e.XMin, e.YMax), _matrix), d = Vector2.Transform(new Vector2(e.XMax, e.YMax), _matrix);
             Vector2 min = Vector2.Min(Vector2.Min(a, b), Vector2.Min(c, d)), max = Vector2.Max(Vector2.Max(a, b), Vector2.Max(c, d));
+            if (!float.IsFinite(min.X) || !float.IsFinite(min.Y) || !float.IsFinite(max.X) || !float.IsFinite(max.Y))
+            {
+                Unbounded = true;
+                return;
+            }
+
             var box = new GlyphExtents(min.X, min.Y, max.X, max.Y);
             Box = Box.IsEmpty ? box : new GlyphExtents(MathF.Min(Box.XMin, box.XMin), MathF.Min(Box.YMin, box.YMin), MathF.Max(Box.XMax, box.XMax), MathF.Max(Box.YMax, box.YMax));
 

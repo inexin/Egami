@@ -15,6 +15,9 @@ public sealed partial class RasterCanvas<TPixel>
     /// <summary>The largest device em size drawn through the glyph cache; bigger glyphs fill as paths.</summary>
     internal const float MaxCachedEm = 256;
 
+    // The most pixels one glyph's coverage mask may cover; a bigger glyph fills as a path, which the canvas clips.
+    private const int MaxMaskPixels = (int)(16 * MaxCachedEm * MaxCachedEm);
+
     /// <summary>The largest device em size light hinting applies to.</summary>
     internal const float MaxHintedEm = 48;
 
@@ -115,7 +118,7 @@ public sealed partial class RasterCanvas<TPixel>
         Typeface face = font.EffectiveTypeface;
         bool color = font.ColorGlyphs && (face.ColorFormats & ~ColorGlyphFormats.Svg) != 0;
         ColorKey? colorKey = color && paint is SolidPaint solid ? new ColorKey(font.Palette, solid.Color with { A = 1 }) : null;
-        List<int>? uncachedColor = null;
+        List<int>? asPaths = null;
         bool lcdEdging = edging == FontEdging.Lcd;
         bool full = font.Hinting == FontHinting.Full && MathF.Abs(emX) == MathF.Abs(emY) && face.CanRunInstructions;
         var style = new GlyphStyle(
@@ -161,7 +164,7 @@ public sealed partial class RasterCanvas<TPixel>
                 // Color glyphs are cached as premultiplied RGBA for a solid paint; any other paint draws them through canvas calls.
                 if (colorKey is null)
                 {
-                    (uncachedColor ??= []).Add(i);
+                    (asPaths ??= []).Add(i);
                     continue;
                 }
 
@@ -181,7 +184,7 @@ public sealed partial class RasterCanvas<TPixel>
                 else if (image.Coverage.Length == 0 && image.Bounds.IsEmpty && image.Channels == 0)
                 {
                     // No color data after all, or it could not be read: the outline.
-                    (uncachedColor ??= []).Add(i);
+                    (asPaths ??= []).Add(i);
                 }
 
                 continue;
@@ -204,6 +207,12 @@ public sealed partial class RasterCanvas<TPixel>
 
             if (mask.Coverage.Length == 0)
             {
+                if (mask.Channels == 0)
+                {
+                    // Too big for a mask.
+                    (asPaths ??= []).Add(i);
+                }
+
                 continue;
             }
 
@@ -226,9 +235,9 @@ public sealed partial class RasterCanvas<TPixel>
 
         strip?.Flush(sink!);
 
-        if (uncachedColor is not null)
+        if (asPaths is not null)
         {
-            base.OnDrawGlyphRun(Subrun(run, uncachedColor), origin, paint);
+            base.OnDrawGlyphRun(Subrun(run, asPaths), origin, paint);
         }
     }
 
@@ -367,6 +376,12 @@ public sealed partial class RasterCanvas<TPixel>
         if (path.IsEmpty)
         {
             return GlyphMask.Empty;
+        }
+
+        // A font's units per em and coordinates are its own, so a small size can still be a huge glyph.
+        if (!(((double)path.Bounds.Width + 4) * ((double)path.Bounds.Height + 4) <= MaxMaskPixels))
+        {
+            return GlyphMask.Oversized;
         }
 
         float tolerance = MathF.Min(Options.Tolerance, GlyphTolerance);
@@ -637,8 +652,8 @@ internal readonly struct SolidTextPaint(Rgba8 color, float alpha, bool linear, T
 
         if (dst.A != 255)
         {
-            float k = (r + g + b) / 3;
-            return new Rgba8(Mix(dst.R, color.R, k), Mix(dst.G, color.G, k), Mix(dst.B, color.B, k), (byte)MathF.Round(dst.A + ((255 - dst.A) * k)));
+            (float weight, byte a) = Over(dst.A, (r + g + b) / 3);
+            return new Rgba8(Mix(dst.R, color.R, weight), Mix(dst.G, color.G, weight), Mix(dst.B, color.B, weight), a);
         }
 
         return new Rgba8(Mix(dst.R, color.R, r), Mix(dst.G, color.G, g), Mix(dst.B, color.B, b), 255);
@@ -665,11 +680,18 @@ internal readonly struct SolidTextPaint(Rgba8 color, float alpha, bool linear, T
     {
         if (dst.A != 255)
         {
-            float k = (r + g + b) / 3;
-            return new Rgba8(gamma!.Mix(dst.R, color.R, k), gamma.Mix(dst.G, color.G, k), gamma.Mix(dst.B, color.B, k), (byte)MathF.Round(dst.A + ((255 - dst.A) * k)));
+            (float weight, byte a) = Over(dst.A, (r + g + b) / 3);
+            return new Rgba8(gamma!.Mix(dst.R, color.R, weight), gamma.Mix(dst.G, color.G, weight), gamma.Mix(dst.B, color.B, weight), a);
         }
 
         return new Rgba8(gamma!.Mix(dst.R, color.R, r), gamma.Mix(dst.G, color.G, g), gamma.Mix(dst.B, color.B, b), 255);
+    }
+
+    // Source-over onto a straight-alpha pixel that is not opaque: the source's share of the result's color, and the result's alpha.
+    private static (float Weight, byte Alpha) Over(byte dstAlpha, float k)
+    {
+        float below = dstAlpha / 255f * (1 - k), alpha = k + below;
+        return (alpha > 0 ? k / alpha : 0, (byte)MathF.Round(dstAlpha + ((255 - dstAlpha) * k)));
     }
 
     private static float Decode(byte v)
@@ -843,6 +865,13 @@ internal sealed class HintMap
         float min = face.UnitsPerEm / 60f, max = face.UnitsPerEm / 6f;
         List<(float Low, float High)> stems = t_stems ??= [];
         stems.Clear();
+
+        // Pairing is quadratic: an outline with more horizontals than any letterform has keeps the zones only.
+        if (sink.Horizontals.Count > MaxStemSegments)
+        {
+            return stems;
+        }
+
         foreach ((float y, float x0, float x1) in sink.Horizontals)
         {
             float best = float.MaxValue;
@@ -863,6 +892,8 @@ internal sealed class HintMap
 
         return stems;
     }
+
+    private const int MaxStemSegments = 1024;
 
     private static HintMap Build(List<(float From, float To)> points, float sy)
     {
@@ -897,10 +928,10 @@ internal sealed class HintMap
             return _to[last] + ((y - _from[last]) * _scale);
         }
 
-        int i = 1;
-        while (_from[i] < y)
+        int i = Array.BinarySearch(_from, y);
+        if (i < 0)
         {
-            i++;
+            i = ~i;
         }
 
         float f0 = _from[i - 1], f1 = _from[i];
@@ -1114,7 +1145,8 @@ internal static class Lcd
                     int value = ((sum * 255) + 256) / 512;
                     if (level < 256)
                     {
-                        value = (((value * 3 * level) + (gray * (256 - level))) + 384) / 768;
+                        // Six full samples of 128 are a step over 255.
+                        value = Math.Min(255, (((value * 3 * level) + (gray * (256 - level))) + 384) / 768);
                     }
 
                     rgb[at + (bgr ? 2 - c : c)] = (byte)value;

@@ -12,22 +12,23 @@ namespace Egami.Drawing.Geometry;
 /// </summary>
 internal static class Hairline
 {
-    internal static Path Outline(Path device, LineCap cap, float tolerance) => Outline(device, cap, tolerance, gdiPlus: false);
+    internal static Path Outline(Path device, LineCap cap, float tolerance, int curveLimit) => Outline(device, cap, tolerance, gdiPlus: false, curveLimit);
 
     /// <summary>
     /// Outlines a device-space path as GDI+ draws pens of 1.5 device pixels or less (<see cref="Antialiasing.GdiPlus"/>), as
     /// measured in 2.7.6: each straight piece swept by the diamond |dx| + |dy| ≤ 1/2, which is one pixel thick across the major
     /// axis at any angle and ends in points half a pixel past each end. Caps do not apply. Every hexagon winds the same way.
     /// </summary>
-    internal static Path GdiPlusOutline(Path device, float tolerance) => Outline(device, LineCap.Butt, tolerance, gdiPlus: true);
+    internal static Path GdiPlusOutline(Path device, float tolerance, int curveLimit) => Outline(device, LineCap.Butt, tolerance, gdiPlus: true, curveLimit);
 
-    private static Path Outline(Path device, LineCap cap, float tolerance, bool gdiPlus)
+    private static Path Outline(Path device, LineCap cap, float tolerance, bool gdiPlus, int curveLimit)
     {
         PathBuilder builder = new();
         List<Vector2> points = [];
         ReadOnlySpan<Vector2> p = device.Points;
         int i = 0;
         bool closed = false;
+        int curveLines = 0;
         foreach (PathVerb verb in device.Verbs)
         {
             switch (verb)
@@ -42,11 +43,15 @@ internal static class Hairline
                     points.Add(p[i++]);
                     break;
                 case PathVerb.Quad:
+                    int quadStart = points.Count;
                     Flattener.Quad(points[^1], p[i], p[i + 1], tolerance, points);
+                    Flattener.Count(ref curveLines, points.Count - quadStart, curveLimit);
                     i += 2;
                     break;
                 case PathVerb.Cubic:
+                    int cubicStart = points.Count;
                     Flattener.Cubic(points[^1], p[i], p[i + 1], p[i + 2], tolerance, points);
+                    Flattener.Count(ref curveLines, points.Count - cubicStart, curveLimit);
                     i += 3;
                     break;
                 default:

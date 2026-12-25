@@ -142,7 +142,8 @@ public static partial class FontExtensions
 
             // The glyph's midpoint on the path; the normal pointing to the text's top is the tangent turned a quarter anticlockwise on a y-down canvas.
             Vector2 normal = new(tangent.Y, -tangent.X);
-            Vector2 origin = point - (tangent * (advance / 2)) + (normal * options.BaselineShift);
+            // A position's y, such as a mark's offset, is down the screen: against the normal.
+            Vector2 origin = point - (tangent * (advance / 2)) + (normal * (options.BaselineShift - line.Positions[i].Y));
             glyphs.Add(line.Glyphs[i]);
             transforms.Add(new GlyphTransform(tangent.X, tangent.Y, origin.X, origin.Y));
             if (!line.Clusters.IsEmpty)
@@ -168,21 +169,39 @@ public static partial class FontExtensions
         var positions = new Vector2[run.Count];
         float offset = 0, lineEnd = 0;
         int currentLine = 0;
+        List<int> lineStarts = LineStarts(text);
         for (int i = 0; i < run.Count; i++)
         {
-            int lineIndex = lineHeight > 0 ? (int)MathF.Round(run.Positions[i].Y / lineHeight) : 0;
+            // A glyph's line is the one its cluster is in, not where its y offset puts it.
+            int found = lineStarts.BinarySearch(run.Clusters[i]);
+            int lineIndex = found >= 0 ? found : ~found - 1;
             if (lineIndex != currentLine)
             {
                 offset = lineEnd;
                 currentLine = lineIndex;
             }
 
-            positions[i] = new Vector2(offset + run.Positions[i].X, 0);
+            positions[i] = new Vector2(offset + run.Positions[i].X, run.Positions[i].Y - (lineIndex * lineHeight));
             lineEnd = MathF.Max(lineEnd, positions[i].X + font.GetAdvance(run.Glyphs[i]));
         }
 
         width = lineEnd;
         return GlyphRun.Create(font, run.Glyphs, positions, run.Text, run.Clusters);
+    }
+
+    // Where each of Shape's lines starts in the text: after each hard break.
+    private static List<int> LineStarts(string text)
+    {
+        List<int> starts = [0];
+        for (int i = 0; i < text.Length; i++)
+        {
+            if (text[i] is '\n' or '\u0085' or '\u2028' or '\u2029' || (text[i] == '\r' && (i + 1 == text.Length || text[i + 1] != '\n')))
+            {
+                starts.Add(i + 1);
+            }
+        }
+
+        return starts;
     }
 
     // The point and direction at a distance along all contours walked in order.

@@ -19,11 +19,19 @@ internal static partial class Stroker
     /// <summary>Points closer than this, relative to the half-width, count as the same point.</summary>
     private const float Epsilon = 1e-5f;
 
+    /// <summary>The lines the curves of one outline have been cut into so far, over all its contours and dashes.</summary>
+    private sealed class CurveBudget(int limit)
+    {
+        public int Lines;
+
+        public int Limit => limit;
+    }
+
     /// <summary>
     /// The outline to fill. A stroke without a profile comes with its dashes already cut; one with a profile is dashed here, so
     /// that each dash takes the widths of the stretch it comes from.
     /// </summary>
-    internal static Path Outline(Path path, Stroke stroke, float tolerance)
+    internal static Path Outline(Path path, Stroke stroke, float tolerance, int curveLimit = Flattener.MaxCurveLines)
     {
         float half = stroke.Width / 2;
         PathBuilder builder = new();
@@ -40,16 +48,17 @@ internal static partial class Stroker
         // (a canvas scaled by 1e38 asks for 1e-39): keep it at least a hundred-thousandth of the half-width.
         tolerance = MathF.Max(tolerance, widest * 1e-5f);
 
-        if (variable is null || stroke.Dash is not DashPattern dash || !Dashes(path, dash, stroke, half, widest, tolerance, variable, builder))
+        CurveBudget budget = new(curveLimit);
+        if (variable is null || stroke.Dash is not DashPattern dash || !Dashes(path, dash, stroke, half, widest, tolerance, variable, budget, builder))
         {
-            Walk(path, stroke, half, widest, tolerance, variable, builder);
+            Walk(path, stroke, half, widest, tolerance, variable, budget, builder);
         }
 
         return builder.ToPathUnchecked();
     }
 
     /// <summary>Outlines a profiled stroke's dashes, contour by contour; <see langword="false"/> when the pattern draws solid.</summary>
-    private static bool Dashes(Path path, DashPattern dash, Stroke stroke, float half, float widest, float tolerance, VariableBuffers variable, PathBuilder builder)
+    private static bool Dashes(Path path, DashPattern dash, Stroke stroke, float half, float widest, float tolerance, VariableBuffers variable, CurveBudget budget, PathBuilder builder)
     {
         if (!dash.TryPlan(path, out double[] lengths, out double phase, out _))
         {
@@ -64,7 +73,7 @@ internal static partial class Stroker
             variable.Fixed = null;
             variable.LayOnly = true;
             variable.Laid = false;
-            Walk(contour, stroke, half, widest, tolerance, variable, builder);
+            Walk(contour, stroke, half, widest, tolerance, variable, budget, builder);
             variable.LayOnly = false;
             firstPoint = variable.PointBase;
             if (!variable.Laid)
@@ -91,7 +100,7 @@ internal static partial class Stroker
 
                     variable.Curve.Stretch(variable.Whole, from / length, to / length);
                     variable.Fixed = variable.Curve;
-                    Walk(piece.ToPathUnchecked(), stroke, half, widest, tolerance, variable, builder);
+                    Walk(piece.ToPathUnchecked(), stroke, half, widest, tolerance, variable, budget, builder);
                 }
             }
         }
@@ -99,7 +108,7 @@ internal static partial class Stroker
         return true;
     }
 
-    private static void Walk(Path path, Stroke stroke, float half, float widest, float tolerance, VariableBuffers? variable, PathBuilder builder)
+    private static void Walk(Path path, Stroke stroke, float half, float widest, float tolerance, VariableBuffers? variable, CurveBudget budget, PathBuilder builder)
     {
         // A contour counts once it has a line, curve or close: a lone move draws nothing, even with round caps.
         List<Vector2> points = [];
@@ -133,14 +142,18 @@ internal static partial class Stroker
                 case PathVerb.Quad:
                     {
                         (Vector2 c1, Vector2 c2) = Curves.Elevate(points[^1], source[p], source[p + 1]);
+                        int before = points.Count;
                         Curve(points, smooth, points[^1], c1, c2, source[p + 1], widest, tolerance);
+                        Flattener.Count(ref budget.Lines, points.Count - before, budget.Limit);
                         variable?.Anchors.Add(points.Count - 1);
                         p += 2;
                         break;
                     }
 
                 case PathVerb.Cubic:
+                    int start = points.Count;
                     Curve(points, smooth, points[^1], source[p], source[p + 1], source[p + 2], widest, tolerance);
+                    Flattener.Count(ref budget.Lines, points.Count - start, budget.Limit);
                     variable?.Anchors.Add(points.Count - 1);
                     p += 3;
                     break;
@@ -327,11 +340,11 @@ internal static partial class Stroker
         bool outer = cross < 0 || (MathF.Abs(cross) < 1e-6f && dot <= 0);
         if (!outer)
         {
-            // Inside the turn the two offset lines cross at h·tan(θ/2) before the corner. When both segments are longer than that,
-            // the crossing is the exact inner corner; otherwise the outline runs through the corner point itself, whose small loop
+            // Inside the turn the two offset lines cross at h·tan(θ/2) before the corner. The corner at a segment's other end may
+            // use up as much of it, so when both segments are at least twice that long, the crossing is the exact inner corner; otherwise the outline runs through the corner point itself, whose small loop
             // winds the same way as the stroke and is filled over.
             float overshoot = half * MathF.Abs(cross) / (1 + dot);
-            if (overshoot <= pen.Shortest)
+            if (overshoot <= 0.5f * pen.Shortest)
             {
                 builder.LineTo(point + (half * (n0 + n1) / (1 + dot)));
             }

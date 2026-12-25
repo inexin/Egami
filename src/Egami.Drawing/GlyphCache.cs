@@ -167,6 +167,9 @@ internal sealed class GlyphMask(Rect bounds, byte[] coverage, int channels)
 {
     public static readonly GlyphMask Empty = new(default, [], 1);
 
+    /// <summary>No coverage and no channels: the glyph is too big for a mask and fills as a path.</summary>
+    public static readonly GlyphMask Oversized = new(default, [], 0);
+
     public Rect Bounds { get; } = bounds;
 
     public byte[] Coverage { get; } = coverage;
