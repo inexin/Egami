@@ -13,7 +13,10 @@ internal sealed partial class GdiPlayer
     /// <summary>The whole device, for operations that start from "no clip".</summary>
     private static Path Everything => Path.Rect(new RectF(-1e6f, -1e6f, 2e6f, 2e6f));
 
-    /// <summary>Puts the current region on the canvas: back to the unclipped save, then one clip.</summary>
+    /// <summary>The most clips stacked on the canvas beside the region, for intersections too costly to work out as paths.</summary>
+    private const int MaxStacked = 64;
+
+    /// <summary>Puts the current region on the canvas: back to the unclipped save, then the clips.</summary>
     private void ApplyClip()
     {
         _canvas.RestoreToCount(_clipToken);
@@ -21,6 +24,11 @@ internal sealed partial class GdiPlayer
         if (_dc.Clip is Path clip)
         {
             _canvas.ClipPath(clip, ClipOp.Intersect, antialias: !_aliased);
+        }
+
+        foreach (Path stacked in _dc.Stacked)
+        {
+            _canvas.ClipPath(stacked, ClipOp.Intersect, antialias: !_aliased);
         }
     }
 
@@ -37,6 +45,24 @@ internal sealed partial class GdiPlayer
         }
 
         Path current = _dc.Clip ?? Everything;
+        if (region is not null && mode is >= 1 and <= 4 && !(mode == 2 && _dc.Clip is null) && !PathOverlaps.Fits(current, region))
+        {
+            TooCostly();
+            if (mode == 1 && _dc.Stacked.Length < MaxStacked)
+            {
+                // An intersection needs no path operation: the canvas clips by one after the other.
+                _dc.Stacked = [.. _dc.Stacked, region];
+                ApplyClip();
+            }
+
+            return;
+        }
+
+        if (mode == 5)
+        {
+            _dc.Stacked = [];
+        }
+
         Path? result = mode switch
         {
             1 when region is not null => current.Intersect(region),
@@ -68,10 +94,12 @@ internal sealed partial class GdiPlayer
 
     private void OffsetClip(Vector2 logical)
     {
-        if (_dc.Clip is Path clip)
+        if (_dc.Clip is not null || _dc.Stacked.Length > 0)
         {
             Vector2 d = Vector2.TransformNormal(logical, Full);
-            _dc.Clip = clip.Transform(Matrix3x2.CreateTranslation(_aliased ? Snap(d) : d));
+            Matrix3x2 move = Matrix3x2.CreateTranslation(_aliased ? Snap(d) : d);
+            _dc.Clip = _dc.Clip?.Transform(move);
+            _dc.Stacked = [.. _dc.Stacked.Select(p => p.Transform(move))];
             ApplyClip();
         }
     }
@@ -181,15 +209,39 @@ internal sealed partial class GdiPlayer
         }
 
         Vector2 d = Vector2.Abs(Vector2.TransformNormal(size, Full));
-        FillRegion(region.Difference(Shrink(region, d)), brush);
+        if (Shrink(region, d) is Path inner && PathOverlaps.Fits(region, inner))
+        {
+            FillRegion(region.Difference(inner), brush);
+        }
+        else
+        {
+            TooCostly();
+        }
     }
 
-    /// <summary>The part of a region at least <paramref name="d"/> inside it: the region intersected with itself moved each way.</summary>
-    private static Path Shrink(Path region, Vector2 d) =>
-        region.Intersect(region.Transform(Matrix3x2.CreateTranslation(d.X, 0)))
-            .Intersect(region.Transform(Matrix3x2.CreateTranslation(-d.X, 0)))
-            .Intersect(region.Transform(Matrix3x2.CreateTranslation(0, d.Y)))
-            .Intersect(region.Transform(Matrix3x2.CreateTranslation(0, -d.Y)));
+    /// <summary>
+    /// The part of a region at least <paramref name="d"/> inside it: the region intersected with itself moved each way. Null when
+    /// that is too costly to work out.
+    /// </summary>
+    private static Path? Shrink(Path region, Vector2 d)
+    {
+        Path inner = region;
+        foreach (Vector2 by in (ReadOnlySpan<Vector2>)[new(d.X, 0), new(-d.X, 0), new(0, d.Y), new(0, -d.Y)])
+        {
+            Path moved = region.Transform(Matrix3x2.CreateTranslation(by));
+            if (!PathOverlaps.Fits(inner, moved))
+            {
+                return null;
+            }
+
+            inner = inner.Intersect(moved);
+        }
+
+        return inner;
+    }
+
+    private void TooCostly() =>
+        WarnOnce("Metafile.BadRecord", "A clip or region whose outlines cross too often to combine was left as it was or clipped to one part at a time.", key: "costly-region");
 
     private void InvertRegion(Path? region)
     {

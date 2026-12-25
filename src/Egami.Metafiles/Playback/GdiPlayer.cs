@@ -406,10 +406,11 @@ internal sealed partial class GdiPlayer
         }
 
         Path? clip = _dc.Clip;
+        Path[] stacked = _dc.Stacked;
         _dc = _saved[index];
         _saved.RemoveRange(index, _saved.Count - index);
         Changed();
-        if (!ReferenceEquals(clip, _dc.Clip))
+        if (!ReferenceEquals(clip, _dc.Clip) || !ReferenceEquals(stacked, _dc.Stacked))
         {
             ApplyClip();
         }

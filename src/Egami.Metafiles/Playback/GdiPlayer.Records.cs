@@ -407,6 +407,11 @@ internal sealed partial class GdiPlayer
             return;
         }
 
+        if (!_report.TryPlayNested(data.Length))
+        {
+            return;
+        }
+
         Metafile nested;
         try
         {
