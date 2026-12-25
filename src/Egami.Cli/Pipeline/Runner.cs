@@ -182,20 +182,13 @@ internal static class Runner
         FormatInfo? format = save.Format is not null
             ? FindFormat(session, save.Format) ?? throw new UsageException($"'{save.Format}' is not a format egami knows; 'egami formats' lists them.")
             : null;
-        string path;
-        if (template.IsStdout)
+        string path = PathFor(session, input.File, template, format, () => inputFormat);
+        if (path == "-")
         {
-            path = "-";
             format ??= inputFormat;
         }
         else
         {
-            string text = template.Text;
-            bool folder = text.EndsWith('/') || text.EndsWith('\\') || (!template.HasPlaceholders && Directory.Exists(session.ResolvePath(text)));
-            string extension = format is { Extensions.Count: > 0 } ? format.Extensions[0] : input.File.Extension.Length > 0 ? input.File.Extension : inputFormat.Extensions[0];
-            path = folder
-                ? Path.Combine(session.ResolvePath(text), $"{input.File.Name}.{extension}")
-                : session.ResolvePath(template.Resolve(input.File, extension));
             if (format is null)
             {
                 string ext = Path.GetExtension(path);
@@ -217,6 +210,47 @@ internal static class Runner
         }
 
         return (save, path, format);
+    }
+
+    /// <summary>
+    /// The files a plan writes for one input, without reading it unless its name has no extension, for
+    /// <see cref="Batch.CheckOutputs"/>. Nothing for a save that names no output; the batch says so.
+    /// </summary>
+    public static IEnumerable<string> Outputs(CliSession session, InputFile file, Plan plan, OutputTemplate? defaultOutput)
+    {
+        foreach (SaveItem item in plan.WithFinalSave().OfType<SaveItem>())
+        {
+            OutputTemplate? template = item.Save.Path is not null ? OutputTemplate.Parse(item.Save.Path) : defaultOutput;
+            if (template is null)
+            {
+                // Without -o, --in-place writes each input over itself.
+                if (session.InPlace && file.Path is { } own)
+                {
+                    yield return own;
+                }
+
+                continue;
+            }
+
+            FormatInfo? format = item.Save.Format is { } name ? FindFormat(session, name) : null;
+            yield return PathFor(session, file, template, format, () => new InputSource(file).Probe(session).Format);
+        }
+    }
+
+    // Where one input's output goes: -, a file in a folder named after the input, or the template filled in.
+    private static string PathFor(CliSession session, InputFile file, OutputTemplate template, FormatInfo? format, Func<FormatInfo> inputFormat)
+    {
+        if (template.IsStdout)
+        {
+            return "-";
+        }
+
+        string text = template.Text;
+        bool folder = text.EndsWith('/') || text.EndsWith('\\') || (!template.HasPlaceholders && Directory.Exists(session.ResolvePath(text)));
+        string extension = format is { Extensions.Count: > 0 } ? format.Extensions[0] : file.Extension.Length > 0 ? file.Extension : inputFormat().Extensions[0];
+        return folder
+            ? Path.Combine(session.ResolvePath(text), $"{file.Name}.{extension}")
+            : session.ResolvePath(template.Resolve(file, extension));
     }
 
     private static bool CanStream(List<PipelineItem> work)
@@ -298,10 +332,16 @@ internal static class Runner
     private static void InMemory(CliSession session, InputSource input, List<PipelineItem> work, ReaderOptions read, RasterInfo info, List<(SaveSpec Save, string Path, FormatInfo Format)> targets)
     {
         using Raster image = input.Load(session, read);
+
+        // The step the decode was reduced for (see DecodeSize) takes its size from the stored picture: 25% is a quarter of that.
+        int reducedFor = read.MinimumSize is null ? -1 : work.Count > 1 && work[0] is StepItem { Step.Info.Name: "auto-orient" } ? 1 : 0;
+        bool swaps = reducedFor == 1 && info.Orientation >= ImageOrientation.Transpose;
+        Size stored = swaps ? new Size(info.Height, info.Width) : new Size(info.Width, info.Height);
         List<(BoundStep Step, Size Size)> pending = [];
         int saveIndex = 0;
-        foreach (PipelineItem item in work)
+        for (int i = 0; i < work.Count; i++)
         {
+            PipelineItem item = work[i];
             switch (item)
             {
                 case StepItem { Step: var step }:
@@ -310,7 +350,7 @@ internal static class Runner
                         Flush(image, pending);
                     }
 
-                    pending.Add((step, new Size(image.Width, image.Height)));
+                    pending.Add((step, i == reducedFor && step.Info.Sized is not null ? stored : new Size(image.Width, image.Height)));
                     break;
                 case EditItem edit:
                     Flush(image, pending);

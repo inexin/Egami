@@ -118,6 +118,11 @@ internal static class FontCommands
                 throw new UsageException("--face goes with --loadable.");
             }
 
+            Batch.CheckOutputs(session, files, file =>
+            {
+                InputSource source = new(file);
+                return [Path(session, template, source, FormatFor(session, template, source, requested, makeLoadable ? FontFileFormat.Ttf : FontFileFormat.Woff2))];
+            });
             return Batch.Run(session, files, options with { Jobs = template?.IsStdout == true ? 1 : options.Jobs }, InputSource.Each(input =>
             {
                 ReadOnlyMemory<byte> data = input.Bytes(session);
@@ -337,6 +342,11 @@ internal static class FontCommands
                 FontNamePrefix = result.GetValue(namePrefix),
             };
             string[] reports = new string[files.Count];
+            Batch.CheckOutputs(session, files, file =>
+            {
+                InputSource source = new(file);
+                return [Path(session, template, source, FormatFor(session, template, source, requested))];
+            });
             int code = Batch.Run(session, files, options with { Jobs = template?.IsStdout == true ? 1 : options.Jobs }, InputSource.Each(input =>
             {
                 ReadOnlyMemory<byte> data = input.Bytes(session);

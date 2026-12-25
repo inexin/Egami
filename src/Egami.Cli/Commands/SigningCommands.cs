@@ -102,6 +102,7 @@ internal static class SigningCommands
                 result, server, http, result.GetValue(thumbnails), SigningOptions.Room(result.GetValue(updateRoom)), toSidecar, result.GetValue(requireValidParent));
             Signed?[] done = new Signed?[inputs.Count];
             EgamiContext context = session.Context with { Diagnostics = null };
+            Batch.CheckOutputs(session, inputs, file => [toSidecar ? SidecarPath(session, new InputSource(file), output) : Target(session, new InputSource(file), output)]);
             try
             {
                 return Batch.Run(session, inputs, batch, InputSource.Each(input =>
@@ -179,6 +180,7 @@ internal static class SigningCommands
             C2paSigningOptions options = signing.Options(result, server, http);
             Signed?[] done = new Signed?[inputs.Count];
             EgamiContext context = session.Context with { Diagnostics = null };
+            Batch.CheckOutputs(session, inputs, file => [Target(session, new InputSource(file), output)]);
             try
             {
                 return Batch.Run(session, inputs, batch, InputSource.Each(input =>

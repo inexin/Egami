@@ -174,6 +174,21 @@ public sealed class McpTests : IAsyncDisposable
     }
 
     [Fact]
+    public async Task AnArgumentStartingWithAtIsNeverReadAsAFileOfArguments()
+    {
+        File.WriteAllText(_tool.PathOf("lines.txt"), "line-from-the-file");
+        McpClient client = await Connect();
+
+        CallToolResult result = await client.CallToolAsync(
+            "info",
+            new Dictionary<string, object?> { ["inputs"] = StandardInput, ["variant"] = "@" + _tool.PathOf("lines.txt") },
+            cancellationToken: Token);
+
+        Assert.True(result.IsError);
+        Assert.DoesNotContain("line-from-the-file", Text(result), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task ServesItsResources()
     {
         McpClient client = await Connect();

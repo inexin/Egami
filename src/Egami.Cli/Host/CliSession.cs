@@ -20,6 +20,7 @@ internal sealed class CliSession : CliHostSession
     public CliSession(CliConsole console, string workingDirectory, Func<string, string?> environment)
         : base("egami", console, workingDirectory, environment)
     {
+        Sources = new HashSet<string>(StringComparer.FromComparison(PathPolicy.Comparison));
         Context = Base;
     }
 
@@ -108,7 +109,12 @@ internal sealed class CliSession : CliHostSession
     }
 
     /// <summary>Loads an image named on the command line, such as an overlay or a displacement map.</summary>
-    public Raster LoadImage(string path) => Raster.Load(ResolvePath(path), Context);
+    public Raster LoadImage(string path)
+    {
+        string full = ResolvePath(path);
+        AddSource(full);
+        return Raster.Load(full, Context);
+    }
 
     /// <summary>Gets the extensions of the font files <c>egami font</c> takes from folders.</summary>
     internal static HashSet<string> FontExtensions { get; } = new(StringComparer.Ordinal) { "ttf", "otf", "ttc", "otc", "woff", "woff2" };

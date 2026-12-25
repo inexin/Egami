@@ -79,6 +79,7 @@ internal static class OcrCommand
             CommandOcrEngine? ocr = engineCommand is null ? null : new(engineCommand, new CommandOcrOptions { Languages = langs, Timeout = TimeSpan.FromSeconds(seconds) });
             string extension = kind switch { "hocr" => "hocr", "alto" => "xml", _ => "txt" };
             BatchOptions batch = options.Batch(session, result) with { Jobs = template.IsStdout ? 1 : result.GetValue(options.Jobs) };
+            Batch.CheckOutputs(session, inputs, file => [template.IsStdout ? "-" : session.ResolvePath(template.Resolve(file, extension))]);
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
                 IReadOnlyList<OcrResult> pages = ocr is null
