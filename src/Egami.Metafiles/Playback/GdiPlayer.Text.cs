@@ -38,8 +38,17 @@ internal sealed partial class GdiPlayer
             case 97: // EMR_POLYTEXTOUTW
                 {
                     int n = (int)Math.Min(U32(r, 36), (uint)Math.Max(0, (r.Length - 40) / 40));
+                    long drawn = 0;
                     for (int i = 0; i < n; i++)
                     {
+                        // Strings that do not overlap add up to less than the record.
+                        drawn += Math.Max(0, I32(r, 40 + (i * 40) + 8)) * (type == 97 ? 2L : 1);
+                        if (drawn > r.Length)
+                        {
+                            WarnOnce("Metafile.BadRecord", "A record's strings add up to more than it holds; the rest of them are not drawn.", offset, "polytext");
+                            break;
+                        }
+
                         EmfText(r, 40 + (i * 40), wide: type == 97);
                     }
 

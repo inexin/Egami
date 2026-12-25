@@ -21,6 +21,14 @@ public sealed partial class EmfCanvas
     protected override void OnDrawGlyphRun(GlyphRun run, Vector2 origin, Paint paint)
     {
         NoteBlur(paint);
+        if (_plain && Recording())
+        {
+            // Recorded as it is, so that it is still text when the layer is played back.
+            _recorder!.DrawGlyphRun(run, origin, Owned(paint));
+            Note(Blends(paint));
+            return;
+        }
+
         if (Options.Text != EmfText.Glyphs || _recorder is not null || _quiet > 0)
         {
             base.OnDrawGlyphRun(run, origin, paint);
@@ -147,7 +155,7 @@ public sealed partial class EmfCanvas
     private void WriteGdiText(Font font, string family, int weight, bool italic, bool aliased, ReadOnlySpan<ushort> glyphs, Vector2[] positions, Rgba8 color, Matrix3x2 m)
     {
         RecordBuffer lf = new(92);
-        lf.I32(-Math.Max(1, Fix(font.Size))).I32(0).I32(0).I32(0).I32(Math.Clamp(weight, 1, 1000)); // height (the em), width, escapement, orientation, weight
+        lf.I32(-Math.Max(1, (int)MathF.Round(font.Size * FixedFor(m)))).I32(0).I32(0).I32(0).I32(Math.Clamp(weight, 1, 1000)); // height (the em), width, escapement, orientation, weight
         lf.Bytes([(byte)(italic ? 1 : 0), 0, 0, 1, 0, 0, (byte)(aliased ? 3 : 4), 0]); // italic, underline, strikeout, DEFAULT_CHARSET, precisions, quality, pitch
         byte[] name = new byte[64];
         Encoding.Unicode.GetBytes(family, name);

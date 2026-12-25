@@ -216,6 +216,11 @@ internal readonly record struct CgmMatrix(double A, double B, double C, double D
     /// <summary>Gets how much lengths grow, taken as the square root of the area's growth.</summary>
     public double Scale => Math.Sqrt(Math.Abs((A * D) - (B * C)));
 
+    /// <summary>Gets a value indicating whether the map's numbers, and its growth, are finite.</summary>
+    public bool IsUsable =>
+        double.IsFinite(A) && double.IsFinite(B) && double.IsFinite(C) && double.IsFinite(D)
+        && double.IsFinite(E) && double.IsFinite(F) && double.IsFinite(Scale);
+
     public CgmPoint Apply(CgmPoint p) => new((A * p.X) + (B * p.Y) + E, (C * p.X) + (D * p.Y) + F);
 
     /// <summary>The map of a direction or a distance, which does not move.</summary>

@@ -467,11 +467,11 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Lottie.TooDeep` | Warning | Lottie precompositions or shape groups nest more than 32 deep; the deeper ones were left out (Egami.VectorFormats) |
 | `Lottie.Unsupported` | Warning | A feature of a Lottie animation is not drawn (the message says which) (Egami.VectorFormats) |
 | `Lottie.Version` | Warning | A Lottie file states a newer specification version than 1.0.1 (Egami.VectorFormats) |
-| `Metafile.BadBitmap` | Warning | A bitmap in a record or a pattern brush cannot be decoded; it is not drawn, or the brush draws black (Egami.Metafiles) |
+| `Metafile.BadBitmap` | Warning | A bitmap in a record or a pattern brush cannot be decoded, or the bitmaps of one playback are past `SafetyLimits.MaxTotalBytes` in all; it is not drawn, or the brush draws black (Egami.Metafiles) |
 | `Metafile.BadChecksum` | Warning | A placeable WMF header's checksum does not match; the header is used anyway, as Windows does (Egami.Metafiles) |
 | `Metafile.BadHeader` | Warning | A header field cannot be used (0 units per inch, a description outside the header); a default is used or the field ignored (Egami.Metafiles) |
 | `Metafile.BadObject` | Warning | An EMF+ object split over several records is broken (no size, interrupted, larger than the file); it is skipped (Egami.Metafiles) |
-| `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn; that record is skipped and playback goes on (Egami.Metafiles) |
+| `Metafile.BadRecord` | Warning | A record's fields do not fit its size, or describe geometry that cannot be drawn, or clip outlines cross too often to combine; that record is skipped, or the clip applied a part at a time, and playback goes on (Egami.Metafiles) |
 | `Metafile.CgmApplicationData` | Warning | A CGM holds application data, which draws nothing (Egami.Metafiles) |
 | `Metafile.CgmCorruptElement` | Warning | A CGM element is broken (it ends before its parameters do); it is left out (Egami.Metafiles) |
 | `Metafile.CgmElementNotDrawn` | Warning | A CGM element this version does not draw or apply, such as a symbol of a library or a generalized drawing primitive; it is left out, and the warning names it once (Egami.Metafiles) |
@@ -488,7 +488,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Metafile.RasterOperation` | Warning | A mix mode or raster operation has no Egami equivalent; it is drawn as a copy (design question 7) (Egami.Metafiles) |
 | `Metafile.SkippedRecord` | Warning | Records Egami.Metafiles does not draw (flood fills, OpenGL, escapes, unknown types); they are skipped, once reported per kind (Egami.Metafiles) |
 | `Metafile.TextApproximated` | Warning | An EMF+ DrawString has no layout width; its text is aligned from its origin instead (Egami.Metafiles) |
-| `Metafile.TooDeep` | Warning | A metafile inside a metafile is nested deeper than 8 levels; it is not drawn (design question 12) (Egami.Metafiles) |
+| `Metafile.TooDeep` | Warning | A metafile inside a metafile is nested deeper than 8 levels, or metafiles inside one are drawn more often than one playback allows; it is not drawn (design question 12) (Egami.Metafiles) |
 | `Metafile.TruncatedRecord` | Warning | A record claims more bytes than the file or its EMF+ comment holds, or a CGM ends before END METAFILE; reading stops there and what came before is kept (Egami.Metafiles) |
 | `Odg.ConnectorRoute` | Warning | A connector stores no route (`svg:d`); it is drawn as a straight line between its ends (Egami.VectorFormats) |
 | `Odg.ControlSkipped` | Warning | A form control is not drawn; it was left out (Egami.VectorFormats) |

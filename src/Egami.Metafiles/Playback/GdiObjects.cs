@@ -187,5 +187,8 @@ internal sealed class DcState
     /// <summary>Gets or sets the clip region in the canvas's device coordinates, or null for none.</summary>
     public Path? Clip { get; set; }
 
+    /// <summary>Gets or sets clips that apply beside <see cref="Clip"/>, each on its own. The array is replaced, never changed.</summary>
+    public Path[] Stacked { get; set; } = [];
+
     public DcState Clone() => (DcState)MemberwiseClone();
 }

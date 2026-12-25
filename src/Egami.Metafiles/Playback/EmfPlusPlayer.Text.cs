@@ -92,8 +92,25 @@ internal sealed partial class EmfPlusPlayer
 
         // GDI+ leaves a sixth of the em as a margin on each side of the layout box.
         float margin = em / 6;
-        float width = layout.Width > 0 && !noWrap ? Math.Max(1, layout.Width - (2 * margin)) : 1e6f;
-        RectF box = new(layout.X + margin, layout.Y, width, layout.Height);
+        float width = layout.Width - (2 * margin);
+        float left = layout.X + margin;
+        if (noWrap || !(layout.Width > 0))
+        {
+            // Unwrapped text aligns within the layout box, or about the origin where it has no width: a box wider than the text,
+            // placed so that its near edge, middle or far edge is where the text's belongs.
+            float stops = format.TabStops.Length == 0 ? 0 : format.TabPositions().LastOrDefault();
+            width = MathF.Min(MathF.Max(MathF.Max(layout.Width, (text.Length * em * 4) + stops), 1), 1e6f);
+            int side = format.Alignment switch { GdiPlusStringFormat.AlignCenter => 1, GdiPlusStringFormat.AlignFar => 2, _ => 0 };
+            side = (format.Flags & GdiPlusStringFormat.DirectionRightToLeft) != 0 ? 2 - side : side;
+            left = side switch
+            {
+                0 => layout.X + margin,
+                1 => layout.X + (MathF.Max(layout.Width, 0) / 2) - (width / 2),
+                _ => layout.X + MathF.Max(layout.Width, 0) - margin - width,
+            };
+        }
+
+        RectF box = new(left, layout.Y, MathF.Max(width, 1), layout.Height);
         VerticalAlign align = format.LineAlignment switch { GdiPlusStringFormat.AlignCenter => VerticalAlign.Center, GdiPlusStringFormat.AlignFar => VerticalAlign.Bottom, _ => VerticalAlign.Top };
         if (layout.Width <= 0 && format.Alignment != 0)
         {
@@ -109,10 +126,12 @@ internal sealed partial class EmfPlusPlayer
                 _canvas.ClipRect(layout, ClipOp.Intersect, antialias: Smooth);
             }
 
-            if (layout.Height <= 0)
+            if (!(layout.Height > 0))
             {
-                box = box with { Height = 1e6f };
-                align = VerticalAlign.Top;
+                // Without a height the block is aligned about the origin.
+                float height = MathF.Min(MathF.Max(em * 2 * (text.Length + 1), 1), 1e6f);
+                float above = align switch { VerticalAlign.Center => height / 2, VerticalAlign.Bottom => height, _ => 0 };
+                box = box with { Y = layout.Y - above, Height = height };
             }
 
             _ = vertical;

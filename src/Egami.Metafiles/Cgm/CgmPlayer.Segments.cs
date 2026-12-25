@@ -13,6 +13,17 @@ internal sealed partial class CgmPlayer
 {
     private const int MaximumSegments = 4096;
     private const int MaximumNesting = 16;
+
+    /// <summary>The bytes of elements copies may read again, beyond twice the file's own.</summary>
+    private const long ReplayBytes = 32 << 20;
+
+    /// <summary>
+    /// The device pixels a picture's geometric patterns may be rendered at, in all sizes together, the least one size counts,
+    /// and the sizes a picture keeps rendered.
+    /// </summary>
+    private const long MaximumPatternPixels = 32 << 20, SmallestPatternCost = 1 << 16;
+
+    private const int KeptPatternSizes = 8;
     private const int ElementClipRectangle = (3 << 7) | 5;
     private const int ElementClipIndicator = (3 << 7) | 6;
 
@@ -34,7 +45,9 @@ internal sealed partial class CgmPlayer
     private readonly Dictionary<int, Segment> _segments = [];
     private readonly Dictionary<int, (int Segment, CgmPoint A, CgmPoint B)> _geometricPatterns = [];
     private readonly Dictionary<int, Picture> _patternPictures = [];
+    private readonly Dictionary<int, HashSet<(int, int)>> _patternSizes = [];
     private readonly List<Segment> _deferred = [];
+    private long _patternPixels;
 
     /// <summary>The element codes a copied segment takes from the current state, and the aspect source flags.</summary>
     private readonly HashSet<int> _inherited = [];
@@ -46,6 +59,7 @@ internal sealed partial class CgmPlayer
     private int _minimumPriority;
     private int _nesting;
     private int _replayBudget = 250_000;
+    private long _replayBytes;
 
     /// <summary>The codes and aspects the segment being copied must not set for itself; null outside a copy.</summary>
     private HashSet<int>? _ignored;
@@ -164,9 +178,11 @@ internal sealed partial class CgmPlayer
         try
         {
             // A segment also ends where the next begins, or where the picture or the file does.
-            while (_reader.MoveNext() && _reader.Element.Code is not (2 or 3 or 5 or 6 or 7))
+            for (int at = _reader.Position; _reader.MoveNext() && _reader.Element.Code is not (2 or 3 or 5 or 6 or 7); at = _reader.Position)
             {
-                if (--_replayBudget < 0)
+                // By count and by size: one element may hold thousands of points.
+                _replayBytes -= _reader.Position - at;
+                if (--_replayBudget < 0 || _replayBytes < 0)
                 {
                     NotApplied("segments copied this often are left out");
                     break;
@@ -203,13 +219,20 @@ internal sealed partial class CgmPlayer
             return;
         }
 
-        if (_replayBudget <= 0)
+        if (_replayBudget <= 0 || _replayBytes <= 0)
         {
             NotApplied("segments copied this often are left out");
             return;
         }
 
         CgmMatrix placed = _matrix.After(copy);
+        CgmMatrix drawn = own ? placed.After(segment.Transform) : placed;
+        if (!placed.IsUsable || !drawn.IsUsable)
+        {
+            NotApplied("a segment whose transformation grows past every number is not copied");
+            return;
+        }
+
         CgmAttributes current = _a;
         CgmAttributes bound = segment.Attributes with { };
         foreach (int code in _inherited)
@@ -240,7 +263,7 @@ internal sealed partial class CgmPlayer
         _a = bound;
         try
         {
-            Replay(segment, own ? placed.After(segment.Transform) : placed, ignored, _inheritedAspects);
+            Replay(segment, drawn, ignored, _inheritedAspects);
         }
         finally
         {
@@ -540,6 +563,7 @@ internal sealed partial class CgmPlayer
         {
             _geometricPatterns[index] = (segment, a, b);
             _patternPictures.Remove(index);
+            _patternSizes.Remove(index);
         }
     }
 
@@ -562,7 +586,8 @@ internal sealed partial class CgmPlayer
         RectF tile = new(
             Math.Min(lowerLeft.X, lowerRight.X), Math.Min(lowerLeft.Y, upperLeft.Y),
             Math.Abs(lowerRight.X - lowerLeft.X), Math.Abs(upperLeft.Y - lowerLeft.Y));
-        if (!(tile.Width > 0 && tile.Height > 0))
+        // An extent far below a printed dot cannot be scaled to the pattern box in the backend's numbers.
+        if (!(tile.Width >= 1e-4f && tile.Height >= 1e-4f))
         {
             return false;
         }
@@ -585,6 +610,12 @@ internal sealed partial class CgmPlayer
             return false;
         }
 
+        Matrix3x2 local = inverse * to;
+        if (!IsFinite(local) || !ChargePattern(index, tile, local))
+        {
+            return false;
+        }
+
         EnsureClip();
         if (!_a.Transparent)
         {
@@ -593,11 +624,46 @@ internal sealed partial class CgmPlayer
 
         PicturePaint paint = new(picture, TileMode.Repeat, TileMode.Repeat, tile)
         {
-            LocalMatrix = inverse * to,
+            LocalMatrix = local,
             Antialias = _options?.Antialias ?? true,
         };
         _canvas!.FillPath(outline, paint);
         return true;
+    }
+
+    /// <summary>Counts the pixels a raster backend renders a pattern's tile at, once for each size it has to make.</summary>
+    private bool ChargePattern(int index, RectF tile, Matrix3x2 local)
+    {
+        Matrix3x2 device = local * _canvas!.Matrix;
+        (int, int) size = (Side(tile.Width, device.M11, device.M12), Side(tile.Height, device.M21, device.M22));
+        if (!_patternSizes.TryGetValue(index, out HashSet<(int, int)>? sizes))
+        {
+            _patternSizes[index] = sizes = [];
+        }
+
+        if (sizes.Contains(size))
+        {
+            return true;
+        }
+
+        long cost = Math.Max((long)size.Item1 * size.Item2, SmallestPatternCost);
+        if (cost > MaximumPatternPixels - _patternPixels)
+        {
+            NotApplied("geometric patterns drawn at this many sizes are left out");
+            return false;
+        }
+
+        _patternPixels += cost;
+        if (sizes.Count >= KeptPatternSizes)
+        {
+            sizes.Clear();
+        }
+
+        sizes.Add(size);
+        return true;
+
+        static int Side(float length, float x, float y) =>
+            (int)Math.Clamp(Math.Ceiling(length * (double)new Vector2(x, y).Length()), 1, 4096);
     }
 
     /// <summary>Draws a segment on its own, clipped to <paramref name="tile"/>, into a picture.</summary>
@@ -612,11 +678,12 @@ internal sealed partial class CgmPlayer
         CgmAttributes current = _a;
         CgmMatrix clipMatrix = _clipMatrix;
         Drawing.Path[] clips = [.. _outerClips];
-        (int save, float inflate) = (_clipSave, _clipInflate);
+        (int save, float inflate, RegionLayer? layer) = (_clipSave, _clipInflate, _regionLayer);
         _outerClips.Clear();
         _canvas = recorder;
         _clipMatrix = CgmMatrix.Identity;
         _clipSave = recorder.Save();
+        _regionLayer = null;
         _a = segment.Attributes with { ClipOn = false, Protection = [] };
         try
         {
@@ -628,7 +695,7 @@ internal sealed partial class CgmPlayer
             (_path, _edges) = (path, edges);
             _a = current;
             _clipMatrix = clipMatrix;
-            (_clipSave, _clipInflate) = (save, inflate);
+            (_clipSave, _clipInflate, _regionLayer) = (save, inflate, layer);
             _outerClips.AddRange(clips);
             ClipChanged();
         }

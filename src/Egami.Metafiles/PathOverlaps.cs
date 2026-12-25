@@ -15,7 +15,7 @@ namespace Egami.Metafiles;
 internal static class PathOverlaps
 {
     /// <summary>
-    /// The work, in the units of <see cref="Fits"/> (about a quarter of a microsecond each), one solver run may take beyond
+    /// The work, in the units of <see cref="Fits(Path)"/> (about a quarter of a microsecond each), one solver run may take beyond
     /// <see cref="BudgetPerSegment"/> for each of the path's segments. Small paths at their budget resolve in up to some tens of
     /// milliseconds (measured in Release on a desktop x64 CPU: 161 squares of side 5 in a 20 by 20 area, 29 ms; 28 circles
     /// scattered over one another, 62 ms; three circles at one place, 136 ms), large ones in up to some tens of microseconds a
@@ -29,6 +29,9 @@ internal static class PathOverlaps
     /// another, grow with the square.
     /// </summary>
     internal const long BudgetPerSegment = 128;
+
+    /// <summary>Whether a path operation on two regions, whose work grows with the crossings of both together, is within the budget.</summary>
+    internal static bool Fits(Path left, Path right) => Fits(new PathBuilder().AddPath(left).AddPath(right).ToPath());
 
     private const long CrossingLines = 40, Curved = 20, AlikeCurves = 400, SameCurves = 8000;
 
