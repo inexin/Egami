@@ -532,7 +532,7 @@ font's.</p>
 
   <h3 id="Egami_Fonts_TeX_TexFont_TypefaceLimits" data-uid="Egami.Fonts.TeX.TexFont.TypefaceLimits">
   TypefaceLimits
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L131"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L137"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets where the typeface <a class="xref" href="Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_ToTypeface">ToTypeface()</a> makes differs from the TeX font, making it if needed.</p>
@@ -561,6 +561,11 @@ font's.</p>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
     <dd><p><a class="xref" href="Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Kind">Kind</a> is <a class="xref" href="Egami.Fonts.TeX.TexFontKind.html#Egami_Fonts_TeX_TexFontKind_MetricsOnly">MetricsOnly</a>.</p>
+</dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>A bitmap glyph is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxWidth">MaxWidth</a>,
+<a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxHeight">MaxHeight</a> or <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxPixels">MaxPixels</a>, or the glyphs of a bitmap font together have
+more pixels than <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxPixels">MaxPixels</a>.</p>
 </dd>
   </dl>
 
@@ -606,7 +611,7 @@ font's.</p>
 
   <h3 id="Egami_Fonts_TeX_TexFont_ToTypeface" data-uid="Egami.Fonts.TeX.TexFont.ToTypeface">
   ToTypeface()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L127"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L130"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes an OpenType font of this TeX font, for text layout, drawing, subsetting and embedding: CFF outlines of its glyphs
@@ -665,6 +670,11 @@ typeface differs.
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
     <dd><p><a class="xref" href="Egami.Fonts.TeX.TexFont.html#Egami_Fonts_TeX_TexFont_Kind">Kind</a> is <a class="xref" href="Egami.Fonts.TeX.TexFontKind.html#Egami_Fonts_TeX_TexFontKind_MetricsOnly">MetricsOnly</a>.</p>
 </dd>
+    <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
+    <dd><p>A bitmap glyph is larger than the context's <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxWidth">MaxWidth</a>,
+<a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxHeight">MaxHeight</a> or <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxPixels">MaxPixels</a>, or the glyphs of a bitmap font together have
+more pixels than <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxPixels">MaxPixels</a>.</p>
+</dd>
   </dl>
 
 
@@ -673,7 +683,7 @@ typeface differs.
 
   <h3 id="Egami_Fonts_TeX_TexFont_TryGetGlyph_System_Int32_System_UInt16__" data-uid="Egami.Fonts.TeX.TexFont.TryGetGlyph(System.Int32,System.UInt16@)">
   TryGetGlyph(int, out ushort)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L161"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L169"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the outline font's glyph for a character code.</p>
@@ -715,7 +725,7 @@ typeface differs.
 
   <h3 id="Egami_Fonts_TeX_TexFont_TryGetLocalFont_System_Int32_Egami_Fonts_TeX_TexFont__" data-uid="Egami.Fonts.TeX.TexFont.TryGetLocalFont(System.Int32,Egami.Fonts.TeX.TexFont@)">
   TryGetLocalFont(int, out TexFont?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L183"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/TeX/TexFont.cs/#L191"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets one of the fonts a virtual font is made of, at its size within this one.</p>

@@ -171,7 +171,7 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
 
   <h3 id="Egami_Fonts_FontLoader_LoadAll_System_ReadOnlyMemory_System_Byte__Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.FontLoader.LoadAll(System.ReadOnlyMemory{System.Byte},Egami.Fonts.FontLoadOptions)">
   LoadAll(ReadOnlyMemory&lt;byte&gt;, FontLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontLoader.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontLoader.cs/#L53"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads every face of font data held in memory, which is kept and must not change afterwards.</p>
@@ -223,7 +223,8 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
-    <dd><p>The data is not a font Egami reads.</p>
+    <dd><p>The data is not a font Egami reads, or is a collection of more faces or tables than
+are loaded at once (2,048 faces); load such a collection's faces by index.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>A face has no readable glyph data, or is damaged and strict loading is set.</p>
@@ -239,7 +240,7 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
 
   <h3 id="Egami_Fonts_FontLoader_LoadAll_System_String_Egami_Fonts_FontLoadOptions_" data-uid="Egami.Fonts.FontLoader.LoadAll(System.String,Egami.Fonts.FontLoadOptions)">
   LoadAll(string, FontLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontLoader.cs/#L30"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontLoader.cs/#L35"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads every face of a font file: one for a single font or CFF, all of them for a collection.</p>
@@ -291,7 +292,8 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
     <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
-    <dd><p>The file is not a font Egami reads.</p>
+    <dd><p>The file is not a font Egami reads, or is a collection of more faces or tables than
+are loaded at once (2,048 faces); load such a collection's faces by index.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>A face has no readable glyph data, or is damaged and strict loading is set.</p>
@@ -307,7 +309,7 @@ Typeface lenient = Typeface.FromMemory(File.ReadAllBytes(FontFile), 0, options);
 
   <h3 id="Egami_Fonts_FontLoader_Probe_System_ReadOnlySpan_System_Byte__" data-uid="Egami.Fonts.FontLoader.Probe(System.ReadOnlySpan{System.Byte})">
   Probe(ReadOnlySpan&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontLoader.cs/#L18"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontLoader.cs/#L22"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Says whether the bytes are a single TrueType or OpenType font, a collection (and how many faces), a WOFF, WOFF2 or EOT file (and,
