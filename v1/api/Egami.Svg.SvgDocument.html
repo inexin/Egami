@@ -228,7 +228,7 @@ SvgDocument document = new(root);</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_Animation" data-uid="Egami.Svg.SvgDocument.Animation">
   Animation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L193"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L198"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets what the document's SMIL animations do over time: whether there are any, how long they play, whether they loop and
@@ -335,7 +335,7 @@ SvgGroup tree = document.RenderTreeAt(TimeSpan.FromSeconds(0.5));</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_RenderTree" data-uid="Egami.Svg.SvgDocument.RenderTree">
   RenderTree
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L183"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L188"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the render tree: the elements resolved for drawing (styles applied, units in pixels, use expanded, shapes as paths),
@@ -557,7 +557,7 @@ or of 100 by 100 when there is no viewBox, as resvg sizes documents. Physical un
 
   <h3 id="Egami_Svg_SvgDocument_Draw_Egami_Drawing_Canvas_System_Nullable_Egami_Drawing_RectF__Egami_Svg_SvgRenderOptions_" data-uid="Egami.Svg.SvgDocument.Draw(Egami.Drawing.Canvas,System.Nullable{Egami.Drawing.RectF},Egami.Svg.SvgRenderOptions)">
   Draw(Canvas, RectF?, SvgRenderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L234"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L239"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the document on a canvas: at its own size from the canvas's origin, or fitted into <code class="paramref">box</code> by the
@@ -605,7 +605,7 @@ document.Draw(canvas, "body", new RectF(200, 10, 48, 48));</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_Draw_Egami_Drawing_Canvas_System_String_System_Nullable_Egami_Drawing_RectF__Egami_Svg_SvgRenderOptions_" data-uid="Egami.Svg.SvgDocument.Draw(Egami.Drawing.Canvas,System.String,System.Nullable{Egami.Drawing.RectF},Egami.Svg.SvgRenderOptions)">
   Draw(Canvas, string, RectF?, SvgRenderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L299"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L304"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws one element and what it holds, such as a <code>symbol</code> or <code>g</code> of a sprite sheet: fitted into
@@ -662,7 +662,7 @@ document.Draw(canvas, "body", new RectF(200, 10, 48, 48));</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_FindById_System_String_" data-uid="Egami.Svg.SvgDocument.FindById(System.String)">
   FindById(string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L495"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L500"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Finds the element with an <code>id</code>; the first in file order when several share it.</p>
@@ -879,7 +879,7 @@ foreach (EgamiDiagnostic warning in document.Warnings)
 
   <h3 id="Egami_Svg_SvgDocument_Parse_System_String_Egami_Svg_SvgLoadOptions_" data-uid="Egami.Svg.SvgDocument.Parse(System.String,Egami.Svg.SvgLoadOptions)">
   Parse(string, SvgLoadOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L168"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L173"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads SVG text.</p>
@@ -1003,7 +1003,7 @@ animation.Save(path);   // loops forever, as the SVG does</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_Rasterize__1_Egami_Svg_SvgRenderOptions_" data-uid="Egami.Svg.SvgDocument.Rasterize``1(Egami.Svg.SvgRenderOptions)">
   Rasterize&lt;TPixel&gt;(SvgRenderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L373"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L378"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws the document into a new raster: at its own size times <a class="xref" href="Egami.Svg.SvgRenderOptions.html#Egami_Svg_SvgRenderOptions_Scale">Scale</a>, or at a target width
@@ -1177,7 +1177,7 @@ at once <a class="xref" href="Egami.SafetyLimits.html#Egami_SafetyLimits_MaxTota
 
   <h3 id="Egami_Svg_SvgDocument_RenderTreeAt_System_TimeSpan_" data-uid="Egami.Svg.SvgDocument.RenderTreeAt(System.TimeSpan)">
   RenderTreeAt(TimeSpan)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L217"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L222"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the render tree at a moment of the document's SMIL animations: the values animate, set and animateTransform give at
@@ -1234,7 +1234,7 @@ SvgGroup tree = document.RenderTreeAt(TimeSpan.FromSeconds(0.5));</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_Save_System_IO_Stream_Egami_Svg_SvgSaveOptions_" data-uid="Egami.Svg.SvgDocument.Save(System.IO.Stream,Egami.Svg.SvgSaveOptions)">
   Save(Stream, SvgSaveOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L473"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L478"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes the document as SVG: the element tree with everything read from the file (unknown elements, foreign namespaces,
@@ -1280,7 +1280,7 @@ document.Save(stream);</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_Save_System_String_Egami_Svg_SvgSaveOptions_" data-uid="Egami.Svg.SvgDocument.Save(System.String,Egami.Svg.SvgSaveOptions)">
   Save(string, SvgSaveOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L485"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.cs/#L490"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes the document to a file, as <a class="xref" href="Egami.Svg.SvgDocument.html#Egami_Svg_SvgDocument_Save_System_IO_Stream_Egami_Svg_SvgSaveOptions_">Save(Stream, SvgSaveOptions?)</a> does.</p>
