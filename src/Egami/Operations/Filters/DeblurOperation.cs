@@ -349,10 +349,10 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         private static readonly System.Collections.Concurrent.ConcurrentDictionary<Colors.LinearCurve, float[]> Slopes = new();
 
         /// <summary>
-        /// Measures the mean squared gradient of red, green and blue, and of the fourth value (alpha, or CMYK black) where it
-        /// changes over the picture, Immerkær's noise estimate of the same when <paramref name="measureNoise"/>
-        /// asks for it, and, in linear light, how much larger noise is there than in stored values: the root mean square of the
-        /// curve's slope over the picture's values.
+        /// Measures the mean squared gradient of red, green and blue (of alpha, or CMYK black, where the colors hold next to
+        /// nothing), Immerkær's noise estimate of the same when <paramref name="measureNoise"/> asks for it, and, in linear
+        /// light, how much larger noise is there than in stored values: the root mean square of the curve's slope over the
+        /// picture's values.
         /// </summary>
         internal static Statistics Measure<TPixel>(OperationInput<TPixel> input, RowConverter<TPixel> converter, Colors.LinearCurve? curve, bool measureNoise)
             where TPixel : unmanaged, IPixelType<TPixel>
@@ -391,16 +391,15 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
                     }
                 }
 
-                double gx = total[0] + total[4], gy = total[1] + total[5], immerkaer = total[2] + total[6], slope = total[3];
-
-                // The mean is over the values that carry a picture: the three colors unless they are all flat (black ink on
-                // nothing, black on transparent), and the fourth where it changes.
-                int lanes = Lanes(total[0] + total[1], total[4] + total[5]);
-                double gradient = (width > 1 ? gx / ((double)lanes * (width - 1) * height) : 0) + (height > 1 ? gy / ((double)lanes * width * (height - 1)) : 0);
+                // A picture drawn in alpha or black ink alone (black on transparent) has its detail in the fourth value: the
+                // colors, under a hundredth of its gradient, say nothing about how sharp or noisy it is.
+                bool inFourth = (total[0] + total[1]) / 3 < (total[4] + total[5]) / 100;
+                int first = inFourth ? 4 : 0, lanes = inFourth ? 1 : 3;
+                double gradient = (width > 1 ? total[first] / ((double)lanes * (width - 1) * height) : 0) + (height > 1 ? total[first + 1] / ((double)lanes * width * (height - 1)) : 0);
                 double noise = measureNoise && width >= 3 && height >= 3
-                    ? Math.Sqrt(Math.PI / 2) * immerkaer / (6.0 * Lanes(total[2], total[6]) * (width - 2) * (height - 2))
+                    ? Math.Sqrt(Math.PI / 2) * total[first + 2] / (6.0 * lanes * (width - 2) * (height - 2))
                     : 0;
-                double scale = slopes ? Math.Sqrt(slope / (3.0 * width * height)) : 1;
+                double scale = slopes ? Math.Sqrt(total[3] / (3.0 * width * height)) : 1;
                 return new Statistics(gradient, noise, scale);
             }
             finally
@@ -410,8 +409,6 @@ internal sealed partial class DeblurOperation : IRasterOperation, INeedsNewPlane
         }
 
         private const int Sums = 7;
-
-        private static int Lanes(double colors, double fourth) => fourth > 0 ? (colors > 0 ? 4 : 1) : 3;
 
         /// <summary>The squared slope of linear value over stored value, at 1024 linear values from 0 to 1, from a small cache.</summary>
         private static float[] SlopeTable(Colors.LinearCurve curve)

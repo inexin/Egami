@@ -163,7 +163,7 @@ internal sealed class Butteraugli
         (float[][] cb, float[] alphaB) = Linear(b, region, frame);
         if (!withAlpha)
         {
-            float[] map = Diffmap(ca, cb, w, h);
+            float[] map = new Butteraugli(ca, w, h).Diffmap(cb);
             return (Score(map), PNorm(map));
         }
 
@@ -171,7 +171,7 @@ internal sealed class Butteraugli
         float distance = 0;
         foreach (float background in (ReadOnlySpan<float>)[0f, 1f])
         {
-            float[] m = Diffmap(Blend(ca, alphaA, background), Blend(cb, alphaB, background), w, h);
+            float[] m = new Butteraugli(Blend(ca, alphaA, background), w, h).Diffmap(Blend(cb, alphaB, background));
             distance = Math.Max(distance, Score(m));
             for (int i = 0; i < maps.Length; i++)
             {
