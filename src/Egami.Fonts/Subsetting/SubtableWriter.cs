@@ -19,6 +19,10 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
     // The kept second classes of a PairPos format 2 class table, by its offset and class count: subtables a font split often
     // share one.
     private readonly Dictionary<(int ClassDef, int Count), SecondClasses> _seconds = [];
+    private const int MaxSecondsHeld = 4_000_000;
+    private int _secondsHeld;
+    private (int ClassDef, int Class) _maxClass = (-1, 0);
+    private const int ManyClasses = 1024;
 
     private ReadOnlySpan<byte> D => data.Span;
 
@@ -806,11 +810,75 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
         return info;
     }
 
+    /// <summary>
+    /// Lets go of what was read of the PairPos format 2 subtables written, all but the one at <paramref name="keep"/>, which comes
+    /// next: a lookup can have thousands of subtables, each as wide as the font.
+    /// </summary>
+    public void ForgetPairPos2(int keep)
+    {
+        if (_pairPos2.Count == 0)
+        {
+            return;
+        }
+
+        bool has = _pairPos2.TryGetValue(keep, out PairPos2Info? next);
+        _pairPos2.Clear();
+        if (has)
+        {
+            _pairPos2[keep] = next!;
+        }
+    }
+
+    /// <summary>Gets how many PairPos format 2 subtables' glyphs are held.</summary>
+    internal int HeldPairPos2 => _pairPos2.Count;
+
+    // The highest class a class definition table names, whatever glyphs it gives it.
+    private static int MaxClass(ReadOnlySpan<byte> d, int t)
+    {
+        int max = 0;
+        if (t == 0)
+        {
+            return max;
+        }
+
+        int format = U16(d, t);
+        if (format == 1)
+        {
+            int count = U16(d, t + 4);
+            for (int i = 0; i < count; i++)
+            {
+                max = Math.Max(max, U16(d, t + 6 + (i * 2)));
+            }
+        }
+        else if (format == 2)
+        {
+            int count = U16(d, t + 2);
+            for (int i = 0; i < count; i++)
+            {
+                max = Math.Max(max, U16(d, t + 8 + (i * 6)));
+            }
+        }
+
+        return max;
+    }
+
     // A PairPos format 2 second class table's remap, its own class numbers of the classes it keeps in their new order, the kept
     // glyphs' new classes after how many there are (subtables merge when these are the same), and its entries as written: new
     // glyphs and classes. Read once for each class table and class count.
     private SecondClasses Seconds(int classDef2, int class2Count)
     {
+        // A class count past the table's highest class reads it as any other such count does, so the counts that do are read once.
+        // Only a high count is worth the look through the table: there are few low ones.
+        if (class2Count > ManyClasses)
+        {
+            if (_maxClass.ClassDef != classDef2)
+            {
+                _maxClass = (classDef2, MaxClass(D, classDef2));
+            }
+
+            class2Count = Math.Min(class2Count, Math.Max(ManyClasses, _maxClass.Class + 1));
+        }
+
         if (_seconds.TryGetValue((classDef2, class2Count), out SecondClasses? seconds))
         {
             return seconds;
@@ -829,6 +897,13 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             {
                 entries.Add((glyphs.Map(classed[i].Old), now));
             }
+        }
+
+        _secondsHeld += second.Length;
+        if (_secondsHeld > MaxSecondsHeld)
+        {
+            _seconds.Clear();
+            _secondsHeld = second.Length;
         }
 
         return _seconds[(classDef2, class2Count)] = new SecondClasses(classes2, classes2.OldClasses(), second, entries);

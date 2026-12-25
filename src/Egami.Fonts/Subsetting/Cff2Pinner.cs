@@ -16,6 +16,11 @@ internal sealed class Cff2Pinner
     private const int Blend = 16;
     private const int VsIndex = 15;
 
+    // Charstrings are written with their subroutines inlined, so what a few bytes call is bounded: the operand values (each with
+    // its deltas) one glyph's operators take, and the bytes of all the glyphs written. Both are many times what real fonts hold.
+    private const int MaxGlyphValues = 4_000_000;
+    private const int MaxFontBytes = 256 << 20;
+
     private readonly CffFont _cff;
     private readonly StoreCut _store;
     private readonly bool _dropHints;
@@ -28,7 +33,10 @@ internal sealed class Cff2Pinner
     private int _vsindex;
     private int _width;
     private bool _vsindexSet;
+    private bool _blended;
     private int _operators;
+    private int _values;
+    private long _bytes;
 
     public Cff2Pinner(CffFont cff, AxisPins pins, bool dropHints)
     {
@@ -64,10 +72,19 @@ internal sealed class Cff2Pinner
         _ops.Clear();
         _stems = 0;
         _operators = 0;
+        _values = 0;
         _vsindexSet = false;
+        _blended = false;
         SetVsIndex(_cff.Privates.Length > fd ? _cff.Privates[fd].VsIndex : 0);
         Run(_cff.CharStrings[glyph], fd, 0);
-        return Write();
+        byte[] charString = Write();
+        _bytes += charString.Length;
+        if (_bytes > MaxFontBytes)
+        {
+            throw FontErrors.Corrupt(0, "The CFF2 charstrings are too large with their subroutines inlined.");
+        }
+
+        return charString;
     }
 
     private void SetVsIndex(int vsindex)
@@ -141,10 +158,18 @@ internal sealed class Cff2Pinner
                     // CFF's return and endchar, which CFF2 does not have: the end of this charstring.
                     return;
                 case VsIndex:
-                    SetVsIndex((int)Pop().Value);
+                    int vsindex = (int)Pop().Value;
+                    if (_blended && vsindex != _vsindex)
+                    {
+                        // Each blend is written over one set's regions, which vsindex chooses before the first (CFF2).
+                        throw FontErrors.Corrupt(0, "A CFF2 charstring changes vsindex after a blend.");
+                    }
+
+                    SetVsIndex(vsindex);
                     _vsindexSet = true;
                     break;
                 case Blend:
+                    _blended = true;
                     DoBlend();
                     break;
                 case 12:
@@ -221,6 +246,16 @@ internal sealed class Cff2Pinner
 
     private void Take(int op)
     {
+        foreach (Operand operand in _stack)
+        {
+            _values += 1 + (operand.Deltas?.Length ?? 0);
+        }
+
+        if (_values > MaxGlyphValues)
+        {
+            throw FontErrors.Corrupt(0, "A CFF2 charstring is too large with its subroutines inlined.");
+        }
+
         _ops.Add((op, [.. _stack], null));
         _stack.Clear();
     }
@@ -367,7 +402,8 @@ internal sealed class Cff2Pinner
     // A path operator's operands, each along the axis it moves the pen.
     private double[][] Path(int op, Operand[] args)
     {
-        int n = args.Length;
+        // A flex operator reads only its first operands; more below them on the stack are left out.
+        int n = Math.Min(args.Length, op switch { 1234 => 7, 1235 => 13, 1236 => 9, 1237 => 11, _ => int.MaxValue });
         char[] axes = new char[n];
         bool returnX = false, returnY = false;
         switch (op)

@@ -403,6 +403,10 @@ internal static class CmapWriter
     private static byte[]? Format14(List<CmapRange> map, VariationSubtable variations, Dictionary<ushort, ushort> glyphMap)
     {
         var records = new SortedDictionary<int, (List<(int Start, int Count)> Defaults, List<(int Code, int Glyph)> Mappings)>();
+
+        // Selectors may share a table (VariationSubtable reads it once): each is cut once, and written once.
+        var defaultLists = new Dictionary<(int, int)[], List<(int Start, int Count)>>();
+        var mappingLists = new Dictionary<(int, int)[], List<(int Code, int Glyph)>>();
         foreach ((int selector, (int Start, int End)[] defaults, (int Code, int Glyph)[] mappings) in variations.Records)
         {
             if (records.ContainsKey(selector))
@@ -410,18 +414,27 @@ internal static class CmapWriter
                 continue;
             }
 
-            var seen = new HashSet<int>();
-            List<(int Code, int Glyph)> kept = [];
-            foreach ((int code, int glyph) in mappings)
+            if (!mappingLists.TryGetValue(mappings, out List<(int Code, int Glyph)>? kept))
             {
-                if (seen.Add(code) && (uint)glyph <= ushort.MaxValue && glyphMap.TryGetValue((ushort)glyph, out ushort now))
+                var seen = new HashSet<int>();
+                mappingLists[mappings] = kept = [];
+                foreach ((int code, int glyph) in mappings)
                 {
-                    kept.Add((code, now));
+                    if (seen.Add(code) && (uint)glyph <= ushort.MaxValue && glyphMap.TryGetValue((ushort)glyph, out ushort now))
+                    {
+                        kept.Add((code, now));
+                    }
                 }
+
+                kept.Sort();
             }
 
-            kept.Sort();
-            records[selector] = (DefaultRanges(map, defaults), kept);
+            if (!defaultLists.TryGetValue(defaults, out List<(int Start, int Count)>? ranges))
+            {
+                defaultLists[defaults] = ranges = DefaultRanges(map, defaults);
+            }
+
+            records[selector] = (ranges, kept);
         }
 
         var body = new ByteWriter();
@@ -433,6 +446,7 @@ internal static class CmapWriter
         }
 
         int header = 10 + (kept14 * 11);
+        var writtenAt = new Dictionary<object, int>(ReferenceEqualityComparer.Instance);
         foreach ((int selector, (List<(int Start, int Count)> defaults, List<(int Code, int Glyph)> mappings)) in records)
         {
             if (defaults.Count == 0 && mappings.Count == 0)
@@ -441,8 +455,9 @@ internal static class CmapWriter
             }
 
             int defaultsAt = 0, mappingsAt = 0;
-            if (defaults.Count > 0)
+            if (defaults.Count > 0 && !writtenAt.TryGetValue(defaults, out defaultsAt))
             {
+                writtenAt[defaults] = header + body.Length;
                 defaultsAt = header + body.Length;
                 body.U32((uint)defaults.Count);
                 foreach ((int start, int count) in defaults)
@@ -452,8 +467,9 @@ internal static class CmapWriter
                 }
             }
 
-            if (mappings.Count > 0)
+            if (mappings.Count > 0 && !writtenAt.TryGetValue(mappings, out mappingsAt))
             {
+                writtenAt[mappings] = header + body.Length;
                 mappingsAt = header + body.Length;
                 body.U32((uint)mappings.Count);
                 foreach ((int code, int glyph) in mappings)

@@ -232,6 +232,12 @@ public sealed class TypefaceMath
         return new MathGlyphAssembly(OtData.S16(d, assembly), parts);
     }
 
+    /// <summary>The table's length in bytes.</summary>
+    internal int Length => data.Length;
+
+    /// <summary>Where the glyph's construction is in the table, 0 for none; glyphs often share one.</summary>
+    internal int ConstructionOffset(ushort glyph, MathDirection direction) => Construction(data.Span, glyph, direction);
+
     private int Construction(ReadOnlySpan<byte> d, ushort glyph, MathDirection direction)
     {
         if (!Enum.IsDefined(direction))
