@@ -146,9 +146,12 @@ order of a batch never depend on the file system.</p>
 </tr>
 </tbody>
 </table>
-<p>With several inputs, <code>-o</code> must be a folder or a template that names each input. An output never replaces its input unless
-<code>--in-place</code> is given; <code>--in-place</code> without <code>-o</code> writes each file over itself. Files are written to a temporary name first and
-replace the target only when complete.</p>
+<p>With several inputs, <code>-o</code> must be a folder or a template that names each input. An output never replaces an input, its own or
+another, unless <code>--in-place</code> is given; <code>--in-place</code> without <code>-o</code> writes each file over itself. Two inputs never write one
+file: egami refuses such a batch before it writes anything. Files are written to a temporary name first and replace the target
+only when complete.</p>
+<p>On a command line, <code>@args.rsp</code> reads more arguments from the file <code>args.rsp</code>. An argument that names a file as
+written, such as <code>@2x.png</code>, has a wildcard or names an output (the value of <code>-o</code>) is taken as it stands. A call to the <code>mcp</code> server reads no such files.</p>
 <h2 id="formats-and-writer-settings">Formats and writer settings</h2>
 <p>The output format comes from the extension or <code>--format</code>. The common settings have flags: <code>--quality</code>, <code>--lossless</code>, <code>--effort</code>,
 <code>--bit-depth</code> and <code>--strip</code>, which leaves out EXIF, XMP, IPTC, text and resolution but keeps the color profile, so colors
