@@ -1,4 +1,5 @@
 using System.Diagnostics;
+
 using Egami.Fonts.Shaping;
 
 namespace Egami.Fonts.Tests.Shaping;
