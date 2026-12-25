@@ -42,9 +42,7 @@ internal sealed class KuwaharaOperation(int radius, float sigma) : IRasterOperat
         float[] weights = _weights;
         RowConverter<TPixel> converter = new(null);
 
-        // PremulBgra8 rows load as they are stored, blue first.
-        bool bgr = typeof(TPixel) == typeof(PremulBgra8);
-        float lumaR = bgr ? LumaB : LumaR, lumaB = bgr ? LumaR : LumaB;
+        float lumaR = converter.BlueFirst ? LumaB : LumaR, lumaB = converter.BlueFirst ? LumaR : LumaB;
         RowRunner.Run(height, (long)width * 16, input.Context.MaxParallelism, (start, end) =>
         {
             // The image rows the band reads, the blurred image clamped at the edges as ImageMagick reads it past them.

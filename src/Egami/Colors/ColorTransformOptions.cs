@@ -95,6 +95,8 @@ public sealed record ColorTransformOptions
         return white == ReferenceWhiteNits ? this : this with { ReferenceWhiteNits = white };
     }
 
-    /// <summary>The source peak to use: the option, else the metadata's, else 1,000 cd/m².</summary>
-    internal double PeakFor(HdrMetadata? hdr) => SourcePeakNits ?? (hdr?.MaxContentLightLevel is > 0 and double cll ? cll : hdr?.MasteringMaxLuminance is > 0 and double max ? max : 1000);
+    /// <summary>The source peak to use: the option, else the metadata's where it is a finite number, else 1,000 cd/m².</summary>
+    internal double PeakFor(HdrMetadata? hdr) => SourcePeakNits
+        ?? (hdr?.MaxContentLightLevel is > 0 and < double.PositiveInfinity and double cll ? cll
+            : hdr?.MasteringMaxLuminance is > 0 and < double.PositiveInfinity and double max ? max : 1000);
 }

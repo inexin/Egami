@@ -197,7 +197,7 @@ public abstract partial class YuvRaster
 
         if (format.Writer is Formats.Avif.AvifWriter && BitDepth is 8 or 10 or 12 && ChromaFormat is not (ChromaFormat.Yuv411 or ChromaFormat.Yuv410))
         {
-            Formats.Avif.AvifWriterOptions avif = options as Formats.Avif.AvifWriterOptions ?? Formats.Avif.AvifWriterOptions.Default;
+            Formats.Avif.AvifWriterOptions avif = options as Formats.Avif.AvifWriterOptions ?? new Formats.Avif.AvifWriterOptions { StripMetadata = options?.StripMetadata ?? false };
             if (this is YuvRaster<byte> bytes)
             {
                 Formats.Avif.AvifWriter.WritePlanes(bytes, stream, avif, Context);

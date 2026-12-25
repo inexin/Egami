@@ -94,9 +94,9 @@ internal sealed class DrawArithmeticOperation(Raster image, Point position, floa
                         source.ReadRow(sy + y - area.Y, sx, row.AsSpan(0, area.Width));
                         Span<TPixel> destination = input.Destination.Row(y).Slice(area.X, area.Width);
                         sourceConverter.Load(row.AsSpan(0, area.Width), s);
-                        if (typeof(TPixel) == typeof(PremulBgra8))
+                        if (converter.BlueFirst)
                         {
-                            // Premultiplied 8-bit rows load as stored; put the source in the same blue-first order.
+                            // Put the source in the destination rows' blue-first order.
                             for (int i = 0; i < s.Length; i += 4)
                             {
                                 (s[i], s[i + 2]) = (s[i + 2], s[i]);

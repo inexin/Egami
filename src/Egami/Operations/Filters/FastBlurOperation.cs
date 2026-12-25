@@ -85,10 +85,11 @@ internal sealed class FastBlurOperation : IRasterOperation, INeedsNewPlane, ILin
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         // Byte types take the byte path for the three-pass cascades; one plain box costs less than the byte path's two sweeps.
-        if (ByteBlur.Supports<TPixel>() && (_x.Radii.Length > 1 || _y.Radii.Length > 1))
+        // Its linear values end at 1, so PQ and HLG, which go far above it in linear light, take the float path.
+        Colors.LinearCurve? curve = _linear ? _curve ?? Colors.LinearCurve.Srgb : null;
+        if (ByteBlur.Supports<TPixel>() && (_x.Radii.Length > 1 || _y.Radii.Length > 1) && !(curve?.ToLinear(1) > 1.001))
         {
             IPixelMemorySource memory = (IPixelMemorySource?)input.Memory ?? input.Context.Memory;
-            Colors.LinearCurve? curve = _linear ? _curve ?? Colors.LinearCurve.Srgb : null;
             int fx = _sigmaX > 0 ? ByteBlur.ReducedFactor(_sigmaX, _linear) : 1, fy = _sigmaY > 0 ? ByteBlur.ReducedFactor(_sigmaY, _linear) : 1;
             if (fx > 1 || fy > 1)
             {

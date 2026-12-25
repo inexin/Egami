@@ -231,8 +231,9 @@ internal static class ToneMeasures
         double v2 = (0.317398726 + (4.22806245e-5 * (t + h)) + (4.20481691e-8 * (t + h) * (t + h))) / (1 - (2.89741816e-5 * (t + h)) + (1.61456053e-7 * (t + h) * (t + h)));
         double du = u2 - u, dv = v2 - v, length = Math.Sqrt((du * du) + (dv * dv));
         double duv = 0.05 * tint;
-        u += -dv / length * duv;
-        v += du / length * duv;
+        // Along a rising temperature u and v both fall, so this normal points above the locus, to greener light.
+        u += dv / length * duv;
+        v -= du / length * duv;
 
         double x = 3 * u / ((2 * u) - (8 * v) + 4), y = 2 * v / ((2 * u) - (8 * v) + 4);
         Colors.Vector3d source = new(x / y, 1, (1 - x - y) / y);

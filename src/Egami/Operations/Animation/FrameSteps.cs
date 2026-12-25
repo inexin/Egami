@@ -215,25 +215,29 @@ internal sealed class RetimeStep(double framesPerSecond) : FrameStep
             return frames;
         }
 
-        // Which frame each tick shows, and the tick start times rounded to whole milliseconds.
+        // Which frame each tick shows, and the tick start times rounded to whole milliseconds. It takes one step a frame, not
+        // one a tick: the ticks of a long delay outnumber the frames by far.
         List<(int Frame, double Start)> shown = [];
-        int frame = 0;
-        for (long k = 0; ; k++)
+        for (int i = 0; i < frames.Count; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            // The first tick at or after the frame's start, which shows it if it comes before the frame ends.
+            double k = Math.Ceiling(start[i] / tick);
+            while (k > 0 && (k - 1) * tick >= start[i])
+            {
+                k--;
+            }
+
+            while (k * tick < start[i])
+            {
+                k++;
+            }
+
             double t = k * tick;
-            if (t >= total)
+            if (t < start[i + 1])
             {
-                break;
-            }
-
-            while (start[frame + 1] <= t)
-            {
-                frame++;
-            }
-
-            if (shown.Count == 0 || shown[^1].Frame != frame)
-            {
-                shown.Add((frame, Math.Round(t, MidpointRounding.AwayFromZero)));
+                shown.Add((i, Math.Round(t, MidpointRounding.AwayFromZero)));
             }
         }
 
@@ -269,13 +273,19 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
 {
     private const double Snap = 10;
 
+    /// <summary>
+    /// The cuts looked at for each frame MaxFrames allows. Cuts that show the same pair merge, so there may be more cuts than
+    /// frames, but the work stays bounded.
+    /// </summary>
+    private const int CutsPerFrame = 100;
+
     public override List<FrameSlot<TPixel>> Apply<TPixel>(List<FrameSlot<TPixel>> frames, RasterMetadata metadata, EgamiContext context, BudgetedMemorySource memory, CancellationToken cancellationToken)
     {
         int overlayCount = overlay.FrameCount;
         double[] overlayDelays = [.. Enumerable.Range(0, overlayCount).Select(i => overlay.FrameMetadataAt(i).Delay.TotalMilliseconds)];
         List<(int Base, int Overlay, double Length)> pieces = options.Timing == AnimationTiming.ByIndex
             ? ByIndex(frames, overlayCount)
-            : ByTime(frames, overlayDelays);
+            : ByTime(frames, overlayDelays, context.Limits, cancellationToken);
 
         Size size = new(frames[0].Plane.Width, frames[0].Plane.Height);
         context.Limits.CheckFrameCount(pieces.Count);
@@ -341,7 +351,7 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
     }
 
     /// <summary>Cuts both timelines at every boundary and returns each piece's base frame, overlay frame (−1 for none) and length.</summary>
-    private List<(int, int, double)> ByTime<TPixel>(List<FrameSlot<TPixel>> frames, double[] overlayDelays)
+    private List<(int, int, double)> ByTime<TPixel>(List<FrameSlot<TPixel>> frames, double[] overlayDelays, SafetyLimits limits, CancellationToken cancellationToken)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         double cycle = overlayDelays.Sum();
@@ -363,56 +373,67 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
             baseStart[1] = total;
         }
 
-        double overlayEnd = stillOverlay || repeat == 0 ? total : Math.Min(total, begin + (cycle * repeat));
-        SortedSet<double> cuts = [0];
-        for (int i = 1; i < frames.Count; i++)
+        // With no time at all there is nothing to cut: each base frame stays, with the overlay's first frame unless it starts later.
+        if (total <= 0)
         {
-            cuts.Add(baseStart[i]);
+            return [.. frames.Select((f, i) => (i, begin <= 0 ? 0 : -1, 0.0))];
         }
 
-        if (begin < total)
-        {
-            cuts.Add(begin);
-            cuts.Add(overlayEnd);
-            if (!stillOverlay)
-            {
-                for (double t = begin; t < overlayEnd; t += cycle)
-                {
-                    double at = t;
-                    foreach (double d in overlayDelays)
-                    {
-                        if (at > begin && at < overlayEnd)
-                        {
-                            cuts.Add(at);
-                        }
+        double overlayEnd = stillOverlay || repeat == 0 ? total : Math.Min(total, begin + (cycle * repeat));
 
-                        at += d;
-                    }
+        // Where each overlay frame starts within a cycle.
+        double[] starts = new double[overlayDelays.Length];
+        for (int i = 1; i < starts.Length; i++)
+        {
+            starts[i] = starts[i - 1] + overlayDelays[i - 1];
+        }
+
+        // The cuts are walked in order from one to the next at least 10 ms later (closer ones snap onto it), so nothing is
+        // held for the ones in between.
+        List<(int Base, int Overlay, double Length)> pieces = [];
+        long cuts = 0;
+        int b = 0, nextBase = 1;
+        double t = 0;
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            limits.CheckFrameCount(++cuts / CutsPerFrame);
+            while (b + 1 < frames.Count && baseStart[b + 1] <= t)
+            {
+                b++;
+            }
+
+            // The next cut: a base frame, the overlay's start or end, or an overlay frame.
+            double earliest = t + Snap;
+            double end = total;
+            while (nextBase < frames.Count && baseStart[nextBase] < earliest)
+            {
+                nextBase++;
+            }
+
+            if (nextBase < frames.Count)
+            {
+                end = Math.Min(end, baseStart[nextBase]);
+            }
+
+            if (begin < total)
+            {
+                if (begin >= earliest)
+                {
+                    end = Math.Min(end, begin);
+                }
+
+                if (overlayEnd >= earliest)
+                {
+                    end = Math.Min(end, overlayEnd);
+                }
+
+                if (!stillOverlay && NextOverlayCut(starts, cycle, begin, earliest) is double cut && cut < overlayEnd)
+                {
+                    end = Math.Min(end, cut);
                 }
             }
-        }
 
-        // Boundaries closer than 10 ms to the one before snap onto it.
-        List<double> points = [];
-        foreach (double c in cuts)
-        {
-            if (c >= total)
-            {
-                break;
-            }
-
-            if (points.Count == 0 || c - points[^1] >= Snap)
-            {
-                points.Add(c);
-            }
-        }
-
-        List<(int Base, int Overlay, double Length)> pieces = [];
-        for (int p = 0; p < points.Count; p++)
-        {
-            double t = points[p];
-            double end = p + 1 < points.Count ? points[p + 1] : total;
-            int b = Array.FindLastIndex(baseStart, frames.Count - 1, frames.Count, s => s <= t);
             int o = -1;
             if (t >= begin && t < overlayEnd)
             {
@@ -420,10 +441,20 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
                 if (!stillOverlay)
                 {
                     double local = (t - begin) % cycle;
-                    double acc = 0;
-                    for (o = 0; o < overlayDelays.Length - 1 && acc + overlayDelays[o] <= local; o++)
+
+                    // The last frame that has started, by halving.
+                    int high = starts.Length;
+                    while (high - o > 1)
                     {
-                        acc += overlayDelays[o];
+                        int middle = (o + high) / 2;
+                        if (starts[middle] <= local)
+                        {
+                            o = middle;
+                        }
+                        else
+                        {
+                            high = middle;
+                        }
                     }
                 }
             }
@@ -435,9 +466,38 @@ internal sealed class DrawAnimationStep(Raster overlay, Point position, Animatio
             else
             {
                 pieces.Add((b, o, end - t));
+                limits.CheckFrameCount(pieces.Count);
+            }
+
+            if (end >= total)
+            {
+                return pieces;
+            }
+
+            t = end;
+        }
+    }
+
+    /// <summary>The first overlay frame boundary at or after <paramref name="from"/> and after the overlay's start.</summary>
+    private static double NextOverlayCut(double[] starts, double cycle, double begin, double from)
+    {
+        double turn = Math.Max(Math.Floor((from - begin) / cycle), 0);
+        double first = begin + (turn * cycle);
+        int low = 0, high = starts.Length;
+        while (low < high)
+        {
+            int middle = (low + high) / 2;
+            double at = first + starts[middle];
+            if (at < from || at <= begin)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
             }
         }
 
-        return pieces;
+        return low < starts.Length ? first + starts[low] : begin + ((turn + 1) * cycle);
     }
 }

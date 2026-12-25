@@ -159,6 +159,7 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
         {
             for (int y = 0; y < height; y++)
             {
+                input.CancellationToken.ThrowIfCancellationRequested();
                 PixelConvert.Convert<TPixel, RgbaF32>(input.Source.Row(y), pixels.AsSpan(y * width, width));
             }
 
@@ -181,12 +182,19 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
                     side *= 2;
                 }
 
+                long visited = 0;
                 for (long d = 0; d < (long)side * side; d++)
                 {
                     (int x, int y) = Quantization.GeneralMapper.HilbertPoint(side, d);
                     if (x >= width || y >= height)
                     {
+                        d += Quantization.GeneralMapper.HilbertRunOutside(side, d, x, y, width, height) - 1;
                         continue;
+                    }
+
+                    if ((visited++ & 4095) == 0)
+                    {
+                        input.CancellationToken.ThrowIfCancellationRequested();
                     }
 
                     ref RgbaF32 p = ref pixels[(y * width) + x];

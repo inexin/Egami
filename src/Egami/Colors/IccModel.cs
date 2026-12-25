@@ -586,7 +586,13 @@ internal sealed class IccModel
         }
 
         int sample = wide ? 2 : 1;
-        long cells = (long)Math.Pow(points, inputs) * outputs;
+        // Stops once the table cannot fit in the tag, so the byte arithmetic below cannot overflow.
+        long cells = outputs;
+        for (int i = 0; i < inputs && cells <= d.Length; i++)
+        {
+            cells *= points;
+        }
+
         long needed = header + (((long)inEntries * inputs) + cells + ((long)outEntries * outputs)) * sample;
         if (needed > d.Length)
         {
@@ -788,6 +794,10 @@ internal sealed class IccModel
             }
 
             cells *= grid[i];
+            if (cells > c.Length)
+            {
+                throw Corrupt(where, $"the CLUT has more entries than the {c.Length} bytes the tag has after its offset");
+            }
         }
 
         int precision = c[16];

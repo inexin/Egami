@@ -14,6 +14,12 @@ public sealed partial class GainMap
     private const int FactorSteps = 4096;
 
     /// <summary>
+    /// The largest log2 gain applied either way: a factor of 65,536 is past what the rendition's half floats hold, and files
+    /// may state any number.
+    /// </summary>
+    private const double MaxAppliedLogGain = 16;
+
+    /// <summary>
     /// Returns the rendition of <paramref name="baseImage"/> for a display with <paramref name="headroom"/> (its peak over SDR
     /// white, linear; <see langword="null"/> for the map's full HDR capacity): linear <see cref="RgbaF16"/> with 1.0 as SDR white
     /// (203 cd/m²), in the base image's primaries, with <see cref="HdrMetadata.MaxContentLightLevel"/> set from the map's
@@ -56,7 +62,7 @@ public sealed partial class GainMap
             double minBoost = Math.Min(Info.GainMapMin.Red, Math.Min(Info.GainMapMin.Green, Info.GainMapMin.Blue));
             // An HDR base already holds the largest boost; the weight (−1 to 0) takes part of it away.
             double reach = Info.BaseRenditionIsHdr ? 1 + weight : weight;
-            double peak = Math.Pow(2, Math.Max(maxBoost * reach, minBoost * reach));
+            double peak = Math.Pow(2, Math.Min(Math.Max(maxBoost * reach, minBoost * reach), MaxAppliedLogGain));
             metadata.Hdr = new HdrMetadata { MaxContentLightLevel = 203 * Math.Max(1, peak) };
             return result;
         }
@@ -82,7 +88,7 @@ public sealed partial class GainMap
                 g = Math.Pow(g, 1 / gamma);
             }
 
-            table[i] = (float)Math.Pow(2, ((min * (1 - g)) + (max * g)) * weight);
+            table[i] = (float)Math.Pow(2, Math.Clamp(((min * (1 - g)) + (max * g)) * weight, -MaxAppliedLogGain, MaxAppliedLogGain));
         }
 
         return table;

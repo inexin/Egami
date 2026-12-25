@@ -191,6 +191,7 @@ internal static class GeneralMapper
                 (int x, int y) = HilbertPoint(side, d);
                 if (x >= width || y >= height)
                 {
+                    d += HilbertRunOutside(side, d, x, y, width, height) - 1;
                     continue;
                 }
 
@@ -233,6 +234,24 @@ internal static class GeneralMapper
         {
             ArrayPool<Rgba8>.Shared.Return(pixels);
         }
+    }
+
+    /// <summary>
+    /// Returns how many points of the curve from <paramref name="d"/>, whose point (<paramref name="x"/>, <paramref name="y"/>)
+    /// lies outside the frame, lie outside it too: those of the largest sub-square beginning there that misses the frame. Without
+    /// this a long thin frame walks a square with far more points outside it than in it.
+    /// </summary>
+    internal static long HilbertRunOutside(int side, long d, int x, int y, int width, int height)
+    {
+        long run = 1;
+
+        // A power of four of points from a multiple of it fill an aligned square of that many pixels.
+        for (int s = 2; s <= side && d % ((long)s * s) == 0 && ((x & -s) >= width || (y & -s) >= height); s *= 2)
+        {
+            run = (long)s * s;
+        }
+
+        return run;
     }
 
     /// <summary>Returns point <paramref name="d"/> of the Hilbert curve over a <paramref name="side"/> × <paramref name="side"/> square.</summary>

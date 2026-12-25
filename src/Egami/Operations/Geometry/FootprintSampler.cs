@@ -333,7 +333,9 @@ internal readonly ref struct FootprintSampler<TPixel>
     {
         const double One = 4294967296.0;
         int count = row.Length / 4;
-        bool fast = Fast8 && _curve is null && Math.Abs(u0) < 1e9 && Math.Abs(v0) < 1e9 && Math.Abs(du) < 1e5 && Math.Abs(dv) < 1e5;
+        // The last position of the row is bounded as the first is, so the fixed-point sums below cannot leave int.
+        bool fast = Fast8 && _curve is null && Math.Abs(u0) < 1e9 && Math.Abs(v0) < 1e9 && Math.Abs(du) < 1e5 && Math.Abs(dv) < 1e5
+            && Math.Abs(u0 + (count * du)) < 1e9 && Math.Abs(v0 + (count * dv)) < 1e9;
         long u = (long)Math.Floor(u0 * One), v = (long)Math.Floor(v0 * One);
         long stepU = (long)Math.Round(du * One), stepV = (long)Math.Round(dv * One);
         for (int x = 0; x < count; x++, u += stepU, v += stepV)
@@ -341,7 +343,7 @@ internal readonly ref struct FootprintSampler<TPixel>
             if (fast)
             {
                 int x0 = (int)(u >> 32) - _reach + 1, y0 = (int)(v >> 32) - _reach + 1;
-                if (x0 >= 0 && y0 >= 0 && x0 + _taps <= _width && y0 + _taps <= _height)
+                if (x0 >= 0 && y0 >= 0 && x0 <= _width - _taps && y0 <= _height - _taps)
                 {
                     // The fraction rounded to 1/1024 pixel: the kernel table's row.
                     int su = (int)(((u & 0xFFFFFFFFL) + (1L << 21)) >> 22);
@@ -390,11 +392,11 @@ internal readonly ref struct FootprintSampler<TPixel>
 
         ReadOnlySpan<float> wx = _kernel.Slice((int)(((u - fu) * SamplerSettings.KernelSteps) + 0.5) * _taps, _taps);
         ReadOnlySpan<float> wy = _kernel.Slice((int)(((v - fv) * SamplerSettings.KernelSteps) + 0.5) * _taps, _taps);
-        if (Fast8 && _curve is null && x0 >= 0 && y0 >= 0 && x0 + _taps <= _width && y0 + _taps <= _height)
+        if (Fast8 && _curve is null && x0 >= 0 && y0 >= 0 && x0 <= _width - _taps && y0 <= _height - _taps)
         {
             return Kernel8(x0, y0, wx, wy);
         }
-        bool insideX = x0 >= 0 && x0 + _taps <= _width;
+        bool insideX = x0 >= 0 && x0 <= _width - _taps;
         Vector4 sum = Vector4.Zero;
         for (int j = 0; j < wy.Length; j++)
         {
@@ -727,18 +729,32 @@ internal readonly ref struct FootprintSampler<TPixel>
             case EdgeMode.Transparent:
                 return u > -marginX && v > -marginY && u < _width - 1 + marginX && v < _height - 1 + marginY;
             case EdgeMode.Wrap:
-                u -= Math.Floor(u / _width) * _width;
-                v -= Math.Floor(v / _height) * _height;
+                u = Fold(u, _width);
+                v = Fold(v, _height);
                 return true;
             case EdgeMode.Mirror:
-                u -= Math.Floor(u / (2.0 * _width)) * 2.0 * _width;
-                v -= Math.Floor(v / (2.0 * _height)) * 2.0 * _height;
+                u = Fold(u, 2.0 * _width);
+                v = Fold(v, 2.0 * _height);
                 return true;
             default:
                 u = Math.Clamp(u, -marginX, _width - 1 + marginX);
                 v = Math.Clamp(v, -marginY, _height - 1 + marginY);
                 return true;
         }
+    }
+
+    /// <summary>Moves a finite position by whole periods into 0 .. <paramref name="period"/>.</summary>
+    private static double Fold(double position, double period)
+    {
+        double folded = position - (Math.Floor(position / period) * period);
+        if (folded >= 0 && folded <= period)
+        {
+            return folded;
+        }
+
+        // Far out, the product above is rounded by more than a period; the remainder is exact.
+        folded = position % period;
+        return folded < 0 ? folded + period : folded;
     }
 
     private Vector4 FetchLinear(in TPixel pixel)

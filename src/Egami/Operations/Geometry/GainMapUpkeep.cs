@@ -11,6 +11,9 @@ namespace Egami.Operations.Geometry;
 /// </summary>
 internal static class GainMapUpkeep
 {
+    /// <summary>The most pixels a moved map gets: the default <see cref="SafetyLimits.MaxPixels"/>.</summary>
+    private const int MaxMapPixels = 1 << 28;
+
     /// <summary>Moves <see cref="RasterMetadata.GainMap"/> by <paramref name="map"/>, or drops it when the step is not affine.</summary>
     /// <param name="metadata">The metadata, whose gain map is replaced.</param>
     /// <param name="map">Where the step moves input points, or null when that is unknown.</param>
@@ -52,6 +55,18 @@ internal static class GainMapUpkeep
         bool swapped = Math.Abs(b) > Math.Abs(a);
         int width = Math.Max(1, (int)Math.Round(output.Width * (swapped ? sy : sx), MidpointRounding.AwayFromZero));
         int height = Math.Max(1, (int)Math.Round(output.Height * (swapped ? sx : sy), MidpointRounding.AwayFromZero));
+
+        // A map finer than the picture holds nothing more, and a map scale carried over to a much larger canvas could ask for
+        // any size: no larger than the picture either way, and no more pixels than a picture may have.
+        width = Math.Min(width, Math.Max(1, output.Width));
+        height = Math.Min(height, Math.Max(1, output.Height));
+        if ((long)width * height > MaxMapPixels)
+        {
+            double shrink = Math.Sqrt(MaxMapPixels / ((double)width * height));
+            width = Math.Max(1, (int)(width * shrink));
+            height = Math.Max(1, (int)Math.Min(height * shrink, MaxMapPixels / width));
+        }
+
         int channels = gainMap.Channels;
         byte[] source = gainMap.Pixels;
         byte[] pixels = new byte[width * height * channels];

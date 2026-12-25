@@ -200,7 +200,7 @@ internal sealed class TransformOperation(Func<Size, Homography> matrixFor, Trans
             return cached;
         }
 
-        Homography forward = matrixFor(input).Normalized();
+        Homography forward = Scaled(matrixFor(input), input);
         if (!forward.IsFinite() || !forward.TryInvert(out Homography inverse))
         {
             throw new ArgumentException("The transform's matrix is singular: it collapses the image onto a line or a point.");
@@ -226,6 +226,20 @@ internal sealed class TransformOperation(Func<Size, Homography> matrixFor, Trans
         Homography outputToSource = Homography.CreateTranslation(offset.X, offset.Y) * inverse;
         _plan = new Plan(input, output, forward, outputToSource, offset, Shortcut(forward, input, output, offset));
         return _plan;
+    }
+
+    /// <summary>
+    /// Returns the matrix scaled so M33 is 1 or, where dividing by a negative M33 would turn a part of the picture that lies in
+    /// front of the viewer (W &gt; 0) behind it, −1, which keeps the sign of W.
+    /// </summary>
+    private static Homography Scaled(Homography matrix, Size input)
+    {
+        Homography unit = matrix.Normalized();
+        bool inFront = matrix.M33 < 0 && !matrix.IsAffine
+            && (matrix.W(input.Width, 0) > 0 || matrix.W(0, input.Height) > 0 || matrix.W(input.Width, input.Height) > 0);
+        return inFront
+            ? new Homography(-unit.M11, -unit.M12, -unit.M13, -unit.M21, -unit.M22, -unit.M23, -unit.M31, -unit.M32, -unit.M33)
+            : unit;
     }
 
     /// <summary>

@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 
 using Egami.Operations.Geometry;
 using Egami.Operations.Scopes;
@@ -43,7 +44,8 @@ internal static class FloodFill
 {
     /// <summary>
     /// Marks every pixel connected to <paramref name="seed"/> whose color matches the seed's, a scanline fill on one thread. The
-    /// visited set is one bit a pixel, from <paramref name="memory"/>, so it counts against MaxTotalBytes.
+    /// visited set is one bit a pixel, and the runs still to look at are a stack of them; both come from
+    /// <paramref name="memory"/>, so they count against MaxTotalBytes.
     /// </summary>
     /// <returns>The marked pixels, one bit each, row by row; the caller disposes it.</returns>
     internal static IMemoryOwner<byte> Region<TPixel>(PixelPlane<TPixel> plane, Point seed, float tolerance, Connectivity connectivity, IPixelMemorySource memory)
@@ -54,6 +56,7 @@ internal static class FloodFill
         IMemoryOwner<byte> owner = memory.Allocate((int)((bits + 7) / 8), ClearMode.Zero);
         Span<byte> marked = owner.Memory.Span;
         RgbaF32[] buffer = ArrayPool<RgbaF32>.Shared.Rent(width);
+        Runs pending = default;
         try
         {
             Span<RgbaF32> row = buffer.AsSpan(0, width);
@@ -61,60 +64,72 @@ internal static class FloodFill
             FuzzColor target = new(row[seed.X]);
             double threshold = FuzzColor.Threshold(tolerance);
             int cachedRow = seed.Y;
-            Stack<(int X, int Y)> pending = new();
-            pending.Push((seed.X, seed.Y));
-            bool diagonal = connectivity == Connectivity.Eight;
-            while (pending.Count > 0)
+            pending = new Runs(memory);
+            pending.Push(seed.X, seed.X, seed.Y);
+            int reach = connectivity == Connectivity.Eight ? 1 : 0;
+            while (pending.TryPop(out int first, out int last, out int y))
             {
-                (int x, int y) = pending.Pop();
-                if (Marked(marked, ((long)y * width) + x))
-                {
-                    continue;
-                }
-
                 if (cachedRow != y)
                 {
                     PixelConvert.Convert<TPixel, RgbaF32>(plane.Row(y), row);
                     cachedRow = y;
                 }
 
-                if (target.Distance2(row[x]) > threshold)
+                long line = (long)y * width;
+                for (int x = first; x <= last; x++)
                 {
-                    continue;
-                }
-
-                // Extend left and right along the row, then queue the spans above and below.
-                int left = x, right = x;
-                while (left > 0 && !Marked(marked, ((long)y * width) + left - 1) && target.Distance2(row[left - 1]) <= threshold)
-                {
-                    left--;
-                }
-
-                while (right < width - 1 && !Marked(marked, ((long)y * width) + right + 1) && target.Distance2(row[right + 1]) <= threshold)
-                {
-                    right++;
-                }
-
-                for (int i = left; i <= right; i++)
-                {
-                    Mark(marked, ((long)y * width) + i);
-                }
-
-                int from = diagonal ? Math.Max(0, left - 1) : left, to = diagonal ? Math.Min(width - 1, right + 1) : right;
-                foreach (int ny in new[] { y - 1, y + 1 })
-                {
-                    if ((uint)ny >= (uint)height)
+                    if (Marked(marked, line + x) || target.Distance2(row[x]) > threshold)
                     {
                         continue;
                     }
 
-                    for (int i = from; i <= to; i++)
+                    // Extend left and right along the row, then queue what is not yet marked above and below the span.
+                    int left = x, right = x;
+                    while (left > 0 && !Marked(marked, line + left - 1) && target.Distance2(row[left - 1]) <= threshold)
                     {
-                        if (!Marked(marked, ((long)ny * width) + i))
+                        left--;
+                    }
+
+                    while (right < width - 1 && !Marked(marked, line + right + 1) && target.Distance2(row[right + 1]) <= threshold)
+                    {
+                        right++;
+                    }
+
+                    for (int i = left; i <= right; i++)
+                    {
+                        Mark(marked, line + i);
+                    }
+
+                    int from = Math.Max(0, left - reach), to = Math.Min(width - 1, right + reach);
+                    for (int step = -1; step <= 1; step += 2)
+                    {
+                        int ny = y + step;
+                        if ((uint)ny >= (uint)height)
                         {
-                            pending.Push((i, ny));
+                            continue;
+                        }
+
+                        // One entry a run, not one a pixel: a flat picture would leave nearly every pixel waiting.
+                        long next = (long)ny * width;
+                        for (int i = from; i <= to; i++)
+                        {
+                            if (Marked(marked, next + i))
+                            {
+                                continue;
+                            }
+
+                            int start = i;
+                            while (i < to && !Marked(marked, next + i + 1))
+                            {
+                                i++;
+                            }
+
+                            pending.Push(start, i, ny);
                         }
                     }
+
+                    // The pixel after the span is marked or does not match.
+                    x = right + 1;
                 }
             }
         }
@@ -125,10 +140,59 @@ internal static class FloodFill
         }
         finally
         {
+            pending.Dispose();
             ArrayPool<RgbaF32>.Shared.Return(buffer);
         }
 
         return owner;
+    }
+
+    /// <summary>A stack of runs of pixels (first and last column, row), in memory from a source that counts it.</summary>
+    private struct Runs : IDisposable
+    {
+        private readonly IPixelMemorySource _memory;
+        private IMemoryOwner<byte> _owner;
+        private int _count; // in ints, three a run
+
+        public Runs(IPixelMemorySource memory)
+        {
+            _memory = memory;
+            _owner = memory.Allocate(64 * 3 * sizeof(int), ClearMode.None);
+        }
+
+        public void Push(int first, int last, int y)
+        {
+            Span<int> values = MemoryMarshal.Cast<byte, int>(_owner.Memory.Span);
+            if (_count + 3 > values.Length)
+            {
+                IMemoryOwner<byte> larger = _memory.Allocate(checked(_owner.Memory.Length * 2), ClearMode.None);
+                _owner.Memory.Span.CopyTo(larger.Memory.Span);
+                _owner.Dispose();
+                _owner = larger;
+                values = MemoryMarshal.Cast<byte, int>(larger.Memory.Span);
+            }
+
+            values[_count] = first;
+            values[_count + 1] = last;
+            values[_count + 2] = y;
+            _count += 3;
+        }
+
+        public bool TryPop(out int first, out int last, out int y)
+        {
+            if (_count == 0)
+            {
+                (first, last, y) = (0, 0, 0);
+                return false;
+            }
+
+            _count -= 3;
+            ReadOnlySpan<int> values = MemoryMarshal.Cast<byte, int>(_owner.Memory.Span);
+            (first, last, y) = (values[_count], values[_count + 1], values[_count + 2]);
+            return true;
+        }
+
+        public readonly void Dispose() => _owner?.Dispose();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

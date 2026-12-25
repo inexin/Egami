@@ -247,16 +247,16 @@ public static class CubeFile
                 return new Lut3D(2, [0, 0, 0, 1, 0, 0, 0, 1, 0, 1, 1, 0, 0, 0, 1, 1, 0, 1, 0, 1, 1, 1, 1, 1], null, null, shaper, domainMin, domainMax);
             }
 
+            // Resolve: each table's range comes from its own keyword, else from DOMAIN_MIN and DOMAIN_MAX.
+            Vector3 gridMin = _range3D is { } r3 ? new Vector3(r3.Min) : domainMin, gridMax = _range3D is { } r3b ? new Vector3(r3b.Max) : domainMax;
+            CheckRange(gridMin, gridMax, "The 3D input range is empty.");
             if (shaper is null)
             {
-                return new Lut3D(_size3D, grid, domainMin, domainMax);
+                return new Lut3D(_size3D, grid, gridMin, gridMax);
             }
 
-            // Resolve: each table's range comes from its own keyword, else from DOMAIN_MIN and DOMAIN_MAX.
             Vector3 shaperMin = _range1D is { } r1 ? new Vector3(r1.Min) : domainMin, shaperMax = _range1D is { } r1b ? new Vector3(r1b.Max) : domainMax;
-            Vector3 gridMin = _range3D is { } r3 ? new Vector3(r3.Min) : domainMin, gridMax = _range3D is { } r3b ? new Vector3(r3b.Max) : domainMax;
             CheckRange(shaperMin, shaperMax, "The 1D input range is empty.");
-            CheckRange(gridMin, gridMax, "The 3D input range is empty.");
             return new Lut3D(_size3D, grid, gridMin, gridMax, shaper, shaperMin, shaperMax);
         }
 
