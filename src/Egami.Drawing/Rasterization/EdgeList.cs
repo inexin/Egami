@@ -9,6 +9,9 @@ internal sealed class EdgeList
 
     private float[] _coordinates = new float[256];
 
+    /// <summary>Gets or sets the most lines the curves of one outline flattened into this list may be cut into.</summary>
+    internal int CurveLimit { get; set; } = Flattener.MaxCurveLines;
+
     /// <summary>Gets the number of edges.</summary>
     internal int Count { get; private set; }
 

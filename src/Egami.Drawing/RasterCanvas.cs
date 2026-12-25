@@ -65,6 +65,9 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         : base(target.Area.Width, target.Area.Height)
     {
         _context = context;
+
+        // Curves are what turns a small path into many edges (16 bytes each): their total follows the context's byte limit.
+        _edges.CurveLimit = (int)Math.Clamp(context.Limits.MaxTotalBytes / 16, 1 << 16, Flattener.MaxCurveLines);
         Options = options ?? CanvasOptions.Default;
         _rasterizer = new CoverageRasterizer(context.Memory, context.MaxParallelism) { GdiPlus = Options.Antialiasing == Antialiasing.GdiPlus };
         _pixelOffset = Options.PixelOffset == PixelOffset.None;
@@ -405,7 +408,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
             if (!variable && _rasterizer.GdiPlus && deviceWidth <= GdiPlusThinPen)
             {
                 // GDI+'s thin pens: one pixel thick across the major axis at full strength, whatever the width and caps.
-                Path outline = Hairline.GdiPlusOutline(path.TransformForDrawing(m), Options.Tolerance);
+                Path outline = Hairline.GdiPlusOutline(path.TransformForDrawing(m), Options.Tolerance, _edges.CurveLimit);
                 Flattener.Flatten(outline, Matrix3x2.Identity, Options.Tolerance, _edges);
             }
             else if (!variable && (stroke.IsHairline || deviceWidth < 1))
@@ -417,13 +420,13 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
                     return;
                 }
 
-                Path outline = Hairline.Outline(path.TransformForDrawing(m), stroke.Cap, Options.Tolerance);
+                Path outline = Hairline.Outline(path.TransformForDrawing(m), stroke.Cap, Options.Tolerance, _edges.CurveLimit);
                 Flattener.Flatten(outline, Matrix3x2.Identity, Options.Tolerance, _edges);
             }
             else
             {
                 float maxScale = MathF.Max(new Vector2(m.M11, m.M12).Length(), new Vector2(m.M21, m.M22).Length());
-                Path outline = Stroker.Outline(path, stroke, Options.Tolerance / MathF.Max(maxScale, 1e-6f));
+                Path outline = Stroker.Outline(path, stroke, Options.Tolerance / MathF.Max(maxScale, 1e-6f), _edges.CurveLimit);
                 Flattener.Flatten(outline, m, Options.Tolerance, _edges);
             }
         }

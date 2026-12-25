@@ -15,12 +15,27 @@ internal static class Flattener
     /// <summary>More lines than this per curve stop adding accuracy anyone can see, and bound the work a huge curve can cause.</summary>
     private const int MaxSegments = 1 << 14;
 
+    /// <summary>The most lines the curves of one outline may be cut into, all together: 128 MiB of edges.</summary>
+    internal const int MaxCurveLines = 1 << 23;
+
+    /// <summary>Adds one curve's lines to an outline's running total and refuses the outline past <paramref name="limit"/>.</summary>
+    /// <exception cref="LimitExceededException">The curves need more lines than <paramref name="limit"/>.</exception>
+    internal static void Count(ref int total, int lines, int limit)
+    {
+        total += lines;
+        if (total > limit)
+        {
+            throw new LimitExceededException("FlattenedCurveLines", limit, total);
+        }
+    }
+
     internal static void Flatten(Path path, Matrix3x2 matrix, float tolerance, EdgeList edges)
     {
         ReadOnlySpan<Vector2> points = path.Points;
         int p = 0;
         Vector2 start = default, last = default;
         bool open = false;
+        int curveLines = 0;
         foreach (PathVerb verb in path.Verbs)
         {
             switch (verb)
@@ -45,7 +60,9 @@ internal static class Flattener
                 case PathVerb.Quad:
                     {
                         Vector2 c = Vector2.Transform(points[p], matrix), e = Vector2.Transform(points[p + 1], matrix);
+                        int before = edges.Count;
                         Quad(last, c, e, tolerance, edges);
+                        Count(ref curveLines, edges.Count - before, edges.CurveLimit);
                         last = e;
                         p += 2;
                         break;
@@ -54,7 +71,9 @@ internal static class Flattener
                 case PathVerb.Cubic:
                     {
                         Vector2 c1 = Vector2.Transform(points[p], matrix), c2 = Vector2.Transform(points[p + 1], matrix), e = Vector2.Transform(points[p + 2], matrix);
+                        int before = edges.Count;
                         Cubic(last, c1, c2, e, tolerance, edges);
+                        Count(ref curveLines, edges.Count - before, edges.CurveLimit);
                         last = e;
                         p += 3;
                         break;
