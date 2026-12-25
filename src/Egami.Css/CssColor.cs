@@ -181,6 +181,14 @@ public readonly struct CssColor : IEquatable<CssColor>
 
         const double JustNoticeable = 0.02;
         const double Epsilon = 0.0001;
+
+        // No sRGB color has a chroma near this, and the search below needs a finite upper end.
+        const double MaxChroma = 1000;
+        if (chroma > MaxChroma)
+        {
+            chroma = MaxChroma;
+        }
+
         (double R, double G, double B) clipped = ClipAll(r, g, b);
         if (DeltaEOk(clipped, lightness, chroma, hue) < JustNoticeable)
         {

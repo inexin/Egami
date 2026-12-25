@@ -226,6 +226,10 @@ public sealed class CssCalc
     {
         List<CssComponentValue> items = CssSyntax.Trim(values);
         Node? result = null;
+
+        // The factors after the first, kept in one list: a tree one level deep per factor would be walked recursively.
+        List<(Node Node, bool Divide)>? factors = null;
+        bool isLength = false;
         char op = '\0';
         foreach (CssComponentValue item in items)
         {
@@ -254,19 +258,26 @@ public sealed class CssCalc
             if (result is null)
             {
                 result = operand;
+                isLength = operand.IsLength;
                 continue;
             }
 
-            if (op == '\0' || (operand.IsLength && (result.IsLength || op == '/')))
+            if (op == '\0' || (operand.IsLength && (isLength || op == '/')))
             {
                 return null;
             }
 
-            result = new Product(result, operand, op == '/');
+            (factors ??= []).Add((operand, op == '/'));
+            isLength |= operand.IsLength;
             op = '\0';
         }
 
-        return op == '\0' ? result : null;
+        if (op != '\0')
+        {
+            return null;
+        }
+
+        return factors is null ? result : new Product(result!, [.. factors]);
     }
 
     private abstract class Node
@@ -306,17 +317,33 @@ public sealed class CssCalc
         }
     }
 
-    private sealed class Product(Node left, Node right, bool divide) : Node
+    private sealed class Product : Node
     {
-        public override bool IsLength => left.IsLength || right.IsLength;
+        private readonly Node _first;
+        private readonly (Node Node, bool Divide)[] _factors;
 
-        public override bool HasPercentage => left.HasPercentage || right.HasPercentage;
+        public Product(Node first, (Node Node, bool Divide)[] factors)
+        {
+            _first = first;
+            _factors = factors;
+            IsLength = first.IsLength || factors.Any(f => f.Node.IsLength);
+            HasPercentage = first.HasPercentage || factors.Any(f => f.Node.HasPercentage);
+        }
+
+        public override bool IsLength { get; }
+
+        public override bool HasPercentage { get; }
 
         public override double Evaluate(Func<CssUnit, double> pixelsPerUnit)
         {
-            double a = left.Evaluate(pixelsPerUnit);
-            double b = right.Evaluate(pixelsPerUnit);
-            return divide ? a / b : a * b;
+            double result = _first.Evaluate(pixelsPerUnit);
+            foreach ((Node node, bool divide) in _factors)
+            {
+                double value = node.Evaluate(pixelsPerUnit);
+                result = divide ? result / value : result * value;
+            }
+
+            return result;
         }
     }
 

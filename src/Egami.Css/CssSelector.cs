@@ -33,7 +33,8 @@ public sealed class CssSelector
     public bool Matches(ICssElement element, ICssElement? scope = null)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return Complex.PseudoElement is null && SelectorMatcher.Matches(Complex, element, new MatchContext(scope, null));
+        int steps = SelectorMatcher.MaxSteps;
+        return Complex.PseudoElement is null && SelectorMatcher.Matches(Complex, element, new MatchContext(scope, null, ref steps));
     }
 
     /// <summary>Tests whether the selector matches a pseudo-element of an element, such as its <c>::before</c>.</summary>
@@ -43,7 +44,8 @@ public sealed class CssSelector
     public bool MatchesPseudoElement(ICssElement element, string? pseudoElement)
     {
         ArgumentNullException.ThrowIfNull(element);
-        return string.Equals(Complex.PseudoElement, pseudoElement, StringComparison.Ordinal) && SelectorMatcher.Matches(Complex, element, default);
+        int steps = SelectorMatcher.MaxSteps;
+        return string.Equals(Complex.PseudoElement, pseudoElement, StringComparison.Ordinal) && SelectorMatcher.Matches(Complex, element, new MatchContext(null, null, ref steps));
     }
 
     /// <summary>Returns the selector as CSS text.</summary>
@@ -123,9 +125,10 @@ public sealed class CssSelectorList
     public bool Matches(ICssElement element, ICssElement? scope = null)
     {
         ArgumentNullException.ThrowIfNull(element);
-        MatchContext context = new(scope, null);
         foreach (CssSelector selector in Selectors)
         {
+            int steps = SelectorMatcher.MaxSteps;
+            MatchContext context = new(scope, null, ref steps);
             if (selector.Complex.PseudoElement is null && SelectorMatcher.Matches(selector.Complex, element, context))
             {
                 return true;

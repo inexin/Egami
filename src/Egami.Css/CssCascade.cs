@@ -73,6 +73,18 @@ public sealed class CssCascade
     private readonly CssCascadeOptions _options;
     private int _order;
 
+    // Matching one selector on one element is free up to this many steps. The steps beyond it come out of one allowance for
+    // the cascade; when that is spent, no match gets more than the free steps.
+    private const int FreeSteps = 1 << 16;
+    private const long SharedSteps = 1L << 30;
+    private long _sharedStepsSpent;
+
+    // 'all' declares every longhand. The first rules that use it keep their own copies, with their line and column; later
+    // ones share one expansion per keyword and importance, so memory does not grow with each rule.
+    private const int MaxPositionedExpansions = 256;
+    private int _positionedExpansions;
+    private Dictionary<(string Keyword, bool Important), CssDeclaration[]>? _sharedAll;
+
     /// <summary>Builds a cascade from style sheets in order of appearance.</summary>
     /// <param name="sheets">The style sheets and their origins, in document order.</param>
     /// <param name="options">The media context, the <c>@supports</c> callback and the property registry.</param>
@@ -119,7 +131,7 @@ public sealed class CssCascade
                     AddRules(layerRules, origin, depth + 1);
                     break;
                 case CssPageRule page:
-                    _pages.Add(new PageEntry(page, origin, _order++, Expand(page.Declarations), [.. page.MarginRules.Select(m => (m.Box, Expand(m.Declarations)))]));
+                    _pages.Add(new PageEntry(page, origin, _order++, Expand(page.Declarations, retained: true), [.. page.MarginRules.Select(m => (m.Box, Expand(m.Declarations, retained: true)))]));
                     break;
             }
         }
@@ -143,7 +155,7 @@ public sealed class CssCascade
 
     private void AddStyleRule(CssStyleRule rule, CssOrigin origin)
     {
-        CssDeclaration[] declarations = Expand(rule.Declarations);
+        CssDeclaration[] declarations = Expand(rule.Declarations, retained: true);
         if (declarations.Length == 0)
         {
             return;
@@ -199,16 +211,83 @@ public sealed class CssCascade
         }
     }
 
-    // Expands shorthands into longhands and drops declarations the registry finds invalid.
-    internal CssDeclaration[] Expand(IReadOnlyList<CssDeclaration> declarations)
+    // Expands shorthands into longhands and drops declarations the registry finds invalid. A list the cascade keeps
+    // (retained) may share its expansion of 'all' with others.
+    private CssDeclaration[] Expand(IReadOnlyList<CssDeclaration> declarations, bool retained = false)
     {
-        List<CssDeclaration> result = new(declarations.Count);
-        foreach (CssDeclaration declaration in declarations)
+        // A later 'all' of the same importance overrides an earlier one entirely, so only the last of each is expanded.
+        int lastNormal = -1;
+        int lastImportant = -1;
+        for (int i = 0; i < declarations.Count; i++)
         {
-            ExpandOne(declaration, result);
+            CssDeclaration declaration = declarations[i];
+            if (declaration.Name == "all" && IsCssWideKeyword(declaration.Value) is not null)
+            {
+                if (declaration.Important)
+                {
+                    lastImportant = i;
+                }
+                else
+                {
+                    lastNormal = i;
+                }
+            }
+        }
+
+        if (retained && declarations.Count == 1 && (lastNormal == 0 || lastImportant == 0) && _positionedExpansions >= MaxPositionedExpansions)
+        {
+            return SharedAll(declarations[0]);
+        }
+
+        List<CssDeclaration> result = new(declarations.Count);
+        for (int i = 0; i < declarations.Count; i++)
+        {
+            CssDeclaration declaration = declarations[i];
+            if (declaration.Name != "all" || declaration.IsCustomProperty)
+            {
+                ExpandOne(declaration, result);
+            }
+            else if (i == lastNormal || i == lastImportant)
+            {
+                if (retained && _positionedExpansions >= MaxPositionedExpansions)
+                {
+                    result.AddRange(SharedAll(declaration));
+                }
+                else
+                {
+                    _positionedExpansions += retained ? 1 : 0;
+                    ExpandAll(declaration, declaration.Line, declaration.Column, result);
+                }
+            }
         }
 
         return [.. result];
+    }
+
+    private CssDeclaration[] SharedAll(CssDeclaration declaration)
+    {
+        (string, bool) key = (IsCssWideKeyword(declaration.Value)!, declaration.Important);
+        _sharedAll ??= [];
+        if (!_sharedAll.TryGetValue(key, out CssDeclaration[]? shared))
+        {
+            List<CssDeclaration> expanded = [];
+            ExpandAll(declaration, 0, 0, expanded);
+            shared = [.. expanded];
+            _sharedAll[key] = shared;
+        }
+
+        return shared;
+    }
+
+    private void ExpandAll(CssDeclaration all, int line, int column, List<CssDeclaration> result)
+    {
+        foreach (CssPropertyDefinition property in Registry.Properties)
+        {
+            if (!s_allExcluded.Contains(property.Name))
+            {
+                result.Add(new CssDeclaration(property.Name, all.Value, all.Important) { Line = line, Column = column });
+            }
+        }
     }
 
     private void ExpandOne(CssDeclaration declaration, List<CssDeclaration> result)
@@ -220,24 +299,6 @@ public sealed class CssCascade
         }
 
         string? keyword = IsCssWideKeyword(declaration.Value);
-        if (declaration.Name == "all")
-        {
-            if (keyword is null)
-            {
-                return;
-            }
-
-            foreach (CssPropertyDefinition property in Registry.Properties)
-            {
-                if (!s_allExcluded.Contains(property.Name))
-                {
-                    result.Add(new CssDeclaration(property.Name, declaration.Value, declaration.Important) { Line = declaration.Line, Column = declaration.Column });
-                }
-            }
-
-            return;
-        }
-
         if (Registry.TryGetShorthand(declaration.Name, out CssShorthandDefinition? shorthand))
         {
             if (keyword is not null || CssVariables.ContainsVar(declaration.Value))
@@ -416,12 +477,11 @@ public sealed class CssCascade
         return false;
     }
 
-    private static void Apply(List<RuleEntry> entries, ICssElement element, string? pseudoElement, CssCascadedStyle style)
+    private void Apply(List<RuleEntry> entries, ICssElement element, string? pseudoElement, CssCascadedStyle style)
     {
-        MatchContext context = default;
         foreach (RuleEntry entry in entries)
         {
-            if (!string.Equals(entry.Selector.PseudoElement, pseudoElement, StringComparison.Ordinal) || !SelectorMatcher.Matches(entry.Selector, element, context))
+            if (!string.Equals(entry.Selector.PseudoElement, pseudoElement, StringComparison.Ordinal) || !Matches(entry.Selector, element))
             {
                 continue;
             }
@@ -432,6 +492,20 @@ public sealed class CssCascade
                 style.Offer(declarations[i], entry.Origin, declarations[i].Important, styleAttribute: false, entry.Selector.Specificity, entry.Order, i);
             }
         }
+    }
+
+    private bool Matches(ComplexSelector selector, ICssElement element)
+    {
+        int limit = Volatile.Read(ref _sharedStepsSpent) < SharedSteps ? SelectorMatcher.MaxSteps : FreeSteps;
+        int steps = limit;
+        bool matches = SelectorMatcher.Matches(selector, element, new MatchContext(null, null, ref steps));
+        int beyond = limit - Math.Max(steps, 0) - FreeSteps;
+        if (beyond > 0)
+        {
+            Interlocked.Add(ref _sharedStepsSpent, beyond);
+        }
+
+        return matches;
     }
 
     /// <summary>Computes an element's style from its cascaded style and its parent's computed style.</summary>
