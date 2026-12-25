@@ -187,4 +187,5 @@ The call takes the paint of the fill. A distance counted from the end is negativ
 Egami's reader checks every count against the bytes left before it allocates, puts every value through the constructors that
 check it, reads images with the PNG reader under the context's `SafetyLimits`, counts what it decodes toward
 `MaxTotalBytes`, and limits drawings to 64 levels of nesting and 50 million calls with nested drawings expanded, so a small file
-cannot ask for an exponential replay. Any failure is an `EgamiException`. The reader has a fuzz target, `egdr`.
+cannot ask for an exponential replay. An image in the file is decoded to its first frame, its pixels count toward
+`MaxTotalBytes`, and a drawing may only restore states it saved. Any failure is an `EgamiException`. The reader has a fuzz target, `egdr`.

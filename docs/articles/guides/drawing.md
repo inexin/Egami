@@ -59,6 +59,9 @@ points, for code that reads paths back.
 - `Transform` takes a `Matrix3x2`, or a `Homography` for perspective. `Warp` sends every point through any function of the
   plane (a wave, an arch, text bent between two curves), splitting lines and curves until the result stays within a tolerance.
 
+A raster canvas flattens curves into at most 8 million lines for one call, fewer under a `MaxTotalBytes` below 128 MiB, and
+throws `LimitExceededException` for a path that would need more.
+
 ## Strokes
 
 `Stroke` is the pen: `Width`, `Cap` (`LineCap.Butt`, `Round`, `Square`), `Join` (`LineJoin.Miter`, `Round`, `Bevel`) and
@@ -183,7 +186,7 @@ In Egami each layer effect is a `LayerOptions.Filter` or `Backdrop` chain, so an
 `Paint.Blur` takes a `MaskBlur`: the shape's coverage blurred by a sigma in device pixels before the paint is applied, keeping
 the inside and outside as its `BlurStyle` says, as Skia's blur mask filter. Axis-aligned rectangles with the normal style are
 blurred exactly, from the error function. `DrawShadow` casts a Material-style shadow from a shape's elevation and
-a light, after Skia's shadow utilities; a group's drop shadow is a layer filter.
+a light, after Skia's shadow utilities, on an ink canvas too; a group's drop shadow is a layer filter.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Paints.cs#blur)]
 
@@ -275,7 +278,8 @@ colors stay smooth inside each triangle.
 A `PictureRecorder` is a canvas that records instead of drawing; `Finish` returns an immutable `Picture`. `DrawPicture` replays
 it on any canvas under a matrix, through the public calls, so it stays sharp at any scale and a vector backend receives it as
 vectors. A paint with an opacity or a blend mode merges the whole drawing as one layer; `cacheAsImage` draws an image of it
-rendered at the current scale and kept with the drawing, for a drawing repeated many times at one scale. `ToRaster` renders it,
+rendered at the current scale and kept with the drawing, for a drawing repeated many times at one scale (where the images a
+drawing keeps would pass half of `MaxTotalBytes`, or 1 GiB, it replays as vectors instead). `ToRaster` renders it,
 and `Playback` replays it without the state `DrawPicture` adds. A drawing replays on many threads and canvases at once.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Advanced.cs#recording)]
