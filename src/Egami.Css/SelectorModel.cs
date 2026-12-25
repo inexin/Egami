@@ -168,6 +168,13 @@ internal static class SelectorMatcher
         return Match(selector, 0, element, context) == Result.Matches && context.Steps >= 0;
     }
 
+    // The same for a style rule in the cascade. Testing the first compound is one step by definition, and most rules fail
+    // on it, so that test is not counted.
+    public static bool MatchesRule(ComplexSelector selector, ICssElement element, in MatchContext context)
+    {
+        return selector.Compounds[0].Matches(element, context) && MatchLeft(selector, 0, element, context) == Result.Matches && context.Steps >= 0;
+    }
+
     public static bool MatchesAny(ComplexSelector[] selectors, ICssElement element, in MatchContext context)
     {
         for (int i = 0; i < selectors.Length; i++)
@@ -188,11 +195,12 @@ internal static class SelectorMatcher
             return Result.FailsCompletely;
         }
 
-        if (!selector.Compounds[index].Matches(element, context))
-        {
-            return Result.FailsLocally;
-        }
+        return selector.Compounds[index].Matches(element, context) ? MatchLeft(selector, index, element, context) : Result.FailsLocally;
+    }
 
+    // What is left of the selector once compound 'index' matches the element.
+    private static Result MatchLeft(ComplexSelector selector, int index, ICssElement element, in MatchContext context)
+    {
         if (index == selector.Compounds.Length - 1)
         {
             return Result.Matches;

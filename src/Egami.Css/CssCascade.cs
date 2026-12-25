@@ -479,9 +479,29 @@ public sealed class CssCascade
 
     private void Apply(List<RuleEntry> entries, ICssElement element, string? pseudoElement, CssCascadedStyle style)
     {
+        // One context for all the rules; only the steps left are set again for each.
+        int limit = Volatile.Read(ref _sharedStepsSpent) < SharedSteps ? SelectorMatcher.MaxSteps : FreeSteps;
+        int steps = limit;
+        MatchContext context = new(null, null, ref steps);
         foreach (RuleEntry entry in entries)
         {
-            if (!string.Equals(entry.Selector.PseudoElement, pseudoElement, StringComparison.Ordinal) || !Matches(entry.Selector, element))
+            if (!string.Equals(entry.Selector.PseudoElement, pseudoElement, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            bool matches = SelectorMatcher.MatchesRule(entry.Selector, element, context);
+            if (steps != limit)
+            {
+                if (steps < limit - FreeSteps && Interlocked.Add(ref _sharedStepsSpent, limit - Math.Max(steps, 0) - FreeSteps) >= SharedSteps)
+                {
+                    limit = FreeSteps;
+                }
+
+                steps = limit;
+            }
+
+            if (!matches)
             {
                 continue;
             }
@@ -492,20 +512,6 @@ public sealed class CssCascade
                 style.Offer(declarations[i], entry.Origin, declarations[i].Important, styleAttribute: false, entry.Selector.Specificity, entry.Order, i);
             }
         }
-    }
-
-    private bool Matches(ComplexSelector selector, ICssElement element)
-    {
-        int limit = Volatile.Read(ref _sharedStepsSpent) < SharedSteps ? SelectorMatcher.MaxSteps : FreeSteps;
-        int steps = limit;
-        bool matches = SelectorMatcher.Matches(selector, element, new MatchContext(null, null, ref steps));
-        int beyond = limit - Math.Max(steps, 0) - FreeSteps;
-        if (beyond > 0)
-        {
-            Interlocked.Add(ref _sharedStepsSpent, beyond);
-        }
-
-        return matches;
     }
 
     /// <summary>Computes an element's style from its cascaded style and its parent's computed style.</summary>
