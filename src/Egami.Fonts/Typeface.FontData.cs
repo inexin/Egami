@@ -122,11 +122,12 @@ public sealed partial class Typeface
     private static Dictionary<string, ushort> BuildNameMap(string?[]? names)
     {
         var map = new Dictionary<string, ushort>(names?.Length ?? 0, StringComparer.Ordinal);
-        // A name several glyphs share is hashed once; the lowest glyph keeps it.
-        var shared = new HashSet<string>(ReferenceEqualityComparer.Instance);
+        // The lowest glyph of a name keeps it. A long name several glyphs share is hashed once.
+        HashSet<string>? shared = null;
         for (int g = 0; g < (names?.Length ?? 0); g++)
         {
-            if (names![g] is string name && shared.Add(name))
+            if (names![g] is string name &&
+                (name.Length <= 127 || (shared ??= new HashSet<string>(ReferenceEqualityComparer.Instance)).Add(name)))
             {
                 map.TryAdd(name, (ushort)g);
             }
@@ -162,16 +163,12 @@ public sealed partial class Typeface
             var names = new string?[GlyphCount];
             bool damaged = false;
             // Glyphs may share a string id, and a string may be long: each is read once.
-            var strings = new Dictionary<int, string?>();
+            var strings = new string?[cff.Strings.Count];
             for (int g = 0; g < names.Length && g < cff.Charset.Length; g++)
             {
                 int sid = cff.Charset[g];
-                if (!strings.TryGetValue(sid, out string? name))
-                {
-                    strings[sid] = name = cff.TryGetString(sid);
-                }
-
-                names[g] = name;
+                int own = sid - CffStandard.StandardStringCount;
+                names[g] = (uint)own < (uint)strings.Length ? strings[own] ??= cff.TryGetString(sid) : cff.TryGetString(sid);
                 damaged |= names[g] is null;
             }
 

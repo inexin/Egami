@@ -803,17 +803,15 @@ internal sealed class CharStringInterpreter
         _sink?.MoveTo((float)(x + _offsetX), (float)(y + _offsetY));
     }
 
-    private void CountSegment()
-    {
-        if (++_segments > MaxSegments)
-        {
-            throw Error("A charstring draws more lines and curves than allowed.");
-        }
-    }
+    private static void ThrowTooManySegments() => throw Error("A charstring draws more lines and curves than allowed.");
 
     private void LineTo(double x, double y)
     {
-        CountSegment();
+        if (++_segments > MaxSegments)
+        {
+            ThrowTooManySegments();
+        }
+
         _x = x;
         _y = y;
         _sink?.LineTo((float)(x + _offsetX), (float)(y + _offsetY));
@@ -823,7 +821,11 @@ internal sealed class CharStringInterpreter
     {
         double x1 = _x + dx1, y1 = _y + dy1;
         double x2 = x1 + dx2, y2 = y1 + dy2;
-        CountSegment();
+        if (++_segments > MaxSegments)
+        {
+            ThrowTooManySegments();
+        }
+
         _x = x2 + dx3;
         _y = y2 + dy3;
         _sink?.CubicTo(
