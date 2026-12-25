@@ -64,6 +64,9 @@ internal sealed class SvgAnimationFunction
     /// </summary>
     public bool UsesCurrentColor { get; private set; }
 
+    // Whether the attribute is a geometry length of its element, which is read as CSS reads it, calc() included.
+    private bool Mixes { get; init; }
+
     /// <summary>Gets a value indicating whether a text is the currentColor keyword.</summary>
     public static bool IsCurrentColor(string? text) => text is not null && text.Trim().Equals("currentColor", StringComparison.OrdinalIgnoreCase);
 
@@ -179,6 +182,8 @@ internal sealed class SvgAnimationFunction
             return null;
         }
 
+        bool mixes = Styling.SvgProperties.Geometry.TryGetValue(animation.AttributeName!, out string[]? owners) && owners.Contains(animation.Target.Name);
+
         // Read every value in the attribute's kind; one that does not read makes the whole animation discrete.
         SvgAnimatedValue[]? values = null;
         if (kind != SvgValueKind.Discrete)
@@ -188,7 +193,7 @@ internal sealed class SvgAnimationFunction
             {
                 // currentColor is read as black here, to check the values fit; it is resolved at each moment.
                 string text = kind == SvgValueKind.Color && !by && IsCurrentColor(texts[i]) ? "black" : texts[i];
-                if (SvgAnimatedValue.Parse(kind, text, transformType) is SvgAnimatedValue v)
+                if (SvgAnimatedValue.Parse(kind, text, transformType, mixes) is SvgAnimatedValue v)
                 {
                     values[i] = v;
                 }
@@ -289,6 +294,7 @@ internal sealed class SvgAnimationFunction
         return new SvgAnimationFunction(kind, mode, texts, values, keyTimes, keySplines, transformType)
         {
             // A to animation ignores additive and accumulate; a lone by animation is always additive. Discrete values do not add.
+            Mixes = mixes,
             IsTo = isTo,
             Additive = !isTo && interpolates && (sum || (by && attributes["from"] is null)),
             Accumulates = !isTo && interpolates && accumulate,
@@ -341,7 +347,7 @@ internal sealed class SvgAnimationFunction
             }
 
             // A sum that fails (path data with other commands, an empty path) leaves the underlying value as it is.
-            return SvgAnimatedValue.Parse(Kind, underlying, _transformType)?.Add(value)?.ToText() ?? underlying;
+            return SvgAnimatedValue.Parse(Kind, underlying, _transformType, Mixes)?.Add(value)?.ToText() ?? underlying;
         }
 
         return value.ToText();
@@ -359,8 +365,8 @@ internal sealed class SvgAnimationFunction
                 : SvgTransformValue.From(underlying, toTransform).Interpolate(toTransform, p)!.ToText();
         }
 
-        if (underlying is not null && Mode != SvgCalcMode.Discrete && SvgAnimatedValue.Parse(Kind, underlying, _transformType) is SvgAnimatedValue from &&
-            SvgAnimatedValue.Parse(Kind, to, _transformType) is SvgAnimatedValue target && from.Interpolate(target, 0) is not null)
+        if (underlying is not null && Mode != SvgCalcMode.Discrete && SvgAnimatedValue.Parse(Kind, underlying, _transformType, Mixes) is SvgAnimatedValue from &&
+            SvgAnimatedValue.Parse(Kind, to, _transformType, Mixes) is SvgAnimatedValue target && from.Interpolate(target, 0) is not null)
         {
             return At([from, target], p).ToText();
         }

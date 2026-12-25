@@ -13,6 +13,11 @@ internal sealed class SvgLimits
     /// <summary>How many use, pattern, marker, mask, clip path, filter and nested image levels a reference chain may take.</summary>
     public const int MaxReferenceDepth = 32;
 
+    /// <summary>
+    /// How deep the resolved tree may get, counting what use references add. Also bounded by the stack of the calling thread.
+    /// </summary>
+    public const int MaxTreeDepth = 512;
+
     public SvgLimits(SafetyLimits limits)
     {
         MaxBytes = limits.MaxTotalBytes;

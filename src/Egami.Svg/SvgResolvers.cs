@@ -19,7 +19,7 @@ public static class SvgResolvers
         StringComparison comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         return uri =>
         {
-            if (!uri.IsAbsoluteUri || !uri.IsFile)
+            if (!uri.IsAbsoluteUri || !uri.IsFile || uri.LocalPath.Contains('\0'))
             {
                 return null;
             }

@@ -209,7 +209,8 @@ warning. Set `Length` to draw longer. `SafetyLimits.MaxFrames` and `MaxTotalByte
 anything is drawn, so a high frame rate over a long stretch fails at once with a `LimitExceededException` rather than
 after minutes of work. SMIL timing that would need more interval steps than the timeline allows stops with
 `Svg.AnimationLimit`, and begin values that depend on each other in a loop are cut with `Svg.AnimationCycle`. Animations
-that wait for a click, a key or a wall-clock time never begin.
+that wait for a click, a key or a wall-clock time never begin. An element runs at most 128 CSS animations, and a CSS
+animation takes at most 262,144 property keyframes.
 
 Frames share what does not change between them (the parsed style sheets, the cascade of each element no animation touches,
 the keyframes of CSS animations), so an animated frame costs about what a static draw of the same moment does.
@@ -227,8 +228,11 @@ the keyframes of CSS animations), so an animated frame costs about what a static
 
 An SVG file is untrusted input. A load honors the context's `SafetyLimits`: the file, after gzip, is bounded by
 `MaxTotalBytes` (a gzip bomb stops there), entity expansion by `MaxMetadataBytes` (so a billion-laughs DTD stops), the number
-of elements grows with `MaxTotalBytes`, and elements nest at most 256 deep. Internal DTD entities are expanded, because
-Illustrator writes them; external entities and DTDs are never opened. Images, style sheets and fonts the file refers to open
+of elements grows with `MaxTotalBytes`, and elements nest at most 256 deep. The attribute defaults a DTD adds count
+against the same number as elements. With what `use` references add, the drawn tree goes at most 512 levels deep (less on a
+thread with a small stack); what is deeper is left out with `Svg.BadReference`. A load keeps each warning once and at most
+1,000 of them, then `Svg.WarningsLeftOut`. A root width or height too large or too small to draw falls back to 100. Internal
+DTD entities are expanded, because Illustrator writes them; external entities and DTDs are never opened. Images, style sheets and fonts the file refers to open
 only through `SvgLoadOptions.Resolver`; `SvgResolvers.SameDirectory` allows files in one folder and nothing else, and `data:`
 URIs always work. Egami never opens a network connection itself.
 

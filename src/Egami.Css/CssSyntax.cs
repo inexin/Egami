@@ -339,12 +339,13 @@ internal static class CssSyntax
             CssComponentValue first = Current;
             if (first is not CssTokenValue { Token: { Kind: CssTokenKind.Ident } nameToken })
             {
+                // A trial (reportErrors false) is rewound by its caller, so skipping to the ';' would only cost time.
                 if (reportErrors)
                 {
                     Error(first, "A declaration must start with a property name.");
+                    ConsumeBadDeclaration();
                 }
 
-                ConsumeBadDeclaration();
                 return null;
             }
 
@@ -355,21 +356,58 @@ internal static class CssSyntax
                 if (reportErrors)
                 {
                     Error(first, $"The declaration '{nameToken.Value}' has no ':'.");
+                    ConsumeBadDeclaration();
                 }
 
-                ConsumeBadDeclaration();
                 return null;
             }
 
             _pos++;
+            bool isCustom = nameToken.Value.StartsWith("--", StringComparison.Ordinal);
+
+            // In a block, a {} block beside anything but a trailing !important makes this a rule, not a declaration. Stopping
+            // where that shows keeps each retry as a rule from reading the rest of the input again.
+            bool checkBlocks = nested && !isCustom;
+            bool block = false;
+            bool other = false;
+            int bang = 0;
             List<CssComponentValue> value = [];
             while (!AtEnd && (toEnd || !Current.IsToken(CssTokenKind.Semicolon)))
             {
-                value.Add(Current);
+                CssComponentValue item = Current;
+                if (checkBlocks && !item.IsWhitespace)
+                {
+                    if (item is CssSimpleBlock { OpenToken: '{' })
+                    {
+                        if (other || bang != 0)
+                        {
+                            return null;
+                        }
+
+                        block = true;
+                    }
+                    else if (!block)
+                    {
+                        other = true;
+                    }
+                    else if (bang == 0 && item.IsDelim('!'))
+                    {
+                        bang = 1;
+                    }
+                    else if (bang == 1 && item.IsIdent("important"))
+                    {
+                        bang = 2;
+                    }
+                    else
+                    {
+                        return null;
+                    }
+                }
+
+                value.Add(item);
                 _pos++;
             }
 
-            bool isCustom = nameToken.Value.StartsWith("--", StringComparison.Ordinal);
             CssDeclaration declaration = MakeDeclaration(nameToken.Value, value, first.Line, first.Column);
             if (!isCustom && nested && HasBlockAndMore(declaration.Value))
             {
