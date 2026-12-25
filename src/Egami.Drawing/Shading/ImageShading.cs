@@ -38,6 +38,9 @@ internal sealed class ImageShader : Shader
     private readonly float _supportX;
     private readonly float _supportY;
 
+    // One shader per mip level met, shared by all the shaders rebased from one another, so a level is converted once.
+    private Dictionary<int, ImageShader>? _levels;
+
     // The high-quality modes' horizontal sums per thread, for an image mapped without rotation or skew (see ShadeBoxedRows).
     private ConcurrentDictionary<int, Dictionary<int, BoxedChunk>>? _boxedLines;
 
@@ -126,13 +129,27 @@ internal sealed class ImageShader : Shader
     /// </summary>
     internal ImageShader Rebase(ImagePaint paint, Matrix3x2 inverse)
     {
-        if (Level(paint, inverse) != _level || _rows is not null)
+        if (_rows is not null)
         {
             return Create(paint, inverse);
         }
 
-        Matrix3x2 toLevel = inverse * Matrix3x2.CreateScale(_width / (float)paint.Image.Width, _height / (float)paint.Image.Height);
-        return new ImageShader(_texels, null, _width, _height, toLevel, paint, _level);
+        int level = Level(paint, inverse);
+        ImageShader? source = this;
+        if (level != _level)
+        {
+            _levels ??= new() { [_level] = this };
+            if (!_levels.TryGetValue(level, out source))
+            {
+                source = Create(paint, inverse);
+                source._levels = _levels;
+                _levels[level] = source;
+                return source;
+            }
+        }
+
+        Matrix3x2 toLevel = inverse * Matrix3x2.CreateScale(source._width / (float)paint.Image.Width, source._height / (float)paint.Image.Height);
+        return new ImageShader(source._texels, null, source._width, source._height, toLevel, paint, level) { _levels = _levels };
     }
 
     public override void Shade(int y, int x, Span<PremulRgbaF32> row)
@@ -175,6 +192,8 @@ internal sealed class ImageShader : Shader
     /// </summary>
     private static int Level(ImagePaint paint, Matrix3x2 inverse)
     {
+        // A mip chain ends at one pixel.
+        int last = BitOperations.Log2((uint)Math.Max(paint.Image.Width, paint.Image.Height));
         float footprint = MathF.Max(new Vector2(inverse.M11, inverse.M12).Length(), new Vector2(inverse.M21, inverse.M22).Length());
         switch (paint.Sampling.Filter)
         {
@@ -183,9 +202,9 @@ internal sealed class ImageShader : Shader
                 return 0;
             case ResampleFilter.GdiPlusHighQualityBilinear or ResampleFilter.GdiPlusHighQualityBicubic:
                 // The widened kernel from the full image, up to a reduction of 8; past that from the level that brings it to 4.
-                return !(footprint > MaxBoxedStretch) ? 0 : (int)MathF.Floor(MathF.Log2(footprint / (MaxBoxedStretch / 2)));
+                return !(footprint > MaxBoxedStretch) ? 0 : Math.Min((int)MathF.Floor(MathF.Log2(footprint / (MaxBoxedStretch / 2))), last);
             default:
-                return !(footprint >= 2) ? 0 : (int)MathF.Floor(MathF.Log2(footprint));
+                return !(footprint >= 2) ? 0 : Math.Min((int)MathF.Floor(MathF.Log2(footprint)), last);
         }
     }
 
@@ -543,11 +562,15 @@ internal sealed class ImageShader : Shader
     /// <summary>The filter's kernel at distance <paramref name="x"/> texels.</summary>
     private static float Kernel(ResampleFilter filter, float x)
     {
+        // The box is half-open, so a pixel whose center lies on a texel boundary takes exactly one texel.
+        if (filter == ResampleFilter.Box)
+        {
+            return x >= -0.5f && x < 0.5f ? 1 : 0;
+        }
+
         x = MathF.Abs(x);
         switch (filter)
         {
-            case ResampleFilter.Box:
-                return x < 0.5f ? 1 : 0;
             case ResampleFilter.Bilinear:
                 return x < 1 ? 1 - x : 0;
             case ResampleFilter.Hermite:

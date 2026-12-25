@@ -22,11 +22,15 @@ public sealed partial class Picture
     private readonly DrawingCall[] _calls;
     private readonly Dictionary<(RectF Area, int Width, int Height), Raster<RgbaF32>> _cache = [];
     private readonly Lock _cacheLock = new();
+    private readonly EgamiContext? _context;
+    private readonly PictureCacheBudget _cacheBudget;
 
-    internal Picture(RectF bounds, DrawingCall[] calls)
+    internal Picture(RectF bounds, DrawingCall[] calls, EgamiContext? context = null, PictureCacheBudget? cacheBudget = null)
     {
         Bounds = bounds;
         _calls = calls;
+        _context = context;
+        _cacheBudget = cacheBudget ?? new PictureCacheBudget(context);
     }
 
     /// <summary>Gets the picture's bounds in its own coordinates, as the recorder was given them.</summary>
@@ -90,38 +94,90 @@ public sealed partial class Picture
         return Render<TPixel>(Bounds, (int)w, (int)h, options, context);
     }
 
-    /// <summary>The picture rendered at a scale, kept for later calls at the same scale, and where it goes in picture units.</summary>
-    internal (Raster<RgbaF32> Image, RectF Destination) CachedImage(float scale)
+    /// <summary>
+    /// The picture rendered at a scale, kept for later calls at the same scale, and where it goes in picture units; no image
+    /// when it would not fit what pictures may keep, and then the calls are replayed instead.
+    /// </summary>
+    internal (Raster<RgbaF32>? Image, RectF Destination) CachedImage(float scale)
     {
         int w = (int)Math.Clamp(Math.Ceiling(Bounds.Width * (double)scale), 1, 8192), h = (int)Math.Clamp(Math.Ceiling(Bounds.Height * (double)scale), 1, 8192);
-        Raster<RgbaF32> image = Cached(Bounds, w, h);
-        return (image, new RectF(Bounds.X, Bounds.Y, w / scale, h / scale));
+
+        // The image holds exactly the bounds, however many pixels it has.
+        return (Cached(Bounds, w, h), Bounds);
     }
 
-    /// <summary>A part of the picture rendered to exactly <paramref name="width"/> by <paramref name="height"/> pixels, kept for reuse.</summary>
-    internal Raster<RgbaF32> Cached(RectF area, int width, int height)
+    /// <summary>
+    /// A part of the picture rendered to exactly <paramref name="width"/> by <paramref name="height"/> pixels, kept for reuse;
+    /// <see langword="null"/> when an image that size would not fit what pictures may keep.
+    /// </summary>
+    internal Raster<RgbaF32>? Cached(RectF area, int width, int height)
     {
+        long bytes = width * (long)height * 16;
         lock (_cacheLock)
         {
             if (_cache.TryGetValue((area, width, height), out Raster<RgbaF32>? image))
             {
                 return image;
             }
-        }
 
-        Raster<RgbaF32> rendered = Render<RgbaF32>(area, width, height, null, null);
-        lock (_cacheLock)
-        {
-            // The images are not disposed when dropped: a call on another thread may still be picture one.
-            if (_cache.Count >= CacheEntries)
+            if (width * (long)height > (_context ?? EgamiContext.Default).Limits.MaxPixels)
             {
-                _cache.Clear();
+                return null;
             }
 
-            _cache[(area, width, height)] = rendered;
+            // The images are not disposed when dropped: a call on another thread may still be drawing one.
+            if (_cache.Count >= CacheEntries)
+            {
+                DropCache();
+            }
+
+            if (!_cacheBudget.TryReserve(bytes))
+            {
+                DropCache();
+                if (!_cacheBudget.TryReserve(bytes))
+                {
+                    return null;
+                }
+            }
+        }
+
+        Raster<RgbaF32> rendered;
+        try
+        {
+            rendered = Render<RgbaF32>(area, width, height, null, _context);
+        }
+        catch
+        {
+            _cacheBudget.Release(bytes);
+            throw;
+        }
+
+        lock (_cacheLock)
+        {
+            if (!_cache.TryAdd((area, width, height), rendered))
+            {
+                // Another thread kept the same rendering first.
+                _cacheBudget.Release(bytes);
+                Raster<RgbaF32> kept = _cache[(area, width, height)];
+                rendered.Dispose();
+                return kept;
+            }
         }
 
         return rendered;
+    }
+
+    /// <summary>A part of the picture rendered and not kept.</summary>
+    internal Raster<RgbaF32> RenderPart(RectF area, int width, int height) => Render<RgbaF32>(area, width, height, null, _context);
+
+    private void DropCache()
+    {
+        foreach ((RectF _, int width, int height) in _cache.Keys)
+        {
+            _cacheBudget.Release(width * (long)height * 16);
+        }
+
+        _cache.Clear();
     }
 
     private Raster<TPixel> Render<TPixel>(RectF area, int width, int height, CanvasOptions? options, EgamiContext? context)

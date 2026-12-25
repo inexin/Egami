@@ -20,6 +20,8 @@ public sealed record class PicturePaint : Paint
     /// <summary>The largest rendered tile, in pixels a side.</summary>
     internal const int MaxTilePixels = 4096;
 
+    private const int MinTilePixels = 256;
+
     private static readonly SamplingOptions TileSampling = new() { Filter = ResampleFilter.Bilinear };
 
     private readonly Picture _picture;
@@ -92,7 +94,16 @@ public sealed record class PicturePaint : Paint
         Matrix3x2 m = LocalMatrix * toDevice;
         float sx = new Vector2(m.M11, m.M12).Length(), sy = new Vector2(m.M21, m.M22).Length();
         int w = (int)Math.Clamp(Math.Ceiling(_tile.Width * (double)sx), 1, MaxTilePixels), h = (int)Math.Clamp(Math.Ceiling(_tile.Height * (double)sy), 1, MaxTilePixels);
-        Raster image = _picture.Cached(_tile, w, h);
+        Raster? image = _picture.Cached(_tile, w, h);
+        while (image is null && (w > MinTilePixels || h > MinTilePixels))
+        {
+            // The tile does not fit what pictures may keep: a coarser one does.
+            w = Math.Max((w + 1) / 2, Math.Min(w, MinTilePixels));
+            h = Math.Max((h + 1) / 2, Math.Min(h, MinTilePixels));
+            image = _picture.Cached(_tile, w, h);
+        }
+
+        image ??= _picture.RenderPart(_tile, w, h);
         return new ImagePaint(image, _tileX, _tileY, TileSampling)
         {
             LocalMatrix = Matrix3x2.CreateScale(_tile.Width / w, _tile.Height / h) * Matrix3x2.CreateTranslation(_tile.X, _tile.Y) * LocalMatrix,
