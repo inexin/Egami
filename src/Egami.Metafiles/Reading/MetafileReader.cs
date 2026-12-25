@@ -305,6 +305,8 @@ internal static class MetafileReader
         private byte[]? _pending;
         private int _pendingFilled;
         private ushort _pendingFlags;
+        private long _claimed;
+        private bool _interrupted, _oversized;
 
         /// <summary>Gets the EmfPlusHeader record's flags (bit 0: dual), or null before one is read.</summary>
         public ushort? HeaderFlags { get; private set; }
@@ -368,19 +370,27 @@ internal static class MetafileReader
             ReadOnlySpan<byte> piece = body[4..];
             if (_pending is null || (_pendingFlags & 0x7FFF) != (flags & 0x7FFF) || _pending.Length != total)
             {
-                if (_pending is not null)
+                if (_pending is not null && !_interrupted)
                 {
-                    report.Warn("Metafile.BadObject", "An EMF+ object split over several records was interrupted by another; the first is skipped.", offset);
+                    _interrupted = true;
+                    report.Warn("Metafile.BadObject", "An EMF+ object split over several records was interrupted by another; the first is skipped, as are any after it.", offset);
                 }
 
-                // Pieces never add up to more than the file holds, so a larger total is a broken record, not a reason to allocate.
-                if (total > fileLength)
+                // All objects' pieces together never add up to more than the file holds, so totals past that are broken records, not
+                // a reason to allocate.
+                if (total > fileLength - _claimed)
                 {
-                    report.Warn("Metafile.BadObject", $"A continued EMF+ object claims {total} bytes, more than the file can hold; it is skipped.", offset);
+                    if (!_oversized)
+                    {
+                        _oversized = true;
+                        report.Warn("Metafile.BadObject", $"A continued EMF+ object claims {total} bytes, more than the file can still hold; it is skipped, as are any more like it.", offset);
+                    }
+
                     _pending = null;
                     return;
                 }
 
+                _claimed += total;
                 _pending = new byte[total];
                 _pendingFilled = 0;
                 _pendingFlags = flags;

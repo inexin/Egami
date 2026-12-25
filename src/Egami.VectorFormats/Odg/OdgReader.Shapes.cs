@@ -166,8 +166,8 @@ internal sealed partial class OdgReader
             Transform = transform,
             Box = new RectF(0, 0, width, height),
             Open = open,
-            Fill = open ? null : Fill(graphic, scope, new Vector2(width, height)),
-            Stroke = Stroke(graphic, scope),
+            Fill = open ? null : Fill(graphic, scope),
+            Stroke = Stroke(graphic),
             Shadow = Shadow(graphic),
             Glow = Glow(graphic),
         };
@@ -262,10 +262,11 @@ internal sealed partial class OdgReader
         Vector2[]? points = OdgGeometry.Points(element.Attr(DrawNs, "points"), element.Attr(SvgNs, "viewBox"), w, h);
         if (points is null)
         {
-            _report.Warn("Odg.EmptyShape", $"A draw:{element.Name.LocalName} has fewer than two points; it is left out.");
+            _report.Warn("Odg.EmptyShape", $"A draw:{element.Name.LocalName} has no two points that read within range; it is left out.");
             return null;
         }
 
+        TakePoints(points.Length);
         OdgShape shape = NewShape(element, scope, transform, w, h, open: !closed);
         shape.Outlines.Add(new OdgOutline(Path.Polygon(points, closed).WithFillRule(FillRuleOf(element, scope)), closed, true));
         shape.Text = Text(element, scope, shape.Box);
@@ -279,6 +280,7 @@ internal sealed partial class OdgReader
         bool star = element.Attr(DrawNs, "concave") == "true";
         double sharpness = Math.Clamp(OdfUnits.Percent(element.Attr(DrawNs, "sharpness")) ?? 0, 0, 100) / 100;
         int count = star ? corners * 2 : corners;
+        TakePoints(count);
         Vector2[] points = new Vector2[count];
         for (int i = 0; i < count; i++)
         {
@@ -303,6 +305,8 @@ internal sealed partial class OdgReader
             _report.Warn("Odg.EmptyShape", "A draw:path has no path data that reads; it is left out.");
             return null;
         }
+
+        TakePoints(path.Points.Length);
 
         // A path that never closes is a line: not filled, and its ends take markers.
         bool closed = data!.Contains('z', StringComparison.Ordinal) || data.Contains('Z', StringComparison.Ordinal);
@@ -329,6 +333,7 @@ internal sealed partial class OdgReader
             outlines = [new OdgOutline(Path.Rect(new RectF(0, 0, w, h)), true, true)];
         }
 
+        TakePoints(outlines.Sum(o => (long)o.Path.Points.Length));
         bool mirrorX = geometry?.Attr(DrawNs, "mirror-horizontal") == "true", mirrorY = geometry?.Attr(DrawNs, "mirror-vertical") == "true";
         if (mirrorX || mirrorY)
         {
@@ -372,12 +377,13 @@ internal sealed partial class OdgReader
         {
             Path raw = Path.ParseSvg(data, FillRule.NonZero, lenient: true);
             ReadOnlySpan<Vector2> points = raw.Points;
-            if (points.Length >= 2)
+            // The stored route is in 1/100 mm; its first point is the connector's start.
+            const float Scale = 72f / 2540f;
+            Matrix3x2 place = points.Length >= 2 ? Matrix3x2.CreateScale(Scale) * Matrix3x2.CreateTranslation(a - (points[0] * Scale)) : default;
+            if (points.Length >= 2 && OdgGeometry.InRange(raw, place))
             {
-                // The stored route is in 1/100 mm; its first point is the connector's start.
-                const float Scale = 72f / 2540f;
-                Vector2 offset = a - (points[0] * Scale);
-                Path route = raw.Transform(Matrix3x2.CreateScale(Scale) * Matrix3x2.CreateTranslation(offset));
+                TakePoints(points.Length);
+                Path route = raw.Transform(place);
                 RectF bounds = route.Bounds;
                 OdgShape shape = NewShape(element, scope, Matrix3x2.CreateTranslation(bounds.X, bounds.Y), bounds.Width, bounds.Height, open: true);
                 shape.Outlines.Add(new OdgOutline(route.Transform(Matrix3x2.CreateTranslation(-bounds.X, -bounds.Y)), false, true));

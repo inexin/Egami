@@ -19,9 +19,27 @@ internal sealed partial class OdgReader
     private const int MaxStops = 256;
 
     private readonly Dictionary<string, OdgMarker?> _markers = new(StringComparer.Ordinal);
+    private readonly Dictionary<(string Name, float Width, bool Center), OdgMarker> _sizedMarkers = [];
+    private readonly Dictionary<(XElement Element, float LineWidth), (DashPattern? Dash, bool Round)> _dashes = [];
+    private readonly Dictionary<(XElement Element, int Steps), OdgGradient> _gradients = [];
+    private readonly Dictionary<XElement, OdgGradient> _opacityGradients = [];
+
+    // A style's resolved properties are one object, so shapes of one style share its fill and stroke.
+    private readonly Dictionary<(IReadOnlyDictionary<XName, string> Properties, int Scope), OdgFillLook?> _fills = [];
+    private readonly Dictionary<IReadOnlyDictionary<XName, string>, OdgStroke?> _strokes = [];
 
     /// <summary>A shape's or page's fill (draw:fill and the properties that go with it), or null for none.</summary>
-    private OdgFillLook? Fill(IReadOnlyDictionary<XName, string> props, int scope, Vector2 size)
+    private OdgFillLook? Fill(IReadOnlyDictionary<XName, string> props, int scope)
+    {
+        if (!_fills.TryGetValue((props, scope), out OdgFillLook? look))
+        {
+            _fills[(props, scope)] = look = ReadFill(props);
+        }
+
+        return look;
+    }
+
+    private OdgFillLook? ReadFill(IReadOnlyDictionary<XName, string> props)
     {
         string? kind = props.Get(DrawNs, "fill");
         if (kind is null)
@@ -66,7 +84,10 @@ internal sealed partial class OdgReader
         {
             if (_styles.Named("opacity", opacityName) is { } element)
             {
-                transparency = OpacityGradient(element);
+                if (!_opacityGradients.TryGetValue(element, out transparency))
+                {
+                    _opacityGradients[element] = transparency = OpacityGradient(element);
+                }
             }
             else
             {
@@ -85,19 +106,24 @@ internal sealed partial class OdgReader
     }
 
     /// <summary>A gradient (draw:gradient), with the step count of the style's properties; null when it is missing.</summary>
-    private static OdgGradient? Gradient(XElement? element, IReadOnlyDictionary<XName, string> props)
+    private OdgGradient? Gradient(XElement? element, IReadOnlyDictionary<XName, string> props)
     {
         if (element is null)
         {
             return null;
         }
 
+        int steps = Math.Clamp(OdfUnits.Int(props.Get(DrawNs, "gradient-step-count")) ?? 0, 0, 256);
+        if (_gradients.TryGetValue((element, steps), out OdgGradient? cached))
+        {
+            return cached;
+        }
+
         string style = element.Attr(DrawNs, "style") ?? "linear";
         RgbaF32 start = Intensity(Color(element.Attr(DrawNs, "start-color"), new Rgba8(0, 0, 0, 255)), element.Attr(DrawNs, "start-intensity"));
         RgbaF32 end = Intensity(Color(element.Attr(DrawNs, "end-color"), new Rgba8(255, 255, 255, 255)), element.Attr(DrawNs, "end-intensity"));
         GradientStop[] stops = MultiStops(element) ?? [new GradientStop(0, start), new GradientStop(1, end)];
-        int steps = Math.Clamp(OdfUnits.Int(props.Get(DrawNs, "gradient-step-count")) ?? 0, 0, 256);
-        return new OdgGradient(
+        return _gradients[(element, steps)] = new OdgGradient(
             style,
             stops,
             (float)(OdfUnits.Degrees(element.Attr(DrawNs, "angle"), tenths: true) ?? 0),
@@ -250,7 +276,17 @@ internal sealed partial class OdgReader
     }
 
     /// <summary>A shape's stroke (draw:stroke and the svg:stroke properties), or null for none.</summary>
-    private OdgStroke? Stroke(IReadOnlyDictionary<XName, string> props, int scope)
+    private OdgStroke? Stroke(IReadOnlyDictionary<XName, string> props)
+    {
+        if (!_strokes.TryGetValue(props, out OdgStroke? stroke))
+        {
+            _strokes[props] = stroke = ReadStroke(props);
+        }
+
+        return stroke;
+    }
+
+    private OdgStroke? ReadStroke(IReadOnlyDictionary<XName, string> props)
     {
         string kind = props.Get(DrawNs, "stroke") ?? "solid";
         if (kind == "none")
@@ -285,7 +321,12 @@ internal sealed partial class OdgReader
         {
             if (_styles.Named("stroke-dash", props.Get(DrawNs, "stroke-dash")) is { } element)
             {
-                (dash, bool round) = Dash(element, width);
+                if (!_dashes.TryGetValue((element, width), out (DashPattern? Dash, bool Round) read))
+                {
+                    _dashes[(element, width)] = read = Dash(element, width);
+                }
+
+                (dash, bool round) = read;
                 if (round && cap == LineCap.Butt)
                 {
                     cap = LineCap.Round;
@@ -306,7 +347,7 @@ internal sealed partial class OdgReader
     /// A dash (draw:stroke-dash): dots1 dashes of dots1-length, then dots2 of dots2-length, each followed by draw:distance.
     /// Lengths in percent are shares of the line's width; a dash of no length is a dot as long as the line is wide.
     /// </summary>
-    private static (DashPattern? Dash, bool Round) Dash(XElement element, float lineWidth)
+    private (DashPattern? Dash, bool Round) Dash(XElement element, float lineWidth)
     {
         float unit = Math.Max(lineWidth, 0.5f);
         float Length(string? text, float fallback)
@@ -337,6 +378,7 @@ internal sealed partial class OdgReader
             return (null, false);
         }
 
+        TakePoints((dots1 + dots2) * 2);
         List<float> intervals = new((dots1 + dots2) * 2);
         for (int i = 0; i < dots1; i++)
         {
@@ -371,9 +413,14 @@ internal sealed partial class OdgReader
                 // The marker's tip is the top middle of its view box; its body goes down from there. Kept at a width of 1.
                 Path path = Path.ParseSvg(d, FillRule.NonZero, lenient: true);
                 Matrix3x2 normalize = Matrix3x2.CreateTranslation((float)-(bx + (bw / 2)), (float)-by) * Matrix3x2.CreateScale((float)(1 / bw));
-                unit = new OdgMarker(path.Transform(normalize), 1, (float)(bh / bw), false);
+                float length = (float)(bh / bw);
+                if (OdgGeometry.InRange(path, normalize) && OdgGeometry.InRange(new Vector2(0, length)))
+                {
+                    unit = new OdgMarker(path.Transform(normalize), 1, length, false);
+                }
             }
-            else
+
+            if (unit is null)
             {
                 _report.Warn("Odg.MarkerMissing", $"The line end {name} is not in the styles or cannot be read; the line has no end there.");
             }
@@ -393,7 +440,20 @@ internal sealed partial class OdgReader
             return null;
         }
 
-        return new OdgMarker(unit.Shape.Transform(Matrix3x2.CreateScale(w)), w, unit.Length * w, center == "true");
+        bool centred = center == "true";
+        if (_sizedMarkers.TryGetValue((name, w, centred), out OdgMarker? sized))
+        {
+            return sized;
+        }
+
+        Matrix3x2 scale = Matrix3x2.CreateScale(w);
+        if (!OdgGeometry.InRange(unit.Shape, scale))
+        {
+            return null;
+        }
+
+        TakePoints(unit.Shape.Points.Length);
+        return _sizedMarkers[(name, w, centred)] = new OdgMarker(unit.Shape.Transform(scale), w, unit.Length * w, centred);
     }
 
     /// <summary>A shape's shadow (draw:shadow), or null for none.</summary>

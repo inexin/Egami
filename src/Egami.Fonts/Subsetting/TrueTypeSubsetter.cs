@@ -10,6 +10,7 @@ internal static class TrueTypeSubsetter
 {
     private const int MoreComponents = 0x0020;
     private const int WeHaveInstructions = 0x0100;
+    private const long MinCopied = 16 << 20;
 
     public static FontSubset Subset(Typeface face, SortedSet<ushort> wanted, SubsetOptions options)
     {
@@ -17,9 +18,20 @@ internal static class TrueTypeSubsetter
         var kept = new SortedSet<ushort>(wanted);
         var pending = new Stack<ushort>(wanted);
         var components = new List<int>();
+
+        // loca can name the same bytes for many glyphs, each of which the subset would copy: the kept glyphs' bytes together
+        // stay within a few times what glyf holds.
+        long copied = 0;
+        long most = face.TryGetTable(Tags.Glyf, out ReadOnlyMemory<byte> source) ? Math.Max(MinCopied, 4L * source.Length) : MinCopied;
         while (pending.Count > 0)
         {
             ushort glyph = pending.Pop();
+            copied += glyf.GetGlyphData(glyph, out _).Length;
+            if (copied > most)
+            {
+                throw FontErrors.Corrupt(face.TableOffset(Tags.Loca), "The loca table gives many glyphs the same data.");
+            }
+
             components.Clear();
             glyf.GetComponents(glyph, components);
             foreach (int c in components)

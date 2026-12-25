@@ -185,7 +185,7 @@ internal sealed partial class StoreCut
             }
         }
 
-        // Each group left a set, in the order of its first row, its rows in order; one past 65,536 rows split.
+        // Each group left a set, in the order of its first row, its rows in order; one past 65,535 rows split.
         var setOf = new int[widths.Count];
         Array.Fill(setOf, -1);
         var sets = new List<(ulong Widths, List<int> Rows)>();
@@ -193,7 +193,7 @@ internal sealed partial class StoreCut
         for (int id = 0; id < count; id++)
         {
             int g = into[groupOf[id]];
-            if (setOf[g] < 0 || sets[setOf[g]].Rows.Count == 0x10000)
+            if (setOf[g] < 0 || sets[setOf[g]].Rows.Count == MaxSetRows)
             {
                 setOf[g] = sets.Count;
                 sets.Add((widths[g], []));

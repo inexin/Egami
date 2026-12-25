@@ -278,30 +278,20 @@ internal class CffHintStripper
                             return;
                         }
 
+                        // The parts are linked lists, so that a blend of blends joins its operands' parts without copying them.
                         int first = _sp - (int)total;
-                        List<(int At, int Length)> parts = c2.Parts;
-                        int partsStart = parts.Count;
+                        (int Head, int Tail) parts = default;
                         for (int k = first; k < _sp; k++)
                         {
-                            (int partStart, int partCount) = c2.PartsOf[k];
-                            if (partCount == 0)
-                            {
-                                parts.Add((_slots[k].At, _slots[k].Length));
-                            }
-                            else
-                            {
-                                for (int q = partStart; q < partStart + partCount; q++)
-                                {
-                                    parts.Add(parts[q]);
-                                }
-                            }
+                            (int Head, int Tail) own = c2.PartsOf[k];
+                            parts = c2.Join(parts, own.Head == 0 ? c2.Part(_slots[k].At, _slots[k].Length) : own);
                         }
 
-                        parts.Add((origin + start, i - start));
+                        parts = c2.Join(parts, c2.Part(origin + start, i - start));
                         for (int k = 0; k < n; k++)
                         {
                             _slots[first + k] = (origin + start, 0, double.NaN);
-                            c2.PartsOf[first + k] = k == 0 ? (partsStart, parts.Count - partsStart) : default;
+                            c2.PartsOf[first + k] = k == 0 ? parts : default;
                         }
 
                         _sp = first + n;
@@ -448,8 +438,8 @@ internal class CffHintStripper
     // A slot's bytes dropped, or its first byte (each part's, for a blend's result) marked kept.
     private void MarkSlot(int e, byte mark)
     {
-        (int start, int count) = this is Cff2 c2 ? c2.PartsOf[e] : default;
-        if (count == 0)
+        int head = this is Cff2 c2 ? c2.PartsOf[e].Head : 0;
+        if (head == 0)
         {
             if (mark == Keep)
             {
@@ -463,9 +453,9 @@ internal class CffHintStripper
             return;
         }
 
-        for (int q = start; q < start + count; q++)
+        for (int q = head; q != 0; q = ((Cff2)this).Parts[q - 1].Next)
         {
-            (int at, int length) = ((Cff2)this).Parts[q];
+            (int at, int length, _) = ((Cff2)this).Parts[q - 1];
             if (mark == Keep)
             {
                 Mark(at, Keep);
@@ -519,10 +509,28 @@ internal class CffHintStripper
 
         public Func<int, int>? VsIndexOf { get; }
 
-        public (int Start, int Count)[] PartsOf { get; }
+        // Each slot's list of parts, by the 1-based indexes of its first and last in Parts; 0 for none.
+        public (int Head, int Tail)[] PartsOf { get; }
 
-        public List<(int At, int Length)> Parts { get; } = [];
+        public List<(int At, int Length, int Next)> Parts { get; } = [];
 
         public int VsIndex { get; set; }
+
+        public (int Head, int Tail) Part(int at, int length)
+        {
+            Parts.Add((at, length, 0));
+            return (Parts.Count, Parts.Count);
+        }
+
+        public (int Head, int Tail) Join((int Head, int Tail) first, (int Head, int Tail) second)
+        {
+            if (first.Head == 0)
+            {
+                return second;
+            }
+
+            Parts[first.Tail - 1] = Parts[first.Tail - 1] with { Next = second.Head };
+            return (first.Head, second.Tail);
+        }
     }
 }

@@ -6,7 +6,13 @@ namespace Egami.Svg.Reading;
 /// </summary>
 internal sealed class SvgReport
 {
+    /// <summary>The most warnings a load keeps; one more says the rest were left out.</summary>
+    private const int MaxWarnings = 1000;
+
     private readonly List<EgamiDiagnostic> _warnings = [];
+
+    // Use copies warn about one element again and again; each id and text is kept once.
+    private readonly HashSet<(string Id, string Text)> _seen = [];
 
     public SvgReport(bool strict) => Strict = strict;
 
@@ -52,7 +58,22 @@ internal sealed class SvgReport
 
     private void Add(string id, string message, int line, int column)
     {
+        if (_warnings.Count > MaxWarnings)
+        {
+            return;
+        }
+
         string text = line > 0 ? $"Line {line}, column {column}: {message}" : message;
+        if (!_seen.Add((id, text)))
+        {
+            return;
+        }
+
+        if (_warnings.Count == MaxWarnings)
+        {
+            (id, text) = ("Svg.WarningsLeftOut", $"There are more than {MaxWarnings:N0} warnings; the rest were left out.");
+        }
+
         _warnings.Add(new EgamiDiagnostic(DiagnosticLevel.Warning, "Svg", id, text, null, null));
     }
 }

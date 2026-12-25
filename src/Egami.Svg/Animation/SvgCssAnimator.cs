@@ -51,6 +51,9 @@ internal sealed class SvgCssAnimator(SvgStyleSheets sheets, double time, double 
         return values;
     }
 
+    // The most property keyframes one animation may hold; further ones are left out.
+    private const int MaxFrames = 1 << 18;
+
     /// <summary>One keyframe of one property: its offset, computed value, easing and composite operation.</summary>
     private readonly record struct Frame(double Offset, string? Value, CssEasingFunction Easing, SvgCssComposite Composite);
 
@@ -144,6 +147,12 @@ internal sealed class SvgCssAnimator(SvgStyleSheets sheets, double time, double 
     private Dictionary<string, List<Frame>> PropertyKeyframes(SvgCssAnimation animation, CssCascadedStyle? cascaded, CssComputedStyle? parent)
     {
         Dictionary<string, List<Frame>> byProperty = new(StringComparer.Ordinal);
+
+        // Where each property's keyframe of an offset, easing and composite is, and the last declaration of each property
+        // in the keyframe being read.
+        Dictionary<(string Name, double Offset, CssEasingFunction Easing, SvgCssComposite Composite), int> places = [];
+        Dictionary<string, CssDeclaration> last = new(StringComparer.Ordinal);
+        int count = 0;
         foreach (CssKeyframe keyframe in animation.Keyframes.Keyframes)
         {
             CssEasingFunction easing = animation.Easing;
@@ -178,30 +187,42 @@ internal sealed class SvgCssAnimator(SvgStyleSheets sheets, double time, double 
             // The keyframe's values computed as the element would compute them; without an element (Prepare), each is its
             // own value, the last of a property winning as in the cascade's animation origin.
             CssComputedStyle? style = cascaded is null ? null : _cascade.Compute(cascaded.WithAnimationValues(declarations), parent);
+            last.Clear();
             foreach (CssDeclaration declaration in declarations)
             {
-                string? value = style is not null ? style.GetValueText(declaration.Name) : CssComponentValue.Serialize(Last(declarations, declaration.Name).Value);
+                last[declaration.Name] = declaration;
+            }
+
+            foreach ((string name, CssDeclaration declaration) in last)
+            {
+                string? value = style is not null ? style.GetValueText(name) : CssComponentValue.Serialize(declaration.Value);
                 if (value is null)
                 {
                     continue;
                 }
 
-                if (!byProperty.TryGetValue(declaration.Name, out List<Frame>? frames))
+                if (!byProperty.TryGetValue(name, out List<Frame>? frames))
                 {
+                    if (count >= MaxFrames)
+                    {
+                        continue;
+                    }
+
                     frames = [];
-                    byProperty[declaration.Name] = frames;
+                    byProperty[name] = frames;
                 }
 
                 foreach (double offset in keyframe.Offsets)
                 {
-                    int same = frames.FindIndex(f => f.Offset == offset && f.Easing.Equals(easing) && f.Composite == composite);
-                    if (same >= 0)
+                    if (places.TryGetValue((name, offset, easing, composite), out int same))
                     {
                         frames[same] = frames[same] with { Value = value };
                     }
-                    else
+                    else if (count < MaxFrames)
                     {
+                        places[(name, offset, easing, composite)] = frames.Count;
                         frames.Add(new Frame(offset, value, easing, composite));
+                        count++;
                     }
                 }
             }
@@ -225,17 +246,6 @@ internal sealed class SvgCssAnimator(SvgStyleSheets sheets, double time, double 
         }
 
         return byProperty;
-    }
-
-    private static CssDeclaration Last(List<CssDeclaration> declarations, string name)
-    {
-        for (int i = declarations.Count - 1; ; i--)
-        {
-            if (declarations[i].Name == name)
-            {
-                return declarations[i];
-            }
-        }
     }
 
     // A declaration as the longhands it sets; animation properties, and properties SVG does not know, are not animated.

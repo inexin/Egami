@@ -43,6 +43,8 @@ internal sealed partial class GdiPlayer
     /// <summary>The context bitmaps inside records decode with: the playback's limits, no diagnostics of their own.</summary>
     private EgamiContext DibContext => (_options.Context ?? EgamiContext.Default) with { Diagnostics = null };
 
+    private bool TryDecode(long width, long height) => _report.TryDecode(width, height, DibContext.Limits.MaxTotalBytes);
+
     private Paint? PatternPaint(GdiBrush brush)
     {
         switch (brush.Style)
@@ -74,7 +76,7 @@ internal sealed partial class GdiPlayer
             case GdiBrush.Pattern or GdiBrush.DibPattern or GdiBrush.DibPatternPt when brush.Image is not null:
                 {
                     Raster<Rgba8> image = brush.Image;
-                    if (brush.Monochrome && brush.Bits is bool[] bits)
+                    if (brush.Monochrome && brush.Bits is bool[] bits && TryDecode(image.Width, image.Height))
                     {
                         // A monochrome pattern takes the colors of the moment: 0 bits the text color, 1 bits the background.
                         image = Raster.Create<Rgba8>(brush.Image.Width, brush.Image.Height);
@@ -233,6 +235,17 @@ internal sealed partial class GdiPlayer
                 }
 
                 table = withTable;
+            }
+        }
+
+        if (table.Length >= 12)
+        {
+            bool core = BinaryPrimitives.ReadUInt32LittleEndian(table) == 12;
+            long width = core ? BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(4)) : BinaryPrimitives.ReadInt32LittleEndian(table.AsSpan(4));
+            long height = core ? BinaryPrimitives.ReadUInt16LittleEndian(table.AsSpan(6)) : BinaryPrimitives.ReadInt32LittleEndian(table.AsSpan(8));
+            if (!TryDecode(width, Math.Abs(height)))
+            {
+                return null;
             }
         }
 

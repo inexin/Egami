@@ -142,13 +142,14 @@ internal sealed class SelectorParser
 
         compounds.Reverse();
         combinators.Reverse();
-        return new ComplexSelector
+        ComplexSelector selector = new()
         {
             Compounds = [.. compounds],
             Combinators = [.. combinators],
             PseudoElement = pseudoElement,
             Specificity = specificity,
         };
+        return selector.Depth > SelectorMatcher.MaxDepth ? null : selector;
     }
 
     // A compound selector at the cursor; null when invalid. Stops at whitespace, a combinator or the end.

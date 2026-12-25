@@ -45,6 +45,7 @@ internal sealed partial class CgmPlayer
             if (_regions.Count < MaximumRegions || _regions.ContainsKey(figure.Protection))
             {
                 _regions[figure.Protection] = figure.Area.ToPath(FillRule.EvenOdd);
+                _regionVersion++;
                 ClipChanged();
             }
 

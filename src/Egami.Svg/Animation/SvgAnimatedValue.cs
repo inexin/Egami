@@ -43,9 +43,9 @@ internal abstract class SvgAnimatedValue
     }
 
     /// <summary>Reads a value of a kind; null when the text is not one.</summary>
-    public static SvgAnimatedValue? Parse(SvgValueKind kind, string text, string? transformType = null) => kind switch
+    public static SvgAnimatedValue? Parse(SvgValueKind kind, string text, string? transformType = null, bool mixes = false) => kind switch
     {
-        SvgValueKind.Numeric => SvgNumericValue.TryParse(text),
+        SvgValueKind.Numeric => SvgNumericValue.TryParse(text, mixes),
         SvgValueKind.Color => SvgColorValue.TryParse(text),
         SvgValueKind.Path => SvgPathValue.TryParse(text),
         SvgValueKind.Transform => SvgTransformValue.TryParse(transformType ?? "translate", text),
@@ -71,15 +71,28 @@ internal abstract class SvgAnimatedValue
     public override string ToString() => ToText();
 }
 
-/// <summary>A number, a length, or a list of them; items of the same unit, or of absolute units, interpolate.</summary>
-internal sealed class SvgNumericValue(SvgNumericValue.Item[] items) : SvgAnimatedValue
+/// <summary>
+/// A number, a length, or a list of them; items of the same unit, or of absolute units, interpolate, and a zero takes the
+/// other item's unit. With <c>mixes</c>, for the attributes read as CSS lengths, a percentage and an absolute length
+/// interpolate too, as <c>calc()</c>.
+/// </summary>
+internal sealed class SvgNumericValue(SvgNumericValue.Item[] items, bool mixes = false) : SvgAnimatedValue
 {
-    public readonly record struct Item(double Value, SvgUnit Unit);
+    // Offset is the length part, in px, of a percentage mixed with a length.
+    public readonly record struct Item(double Value, SvgUnit Unit, double Offset = 0);
 
     public Item[] Items { get; } = items;
 
-    public static SvgNumericValue? TryParse(string text)
+    public bool Mixes { get; } = mixes;
+
+    public static SvgNumericValue? TryParse(string text, bool mixes = false)
     {
+        // What a mixed value was written as, when one animation builds on another.
+        if (mixes && text.AsSpan().TrimStart().StartsWith("calc(", StringComparison.Ordinal))
+        {
+            return SvgLength.TryParseCss(text, out SvgLength mixed) ? new SvgNumericValue([new Item(mixed.Value, mixed.Unit, mixed.Offset)], mixes) : null;
+        }
+
         List<Item> items = [];
         ReadOnlySpan<char> s = text;
         int i = 0;
@@ -113,7 +126,7 @@ internal sealed class SvgNumericValue(SvgNumericValue.Item[] items) : SvgAnimate
             SvgNumbers.SkipSeparator(s, ref i);
         }
 
-        return items.Count == 0 ? null : new SvgNumericValue([.. items]);
+        return items.Count == 0 ? null : new SvgNumericValue([.. items], mixes);
     }
 
     public override SvgAnimatedValue? Interpolate(SvgAnimatedValue to, double p) =>
@@ -132,18 +145,18 @@ internal sealed class SvgNumericValue(SvgNumericValue.Item[] items) : SvgAnimate
         double sum = 0;
         for (int i = 0; i < Items.Length; i++)
         {
-            if (!Pair(Items[i], o.Items[i], out double a, out double b, out _))
+            if (!Pair(Items[i], o.Items[i], Mixes, out Item a, out Item b) || a.Offset != b.Offset)
             {
                 return double.NaN;
             }
 
-            sum += (b - a) * (b - a);
+            sum += (b.Value - a.Value) * (b.Value - a.Value);
         }
 
         return Math.Sqrt(sum);
     }
 
-    public override SvgAnimatedValue Zero() => new SvgNumericValue([.. Items.Select(i => i with { Value = 0 })]);
+    public override SvgAnimatedValue Zero() => new SvgNumericValue([.. Items.Select(i => i with { Value = 0, Offset = 0 })], Mixes);
 
     public override string ToText()
     {
@@ -155,7 +168,15 @@ internal sealed class SvgNumericValue(SvgNumericValue.Item[] items) : SvgAnimate
                 b.Append(' ');
             }
 
-            b.Append(Format(item.Value)).Append(UnitText(item.Unit));
+            if (item.Offset == 0)
+            {
+                b.Append(Format(item.Value)).Append(UnitText(item.Unit));
+            }
+            else
+            {
+                b.Append("calc(").Append(Format(item.Value)).Append(UnitText(item.Unit))
+                    .Append(item.Offset < 0 ? " - " : " + ").Append(Format(Math.Abs(item.Offset))).Append("px)");
+            }
         }
 
         return b.ToString();
@@ -171,35 +192,65 @@ internal sealed class SvgNumericValue(SvgNumericValue.Item[] items) : SvgAnimate
         Item[] result = new Item[Items.Length];
         for (int i = 0; i < Items.Length; i++)
         {
-            if (!Pair(Items[i], o.Items[i], out double a, out double b, out SvgUnit unit))
+            if (!Pair(Items[i], o.Items[i], Mixes, out Item a, out Item b))
             {
                 return null;
             }
 
-            result[i] = new Item(f(a, b), unit);
+            result[i] = new Item(f(a.Value, b.Value), a.Unit, f(a.Offset, b.Offset));
         }
 
-        return new SvgNumericValue(result);
+        return new SvgNumericValue(result, Mixes);
     }
 
-    /// <summary>Two items in one unit: the same unit (px and none count as one), or both absolute, then in px.</summary>
-    private static bool Pair(Item x, Item y, out double a, out double b, out SvgUnit unit)
+    /// <summary>
+    /// Two items in one unit: the same unit (px and none count as one), both absolute in px, a zero in the other's, or, with
+    /// mixes, a percentage and an absolute length as a percentage with a length part.
+    /// </summary>
+    private static bool Pair(Item x, Item y, bool mixes, out Item a, out Item b)
     {
         SvgUnit ux = x.Unit == SvgUnit.Px ? SvgUnit.None : x.Unit;
         SvgUnit uy = y.Unit == SvgUnit.Px ? SvgUnit.None : y.Unit;
+        (a, b) = (x, y);
         if (ux == uy)
         {
-            (a, b, unit) = (x.Value, y.Value, x.Unit == y.Unit ? x.Unit : SvgUnit.None);
+            SvgUnit unit = x.Unit == y.Unit ? x.Unit : SvgUnit.None;
+            (a, b) = (x with { Unit = unit }, y with { Unit = unit });
             return true;
         }
 
-        if (Absolute(ux, out double sx) && Absolute(uy, out double sy))
+        bool absoluteX = Absolute(ux, out double sx);
+        bool absoluteY = Absolute(uy, out double sy);
+        if (absoluteX && absoluteY)
         {
-            (a, b, unit) = (x.Value * sx, y.Value * sy, SvgUnit.None);
+            (a, b) = (new Item(x.Value * sx, SvgUnit.None), new Item(y.Value * sy, SvgUnit.None));
             return true;
         }
 
-        (a, b, unit) = (0, 0, SvgUnit.None);
+        if (x.Value == 0 && x.Offset == 0)
+        {
+            a = x with { Unit = y.Unit };
+            return true;
+        }
+
+        if (y.Value == 0 && y.Offset == 0)
+        {
+            b = y with { Unit = x.Unit };
+            return true;
+        }
+
+        if (mixes && ux == SvgUnit.Percent && absoluteY)
+        {
+            b = new Item(0, SvgUnit.Percent, y.Value * sy);
+            return true;
+        }
+
+        if (mixes && uy == SvgUnit.Percent && absoluteX)
+        {
+            a = new Item(0, SvgUnit.Percent, x.Value * sx);
+            return true;
+        }
+
         return false;
     }
 

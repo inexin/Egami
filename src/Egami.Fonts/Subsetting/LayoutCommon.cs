@@ -1,3 +1,4 @@
+using Egami.Fonts.Parsing;
 using Egami.Fonts.Shaping;
 
 using static Egami.Fonts.Shaping.OtData;
@@ -31,6 +32,22 @@ internal sealed class GlyphRemap
     }
 
     public int Map(int old) => _map[(ushort)old];
+
+    // Tables of a few bytes can each cover every glyph, and many lookups can use them, so the glyphs read from coverage and class
+    // tables are counted over the whole subset. Real fonts stay far below this.
+    private const long MaxVisits = 1L << 28;
+
+    private long _visits;
+
+    /// <summary>Counts glyphs read from coverage and class tables, and refuses a font that asks for too many.</summary>
+    public void Visit(int count)
+    {
+        _visits += count;
+        if (_visits > MaxVisits)
+        {
+            throw FontErrors.Corrupt(0, "The layout tables name too many glyphs to subset.");
+        }
+    }
 
     /// <summary>The kept old ids from <paramref name="first"/> to <paramref name="last"/>, ascending.</summary>
     public ReadOnlySpan<int> InRange(int first, int last)
@@ -169,32 +186,33 @@ internal static class LayoutCommon
             return result;
         }
 
-        var candidates = new SortedSet<int>();
+        List<int> candidates = [];
         int format = U16(d, t);
         int count = U16(d, t + 2);
         if (format == 1)
         {
+            bool ascending = true;
             for (int i = 0; i < count; i++)
             {
                 int g = U16(d, t + 4 + (i * 2));
                 if (glyphs.Has(g))
                 {
+                    ascending &= candidates.Count == 0 || g > candidates[^1];
                     candidates.Add(g);
                 }
+            }
+
+            if (!ascending)
+            {
+                candidates = [.. candidates.Distinct().Order()];
             }
         }
         else if (format == 2)
         {
-            for (int i = 0; i < count; i++)
-            {
-                int r = t + 4 + (i * 6);
-                foreach (int g in glyphs.InRange(U16(d, r), U16(d, r + 2)))
-                {
-                    candidates.Add(g);
-                }
-            }
+            InRanges(d, t + 4, count, glyphs, candidates);
         }
 
+        glyphs.Visit(count + candidates.Count);
         foreach (int g in candidates)
         {
             int index = Coverage(d, t, (uint)g);
@@ -216,7 +234,7 @@ internal static class LayoutCommon
             return result;
         }
 
-        var candidates = new SortedSet<int>();
+        List<int> candidates = [];
         int format = U16(d, t);
         if (format == 1)
         {
@@ -229,16 +247,10 @@ internal static class LayoutCommon
         }
         else if (format == 2)
         {
-            int count = U16(d, t + 2);
-            for (int i = 0; i < count; i++)
-            {
-                int r = t + 4 + (i * 6);
-                foreach (int g in glyphs.InRange(U16(d, r), U16(d, r + 2)))
-                {
-                    candidates.Add(g);
-                }
-            }
+            InRanges(d, t + 4, U16(d, t + 2), glyphs, candidates);
         }
+
+        glyphs.Visit((format == 2 ? U16(d, t + 2) : 0) + candidates.Count);
 
         foreach (int g in candidates)
         {
@@ -250,6 +262,60 @@ internal static class LayoutCommon
         }
 
         return result;
+    }
+
+    // The kept glyphs in any of the range records at `at`, each once, ascending: a sound table's ranges ascend without overlap and
+    // are taken as they stand; others are sorted and joined first, so that no glyph is looked at twice.
+    private static void InRanges(ReadOnlySpan<byte> d, int at, int count, GlyphRemap glyphs, List<int> result)
+    {
+        int last = -1;
+        for (int i = 0; i < count; i++)
+        {
+            int start = U16(d, at + (i * 6)), end = U16(d, at + (i * 6) + 2);
+            if (end < start)
+            {
+                continue;
+            }
+
+            if (start <= last)
+            {
+                JoinRanges(d, at, count, glyphs, result);
+                return;
+            }
+
+            last = end;
+            foreach (int g in glyphs.InRange(start, end))
+            {
+                result.Add(g);
+            }
+        }
+    }
+
+    private static void JoinRanges(ReadOnlySpan<byte> d, int at, int count, GlyphRemap glyphs, List<int> result)
+    {
+        var ranges = new uint[count];
+        for (int i = 0; i < count; i++)
+        {
+            ranges[i] = ((uint)U16(d, at + (i * 6)) << 16) | (uint)U16(d, at + (i * 6) + 2);
+        }
+
+        Array.Sort(ranges);
+        result.Clear();
+        int next = 0;
+        foreach (uint range in ranges)
+        {
+            int start = Math.Max((int)(range >> 16), next), end = (int)(range & 0xFFFF);
+            if (end < start)
+            {
+                continue;
+            }
+
+            next = end + 1;
+            foreach (int g in glyphs.InRange(start, end))
+            {
+                result.Add(g);
+            }
+        }
     }
 
     /// <summary>The class of every kept glyph a class definition lists, for <see cref="ClassRemap"/>.</summary>
