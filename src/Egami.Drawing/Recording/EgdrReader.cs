@@ -25,10 +25,14 @@ internal sealed class EgdrReader
     private readonly List<(Picture Picture, int Depth, long Expanded)> _pictures = [];
     private long _budget;
 
+    // What all the file's pictures together may keep of rendered images.
+    private readonly PictureCacheBudget _cacheBudget;
+
     private EgdrReader(EgamiContext context)
     {
         _context = context;
         _budget = context.Limits.MaxTotalBytes;
+        _cacheBudget = new PictureCacheBudget(context);
     }
 
     internal static Picture Read(Stream stream, EgamiContext context)
@@ -403,7 +407,7 @@ internal sealed class EgdrReader
             }
 
             reader.Spend(count * 16L);
-            return (new Picture(bounds, calls), _depth + 1, _expanded);
+            return (new Picture(bounds, calls, reader._context, reader._cacheBudget), _depth + 1, _expanded);
         }
 
         private DrawingCall ReadCall()
