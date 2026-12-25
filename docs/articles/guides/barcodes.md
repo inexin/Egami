@@ -30,8 +30,8 @@ mask instead.
 `Barcode.MicroQr` writes a Micro QR Code, the small form of QR Code with one finder pattern: versions M1 to M4, 11 x 11 to
 17 x 17 modules, for marks on parts and small labels. It holds at most 35 digits, 21 alphanumeric characters or 15 bytes (M4
 at level L). Segments are chosen as for QR Code, as far as the version has the mode: M1 holds digits only, M2 adds
-alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or what Shift JIS holds, and
-characters that Kanji mode holds are always written in it.
+alphanumeric, M3 and M4 bytes and Kanji. Micro QR has no ECI, so the text must be ISO 8859-1 or Japanese text that Kanji
+mode holds throughout: half-width katakana and other characters outside it are refused, and go in a QR Code or rMQR symbol.
 
 By default the symbol is the smallest version that holds the data at level L, and the level is raised to M and then Q while
 the symbol stays the same version. `MicroQrOptions` sets the level (L, M from M2, Q in M4 only; M1 only detects errors), the

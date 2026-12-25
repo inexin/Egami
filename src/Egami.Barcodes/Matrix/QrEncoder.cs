@@ -288,7 +288,7 @@ internal static class QrEncoder
     /// Returns whether Shift JIS bytes hold a character that Kanji mode cannot: a single byte of 128 or more (half-width katakana),
     /// or a double-byte character outside its range.
     /// </summary>
-    private static bool NeedsShiftJisEci(byte[] bytes)
+    internal static bool NeedsShiftJisEci(byte[] bytes)
     {
         for (int i = 0; i < bytes.Length; i++)
         {

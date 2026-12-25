@@ -33,8 +33,20 @@ public class JapaneseTextTests
     [InlineData("a円")]
     [InlineData("5円a")]
     [InlineData("日a")]
+    [InlineData("±é§")]
+    [InlineData("漢§±")]
+    public void MicroQrReadsBack(string text) => Check(Barcode.MicroQr(text), text, null);
+
+    [Theory]
+    [InlineData("ｱｲｳ")]
+    [InlineData("髙")]
     [InlineData("漢ｱ")]
-    public void MicroQrWritesKanjiInKanjiMode(string text) => Check(Barcode.MicroQr(text), text, null);
+    [InlineData("a円ｱ")]
+    public void MicroQrRefusesWhatKanjiModeCannotHold(string text)
+    {
+        ArgumentException refused = Assert.Throws<ArgumentException>(() => Barcode.MicroQr(text));
+        Assert.Contains("rMQR", refused.Message, StringComparison.Ordinal);
+    }
 
     [Fact]
     public void ASequenceReadsBack()
