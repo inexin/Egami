@@ -18,6 +18,16 @@ internal sealed class SvgMotionFunction
     /// <summary>The most path segments whose ends linear timing gives equal time to; longer paths are timed by distance.</summary>
     private const int MaxTimedSegments = 256;
 
+    /// <summary>A motion path, its measure and, once some timing needs them, its vertices.</summary>
+    internal sealed class MeasuredPath(Path path, PathMeasure measure)
+    {
+        public Path Path { get; } = path;
+
+        public PathMeasure Measure { get; } = measure;
+
+        public double[]? Vertices { get; set; }
+    }
+
     private readonly PathMeasure _measure;
 
     /// <summary>Gets the path's first point, where a path of no length holds the element.</summary>
@@ -59,7 +69,7 @@ internal sealed class SvgMotionFunction
     public bool Reverse { get; private init; }
 
     /// <summary>Reads an animateMotion's path and timing; null (reported) when it is in error, so the animation has no effect.</summary>
-    public static SvgMotionFunction? Create(SvgAnimation animation, SvgDocument document, SvgReport report)
+    public static SvgMotionFunction? Create(SvgAnimation animation, SvgDocument document, SvgReport report, Dictionary<string, MeasuredPath> paths)
     {
         SvgElement e = animation.Element;
         SvgAttributeCollection attributes = e.Attributes;
@@ -67,6 +77,7 @@ internal sealed class SvgMotionFunction
         Path? path = null;
         double[]? vertices = null;
         string? source = null;
+        MeasuredPath? shared = null;
 
         if (MotionPath(e, document) is string mpath)
         {
@@ -77,7 +88,11 @@ internal sealed class SvgMotionFunction
             source = pathText;
         }
 
-        if (source is not null)
+        if (source is not null && paths.TryGetValue(source, out shared))
+        {
+            path = shared.Path;
+        }
+        else if (source is not null)
         {
             if (!Path.TryParseSvg(source, out path))
             {
@@ -135,8 +150,16 @@ internal sealed class SvgMotionFunction
             return null;
         }
 
-        PathMeasure measure = new(path);
-        vertices ??= source is null ? [0, measure.TotalLength] : PathVertices(source, measure.TotalLength);
+        PathMeasure measure = shared?.Measure ?? new(path);
+        if (source is not null && shared is null)
+        {
+            // A path with an error stays out, so each element that follows it reports it.
+            shared = new MeasuredPath(path, measure);
+            if (Path.TryParseSvg(source, out _))
+            {
+                paths.Add(source, shared);
+            }
+        }
 
         SvgCalcMode mode = attributes["calcMode"]?.Trim() switch
         {
@@ -157,6 +180,13 @@ internal sealed class SvgMotionFunction
                 report.Warn("Svg.BadAnimation", $"The {e.Name}'s keyPoints \"{Resolving.SvgGeometry.Clip(keyPointsText)}\" are not fractions from 0 to 1; it has no effect.", e);
                 return null;
             }
+        }
+
+        // Only timing that steps through the path's vertices needs them.
+        if (vertices is null)
+        {
+            bool stepped = mode != SvgCalcMode.Paced && keyPoints is null;
+            vertices = stepped && source is not null ? shared!.Vertices ??= PathVertices(source, path) : [0, measure.TotalLength];
         }
 
         int count = keyPoints?.Length ?? vertices.Length;
@@ -389,26 +419,95 @@ internal sealed class SvgMotionFunction
 
     /// <summary>
     /// How far along a path each segment ends (its vertices, movetos left out), which linear and discrete timing step through;
-    /// the start and end alone when the path does not read strictly or has too many segments.
+    /// the start and end alone when the path does not read strictly or has too many segments. Each segment of the built path
+    /// is measured once.
     /// </summary>
-    private static double[] PathVertices(string d, double total)
+    private static double[] PathVertices(string d, Path path)
     {
+        double total = new PathMeasure(path).TotalLength;
         if (SvgPathValue.TryParse(d) is not SvgPathValue value || value.Segments.Length > MaxTimedSegments)
         {
             return [0, total];
         }
 
+        ReadOnlySpan<PathVerb> verbs = path.Verbs;
+        ReadOnlySpan<Vector2> points = path.Points;
         List<double> stops = [0];
         SvgPathValue.Segment[] segments = value.Segments;
-        for (int k = 1; k < segments.Length; k++)
+        Vector2 current = default, start = default;
+        float length = 0;
+        int v = 0, p = 0;
+        for (int k = 0; k < segments.Length; k++)
         {
-            if (segments[k].Command is 'M' or 'm')
+            char command = segments[k].Command;
+            if (command is 'M' or 'm')
             {
+                // Movetos in a row are one move in the path, taken by the first.
+                if (v < verbs.Length && verbs[v] == PathVerb.Move)
+                {
+                    current = start = points[p++];
+                    v++;
+                }
+
                 continue;
             }
 
-            SvgPathValue prefix = new(segments[..(k + 1)]);
-            stops.Add(Path.TryParseSvg(prefix.ToText(), out Path? part) && part is not null ? new PathMeasure(part).TotalLength : stops[^1]);
+            int count = 1;
+            if (command is 'Z' or 'z')
+            {
+                count = v < verbs.Length && verbs[v] == PathVerb.Close ? 1 : 0;
+            }
+            else
+            {
+                // Drawing on after a closepath opens a contour the data does not write.
+                if (v < verbs.Length && verbs[v] == PathVerb.Move)
+                {
+                    current = start = points[p++];
+                    v++;
+                }
+
+                if (command is 'A' or 'a')
+                {
+                    // An arc becomes several curves, one line or nothing.
+                    SvgPathValue arc = new([new SvgPathValue.Segment('M', [current.X, current.Y]), segments[k]]);
+                    count = Path.TryParseSvg(arc.ToText(), out Path? built) && built is not null ? built.Verbs.Length - 1 : 0;
+                }
+            }
+
+            for (; count > 0 && v < verbs.Length; count--)
+            {
+                PathVerb verb = verbs[v++];
+                PathBuilder segment = new();
+                segment.MoveTo(current);
+                switch (verb)
+                {
+                    case PathVerb.Line:
+                        current = points[p++];
+                        segment.LineTo(current);
+                        break;
+                    case PathVerb.Quad:
+                        segment.QuadTo(points[p], points[p + 1]);
+                        current = points[p + 1];
+                        p += 2;
+                        break;
+                    case PathVerb.Cubic:
+                        segment.CubicTo(points[p], points[p + 1], points[p + 2]);
+                        current = points[p + 2];
+                        p += 3;
+                        break;
+                    case PathVerb.Close:
+                        current = start;
+                        segment.LineTo(current);
+                        break;
+                    default:
+                        current = start = points[p++];
+                        break;
+                }
+
+                length += new PathMeasure(segment.ToPath()).TotalLength;
+            }
+
+            stops.Add(length);
         }
 
         return stops.Count < 2 ? [0, total] : [.. stops];

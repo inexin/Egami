@@ -23,9 +23,17 @@ internal sealed class SvgTimeline
     /// <summary>The most interval computations one build may do, so a hostile file cannot stall it.</summary>
     internal const long WorkBudget = 4_000_000;
 
+    // The most instance times one begin or end list may give, and all of them together in one build. Every interval of a
+    // source is one instance wherever a value names it, so real files stay near their number of intervals.
+    private const int MaxInstances = 1_000_000;
+    private const long InstanceBudget = 4 * WorkBudget;
+
     private readonly Dictionary<string, SvgAnimation> _byId = new(StringComparer.Ordinal);
-    private readonly Dictionary<SvgAnimation, List<SvgAnimation>> _cut = [];
+    // The animations of cut loops, each with its loop's number: links to an element at or after this one are ignored.
+    private readonly Dictionary<SvgAnimation, int> _cut = [];
     private long _work;
+    private long _instances;
+    private bool _tooManyInstances;
 
     private SvgTimeline(List<SvgAnimation> animations, double horizon)
     {
@@ -37,7 +45,7 @@ internal sealed class SvgTimeline
     public List<SvgAnimation> Animations { get; }
 
     /// <summary>Gets the document's CSS animations, with the elements they animate, as the static style sets them.</summary>
-    public List<(SvgElement Element, SvgCssAnimation Animation)> CssAnimations { get; private init; } = [];
+    public List<(SvgElement Element, List<SvgCssAnimation> Animations)> CssAnimations { get; private init; } = [];
 
     /// <summary>Gets the time in seconds up to which intervals are computed; intervals that begin later are left out.</summary>
     public double Horizon { get; }
@@ -49,6 +57,9 @@ internal sealed class SvgTimeline
     public static SvgTimeline Build(SvgDocument document, SvgReport report, double? horizon = null)
     {
         List<SvgAnimation> animations = [];
+
+        // Motion paths measured once, however many animateMotion elements follow them.
+        Dictionary<string, SvgMotionFunction.MeasuredPath> paths = new(StringComparer.Ordinal);
         int order = 0;
         foreach (SvgElement element in document.Root.Descendants())
         {
@@ -70,7 +81,7 @@ internal sealed class SvgTimeline
                 }
                 else if (kind == SvgAnimationKind.AnimateMotion)
                 {
-                    animation.Motion = SvgMotionFunction.Create(animation, document, report);
+                    animation.Motion = SvgMotionFunction.Create(animation, document, report, paths);
                 }
 
                 animations.Add(animation);
@@ -86,9 +97,9 @@ internal sealed class SvgTimeline
     /// The CSS animations of a document: for each element, those its static computed style names (CSS Animations 1). Each
     /// starts when the document loads. Only documents with an @keyframes rule are cascaded for this.
     /// </summary>
-    private static List<(SvgElement Element, SvgCssAnimation Animation)> ScanCss(SvgDocument document)
+    private static List<(SvgElement Element, List<SvgCssAnimation> Animations)> ScanCss(SvgDocument document)
     {
-        List<(SvgElement, SvgCssAnimation)> found = [];
+        List<(SvgElement, List<SvgCssAnimation>)> found = [];
         bool any = false;
         foreach (SvgElement element in document.Root.Descendants().Prepend(document.Root))
         {
@@ -117,12 +128,10 @@ internal sealed class SvgTimeline
             Css.CssComputedStyle? parent = element.Parent is SvgElement p && computed.TryGetValue(p, out Css.CssComputedStyle? ps) ? ps : null;
             Css.CssComputedStyle style = styler.Computed(element, parent);
             computed[element] = style;
-            if (SvgCssAnimation.Read(style, styler.Keyframes) is List<SvgCssAnimation> list)
+            // Elements with the same animation-* values share one list.
+            if (styler.Animations(style)?.Animations is List<SvgCssAnimation> list)
             {
-                foreach (SvgCssAnimation animation in list)
-                {
-                    found.Add((element, animation));
-                }
+                found.Add((element, list));
             }
         }
 
@@ -186,7 +195,7 @@ internal sealed class SvgTimeline
                     changed = true;
                 }
 
-                if (_work > WorkBudget)
+                if (_work > WorkBudget || _instances > InstanceBudget || _tooManyInstances)
                 {
                     Truncated = true;
                     report.Warn("Svg.AnimationLimit", $"The animations' timing needs more work than {WorkBudget:N0} interval steps to reach {Horizon:0.###} s; the timeline is cut short there.", a.Element);
@@ -293,7 +302,7 @@ internal sealed class SvgTimeline
                 // chain in document order and the earlier elements still drive the later ones.
                 foreach (SvgAnimation a in component)
                 {
-                    _cut[a] = [.. component.Where(m => m.Order >= a.Order)];
+                    _cut[a] = component[0].Order;
                 }
 
                 report.Warn("Svg.AnimationCycle", $"The begin values of {component.Count} animation(s) depend on each other without moving time forward; those dependencies are ignored.", component[0].Element);
@@ -347,13 +356,21 @@ internal sealed class SvgTimeline
                 case SvgTimingKind.SyncEnd:
                 case SvgTimingKind.Repeat:
                     unresolved = true;
-                    if (!_byId.TryGetValue(v.Id!, out SvgAnimation? source) || (_cut.TryGetValue(a, out List<SvgAnimation>? cut) && cut.Contains(source)))
+                    if (!_byId.TryGetValue(v.Id!, out SvgAnimation? source) ||
+                        (source.Order >= a.Order && _cut.TryGetValue(a, out int loop) && _cut.TryGetValue(source, out int other) && loop == other))
                     {
                         break;
                     }
 
                     foreach (SvgInterval interval in source.Intervals)
                     {
+                        if (times.Count >= MaxInstances || _instances > InstanceBudget)
+                        {
+                            _tooManyInstances = true;
+                            break;
+                        }
+
+                        _instances++;
                         double t = v.Kind switch
                         {
                             SvgTimingKind.SyncBegin => interval.Begin,
