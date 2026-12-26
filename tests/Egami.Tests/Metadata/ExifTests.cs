@@ -204,7 +204,7 @@ public class ExifTests
             _ = (exif.Orientation, exif.DateTaken, exif.Location, exif.CameraMake, exif.Thumbnail, exif.Entries);
             foreach (ExifEntry entry in exif.Entries)
             {
-                _ = entry.Type == ExifType.Ascii ? entry.AsString() : entry.Count > 0 && ExifEntry.Size(entry.Type) > 0 ? entry.AsDouble().ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
+                _ = ExifEntry.IsText(entry.Type) ? entry.AsString() : entry.Count > 0 && ExifEntry.Size(entry.Type) > 0 ? entry.AsDouble().ToString(System.Globalization.CultureInfo.InvariantCulture) : string.Empty;
             }
 
             Assert.Equal(bad, exif.ToBytes().ToArray());

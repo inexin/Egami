@@ -40,7 +40,8 @@ Four filters reproduce GDI+'s `InterpolationMode`s, for images that must look li
 ### Many sizes from one image
 
 `MipChain` halves an image again and again, averaging 2 × 2 blocks, and resizes each target from the smallest level at least twice
-its size, so a set of thumbnails reads each source pixel about once. Results stay within 40 dB of a direct resize.
+its size, so a set of thumbnails reads each source pixel about once. Results stay within 40 dB of a direct resize, and the
+geo-reference, the subject area and any gain map follow each level, as they follow a resize.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Crops.cs#mip-chain)]
 

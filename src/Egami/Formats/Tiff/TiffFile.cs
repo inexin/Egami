@@ -154,7 +154,7 @@ internal readonly record struct TiffEntry(int Tag, int Type, long Count, long Va
 
     public static int Size(int type) => type switch
     {
-        1 or 2 or 6 or 7 => 1,
+        1 or 2 or 6 or 7 or 129 => 1,
         3 or 8 => 2,
         4 or 9 or 11 or 13 => 4,
         5 or 10 or 12 or 16 or 17 or 18 => 8,

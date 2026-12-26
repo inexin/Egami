@@ -418,7 +418,7 @@ public sealed partial class RasterMetadata
     private sealed record ParsedProfile(ReadOnlyMemory<byte> Bytes, Colors.ColorProfile? Profile);
 
     // DCF: EXIF ColorSpace "uncalibrated" (0xFFFF) with interoperability index "R03" is a camera set to Adobe RGB.
-    private static bool IsAdobeRgbCamera(ExifData? exif)
+    internal static bool IsAdobeRgbCamera(ExifData? exif)
     {
         return exif is not null && exif.TryGet(ExifKey.ColorSpace, out ExifEntry? space) && space.Count > 0
             && space.Type is ExifType.Short or ExifType.Long && space.AsInteger() == 0xFFFF
@@ -541,7 +541,7 @@ public sealed partial class RasterMetadata
             _iptcSource = _iptcSource,
             _iptcLimit = _iptcLimit,
             IccProfile = IccProfile.ToArray(),
-            Xmp = Xmp.ToArray(),
+            Xmp = _xmpView is null ? Xmp.ToArray() : default,
             ColorSpace = ColorSpace,
             Gamma = Gamma,
             CodePoints = CodePoints,
@@ -552,10 +552,21 @@ public sealed partial class RasterMetadata
             FormatName = FormatName,
             FormatDetails = FormatDetails?.Copy(),
             LoopCount = LoopCount,
+            LoadedFrom = LoadedFrom,
         };
+        // A parsed packet is copied as it is now, which can hold more than its bytes: a JPEG's extended part, and edits.
+        if (_xmpView is not null)
+        {
+            copy._xmp = _xmp.ToArray();
+            copy._xmpView = _xmpView.Copy();
+            copy._xmpParsed = true;
+        }
+        else
+        {
+            // A packet parsed from the copied bytes must show a JPEG's extended part too.
+            copy.MergeExtendedXmp();
+        }
 
-        // A packet parsed from the copied bytes must show a JPEG's extended part too.
-        copy.MergeExtendedXmp();
         foreach (TextEntry entry in Text)
         {
             copy.Text.Add(entry);
@@ -564,6 +575,9 @@ public sealed partial class RasterMetadata
         copy.WarningList.CopyOf(WarningList);
         return copy;
     }
+
+    // Where a load put the stored pixels, when it cropped or reduced them and may still attach a world file.
+    internal (Operations.Geometry.SubjectMap Map, Size Stored)? LoadedFrom { get; set; }
 
     /// <summary>Replaces everything this metadata holds with what <paramref name="source"/> holds, sharing its values.</summary>
     internal void ReplaceWith(RasterMetadata source)
@@ -585,6 +599,7 @@ public sealed partial class RasterMetadata
         FormatName = source.FormatName;
         FormatDetails = source.FormatDetails;
         LoopCount = source.LoopCount;
+        LoadedFrom = source.LoadedFrom;
         Text.Clear();
         foreach (TextEntry entry in source.Text)
         {

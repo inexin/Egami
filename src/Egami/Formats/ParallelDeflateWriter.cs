@@ -195,7 +195,7 @@ internal sealed class ParallelDeflateWriter : IDisposable
             ulong bitbuf = 0;
             uint bitcount = 0;
             int written = compressor.CompressChunk(window.AsSpan(start - history.Length, history.Length + length), history.Length,
-                isFinal: false, ref bitbuf, ref bitcount, packed);
+                isFinal: false, ref bitbuf, ref bitcount, packed, independent: true);
 
             // Sync flush: an empty stored block, BFINAL 0 and BTYPE 00 in the next 3 bits, then padding to a byte boundary
             // (a second byte if the header does not fit the first), then LEN 0 and NLEN 0xFFFF.

@@ -67,6 +67,9 @@ public enum ExifType
 
     /// <summary>64-bit floating point numbers.</summary>
     Double = 12,
+
+    /// <summary>UTF-8 text, ending with a zero byte (EXIF 3.0).</summary>
+    Utf8 = 129,
 }
 
 /// <summary>A rational EXIF value, such as an exposure time of 1/250 or an aperture of 28/10.</summary>
@@ -131,7 +134,7 @@ public sealed class ExifEntry
     internal int Offset { get; }
 
     /// <summary>
-    /// Returns the value as text. ASCII values up to the first zero byte, read as UTF-8 when they are valid UTF-8 and as Latin-1
+    /// Returns the value as text. UTF-8 and ASCII values up to the first zero byte, read as UTF-8 when they are valid UTF-8 and as Latin-1
     /// otherwise. The Windows XP tags (<see cref="ExifKey.XPTitle"/> and the others) as UTF-16. The encoded strings
     /// (<see cref="ExifKey.UserComment"/>, <see cref="ExifKey.GpsProcessingMethod"/>, <see cref="ExifKey.GpsAreaInformation"/>) by their
     /// character-code prefix: ASCII, UNICODE (UTF-16, either byte order), JIS (Shift-JIS when the app registered the code page
@@ -214,12 +217,15 @@ public sealed class ExifEntry
     }
 
     /// <inheritdoc/>
-    public override string ToString() => Type == ExifType.Ascii ? $"{Key}: \"{AsString()}\"" : $"{Key}: {Type}[{Count}]";
+    public override string ToString() => IsText(Type) ? $"{Key}: \"{AsString()}\"" : $"{Key}: {Type}[{Count}]";
+
+    /// <summary>Returns whether values of <paramref name="type"/> are characters of one text.</summary>
+    internal static bool IsText(ExifType type) => type is ExifType.Ascii or ExifType.Utf8;
 
     /// <summary>Returns the number of bytes one value of <paramref name="type"/> takes, or 0 for an unknown type.</summary>
     internal static int Size(ExifType type) => type switch
     {
-        ExifType.Byte or ExifType.Ascii or ExifType.SByte or ExifType.Undefined => 1,
+        ExifType.Byte or ExifType.Ascii or ExifType.SByte or ExifType.Undefined or ExifType.Utf8 => 1,
         ExifType.Short or ExifType.SShort => 2,
         ExifType.Long or ExifType.SLong or ExifType.Float => 4,
         ExifType.Rational or ExifType.SRational or ExifType.Double => 8,
@@ -228,7 +234,7 @@ public sealed class ExifEntry
 
     private void CheckIndex(int index)
     {
-        if (Type == ExifType.Ascii)
+        if (IsText(Type))
         {
             throw new InvalidOperationException($"Tag 0x{Key.Tag:X4} holds text; use AsString.");
         }

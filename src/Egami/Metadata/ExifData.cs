@@ -20,6 +20,8 @@ public sealed class ExifData
     private const ushort InteropPointer = 0xA005;
     private const ushort ThumbnailOffset = 0x0201;
     private const ushort ThumbnailLength = 0x0202;
+    private const ushort StripOffsets = 0x0111;
+    private const ushort StripByteCounts = 0x0117;
 
     private readonly List<ExifEntry>[] _ifds = [[], [], [], [], []];
     private readonly List<string> _warnings = [];
@@ -52,7 +54,13 @@ public sealed class ExifData
     /// <summary>Gets every entry, IFD by IFD (IFD0, EXIF, GPS, interoperability, IFD1), in the order stored.</summary>
     public IReadOnlyList<ExifEntry> Entries => [.. _ifds.SelectMany(ifd => ifd)];
 
-    /// <summary>Gets the embedded thumbnail (usually a small JPEG), or empty.</summary>
+    // The lengths of an uncompressed thumbnail's strips, which Thumbnail holds one after another; null for a JPEG thumbnail.
+    private int[]? _strips;
+
+    // What to say once the block is laid out again, without the values that were not read.
+    private string? _leftOut;
+
+    /// <summary>Gets the embedded thumbnail (usually a small JPEG; an uncompressed one is its strips' bytes), or empty.</summary>
     public ReadOnlyMemory<byte> Thumbnail { get; private set; }
 
     /// <summary>Gets or sets the orientation (IFD0 0x0112). Missing or out-of-range values read as <see cref="ImageOrientation.Normal"/>.</summary>
@@ -88,7 +96,7 @@ public sealed class ExifData
             latitude = Text(ExifKey.GpsLatitudeRef) == "S" ? -latitude : latitude;
             longitude = Text(ExifKey.GpsLongitudeRef) == "W" ? -longitude : longitude;
             double? altitude = null;
-            if (TryGet(ExifKey.GpsAltitude, out ExifEntry? entry) && entry.Count > 0 && entry.Type != ExifType.Ascii)
+            if (TryGet(ExifKey.GpsAltitude, out ExifEntry? entry) && entry.Count > 0 && !ExifEntry.IsText(entry.Type))
             {
                 double meters = entry.AsDouble();
                 bool below = TryGet(ExifKey.GpsAltitudeRef, out ExifEntry? reference) && reference.Count > 0
@@ -254,6 +262,11 @@ public sealed class ExifData
     /// <summary>Sets the IFD1 thumbnail, a JPEG file, for tools that build test and benchmark files.</summary>
     internal void SetThumbnail(ReadOnlyMemory<byte> jpeg)
     {
+        if (_strips is not null)
+        {
+            RemoveThumbnail();
+        }
+
         Thumbnail = jpeg.ToArray();
         if (!TryGet(new ExifKey(0x0103, ExifIfd.Thumbnail), out _))
         {
@@ -277,7 +290,7 @@ public sealed class ExifData
     public Raster<Pixels.Rgb8>? ReadThumbnail(EgamiContext? context = null)
     {
         ReadOnlySpan<byte> jpeg = Thumbnail.Span;
-        if (jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8)
+        if (_strips is not null || jpeg.Length < 4 || jpeg[0] != 0xFF || jpeg[1] != 0xD8)
         {
             return null;
         }
@@ -323,6 +336,7 @@ public sealed class ExifData
     {
         bool removed = !Thumbnail.IsEmpty || _ifds[(int)ExifIfd.Thumbnail].Count > 0;
         Thumbnail = default;
+        _strips = null;
         _ifds[(int)ExifIfd.Thumbnail].Clear();
         _edited |= removed;
         return removed;
@@ -345,6 +359,8 @@ public sealed class ExifData
             _edited = _edited,
             IsDamaged = IsDamaged,
             Thumbnail = Thumbnail,
+            _strips = _strips,
+            _leftOut = _leftOut,
         };
         for (int i = 0; i < _ifds.Length; i++)
         {
@@ -418,7 +434,7 @@ public sealed class ExifData
         }
     }
 
-    private string? Text(ExifKey key) => TryGet(key, out ExifEntry? entry) && entry.Type == ExifType.Ascii ? entry.AsString().Trim() : null;
+    private string? Text(ExifKey key) => TryGet(key, out ExifEntry? entry) && ExifEntry.IsText(entry.Type) ? entry.AsString().Trim() : null;
 
     private DateTime? Date(ExifKey key)
     {
@@ -498,6 +514,7 @@ public sealed class ExifData
         bool hasThumbnail = _ifds[(int)ExifIfd.Thumbnail].Count > 0 || !Thumbnail.IsEmpty;
 
         // Each IFD's entries, structural pointers included, sorted by tag as TIFF requires.
+        byte[]? stripOffsets = null;
         Dictionary<ExifIfd, List<(ushort Tag, ExifEntry? Entry)>> tables = [];
         foreach (ExifIfd kind in order)
         {
@@ -522,7 +539,14 @@ public sealed class ExifData
                 table.Add((InteropPointer, null));
             }
 
-            if (kind == ExifIfd.Thumbnail && !Thumbnail.IsEmpty)
+            if (kind == ExifIfd.Thumbnail && _strips is not null)
+            {
+                // The strips' offsets are written anew, once the thumbnail has a place.
+                table.RemoveAll(e => e.Item1 == StripOffsets);
+                stripOffsets = new byte[_strips.Length * 4];
+                table.Add((StripOffsets, new ExifEntry(new ExifKey(StripOffsets, kind), ExifType.Long, _strips.Length, stripOffsets, IsBigEndian)));
+            }
+            else if (kind == ExifIfd.Thumbnail && !Thumbnail.IsEmpty)
             {
                 table.Add((ThumbnailOffset, null));
                 table.Add((ThumbnailLength, null));
@@ -577,6 +601,14 @@ public sealed class ExifData
         {
             valueOffset[note] = pinned == int.MaxValue ? low : pinned;
             size = high > noteEnd ? high : valueOffset[note] + note.RawValue.Length;
+        }
+
+        if (stripOffsets is not null)
+        {
+            for (int i = 0, at = thumbnailAt; i < _strips!.Length; at += _strips[i], i++)
+            {
+                WriteUInt32(stripOffsets.AsSpan(i * 4), (uint)at);
+            }
         }
 
         // Pass 2: write.
@@ -634,6 +666,12 @@ public sealed class ExifData
         }
 
         Thumbnail.Span.CopyTo(block.AsSpan(thumbnailAt));
+        if (_leftOut is not null)
+        {
+            _warnings.Add(_leftOut);
+            _leftOut = null;
+        }
+
         _original = block;
         _edited = false;
         return block;
@@ -682,6 +720,7 @@ public sealed class ExifData
 
             uint thumbnailOffset = 0;
             uint thumbnailLength = 0;
+            ExifEntry? stripOffsets = null;
             HashSet<ushort> tags = [];
             for (int i = 0; i < count; i++, at += 12)
             {
@@ -715,6 +754,7 @@ public sealed class ExifData
                 if (size == 0)
                 {
                     // An unknown type has no known size; such entries are left out.
+                    _data._leftOut ??= $"EXIF tag 0x{tag:X4} has the unknown type {(int)type}; values of unknown types were left out of the edited block.";
                     continue;
                 }
 
@@ -738,7 +778,19 @@ public sealed class ExifData
                     continue;
                 }
 
-                _data._ifds[(int)kind].Add(new ExifEntry(new ExifKey(tag, kind), type, (int)n, _data._original.AsMemory(start, (int)length), _data.IsBigEndian, length > 4 ? start : -1));
+                ExifEntry entry = new(new ExifKey(tag, kind), type, (int)n, _data._original.AsMemory(start, (int)length), _data.IsBigEndian, length > 4 ? start : -1);
+                if (kind == ExifIfd.Thumbnail && tag == StripOffsets)
+                {
+                    stripOffsets = entry;
+                    continue;
+                }
+
+                _data._ifds[(int)kind].Add(entry);
+            }
+
+            if (stripOffsets is not null && thumbnailLength == 0)
+            {
+                ReadStrips(stripOffsets, maxBytes);
             }
 
             if (kind == ExifIfd.Thumbnail && thumbnailLength > 0)
@@ -754,6 +806,48 @@ public sealed class ExifData
             }
 
             return at + 4 <= _tiff.Length ? _data.ReadUInt32(_tiff, at) : 0;
+        }
+
+        // IFD1's uncompressed thumbnail: its strips are kept one after another, to be laid out again when the block is written.
+        private void ReadStrips(ExifEntry offsets, long maxBytes)
+        {
+            List<ExifEntry> ifd = _data._ifds[(int)ExifIfd.Thumbnail];
+            ExifEntry? counts = ifd.Find(e => e.Key.Tag == StripByteCounts);
+            if (counts is not null && counts.Count == offsets.Count && offsets.Count > 0
+                && offsets.Type is ExifType.Short or ExifType.Long && counts.Type is ExifType.Short or ExifType.Long)
+            {
+                int[] lengths = new int[offsets.Count];
+                long total = 0;
+                int i = 0;
+                for (; i < lengths.Length; i++)
+                {
+                    long at = offsets.AsInteger(i), length = counts.AsInteger(i);
+                    total += length;
+                    if (at < 8 || at + length > _tiff.Length || total > maxBytes - _bytes)
+                    {
+                        break;
+                    }
+
+                    lengths[i] = (int)length;
+                }
+
+                if (i == lengths.Length && total > 0)
+                {
+                    byte[] strips = new byte[total];
+                    for (int j = 0, to = 0; j < lengths.Length; to += lengths[j], j++)
+                    {
+                        _tiff.Slice((int)offsets.AsInteger(j), lengths[j]).CopyTo(strips.AsSpan(to));
+                    }
+
+                    _bytes += total;
+                    _data.Thumbnail = strips;
+                    _data._strips = lengths;
+                    return;
+                }
+            }
+
+            ifd.RemoveAll(e => e.Key.Tag == StripByteCounts);
+            _data.Damaged("The EXIF thumbnail's strips cannot be read.");
         }
     }
 }

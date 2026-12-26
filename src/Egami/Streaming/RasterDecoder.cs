@@ -46,6 +46,8 @@ public sealed class RasterDecoder : IDisposable
     private RasterMetadata? _warnings;
     private DiagnosticReporter? _diagnostics;
     private bool _upkeptComplete;
+    private int _upkeptCopied;
+    private int _upkeptSeen;
     private bool _started;
     private bool _advancing;
     private bool _waiting;
@@ -174,11 +176,18 @@ public sealed class RasterDecoder : IDisposable
             {
                 _upkeptComplete = source.MetadataComplete;
                 _upkept = source.Metadata.Copy();
+                _upkeptCopied = _upkept.WarningList.Count;
+                _upkeptSeen = source.Metadata.WarningList.Added;
                 if (_plan.ChangesGeometry)
                 {
                     ExifUpkeep.Dimensions(_upkept, _plan.Output);
                     ExifUpkeep.DropThumbnail(_upkept);
-                    GeoUpkeep.Apply(_upkept, StoredToOutput(source), new Size(source.StoredWidth, source.StoredHeight));
+                    SubjectMap map = StoredToOutput(source);
+                    Size stored = new(source.StoredWidth, source.StoredHeight);
+                    ExifUpkeep.Subject(_upkept, map, stored);
+
+                    // A world file beside the image says where the stored pixels lie: it is moved when it is attached.
+                    _upkept.LoadedFrom = _options.ReadWorldFile ? (map, stored) : null;
                 }
 
                 if (_plan.Factor > 1 || _plan.NativeScale > 1 || target is not null)
@@ -195,11 +204,28 @@ public sealed class RasterDecoder : IDisposable
                 if (target is not null)
                 {
                     // The rows are converted, so the metadata says what they now mean, as ConvertColor records it.
+                    if (_upkept.GainMap is not null && !source.Metadata.GetColorProfile().IsEquivalentTo(target))
+                    {
+                        _upkept.GainMap = null;
+                    }
+
                     _upkept.SetColorProfile(target, Colors.ColorTransformOptions.Default);
                 }
             }
 
+            FollowWarnings(source);
             return _upkept;
+        }
+    }
+
+    // The copy was made when the file was opened: the warnings the rows raised since belong to it too.
+    private void FollowWarnings(RowSource source)
+    {
+        if (_upkept is not null && source.Metadata.WarningList is { } said && said.Added != _upkeptSeen)
+        {
+            _upkept.WarningList.Follow(said, _upkeptCopied);
+            _upkeptCopied = said.Count;
+            _upkeptSeen = said.Added;
         }
     }
 
@@ -1074,7 +1100,14 @@ public sealed class RasterDecoder : IDisposable
         }
 
         CheckSize(target, nameof(target));
-        RowStage stage = new(new PreviewSource(source), _plan!);
+        PreviewSource preview = new(source);
+        RowStage stage = new(preview, _plan!);
+        if (_options.ConvertColorTo is Colors.ColorProfile color)
+        {
+            // Its own conversion, so the preview is in the colour space the rows will be in.
+            stage.Color = preview.WithNaturalType(new ColorRows.Factory(source.Metadata.GetColorProfile(), source.Metadata.Hdr, color, _context));
+        }
+
         try
         {
             for (int y = 0; y < target.Height; y++)
@@ -1180,9 +1213,23 @@ public sealed class RasterDecoder : IDisposable
     internal Raster<TPixel> ReadAll<TPixel>()
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        if (!_started && !_plan!.ChangesGeometry && _source is BufferedRowSource { Raster: Raster<TPixel> })
+        // A raster the reader decoded whole is handed over as it is, also when the reader did all the reducing itself; it then
+        // takes the metadata that follows the reduction.
+        if (!_started && !_plan!.ResamplesRows && _source is BufferedRowSource { Raster: Raster<TPixel> })
         {
-            return (Raster<TPixel>)((BufferedRowSource)_source).Take();
+            RasterMetadata? upkept = _plan.ChangesGeometry ? Metadata.Copy() : null;
+            Raster<TPixel> taken = (Raster<TPixel>)((BufferedRowSource)_source).Take();
+            if (upkept is not null)
+            {
+                taken.Metadata.ReplaceWith(upkept);
+                foreach (Frame<TPixel> frame in taken.Frames)
+                {
+                    frame.Metadata.Bounds = null;
+                    frame.Metadata.FormatDetails = null;
+                }
+            }
+
+            return taken;
         }
 
         List<Frame<TPixel>> frames = [];
@@ -1291,6 +1338,7 @@ public sealed class RasterDecoder : IDisposable
         _advancing = true;
         _trace?.FrameEnded();
         _source!.EndFrame();
+        FollowWarnings(_source);
         _frame = _source.NextFrame();
         if (_trace is TraceSession trace)
         {
@@ -1372,6 +1420,7 @@ public sealed class RasterDecoder : IDisposable
         {
             _trace?.FrameEnded();
             _source!.EndFrame();
+            FollowWarnings(_source);
         }
     }
 

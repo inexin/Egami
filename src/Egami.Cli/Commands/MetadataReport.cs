@@ -83,7 +83,7 @@ internal static class MetadataReport
     /// <summary>One EXIF entry's value as text.</summary>
     public static string Value(ExifEntry entry)
     {
-        if (entry.Type == ExifType.Ascii)
+        if (entry.Type is ExifType.Ascii or ExifType.Utf8)
         {
             return entry.AsString();
         }

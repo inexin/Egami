@@ -172,6 +172,7 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     private readonly EgamiContext _context;
     private readonly List<Frame<TPixel>> _gathered = [];
     private bool _frames;
+    private bool _sealed;
     private bool _completed;
     private bool _disposed;
     private TraceSession? _trace;
@@ -317,6 +318,7 @@ public sealed class RasterEncoder<TPixel> : IDisposable
         {
             CompleteCore();
             _output.Flush();
+            _completed = true;
         }
         catch (Exception e) when (Fail(e))
         {
@@ -421,6 +423,7 @@ public sealed class RasterEncoder<TPixel> : IDisposable
             }
 
             await _output.FlushAsync(cancellationToken).ConfigureAwait(false);
+            _completed = true;
         }
         catch (Exception e) when (Fail(e))
         {
@@ -517,7 +520,7 @@ public sealed class RasterEncoder<TPixel> : IDisposable
     private void CheckOpen()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (_completed)
+        if (_sealed)
         {
             throw new InvalidOperationException("The encoder is complete.");
         }
@@ -609,6 +612,7 @@ public sealed class RasterEncoder<TPixel> : IDisposable
             _fallback!.Write(whole, _output, _options);
         }
 
-        _completed = true;
+        // Nothing more is written; the file is complete once the bytes have reached it.
+        _sealed = true;
     }
 }

@@ -30,7 +30,10 @@ internal sealed class ResizeOperation(
 {
     public bool UsesLinearLight => colorSpace == ColorSpace.Linear;
 
-    public IRasterOperation WithCurve(Colors.LinearCurve linear) => new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, crop, linear, window);
+    public IRasterOperation WithCurve(Colors.LinearCurve linear) => new ResizeOperation(mode, width, height, filter, colorSpace, anchor, enlarge, crop, linear, window) { LastShare = LastShare };
+
+    // How much of a full pixel the last source column and row stand for: below 1 for a mip level of an odd size.
+    private (double X, double Y) LastShare { get; init; } = (1, 1);
 
     private Colors.LinearCurve? Curve => colorSpace == ColorSpace.Linear ? curve ?? Colors.LinearCurve.Srgb : null;
 
@@ -100,9 +103,14 @@ internal sealed class ResizeOperation(
     /// <paramref name="sourceHeight"/>), which may sit at fractional positions inside the image, to <paramref name="output"/>:
     /// how a transform that only scales and moves runs.
     /// </summary>
-    internal static ResizeOperation Window(double x, double y, double sourceWidth, double sourceHeight, Size output, ResampleFilter filter, ColorSpace colorSpace, Colors.LinearCurve? curve)
+    internal static ResizeOperation Window(
+        double x, double y, double sourceWidth, double sourceHeight, Size output, ResampleFilter filter, ColorSpace colorSpace, Colors.LinearCurve? curve,
+        double lastColumnShare = 1, double lastRowShare = 1)
     {
-        return new ResizeOperation(ResizeKind.Stretch, output.Width, output.Height, filter, colorSpace, curve: curve, window: (x, y, sourceWidth, sourceHeight));
+        return new ResizeOperation(ResizeKind.Stretch, output.Width, output.Height, filter, colorSpace, curve: curve, window: (x, y, sourceWidth, sourceHeight))
+        {
+            LastShare = (lastColumnShare, lastRowShare),
+        };
     }
 
     /// <summary>Gets the sub-rectangle a merged Crop chose, if any.</summary>
@@ -274,7 +282,7 @@ internal sealed class ResizeOperation(
         if (window is (double wx, double wy, double ww, double wh))
         {
             // A transform's pure scale: this window of the image, at any fractional position, stretched onto the output.
-            _plan = new Plan(input, new Size(width, height), wx, wy, ww, wh, area, false);
+            _plan = new Plan(input, new Size(width, height), wx, wy, ww, wh, area, false) { LastShare = LastShare };
             return _plan;
         }
 
@@ -336,6 +344,8 @@ internal sealed class ResizeOperation(
     {
         private (ResizeWeights, ResizeWeights)? _weights;
 
+        internal (double X, double Y) LastShare { get; init; } = (1, 1);
+
         internal void ReleaseWeights()
         {
             if (_weights is (ResizeWeights horizontal, ResizeWeights vertical))
@@ -349,8 +359,8 @@ internal sealed class ResizeOperation(
         internal (ResizeWeights Horizontal, ResizeWeights Vertical) Weights(ResampleFilter filter)
         {
             return _weights ??= (
-                ResizeWeights.Build(filter, Output.Width, SourceX, SourceWidth, Area.X, Area.Right - 1),
-                ResizeWeights.Build(filter, Output.Height, SourceY, SourceHeight, Area.Y, Area.Bottom - 1));
+                ResizeWeights.Build(filter, Output.Width, SourceX, SourceWidth, Area.X, Area.Right - 1, LastShare.X),
+                ResizeWeights.Build(filter, Output.Height, SourceY, SourceHeight, Area.Y, Area.Bottom - 1, LastShare.Y));
         }
     }
 }

@@ -17,6 +17,12 @@ internal sealed partial class JpegReader : IRowSourceReader, IIncrementalFormatR
 
     public HeaderState HeaderStatus(EgamiInput input, ReaderOptions options)
     {
+        // The HDR rendition is made from the whole file.
+        if (options.Hdr is not null)
+        {
+            return HeaderState.WaitsForEnd;
+        }
+
         // SOI, then marker segments by their lengths, through the first SOS, which is where Open stops. A progressive frame, or a
         // first scan without every component, yields no row until the last scan.
         Span<byte> bytes = stackalloc byte[4];
