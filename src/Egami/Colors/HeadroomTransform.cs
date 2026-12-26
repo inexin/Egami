@@ -6,6 +6,9 @@ namespace Egami.Colors;
 /// <param name="Headroom">The targeted headroom, in stops.</param>
 internal sealed record HeadroomPlan(HeadroomCurve Curve, double CurveWhite, double Headroom)
 {
+    /// <summary>Gets whether the curve gives no gain at this headroom.</summary>
+    public bool Unchanged { get; init; }
+
     /// <summary>
     /// Returns how a conversion from <paramref name="from"/> to <paramref name="to"/> follows the curve of
     /// <paramref name="toneMap"/>, or <see langword="null"/> where it does not: no curve, turned off, a CMYK source, no
@@ -30,7 +33,10 @@ internal sealed record HeadroomPlan(HeadroomCurve Curve, double CurveWhite, doub
         double headroom = options.TargetHeadroom ?? 0;
         HeadroomCurve.Blend blend = curve.BlendFor(headroom);
         bool unchanged = blend.Low is null && blend.HighWeight == 0 && headroom >= curve.BaselineHeadroom;
-        return unchanged && (to.IsHdr || !from.IsHdr) ? null : new HeadroomPlan(curve, toneMap.ReferenceWhite, headroom);
+
+        // An HDR source the curve leaves unchanged still follows it, so that it is only clipped at the headroom: a plain
+        // conversion with a headroom would tone map it.
+        return unchanged && !from.IsHdr ? null : new HeadroomPlan(curve, toneMap.ReferenceWhite, headroom) { Unchanged = unchanged };
     }
 
     /// <summary>
@@ -42,7 +48,8 @@ internal sealed record HeadroomPlan(HeadroomCurve Curve, double CurveWhite, doub
     public static HdrMetadata? HdrAfter(HdrMetadata hdr, ColorProfile from, ColorProfile to, ColorTransformOptions? options)
     {
         AdaptiveToneMap? toneMap = hdr.AdaptiveToneMap;
-        if (options is not null && For(toneMap, from, to, options.For(hdr)) is not null)
+        // An HDR picture the curve left as it was, in an HDR encoding, keeps the curve.
+        if (options is not null && For(toneMap, from, to, options.For(hdr)) is HeadroomPlan plan && !(plan.Unchanged && to.IsHdr))
         {
             toneMap = null;
         }
@@ -114,9 +121,10 @@ internal sealed class HeadroomTransform : CompiledTransform
             _toTarget = Compile(gain, to, write, 1000);
         }
 
-        if (OutputChannels == 3)
+        if (_form is null || OutputChannels == 3)
         {
-            // The target's luminance weights, from the gain space's through the matrix.
+            // The luminance weights the clip uses: the gain space's, or the target's where the clip is in the target, through
+            // the matrix.
             Matrix3d y = gain.ToXyz();
             Vector3d row = new(y[1, 0], y[1, 1], y[1, 2]);
             if (_form is not null)

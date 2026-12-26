@@ -329,12 +329,12 @@ public sealed class TransferFunction : IEquatable<TransferFunction>
         return scene <= 1.0 / 12 ? Math.Sqrt(3 * scene) : (HlgA * Math.Log((12 * scene) - HlgB)) + HlgC;
     }
 
-    private double KneeValue => Math.Pow(Math.Max((_a * _d) + _b, 0), _g) + _f;
+    private double KneeValue => Math.Pow(Math.Max((_a * _d) + _b, 0), _g) + _e;
 
     private double ParametricFromLinear(double y)
     {
-        // The knee is the power segment's start plus f, as Little CMS inverts: for a continuous curve that is where the segments
-        // meet, and a curve that jumps at d sends values in the jump to the linear segment.
+        // The knee is the power segment's value at d: for a continuous curve that is where the segments meet, and a curve that
+        // jumps at d sends values in the jump to the linear segment.
         double knee = KneeValue;
         if (y >= knee && _a != 0)
         {

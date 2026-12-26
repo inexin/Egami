@@ -163,7 +163,7 @@ public sealed class ColorProfile
 
     /// <summary>
     /// Returns the encoding an ICC profile describes. A matrix-shaper profile gets its primaries (un-adapted from D50 by its
-    /// <c>chad</c> tag or its white point) and its curve, so <see cref="IsEquivalentTo"/> recognizes sRGB, Display P3 and the
+    /// <c>chad</c> tag or its white point; imaginary ones included) and its curve, so <see cref="IsEquivalentTo"/> recognizes sRGB, Display P3 and the
     /// other built-ins written as ICC; a version 4.4 <c>cicp</c> tag naming a known encoding wins over the rest, as it does for
     /// HDR profiles. Profiles that convert through tables, and CMYK, keep only the model and white.
     /// </summary>
@@ -204,13 +204,15 @@ public sealed class ColorProfile
         ColorPrimaries primaries = new(Column(native, 0), Column(native, 1), Column(native, 2), white);
         if (!primaries.IsValid)
         {
-            throw IccModel.Corrupt("rXYZ, gXYZ, bXYZ", "the colorants cannot form a color space");
+            // Colorants that no chromaticities describe (the XYZ axes, whose y is 0) still convert through their matrix, so the
+            // profile is kept without primaries or curve, as a table profile is.
+            return new ColorProfile(name, ColorModel.Rgb, null, white, null, icc, model);
         }
 
         return new ColorProfile(name, ColorModel.Rgb, primaries, white, transfer, icc, model);
 
         // Red has z = 0 in Display P3 and Rec. 2020, so rounding in the profile can leave a Z just below 0.
-        static Chromaticity Column(Matrix3d m, int c) => Chromaticity.FromXyz(new Vector3d(m[0, c], m[1, c], Math.Max(m[2, c], 0)));
+        static Chromaticity Column(Matrix3d m, int c) => Chromaticity.FromXyz(new Vector3d(m[0, c], m[1, c], m[2, c] is < 0 and > -1e-3 ? 0 : m[2, c]));
     }
 
     /// <summary>
