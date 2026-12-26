@@ -49,7 +49,10 @@ public class JxlWritingCheckTests
     public void ARunOfZerosLongerThanTheWindowLeavesTheNextOnesCounted()
     {
         // Past the 2^20 window: a long run of zeros, one other value, then more zeros.
-        List<JxlToken> tokens = [];
+        // Noise that repeats first, so that the matches save enough for the parse to be taken.
+        Random random = new(1);
+        uint[] noise = [.. Enumerable.Range(0, 1000).Select(_ => (uint)random.Next(10, 200))];
+        List<JxlToken> tokens = [.. Enumerable.Range(0, 200_000).Select(i => new JxlToken(0, noise[i % 1000]))];
         tokens.AddRange(Enumerable.Repeat(new JxlToken(0, 0), (1 << 20) + 10));
         tokens.Add(new JxlToken(0, 9));
         tokens.AddRange(Enumerable.Repeat(new JxlToken(0, 0), 40));
@@ -92,7 +95,7 @@ public class JxlWritingCheckTests
             }
         }
 
-        source.Metadata.IccProfile = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "icc", "cmyk", "Fogra39-CoatedFogra39.icc"));
+        source.Metadata.IccProfile = ColorProfile.Fogra39.ToIcc();
         JxlWriterOptions options = new() { Lossless = false, LossyMode = JxlLossyMode.Modular, Distance = 4, ExtraChannels = [Extra(depth, 16, 0, 0)] };
 
         byte[] file = Save(source, options);
@@ -252,7 +255,7 @@ public class JxlWritingCheckTests
         using Raster<Cmyk8> source = Raster.Create<Cmyk8>(16, 16, new Cmyk8(0, 0, 0, 0));
         source.Frames.Add(source.Frames[0]);
         source.Frames[1].Row(3)[3] = new Cmyk8(200, 0, 0, 0);
-        source.Metadata.IccProfile = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "icc", "cmyk", "Fogra39-CoatedFogra39.icc"));
+        source.Metadata.IccProfile = ColorProfile.Fogra39.ToIcc();
 
         using Raster back = Raster.Load(Save(source, new JxlWriterOptions { Lossless = true }));
 
@@ -294,7 +297,7 @@ public class JxlWritingCheckTests
     public void AGrayRasterWithAnInkProfileIsSavedAsGray()
     {
         using Raster<Gray8> source = Raster.Create<Gray8>(128, 128, new Gray8(90));
-        source.Metadata.IccProfile = File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "images", "icc", "cmyk", "Fogra39-CoatedFogra39.icc"));
+        source.Metadata.IccProfile = ColorProfile.Fogra39.ToIcc();
 
         using Raster back = Raster.Load(Save(source, new JxlWriterOptions { Lossless = false }));
 
@@ -354,7 +357,7 @@ public class JxlWritingCheckTests
         {
             for (int x = 0; x < width; x++)
             {
-                ramp.Row(y)[x] = new GrayF32(scale * ((x + y) % 251) / 250);
+                ramp.Row(y)[x] = new GrayF32(scale * (x + y) / (width + height));
             }
         }
 
