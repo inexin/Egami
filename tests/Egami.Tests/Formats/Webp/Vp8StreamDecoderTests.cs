@@ -130,6 +130,98 @@ public class Vp8StreamDecoderTests
     }
 
     [Fact]
+    public void ConcealsANewSizesDamagedKeyFrameWithGray()
+    {
+        using Vp8StreamDecoder decoder = new() { ConcealErrors = true };
+        decoder.Decode(KeyFrame(64, 64));
+        byte[] large = KeyFrame(128, 128);
+
+        Vp8FrameInfo info = decoder.Decode(large.AsSpan(0, large.Length / 2));
+
+        Assert.True(info.IsConcealed);
+        using YuvRaster<byte> picture = YuvRaster.Create(128, 128, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+        decoder.CopyFrameTo(picture);
+        Assert.Equal(128, picture.Y.Row(127)[127]);
+        Assert.Equal(128, picture.U!.Row(63)[63]);
+        Assert.Equal(128, picture.V!.Row(63)[63]);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ConcealsAnInterFrameThatCopiesFromNoKnownBuffer(bool frameThreads)
+    {
+        List<byte[]> packets = Packets("v0-pan");
+        byte[] broken = CopyingFromNoBuffer(packets);
+        using Vp8StreamDecoder decoder = new(EgamiContext.Default with { MaxParallelism = frameThreads ? 4 : 1 }, new Vp8DecoderOptions { FrameThreads = frameThreads }) { ConcealErrors = true };
+        using YuvRaster<byte> picture = YuvRaster.Create(176, 144, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+
+        bool concealed;
+        if (frameThreads)
+        {
+            decoder.Send(packets[0]);
+            decoder.Send(broken);
+            decoder.Flush();
+            Assert.True(decoder.TryReceiveFrame(picture, out _));
+            Assert.True(decoder.TryReceiveFrame(picture, out Vp8FrameInfo info));
+            concealed = info.IsConcealed;
+        }
+        else
+        {
+            decoder.Decode(packets[0]);
+            concealed = decoder.Decode(broken).IsConcealed;
+        }
+
+        Assert.True(concealed);
+    }
+
+    // The second packet with header bytes changed until it asks for a copy from buffer 3.
+    private static byte[] CopyingFromNoBuffer(List<byte[]> packets)
+    {
+        Random random = new(1);
+        for (int attempt = 0; attempt < 4000; attempt++)
+        {
+            byte[] changed = [.. packets[1]];
+            for (int i = 0; i < 3; i++)
+            {
+                changed[3 + random.Next(8)] = (byte)random.Next(256);
+            }
+
+            using Vp8StreamDecoder decoder = new();
+            decoder.Decode(packets[0]);
+            try
+            {
+                decoder.Decode(changed);
+            }
+            catch (CorruptDataException e) when (e.Message.Contains("unknown buffer", StringComparison.Ordinal))
+            {
+                return changed;
+            }
+            catch (CorruptDataException)
+            {
+            }
+        }
+
+        throw new InvalidOperationException("No change to the header makes the frame copy from buffer 3.");
+    }
+
+    private static byte[] KeyFrame(int width, int height)
+    {
+        using YuvRaster<byte> picture = YuvRaster<byte>.Create(width, height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+        Random random = new(width);
+        foreach (YuvPlane<byte> plane in (YuvPlane<byte>[])[picture.Y, picture.U!, picture.V!])
+        {
+            for (int y = 0; y < plane.Height; y++)
+            {
+                random.NextBytes(plane.Row(y));
+            }
+        }
+
+        using Vp8StreamEncoder encoder = new(width, height);
+        return encoder.Encode(picture, new Vp8FramePlan { KeyFrame = true, Quantizer = 20 }).Data.ToArray();
+    }
+
+    [Fact]
     public void FrameBuffersComeFromTheContextsMemoryAndGoBack()
     {
         CountingSource memory = new();
