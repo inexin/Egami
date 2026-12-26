@@ -438,6 +438,8 @@ internal abstract class LayerFlattener
     /// <summary>Divides premultiplied pixels by the coverage of their clipping base (0 where it is 0), or multiplies them back.</summary>
     private protected void Relative(Span<float> pixels, ReadOnlySpan<float> coverage, bool divide)
     {
+        // Floating-point colors reach past 1 and keep it; only coverage (and integer colors) stop there.
+        int first = IsFloating ? _channels : 0;
         for (int i = 0; i < coverage.Length; i++)
         {
             float c = coverage[i];
@@ -445,7 +447,7 @@ internal abstract class LayerFlattener
             Span<float> p = pixels.Slice(_stride * i, _stride);
             for (int k = 0; k < p.Length; k++)
             {
-                p[k] = divide ? Math.Min(p[k] * f, 1) : p[k] * f;
+                p[k] = divide && k >= first ? Math.Min(p[k] * f, 1) : p[k] * f;
             }
         }
     }

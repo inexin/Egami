@@ -61,6 +61,8 @@ internal sealed partial class PsdFlattener : LayerFlattener
         _frames.Add(new PsdFrame(NewCanvas(), -1, null, false, false));
     }
 
+    private protected override bool IsFloating => _file.Depth == 32;
+
     /// <summary>
     /// Gets the bytes of canvases the flattening needs at the most, for <see cref="RasterInfo.WorkingBytes"/>: one per open group
     /// level and two for clipping, at 16 bytes a pixel (20 for CMYK), a coverage plane, one more for a feathered mask, and for

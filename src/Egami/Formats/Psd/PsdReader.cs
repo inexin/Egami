@@ -460,6 +460,9 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
                 case 1028:
                     metadata.SetIptcSource(data, input.Limits.MaxMetadataBytes);
                     break;
+                // A layered read takes the global light angle and altitude even with ReadMetadata off.
+                case 1037 or 1049 when !options.ReadMetadata:
+                    break;
                 default:
                     details.OtherResources.Add(new PsdResource(id, name, data));
                     break;

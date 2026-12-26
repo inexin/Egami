@@ -58,7 +58,7 @@ internal static class LayerStack
             {
                 if (node.Layer.IsVisible && node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] backdrop, out _))
                 {
-                    Filter(backdrop, canvas, canvas, share == 1 ? node.Filters : [.. node.Filters.Select(f => f with { Opacity = f.Opacity * share })], node.Mask, context, filtering);
+                    flattener.Drew(Filter(backdrop, canvas, canvas, share == 1 ? node.Filters : [.. node.Filters.Select(f => f with { Opacity = f.Opacity * share })], node.Mask, context, filtering));
                 }
 
                 continue;
@@ -81,7 +81,7 @@ internal static class LayerStack
                 Add(flattener, children, canvas, context, filtering, shares ? share * node.Layer.Opacity : 1, shares && (clipAll || node.Layer.IsClipped));
                 if (!shares && node.Filters is { Count: > 0 } && flattener.TryBackdrop(out float[] inside, out Rect drawn) && drawn.Width > 0)
                 {
-                    Filter(inside, canvas, drawn, node.Filters, null, context, filtering);
+                    flattener.Drew(Filter(inside, canvas, drawn, node.Filters, null, context, filtering));
                 }
 
                 flattener.EndGroup();
@@ -171,8 +171,11 @@ internal static class LayerStack
         return (made, bounds);
     }
 
-    /// <summary>Applies filters to the <paramref name="part"/> of a premultiplied canvas, where the <paramref name="mask"/> shows.</summary>
-    private static void Filter(float[] target, Rect canvas, Rect part, IReadOnlyList<LayerFilter> filters, StackMask? mask, EgamiContext context, LayerWork filtering)
+    /// <summary>
+    /// Applies filters to the <paramref name="part"/> of a premultiplied canvas, where the <paramref name="mask"/> shows, and
+    /// returns the part of the canvas they wrote.
+    /// </summary>
+    private static Rect Filter(float[] target, Rect canvas, Rect part, IReadOnlyList<LayerFilter> filters, StackMask? mask, EgamiContext context, LayerWork filtering)
     {
         FilterPixels buffer = Buffer(part, context);
         for (int y = 0; y < part.Height; y++)
@@ -194,6 +197,9 @@ internal static class LayerStack
                 target[to + i] += (buffer.Data[from + i] - target[to + i]) * weights[i / 4];
             }
         }
+
+        int y0 = Math.Max(bounds.Y, 0);
+        return new Rect(x0, y0, Math.Max(x1 - x0, 0), Math.Max(Math.Min(bounds.Bottom, canvas.Height) - y0, 0));
     }
 
     /// <summary>Runs each filter on the pixels in turn, giving it the room it asks for.</summary>
