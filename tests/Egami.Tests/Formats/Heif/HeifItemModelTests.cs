@@ -6,6 +6,7 @@ using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Avif;
 using Egami.Formats.Heif;
+using Egami.Formats.Iso;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -259,6 +260,28 @@ public class HeifItemModelTests
         using Raster raster = Raster.Load(WithXmp(Encoding.UTF8.GetBytes(Rdf), encoding));
         Assert.True(raster.Metadata.Xmp.IsEmpty);
         Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Avif.XmpDamaged");
+    }
+
+    [Theory]
+    [InlineData("compress")]
+    [InlineData("gzip")]
+    public void AnEditRemovesOrReplacesXmpThatCannotBeInflatedAndOtherwiseKeepsIt(string encoding)
+    {
+        byte[] packet = Encoding.UTF8.GetBytes(Rdf);
+        byte[] file = WithXmp(packet, encoding);
+
+        byte[] untouched = Edit(file, m => m.IccProfile = new byte[] { 1, 2, 3, 4 });
+        byte[] removed = Edit(file, m => m.Xmp = default);
+        byte[] replaced = Edit(file, m => m.Xmp = "<new/>"u8.ToArray());
+
+        HeifFile kept = HeifFile.Parse(untouched, "AVIF");
+        HeifItem item = Assert.Single(kept.Items, i => i.Type == IsoTypes.Mime);
+        Assert.Equal(encoding, item.ContentEncoding);
+        Assert.Equal(packet, kept.ItemData(item).ToArray());
+        Assert.DoesNotContain(HeifFile.Parse(removed, "AVIF").Items, i => i.Type == IsoTypes.Mime);
+        Assert.Equal(-1, removed.AsSpan().IndexOf(packet));
+        Assert.Equal("<new/>"u8.ToArray(), Raster.ReadMetadata(replaced).Xmp.ToArray());
+        Assert.Equal(-1, replaced.AsSpan().IndexOf(packet));
     }
 
     [Fact]

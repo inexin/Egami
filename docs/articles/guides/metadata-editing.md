@@ -140,6 +140,8 @@ edits a GIF, which keeps the XMP copy.
 
 - Coded images and samples are copied byte for byte. The `meta` box is built again, new EXIF and XMP go in an `mdat` box at
   the end of the file, what the old ones held is zeroed, and offsets past the `meta` box move as much as it grew.
+- Compressed XMP that cannot be inflated (`Avif.XmpDamaged`, `Heic.XmpDamaged`) shows in an edit as the item's stored bytes:
+  removing or setting XMP removes or replaces the item, and leaving it alone keeps the item as it was.
 - Orientation is kept in the items' `irot` and `imir` properties, which readers go by. An orientation you set in EXIF is
   written there for the image and its thumbnail, alpha, gain map and sample transform inputs. Removing the EXIF block leaves it.
 - A new ICC profile replaces the old `colr` profile. An `nclx` color description is kept, and an image that only shares the

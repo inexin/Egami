@@ -48,7 +48,7 @@ internal sealed class HeifRewrite : MetadataRewrite
 
     /// <summary>Starts a rewrite of <paramref name="heif"/>; <paramref name="image"/> is its still image, or null for a sequence.</summary>
     internal HeifRewrite(HeifFile heif, HeifImage? image, RasterMetadata metadata)
-        : base(metadata)
+        : base(WithStoredXmp(heif, metadata))
     {
         if (heif.Expanded)
         {
@@ -62,6 +62,19 @@ internal sealed class HeifRewrite : MetadataRewrite
 
         _heif = heif;
         _image = image;
+    }
+
+    // XMP that cannot be decoded loads as none. An edit sees its stored bytes instead, so that removing or setting XMP is a
+    // change that acts on the item, and leaving it alone keeps the item as it is.
+    private static RasterMetadata WithStoredXmp(HeifFile heif, RasterMetadata metadata)
+    {
+        if (metadata.Xmp.IsEmpty && heif.Items.FirstOrDefault(i => i.Type == IsoTypes.Mime && i.ContentType == XmpType && i.UnsupportedEssential == 0
+            && Array.IndexOf(i.ReferencesOf(HeifImage.Cdsc), heif.PrimaryItemId) >= 0) is HeifItem item)
+        {
+            metadata.Xmp = heif.ItemData(item).ToArray();
+        }
+
+        return metadata;
     }
 
     // A sequence's color profile is in its track, which is not rewritten.
