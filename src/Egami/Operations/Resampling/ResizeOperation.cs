@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 using Egami.Operations.Geometry;
 using Egami.Pixels;
@@ -544,18 +545,15 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     {
         Span<float> pixels = source[..(destination.Length * 4)];
         bool raw = _raw && PremulFloat;
-        for (int i = 0; i < pixels.Length; i += 4)
+        Vector128<float> bottom = Vector128.Create(least);
+        Vector128<float> below = float.IsNegativeInfinity(least) ? Vector128<float>.Zero : bottom;
+        foreach (ref Vector128<float> pixel in MemoryMarshal.Cast<float, Vector128<float>>(pixels))
         {
             // A type without alpha is opaque whatever the working alpha says, as in Store.
-            float alpha = !HasAlpha ? 1 : pixels[i + 3] > 0 ? Math.Min(pixels[i + 3], 1) : 0;
-            float scale = raw ? 1 : alpha > 0 ? 1 / alpha : 0;
-            for (int c = 0; c < 3; c++)
-            {
-                float value = pixels[i + c] * scale;
-                pixels[i + c] = value > least ? value : float.IsNegativeInfinity(least) ? 0 : least;
-            }
-
-            pixels[i + 3] = alpha;
+            float w = pixel.GetElement(3);
+            float alpha = !HasAlpha ? 1 : w > 0 ? Math.Min(w, 1) : 0;
+            Vector128<float> color = pixel * (raw ? 1 : alpha > 0 ? 1 / alpha : 0);
+            pixel = Vector128.ConditionalSelect(Vector128.GreaterThan(color, bottom), color, below).WithElement(3, alpha);
         }
 
         if (raw)

@@ -239,17 +239,36 @@ internal static class FastBlur
     /// </summary>
     internal static void Bound(Span<float> values)
     {
+        // Nearly every row has nothing to change, so it is first only read, four vectors at a time.
         Span<Vector<float>> vectors = MemoryMarshal.Cast<float, Vector<float>>(values);
         Vector<float> high = new(SumLimit), low = new(-SumLimit);
-        for (int i = 0; i < vectors.Length; i++)
+        Vector<int> within = Vector<int>.AllBitsSet;
+        int i = 0;
+        for (; i <= vectors.Length - 4; i += 4)
         {
-            Vector<float> v = vectors[i];
-            vectors[i] = Vector.ConditionalSelect(Vector.Equals(v, v), Vector.Min(Vector.Max(v, low), high), Vector<float>.Zero);
+            // NaN is never less than or equal, so it counts as outside.
+            within &= Vector.LessThanOrEqual(Vector.Abs(vectors[i]), high) & Vector.LessThanOrEqual(Vector.Abs(vectors[i + 1]), high)
+                & Vector.LessThanOrEqual(Vector.Abs(vectors[i + 2]), high) & Vector.LessThanOrEqual(Vector.Abs(vectors[i + 3]), high);
         }
 
-        for (int i = vectors.Length * Vector<float>.Count; i < values.Length; i++)
+        for (; i < vectors.Length; i++)
         {
-            values[i] = float.IsNaN(values[i]) ? 0 : Math.Clamp(values[i], -SumLimit, SumLimit);
+            within &= Vector.LessThanOrEqual(Vector.Abs(vectors[i]), high);
+        }
+
+        if (within != Vector<int>.AllBitsSet)
+        {
+            foreach (ref Vector<float> v in vectors)
+            {
+                // NaN is masked to 0 first, so the processor's own minimum and maximum are enough.
+                Vector<float> number = v & Vector.AsVectorSingle(Vector.Equals(v, v));
+                v = Vector.MinNative(Vector.MaxNative(number, low), high);
+            }
+        }
+
+        for (int j = vectors.Length * Vector<float>.Count; j < values.Length; j++)
+        {
+            values[j] = float.IsNaN(values[j]) ? 0 : Math.Clamp(values[j], -SumLimit, SumLimit);
         }
     }
 

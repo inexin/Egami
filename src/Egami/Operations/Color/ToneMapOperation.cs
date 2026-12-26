@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 using Egami.Colors;
 using Egami.Metadata;
@@ -66,10 +68,15 @@ internal sealed class ToneMapOperation(ColorTransformOptions options, HdrMetadat
     public void UpdateMetadata(RasterMetadata metadata, ColorModel? pixels) => metadata.Hdr = null;
 
     // An infinite highlight is mapped as the brightest finite one, so it comes out at the target's peak. Alpha is left as it is.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static Vector4 Finite(Vector4 v)
     {
         const float Most = 1e30f;
-        return Vector4.Clamp(v, new Vector4(-Most, -Most, -Most, float.NegativeInfinity), new Vector4(Most, Most, Most, float.PositiveInfinity));
+
+        // The limit comes first, so NaN passes through as before.
+        Vector128<float> high = Vector128.Create(Most, Most, Most, float.PositiveInfinity);
+        Vector128<float> low = Vector128.Create(-Most, -Most, -Most, float.NegativeInfinity);
+        return Vector128.MaxNative(low, Vector128.MinNative(high, v.AsVector128())).AsVector4();
     }
 
     // The file's curve, for pixels that are linear light in the raster's primaries, 1 being the curve's reference white.
