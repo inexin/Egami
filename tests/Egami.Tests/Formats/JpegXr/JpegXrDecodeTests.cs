@@ -301,6 +301,31 @@ public class JpegXrDecodeTests
     }
 
     [Fact]
+    public void TheContainersRotationStaysBesideOtherExifTags()
+    {
+        byte[] software = "test\0"u8.ToArray();
+        byte[] turned = WithTags(Read("rgb24-444-tiles"), (0x0131, 2, software.Length, software), (0xBC02, 4, 1, BitConverter.GetBytes(4)));
+        byte[] tagged = WithTags(Read("rgb24-444-tiles"), (0x0112, 3, 1, BitConverter.GetBytes((ushort)6)));
+
+        // The same file with the transformation tag (0xBC02) renamed away.
+        byte[] silent = [.. tagged];
+        int transformation = silent.AsSpan().LastIndexOf([(byte)0x02, (byte)0xBC, (byte)0x04, (byte)0x00]);
+        silent[transformation] = 0x03;
+
+        using Raster raster = Raster.Load(turned);
+        using Raster identity = Raster.Load(tagged);
+        using Raster untagged = Raster.Load(silent);
+
+        Assert.Equal(ImageOrientation.Rotate90, raster.Metadata.Exif!.Orientation);
+        Assert.Equal(ImageOrientation.Rotate90, Raster.ReadMetadata(turned).Exif!.Orientation);
+        Assert.True(raster.Metadata.Exif.TryGet(new ExifKey(0x0131, ExifIfd.Primary), out _));
+
+        // The transformation tag, here none, is what the file says; without one, an orientation tag stands.
+        Assert.Equal(ImageOrientation.Normal, identity.Metadata.Exif!.Orientation);
+        Assert.Equal(ImageOrientation.Rotate90, untagged.Metadata.Exif!.Orientation);
+    }
+
+    [Fact]
     public void ColorInfoBecomesCodePointsAndLeavesTheSamples()
     {
         byte[] plain = Read("rgb24-444-tiles");
