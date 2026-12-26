@@ -73,6 +73,22 @@ public class Jpeg2000DecodeTests
     }
 
     [Fact]
+    public void PackedHeaderSegmentsAreJoinedByTheirIndex()
+    {
+        // PPM: one tile-part's two header bytes, the segment with index 1 first.
+        byte[] ppm = [.. Marker(0x60, [1, 0xBB]), .. Marker(0x60, [0, 0, 0, 0, 2, 0xAA])];
+        J2kCodestream main = J2kCodestream.Parse(Codestream(1, 1, main: ppm), SafetyLimits.Default);
+        main.SplitPackedHeaders();
+
+        Assert.Equal(new byte[] { 0xAA, 0xBB }, main.Tiles[0]!.PacketHeaders.SelectMany(h => h.ToArray()));
+
+        byte[] ppt = [.. Marker(0x61, [2, 0xCC]), .. Marker(0x61, [0, 0xAA]), .. Marker(0x61, [1, 0xBB])];
+        J2kCodestream tile = J2kCodestream.Parse(Codestream(1, 1, tileParts: [TilePart(0, ppt)]), SafetyLimits.Default);
+
+        Assert.Equal(new byte[] { 0xAA, 0xBB, 0xCC }, tile.Tiles[0]!.PacketHeaders.SelectMany(h => h.ToArray()));
+    }
+
+    [Fact]
     public void TheStructureLimitCountsEveryComponentsLevels()
     {
         // The first component has no decomposition levels and the other 16,383 have 32: two tiles of them are over the limit

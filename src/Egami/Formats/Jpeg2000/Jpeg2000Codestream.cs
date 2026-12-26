@@ -201,7 +201,7 @@ internal sealed class J2kCodestream
     internal List<J2kProgressionChange> ProgressionChanges { get; } = [];
 
     /// <summary>Gets the PPM packed packet headers, in tile-part order across the codestream.</summary>
-    internal List<ReadOnlyMemory<byte>> PackedHeaders { get; } = [];
+    internal List<(byte Index, ReadOnlyMemory<byte> Body)> PackedHeaders { get; } = [];
 
     internal List<string> Comments { get; } = [];
 
@@ -298,7 +298,7 @@ internal sealed class J2kCodestream
                 case Ppm:
                     if (body.Length >= 1)
                     {
-                        ReadPpm(memory.Slice(at + 5, length - 3));
+                        ReadPpm(body[0], memory.Slice(at + 5, length - 3));
                     }
 
                     break;
@@ -719,11 +719,11 @@ internal sealed class J2kCodestream
         }
     }
 
-    private void ReadPpm(ReadOnlyMemory<byte> body)
+    private void ReadPpm(byte index, ReadOnlyMemory<byte> body)
     {
         // Zppm orders the segments; PPM bodies hold Nppm and Ippm pairs, which may run across segments, so keep the bytes and
-        // split them when tiles ask (by concatenating every PPM body in order).
-        PackedHeaders.Add(body);
+        // split them when tiles ask (by concatenating every PPM body in that order).
+        PackedHeaders.Add((index, body));
     }
 
     private void ReadComment(ReadOnlySpan<byte> body)
@@ -802,6 +802,7 @@ internal sealed class J2kCodestream
             tileData.PartsSeen++;
             int p = at + 12;
             bool first = tpsot == 0;
+            List<(byte Index, ReadOnlyMemory<byte> Body)>? packed = null;
             while (true)
             {
                 if (p + 2 > end)
@@ -866,7 +867,7 @@ internal sealed class J2kCodestream
                     case Ppt:
                         if (body.Length >= 1)
                         {
-                            tileData.PacketHeaders.Add(memory.Slice(p + 5, length - 3));
+                            (packed ??= []).Add((body[0], memory.Slice(p + 5, length - 3)));
                         }
 
                         break;
@@ -885,6 +886,12 @@ internal sealed class J2kCodestream
                 }
 
                 p += 2 + length;
+            }
+
+            if (packed is not null)
+            {
+                // Zppt orders a tile-part header's packed headers (A.7.5).
+                tileData.PacketHeaders.AddRange(packed.OrderBy(h => h.Index).Select(h => h.Body));
             }
 
             tileData.Parts.Add(memory[p..(int)end]);
@@ -942,12 +949,12 @@ internal sealed class J2kCodestream
             return;
         }
 
-        byte[] joined = new byte[PackedHeaders.Sum(h => h.Length)];
+        byte[] joined = new byte[PackedHeaders.Sum(h => h.Body.Length)];
         int at = 0;
-        foreach (ReadOnlyMemory<byte> header in PackedHeaders)
+        foreach ((_, ReadOnlyMemory<byte> body) in PackedHeaders.OrderBy(h => h.Index))
         {
-            header.Span.CopyTo(joined.AsSpan(at));
-            at += header.Length;
+            body.Span.CopyTo(joined.AsSpan(at));
+            at += body.Length;
         }
 
         int position = 0;
