@@ -379,6 +379,9 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     /// <summary>Egami's 8-bit premultiplied types: their stored values are already the working form.</summary>
     internal static readonly bool Premul8 = typeof(TPixel) == typeof(PremulRgba8) || typeof(TPixel) == typeof(PremulBgra8);
 
+    /// <summary>Types whose color samples are floats, which hold values outside 0..1.</summary>
+    internal static readonly bool Floating = TPixel.Layout.ChannelType is PixelChannelType.Float32 or PixelChannelType.Float16;
+
     /// <summary>Egami's float premultiplied type.</summary>
     internal static readonly bool PremulFloat = typeof(TPixel) == typeof(PremulRgbaF32);
 
@@ -492,6 +495,68 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
                 bytes[i + 3] = (byte)(int)((pixels[i + 3] * 255f) + 0.5f);
             }
 
+            return;
+        }
+
+        if (_linear)
+        {
+            FromLinear(pixels);
+        }
+
+        PixelConvert.Convert<RgbaF32, TPixel>(MemoryMarshal.Cast<float, RgbaF32>(pixels), destination);
+    }
+
+    /// <summary>
+    /// <see cref="Store"/> for results that only the type's own range may limit: a float type keeps values outside 0..1, and a
+    /// premultiplied float row is written as it is. Alpha is still kept in 0..1 for every other type.
+    /// </summary>
+    internal void StoreUnclamped(Span<float> source, Span<TPixel> destination)
+    {
+        Span<float> pixels = source[..(destination.Length * 4)];
+        if (_raw && PremulFloat)
+        {
+            pixels.CopyTo(MemoryMarshal.Cast<TPixel, float>(destination));
+            return;
+        }
+
+        for (int i = 3; i < pixels.Length; i += 4)
+        {
+            pixels[i] = pixels[i] > 0 ? Math.Min(pixels[i], 1) : 0;
+        }
+
+        if (Floating)
+        {
+            StoreFloat(pixels, destination, float.NegativeInfinity);
+            return;
+        }
+
+        Store(pixels, destination, opaque: false);
+    }
+
+    /// <summary>
+    /// Stores working pixels into a float type without the upper limit of <see cref="Store"/>: colors are divided by alpha and kept
+    /// no lower than <paramref name="least"/>. The source is used as scratch.
+    /// </summary>
+    internal void StoreFloat(Span<float> source, Span<TPixel> destination, float least)
+    {
+        Span<float> pixels = source[..(destination.Length * 4)];
+        bool raw = _raw && PremulFloat;
+        for (int i = 0; i < pixels.Length; i += 4)
+        {
+            float alpha = pixels[i + 3] > 0 ? Math.Min(pixels[i + 3], 1) : 0;
+            float scale = raw ? 1 : alpha > 0 ? 1 / alpha : 0;
+            for (int c = 0; c < 3; c++)
+            {
+                float value = pixels[i + c] * scale;
+                pixels[i + c] = value > least ? value : float.IsNegativeInfinity(least) ? 0 : least;
+            }
+
+            pixels[i + 3] = alpha;
+        }
+
+        if (raw)
+        {
+            pixels.CopyTo(MemoryMarshal.Cast<TPixel, float>(destination));
             return;
         }
 

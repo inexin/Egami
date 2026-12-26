@@ -1,5 +1,6 @@
 using Egami.Colors;
 using Egami.Metadata;
+using Egami.Operations.Geometry;
 using Egami.Pixels;
 
 namespace Egami.Operations.Color;
@@ -25,7 +26,8 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
     {
         if (ColorTransform.ModelOf<TPixel>() is not ColorModel model)
         {
-            return;   // an alpha mask has no color
+            OperationRows.CopyIfSeparate(input);   // an alpha mask has no color
+            return;
         }
 
         ColorProfile from = ForPixels(source ?? ColorProfile.Srgb, model);
@@ -52,7 +54,26 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
         });
     }
 
-    public void UpdateMetadata(RasterMetadata metadata) => metadata.SetColorProfile(target, options);
+    public void UpdateMetadata(RasterMetadata metadata, ColorModel? pixels) => Record(metadata, target, options, pixels);
+
+    /// <summary>
+    /// Records that pixels of <paramref name="pixels"/> are now in <paramref name="target"/>: gray pixels keep what the target says of
+    /// curve and white, but a profile written into the file is a gray one.
+    /// </summary>
+    internal static void Record(RasterMetadata metadata, ColorProfile target, ColorTransformOptions options, ColorModel? pixels)
+    {
+        metadata.SetColorProfile(target, options);
+        FitProfile(metadata, target, pixels);
+    }
+
+    /// <summary>Replaces a recorded profile for <paramref name="target"/> with its gray form when the pixels are gray.</summary>
+    internal static void FitProfile(RasterMetadata metadata, ColorProfile target, ColorModel? pixels)
+    {
+        if (pixels == ColorModel.Gray && !metadata.IccProfile.IsEmpty && ForPixels(target, ColorModel.Gray) is { Model: ColorModel.Gray } gray)
+        {
+            metadata.IccProfile = gray.ToIcc();
+        }
+    }
 
     /// <summary>
     /// Returns the encoding as pixels of <paramref name="model"/> read it: gray pixels take an RGB encoding's curve and white.
@@ -77,5 +98,7 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
 /// <summary>A step that changes what the pixels' color values mean, and so the metadata that says it.</summary>
 internal interface IUpdatesColor
 {
-    void UpdateMetadata(RasterMetadata metadata);
+    /// <param name="metadata">The raster's metadata.</param>
+    /// <param name="pixels">The color model of the raster's pixels, when the caller knows it.</param>
+    void UpdateMetadata(RasterMetadata metadata, ColorModel? pixels);
 }

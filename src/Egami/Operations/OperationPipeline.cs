@@ -394,7 +394,7 @@ internal static class OperationPipeline
         /// Operation.GainMapDropped. A geo-reference follows steps that keep the pixel grid's axes and is dropped by any other
         /// geometry step, reported as Operation.GeoReferenceDropped.
         /// </summary>
-        internal void UpdateMetadata(RasterMetadata metadata, Size input, EgamiContext? context = null)
+        internal void UpdateMetadata(RasterMetadata metadata, Size input, EgamiContext? context = null, Colors.ColorModel? pixels = null)
         {
             if (Steps.Count > 0)
             {
@@ -411,7 +411,7 @@ internal static class OperationPipeline
             {
                 if (Steps[i] is Color.IUpdatesColor color)
                 {
-                    color.UpdateMetadata(metadata);
+                    color.UpdateMetadata(metadata, pixels);
                     metadata.GainMap = null;
                 }
                 else if (Steps[i] is IUpdatesMetadata updates)

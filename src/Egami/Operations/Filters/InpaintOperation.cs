@@ -18,7 +18,7 @@ namespace Egami.Operations.Filters;
 /// and level (the paper's dir, dst and lev). Filled values are mixed with the originals by the mask's coverage and written
 /// last. Inside a scope it runs on the whole image, the mask moving with it, and only the scope's area is kept.
 /// </summary>
-internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, INeighbourhoodStep
+internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, INeighbourhoodStep, Geometry.IHoldsBuffers
 {
     /// <summary>The largest radius.</summary>
     internal const int MaxRadius = 50;
@@ -32,6 +32,7 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
     private readonly Mask _mask;
     private readonly InpaintOptions _options;
     private readonly Disc _disc;
+    private SelfCopy _self;
 
     internal InpaintOperation(Mask mask, InpaintOptions options)
     {
@@ -42,6 +43,8 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
 
     /// <summary>Gets <see langword="null"/>: a part of the hole reads as far as it reaches, so a scope fills on the whole image.</summary>
     public (int X, int Y)? Reach => null;
+
+    public void ReleaseBuffers() => _self.Release();
 
     public Size OutputSize(Size input) => input;
 
@@ -54,10 +57,10 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         OperationRows.CopyIfSeparate(input);
-        Raster? snapshot = _mask.Source.HasPlane(input.Destination) ? _mask.Source.Derive(_ => { }) : null;
+        Raster read = _self.Read(_mask.Source, input);
         try
         {
-            MaskCoverage coverage = new(snapshot is null ? _mask : _mask with { Source = snapshot });
+            MaskCoverage coverage = new(ReferenceEquals(read, _mask.Source) ? _mask : _mask with { Source = read });
             using HoleMap holes = HoleMap.Build(coverage, input.Source.Width, input.Source.Height, _options.Grow, input.CancellationToken);
             if (holes.Components > 0)
             {
@@ -66,7 +69,7 @@ internal sealed class InpaintOperation : IRasterOperation, IAreaTranslatable, IN
         }
         finally
         {
-            snapshot?.Dispose();
+            _self.Done(input);
         }
     }
 

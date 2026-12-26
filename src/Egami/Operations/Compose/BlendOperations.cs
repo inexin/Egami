@@ -48,8 +48,12 @@ internal sealed class BlendColorOperation(Rgba8 color, BlendMode mode, float opa
 /// Only the overlap changes, as with DrawImage. The source is read as <see cref="RgbaF32"/>, so its full precision takes part.
 /// </summary>
 internal sealed class DrawArithmeticOperation(Raster image, Point position, float k1, float k2, float k3, float k4, bool clamp)
-    : IRasterOperation, Scopes.IAreaTranslatable
+    : IRasterOperation, Scopes.IAreaTranslatable, IHoldsBuffers
 {
+    private SelfCopy _self;
+
+    public void ReleaseBuffers() => _self.Release();
+
     public IRasterOperation? InArea(Rect area)
     {
         return new DrawArithmeticOperation(image, new Point(position.X - area.X, position.Y - area.Y), k1, k2, k3, k4, clamp);
@@ -70,7 +74,7 @@ internal sealed class DrawArithmeticOperation(Raster image, Point position, floa
             return;
         }
 
-        Raster source = image.HasPlane(input.Source) || image.HasPlane(input.Destination) ? image.Derive(_ => { }) : image;
+        Raster source = _self.Read(image, input);
         try
         {
             RowConverter<TPixel> converter = new(null, inksAsRgb: true);
@@ -105,7 +109,14 @@ internal sealed class DrawArithmeticOperation(Raster image, Point position, floa
 
                         converter.Load(destination, d);
                         Combine(s, d);
-                        converter.Store(d, destination, opaque: false);
+                        if (clamp)
+                        {
+                            converter.Store(d, destination, opaque: false);
+                        }
+                        else
+                        {
+                            converter.StoreUnclamped(d, destination);
+                        }
                     }
                 }
                 finally
@@ -117,10 +128,7 @@ internal sealed class DrawArithmeticOperation(Raster image, Point position, floa
         }
         finally
         {
-            if (!ReferenceEquals(source, image))
-            {
-                source.Dispose();
-            }
+            _self.Done(input);
         }
     }
 

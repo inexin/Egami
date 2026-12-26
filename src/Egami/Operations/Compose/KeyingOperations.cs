@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -43,12 +44,14 @@ internal readonly struct FuzzColor
 internal static class FloodFill
 {
     /// <summary>
-    /// Marks every pixel connected to <paramref name="seed"/> whose color matches the seed's, a scanline fill on one thread. The
-    /// visited set is one bit a pixel, and the runs still to look at are a stack of them; both come from
-    /// <paramref name="memory"/>, so they count against MaxTotalBytes.
+    /// Marks every pixel connected to <paramref name="seed"/> whose color matches the seed's, a scanline fill on one thread. A row
+    /// is compared with the seed's color once, when the fill first reaches it. The matches and the visited set are one bit a pixel
+    /// each, and the runs still to look at are a stack of them; all come from <paramref name="memory"/>, so they count against
+    /// MaxTotalBytes.
     /// </summary>
     /// <returns>The marked pixels, one bit each, row by row; the caller disposes it.</returns>
-    internal static IMemoryOwner<byte> Region<TPixel>(PixelPlane<TPixel> plane, Point seed, float tolerance, Connectivity connectivity, IPixelMemorySource memory)
+    internal static IMemoryOwner<byte> Region<TPixel>(
+        PixelPlane<TPixel> plane, Point seed, float tolerance, Connectivity connectivity, IPixelMemorySource memory, CancellationToken cancellationToken = default)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int width = plane.Width, height = plane.Height;
@@ -56,41 +59,60 @@ internal static class FloodFill
         IMemoryOwner<byte> owner = memory.Allocate((int)((bits + 7) / 8), ClearMode.Zero);
         Span<byte> marked = owner.Memory.Span;
         RgbaF32[] buffer = ArrayPool<RgbaF32>.Shared.Rent(width);
+        IMemoryOwner<byte>? matchOwner = null;
+        byte[]? compared = null;
         Runs pending = default;
         try
         {
+            matchOwner = memory.Allocate((int)((bits + 7) / 8), ClearMode.Zero);
+            Span<byte> matches = matchOwner.Memory.Span;
+            compared = ArrayPool<byte>.Shared.Rent(height);
+            compared.AsSpan(0, height).Clear();
             Span<RgbaF32> row = buffer.AsSpan(0, width);
             PixelConvert.Convert<TPixel, RgbaF32>(plane.Row(seed.Y), row);
             FuzzColor target = new(row[seed.X]);
             double threshold = FuzzColor.Threshold(tolerance);
-            int cachedRow = seed.Y;
+            int popped = 0;
             pending = new Runs(memory);
             pending.Push(seed.X, seed.X, seed.Y);
             int reach = connectivity == Connectivity.Eight ? 1 : 0;
             while (pending.TryPop(out int first, out int last, out int y))
             {
-                if (cachedRow != y)
+                if ((popped++ & 255) == 0)
                 {
-                    PixelConvert.Convert<TPixel, RgbaF32>(plane.Row(y), row);
-                    cachedRow = y;
+                    cancellationToken.ThrowIfCancellationRequested();
                 }
 
                 long line = (long)y * width;
+                if (compared[y] == 0)
+                {
+                    compared[y] = 1;
+                    cancellationToken.ThrowIfCancellationRequested();
+                    PixelConvert.Convert<TPixel, RgbaF32>(plane.Row(y), row);
+                    for (int x = 0; x < width; x++)
+                    {
+                        if (!(target.Distance2(row[x]) > threshold))
+                        {
+                            Mark(matches, line + x);
+                        }
+                    }
+                }
+
                 for (int x = first; x <= last; x++)
                 {
-                    if (Marked(marked, line + x) || target.Distance2(row[x]) > threshold)
+                    if (Marked(marked, line + x) || !Marked(matches, line + x))
                     {
                         continue;
                     }
 
                     // Extend left and right along the row, then queue what is not yet marked above and below the span.
                     int left = x, right = x;
-                    while (left > 0 && !Marked(marked, line + left - 1) && target.Distance2(row[left - 1]) <= threshold)
+                    while (left > 0 && !Marked(marked, line + left - 1) && Marked(matches, line + left - 1))
                     {
                         left--;
                     }
 
-                    while (right < width - 1 && !Marked(marked, line + right + 1) && target.Distance2(row[right + 1]) <= threshold)
+                    while (right < width - 1 && !Marked(marked, line + right + 1) && Marked(matches, line + right + 1))
                     {
                         right++;
                     }
@@ -141,6 +163,12 @@ internal static class FloodFill
         finally
         {
             pending.Dispose();
+            matchOwner?.Dispose();
+            if (compared is not null)
+            {
+                ArrayPool<byte>.Shared.Return(compared);
+            }
+
             ArrayPool<RgbaF32>.Shared.Return(buffer);
         }
 
@@ -397,11 +425,13 @@ internal sealed class FloodFillOperation(Point seed, Rgba8 fill, float tolerance
     {
         OperationRows.CopyIfSeparate(input);
         PixelPlane<TPixel> plane = input.Destination;
-        using IMemoryOwner<byte> region = FloodFill.Region(plane, seed, tolerance, connectivity, (IPixelMemorySource?)input.Memory ?? input.Context.Memory);
+        using IMemoryOwner<byte> region = FloodFill.Region(
+            plane, seed, tolerance, connectivity, (IPixelMemorySource?)input.Memory ?? input.Context.Memory, input.CancellationToken);
         TPixel color = TPixel.FromRgba8(fill);
         ReadOnlySpan<byte> marked = region.Memory.Span;
         for (int y = 0; y < plane.Height; y++)
         {
+            input.CancellationToken.ThrowIfCancellationRequested();
             Span<TPixel> row = plane.Row(y);
             long start = (long)y * plane.Width;
             for (int x = 0; x < row.Length; x++)
@@ -424,9 +454,12 @@ internal static class Keying
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int width = input.Destination.Width;
+
+        // Inks do not survive the trip through RGB, so on CMYK only the pixels the edit changed are written back.
+        bool ink = CmykInk.Is<TPixel>();
         input.ForEachBand((start, end) =>
         {
-            RgbaF32[] buffer = ArrayPool<RgbaF32>.Shared.Rent(width);
+            RgbaF32[] buffer = ArrayPool<RgbaF32>.Shared.Rent(ink ? 2 * width : width);
             try
             {
                 Span<RgbaF32> rgba = buffer.AsSpan(0, width);
@@ -434,9 +467,21 @@ internal static class Keying
                 {
                     Span<TPixel> row = input.Destination.Row(y);
                     PixelConvert.Convert<TPixel, RgbaF32>(row, rgba);
+                    if (ink)
+                    {
+                        rgba.CopyTo(buffer.AsSpan(width, width));
+                    }
+
                     if (edit(y, rgba))
                     {
-                        PixelConvert.Convert<RgbaF32, TPixel>(rgba, row);
+                        if (ink)
+                        {
+                            WriteChanged(rgba, buffer.AsSpan(width, width), row);
+                        }
+                        else
+                        {
+                            PixelConvert.Convert<RgbaF32, TPixel>(rgba, row);
+                        }
                     }
                 }
             }
@@ -445,5 +490,28 @@ internal static class Keying
                 ArrayPool<RgbaF32>.Shared.Return(buffer);
             }
         });
+    }
+
+    /// <summary>Converts back the runs of pixels that differ from <paramref name="before"/>.</summary>
+    private static void WriteChanged<TPixel>(ReadOnlySpan<RgbaF32> rgba, ReadOnlySpan<RgbaF32> before, Span<TPixel> row)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        ReadOnlySpan<Vector4> now = MemoryMarshal.Cast<RgbaF32, Vector4>(rgba), was = MemoryMarshal.Cast<RgbaF32, Vector4>(before);
+        for (int x = 0; x < row.Length; x++)
+        {
+            if (now[x] == was[x])
+            {
+                continue;
+            }
+
+            int end = x + 1;
+            while (end < row.Length && now[end] != was[end])
+            {
+                end++;
+            }
+
+            PixelConvert.Convert<RgbaF32, TPixel>(rgba[x..end], row[x..end]);
+            x = end;
+        }
     }
 }

@@ -760,7 +760,7 @@ public sealed partial class RasterOps
         if (planned.Count == 1 && planned[0] is Tone.FilterOperation or ColorMatrixOperation)
         {
             Tone.FilterOperation filter = planned[0] as Tone.FilterOperation ?? Tone.FilterOperation.From((ColorMatrixOperation)planned[0]);
-            return Add(new Tone.FilterOperation(filter.Filter.OnlyChannels(channels)));
+            return Add(new Tone.FilterOperation(filter.Filter.OnlyChannels(channels), opaque: filter.Opaque?.OnlyChannels(channels)));
         }
 
         return Add(new Scopes.ChannelScopeOperation(channels, steps));

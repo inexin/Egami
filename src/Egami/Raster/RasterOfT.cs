@@ -150,7 +150,7 @@ public sealed class Raster<TPixel> : Raster
             throw;
         }
 
-        plan.UpdateMetadata(Metadata, new Size(Width, Height), Context);
+        plan.UpdateMetadata(Metadata, new Size(Width, Height), Context, Colors.ColorTransform.ModelOf<TPixel>());
         if (plan.ChangesGeometry(new Size(Width, Height)))
         {
             ClearStoredLayout(_frames);
@@ -408,7 +408,7 @@ public sealed class Raster<TPixel> : Raster
         }
 
         RasterMetadata metadata = derived;
-        plan.UpdateMetadata(metadata, new Size(Width, Height), Context);
+        plan.UpdateMetadata(metadata, new Size(Width, Height), Context, Colors.ColorTransform.ModelOf<TPixel>());
         if (plan.ChangesGeometry(new Size(Width, Height)))
         {
             ClearStoredLayout(frames);
@@ -600,7 +600,7 @@ public sealed class Raster<TPixel> : Raster
         }
 
         RasterMetadata metadata = Metadata.Copy();
-        metadata.SetColorProfile(target, options);
+        Operations.Color.ConvertColorOperation.Record(metadata, target, options, Colors.ColorTransform.ModelOf<TTo>());
         return new Raster<TTo>(frames, metadata, Context);
     }
 
