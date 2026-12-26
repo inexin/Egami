@@ -438,6 +438,6 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
         long tileWidth = J2kTier2.CeilShift(Math.Min(stream.TileWidth, stream.Width - stream.OffsetX), reduce);
         long tileHeight = J2kTier2.CeilShift(Math.Min(stream.TileHeight, stream.Height - stream.OffsetY), reduce);
         long tile = Math.Min(samples, tileWidth * tileHeight * stream.Components.Length);
-        return (samples + tile) * 4;
+        return (samples + (tile * CoefficientSamples(stream))) * 4;
     }
 }

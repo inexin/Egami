@@ -130,8 +130,11 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         }
 
         long tile = Math.Min(samples, (long)Math.Min(stream.TileWidth, stream.Width - stream.OffsetX) * Math.Min(stream.TileHeight, stream.Height - stream.OffsetY) * stream.Components.Length);
-        return (samples + tile) * 4;
+        return (samples + (tile * CoefficientSamples(stream))) * 4;
     }
+
+    /// <summary>Returns a coefficient's size in samples: 2 when a component is deep enough for 64-bit ones.</summary>
+    private static int CoefficientSamples(J2kCodestream stream) => stream.Components.Any(c => c.Precision >= 28) ? 2 : 1;
 
     private static Raster<TPixel> Decode<TPixel>(EgamiInput input, Jp2File file, J2kCodestream stream, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
