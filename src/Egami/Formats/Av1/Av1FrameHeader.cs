@@ -489,7 +489,7 @@ internal sealed class Av1FrameHeader
         }
 
         DisableFrameEndUpdateCdf = s.ReducedStillPictureHeader || DisableCdfUpdate || r.Flag();
-        TileInfo(ref r);
+        TileInfo(ref r, formatName);
         QuantizationParams(ref r);
         SegmentationParams(ref r);
         DeltaParams(ref r);
@@ -911,7 +911,7 @@ internal sealed class Av1FrameHeader
         }
     }
 
-    private void TileInfo(ref Av1BitReader r)
+    private void TileInfo(ref Av1BitReader r, string formatName)
     {
         bool sb128 = Sequence.Use128x128Superblock;
         int sbCols = sb128 ? (MiCols + 31) >> 5 : (MiCols + 15) >> 4;
@@ -958,6 +958,7 @@ internal sealed class Av1FrameHeader
             int widestTileSb = 0;
             for (int startSb = 0; startSb < sbCols;)
             {
+                CheckTileCount(cols.Count, formatName);
                 cols.Add(startSb << sbShift);
                 int maxWidth = Math.Min(sbCols - startSb, maxTileWidthSb);
                 int sizeSb = (int)r.NonSymmetric((uint)maxWidth) + 1;
@@ -969,6 +970,7 @@ internal sealed class Av1FrameHeader
             int maxTileHeightSb = Math.Max(maxAreaSb / widestTileSb, 1);
             for (int startSb = 0; startSb < sbRows;)
             {
+                CheckTileCount(rows.Count, formatName);
                 rows.Add(startSb << sbShift);
                 int maxHeight = Math.Min(sbRows - startSb, maxTileHeightSb);
                 startSb += (int)r.NonSymmetric((uint)maxHeight) + 1;
@@ -988,6 +990,15 @@ internal sealed class Av1FrameHeader
         {
             ContextUpdateTileId = (int)r.Bits(TileRowsLog2 + TileColsLog2);
             TileSizeBytes = (int)r.Bits(2) + 1;
+        }
+    }
+
+    /// <summary>Refuses a tile column or row past the 64th (MAX_TILE_COLS and MAX_TILE_ROWS), which non-uniform spacing can code.</summary>
+    private static void CheckTileCount(int before, string formatName)
+    {
+        if (before == 64)
+        {
+            throw new CorruptDataException(formatName, -1, "An AV1 frame has more than 64 tile columns or rows.");
         }
     }
 
