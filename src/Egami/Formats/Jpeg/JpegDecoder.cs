@@ -528,7 +528,13 @@ internal sealed partial class JpegDecoder<TPixel> : IDisposable
                     {
                         // The row was entropy-decoded ahead on the producer thread.
                         _filled!.Wait();
-                        _producerFailure?.Throw();
+                        if (_producerFailure is { } failure)
+                        {
+                            // The producer has ended: its signal goes back, so every later read fails too instead of waiting.
+                            _filled.Release();
+                            failure.Throw();
+                        }
+
                         TransformRow(next, _pullOrder, PullSlot(next));
                         _free!.Release();
                     }
@@ -1481,7 +1487,7 @@ internal sealed partial class JpegDecoder<TPixel> : IDisposable
                     }
                 }
 
-                if (arithmetic is not null ? ArithmeticFailed(reader, arithmetic, Ended) : reader.PastEndWith(available) && !reader.AtRestartMarker)
+                if (arithmetic is not null ? ArithmeticFailed(reader, arithmetic, Ended) : DataRanOut(reader, reader.PastEndWith(available)))
                 {
                     reader.Store(bits, available);
                     if (arithmetic is null)
@@ -1563,12 +1569,28 @@ internal sealed partial class JpegDecoder<TPixel> : IDisposable
     /// </summary>
     private bool EndedEarly(JpegBitReader reader, string message)
     {
-        if (reader.PastEnd && !reader.AtRestartMarker)
+        if (DataRanOut(reader, reader.PastEnd))
         {
             Problem("Jpeg.DataEnded", message);
             return true;
         }
 
+        return false;
+    }
+
+    /// <summary>
+    /// Returns whether the data ended within the MCU just decoded, <paramref name="pastEnd"/> saying whether it used padding. At a
+    /// restart marker only the rest of the interval is lost, which is reported here and the decode goes on; a file with no restart
+    /// interval has no such boundary, so a restart marker ends its data like any other.
+    /// </summary>
+    private bool DataRanOut(JpegBitReader reader, bool pastEnd)
+    {
+        if (!pastEnd || !reader.AtRestartMarker || _header.RestartInterval == 0)
+        {
+            return pastEnd;
+        }
+
+        Problem("Jpeg.DataEnded", "A restart interval's data ends early. The rest of the interval is damaged.");
         return false;
     }
 

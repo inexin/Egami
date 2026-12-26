@@ -46,7 +46,6 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
     {
         RasterMetadata metadata = new();
         CopyMetadata(JpegSegmentReader.ReadHeader(input, options), metadata);
-        metadata.MergeExtendedXmp();
         return metadata;
     }
 
@@ -243,5 +242,6 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
 
         // Header warnings come first; the decoder added its own to the target already.
         target.WarningList.Prepend(source.WarningList);
+        target.MergeExtendedXmp();
     }
 }

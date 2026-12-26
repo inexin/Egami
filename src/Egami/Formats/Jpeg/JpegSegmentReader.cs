@@ -886,6 +886,7 @@ internal static class JpegSegmentReader
             if (extended.IsComplete)
             {
                 header.Details.ExtendedXmp = extended.Data;
+                header.Details.ExtendedXmpGuid = extended.Guid;
             }
             else
             {

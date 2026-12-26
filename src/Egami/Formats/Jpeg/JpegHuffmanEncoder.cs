@@ -126,17 +126,18 @@ internal sealed class JpegHuffmanCodes
         }
 
         // Count the codes of each length, then move codes longer than 16 bits up the tree (figure K.3).
-        Span<int> bits = stackalloc int[33];
+        // A code size can reach one less than the symbols, 256, when the frequencies grow as fast as Fibonacci numbers.
+        Span<int> bits = stackalloc int[257];
         bits.Clear();
         for (int i = 0; i <= 256; i++)
         {
             if (codeSize[i] > 0)
             {
-                bits[Math.Min(codeSize[i], 32)]++;
+                bits[codeSize[i]]++;
             }
         }
 
-        for (int i = 32; i > 16; i--)
+        for (int i = 256; i > 16; i--)
         {
             while (bits[i] > 0)
             {
@@ -170,7 +171,7 @@ internal sealed class JpegHuffmanCodes
         // Symbols in order of code length, then number (figure K.4).
         Span<byte> symbols = stackalloc byte[256];
         int symbolCount = 0;
-        for (int length = 1; length <= 32; length++)
+        for (int length = 1; length <= 256; length++)
         {
             for (int s = 0; s < 256; s++)
             {

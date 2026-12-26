@@ -186,7 +186,8 @@ public sealed class JpegWriterOptions : WriterOptions
     /// image, written at <see cref="Quality"/>, and <see cref="Colors.GainMap.Create"/> makes the map that brings the HDR raster
     /// back, written after it as <see cref="KeepGainMap"/> says. To choose the SDR rendition yourself, set
     /// <see cref="Metadata.RasterMetadata.GainMap"/> of the SDR raster to <see cref="Colors.GainMap.Create"/>'s map and save that.
-    /// Needs the whole raster, so a streamed encode throws <see cref="NotSupportedException"/>.
+    /// Needs the whole raster, so a streamed encode throws <see cref="NotSupportedException"/>. The base image is 8-bit color, so
+    /// <see cref="ColorType"/> and <c>Precision</c> are not applied (reported as <c>Save.OptionIgnored</c>).
     /// </summary>
     /// <example>
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Hdr.cs" region="gain-map-write"/>

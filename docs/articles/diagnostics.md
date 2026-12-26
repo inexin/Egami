@@ -441,6 +441,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jpeg.ScanRepeated` | Warning | A lossless scan codes only components earlier scans coded; it was skipped |
 | `Jpeg.SegmentTruncated` | Warning | A segment between scans is cut off |
 | `Jpeg.StrayBytes` | Warning | Stray bytes between segments after a scan were skipped |
+| `Jpeg.TransformSkipped` | Warning | A lossless transform had no whole MCU to mirror on an edge, so it left that edge, or the whole image for auto-orientation, as it was |
 | `Jpeg.ThumbnailDropped` | Warning | A lossless transform could not turn the EXIF thumbnail with the image (it is not a JPEG, or is damaged); it was left out |
 | `Jpeg2000.ChannelsDropped` | Warning | Channels that are neither color nor alpha (by the channel definitions, or beyond the color space's count), or the alpha of a CMYK image, were not loaded |
 | `Jpeg2000.ExtraCodestreams` | Warning | A JPX file holds several codestreams; only the first was read |
@@ -589,6 +590,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Save.ConvertedToRgb` | Warning | The format holds no CMYK; the inks were converted to RGB |
 | `Save.DepthReduced` | Warning | Samples deeper than the format holds were rounded, or floating-point samples clipped to integers |
 | `Save.FramesDropped` | Warning | The format holds one image here; only the first frame was written |
+| `Save.OptionIgnored` | Warning | An option the format cannot honor for this save was not applied |
 | `Save.GainMapDropped` | Warning | The format holds no gain map, or the map no longer fits the image; the SDR base was written without it |
 | `Save.HdrClipped` | Warning | An HDR raster with light above reference white was saved to a format that holds 0 to 1; the highlights were clipped and ToneMap would have kept them |
 | `Save.IcnsFitted` | Warning | A raster that is not one of ICNS's entry sizes was fitted to the largest one it fills |

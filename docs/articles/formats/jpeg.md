@@ -137,7 +137,7 @@ the same pixels as the file `jpegtran` makes with the same switches, on every su
 | --- | --- | --- |
 | `Operation` | `None` | `FlipHorizontal`, `FlipVertical`, `Rotate90`, `Rotate180`, `Rotate270`, `Transpose`, `Transverse`, or `AutoOrient`: what the EXIF orientation needs, then the tag is reset to normal |
 | `Crop` | none | The area to keep, after the operation; its top-left corner moves to the MCU grid (8 or 16 pixels), as `jpegtran -crop` does |
-| `Grayscale` | `false` | Keeps only luma: a gray file with no loss. YCbCr files only |
+| `Grayscale` | `false` | Keeps only luma: a gray file with no loss. YCbCr files only, with luma sampled at least as much as chroma |
 | `Edges` | `Trim` | What happens at a mirrored edge that is not a whole number of MCUs (below) |
 | `Progressive` | `false` | Writes progressive scans, as `JpegWriterOptions.Progressive` does |
 | `OptimizeHuffman` | `true` | Tables built for the result, a few percent smaller than the standard ones |
@@ -147,7 +147,9 @@ the same pixels as the file `jpegtran` makes with the same switches, on every su
 A block of 8 × 8 pixels moves as a whole, so an edge that is not a whole number of MCUs (8 pixels, or 16 with subsampled chroma)
 cannot be mirrored to the other side intact. `JpegTransformEdges.Trim` drops that partial MCU from each mirrored edge, so the image loses up to 15
 pixels there, as `jpegtran -trim` does; `Strict` throws instead, as `-perfect` does; `Keep` leaves it in place unmirrored, as
-`jpegtran` does by default. Edges that are not mirrored keep every pixel, and `Transpose` never loses any.
+`jpegtran` does by default. Edges that are not mirrored keep every pixel, and `Transpose` never loses any. Where trimming would
+leave no whole MCU on a mirrored axis, that axis stays as it is, and `AutoOrient` turns nothing and keeps the orientation; both
+add a `Jpeg.TransformSkipped` warning.
 
 EXIF's pixel dimensions follow the result, and its thumbnail gets the same rotation, flip and gray conversion; after a crop the
 thumbnail is dropped, since it would still show the whole picture. An MPF index (the extra images some cameras append) is
