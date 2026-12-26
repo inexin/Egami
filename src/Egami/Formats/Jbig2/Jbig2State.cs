@@ -45,11 +45,38 @@ internal sealed class Jbig2Budget(SafetyLimits limits, CancellationToken cancell
             limits.CheckFrameSize(Math.Max(width, 1), Math.Max(height, 1));
         }
 
+        Count(width, height);
+    }
+
+    /// <summary>
+    /// As <see cref="Reserve"/>, for a collective bitmap: symbols or patterns side by side, which is not a picture, so it may
+    /// be wider than <see cref="SafetyLimits.MaxWidth"/>. Its height, pixels and bytes are limited, and the reference rows MMR
+    /// coding keeps for its width.
+    /// </summary>
+    internal void ReserveCollective(long width, long height)
+    {
+        if (width < 0 || height < 0)
+        {
+            throw new InvalidDataException("A bitmap has a negative size.");
+        }
+
+        if (height > limits.MaxHeight || width * height > limits.MaxPixels)
+        {
+            limits.CheckFrameSize(Math.Max(width, 1), Math.Max(height, 1));
+        }
+
+        Charge(width * 2 * sizeof(int));
+        Count(width, height);
+    }
+
+    private void Count(long width, long height)
+    {
         Charge((((width + 63) >> 6) * 8 * height) + BitmapOverhead);
         _pixels += width * height;
-        if (_pixels > limits.MaxPixels * WorkFactor)
+        long most = limits.MaxPixels > long.MaxValue / WorkFactor ? long.MaxValue : limits.MaxPixels * WorkFactor;
+        if (_pixels > most)
         {
-            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limits.MaxPixels * WorkFactor, _pixels);
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), most, _pixels);
         }
     }
 
@@ -116,6 +143,9 @@ internal sealed class Jbig2ArithState
     internal Jbig2IntegerDecoder Iari { get; } = new();
 
     internal Jbig2SymbolIdDecoder? Iaid { get; set; }
+
+    /// <summary>Gets or sets whether MMR data this segment decoded ended or broke before its last row.</summary>
+    internal bool MmrShort { get; set; }
 
     /// <summary>
     /// Throws when the data has run out: the MQ decoder has read far past its end (it feeds 1-bits forever), or the Huffman bits
