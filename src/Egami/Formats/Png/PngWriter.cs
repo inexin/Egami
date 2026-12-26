@@ -185,8 +185,22 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
             if (!strip)
             {
                 bool gray = plan.ColorType is PngColorType.Gray or PngColorType.GrayAlpha;
-                WriteColorChunks(output, start.Metadata, _original, start.Options.ProfileToWrite(start.Metadata, gray));
-                WriteMetadataChunks(output, start.Metadata, _original);
+                ReadOnlyMemory<byte> profile = start.Options.ProfileToWrite(start.Metadata, gray);
+                bool untagged = false;
+                if (!Fits(profile.Span, gray))
+                {
+                    // PNG takes only a gray profile with gray pixels and an RGB one with the others. An sRGB one is said by a chunk.
+                    untagged = !MeansSrgb(profile.Span);
+                    if (untagged)
+                    {
+                        SaveLosses.Report(start.Context, "Save.MetadataDropped", $"PNG cannot hold the ICC profile with {(gray ? "gray" : "color")} pixels, as it is for other colors; it was not written.");
+                    }
+
+                    profile = default;
+                }
+
+                WriteColorChunks(output, start.Metadata, _original, profile, untagged);
+                WriteMetadataChunks(output, start.Metadata, _original, start.Context);
                 WriteKeptChunks(output, _original, PngChunkPosition.BeforePalette, _sameFormat, start.Metadata.Hdr is not null);
             }
 
@@ -997,7 +1011,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
     /// Writes cICP, then iCCP or sRGB, then gAMA, cHRM, mDCV and cLLI (section 5.6 orders them before PLTE), from the generic
     /// metadata, so a file converted from another format keeps its color tags; the original chunks fill in what it lacks.
     /// </summary>
-    private static void WriteColorChunks(Stream output, RasterMetadata metadata, PngDetails? original, ReadOnlyMemory<byte> profile)
+    private static void WriteColorChunks(Stream output, RasterMetadata metadata, PngDetails? original, ReadOnlyMemory<byte> profile, bool untagged)
     {
         if (metadata.CodePoints is Colors.ColorCodePoints codes)
         {
@@ -1016,7 +1030,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
         {
             WriteChunk(output, PngChunkType.Srgb, [intent]);
         }
-        else if (metadata.ColorSpace == ColorSpaceHint.Srgb || !metadata.IccProfile.IsEmpty)
+        else if (metadata.ColorSpace == ColorSpaceHint.Srgb || (!metadata.IccProfile.IsEmpty && !untagged))
         {
             // The sRGB tag, or an sRGB profile left out by OmitSrgbProfile.
             WriteChunk(output, PngChunkType.Srgb, [0]);
@@ -1085,8 +1099,61 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
         static uint Luminance(double nits) => (uint)Math.Clamp(Math.Round(nits * 10_000), 0, uint.MaxValue);
     }
 
+    // Whether an ICC profile's data color space suits the pixels; bytes that are no profile are written as given.
+    private static bool Fits(ReadOnlySpan<byte> profile, bool gray) =>
+        profile.Length < 128 || !profile.Slice(36, 4).SequenceEqual("acsp"u8) || profile.Slice(16, 4).SequenceEqual(gray ? "GRAY"u8 : "RGB "u8);
+
+    private static bool MeansSrgb(ReadOnlySpan<byte> profile)
+    {
+        try
+        {
+            return Colors.ColorProfile.FromIcc(profile).IsEquivalentTo(Colors.ColorProfile.Srgb);
+        }
+        catch (EgamiException)
+        {
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Returns the entry to write. A keyword the file itself held but the specification does not allow is repaired, so that a
+    /// loaded file saves again; a caller's own such keyword stays as it is, to be refused.
+    /// </summary>
+    internal static TextEntry? Repaired(TextEntry entry, PngDetails? original, out string? problem)
+    {
+        problem = null;
+        if (IsValidKeyword(entry.Key) || original?.InvalidKeywords?.Contains(entry.Key) != true)
+        {
+            return entry;
+        }
+
+        StringBuilder key = new(entry.Key.Length);
+        foreach (char c in entry.Key)
+        {
+            bool printable = c is (> ' ' and <= '~') or (>= (char)161 and <= (char)255);
+            if (printable)
+            {
+                key.Append(c);
+            }
+            else if (key.Length > 0 && key[^1] != ' ')
+            {
+                key.Append(' ');
+            }
+        }
+
+        string repaired = key.ToString(0, Math.Min(key.Length, 79)).TrimEnd(' ');
+        if (repaired.Length == 0)
+        {
+            problem = "PNG: a text entry's keyword has no printable character; the entry was not written.";
+            return null;
+        }
+
+        problem = $"PNG: a text keyword from the file breaks the specification; its entry was written under '{repaired}'.";
+        return entry with { Key = repaired };
+    }
+
     /// <summary>Writes pHYs, eXIf and the text chunks.</summary>
-    private static void WriteMetadataChunks(Stream output, RasterMetadata metadata, PngDetails? original)
+    private static void WriteMetadataChunks(Stream output, RasterMetadata metadata, PngDetails? original, EgamiContext context)
     {
         if (metadata.Resolution is Resolution resolution)
         {
@@ -1125,7 +1192,24 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
                 continue;
             }
 
-            WriteTextChunk(output, entry, original is not null && i < original.TextSources.Count ? original.TextSources[i] : null);
+            if (original?.DuplicateBlocks is { } duplicates && duplicates.TryGetValue(entry, out MetadataBlocks block)
+                && block switch { MetadataBlocks.Exif => metadata.Exif is null, MetadataBlocks.Iptc => iptc.IsEmpty, _ => xmp.IsEmpty })
+            {
+                // Writing it would bring the removed block back.
+                SaveLosses.Report(context, "Save.MetadataDropped", $"PNG: the text entry '{entry.Key}' repeats {block} that was removed; it was not written.");
+                continue;
+            }
+
+            TextEntry? writable = Repaired(entry, original, out string? problem);
+            if (problem is not null)
+            {
+                SaveLosses.Report(context, "Save.MetadataDropped", problem);
+            }
+
+            if (writable is not null)
+            {
+                WriteTextChunk(output, writable, original is not null && i < original.TextSources.Count ? original.TextSources[i] : null);
+            }
         }
     }
 
@@ -1218,8 +1302,10 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
                 continue;
             }
 
-            // mDCV and cLLI were written from the metadata.
-            if (hdrWritten && (string.Equals(chunk.Type, "mDCV", StringComparison.OrdinalIgnoreCase) || string.Equals(chunk.Type, "cLLI", StringComparison.OrdinalIgnoreCase)))
+            // mDCV and cLLI are written from the metadata, and not at all once the values they gave it are removed.
+            bool mastering = string.Equals(chunk.Type, "mDCV", StringComparison.OrdinalIgnoreCase);
+            if ((mastering || string.Equals(chunk.Type, "cLLI", StringComparison.OrdinalIgnoreCase))
+                && (hdrWritten || (original.HdrFromChunks && chunk.Data.Length == (mastering ? 24 : 8))))
             {
                 continue;
             }
@@ -1251,7 +1337,7 @@ internal sealed class PngWriter : IFormatWriter, IRowFormatWriter, Quantization.
     }
 
     /// <summary>Keywords are 1 to 79 Latin-1 printable characters, without leading, trailing or consecutive spaces (section 11.3.3.2).</summary>
-    private static bool IsValidKeyword(string keyword)
+    internal static bool IsValidKeyword(string keyword)
     {
         if (keyword.Length is < 1 or > 79 || keyword[0] == ' ' || keyword[^1] == ' ' || keyword.Contains("  ", StringComparison.Ordinal))
         {

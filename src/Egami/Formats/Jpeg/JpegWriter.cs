@@ -57,7 +57,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
             }
 
             Raster<TPixel> hdr = start.Whole ?? throw new NotSupportedException("JpegWriterOptions.GainMap needs the whole raster to make the gain map; save the raster rather than streaming its rows.");
-            return new UltraHdrWriter<TPixel>(output, hdr, gainMap, jpeg);
+            return new UltraHdrWriter<TPixel>(output, hdr, gainMap, jpeg, start.Context);
         }
 
         if (jpeg.Lossless is not null)
@@ -218,9 +218,18 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         private readonly Raster<Rgb8> _base;
         private readonly RowWriter<Rgb8> _writer;
 
-        internal UltraHdrWriter(Stream output, Raster<TPixel> hdr, Colors.GainMapOptions options, JpegWriterOptions jpeg)
+        internal UltraHdrWriter(Stream output, Raster<TPixel> hdr, Colors.GainMapOptions options, JpegWriterOptions jpeg, EgamiContext context)
         {
-            (_base, _) = Colors.GainMap.Encode(hdr, null, options);
+            if (jpeg.ColorType != JpegColorType.Auto || jpeg.Precision != 8)
+            {
+                SaveLosses.Report(context, "Save.OptionIgnored", "An Ultra HDR JPEG has an 8-bit color base image; ColorType and Precision were not applied.");
+            }
+
+            // The background goes under the HDR pixels before they are split into the SDR base and the map.
+            using Raster<TPixel>? flat = jpeg.Background is Rgba8 background && TPixel.Layout.Alpha != AlphaKind.None
+                ? hdr.Derive(o => o.Flatten(background))
+                : null;
+            (_base, _) = Colors.GainMap.Encode(flat ?? hdr, null, options);
             try
             {
                 JpegWriterOptions plain = new()
@@ -232,6 +241,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
                     Progressive = jpeg.Progressive,
                     StripMetadata = jpeg.StripMetadata,
                     OmitSrgbProfile = jpeg.OmitSrgbProfile,
+                    KeepGainMap = jpeg.KeepGainMap,
                 };
                 _writer = new RowWriter<Rgb8>(output, RowEncoding.Whole(_base, plain), plain);
             }
@@ -366,7 +376,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         }
 
         JpegDetails? details = metadata.FormatDetails as JpegDetails;
-        WriteXmp(writer, (xmp ?? metadata.Xmp).Span, details is null ? default : details.ExtendedXmp.Span);
+        WriteXmp(writer, (xmp ?? metadata.Xmp).Span, details is null ? default : details.ExtendedXmp.Span, details?.ExtendedXmpGuid);
         WritePhotoshop(writer, metadata, details?.PhotoshopResources ?? default);
 
         foreach (TextEntry entry in metadata.Text)
@@ -411,20 +421,35 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
     /// standard packet that names it by the MD5 of its bytes, as the XMP specification part 3 describes; an extended part read
     /// from a JPEG is written back after the standard packet it came with.
     /// </summary>
-    private static void WriteXmp(JpegBitWriter writer, ReadOnlySpan<byte> xmp, ReadOnlySpan<byte> extended)
+    private static void WriteXmp(JpegBitWriter writer, ReadOnlySpan<byte> xmp, ReadOnlySpan<byte> extended, string? readGuid)
     {
         if (xmp.IsEmpty)
         {
             return;
         }
 
+        // The kept part goes behind a packet that still names it, by its MD5 or by the identifier it was read with.
+        string name = extended.IsEmpty ? string.Empty : Guid(extended);
+        if (!extended.IsEmpty && !ExtendedXmp.Contains(xmp, name))
+        {
+            if (readGuid is not null && ExtendedXmp.Contains(xmp, readGuid))
+            {
+                name = readGuid;
+            }
+            else
+            {
+                extended = default;
+            }
+        }
+
         int maxStandard = ushort.MaxValue - 2 - XmpId.Length;
         if (xmp.Length > maxStandard)
         {
             extended = xmp;
+            name = Guid(extended);
             xmp = Encoding.UTF8.GetBytes(
                 "<?xpacket begin=\"﻿\" id=\"W5M0MpCehiHzreSzNTczkc9d\"?><x:xmpmeta xmlns:x=\"adobe:ns:meta/\"><rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">"
-                + $"<rdf:Description rdf:about=\"\" xmlns:xmpNote=\"http://ns.adobe.com/xmp/note/\" xmpNote:HasExtendedXMP=\"{Guid(extended)}\"/>"
+                + $"<rdf:Description rdf:about=\"\" xmlns:xmpNote=\"http://ns.adobe.com/xmp/note/\" xmpNote:HasExtendedXMP=\"{name}\"/>"
                 + "</rdf:RDF></x:xmpmeta><?xpacket end=\"w\"?>");
         }
 
@@ -434,7 +459,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
             return;
         }
 
-        byte[] guid = Encoding.ASCII.GetBytes(Guid(extended));
+        byte[] guid = Encoding.ASCII.GetBytes(name);
         const int Chunk = 65400;
         for (int at = 0; at < extended.Length; at += Chunk)
         {
@@ -589,6 +614,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
     {
         private readonly RowAt _rowAt;
         private readonly JpegWriterOptions _options;
+        private readonly Rgba8? _background;
         private readonly Space _space;
         private readonly bool _gray;
         private readonly bool _wide;
@@ -627,6 +653,9 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         {
             Raster<TPixel>? raster = start.Whole;
             _options = options;
+
+            // CMYK pixels have no alpha, so a background has nothing to fill and must not send their inks through RGB.
+            _background = TPixel.Layout.ChannelOrder == PixelChannelOrder.Cmyk ? null : options.Background;
             _width = start.Width;
             _height = start.Height;
             _yuv = planes;
@@ -1514,7 +1543,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
             {
                 int y = Math.Min(first + r, _height - 1);
                 Span<byte> lumaRow = luma.Samples.AsSpan(r * luma.Stride, _paddedWidth);
-                if (_gray && _options.Background is null && TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha)
+                if (_gray && _background is null && TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha)
                 {
                     PixelConvert.Convert<TPixel, Gray8>(_rowAt(y), MemoryMarshal.Cast<byte, Gray8>(lumaRow[.._width]));
                     lumaRow[_width..].Fill(lumaRow[_width - 1]);
@@ -1528,7 +1557,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
                 }
 
                 // Rgba8 rows convert as they are, the alpha ignored as the copy to Rgb8 would drop it; other pixels go through Rgb8.
-                bool rgba = typeof(TPixel) == typeof(Rgba8) && _options.Background is null;
+                bool rgba = typeof(TPixel) == typeof(Rgba8) && _background is null;
                 ReadOnlySpan<byte> pixels = rgba ? MemoryMarshal.AsBytes(_rowAt(y)) : RgbRow(y, workspace);
                 if (_gray)
                 {
@@ -1577,11 +1606,11 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         {
             Plane[] planes = workspace.Planes;
             ReadOnlySpan<byte> ink;
-            if (_options.Background is null && typeof(TPixel) == typeof(Cmyk8))
+            if (_background is null && typeof(TPixel) == typeof(Cmyk8))
             {
                 ink = MemoryMarshal.AsBytes(_rowAt(y));
             }
-            else if (_options.Background is null && TPixel.Layout.ChannelOrder == PixelChannelOrder.Cmyk)
+            else if (_background is null && TPixel.Layout.ChannelOrder == PixelChannelOrder.Cmyk)
             {
                 PixelConvert.Convert(_rowAt(y), MemoryMarshal.Cast<byte, Cmyk8>(workspace.Rgba.AsSpan(0, _width * 4)));
                 ink = workspace.Rgba.AsSpan(0, _width * 4);
@@ -1648,7 +1677,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
 
                 switch (_space)
                 {
-                    case Space.Gray when _options.Background is null && TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha:
+                    case Space.Gray when _background is null && TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha:
                         PixelConvert.Convert(_rowAt(y), MemoryMarshal.Cast<ushort, Gray16>(luma[.._width]));
                         JpegEncodeKernels.To12(luma[.._width]);
                         break;
@@ -1659,7 +1688,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
                         break;
                     default:
                         Span<ushort> ink = workspace.Wide4.AsSpan(0, _width * 4);
-                        if (_options.Background is null)
+                        if (_background is null)
                         {
                             PixelConvert.Convert(_rowAt(y), MemoryMarshal.Cast<ushort, Cmyk16>(ink));
                         }
@@ -1732,7 +1761,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         private Span<Rgb16> Rgb16Row(int y, Workspace workspace)
         {
             Span<Rgb16> rgb = MemoryMarshal.Cast<ushort, Rgb16>(workspace.Wide3.AsSpan(0, _width * 3));
-            if (_options.Background is not Rgba8 background)
+            if (_background is not Rgba8 background)
             {
                 PixelConvert.Convert(_rowAt(y), rgb);
                 return rgb;
@@ -1808,7 +1837,7 @@ internal sealed class JpegWriter : IFormatWriter, IRowFormatWriter
         {
             byte[] converted = workspace.Rgb;
             ReadOnlySpan<TPixel> source = _rowAt(y);
-            if (_options.Background is Rgba8 background)
+            if (_background is Rgba8 background)
             {
                 Span<Rgba8> rgba = MemoryMarshal.Cast<byte, Rgba8>(workspace.Rgba.AsSpan(0, _width * 4));
                 PixelConvert.Convert(source, rgba);

@@ -204,11 +204,25 @@ internal sealed partial class Vp8Encoder
 
     private void Fixed(bool bit, int probability) => Append((ushort)((bit ? 0x8000 : 0) | (FixedProbability + probability)));
 
+    // The next size of a token buffer that is full: doubled, up to the most one array holds.
+    internal static int LargerTokens(long length)
+    {
+        if (length >= Array.MaxLength)
+        {
+            throw TooManyTokens();
+        }
+
+        return (int)Math.Min(length * 2, Array.MaxLength);
+    }
+
+    private static NotSupportedException TooManyTokens() =>
+        new("The image needs more coefficient data than one VP8 frame is encoded with; encode it lossless, smaller or at a lower quality.");
+
     private void Append(ushort token)
     {
         if (_tokenCount == _tokens.Length)
         {
-            ushort[] larger = ArrayPool<ushort>.Shared.Rent(_tokens.Length * 2);
+            ushort[] larger = ArrayPool<ushort>.Shared.Rent(LargerTokens(_tokens.Length));
             _tokens.AsSpan(0, _tokenCount).CopyTo(larger);
             ArrayPool<ushort>.Shared.Return(_tokens);
             _tokens = larger;

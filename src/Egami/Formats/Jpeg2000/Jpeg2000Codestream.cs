@@ -201,9 +201,12 @@ internal sealed class J2kCodestream
     internal List<J2kProgressionChange> ProgressionChanges { get; } = [];
 
     /// <summary>Gets the PPM packed packet headers, in tile-part order across the codestream.</summary>
-    internal List<ReadOnlyMemory<byte>> PackedHeaders { get; } = [];
+    internal List<(byte Index, ReadOnlyMemory<byte> Body)> PackedHeaders { get; } = [];
 
     internal List<string> Comments { get; } = [];
+
+    /// <summary>Gets the bytes of the comment segments kept in <see cref="Comments"/>.</summary>
+    internal long CommentBytes { get; private set; }
 
     /// <summary>Gets the tile each tile-part belongs to, in codestream order, which PPM's packed headers follow.</summary>
     internal List<int> PartTiles { get; } = [];
@@ -298,12 +301,12 @@ internal sealed class J2kCodestream
                 case Ppm:
                     if (body.Length >= 1)
                     {
-                        ReadPpm(memory.Slice(at + 5, length - 3));
+                        ReadPpm(body[0], memory.Slice(at + 5, length - 3));
                     }
 
                     break;
                 case Com:
-                    ReadComment(body);
+                    ReadComment(body, limits);
                     break;
                 case Cap:
                     ReadCap(body);
@@ -719,17 +722,19 @@ internal sealed class J2kCodestream
         }
     }
 
-    private void ReadPpm(ReadOnlyMemory<byte> body)
+    private void ReadPpm(byte index, ReadOnlyMemory<byte> body)
     {
         // Zppm orders the segments; PPM bodies hold Nppm and Ippm pairs, which may run across segments, so keep the bytes and
-        // split them when tiles ask (by concatenating every PPM body in order).
-        PackedHeaders.Add(body);
+        // split them when tiles ask (by concatenating every PPM body in that order).
+        PackedHeaders.Add((index, body));
     }
 
-    private void ReadComment(ReadOnlySpan<byte> body)
+    private void ReadComment(ReadOnlySpan<byte> body, SafetyLimits limits)
     {
         if (body.Length >= 2 && BinaryPrimitives.ReadUInt16BigEndian(body) == 1)
         {
+            CommentBytes += body.Length;
+            limits.CheckMetadataBytes(CommentBytes);
             Comments.Add(Encoding.Latin1.GetString(body[2..]).TrimEnd('\0'));
         }
     }
@@ -782,6 +787,9 @@ internal sealed class J2kCodestream
             }
 
             long end = psot == 0 ? data.Length : at + (long)psot;
+
+            // Whether the data's end, not the tile-part's own length, is what bounds this tile-part.
+            bool open = psot == 0 || end > data.Length;
             if (end > data.Length)
             {
                 Truncated = true;
@@ -802,6 +810,7 @@ internal sealed class J2kCodestream
             tileData.PartsSeen++;
             int p = at + 12;
             bool first = tpsot == 0;
+            List<(byte Index, ReadOnlyMemory<byte> Body)>? packed = null;
             while (true)
             {
                 if (p + 2 > end)
@@ -830,6 +839,12 @@ internal sealed class J2kCodestream
                 }
 
                 int length = BinaryPrimitives.ReadUInt16BigEndian(data[(p + 2)..]);
+                if (open && length >= 2 && p + 2 + length > end)
+                {
+                    Truncated = true;
+                    return;
+                }
+
                 if (length < 2 || p + 2 + length > end)
                 {
                     throw new InvalidDataException("A tile-part header marker segment runs past its tile-part.");
@@ -866,12 +881,12 @@ internal sealed class J2kCodestream
                     case Ppt:
                         if (body.Length >= 1)
                         {
-                            tileData.PacketHeaders.Add(memory.Slice(p + 5, length - 3));
+                            (packed ??= []).Add((body[0], memory.Slice(p + 5, length - 3)));
                         }
 
                         break;
                     case Com:
-                        ReadComment(body);
+                        ReadComment(body, limits);
                         break;
                     case Plt or Cod or Coc or Qcd or Qcc or Rgn:
                         break;
@@ -885,6 +900,12 @@ internal sealed class J2kCodestream
                 }
 
                 p += 2 + length;
+            }
+
+            if (packed is not null)
+            {
+                // Zppt orders a tile-part header's packed headers (A.7.5).
+                tileData.PacketHeaders.AddRange(packed.OrderBy(h => h.Index).Select(h => h.Body));
             }
 
             tileData.Parts.Add(memory[p..(int)end]);
@@ -942,12 +963,12 @@ internal sealed class J2kCodestream
             return;
         }
 
-        byte[] joined = new byte[PackedHeaders.Sum(h => h.Length)];
+        byte[] joined = new byte[PackedHeaders.Sum(h => h.Body.Length)];
         int at = 0;
-        foreach (ReadOnlyMemory<byte> header in PackedHeaders)
+        foreach ((_, ReadOnlyMemory<byte> body) in PackedHeaders.OrderBy(h => h.Index))
         {
-            header.Span.CopyTo(joined.AsSpan(at));
-            at += header.Length;
+            body.Span.CopyTo(joined.AsSpan(at));
+            at += body.Length;
         }
 
         int position = 0;
@@ -985,6 +1006,9 @@ internal sealed class J2kCodestream
         J2kCodingStyle? coc = tile?.Coc?.GetValueOrDefault(c) ?? (tile?.Cod is null ? MainCoc[c] : null);
         return coc is null ? cod : Merge(cod, coc);
     }
+
+    /// <summary>Returns the decomposition levels of <see cref="CodingStyle"/>, without building it.</summary>
+    internal int Levels(J2kTileData tile, int c) => (tile.Coc?.GetValueOrDefault(c) ?? (tile.Cod is null ? MainCoc[c] : null) ?? tile.Cod ?? MainCod).Levels;
 
     /// <summary>Works out every component's coding style for a tile once.</summary>
     internal void Resolve(J2kTileData tile)

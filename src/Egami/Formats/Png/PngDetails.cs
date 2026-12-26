@@ -100,6 +100,15 @@ public sealed class PngDetails : FormatDetails
         IccProfileName = null;
     }
 
+    /// <summary>Gets or sets the keywords the file holds that the specification does not allow; a save repairs them.</summary>
+    internal HashSet<string>? InvalidKeywords { get; set; }
+
+    /// <summary>Gets or sets the text entries that repeat a metadata block the file gave, by entry.</summary>
+    internal Dictionary<TextEntry, MetadataBlocks>? DuplicateBlocks { get; set; }
+
+    /// <summary>Gets or sets whether mDCV or cLLI chunks gave <see cref="RasterMetadata.Hdr"/> its values.</summary>
+    internal bool HdrFromChunks { get; set; }
+
     /// <summary>Gets or sets what the haTM chunk said, while reading.</summary>
     internal Colors.AdaptiveToneMap? ToneMap { get; set; }
 
@@ -122,6 +131,9 @@ public sealed class PngDetails : FormatDetails
             CodingIndependentCodePoints = CodingIndependentCodePoints.ToArray(),
             IccProfileName = IccProfileName,
             ResolutionHasUnit = ResolutionHasUnit,
+            InvalidKeywords = InvalidKeywords,
+            DuplicateBlocks = DuplicateBlocks,
+            HdrFromChunks = HdrFromChunks,
             Animated = Animated,
             DefaultImageIsFrame = DefaultImageIsFrame,
         };

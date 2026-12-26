@@ -392,6 +392,9 @@ internal sealed partial class Vp8VideoDecoder : IDisposable
         }
 
         _decoder = null;
+
+        // New buffers hold no picture, so there is no key frame until the one being read is decoded.
+        _haveKeyFrame = false;
         Width = width;
         Height = height;
         for (int i = 0; i < 4; i++)
@@ -435,18 +438,21 @@ internal sealed partial class Vp8VideoDecoder : IDisposable
     {
         if (!key)
         {
-            if (frame.CopyToAlternate == 3 || frame.CopyToGolden == 3)
+            bool unknown = frame.CopyToAlternate == 3 || frame.CopyToGolden == 3;
+            if (unknown && !Conceal)
             {
                 _counts[_new]--;
                 throw new CorruptDataException(FormatName, 0, "The VP8 frame copies a reference from an unknown buffer.");
             }
 
-            if (frame.CopyToAlternate != 0)
+            // With concealment a copy from no known buffer is left undone.
+            Concealed |= unknown;
+            if (frame.CopyToAlternate is 1 or 2)
             {
                 Point(ref _alternate, frame.CopyToAlternate == 1 ? _last : _golden);
             }
 
-            if (frame.CopyToGolden != 0)
+            if (frame.CopyToGolden is 1 or 2)
             {
                 Point(ref _golden, frame.CopyToGolden == 1 ? _last : _alternate);
             }

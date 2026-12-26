@@ -62,6 +62,27 @@ internal sealed partial class JpegDecoder<TPixel>
     /// <summary>Returns the sampling factors the decoder uses for component <paramref name="index"/>: 1 × 1 for a one-component frame.</summary>
     internal (int H, int V) Sampling(int index) => (_components[index].H, _components[index].V);
 
+    /// <summary>
+    /// Returns the quantization table component <paramref name="index"/> latched at its first scan, in zigzag order, or null when
+    /// no scan held it.
+    /// </summary>
+    internal ushort[]? LatchedTable(int index)
+    {
+        ushort[]? natural = _components[index].Quant;
+        if (natural is null)
+        {
+            return null;
+        }
+
+        ushort[] zigzag = new ushort[64];
+        for (int k = 0; k < 64; k++)
+        {
+            zigzag[k] = natural[JpegTables.ZigZag[k]];
+        }
+
+        return zigzag;
+    }
+
     /// <summary>Returns the quantized coefficients of a block of component <paramref name="index"/>, in zigzag order.</summary>
     internal Span<short> CoefficientBlock(int index, int bx, int by) => _components[index].Block(bx, by);
 }

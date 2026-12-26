@@ -57,11 +57,11 @@ internal abstract partial class PsdAdjustment
     }
 
     /// <summary>The adjustments of the later kinds, or <see langword="null"/>.</summary>
-    private static PsdAdjustment? OfMore(PsdLayerRecord record, EgamiContext context)
+    private static PsdAdjustment? OfMore(PsdLayerRecord record, EgamiContext context, bool linear)
     {
         if (record.Blocks.TryGetValue("expA", out byte[]? data))
         {
-            return Exposure.Read(data);
+            return Exposure.Read(data, linear);
         }
 
         if (record.Blocks.TryGetValue("vibA", out data))
@@ -148,9 +148,9 @@ internal abstract partial class PsdAdjustment
     /// Exposure, in linear light: each channel times 2 to the exposure, plus the offset, raised to 1 / gamma. The block is a
     /// version and three big-endian floats.
     /// </summary>
-    private sealed class Exposure(float[] table) : PsdAdjustment
+    private sealed class Exposure(float[]? table, double scale, double offset, double gamma) : PsdAdjustment
     {
-        public static Exposure? Read(ReadOnlySpan<byte> data)
+        public static Exposure? Read(ReadOnlySpan<byte> data, bool linear)
         {
             if (data.Length < 14)
             {
@@ -165,16 +165,25 @@ internal abstract partial class PsdAdjustment
             }
 
             double scale = Math.Pow(2, Math.Clamp(exposure, -20, 20));
-            return new Exposure(Tabulate(v =>
+
+            // Linear values need no transfer curve and have no top, so they are computed as they come.
+            float[]? table = linear ? null : Tabulate(v =>
             {
-                double linear = (ToLinear(v) * scale) + offset;
-                return linear <= 0 ? 0 : FromLinear(Math.Min(Math.Pow(linear, 1 / gamma), 1));
-            }));
+                double light = (ToLinear(v) * scale) + offset;
+                return light <= 0 ? 0 : FromLinear(Math.Min(Math.Pow(light, 1 / gamma), 1));
+            });
+            return new Exposure(table, scale, offset, gamma);
         }
 
         public override void Apply(ref float r, ref float g, ref float b)
         {
-            (r, g, b) = (Lookup(table, r), Lookup(table, g), Lookup(table, b));
+            (r, g, b) = table is null ? (Linear(r), Linear(g), Linear(b)) : (Lookup(table, r), Lookup(table, g), Lookup(table, b));
+        }
+
+        private float Linear(float v)
+        {
+            double light = (v * scale) + offset;
+            return light > 0 ? (float)Math.Min(Math.Pow(light, 1 / gamma), float.MaxValue) : 0;
         }
     }
 

@@ -554,12 +554,17 @@ public sealed partial class RasterMetadata
             LoopCount = LoopCount,
             LoadedFrom = LoadedFrom,
         };
-        // A parsed packet is copied as it is now, which can hold more than its bytes: a JPEG's extended part.
+        // A parsed packet is copied as it is now, which can hold more than its bytes: a JPEG's extended part, and edits.
         if (_xmpView is not null)
         {
             copy._xmp = _xmp.ToArray();
             copy._xmpView = _xmpView.Copy();
             copy._xmpParsed = true;
+        }
+        else
+        {
+            // A packet parsed from the copied bytes must show a JPEG's extended part too.
+            copy.MergeExtendedXmp();
         }
 
         foreach (TextEntry entry in Text)

@@ -75,6 +75,9 @@ public sealed class JpegDetails : FormatDetails
     /// </summary>
     public ReadOnlyMemory<byte> ExtendedXmp { get; set; }
 
+    /// <summary>Gets or sets the identifier the extended part was read with, or null when none was.</summary>
+    internal string? ExtendedXmpGuid { get; set; }
+
     /// <summary>
     /// Gets or sets the Photoshop image resource block (APP13 "Photoshop 3.0"), joined from its segments, or empty. Egami parses
     /// only its IPTC resource, into <see cref="RasterMetadata.Iptc"/>; on save the IPTC resource is replaced by the current IPTC,
@@ -102,6 +105,7 @@ public sealed class JpegDetails : FormatDetails
             EstimatedQuality = EstimatedQuality,
             ScaleDenominator = ScaleDenominator,
             ExtendedXmp = ExtendedXmp.ToArray(),
+            ExtendedXmpGuid = ExtendedXmpGuid,
             PhotoshopResources = PhotoshopResources.ToArray(),
             MultiPicture = MultiPicture,
         };

@@ -317,7 +317,7 @@ internal sealed class ExrFile : IDisposable
             if (source.InMemory)
             {
                 ReadOnlySpan<byte> all = source.Slice(0, (int)Math.Min(source.Length, int.MaxValue), []);
-                return new ExrFile(source, ExrHeaderReader.Read(all, input), multipart, null).CheckTable();
+                return new ExrFile(source, ExrHeaderReader.Read(all, source.Length, input), multipart, null).CheckTable();
             }
 
             // Read the headers and chunk tables from a growing prefix of the file.
@@ -328,11 +328,12 @@ internal sealed class ExrFile : IDisposable
                 int n = source.Read(0, prefix);
                 try
                 {
-                    return new ExrFile(source, ExrHeaderReader.Read(prefix.AsSpan(0, n), input), multipart, null).CheckTable();
+                    return new ExrFile(source, ExrHeaderReader.Read(prefix.AsSpan(0, n), source.Length, input), multipart, null).CheckTable();
                 }
-                catch (CorruptDataException) when (size < source.Length)
+                catch (CorruptDataException e) when (e.IsTruncation && n == size && size < source.Length && size < Array.MaxLength)
                 {
-                    size = (int)Math.Min(source.Length, Math.Min((long)size * 4, int.MaxValue));
+                    long needed = e.Data[ExrHeaderReader.NeededBytes] is long bytes ? bytes : 0;
+                    size = (int)Math.Min(source.Length, Math.Min(Math.Max((long)size * 4, needed), Array.MaxLength));
                 }
             }
         }

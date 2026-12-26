@@ -66,6 +66,10 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
         bool hasAlpha = format.HasAlpha && (header.Alpha is not null || file.Alpha is not null);
         int colors = JpegXrDecoder.ColorChannels(header);
         int count = colors + (hasAlpha ? 1 : 0);
+
+        // The decoder is held beside the samples, so the two count together.
+        input.CheckFrameSize(width, height);
+        input.CheckMemory(file.WorkingBytes + ((long)width * height * count * sizeof(int)));
         int[] samples = SampleImage.Allocate(input, width, height, count);
         SampleComponent[] components = new SampleComponent[count];
         for (int c = 0; c < count; c++)
@@ -591,7 +595,6 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
                 AlphaStorage = Header.Alpha is not null ? JpegXrAlphaStorage.Interleaved : Alpha is not null ? JpegXrAlphaStorage.Separate : JpegXrAlphaStorage.None,
                 IsPremultiplied = format.Premultiplied || Header.Premultiplied,
             };
-            metadata.SetOrientation(Orientation);
             if (format.Numeric != JpegXrNumeric.Unsigned)
             {
                 metadata.ColorSpace = ColorSpaceHint.Linear;
@@ -601,6 +604,13 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
             {
                 ReadTags(metadata);
                 ReadColorInfo(metadata, Mode(options) == JpegXrComponents.Raw);
+            }
+
+            // Set after the tags, whose EXIF is a block of its own. The container's rotation wins over an orientation tag
+            // among them; when the container gives none, such a tag stands.
+            if (Container.Transform is not null || Orientation != ImageOrientation.Normal || metadata.Exif?.TryGet(ExifKey.Orientation, out _) != true)
+            {
+                metadata.SetOrientation(Orientation);
             }
         }
 

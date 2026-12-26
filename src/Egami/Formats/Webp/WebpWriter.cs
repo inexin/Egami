@@ -412,7 +412,7 @@ internal sealed partial class WebpWriter : IFormatWriter, IRowFormatWriter
         /// <summary>Returns whether a kept chunk may be written back: not a chunk type the writer makes itself.</summary>
         private static bool IsWritable(string type)
         {
-            return type is not ("VP8 " or "VP8L" or "VP8X" or "ALPH" or "ANIM" or "ANMF" or "ICCP" or "EXIF" or "XMP ");
+            return type is not ("VP8 " or "VP8L" or "VP8X" or "ALPH" or "ANIM" or "ANMF" or "ICCP" or "EXIF" or "XMP " or "C2PA");
         }
     }
 }

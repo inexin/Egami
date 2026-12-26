@@ -175,6 +175,7 @@ internal sealed class WebpParser
                     ImageChunk = WebpContainer.Anmf;
                     ImageSize = chunkSize;
                     ImageStart = _input.Position;
+                    Details.Lossless = FirstFrameIsLossless(chunkSize);
                     Width = CanvasWidth;
                     Height = CanvasHeight;
                     // The canvas starts transparent and frames need not cover it, so an animation always has alpha to show.
@@ -187,6 +188,33 @@ internal sealed class WebpParser
                     break;
             }
         }
+    }
+
+    /// <summary>Looks at the chunks of the ANMF payload at the read position, without consuming them, for a VP8L image.</summary>
+    private bool FirstFrameIsLossless(long size)
+    {
+        const int Header = 16; // The frame's position, size, duration and flags.
+        int want = (int)Math.Min(size, 4096);
+        ReadOnlySpan<byte> payload = _input.Peek(want);
+        if (payload.Length < want && _input.Incremental && !_input.AtEndOfInput)
+        {
+            throw new Streaming.NeedsInputException();
+        }
+
+        long at = Header;
+        while (at + 8 <= payload.Length)
+        {
+            uint type = BinaryPrimitives.ReadUInt32LittleEndian(payload[(int)at..]);
+            if (type is WebpContainer.Vp8 or WebpContainer.Vp8L or WebpContainer.Alph)
+            {
+                return type == WebpContainer.Vp8L;
+            }
+
+            long length = BinaryPrimitives.ReadUInt32LittleEndian(payload[((int)at + 4)..]);
+            at += 8 + length + (length & 1);
+        }
+
+        return false;
     }
 
     /// <summary>

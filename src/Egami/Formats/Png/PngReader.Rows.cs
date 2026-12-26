@@ -141,7 +141,7 @@ internal sealed partial class PngReader
         if (state.Animated)
         {
             // The canvas, the restore copy and one frame's pixels, each at most the canvas size.
-            return 3L * header.Width * header.Height * (header.BitDepth == 16 ? 8 : 4);
+            return SaturatingProduct((long)header.Width * header.Height, 3L * (header.BitDepth == 16 ? 8 : 4));
         }
 
         long lines = 2 * (header.RowBytes(header.Width) + 1);
