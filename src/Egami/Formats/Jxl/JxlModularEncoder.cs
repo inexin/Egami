@@ -404,20 +404,20 @@ internal sealed class JxlModularEncoder
         List<JxlSqueezeStep>? split = wide.Contains(true) ? [] : null;
         foreach (JxlSqueezeStep planned in steps)
         {
-          foreach (JxlSqueezeStep step in split is null ? [planned] : Runs(planned, wide))
-          {
-            split?.Add(step);
-            int offset = step.InPlace ? step.Begin + step.Count : gi.Channels.Count;
-            for (int c = step.Begin; c < step.Begin + step.Count; c++)
+            foreach (JxlSqueezeStep step in split is null ? [planned] : Runs(planned, wide))
             {
-                (JxlChannel avg, JxlChannel res) = step.Horizontal ? SqueezeHorizontal(gi.Channels[c]) : SqueezeVertical(gi.Channels[c]);
-                gi.Channels[c] = avg;
-                int at = offset + (c - step.Begin);
-                gi.Channels.Insert(at, res);
-                component.Insert(at, component[c]);
-                wide.Insert(at, false);
+                split?.Add(step);
+                int offset = step.InPlace ? step.Begin + step.Count : gi.Channels.Count;
+                for (int c = step.Begin; c < step.Begin + step.Count; c++)
+                {
+                    (JxlChannel avg, JxlChannel res) = step.Horizontal ? SqueezeHorizontal(gi.Channels[c]) : SqueezeVertical(gi.Channels[c]);
+                    gi.Channels[c] = avg;
+                    int at = offset + (c - step.Begin);
+                    gi.Channels.Insert(at, res);
+                    component.Insert(at, component[c]);
+                    wide.Insert(at, false);
+                }
             }
-          }
         }
 
         // No steps written means the default ones, so a squeeze with none to take is left out altogether.
