@@ -8,7 +8,8 @@ namespace Egami.Heic.Tests;
 
 /// <summary>
 /// Phase 2.9.4 task 9's gate: Raster.Load of every corpus HEIC with Egami.Heic equals heif-dec's RGB decode
-/// (reference/heic/*.png) sample for sample, once turned by its orientation as heif-dec turns it.
+/// (reference/heic/*.png) sample for sample, once turned by its orientation as heif-dec turns it. Where the file says its color
+/// is premultiplied by the alpha, heif-dec writes it as stored and Egami gives straight alpha, so the reference is divided first.
 /// </summary>
 public partial class HeicPixelTests(ITestOutputHelper output)
 {
@@ -47,6 +48,7 @@ public partial class HeicPixelTests(ITestOutputHelper output)
             : shifted ? new Rgba16((ushort)(p.R >> (16 - depth)), (ushort)(p.G >> (16 - depth)), (ushort)(p.B >> (16 - depth)), (ushort)(p.A >> (16 - depth)))
             : new Rgba16(Down(p.R), Down(p.G), Down(p.B), Down(p.A));
         ushort Down(ushort v) => (ushort)(((v * max) + 32767) / 65535);
+        bool premultiplied = raster.Metadata.FormatDetails is Egami.Formats.Heic.HeicDetails { AlphaPremultiplied: true };
         int differ = 0, worst = 0;
         string first = "";
         for (int y = 0; y < actual.Height; y++)
@@ -55,6 +57,11 @@ public partial class HeicPixelTests(ITestOutputHelper output)
             for (int x = 0; x < actual.Width; x++)
             {
                 Rgba16 a = AtDepth(actualRow[x], false), e = AtDepth(expectedRow[x], true);
+                if (premultiplied)
+                {
+                    e = Straight(e, depth);
+                }
+
                 if (!a.Equals(e))
                 {
                     int d = Math.Max(Math.Max(Math.Abs(a.R - e.R), Math.Abs(a.G - e.G)), Math.Max(Math.Abs(a.B - e.B), Math.Abs(a.A - e.A)));
@@ -70,6 +77,22 @@ public partial class HeicPixelTests(ITestOutputHelper output)
 
         output.WriteLine($"{file}: {raster.Layout.BitsPerChannel}-bit, {differ} of {actual.Width * actual.Height} differ, worst {worst}; first {first}");
         Assert.True(differ == 0, $"{file}: {differ} pixels differ, worst {worst}; first {first}");
+    }
+
+    // A premultiplied pixel, as AtDepth gives it (8-bit ones widened to 16), the way Load gives it straight: divided by the alpha
+    // at the 8 or 16 bits it comes out at.
+    private static Rgba16 Straight(Rgba16 p, int depth)
+    {
+        long max = depth == 8 ? 65535 : (1 << depth) - 1, output = depth == 8 ? 255 : 65535;
+        long Out(ushort v) => ((v * output) + (max / 2)) / max;
+        long alpha = Out(p.A);
+        ushort Divide(ushort v)
+        {
+            long straight = alpha == 0 ? 0 : Math.Min(((Out(v) * output) + (alpha / 2)) / alpha, output);
+            return (ushort)(((straight * max) + (output / 2)) / output);
+        }
+
+        return new Rgba16(Divide(p.R), Divide(p.G), Divide(p.B), p.A);
     }
 
     /// <summary>Gets the bit depth heif-info gives the primary image.</summary>

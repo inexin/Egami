@@ -103,7 +103,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
     private readonly HeifImageReader _layer = new(format, new HeifDiagnosticIds("Heic.MatrixApproximated", "Heic.MatrixUnknown", "Heic.ExifDamaged", "Heic.GainMapDropped",
         "Heic.SequenceFirstFrame", "Heic.FramesDropped", "Egami.Heic decodes intra pictures only"), codec ?? (_ => throw new UnsupportedFormatException(loadMessage)))
     {
-        Converter = c => new HeicRgbConverter(c.Color, c.Alpha, c.CodePoints, c.Layer),
+        Converter = c => new HeicRgbConverter(c.Color, c.Alpha, c.CodePoints, c.Layer, c.Premultiplied),
         Describe = (file, _, metadata) => metadata.FormatDetails = HeicDetails.From((HeicFile)file, metadata.CodePoints ?? file.CodePoints),
         TruncateFill = true,
     };
