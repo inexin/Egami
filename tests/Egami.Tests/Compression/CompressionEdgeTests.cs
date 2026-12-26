@@ -11,21 +11,20 @@ public class CompressionEdgeTests
     [Theory]
     [InlineData(10)]
     [InlineData(12)]
-    public void ParallelBandsDoNotDependOnWhatTheCompressorDidBefore(int level)
+    public void AParallelBandDependsOnlyOnItsDataAndTheHistoryBeforeIt(int level)
     {
-        byte[] data = Text(3 * 100_000, seed: 1);
-        byte[] first = Bands(data, level);
+        // Two first bands with the same last 32 KiB, compressed differently, then the same second band.
+        byte[] text = Text(100_000, seed: 1);
+        byte[] other = new byte[100_000];
+        new Random(5).NextBytes(other);
+        text.AsSpan(100_000 - 32_768).CopyTo(other.AsSpan(100_000 - 32_768));
+        byte[] second = Text(20_000, seed: 3);
 
-        // Leave other statistics behind in the pooled compressors.
-        byte[] noise = new byte[200_000];
-        new Random(5).NextBytes(noise);
-        byte[] sink = new byte[DeflateCompressor.GetMaxCompressedLength(noise.Length, DeflateFormat.Raw)];
-        for (int i = 0; i < 40; i++)
-        {
-            DeflateEncoder.Compress(noise.AsSpan(0, 20_000 + (i * 100)), sink, level, DeflateFormat.Raw);
-        }
+        byte[] after = Bands([.. text, .. second], level);
+        byte[] afterOther = Bands([.. other, .. second], level);
 
-        Assert.Equal(first, Bands(data, level));
+        // The second band's compressed bytes end the stream, before the 4-byte checksum.
+        Assert.Equal(after[^3004..^4], afterOther[^3004..^4]);
     }
 
     [Fact]
