@@ -102,6 +102,8 @@ internal sealed partial class HevcSliceDecoder
             }
 
             _slice = segment.Slice;
+            // CuQpOffsetCb and Cr start at 0: a slice without cu_chroma_qp_offset_enabled_flag must not take an earlier one's.
+            (_cuQpOffsetCb, _cuQpOffsetCr) = (0, 0);
             _refs = segment.Refs;
             _sliceAddrRs = segment.SliceAddrRs;
             byte[] rbsp = segment.Nal.Rbsp;
