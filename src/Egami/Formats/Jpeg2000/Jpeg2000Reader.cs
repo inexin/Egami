@@ -100,12 +100,21 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
     internal static (RasterAccess Access, long Bytes) Holding(J2kCodestream stream, J2kPixels pixels, ReaderOptions options)
     {
         int reduce = Reduction(stream, options);
-        bool yuv = pixels.Model == J2kModel.Sycc && PlaneFormat(stream, pixels) is (ChromaFormat format, _) && format != ChromaFormat.Yuv444;
-        if (yuv)
+        if (pixels.Model == J2kModel.Sycc && PlaneFormat(stream, pixels) is (ChromaFormat format, int depth) && format != ChromaFormat.Yuv444)
         {
             long width = J2kTier2.CeilShift(stream.Width, reduce) - J2kTier2.CeilShift(stream.OffsetX, reduce);
             long height = J2kTier2.CeilShift(stream.Height, reduce) - J2kTier2.CeilShift(stream.OffsetY, reduce);
-            return (RasterAccess.Buffered, width * height * pixels.Layout.BytesPerPixel);
+
+            // The decode, the YUV planes made from its samples, and the image converted from those.
+            long planes = 0;
+            for (int c = 0; c < stream.Components.Length; c++)
+            {
+                (int w, int h) = J2kDecoder.ComponentSize(stream, c, reduce);
+                planes += (long)w * h * (depth > 8 ? 2 : 1);
+            }
+
+            long decode = WorkingBytes(stream, reduce, pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1));
+            return (RasterAccess.Buffered, decode + planes + (width * height * pixels.Layout.BytesPerPixel));
         }
 
         (int[] starts, _) = Bands(stream, reduce, Banded(stream, reduce));

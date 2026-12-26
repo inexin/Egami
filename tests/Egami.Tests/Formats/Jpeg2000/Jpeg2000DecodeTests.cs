@@ -168,6 +168,20 @@ public class Jpeg2000DecodeTests
         Assert.Throws<CorruptDataException>(() => Raster.Load(sycc, options: strict with { Region = new Rect(0, 0, 32, 16) }));
     }
 
+    [Fact]
+    public void StreamingSubsampledSyccCountsThePlanesItHolds()
+    {
+        // Six megabytes of decoded components, as many again of coefficients, and three of pixels.
+        byte[] file = Sycc420(1024, 1024, Codestream(1024, 1024, [(1, 1), (2, 2), (2, 2)]));
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = 8 << 20 } };
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => RasterDecoder.Open(file, context));
+
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+        using RasterDecoder within = RasterDecoder.Open(file);
+        Assert.InRange(within.Info.WorkingBytes, 12 << 20, 20 << 20);
+    }
+
     [Theory]
     [InlineData("xmp")]
     [InlineData("icc")]
@@ -190,6 +204,18 @@ public class Jpeg2000DecodeTests
         Assert.Equal(nameof(SafetyLimits.MaxMetadataBytes), e.LimitName);
         Assert.Throws<LimitExceededException>(() => Raster.ReadMetadata(data, context));
         using Raster within = Raster.Load(data);
+    }
+
+    [Fact]
+    public void GrayThroughAPaletteHasNoYuvPlanes()
+    {
+        byte[] codestream = Codestream(4, 4, tileParts: [TilePart(0, data: [0])]);
+        byte[] palette = Box("pclr", [1, 0, 1, 7, .. Enumerable.Range(0, 256).Select(i => (byte)(255 - i))]);
+        byte[] file = Jp2(codestream, [.. Color(17), .. palette, .. Box("cmap", [0, 0, 1, 0])]);
+
+        Assert.Throws<NotSupportedException>(() => YuvRaster.Load(new MemoryStream(file)));
+        using Raster<Gray8> raster = Raster.Load<Gray8>(file);
+        Assert.Equal(127, raster.GetPixel(0, 0).L);
     }
 
     [Theory]
