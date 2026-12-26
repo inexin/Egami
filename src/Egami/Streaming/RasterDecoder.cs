@@ -1084,7 +1084,14 @@ public sealed class RasterDecoder : IDisposable
         }
 
         CheckSize(target, nameof(target));
-        RowStage stage = new(new PreviewSource(source), _plan!);
+        PreviewSource preview = new(source);
+        RowStage stage = new(preview, _plan!);
+        if (_options.ConvertColorTo is Colors.ColorProfile color)
+        {
+            // Its own conversion, so the preview is in the colour space the rows will be in.
+            stage.Color = preview.WithNaturalType(new ColorRows.Factory(source.Metadata.GetColorProfile(), source.Metadata.Hdr, color, _context));
+        }
+
         try
         {
             for (int y = 0; y < target.Height; y++)
