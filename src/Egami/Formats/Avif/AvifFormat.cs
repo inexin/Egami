@@ -193,6 +193,15 @@ public sealed class AvifDetails : FormatDetails
         };
     }
 
+    /// <summary>Gets where the AV1 sequence header says 4:2:0 chroma sits, or null when it does not say or the chroma is not 4:2:0.</summary>
+    internal static ChromaSiting? Siting(ChromaFormat chroma, Av1.Av1SequenceHeader sequence) =>
+        chroma != ChromaFormat.Yuv420 ? null : sequence.ChromaSamplePosition switch
+        {
+            1 => Pixels.ChromaSiting.Left,
+            2 => Pixels.ChromaSiting.TopLeft,
+            _ => null,
+        };
+
     /// <summary>Gets the details of a file whose structure has been read.</summary>
     internal static AvifDetails From(AvifFile file)
     {
@@ -206,12 +215,7 @@ public sealed class AvifDetails : FormatDetails
             BitDepth = file.BitDepth,
             HasSampleTransform = file.SampleTransform is not null,
             Chroma = file.Config.Chroma,
-            ChromaSiting = file.Config.Chroma != ChromaFormat.Yuv420 ? null : file.Sequence.ChromaSamplePosition switch
-            {
-                1 => Pixels.ChromaSiting.Left,
-                2 => Pixels.ChromaSiting.TopLeft,
-                _ => null,
-            },
+            ChromaSiting = Siting(file.Config.Chroma, file.Sequence),
             CodePoints = file.CodePoints,
             HasAlpha = file.Alpha is not null,
             AlphaPremultiplied = file.AlphaPremultiplied,

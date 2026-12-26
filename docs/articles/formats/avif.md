@@ -59,6 +59,8 @@ copy).
 From effort 5, 8-bit 4:2:0 images are converted with sharp RGB to YUV, as libavif does: luma and chroma are refined together so
 sharp colored edges keep their color. A `YuvRaster` is written as its planes are, at 8, 10 or 12 bits, with no conversion or
 chroma resampling; its matrix, range and chroma siting go into the file, and `Lossless` keeps every sample of the planes.
+AV1 codes the identity matrix at 4:4:4 only, so 4:2:0 and 4:2:2 planes with it are saved from RGB. Planes wider or taller than
+65536, the most one AV1 frame holds, are written as a grid.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Avif.cs#write-yuv)]
 
@@ -145,7 +147,7 @@ metadata. `AvifImage.ReadItem` decodes any image item on its own.
 ## Sequences and layers
 
 Image sequences (avis) load every frame, inter frames included, each with its duration from the sample table, and the loop
-count from the edit list; an alpha track gives each frame its alpha. Every frame equals avifdec's. A range of frames
+count from the edit list; an alpha track gives each frame its alpha, and a color frame without an alpha sample is corrupt data. Every frame equals avifdec's. A range of frames
 (`ReaderOptions.Frames`) decodes from the key frame before its first. Layered images load their best layer (see
 [Progressive AVIF](#progressive-avif)).
 
