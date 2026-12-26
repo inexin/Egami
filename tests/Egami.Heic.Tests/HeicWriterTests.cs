@@ -47,6 +47,15 @@ public class HeicWriterTests
         Assert.Equal((4, ChromaFormat.Yuv444), (details.Profile, details.Chroma));
     }
 
+    // Chroma applies to lossy color only: a lossless save of color keeps every channel.
+    [Fact]
+    public void LosslessColorWithMonochromeChromaLoadsBackExactly()
+    {
+        using Raster<Rgb8> source = Pattern<Rgb8>(32, 24, (x, y) => new Rgb8((byte)(x * 7), (byte)(y * 11), (byte)(x ^ y)));
+        using Raster<Rgb8> loaded = Raster.Load<Rgb8>(Save(source, new HeicWriterOptions { Lossless = true, Chroma = ChromaFormat.Yuv400 }), Context);
+        Assert.Equal(Pixels(source), Pixels(loaded));
+    }
+
     [Fact]
     public void DeepPixelsAreMain10AndLosslessKeeps12Bits()
     {
