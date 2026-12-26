@@ -139,9 +139,9 @@ public static class PerceptualHash
                 {
                     RgbaD p = buffer[x];
                     double white = 1 - p.A;
-                    int r = (int)Math.Round(255 * ((p.R * p.A) + white));
-                    int g = (int)Math.Round(255 * ((p.G * p.A) + white));
-                    int b = (int)Math.Round(255 * ((p.B * p.A) + white));
+                    int r = Level8((p.R * p.A) + white);
+                    int g = Level8((p.G * p.A) + white);
+                    int b = Level8((p.B * p.A) + white);
                     row[x] = ((r * 19595) + (g * 38470) + (b * 7471) + 0x8000) >> 16;
                 }
 
@@ -182,6 +182,9 @@ public static class PerceptualHash
 
         return result;
     }
+
+    // Float pixels reach above 1 and below 0, and may be NaN, which converts to 0.
+    private static int Level8(double value) => Math.Clamp((int)Math.Round(255 * value), 0, 255);
 
     private static double Level(double value) => Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), 0, 255);
 

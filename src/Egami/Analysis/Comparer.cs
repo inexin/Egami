@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Runtime.CompilerServices;
 
 using Egami.Operations;
 
@@ -54,14 +55,10 @@ internal static class Comparer
                     {
                         RgbaD p = ra[x], q = rb[x];
                         double sa = premultiply ? p.A : 1, da = premultiply ? q.A : 1;
-                        double dr = (p.R * sa) - (q.R * da);
-                        double dg = (p.G * sa) - (q.G * da);
-                        double db = (p.B * sa) - (q.B * da);
-                        double dalpha = p.A - q.A;
-                        dr = Math.Abs(dr);
-                        dg = Math.Abs(dg);
-                        db = Math.Abs(db);
-                        dalpha = Math.Abs(dalpha);
+                        double dr = Difference(p.R * sa, q.R * da);
+                        double dg = Difference(p.G * sa, q.G * da);
+                        double db = Difference(p.B * sa, q.B * da);
+                        double dalpha = Difference(p.A, q.A);
                         abs[0] += dr;
                         abs[1] += dg;
                         abs[2] += db;
@@ -74,7 +71,8 @@ internal static class Comparer
                         peak[1] = Math.Max(peak[1], dg);
                         peak[2] = Math.Max(peak[2], db);
                         peak[3] = Math.Max(peak[3], dalpha);
-                        if (dr > fuzz || dg > fuzz || db > fuzz || dalpha > fuzz)
+                        // Written so that a NaN difference (one value is NaN, the other is not) counts.
+                        if (!(dr <= fuzz) || !(dg <= fuzz) || !(db <= fuzz) || !(dalpha <= fuzz))
                         {
                             sums.Different++;
                         }
@@ -117,6 +115,16 @@ internal static class Comparer
         ChannelDifference alpha = withAlpha ? Channel(3) : new ChannelDifference { Ssim = options.Ssim ? 1 : double.NaN };
         (double butteraugli, double norm) = options.Butteraugli ? Analysis.Butteraugli.Compare(a, b, region, options.Frame, withAlpha) : (double.NaN, double.NaN);
         return new CompareResult(Channel(0), Channel(1), Channel(2), alpha, withAlpha, total.Different, pixels, butteraugli, norm);
+    }
+
+    /// <summary>
+    /// |x − y|, and 0 for equal values that subtraction cannot compare: an infinity against itself, and NaN against NaN.
+    /// </summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static double Difference(double x, double y)
+    {
+        double d = Math.Abs(x - y);
+        return double.IsNaN(d) && x.Equals(y) ? 0 : d;
     }
 
     /// <summary>Checks the two rasters, the frame and the region, and returns the rectangle compared.</summary>
