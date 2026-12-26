@@ -187,7 +187,13 @@ internal sealed class HeicSequence : IHeifSequence
         HeifPlanes? alpha = null;
         if (AlphaTrack is HeifTrack track)
         {
-            alpha = index < track.Samples.Count ? _alpha!.Frame(index, track, this, input).LumaOnly() : Opaque(color);
+            if (index >= track.Samples.Count)
+            {
+                // Every color frame needs its alpha, as the raster's layout has it.
+                throw input.Corrupt(-1, $"The HEIC sequence's alpha track has {track.Samples.Count} samples, so frame {index} has none.");
+            }
+
+            alpha = _alpha!.Frame(index, track, this, input).LumaOnly();
             if (alpha.Width != color.Width || alpha.Height != color.Height)
             {
                 throw input.Corrupt(-1, $"The alpha frame is {alpha.Width} x {alpha.Height}, but the color frame is {color.Width} x {color.Height}.");
@@ -222,20 +228,6 @@ internal sealed class HeicSequence : IHeifSequence
         }
 
         return durations;
-    }
-
-    // Alpha for a frame the alpha track has no sample for.
-    private HeifPlanes Opaque(HeifPlanes color)
-    {
-        if (_opaque is null || _opaque.Width != color.Width || _opaque.Height != color.Height)
-        {
-            int depth = AlphaConfig!.LumaBitDepth;
-            ushort[] samples = new ushort[color.Width * color.Height];
-            Array.Fill(samples, (ushort)((1 << depth) - 1));
-            _opaque = new HeifPlanes(color.Width, color.Height, depth, 0, 0, true, [samples], [color.Width]);
-        }
-
-        return _opaque;
     }
 
     /// <summary>Gets the details Load reports for the sequence.</summary>
@@ -285,7 +277,6 @@ internal sealed class HeicSequence : IHeifSequence
 
     private long[]? _durations;
     private bool _streamColorRead;
-    private HeifPlanes? _opaque;
     private TrackFrames? _color;
     private TrackFrames? _alpha;
 

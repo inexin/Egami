@@ -90,23 +90,19 @@ public class HeicSequenceTrackTests
     }
 
     [Fact]
-    public void AFrameTheAlphaTrackHasNoSampleForIsOpaque()
+    public void AFrameWithoutAnAlphaSampleIsRefused()
     {
         (byte[] configuration, byte[] sample) = Picture();
         (byte[] alphaConfiguration, byte[] alphaSample) = Picture(chroma: 0, seed: 2);
         byte[] reference = HeifWriter.Box("auxl", TestHeif.U32(1));
         byte[] file = Sequence((configuration, [sample, sample], [], []), (alphaConfiguration, [alphaSample], [], reference));
-        using Raster<Rgb8> color = Raster.Load<Rgb8>(Sequence((configuration, [sample, sample], [], [])), Context);
-        using Raster<Rgba8> raster = Raster.Load<Rgba8>(file, Context);
 
-        Assert.Equal(2, raster.Frames.Count);
-        for (int y = 0; y < 64; y++)
-        {
-            for (int x = 0; x < 64; x++)
-            {
-                Rgb8 expected = color.Frames[1].Row(y)[x];
-                Assert.Equal(new Rgba8(expected.R, expected.G, expected.B, 255), raster.Frames[1].Row(y)[x]);
-            }
-        }
+        CorruptDataException e = Assert.Throws<CorruptDataException>(
+            () => Raster.Load(file, Context, new ReaderOptions { Recovery = RecoveryMode.Strict }));
+        Assert.Contains("alpha", e.Message);
+
+        using Raster lenient = Raster.Load(file, Context);
+        Assert.Equal(1, lenient.FrameCount);
+        Assert.Contains(lenient.Metadata.Warnings, w => w.Id == "Heic.FramesDropped");
     }
 }
