@@ -285,7 +285,8 @@ internal sealed partial class WebpWriter
                 lossless = Chunk(WebpContainer.Vp8L, bits.Finish(), default);
             }
 
-            if (!_lossless || _options.MixedFrames)
+            // VP8 codes sides in 14 bits; a lossless animation may hold one pixel more.
+            if (!_lossless || (_options.MixedFrames && w <= 16383 && h <= 16383))
             {
                 (byte[] frame, byte[]? alphaChunk) = StillEncoder<TPixel>.EncodeLossy(rect, w, h, _options, alpha);
                 lossy = Chunk(WebpContainer.Vp8, frame, alphaChunk);
