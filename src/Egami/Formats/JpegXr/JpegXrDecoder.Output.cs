@@ -149,7 +149,7 @@ internal sealed partial class JpegXrDecoder
 
         if (color == JpegXrOutputColor.Rgbe)
         {
-            SharedExponent(values, shift);
+            SharedExponent(values, _width, shift);
         }
         else
         {
@@ -308,7 +308,7 @@ internal sealed partial class JpegXrDecoder
 
         if (color == JpegXrOutputColor.Rgbe)
         {
-            SharedExponent(values, 0);
+            SharedExponent(values, _width, 0);
         }
         else
         {
@@ -353,18 +353,19 @@ internal sealed partial class JpegXrDecoder
     }
 
     // Turns three floats' fixed point values into shared exponent samples.
-    private void SharedExponent(Span<int> values, int shift)
+    internal static void SharedExponent(Span<int> values, int width, int shift)
     {
-        int width = _width;
         for (int x = 0; x < width; x++)
         {
             (int r, int er) = Rgbe(values[x] >> shift);
             (int g, int eg) = Rgbe(values[width + x] >> shift);
             (int b, int eb) = Rgbe(values[(2 * width) + x] >> shift);
             int e = Math.Max(Math.Max(er, eg), eb);
-            values[x] = (byte)(e > er ? ((r * 2) + 1) >> (e - er + 1) : r);
-            values[width + x] = (byte)(e > eg ? ((g * 2) + 1) >> (e - eg + 1) : g);
-            values[(2 * width) + x] = (byte)(e > eb ? ((b * 2) + 1) >> (e - eb + 1) : b);
+
+            // The exponents can differ by more than a shift count holds; 31 already leaves nothing of a mantissa.
+            values[x] = (byte)(e > er ? ((r * 2) + 1) >> Math.Min(e - er + 1, 31) : r);
+            values[width + x] = (byte)(e > eg ? ((g * 2) + 1) >> Math.Min(e - eg + 1, 31) : g);
+            values[(2 * width) + x] = (byte)(e > eb ? ((b * 2) + 1) >> Math.Min(e - eb + 1, 31) : b);
             values[(3 * width) + x] = e;
         }
     }

@@ -262,6 +262,22 @@ public class JpegXrDecodeTests
         Assert.Equal(xmp, Raster.ReadMetadata(data).Xmp.ToArray());
     }
 
+    [Theory]
+    [InlineData(31)]
+    [InlineData(33)]
+    [InlineData(127)]
+    [InlineData(159)]
+    [InlineData(255)]
+    public void ADarkChannelBesideABrightOneComesOutDark(int exponent)
+    {
+        // Fixed point values, the exponent above a mantissa of seven bits: a red one, no green and the smallest of blues.
+        int[] values = [exponent << 7, 0, 255, 0];
+
+        JpegXrDecoder.SharedExponent(values, 1, 0);
+
+        Assert.Equal([128, 0, 0, exponent], values);
+    }
+
     [Fact]
     public void ColorInfoBecomesCodePointsAndLeavesTheSamples()
     {
