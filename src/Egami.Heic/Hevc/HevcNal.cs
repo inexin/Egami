@@ -43,6 +43,9 @@ internal sealed class HevcNal
     /// <summary>Gets nuh_temporal_id_plus1.</summary>
     internal int TemporalIdPlus1 { get; }
 
+    /// <summary>Gets whether this is a slice segment of the base layer with first_slice_segment_in_pic_flag set.</summary>
+    internal bool StartsPicture => IsSlice && LayerId == 0 && Rbsp.Length > 2 && (Rbsp[2] & 0x80) != 0;
+
     /// <summary>Gets the NAL unit with emulation prevention bytes removed, its two header bytes included.</summary>
     internal byte[] Rbsp { get; }
 

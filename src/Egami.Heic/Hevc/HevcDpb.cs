@@ -93,8 +93,8 @@ internal sealed class HevcDpb
     internal void EndOfSequence() => _afterEndOfSequence = true;
 
     /// <summary>
-    /// Whether a picture is to be left out: a RASL picture of an IRAP picture that starts decoding (8.1.3), whose references were
-    /// never decoded.
+    /// Whether a picture is to be left out: one that comes before the first IRAP picture, where decoding starts, or a RASL picture
+    /// of an IRAP picture that starts decoding (8.1.3), whose references were never decoded.
     /// </summary>
     internal bool Skips(HevcNal nal)
     {
@@ -104,7 +104,7 @@ internal sealed class HevcDpb
             return false;
         }
 
-        return _skipRasl && nal.Type is HevcNal.RaslN or HevcNal.RaslR;
+        return _first || (_skipRasl && nal.Type is HevcNal.RaslN or HevcNal.RaslR);
     }
 
     /// <summary>

@@ -11,6 +11,8 @@ internal sealed class HevcParameterSetStore
     private readonly HevcVps?[] _vps = new HevcVps?[16];
     private readonly HevcSps?[] _sps = new HevcSps?[16];
     private readonly HevcPps?[] _pps = new HevcPps?[64];
+    private readonly byte[]?[] _spsData = new byte[]?[16];
+    private readonly byte[]?[] _ppsData = new byte[]?[64];
     private HevcSliceHeader? _lastIndependent;
     private HevcSps? _activeSps;
 
@@ -24,6 +26,19 @@ internal sealed class HevcParameterSetStore
         HevcPps pps = _pps[ppsId] ?? throw HevcErrors.Corrupt($"A slice refers to PPS {ppsId}, which the stream does not have.");
         HevcSps sps = _sps[pps.SpsId] ?? throw HevcErrors.Corrupt($"PPS {ppsId} refers to SPS {pps.SpsId}, which the stream does not have.");
         return (sps, pps);
+    }
+
+    // Whether a parameter set differs from the one stored under its id. One sent again unchanged keeps its object, so the slice
+    // segments of a picture still name the same set after a repeat between them.
+    private static bool Changes(byte[]?[] stored, int id, HevcNal nal)
+    {
+        if (nal.Rbsp.AsSpan().SequenceEqual(stored[id]))
+        {
+            return false;
+        }
+
+        stored[id] = nal.Rbsp;
+        return true;
     }
 
     /// <summary>
@@ -54,14 +69,22 @@ internal sealed class HevcParameterSetStore
             case HevcNal.Sps:
                 {
                     HevcSps sps = HevcSps.Read(r);
-                    _sps[sps.Id] = sps;
+                    if (Changes(_spsData, sps.Id, nal))
+                    {
+                        _sps[sps.Id] = sps;
+                    }
+
                     return null;
                 }
 
             case HevcNal.Pps:
                 {
                     HevcPps pps = HevcPps.Read(r);
-                    _pps[pps.Id] = pps;
+                    if (Changes(_ppsData, pps.Id, nal))
+                    {
+                        _pps[pps.Id] = pps;
+                    }
+
                     return null;
                 }
 

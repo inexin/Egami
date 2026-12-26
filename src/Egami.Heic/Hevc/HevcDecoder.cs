@@ -25,10 +25,19 @@ internal static class HevcDecoder
         int sliceAddrRs = 0;
         foreach (HevcNal nal in nals)
         {
-            if (picture is not null && (nal.Type is HevcNal.Vps or HevcNal.Sps or HevcNal.Pps or HevcNal.Aud or HevcNal.PrefixSei))
+            if (picture is not null)
             {
-                // A new access unit starts: the first picture is complete.
-                break;
+                if (nal.Type == HevcNal.Aud || nal.StartsPicture)
+                {
+                    // A new access unit starts: the first picture is complete.
+                    break;
+                }
+
+                if (nal.Type is HevcNal.Vps or HevcNal.Sps or HevcNal.Pps or HevcNal.PrefixSei)
+                {
+                    // These may stand between the picture's slice segments, which keep the sets it started with.
+                    continue;
+                }
             }
 
             HevcSliceHeader? header = store.Parse(nal, out HevcPictureHash? found);
@@ -40,11 +49,6 @@ internal static class HevcDecoder
             if (header is null)
             {
                 continue;
-            }
-
-            if (header.FirstSliceSegmentInPic && picture is not null)
-            {
-                break;
             }
 
             if (picture is null)
