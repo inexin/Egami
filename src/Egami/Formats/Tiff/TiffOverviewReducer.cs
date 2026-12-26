@@ -789,6 +789,10 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                 {
                     values[i] = _noData;
                 }
+                else if (_alpha < 0 || i % _samples != _alpha)
+                {
+                    values[i] = Beside(values[i]);
+                }
             }
         }
         else if (_alpha >= 0)
@@ -870,6 +874,34 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                 }
 
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Returns a valid sample as it is, or, where it would be stored as the no-data value and so read as a hole, the nearest
+    /// other value of the sample type.
+    /// </summary>
+    private double Beside(double value)
+    {
+        double noData = _noData;
+        switch ((_bits, _format))
+        {
+            case (32, 3):
+                float single = (float)value;
+                return single != (float)noData ? value : value < noData ? MathF.BitDecrement(single) : MathF.BitIncrement(single);
+            case (16, 3):
+                Half half = (Half)value;
+                return half != (Half)noData ? value : (double)(value < noData ? Half.BitDecrement(half) : Half.BitIncrement(half));
+            case (64, 3):
+                return value != noData ? value : Math.BitIncrement(value);
+            default:
+                (double min, double max) = _format == 2 ? (-Math.Pow(2, _bits - 1), Math.Pow(2, _bits - 1) - 1) : (0, Math.Pow(2, _bits) - 1);
+                if (Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), min, max) != noData)
+                {
+                    return value;
+                }
+
+                return (value >= noData && noData < max) || noData <= min ? noData + 1 : noData - 1;
         }
     }
 

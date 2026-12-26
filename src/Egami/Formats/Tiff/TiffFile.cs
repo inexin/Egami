@@ -68,6 +68,18 @@ internal sealed class TiffSource : IDisposable
                     buffer = larger;
                 }
 
+                if (count >= max)
+                {
+                    // At the limit: the file may end here, but not go on.
+                    Span<byte> more = stackalloc byte[1];
+                    if (input.Read(more) != 0)
+                    {
+                        throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Limits.MaxTotalBytes, count + 1L);
+                    }
+
+                    break;
+                }
+
                 int n = input.Read(buffer.AsSpan(count, (int)Math.Min(buffer.Length, max) - count));
                 if (n == 0)
                 {

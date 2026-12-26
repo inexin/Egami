@@ -488,7 +488,8 @@ internal static class TiffGeo
             return items;
         }
 
-        while (reader.Read())
+        reader.Read();
+        while (!reader.EOF)
         {
             if (reader.NodeType == XmlNodeType.Element && reader.Depth == 1 && reader.LocalName == "Item")
             {
@@ -496,9 +497,23 @@ internal static class TiffGeo
                 string? sample = reader.GetAttribute("sample");
                 string? role = reader.GetAttribute("role");
                 string? domain = reader.GetAttribute("domain");
-                string value = reader.IsEmptyElement ? string.Empty : reader.ReadElementContentAsString();
+                string value = string.Empty;
+                if (reader.IsEmptyElement)
+                {
+                    reader.Read();
+                }
+                else
+                {
+                    // Leaves the reader on the node after the end tag, which may be the next Item.
+                    value = reader.ReadElementContentAsString();
+                }
+
                 int? band = int.TryParse(sample, NumberStyles.Integer, CultureInfo.InvariantCulture, out int b) && b >= 0 ? b : null;
                 items.Add(new GdalMetadataItem(name, value, band, role, domain));
+            }
+            else
+            {
+                reader.Read();
             }
         }
 
