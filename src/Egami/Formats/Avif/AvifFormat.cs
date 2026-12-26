@@ -391,7 +391,8 @@ public sealed class AvifWriterOptions : WriterOptions
     /// deeper ones; a lossless file of deeper pixels takes the depth of the AVIF file they were read from, else 12. 16 bits, which
     /// AV1 cannot code, are written as a sample transform (AVIF 1.2.0): lossless as an 8-bit image of the high bytes and a hidden
     /// 8-bit image of the low bytes, lossy as a 12-bit image and a hidden 8-bit residual that overlaps it by 4 bits. Readers without
-    /// sample transforms show the 8- or 12-bit image.
+    /// sample transforms show the 8- or 12-bit image. Animations have no sample transform: 16 bits are written at 12, and
+    /// <c>Avif.BitDepthReduced</c> is reported.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not 8, 10, 12 or 16.</exception>
     /// <example>

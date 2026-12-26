@@ -121,7 +121,9 @@ A raster with more than one frame saves as an image sequence (the avis brand), a
 a key frame and inter frames in a track, each with its delay, and the loop count in the edit list. When any frame has transparency
 the alpha goes into a second, monochrome track; it is exact unless `AlphaQuality` is below 100. The first frame is also the file's
 primary image, so readers of stills show it. `Quality`, `Effort`, `Lossless`, `Chroma` and `BitDepth` apply to every frame; gain
-maps and grids are for stills only. avifdec decodes every frame exactly as Egami does.
+maps and grids are for stills only. So is 16-bit: an animation asked for `BitDepth = 16`, or a lossless one that would take 16
+from the file it was read from, is written at 12 bits and reports `Avif.BitDepthReduced`. avifdec decodes every frame exactly as
+Egami does.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Avif.cs#write-animation)]
 

@@ -35,7 +35,13 @@ internal sealed partial class AvifWriter
         bool deep = layout.NeedsWideSamples;
         AvifDetails? details = metadata.FormatDetails as AvifDetails;
         bool lossless = options.Lossless ?? details?.Lossless ?? false;
-        int bitDepth = options.BitDepth ?? (!deep ? 8 : lossless ? (details is { BitDepth: > 8 and <= 12 } ? details.BitDepth : 12) : 10);
+        int bitDepth = options.BitDepth ?? (!deep ? 8 : lossless ? (details is { BitDepth: > 8 } ? details.BitDepth : 12) : 10);
+        if (bitDepth > 12)
+        {
+            SaveLosses.Report(context, "Avif.BitDepthReduced", "AVIF animations are written as AV1, which codes at most 12 bits a sample; the frames were written at 12 bits.");
+            bitDepth = 12;
+        }
+
         ChromaFormat chroma = gray ? ChromaFormat.Yuv400
             : lossless ? ChromaFormat.Yuv444
             : options.Chroma is ChromaFormat chosen and (ChromaFormat.Yuv420 or ChromaFormat.Yuv422 or ChromaFormat.Yuv444) ? chosen

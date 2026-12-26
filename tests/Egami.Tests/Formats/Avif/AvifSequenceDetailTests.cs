@@ -83,16 +83,22 @@ public class AvifSequenceDetailTests
     }
 
     [Theory]
-    [InlineData(true)]
-    [InlineData(false)]
-    public void AnAnimationFromA16BitFileSaves(bool lossless)
+    [InlineData(null, true, 12, true)]
+    [InlineData(null, false, 10, false)]
+    [InlineData(16, true, 12, true)]
+    [InlineData(16, false, 12, true)]
+    [InlineData(12, true, 12, false)]
+    public void AnAnimationFromA16BitFileSaves(int? bitDepth, bool lossless, int written, bool warns)
     {
-        using Raster<Rgb16> anim = Raster.Create(24, 16, new Rgb16(1000, 20000, 60000));
+        List<EgamiDiagnostic> warnings = [];
+        EgamiContext context = EgamiContext.Default with { Diagnostics = warnings.Add };
+        using Raster<Rgb16> anim = Raster.Create(24, 16, new Rgb16(1000, 20000, 60000), context);
         anim.Frames.Add(anim.Frames[0]);
         anim.Metadata.FormatDetails = new AvifDetails { BitDepth = 16, Lossless = lossless };
-        using Raster back = Raster.Load(AvifWriterTests.Save(anim, new AvifWriterOptions { Effort = 2 }));
+        using Raster back = Raster.Load(AvifWriterTests.Save(anim, new AvifWriterOptions { BitDepth = bitDepth, Effort = 2 }));
         Assert.Equal(2, back.FrameCount);
-        Assert.Equal(lossless ? 12 : 10, ((AvifDetails)back.Metadata.FormatDetails!).BitDepth);
+        Assert.Equal(written, ((AvifDetails)back.Metadata.FormatDetails!).BitDepth);
+        Assert.Equal(warns, warnings.Any(w => w.Id == "Avif.BitDepthReduced"));
     }
 
     [Fact]
