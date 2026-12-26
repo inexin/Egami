@@ -1,3 +1,4 @@
+using Egami.Colors;
 using Egami.Formats.Av1;
 using Egami.Pixels;
 
@@ -113,6 +114,29 @@ public class Av1EncoderLimitTests
                     Assert.Equal(expected, found);
                 }
             }
+        }
+    }
+
+    [Theory]
+    [InlineData(ChromaFormat.Yuv420, true, true)]
+    [InlineData(ChromaFormat.Yuv422, true, true)]
+    [InlineData(ChromaFormat.Yuv444, false, true)]
+    [InlineData(ChromaFormat.Yuv444, true, false)]
+    [InlineData(ChromaFormat.Yuv400, false, false)]
+    public void TheSrgbIdentityCodePointsNeedFullRange444(ChromaFormat chroma, bool fullRange, bool refused)
+    {
+        Av1SequenceOptions options = new() { Width = 64, Height = 48, Chroma = chroma, CodePoints = new ColorCodePoints(1, 13, 0, fullRange) };
+
+        if (refused)
+        {
+            ArgumentException e = Assert.Throws<ArgumentException>(() => new Av1StreamEncoder(options));
+            Assert.Contains("4:4:4", e.Message);
+        }
+        else
+        {
+            using Av1StreamEncoder encoder = new(options);
+            Av1SequenceHeader header = encoder.Sequence;
+            Assert.Equal((chroma, fullRange), (header.Chroma, header.FullRange));
         }
     }
 
