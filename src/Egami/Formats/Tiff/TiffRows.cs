@@ -54,6 +54,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         _input = input;
         _image = image;
         _page = page;
+        page.CheckSampleBytes(input.Limits);
         _ownsInput = ownsInput;
         _strict = options.Recovery == RecoveryMode.Strict;
         Metadata = image.Metadata(pyramid?.Page ?? page, options);

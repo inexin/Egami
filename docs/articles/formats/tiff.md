@@ -338,7 +338,8 @@ Only the strips or tiles a read touches are decoded, a band at a time, and rows 
 for, so a region or a reduced decode of a large tiled file reads only the tiles it needs. Uncompressed strips in memory are read
 where they lie. A stream that cannot seek is read whole first, since a TIFF's index often comes last; the bytes count against
 `SafetyLimits.MaxTotalBytes`. Every IFD offset is checked against the file and against loops, and a strip or tile that decodes
-short is padded with zero samples and noted in one warning per page (`RecoveryMode.Strict` throws instead).
+short is padded with zero samples and noted in one warning per page (`RecoveryMode.Strict` throws instead). A chunky page of more
+than 32 samples a pixel decodes all of them whichever are kept, so those bytes too must fit `SafetyLimits.MaxTotalBytes`.
 
 ## Recipes
 

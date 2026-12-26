@@ -814,6 +814,25 @@ internal sealed class TiffPage
     public TiffUnitContext? JpegBound { get; set; }
 
     /// <summary>
+    /// Holds what a chunky page of more than 32 samples decodes to, which is every sample whichever are kept, to
+    /// <see cref="SafetyLimits.MaxTotalBytes"/>: its samples can be far more than the raster's size says.
+    /// </summary>
+    /// <exception cref="LimitExceededException">It is larger.</exception>
+    public void CheckSampleBytes(SafetyLimits limits)
+    {
+        if (Planar || Samples <= 32)
+        {
+            return;
+        }
+
+        double bytes = (double)Width * Height * Samples * ((Bits + 7) / 8);
+        if (bytes > limits.MaxTotalBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, (long)Math.Min(bytes, long.MaxValue / 2));
+        }
+    }
+
+    /// <summary>
     /// Returns the length of one buffer for <paramref name="units"/> units' decoded bytes.
     /// </summary>
     /// <exception cref="LimitExceededException">No buffer is that long.</exception>

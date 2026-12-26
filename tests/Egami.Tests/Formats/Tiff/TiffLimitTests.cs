@@ -162,6 +162,18 @@ public class TiffLimitTests
     }
 
     [Fact]
+    public void ThePageOfManySamplesDecodesNoMoreThanMaxTotalBytes()
+    {
+        List<byte[]> strips = [.. Enumerable.Range(0, 16).Select(_ => new byte[16 * 100])];
+        byte[] file = TiffJxlTests.Build(16, 16, tiled: false, 1, 8, 100, 1, fl: false, 1, strips);
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 10_000 } };
+        Assert.Throws<LimitExceededException>(() => Raster.Load(file, context).Dispose());
+        Assert.Throws<LimitExceededException>(() => TiffImage.ReadBand(new MemoryStream(file), 0, context: context).Dispose());
+        using Raster whole = Raster.Load(file);
+        Assert.Equal(16, whole.Width);
+    }
+
+    [Fact]
     public void PlanarJpegKeepsItsColors()
     {
         List<byte[]> planes = [.. new byte[] { 200, 100, 30 }.Select(v => GrayJpeg(16, 16, v))];
