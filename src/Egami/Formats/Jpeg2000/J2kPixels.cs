@@ -139,6 +139,9 @@ internal sealed class J2kPixels
         _ => Cmyk16.Layout,
     };
 
+    /// <summary>Gets whether a palette stands between the components and the channels.</summary>
+    internal bool Palettized => _palette is not null;
+
     /// <summary>
     /// Gets whether the image is sYCC straight from components 0, 1 and 2, unsigned, without palette or alpha: it has YUV planes.
     /// </summary>

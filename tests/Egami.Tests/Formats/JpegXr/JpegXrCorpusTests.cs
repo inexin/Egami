@@ -133,6 +133,11 @@ public class JpegXrCorpusTests
                 RasterInfo info = Raster.Probe(data);
                 using Raster whole = Raster.Load(data, Context, With(new JpegXrReaderOptions()));
                 JpegXrDetails details = (JpegXrDetails)whole.Metadata.FormatDetails!;
+                // jxrlib's thumbnails of CMYK, and of gray and n-channel samples with SHIFT_BITS, do not have the colors of
+                // its whole decode, so they are no reference.
+                JpegXrImageHeader header = JpegXrImageHeader.Read(data, data.AsSpan().IndexOf(JpegXrImageHeader.Signature), data.Length, headersOnly: true);
+                bool otherColors = header.OutputColor == JpegXrOutputColor.Cmyk
+                    || (header.Depth == JpegXrOutputDepth.Bd16 && header.Primary.Shift != 0 && header.OutputColor != JpegXrOutputColor.Rgb);
                 foreach (PartialCase one in PartialCase.For(info.Width, info.Height, details.IsFrequencyOrder))
                 {
                     // For a luma-only codestream of color pixels JxrDecApp writes a black thumbnail, and for RGBE ones the red
@@ -141,6 +146,12 @@ public class JpegXrCorpusTests
                     if (luma && (one.Minimum is not null || details.PixelFormat == "32bppRGBE"))
                     {
                         unconfirmed.AddOrUpdate($"{one.Name} {details.PixelFormat} luma only", 1, (_, n) => n + 1);
+                        continue;
+                    }
+
+                    if (otherColors && one.Minimum is not null)
+                    {
+                        unconfirmed.AddOrUpdate($"{one.Name} {details.PixelFormat} colors differ", 1, (_, n) => n + 1);
                         continue;
                     }
 
