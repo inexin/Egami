@@ -1,3 +1,4 @@
+using System.Text;
 using System.Text.Json;
 
 using Egami.Formats;
@@ -28,6 +29,106 @@ public class CcittTests
         CcittReaderOptions options = new() { Parameters = new CcittFaxParameters { K = 0, Columns = 8 } };
 
         Assert.Throws<CorruptDataException>(() => Raster.Load(data, CcittFormat.Info, options: options));
+    }
+
+    [Fact]
+    public void ADamagedRowWithFillBeforeItsEolCountsOnce()
+    {
+        // Rows of 4 white and 4 black pixels; the second row has fill before its EOL and a code that is none.
+        const string Eol = "000000000001";
+        const string Good = "1011" + "011";
+        byte[] data = Pack(Eol + Good + "0000" + Eol + "0000000011111111" + Eol + Good + Eol + Good);
+        CcittFaxParameters p = new() { K = 0, EndOfLine = true, Columns = 8, Rows = 4, DamagedRowsBeforeError = 1, BlackIs1 = true };
+
+        byte[] packed = CcittFax.Decode(data, p, out int rows);
+
+        Assert.Equal(4, rows);
+        Assert.Equal([0x0F, 0x0F, 0x0F, 0x0F], packed);
+    }
+
+    [Fact]
+    public void RunsLongerThanTheRowAreDamageHoweverLong()
+    {
+        // Horizontal mode with a white run near int.MaxValue: makeup codes of 2560, then 1984 and 16.
+        StringBuilder bits = new("001");
+        bits.Insert(bits.Length, "000000011111", 838_860);
+        bits.Append("000000010010").Append("101010");
+        bits.Append("000000011111").Append("0000110111").Append('1');
+        CcittFaxParameters p = new() { K = -1, Columns = 100 };
+
+        Assert.Throws<CorruptDataException>(() => CcittFax.Decode(Pack(bits.ToString()), p, out _));
+    }
+
+    [Fact]
+    public void RowsZeroAllowsAnImageOfTheLargestHeight()
+    {
+        EgamiContext context = new() { Limits = new SafetyLimits { MaxHeight = 100 } };
+        CcittFaxParameters p = new() { K = -1, Columns = 8 };
+        byte[] atLimit = CcittFax.Encode(new byte[100], p);
+        byte[] over = CcittFax.Encode(new byte[101], p);
+
+        CcittFax.Decode(atLimit, p, out int rows, context);
+
+        Assert.Equal(100, rows);
+        Assert.Throws<LimitExceededException>(() => CcittFax.Decode(over, p, out _, context));
+    }
+
+    [Fact]
+    public void CountingRowsChecksTheWidthFirst()
+    {
+        CcittReaderOptions options = new() { Parameters = new CcittFaxParameters { K = -1, Columns = int.MaxValue } };
+
+        Assert.Throws<LimitExceededException>(() => Raster.Probe(new byte[] { 0xFF }, CcittFormat.Info, options: options));
+    }
+
+    [Fact]
+    public void StreamingCountedRowsReportsTheDamageAsLoadDoes()
+    {
+        (byte[] data, CcittFaxParameters p) = Read("damaged-k-1-e0-d0");
+        CcittReaderOptions options = new() { Parameters = p with { Rows = 0 } };
+
+        using RasterDecoder decoder = RasterDecoder.Open(data, CcittFormat.Info, options: options);
+        using Raster rows = decoder.ReadAll();
+
+        Assert.Contains(rows.Metadata.Warnings, w => w.Id == "Ccitt.Damaged");
+        CcittReaderOptions strict = new() { Parameters = p with { Rows = 0 }, Recovery = RecoveryMode.Strict };
+        Assert.Throws<CorruptDataException>(() =>
+        {
+            using RasterDecoder reader = RasterDecoder.Open(data, CcittFormat.Info, options: strict);
+            using Raster all = reader.ReadAll();
+        });
+    }
+
+    [Fact]
+    public void StrictStreamingRefusesSkippedRowsAsLoadDoes()
+    {
+        // One damaged row, skipped to the next EOL: 4 white and 4 black pixels a row.
+        const string Eol = "000000000001";
+        const string Good = "1011" + "011";
+        byte[] data = Pack(Eol + Good + Eol + "0000000011111111" + Eol + Good);
+        CcittFaxParameters p = new() { K = 0, EndOfLine = true, Columns = 8, Rows = 3, DamagedRowsBeforeError = 2 };
+        CcittReaderOptions strict = new() { Parameters = p, Recovery = RecoveryMode.Strict };
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(data, CcittFormat.Info, options: strict));
+        Assert.Throws<CorruptDataException>(() =>
+        {
+            using RasterDecoder decoder = RasterDecoder.Open(data, CcittFormat.Info, options: strict);
+            using Raster all = decoder.ReadAll();
+        });
+    }
+
+    private static byte[] Pack(string bits)
+    {
+        byte[] data = new byte[(bits.Length + 7) / 8];
+        for (int i = 0; i < bits.Length; i++)
+        {
+            if (bits[i] == '1')
+            {
+                data[i >> 3] |= (byte)(0x80 >> (i & 7));
+            }
+        }
+
+        return data;
     }
 
     [Theory]

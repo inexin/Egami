@@ -31,7 +31,7 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
             (byte[] data, int length, bool pooled) = InputBytes.ReadAll(input);
             try
             {
-                height = CountRows(input, data.AsSpan(0, length), p);
+                height = CountRows(input, data.AsSpan(0, length), p, out _);
             }
             finally
             {
@@ -120,9 +120,16 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
         (byte[] data, int length, bool pooled) = InputBytes.ReadAll(input);
         try
         {
-            int height = p.Rows > 0 ? p.Rows : CountRows(input, data.AsSpan(0, length), p);
+            string? damage = null;
+            int height = p.Rows > 0 ? p.Rows : CountRows(input, data.AsSpan(0, length), p, out damage);
             input.Limits.CheckFrameSize(p.Columns, height);
-            return new CcittRows(input, data, length, pooled, p, height, options.Recovery == RecoveryMode.Strict);
+            bool strict = options.Recovery == RecoveryMode.Strict;
+            if (strict && damage is not null)
+            {
+                throw input.Corrupt(-1, damage);
+            }
+
+            return new CcittRows(input, data, length, pooled, p, height, strict, damage);
         }
         catch
         {
@@ -173,8 +180,9 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
     }
 
     /// <summary>The rows Rows 0 data holds, decoded once without keeping them.</summary>
-    private static int CountRows(EgamiInput input, ReadOnlySpan<byte> data, CcittFaxParameters p)
+    private static int CountRows(EgamiInput input, ReadOnlySpan<byte> data, CcittFaxParameters p, out string? damage)
     {
+        input.Limits.CheckFrameSize(p.Columns, 1);
         long cap = CcittFax.MaxRows(p.Columns, input.Limits);
         CcittDecoder decoder = new(p.K, p.EndOfLine, p.EncodedByteAlign, p.Columns, 0, p.DamagedRowsBeforeError);
         byte[] row = ArrayPool<byte>.Shared.Rent((p.Columns + 7) / 8);
@@ -199,6 +207,7 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
             throw input.Corrupt(0, decoder.Damage ?? "The CCITT data holds no row.");
         }
 
+        damage = decoder.Damage;
         return decoder.RowsDone;
     }
 
@@ -247,6 +256,9 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
         private readonly bool _pooled;
         private readonly bool _strict;
         private readonly int _height;
+
+        // Damage found while the rows were counted: the decoder ends at _height, before the bad row.
+        private readonly string? _damage;
         private byte[]? _data;
         private byte[]? _packed;
         private byte[]? _gray;
@@ -254,7 +266,7 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
         private bool _started;
         private bool _ended;
 
-        public CcittRows(EgamiInput input, byte[] data, int length, bool pooled, CcittFaxParameters parameters, int height, bool strict)
+        public CcittRows(EgamiInput input, byte[] data, int length, bool pooled, CcittFaxParameters parameters, int height, bool strict, string? damage)
         {
             _input = input;
             _data = data;
@@ -263,6 +275,7 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
             _parameters = parameters;
             _height = height;
             _strict = strict;
+            _damage = damage;
             _decoder = new CcittDecoder(parameters.K, parameters.EndOfLine, parameters.EncodedByteAlign, parameters.Columns, height, parameters.DamagedRowsBeforeError);
             _packed = ArrayPool<byte>.Shared.Rent((parameters.Columns + 7) / 8);
             _gray = ArrayPool<byte>.Shared.Rent(parameters.Columns);
@@ -341,12 +354,12 @@ internal sealed class CcittReader : IFormatReader, IRowSourceReader, IMetadataRe
 
             if (_decoder.SkippedRows > 0)
             {
-                Metadata.WarningList.Add("Ccitt.RowsSkipped", $"{_decoder.SkippedRows} damaged rows were skipped to the next EOL, each repeating the row before it.");
+                Warn("Ccitt.RowsSkipped", $"{_decoder.SkippedRows} damaged rows were skipped to the next EOL, each repeating the row before it.");
             }
 
-            if (_decoder.Damage is not null)
+            if ((_decoder.Damage ?? _damage) is { } damage)
             {
-                Warn("Ccitt.Damaged", $"{_decoder.Damage} Decoding stopped after {_decoder.RowsDone} rows; the rest are white.");
+                Warn("Ccitt.Damaged", $"{damage} Decoding stopped after {_decoder.RowsDone} rows; the rest are white.");
             }
             else if (_decoder.Ended && _decoder.RowsDone < _height)
             {
