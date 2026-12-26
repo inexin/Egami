@@ -158,8 +158,35 @@ public sealed partial class PsdDocument : IDisposable
         WarningList warnings = new();
         Raster flat = Flattener(options, warnings).Finish();
         flat.Metadata.ReplaceWith(Metadata);
+        if (ColorMode == PsdColorMode.Cmyk)
+        {
+            ProfileForResult(flat);
+        }
+
         flat.Metadata.WarningList.AddRange(warnings);
         return flat;
+    }
+
+    /// <summary>Gives a flattened CMYK document the profile that fits what came out: the file's on inks, none on RGB.</summary>
+    private void ProfileForResult(Raster flat)
+    {
+        static bool IsCmyk(ReadOnlySpan<byte> profile) => profile.Length >= 20 && profile.Slice(16, 4).SequenceEqual("CMYK"u8);
+
+        RasterMetadata metadata = flat.Metadata;
+        if (flat is Raster<Cmyk8> or Raster<Cmyk16>)
+        {
+            // Left off the document's metadata when its stored composite is converted to RGB.
+            if (_file.MergedAlpha && metadata.IccProfile.IsEmpty && _file.Resources.Find(r => r.Id == PsdFile.IccProfileId).Data is byte[] icc && IsCmyk(icc))
+            {
+                metadata.IccProfile = icc;
+                metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;
+            }
+        }
+        else if (IsCmyk(metadata.IccProfile.Span))
+        {
+            metadata.IccProfile = default;
+            metadata.ColorSpace = ColorSpaceHint.Srgb;
+        }
     }
 
     /// <summary>

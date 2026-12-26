@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
 using Egami.Formats;
@@ -15,6 +16,32 @@ public class WebpLossyDecodeTests
     public static TheoryData<string> Lossy() => [.. WebpCorpus.Lossy];
 
     public static TheoryData<string> NoFancy() => [.. WebpCorpus.Lossy.Where(f => WebpCorpus.NoFancy(f) is not null)];
+
+    [Theory]
+    [InlineData(10)]
+    [InlineData(33)]
+    [InlineData(100)]
+    [InlineData(400)]
+    public void StrictRefusesImageDataThatEndsEarly(int cut)
+    {
+        using Raster<Rgb8> noise = Raster.Create<Rgb8>(64, 64);
+        Random random = new(5);
+        for (int y = 0; y < noise.Height; y++)
+        {
+            random.NextBytes(MemoryMarshal.AsBytes(noise.Row(y)));
+        }
+
+        using MemoryStream saved = new();
+        noise.Save(saved, WebpFormat.Info, new WebpWriterOptions { Lossless = false, Quality = 90 });
+        byte[] whole = saved.ToArray();
+        byte[] data = whole[..^cut];
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4), data.Length - 8);
+        BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(16), data.Length - 20);
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(data, options: new ReaderOptions { Recovery = RecoveryMode.Strict }).Dispose());
+        using Raster tolerated = Raster.Load(data);
+        Assert.Contains(tolerated.Metadata.Warnings, w => w.Id == "Webp.LossyDataEnded");
+    }
 
     [Theory]
     [MemberData(nameof(Lossy))]

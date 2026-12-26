@@ -238,6 +238,82 @@ public class ExrLimitTests
     }
 
     /// <summary>A single-part OpenEXR file from its header fields and ready-made chunks.</summary>
+    [Fact]
+    public void StopsReadingADamagedHeaderThatMoreBytesCannotMend()
+    {
+        Builder file = Lines(4);
+        byte[] bytes = [.. file.Build(), .. new byte[8 << 20]];
+        "xhannels"u8.CopyTo(bytes.AsSpan(8));
+        using CountingStream stream = new(bytes);
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(stream).Dispose());
+
+        Assert.True(stream.BytesRead < 1 << 20, $"{stream.BytesRead} bytes read");
+    }
+
+    [Fact]
+    public void ReadsAHeaderLongerThanTheFirstReadFromAStream()
+    {
+        Builder file = Lines(4);
+        file.Attributes.Add(("comments", "string", new byte[600_000]));
+        using CountingStream stream = new(file.Build());
+
+        using Raster raster = Raster.Load(stream);
+
+        Assert.Equal(4, raster.Height);
+    }
+
+    [Fact]
+    public void CountsAChunkTableAgainstTheMemoryBudget()
+    {
+        Builder file = Lines(4);
+        file.MaxY = 1 << 20;
+        byte[] bytes = [.. file.Build(), .. new byte[9 << 20]];
+        using CountingStream stream = new(bytes);
+        EgamiContext context = new() { Limits = SafetyLimits.Default with { MaxTotalBytes = 1 << 20 } };
+
+        Assert.Throws<LimitExceededException>(() => Raster.Load(stream, context).Dispose());
+
+        Assert.True(stream.BytesRead < 1 << 20, $"{stream.BytesRead} bytes read");
+    }
+
+    // A seekable stream that is not memory, so the reader reads the start of it, and counts what was asked for.
+    private sealed class CountingStream(byte[] data) : Stream
+    {
+        private readonly MemoryStream _inner = new(data);
+
+        public long BytesRead { get; private set; }
+
+        public override bool CanRead => true;
+
+        public override bool CanSeek => true;
+
+        public override bool CanWrite => false;
+
+        public override long Length => _inner.Length;
+
+        public override long Position { get => _inner.Position; set => _inner.Position = value; }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            int n = _inner.Read(buffer);
+            BytesRead += n;
+            return n;
+        }
+
+        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
+
+        public override void Flush()
+        {
+        }
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     internal sealed class Builder
     {
         public int MinX, MinY, MaxX, MaxY;

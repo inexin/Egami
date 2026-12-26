@@ -47,22 +47,9 @@ internal sealed partial class Jpeg2000Reader : ISampleFormatReader
                 }
 
                 RasterMetadata metadata = new();
-                Describe(metadata, file, stream, options);
+                Describe(metadata, file, stream, options, input.Limits);
                 metadata.FormatName = Jpeg2000Format.Info.Name;
-                foreach ((string id, string message) in file.Warnings)
-                {
-                    input.Warn(metadata, id, message);
-                }
-
-                if (image.Truncated)
-                {
-                    input.Warn(metadata, "Jpeg2000.Truncated", "The codestream ends before its last packet; what it holds was decoded.");
-                }
-
-                if (image.MissingTiles > 0)
-                {
-                    input.Warn(metadata, "Jpeg2000.MissingTiles", $"{image.MissingTiles} tiles have no data and were left 0.");
-                }
+                WarnPlanes(input, metadata, file, image.Truncated, image.MissingTiles);
 
                 SampleComponent[] described = [.. components.Select(c => new SampleComponent(c.Precision, c.Signed))];
                 return new SampleImage(grid.Width, grid.Height, described, Color(metadata, count), samples, metadata);

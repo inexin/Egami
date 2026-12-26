@@ -553,6 +553,9 @@ public sealed partial class RasterMetadata
             FormatDetails = FormatDetails?.Copy(),
             LoopCount = LoopCount,
         };
+
+        // A packet parsed from the copied bytes must show a JPEG's extended part too.
+        copy.MergeExtendedXmp();
         foreach (TextEntry entry in Text)
         {
             copy.Text.Add(entry);

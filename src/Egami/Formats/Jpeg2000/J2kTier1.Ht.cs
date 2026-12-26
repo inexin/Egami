@@ -65,7 +65,7 @@ internal sealed partial class J2kTier1
     private bool _htDamage;
 
     /// <summary>Decodes an HT code-block and writes its coefficients as <see cref="Decode"/> does.</summary>
-    private void DecodeHt(J2kCodeBlock block, J2kBand band, J2kTileComponent tc, Span<int> integers, Span<float> floats, int offset, int stride)
+    private void DecodeHt(J2kCodeBlock block, J2kBand band, J2kTileComponent tc, Span<int> integers, Span<float> floats, Span<long> longs, int offset, int stride)
     {
         int width = block.Width;
         int height = block.Height;
@@ -75,35 +75,37 @@ internal sealed partial class J2kTier1
             return;
         }
 
-        if (!DecodeHtPasses(block, band, tc, ref _htMagnitudes, out int skipped, out int planes))
+        // More than 30 bit-planes, or coefficients of more than 32 bits, take the 64-bit magnitudes.
+        int total = band.MagnitudePlanes + tc.RoiShift;
+        bool deep = total > 30 || !longs.IsEmpty;
+        int skipped;
+        int planes;
+        if (deep)
         {
-            Clear(integers, floats, offset, stride, width, height, reversible);
+            CheckPlanes(total);
+        }
+
+        if (deep
+            ? !DecodeHtPasses(block, band, tc, ref _htWideMagnitudes, out skipped, out planes)
+            : !DecodeHtPasses(block, band, tc, ref _htMagnitudes, out skipped, out planes))
+        {
+            if (longs.IsEmpty)
+            {
+                Clear(integers, floats, offset, stride, width, height, reversible);
+            }
+
             return;
         }
 
-        Output(width, height, skipped, planes);
-        Write(band, tc, integers, floats, offset, stride, reversible);
-    }
-
-    /// <summary>
-    /// Decodes an HT code-block of a component whose coefficients need more than 32 bits, reversible and without a region of
-    /// interest, into <paramref name="target"/>, which the caller has cleared.
-    /// </summary>
-    internal void DecodeWide(J2kCodeBlock block, J2kBand band, J2kTileComponent tc, Span<long> target, int offset, int stride)
-    {
-        if (block.Width <= 0 || block.Height <= 0)
+        if (deep)
         {
-            return;
+            OutputWide(width, height, skipped, planes);
+            WriteWide(band, tc, integers, floats, longs, offset, stride, reversible);
         }
-
-        if (block.Kind != J2kBlockKind.Ht)
+        else
         {
-            throw new InvalidDataException("A component of more than 30 bits has a code-block that is not an HT one.");
-        }
-
-        if (DecodeHtPasses(block, band, tc, ref _htWideMagnitudes, out int skipped, out int planes))
-        {
-            OutputWide(target, offset, stride, block.Width, block.Height, skipped, planes);
+            Output(width, height, skipped, planes);
+            Write(band, tc, integers, floats, offset, stride, reversible);
         }
     }
 
@@ -772,15 +774,23 @@ internal sealed partial class J2kTier1
         }
     }
 
-    /// <summary>
-    /// <see cref="Output"/> and the reversible case of <see cref="Write"/> in one, in 64 bits: the coefficients go straight
-    /// to <paramref name="target"/>.
-    /// </summary>
-    private void OutputWide(Span<long> target, int offset, int stride, int width, int height, int skipped, int planes)
+    /// <summary><see cref="Output"/> in 64 bits, into the magnitudes <see cref="WriteWide"/> takes.</summary>
+    private void OutputWide(int width, int height, int skipped, int planes)
     {
+        int size = _stride * (_height + 2);
+        if (_wide.Length < size)
+        {
+            _wide = new long[size];
+        }
+        else
+        {
+            _wide.AsSpan(0, size).Clear();
+        }
+
+        _offset = 0;
+        _carried = true;
         for (int y = 0; y < height; y++)
         {
-            Span<long> row = target.Slice(offset + (y * stride), width);
             for (int x = 0; x < width; x++)
             {
                 int at = ((y + 1) * _htStride) + x + 1;
@@ -806,9 +816,16 @@ internal sealed partial class J2kTier1
                     _htDamage = true;
                 }
 
-                // Half a step above the last plane decoded, which for a whole value is the value itself.
-                long magnitude = (long)((((2 * value) + 1) << Math.Min(low, 63)) >> 1);
-                row[x] = (state & HtNeg) != 0 ? -magnitude : magnitude;
+                ulong magnitude = ((2 * value) + 1) << Math.Min(low, 63);
+                if (magnitude > long.MaxValue)
+                {
+                    magnitude = long.MaxValue;
+                    _htDamage = true;
+                }
+
+                int to = ((y + 1) * _stride) + x + 1;
+                _wide[to] = (long)magnitude;
+                _coefficients[to].Flags = (state & HtNeg) != 0 ? Neg : 0;
             }
         }
     }

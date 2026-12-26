@@ -14,6 +14,9 @@ internal static class PsdVectorMask
 {
     private const int SubScanlines = 16;
 
+    // What one crossing of an edge by a sub-scanline costs, in the pixels the work budget counts: it is sorted and spanned.
+    internal const int CrossingWork = 32;
+
     /// <summary>
     /// Returns the mask's coverage, 0 to 1, a value a canvas pixel (width × height of them, in an array rented from the shared
     /// pool, which the caller returns), or <see langword="null"/> when the mask is disabled or its data is unreadable. An inverted
@@ -165,13 +168,13 @@ internal static class PsdVectorMask
                 continue;
             }
 
-            charge?.Invoke(box.Area + Crossings(edges, height));
+            charge?.Invoke(box.Area + (Crossings(edges, height) * CrossingWork));
             for (int y = box.Top; y < box.Bottom; y++)
             {
                 plane.AsSpan((y * width) + box.Left, box.Right - box.Left).Clear();
             }
 
-            Fill(edges, plane, width, box);
+            Fill(edges, plane, width, box, charge);
             for (int y = box.Top; y < box.Bottom; y++)
             {
                 for (int i = (y * width) + box.Left; i < (y * width) + box.Right; i++)
@@ -289,7 +292,7 @@ internal static class PsdVectorMask
     }
 
     /// <summary>Fills <paramref name="edges"/> with the non-zero rule into <paramref name="plane"/> within <paramref name="box"/>, antialiased.</summary>
-    private static void Fill(List<Edge> edges, float[] plane, int width, Box box)
+    private static void Fill(List<Edge> edges, float[] plane, int width, Box box, Action<long>? charge)
     {
         double[] row = new double[box.Right + 1];
         List<(double X, int Winding)> crossings = [];
@@ -297,6 +300,7 @@ internal static class PsdVectorMask
         int next = 0;
         for (int y = box.Top; y < box.Bottom; y++)
         {
+            charge?.Invoke(0); // The work was counted above; this is where a cancelled flattening stops.
             row.AsSpan(box.Left).Clear();
             bool any = false;
             for (int k = 0; k < SubScanlines; k++)

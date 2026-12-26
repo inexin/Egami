@@ -42,6 +42,9 @@ internal sealed partial class J2kTier1
     private const uint Neighbours = 0xFF;
     private const uint South = SigSW | SigS | SigSE | NegS;
 
+    /// <summary>The most bit-planes of a code-block: its doubled magnitudes, with their sign apart, fill 64 bits.</summary>
+    private const int MaxPlanes = 62;
+
     private const int RunContext = 17;
     private const int UniformContext = 18;
 
@@ -68,6 +71,12 @@ internal sealed partial class J2kTier1
     private bool _causal;
     private int _orientation = -1;
 
+    // A code-block of more than 30 bit-planes: its coefficients hold them 30 or fewer at a time, the int magnitudes being
+    // _offset planes up, and _wide what was carried out of them, at the same height.
+    private long[] _wide = [];
+    private int _offset;
+    private bool _carried;
+
     // The MQ decoder's registers (T.800 C.3), which the passes copy into locals, and the end of the segment it decodes.
     private uint _a;
     private uint _c;
@@ -92,13 +101,14 @@ internal sealed partial class J2kTier1
     /// <summary>
     /// Decodes a code-block and writes its coefficients, dequantized, into <paramref name="integers"/> or <paramref name="floats"/>
     /// from <paramref name="offset"/> with rows <paramref name="stride"/> apart: integers for the reversible path, else floats
-    /// scaled by the band's step.
+    /// scaled by the band's step. A reversible component whose coefficients can need more than 32 bits gives
+    /// <paramref name="longs"/> instead, which the caller has cleared.
     /// </summary>
-    internal void Decode(J2kCodeBlock block, J2kBand band, J2kTileComponent tc, Span<int> integers, Span<float> floats, int offset, int stride)
+    internal void Decode(J2kCodeBlock block, J2kBand band, J2kTileComponent tc, Span<int> integers, Span<float> floats, int offset, int stride, Span<long> longs = default)
     {
         if ((tc.Style.BlockStyle & 0x40) != 0 && block.Kind != J2kBlockKind.Legacy)
         {
-            DecodeHt(block, band, tc, integers, floats, offset, stride);
+            DecodeHt(block, band, tc, integers, floats, longs, offset, stride);
             return;
         }
 
@@ -114,20 +124,61 @@ internal sealed partial class J2kTier1
         bool reversible = tc.Style.Reversible;
         if (planes <= 0 || passes == 0 || width <= 0 || height <= 0)
         {
-            Clear(integers, floats, offset, stride, width, height, reversible);
+            if (longs.IsEmpty)
+            {
+                Clear(integers, floats, offset, stride, width, height, reversible);
+            }
+
             return;
         }
 
-        if (planes > 30)
-        {
-            throw new InvalidDataException($"A code-block has {planes} bit-planes, more than 30.");
-        }
+        CheckPlanes(planes);
 
         passes = Math.Min(passes, (3 * planes) - 2);
         Prepare(width, height, (tc.Style.BlockStyle & 8) != 0, band.Orientation);
         Gather(block);
         Run(block, tc.Style.BlockStyle, planes, passes);
-        Write(band, tc, integers, floats, offset, stride, reversible);
+        if (planes > 30 || !longs.IsEmpty)
+        {
+            WriteWide(band, tc, integers, floats, longs, offset, stride, reversible);
+        }
+        else
+        {
+            Write(band, tc, integers, floats, offset, stride, reversible);
+        }
+    }
+
+    private static void CheckPlanes(int planes)
+    {
+        if (planes > MaxPlanes)
+        {
+            throw new UnsupportedFormatException($"A code-block has {planes} bit-planes; Egami reads up to {MaxPlanes}.");
+        }
+    }
+
+    /// <summary>Carries the magnitudes into <see cref="_wide"/> and takes the next bit-planes down; returns how many.</summary>
+    private int Carry()
+    {
+        int step = Math.Min(_offset, 30);
+        int size = _stride * (_height + 2);
+        if (_wide.Length < size)
+        {
+            _wide = new long[size];
+        }
+        else if (!_carried)
+        {
+            _wide.AsSpan(0, size).Clear();
+        }
+
+        for (int i = 0; i < size; i++)
+        {
+            _wide[i] = (_wide[i] + _coefficients[i].Magnitude) << step;
+            _coefficients[i].Magnitude = 0;
+        }
+
+        _carried = true;
+        _offset -= step;
+        return step;
     }
 
     private static void Clear(Span<int> integers, Span<float> floats, int offset, int stride, int width, int height, bool reversible)
@@ -225,7 +276,9 @@ internal sealed partial class J2kTier1
         bool reset = (style & 2) != 0;
         bool segmentation = (style & 0x20) != 0;
         ResetContexts();
-        int plane = planes - 1;
+        _offset = Math.Max(0, planes - 30);
+        _carried = false;
+        int plane = planes - 1 - _offset;
         int type = 2;
         int pass = 0;
         int segmentStart = StatesOffset;
@@ -281,7 +334,10 @@ internal sealed partial class J2kTier1
                 if (++type == 3)
                 {
                     type = 0;
-                    plane--;
+                    if (--plane < 0 && _offset > 0)
+                    {
+                        plane = Carry() - 1;
+                    }
                 }
             }
 
@@ -833,7 +889,8 @@ internal sealed partial class J2kTier1
     private void Write(J2kBand band, J2kTileComponent tc, Span<int> integers, Span<float> floats, int offset, int stride, bool reversible)
     {
         int roi = tc.RoiShift;
-        int threshold = roi > 0 ? 1 << Math.Min(roi + 1, 30) : int.MaxValue;
+        // A shift of 30 or more puts the region of interest above every plane this writes.
+        int threshold = roi > 0 && roi < 30 ? 1 << (roi + 1) : int.MaxValue;
         float scale = band.Step * 0.5f;
         for (int y = 0; y < _height; y++)
         {
@@ -866,6 +923,43 @@ internal sealed partial class J2kTier1
 
                     float v = m * scale;
                     row[x] = (source[x].Flags & Neg) != 0 ? -v : v;
+                }
+            }
+        }
+    }
+
+    /// <summary><see cref="Write"/> for magnitudes of more than 32 bits, or coefficients that need them.</summary>
+    private void WriteWide(J2kBand band, J2kTileComponent tc, Span<int> integers, Span<float> floats, Span<long> longs, int offset, int stride, bool reversible)
+    {
+        int roi = tc.RoiShift;
+        long threshold = roi > 0 && roi < MaxPlanes ? 1L << (roi + 1) : long.MaxValue;
+        float scale = band.Step * 0.5f;
+        for (int y = 0; y < _height; y++)
+        {
+            int at = ((y + 1) * _stride) + 1;
+            int to = offset + (y * stride);
+            for (int x = 0; x < _width; x++, at++, to++)
+            {
+                long m = ((_carried ? _wide[at] : 0) + _coefficients[at].Magnitude) << _offset;
+                if (m >= threshold)
+                {
+                    m >>= roi;
+                }
+
+                bool negative = (_coefficients[at].Flags & Neg) != 0;
+                if (!longs.IsEmpty)
+                {
+                    longs[to] = negative ? -(m >> 1) : m >> 1;
+                }
+                else if (reversible)
+                {
+                    int v = (int)Math.Min(m >> 1, int.MaxValue);
+                    integers[to] = negative ? -v : v;
+                }
+                else
+                {
+                    float v = m * scale;
+                    floats[to] = negative ? -v : v;
                 }
             }
         }

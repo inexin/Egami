@@ -10,8 +10,11 @@ namespace Egami.Formats.Psd;
 /// </summary>
 internal abstract partial class PsdAdjustment
 {
-    /// <summary>Returns the adjustment of a layer record, or <see langword="null"/> when it has none Egami applies (or its data is damaged).</summary>
-    public static PsdAdjustment? Of(PsdLayerRecord record, bool gray, EgamiContext context)
+    /// <summary>
+    /// Returns the adjustment of a layer record, or <see langword="null"/> when it has none Egami applies (or its data is damaged).
+    /// <paramref name="linear"/> says the colors are a 32-bit document's linear light, which reaches past 1.
+    /// </summary>
+    public static PsdAdjustment? Of(PsdLayerRecord record, bool gray, EgamiContext context, bool linear = false)
     {
         try
         {
@@ -40,7 +43,7 @@ internal abstract partial class PsdAdjustment
                 return BrightnessContrast.Read(modern, record.Blocks.GetValueOrDefault("brit"));
             }
 
-            return OfMore(record, context);
+            return OfMore(record, context, linear);
         }
         catch (ArgumentOutOfRangeException)
         {
@@ -331,6 +334,13 @@ internal abstract partial class PsdAdjustment
 
         public override void Apply(ref float r, ref float g, ref float b)
         {
+            // HSL holds colors up to 1: a brighter one is adjusted at that brightness and scaled back.
+            float over = Math.Max(1, Math.Max(r, Math.Max(g, b)));
+            if (over > 1)
+            {
+                (r, g, b) = (Math.Max(r, 0) / over, Math.Max(g, 0) / over, Math.Max(b, 0) / over);
+            }
+
             (float h, float s, float l) = ToHsl(r, g, b);
             float dh, ds, dl;
             if (colorize)
@@ -369,6 +379,8 @@ internal abstract partial class PsdAdjustment
             {
                 (r, g, b) = (r * (1 + (dl / 100)), g * (1 + (dl / 100)), b * (1 + (dl / 100)));
             }
+
+            (r, g, b) = (r * over, g * over, b * over);
         }
 
         /// <summary>Returns how much a hue range covers a hue: 1 between its sustain points, ramping to 0 at its outer points, wrapping round 360.</summary>

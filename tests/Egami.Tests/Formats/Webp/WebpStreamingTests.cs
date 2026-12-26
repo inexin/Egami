@@ -1,5 +1,8 @@
+using System.Buffers.Binary;
+
 using Egami.Formats;
 using Egami.Formats.Webp;
+using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Tests.Memory;
 using Egami.Tests.Streaming;
@@ -55,6 +58,39 @@ public class WebpStreamingTests
         Assert.InRange(peak.PeakPixelBytes - band, 0, working);
     }
 
+    [Theory]
+    [InlineData(2)]
+    [InlineData(4)]
+    [InlineData(8)]
+    public void PartitionsThatArriveLaterDecodeAsTheWholeFileDoes(int partitions)
+    {
+        byte[] data = Lossy(partitions);
+        using Raster<Rgba8> expected = Raster.Load<Rgba8>(data);
+        using RasterDecoder decoder = RasterDecoder.OpenIncremental();
+        using Raster<Rgba8> target = Raster.Create<Rgba8>(expected.Width, expected.Height);
+        int frames = 0;
+        for (int at = 0; at <= data.Length; at += 97)
+        {
+            if (at < data.Length)
+            {
+                decoder.Append(data.AsSpan(at, Math.Min(97, data.Length - at)));
+            }
+
+            if (at + 97 > data.Length)
+            {
+                decoder.EndOfInput();
+            }
+
+            while (decoder.HeaderRead && decoder.ReadFrame(target) is FrameMetadata)
+            {
+                frames++;
+            }
+        }
+
+        Assert.Equal((DecodeStatus.Completed, 1), (decoder.Status, frames));
+        StreamingCorpus.Equal(expected, 0, target, $"{partitions} partitions");
+    }
+
     [Fact]
     public void MetadataAfterTheImageArrivesAtTheEnd()
     {
@@ -64,6 +100,30 @@ public class WebpStreamingTests
         using Raster<Rgba8>? frame = decoder.ReadFrame<Rgba8>();
         Assert.True(decoder.IsMetadataComplete);
         Assert.NotNull(decoder.Metadata.Exif);
+    }
+
+    // A lossy still of noise with several token partitions, which the still writer does not offer.
+    private static byte[] Lossy(int partitions)
+    {
+        using YuvRaster<byte> picture = YuvRaster<byte>.Create(128, 128, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+        Random random = new(partitions);
+        foreach (YuvPlane<byte> plane in (YuvPlane<byte>[])[picture.Y, picture.U!, picture.V!])
+        {
+            for (int y = 0; y < plane.Height; y++)
+            {
+                random.NextBytes(plane.Row(y));
+            }
+        }
+
+        using Vp8StreamEncoder encoder = new(128, 128);
+        byte[] frame = encoder.Encode(picture, new Vp8FramePlan { KeyFrame = true, Partitions = partitions }).Data.ToArray();
+        byte[] file = new byte[20 + frame.Length + (frame.Length & 1)];
+        "RIFF"u8.CopyTo(file);
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(4), file.Length - 8);
+        "WEBPVP8 "u8.CopyTo(file.AsSpan(8));
+        BinaryPrimitives.WriteInt32LittleEndian(file.AsSpan(16), frame.Length);
+        frame.CopyTo(file, 20);
+        return file;
     }
 
     [Fact]

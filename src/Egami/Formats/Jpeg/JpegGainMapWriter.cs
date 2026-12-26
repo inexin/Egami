@@ -26,9 +26,13 @@ internal static class JpegGainMapWriter
 
     private static ReadOnlySpan<byte> MpfId => "MPF\0"u8;
 
-    /// <summary>Returns whether the map still fits the picture: the same shape, give or take a map pixel.</summary>
+    /// <summary>
+    /// Returns whether the map still fits the picture: the same shape, give or take a map pixel, or the map pixels one image pixel
+    /// covers where the picture is the smaller of the two, since a resized picture's sides are rounded to whole pixels.
+    /// </summary>
     internal static bool Fits(GainMap map, int width, int height) =>
-        Math.Abs((map.Width * (double)height / width) - map.Height) <= 1 && Math.Abs((map.Height * (double)width / height) - map.Width) <= 1;
+        Math.Abs((map.Width * (double)height / width) - map.Height) <= Math.Max(1, map.Height / (double)height)
+        && Math.Abs((map.Height * (double)width / height) - map.Width) <= Math.Max(1, map.Width / (double)width);
 
     /// <summary>
     /// The gain map image to append: the stored JPEG with its old gain map segments replaced, or the pixels encoded at
@@ -49,7 +53,7 @@ internal static class JpegGainMapWriter
             plain = stream.ToArray();
         }
 
-        List<byte[]> segments = [Segment(0xE1, [.. XmpId, .. MapXmp(map.Info).ToBytes().Span]), Segment(0xE2, [.. JpegGainMap.IsoId, .. Iso(map.Info)])];
+        List<byte[]> segments = [Segment(0xE1, [.. XmpId, .. MapXmp(map.Info).ToBytes().Span]), Segment(0xE2, [.. JpegGainMap.IsoId, .. Iso(ByHeadrooms(map.Info))])];
         if (map.Encoded.IsEmpty && !map.Info.UseBaseColorSpace && map.Info.AlternateProfile is ColorProfile alternate && alternate.ToIcc() is { Length: <= ushort.MaxValue - 16 } icc)
         {
             segments.Add(Segment(0xE2, [.. "ICC_PROFILE\0"u8, 1, 1, .. icc]));
@@ -57,6 +61,14 @@ internal static class JpegGainMapWriter
 
         return Rewrap(plain, segments);
     }
+
+    /// <summary>
+    /// ISO 21496-1 marks an HDR base by a base headroom above the alternate's, which is how other readers tell it: the headrooms
+    /// swapped and the backward-direction flag cleared.
+    /// </summary>
+    private static GainMapInfo ByHeadrooms(GainMapInfo info) => info.BaseRenditionIsHdr && info.HdrCapacityMax > info.HdrCapacityMin
+        ? info with { BaseRenditionIsHdr = false, HdrCapacityMin = info.HdrCapacityMax, HdrCapacityMax = info.HdrCapacityMin }
+        : info;
 
     /// <summary>
     /// The base image's XMP: the raster's packet (or a new one) with any old hdrgm and container entries replaced by

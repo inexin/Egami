@@ -19,8 +19,8 @@ JXR, WDP and HDP files are recognized by their TIFF-like header, and JPX files t
 `ReaderOptions.Region` decodes a rectangle and `ReaderOptions.MinimumSize` a smaller image, in `Load`, `Probe` and
 `RasterDecoder` alike. JPEG XR codes each picture as three resolutions, so both save real work:
 
-- **Reduced sizes.** 1/4 is made from the DC and lowpass bands and 1/16 from the DC band alone, as jxrlib's thumbnails are.
-  The size is the stored size divided and rounded up. `MinimumSize` picks the smallest of 1, 1/4 and 1/16 that covers it and
+- **Reduced sizes.** 1/4 is made from the DC and lowpass bands and 1/16 from the DC band alone, as jxrlib's thumbnails are
+  (except as [Limits](#limits) says). The size is the stored size divided and rounded up. `MinimumSize` picks the smallest of 1, 1/4 and 1/16 that covers it and
   averages further by a whole factor.
 - **Regions.** Only the tile columns the region touches are parsed, from the top of the tile row that holds its first
   macroblock, plus the two macroblocks around it that the overlap filters and chroma interpolation reach. A file of one tile
@@ -94,7 +94,8 @@ warning.
 - `JpegXrFormat` reads and does not write.
 - Of a file holding several images, the first is read.
 - `SampleImage.Load` reads the whole image, whatever `Region` and `MinimumSize` say.
-- Reduced sizes are made as jxrlib makes its thumbnails; T.832 does not say how.
+- Reduced sizes are made as jxrlib makes its thumbnails; T.832 does not say how. For CMYK, and for 16-bit samples whose
+  SHIFT_BITS is not 0, Egami keeps the colors of the whole image, where jxrlib's thumbnails do not.
 
 ## What is decoded
 

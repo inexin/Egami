@@ -19,7 +19,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         return Run(input, options, headerOnly: true, (file, stream) =>
         {
             RasterMetadata metadata = new();
-            Describe(metadata, file, stream, options);
+            Describe(metadata, file, stream, options, input.Limits);
             return metadata;
         });
     }
@@ -100,12 +100,21 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
     internal static (RasterAccess Access, long Bytes) Holding(J2kCodestream stream, J2kPixels pixels, ReaderOptions options)
     {
         int reduce = Reduction(stream, options);
-        bool yuv = pixels.Model == J2kModel.Sycc && PlaneFormat(stream, pixels) is (ChromaFormat format, _) && format != ChromaFormat.Yuv444;
-        if (yuv)
+        if (pixels.Model == J2kModel.Sycc && PlaneFormat(stream, pixels) is (ChromaFormat format, int depth) && format != ChromaFormat.Yuv444)
         {
             long width = J2kTier2.CeilShift(stream.Width, reduce) - J2kTier2.CeilShift(stream.OffsetX, reduce);
             long height = J2kTier2.CeilShift(stream.Height, reduce) - J2kTier2.CeilShift(stream.OffsetY, reduce);
-            return (RasterAccess.Buffered, width * height * pixels.Layout.BytesPerPixel);
+
+            // The decode, the YUV planes made from its samples, and the image converted from those.
+            long planes = 0;
+            for (int c = 0; c < stream.Components.Length; c++)
+            {
+                (int w, int h) = J2kDecoder.ComponentSize(stream, c, reduce);
+                planes += (long)w * h * (depth > 8 ? 2 : 1);
+            }
+
+            long decode = WorkingBytes(stream, reduce, pixels.Needed(stream.Components.Length, stream.MainCod.Mct == 1));
+            return (RasterAccess.Buffered, decode + planes + (width * height * pixels.Layout.BytesPerPixel));
         }
 
         (int[] starts, _) = Bands(stream, reduce, Banded(stream, reduce));
@@ -130,8 +139,11 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         }
 
         long tile = Math.Min(samples, (long)Math.Min(stream.TileWidth, stream.Width - stream.OffsetX) * Math.Min(stream.TileHeight, stream.Height - stream.OffsetY) * stream.Components.Length);
-        return (samples + tile) * 4;
+        return (samples + (tile * CoefficientSamples(stream))) * 4;
     }
+
+    /// <summary>Returns a coefficient's size in samples: 2 when a component is deep enough for 64-bit ones.</summary>
+    private static int CoefficientSamples(J2kCodestream stream) => stream.Components.Any(c => c.Precision >= 28) ? 2 : 1;
 
     private static Raster<TPixel> Decode<TPixel>(EgamiInput input, Jp2File file, J2kCodestream stream, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -163,7 +175,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
                 Fill(raster, image, grid, pixels, input.Context.MaxParallelism);
             }
 
-            Describe(raster.Metadata, file, stream, options);
+            Describe(raster.Metadata, file, stream, options, input.Limits);
             Warn(input, raster, file, image, pixels);
             return raster;
         }
@@ -178,7 +190,10 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         }
     }
 
-    /// <summary>Decodes the codestream at full resolution, within the limits; a truncated codestream fails a strict read.</summary>
+    /// <summary>
+    /// Decodes the codestream at full resolution, within the limits; a truncated codestream or a tile with no data fails a
+    /// strict read.
+    /// </summary>
     private static J2kImage Decode(EgamiInput input, J2kCodestream stream, ReaderOptions options, bool[]? needed)
     {
         long working = WorkingBytes(stream, 0, needed);
@@ -189,12 +204,23 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
 
         int layers = options is Jpeg2000ReaderOptions { MaxQualityLayers: int n } ? Math.Max(n, 1) : 0;
         J2kImage image = new J2kDecoder(stream, 0, layers, input.Context.MaxParallelism, input.CancellationToken) { Needed = needed }.Decode();
-        if (image.Truncated && options.Recovery == RecoveryMode.Strict)
+        if (options.Recovery == RecoveryMode.Strict)
         {
-            throw new CorruptDataException(input.FormatName, -1, "The JPEG 2000 codestream ends before its last packet.") { IsTruncation = true };
+            CheckComplete(input, image);
         }
 
         return image;
+    }
+
+    /// <summary>Fails a strict read of an image that lacks data, releasing its planes.</summary>
+    private static void CheckComplete(EgamiInput input, J2kImage image)
+    {
+        if (image.Truncated || image.MissingTiles > 0)
+        {
+            image.Release();
+            string message = image.Truncated ? "The JPEG 2000 codestream ends before its last packet." : $"{image.MissingTiles} JPEG 2000 tiles have no data.";
+            throw new CorruptDataException(input.FormatName, -1, message) { IsTruncation = image.Truncated };
+        }
     }
 
     /// <summary>Converts YUV planes to RGB in <typeparamref name="TNatural"/>, then to <typeparamref name="TPixel"/> when that is another type.</summary>
@@ -283,7 +309,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
     }
 
     /// <summary>Fills the metadata: format details, ICC, XMP and resolution.</summary>
-    internal static void Describe(RasterMetadata metadata, Jp2File file, J2kCodestream stream, ReaderOptions options)
+    internal static void Describe(RasterMetadata metadata, Jp2File file, J2kCodestream stream, ReaderOptions options, SafetyLimits limits)
     {
         J2kCodingStyle cod = stream.MainCod;
         Jpeg2000Details details = new()
@@ -332,7 +358,9 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
             return;
         }
 
-        if (file.ColorMethod is 2 or 3 && Mode(options) == Jpeg2000Components.Color)
+        bool profile = file.ColorMethod is 2 or 3 && Mode(options) == Jpeg2000Components.Color;
+        limits.CheckMetadataBytes(stream.CommentBytes + file.Xmp.Length + (profile ? file.Icc.Length : 0));
+        if (profile)
         {
             metadata.IccProfile = file.Icc.ToArray();
         }

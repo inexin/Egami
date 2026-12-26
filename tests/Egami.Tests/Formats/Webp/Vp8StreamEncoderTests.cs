@@ -144,6 +144,75 @@ public class Vp8StreamEncoderTests
         }
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(4)]
+    public void SplitsIntoMorePartitionsWhenOneOutgrowsItsSizeField(int threads)
+    {
+        using YuvRaster<byte> picture = Noise(128, 128, 1);
+        using Vp8StreamEncoder encoder = new(128, 128, EgamiContext.Default with { MaxParallelism = threads })
+        {
+            PartitionLimits = ((1 << 19) - 1, 4000),
+        };
+        using Vp8StreamDecoder decoder = new();
+        Vp8FramePlan plan = new() { KeyFrame = true, Quantizer = 0, Partitions = 2 };
+
+        byte[] data = encoder.Encode(picture, plan).Data.ToArray();
+
+        // The first token partition's size field says at most what the limit allows.
+        int firstPartition = (data[0] | (data[1] << 8) | (data[2] << 16)) >> 5;
+        int sizes = 10 + firstPartition;
+        Assert.InRange(data[sizes] | (data[sizes + 1] << 8) | (data[sizes + 2] << 16), 1, 4000);
+        Assert.False(decoder.Decode(data).IsConcealed);
+    }
+
+    [Fact]
+    public void GivesUpSplitsAndNewVectorsWhenAnInterFramesModeDataIsTooLarge()
+    {
+        using YuvRaster<byte> first = Noise(256, 256, 1);
+        using YuvRaster<byte> second = Noise(256, 256, 2);
+        Vp8FramePlan plan = new() { Quantizer = 100, Effort = 6 };
+        using Vp8StreamEncoder free = new(256, 256);
+        free.Encode(first, plan);
+        int normal = ModeBytes(free.Encode(second, plan).Data.Span);
+        using Vp8StreamEncoder encoder = new(256, 256);
+        using Vp8StreamDecoder decoder = new();
+        decoder.Decode(encoder.Encode(first, plan).Data.Span);
+        encoder.PartitionLimits = (normal * 3 / 4, (1 << 24) - 1);
+
+        Vp8EncodedFrame inter = encoder.Encode(second, plan);
+
+        Assert.False(inter.IsKeyFrame);
+        Assert.InRange(ModeBytes(inter.Data.Span), 1, normal * 3 / 4);
+        Assert.False(decoder.Decode(inter.Data.Span).IsConcealed);
+    }
+
+    // The size of the first partition, from the frame tag (RFC 6386, 9.1).
+    private static int ModeBytes(ReadOnlySpan<byte> frame) => (frame[0] | (frame[1] << 8) | (frame[2] << 16)) >> 5;
+
+    [Fact]
+    public void GrowsTheTokenBufferToTheLargestArrayAndThenRefuses()
+    {
+        Assert.Equal(8, Vp8Encoder.LargerTokens(4));
+        Assert.Equal(Array.MaxLength, Vp8Encoder.LargerTokens(1 << 30));
+        Assert.Throws<NotSupportedException>(() => Vp8Encoder.LargerTokens(Array.MaxLength));
+    }
+
+    private static YuvRaster<byte> Noise(int width, int height, int seed)
+    {
+        YuvRaster<byte> picture = YuvRaster<byte>.Create(width, height, ChromaFormat.Yuv420, YuvColor.Bt601Limited);
+        Random random = new(seed);
+        foreach (YuvPlane<byte> plane in (YuvPlane<byte>[])[picture.Y, picture.U!, picture.V!])
+        {
+            for (int y = 0; y < plane.Height; y++)
+            {
+                random.NextBytes(plane.Row(y));
+            }
+        }
+
+        return picture;
+    }
+
     [Fact]
     public void OutputDoesNotDependOnThreads()
     {

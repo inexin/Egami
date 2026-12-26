@@ -184,9 +184,10 @@ internal sealed partial class JpegDecoder<TPixel>
             Parallel.For(0, cores, options, i => twins[i].DecodeRun(input, bytes, size, starts, scan, dc, ac, firstBlock, blocks, Share(_mcusY, i, cores), Share(_mcusY, i + 1, cores)));
             return true;
         }
-        catch (AggregateException e) when (e.InnerExceptions.All(x => x is SpeculationFailedException))
+        catch (AggregateException e)
         {
             // Damaged data: the one-thread decode reports it as it always has.
+            ThrowUnlessSpeculationFailed(e, input.CancellationToken);
             return false;
         }
         finally
@@ -195,6 +196,25 @@ internal sealed partial class JpegDecoder<TPixel>
             {
                 twin?.Dispose();
             }
+        }
+    }
+
+    /// <summary>
+    /// Returns when the cores of a parallel decode failed only because one found damaged data. Cancellation is thrown as such, also
+    /// when a core had found damage first, and any other failure as itself.
+    /// </summary>
+    internal static void ThrowUnlessSpeculationFailed(AggregateException failures, CancellationToken cancellationToken)
+    {
+        Exception? other = failures.InnerExceptions.FirstOrDefault(x => x is not SpeculationFailedException and not OperationCanceledException);
+        if (other is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(other).Throw();
+        }
+
+        cancellationToken.ThrowIfCancellationRequested();
+        if (failures.InnerExceptions.Any(x => x is OperationCanceledException))
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failures.InnerExceptions.First(x => x is OperationCanceledException)).Throw();
         }
     }
 
@@ -547,7 +567,7 @@ internal sealed partial class JpegDecoder<TPixel>
     }
 
     /// <summary>Thrown inside a parallel decode that met damaged data, to start over on one thread.</summary>
-    private sealed class SpeculationFailedException : Exception
+    internal sealed class SpeculationFailedException : Exception
     {
     }
 
