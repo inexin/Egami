@@ -51,7 +51,8 @@ samples that are not alpha are dropped with a warning that names `TiffImage.Read
 middle value. Lab is relative
 to the page's white point, D50 when the file gives none (as Adobe's note and libtiff have it), and converted to sRGB with
 Bradford adaptation, as ICC does. Float pages are linear light. CMYK pages keep their ICC profile, so `ConvertColorTo` converts
-them through it.
+them through it. JPEG units are read for gray, WhiteIsZero, RGB, YCbCr and CMYK pages; a palette or Lab page with them
+throws `NotSupportedException`.
 
 ### Bands and signed samples
 
@@ -230,8 +231,9 @@ NaN; integer and float samples alike, the value compared in the stored precision
 no-data sample is weighed as without one. One whose filter does takes only the filter's positive weights, renormalised over the
 valid samples, so an elevation model's edge neither bleeds the no-data value into the valleys nor overshoots; one with no valid
 sample under those weights, or none among the source pixels it covers itself (its 2 × 2), is the no-data value, as GDAL makes
-it. Alpha is never a no-data sample and weighs the colors as before. `Nearest`
-picks samples, no-data or not.
+it. A pixel made from valid samples that would be stored as the no-data value takes the nearest other value of the sample
+type, so it stays valid. Alpha is never a no-data sample and weighs the colors as before. `Nearest` picks samples, no-data or
+not.
 
 Reading a COG needs nothing special: `ReaderOptions.MinimumSize` picks the overview that serves it (sized rounded up or
 down, so GDAL's COGs and older Egami ones alike; a level a pixel short of the reduced size repeats its last column and row) and `ReaderOptions.Region`

@@ -1168,7 +1168,7 @@ internal sealed class Jbig2Decoder
 
         if ((type & 0x80000000) != 0)
         {
-            throw new UnsupportedFormatException($"The JBIG2 data needs extension 0x{type:X8}, which Egami does not support.");
+            throw new NotSupportedException($"The JBIG2 data needs extension 0x{type:X8}, which Egami does not support.");
         }
     }
 
