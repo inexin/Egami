@@ -344,7 +344,7 @@ bounded by the header before it is read. Damaged layer records or resources are 
 <code>Psd.ResourcesDamaged</code>), since the stored flattened image does not depend on them; damaged or short layer channel data leaves
 the missing pixels 0 with <code>Psd.LayerDataDamaged</code> or <code>Psd.LayerDataTruncated</code>, and throws <code>CorruptDataException</code> in strict
 mode. Each layer and mask is checked against <code>SafetyLimits</code> before it is decoded, and the layers and flattening canvases
-together against <code>MaxTotalBytes</code>. Image data that ends early loads with the missing
+together against <code>MaxTotalBytes</code>; drawing a vector mask counts its pixels and edges against <code>MaxPixels</code>. Image data that ends early loads with the missing
 pixels 0 and the <code>Psd.DataTruncated</code> warning, and throws <code>CorruptDataException</code> in strict mode. The reader is fuzzed with AFL++
 through whole files and through the image data alone.</p>
 
