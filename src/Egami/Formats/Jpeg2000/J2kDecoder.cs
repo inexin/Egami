@@ -124,10 +124,10 @@ internal sealed class J2kDecoder
 
         J2kImage image = new() { Planes = planes, RowOffsets = offsets, Widths = widths, Heights = heights, Components = _stream.Components };
         _stream.SplitPackedHeaders();
+        CountStructures(y0, y1, window);
         for (int t = 0; t < _stream.TileCount; t++)
         {
-            (int tx0, int ty0, int tx1, int ty1) = _stream.TileRect(t);
-            if (ty1 <= y0 || ty0 >= y1 || (window is { } w && !Touches(w, tx0, ty0, tx1, ty1)))
+            if (!Decodes(t, y0, y1, window))
             {
                 continue;
             }
@@ -140,14 +140,6 @@ internal sealed class J2kDecoder
                 continue;
             }
 
-            // Every tile builds each component's resolutions, bands and precincts: a codestream of many components and many
-            // tiny tiles would build far more of them than the image has samples.
-            _structures += (long)_stream.Components.Length * (_stream.CodingStyle(tile, 0).Levels + 2);
-            if (_structures > (Samples() / 4) + (1 << 20))
-            {
-                throw new InvalidDataException("The codestream has far more tiles and components than its samples can fill.");
-            }
-
             if (DecodeTile(tile, image, window))
             {
                 image.Truncated = true;
@@ -156,6 +148,38 @@ internal sealed class J2kDecoder
 
         image.Truncated |= _stream.Truncated;
         return image;
+    }
+
+    private bool Decodes(int tile, int y0, int y1, J2kWindow? window)
+    {
+        (int tx0, int ty0, int tx1, int ty1) = _stream.TileRect(tile);
+        return ty1 > y0 && ty0 < y1 && (window is not { } w || Touches(w, tx0, ty0, tx1, ty1));
+    }
+
+    /// <summary>
+    /// Every tile builds each component's resolutions, bands and precincts: counts those of the tiles about to be decoded,
+    /// added to the ones before, and fails before building any when there are far more than the image has samples.
+    /// </summary>
+    private void CountStructures(int y0, int y1, J2kWindow? window)
+    {
+        long limit = (Samples() / 4) + (1 << 20);
+        for (int t = 0; t < _stream.TileCount; t++)
+        {
+            if (_stream.Tiles[t] is not { } tile || !Decodes(t, y0, y1, window))
+            {
+                continue;
+            }
+
+            for (int c = 0; c < _stream.Components.Length; c++)
+            {
+                _structures += _stream.Levels(tile, c) + 2;
+            }
+
+            if (_structures > limit)
+            {
+                throw new InvalidDataException("The codestream has far more tiles and components than its samples can fill.");
+            }
+        }
     }
 
     private long Samples()

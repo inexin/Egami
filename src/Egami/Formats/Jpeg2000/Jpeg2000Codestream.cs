@@ -986,6 +986,9 @@ internal sealed class J2kCodestream
         return coc is null ? cod : Merge(cod, coc);
     }
 
+    /// <summary>Returns the decomposition levels of <see cref="CodingStyle"/>, without building it.</summary>
+    internal int Levels(J2kTileData tile, int c) => (tile.Coc?.GetValueOrDefault(c) ?? (tile.Cod is null ? MainCoc[c] : null) ?? tile.Cod ?? MainCod).Levels;
+
     /// <summary>Works out every component's coding style for a tile once.</summary>
     internal void Resolve(J2kTileData tile)
     {

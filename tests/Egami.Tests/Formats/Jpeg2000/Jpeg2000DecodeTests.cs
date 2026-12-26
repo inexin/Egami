@@ -71,4 +71,22 @@ public class Jpeg2000DecodeTests
         Assert.Equal(new[] { White, 0 }, samples.Row(1).ToArray());
         Assert.Empty(samples.Metadata.Warnings);
     }
+
+    [Fact]
+    public void TheStructureLimitCountsEveryComponentsLevels()
+    {
+        // The first component has no decomposition levels and the other 16,383 have 32: two tiles of them are over the limit
+        // that two samples each allow, which is found before either tile is built.
+        const int Count = 16384;
+        byte[] levels = [.. Enumerable.Range(1, Count - 1).SelectMany(c => Marker(0x53, [(byte)(c >> 8), (byte)c, 0, 32, 4, 4, 0, 1]))];
+        byte[] data = Codestream(2, 1, [.. Enumerable.Repeat((1, 1), Count)], tileWidth: 1, qcd: Qcd(2, [.. Enumerable.Repeat(8, 97)]), main: levels);
+        EgamiContext context = EgamiContext.Default with { MaxParallelism = 1 };
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        CorruptDataException e = Assert.Throws<CorruptDataException>(() => Raster.Load(data, context));
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        Assert.Contains("tiles and components", e.Message, StringComparison.Ordinal);
+        Assert.True(allocated < 64 << 20, $"{allocated} bytes");
+    }
 }
