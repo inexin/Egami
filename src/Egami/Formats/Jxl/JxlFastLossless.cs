@@ -312,10 +312,19 @@ internal static class JxlFastLossless
 
                 p = (uint)(p & mask);
                 int index = Hash(p);
-                zero |= p == 0;
-                if ((palette[index] != 0 && p != palette[index]) || (zero && index == 0 && p != 0))
+                if (palette[index] != 0 && p != palette[index])
                 {
                     return true;
+                }
+
+                // The all-zero pixel hashes to slot 0, so only that slot needs the check.
+                if (index == 0)
+                {
+                    zero |= p == 0;
+                    if (zero && p != 0)
+                    {
+                        return true;
+                    }
                 }
 
                 palette[index] = p;
