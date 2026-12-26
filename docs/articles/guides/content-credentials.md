@@ -97,7 +97,8 @@ A store or a file that holds far more than real ones do is refused or reported a
 `SafetyLimits.MaxMetadataBytes` this throws `LimitExceededException`; it bounds the store, what compressed manifests
 decompress to and what action templates add to actions. Claims and assertions of more than 100,000 entries throw
 `CorruptDataException`, as do more than 500,000 ingredient status codes. A BMFF hash may have 100 exclusions that cover
-1,000,000 ranges, and a multi-asset hash 1,000 parts. Redactions and the changed bindings of update manifests count only
+1,000,000 ranges, and a multi-asset hash 1,000 parts. A JPEG may hold 2,000,000 restart markers beside 100,000 other boxes, and
+a certificate's serial number 64 bytes. Redactions and the changed bindings of update manifests count only
 when the manifest that states them is signed and named by a matching hash.
 
 The specification is strict where some older files and tools are not, so another validator may accept what Egami calls
@@ -202,7 +203,8 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   image data, TIFF and DNG as the tag 0xCD41 in the last directory, GIF as an application extension before the first image,
   WebP as a `C2PA` chunk at the end of the RIFF, JPEG XL as a `jumb` box, and HEIF, HEIC and AVIF as a `uuid` box after
   `ftyp`. A HEIF file's boxes move, so the offsets in `iloc`, `stco` and `co64` are changed with them; the BMFF hash holds each
-  box with its offset in the signed file. A box hash (`c2pa.hash.boxes`) is not written.
+  box with its offset in the signed file. A box hash (`c2pa.hash.boxes`) is not written. The new store takes the place of every
+  one the file had.
 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-formats)]
 

@@ -244,6 +244,12 @@ internal sealed class ColorPipeline
 
     private static bool SupportsAsInput(ColorProfile profile, RenderingIntent intent) => HasMatrix(profile) || profile.IccModel?.DeviceToPcs[TableIndex(intent)] is not null;
 
+    // What FromPcs.Create can build: a table, or a matrix profile with no tables at all.
+    private static bool SupportsAsOutput(ColorProfile profile, RenderingIntent intent) =>
+        profile.IccModel is not IccModel icc || (profile.IsHdr && profile.Primaries is not null)
+        || (icc.PcsToDevice[TableIndex(intent)] ?? icc.PcsToDevice[0]) is not null
+        || (icc.Curves is not null && icc.DeviceToPcs[0] is null);
+
     // The device's darkest color through the profile; Little CMS 2.19 keeps its tint, and treats an L* over 50 as no black.
     private static Vector3d DarkerColorant(ColorProfile profile, RenderingIntent intent)
     {
@@ -272,7 +278,9 @@ internal sealed class ColorPipeline
     // Lab black round-tripped through the perceptual tables, made neutral and no lighter than L* 50.
     private static Vector3d BlackThroughPerceptual(ColorProfile profile)
     {
-        if (!SupportsAsInput(profile, RenderingIntent.Perceptual))
+        // The round trip goes to the device and back. A profile with no tables for going there (a source may have only A2B)
+        // has no black to detect, as in Little CMS.
+        if (!SupportsAsInput(profile, RenderingIntent.Perceptual) || !SupportsAsOutput(profile, RenderingIntent.Perceptual))
         {
             return default;
         }

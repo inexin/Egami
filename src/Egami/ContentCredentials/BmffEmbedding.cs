@@ -156,6 +156,7 @@ internal sealed class BmffEmbedding : StoreEmbedding
 
         patches.Sort((a, b) => a.Offset.CompareTo(b.Offset));
         List<(long, bool, List<Part>)> boxes = [];
+        HashSet<BmffBox> gone = [.. _removed];
         long position = 0;
         bool inserted = false;
         void Insert()
@@ -177,7 +178,7 @@ internal sealed class BmffEmbedding : StoreEmbedding
                 Insert();
             }
 
-            if (_removed.Contains(root))
+            if (gone.Contains(root))
             {
                 continue;
             }

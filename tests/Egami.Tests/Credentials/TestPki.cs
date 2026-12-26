@@ -439,7 +439,7 @@ internal static class TestPki
     /// <summary>A basic OCSP response about one certificate, signed with ECDSA by the responder.</summary>
     internal static byte[] Ocsp(
         TestCertificate certificate, TestCertificate issuer, TestCertificate responder, int status, DateTimeOffset thisUpdate,
-        DateTimeOffset? nextUpdate = null, DateTimeOffset? revoked = null, int? reason = null)
+        DateTimeOffset? nextUpdate = null, DateTimeOffset? revoked = null, int? reason = null, DateTimeOffset? producedAt = null)
     {
         Certificate subject = Certificate.TryRead(certificate.Data)!;
         Certificate authority = Certificate.TryRead(issuer.Data)!;
@@ -452,7 +452,7 @@ internal static class TestPki
                 data.WriteEncodedValue(responder.Name.RawData);
             }
 
-            data.WriteGeneralizedTime(thisUpdate, omitFractionalSeconds: true);
+            data.WriteGeneralizedTime(producedAt ?? thisUpdate, omitFractionalSeconds: true);
             using (data.PushSequence())
             using (data.PushSequence())
             {

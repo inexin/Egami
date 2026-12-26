@@ -61,6 +61,14 @@ internal static class ToneCurves
         double e1 = Math.Min(Pq(Math.Min(nits, sourcePeakNits)) / sourcePq, 1);
         double maxLum = Pq(targetPeakNits) / sourcePq;
         double ks = (1.5 * maxLum) - 0.5;
+
+        // PQ ends at 10,000 cd/m², so a source and a target both at or above it encode alike: the target covers the source and
+        // there is no knee (which would divide 0 by 0).
+        if (!(ks < 1))
+        {
+            return Math.Min(nits, targetPeakNits);
+        }
+
         double e2 = e1;
         if (e1 >= ks)
         {

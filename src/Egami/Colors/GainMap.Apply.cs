@@ -22,8 +22,11 @@ public sealed partial class GainMap
     /// <summary>
     /// Returns the rendition of <paramref name="baseImage"/> for a display with <paramref name="headroom"/> (its peak over SDR
     /// white, linear; <see langword="null"/> for the map's full HDR capacity): linear <see cref="RgbaF16"/> with 1.0 as SDR white
-    /// (203 cd/m²), in the base image's primaries, with <see cref="HdrMetadata.MaxContentLightLevel"/> set from the map's
-    /// largest boost. The map is upsampled bilinearly row by row, so no full-size copy of it is made.
+    /// (203 cd/m²), in the base image's primaries, with the base image's alpha where it has one and with
+    /// <see cref="HdrMetadata.MaxContentLightLevel"/> set from the map's largest boost. A map that applies in the alternate
+    /// rendition's color space (<see cref="GainMapInfo.UseBaseColorSpace"/> false) does so when
+    /// <see cref="GainMapInfo.AlternateProfile"/> gives its primaries; colors outside the base primaries then have components
+    /// below 0. The map is upsampled bilinearly row by row, so no full-size copy of it is made.
     /// </summary>
     /// <param name="baseImage">The base image, in its own encoding (usually sRGB), the size the map was made for (it may differ by scale).</param>
     /// <param name="headroom">The display headroom, 1 or more, or <see langword="null"/> for full HDR.</param>
@@ -54,7 +57,7 @@ public sealed partial class GainMap
                 toLinear[i] = (float)transfer.ToLinear(i / 255.0);
             }
 
-            ApplyRows(baseImage, result, factors, toLinear, transfer, weight);
+            ApplyRows(baseImage, result, factors, toLinear, transfer, WorkingSpace(profile));
             RasterMetadata metadata = result.Metadata;
             metadata.ColorSpace = ColorSpaceHint.Linear;
             metadata.Primaries = profile.Primaries is { } p && !p.IsCloseTo(ColorPrimaries.Rec709) ? p : null;
@@ -94,8 +97,32 @@ public sealed partial class GainMap
         return table;
     }
 
-    private void ApplyRows(Raster baseImage, Raster<RgbaF16> result, float[][] factors, float[] toLinear, TransferFunction transfer, double weight)
+    // The matrices from linear base to linear working primaries and back, or null when the map applies in the base's.
+    private (float[] To, float[] Back)? WorkingSpace(ColorProfile profile)
     {
+        ColorPrimaries primaries = profile.Primaries ?? ColorPrimaries.Rec709;
+        if (Info.UseBaseColorSpace || Info.AlternateProfile?.Primaries is not ColorPrimaries alternate || alternate.IsCloseTo(primaries))
+        {
+            return null;
+        }
+
+        ColorProfile from = ColorProfile.Create(primaries, TransferFunction.Linear), to = ColorProfile.Create(alternate, TransferFunction.Linear);
+        Matrix3d m = ColorPipeline.Create(from, to, RenderingIntent.RelativeColorimetric, false).GetLinearForm()!.Matrix;
+        return (Flat(m), Flat(m.Inverse()));
+
+        static float[] Flat(Matrix3d m) => [(float)m[0, 0], (float)m[0, 1], (float)m[0, 2], (float)m[1, 0], (float)m[1, 1], (float)m[1, 2], (float)m[2, 0], (float)m[2, 1], (float)m[2, 2]];
+    }
+
+    private static void Transform(float[] m, ref float r, ref float g, ref float b) =>
+        (r, g, b) = ((m[0] * r) + (m[1] * g) + (m[2] * b), (m[3] * r) + (m[4] * g) + (m[5] * b), (m[6] * r) + (m[7] * g) + (m[8] * b));
+
+    private static readonly Half Opaque = (Half)1f;
+
+    private static readonly Half[] HalfOf = [.. Enumerable.Range(0, 256).Select(i => (Half)(i / 255f))];
+
+    private void ApplyRows(Raster baseImage, Raster<RgbaF16> result, float[][] factors, float[] toLinear, TransferFunction transfer, (float[] To, float[] Back)? working)
+    {
+        bool alpha = baseImage.Layout.HasAlpha;
         int width = baseImage.Width, height = baseImage.Height;
         int mapW = Width, mapH = Height, channels = Channels;
         byte[] pixels = Pixels;
@@ -119,8 +146,11 @@ public sealed partial class GainMap
         int threads = (long)width * height < 256 * 1024 ? 1 : Math.Max(1, Math.Min(baseImage.Context.MaxParallelism, bands));
         Parallel.For(0, bands, new ParallelOptions { MaxDegreeOfParallelism = threads }, band =>
         {
-            Rgb8[] rgb8 = eightBit ? ArrayPool<Rgb8>.Shared.Rent(width) : [];
-            RgbF32[] rgbF = eightBit ? [] : ArrayPool<RgbF32>.Shared.Rent(width);
+            // A base with alpha is read with it, one row of one of these four.
+            Rgb8[] rgb8 = eightBit && !alpha ? ArrayPool<Rgb8>.Shared.Rent(width) : [];
+            RgbF32[] rgbF = !eightBit && !alpha ? ArrayPool<RgbF32>.Shared.Rent(width) : [];
+            Rgba8[] rgba8 = eightBit && alpha ? ArrayPool<Rgba8>.Shared.Rent(width) : [];
+            RgbaF32[] rgbaF = !eightBit && alpha ? ArrayPool<RgbaF32>.Shared.Rent(width) : [];
             float[] line = ArrayPool<float>.Shared.Rent(mapW * channels);
             try
             {
@@ -138,31 +168,67 @@ public sealed partial class GainMap
                     }
 
                     Span<RgbaF16> output = result.Row(y);
-                    if (eightBit)
+                    if (rgb8.Length > 0)
                     {
                         baseImage.ReadRow(y, 0, rgb8.AsSpan(0, width));
                     }
-                    else
+                    else if (rgba8.Length > 0)
+                    {
+                        baseImage.ReadRow(y, 0, rgba8.AsSpan(0, width));
+                    }
+                    else if (rgbF.Length > 0)
                     {
                         baseImage.ReadRow(y, 0, rgbF.AsSpan(0, width));
+                    }
+                    else
+                    {
+                        baseImage.ReadRow(y, 0, rgbaF.AsSpan(0, width));
                     }
 
                     for (int x = 0; x < width; x++)
                     {
                         float r, g, bl;
+                        Half opacity = Opaque;
                         if (eightBit)
                         {
-                            Rgb8 p = rgb8[x];
+                            Rgb8 p;
+                            if (alpha)
+                            {
+                                Rgba8 q = rgba8[x];
+                                p = new Rgb8(q.R, q.G, q.B);
+                                opacity = HalfOf[q.A];
+                            }
+                            else
+                            {
+                                p = rgb8[x];
+                            }
+
                             r = toLinear[p.R];
                             g = toLinear[p.G];
                             bl = toLinear[p.B];
                         }
                         else
                         {
-                            RgbF32 p = rgbF[x];
+                            RgbF32 p;
+                            if (alpha)
+                            {
+                                RgbaF32 q = rgbaF[x];
+                                p = new RgbF32(q.R, q.G, q.B);
+                                opacity = (Half)q.A;
+                            }
+                            else
+                            {
+                                p = rgbF[x];
+                            }
+
                             r = (float)transfer.ToLinear(p.R);
                             g = (float)transfer.ToLinear(p.G);
                             bl = (float)transfer.ToLinear(p.B);
+                        }
+
+                        if (working is { } space)
+                        {
+                            Transform(space.To, ref r, ref g, ref bl);
                         }
 
                         float wx = fx[x];
@@ -178,7 +244,13 @@ public sealed partial class GainMap
                         float hr = ((r + offsetSdrR) * Lookup(factors[0], gr)) - offsetHdrR;
                         float hg = ((g + offsetSdrG) * Lookup(factors[1], gg)) - offsetHdrG;
                         float hb = ((bl + offsetSdrB) * Lookup(factors[2], gb)) - offsetHdrB;
-                        output[x] = new RgbaF16((Half)MathF.Max(hr, 0), (Half)MathF.Max(hg, 0), (Half)MathF.Max(hb, 0), (Half)1f);
+                        (hr, hg, hb) = (MathF.Max(hr, 0), MathF.Max(hg, 0), MathF.Max(hb, 0));
+                        if (working is { } back)
+                        {
+                            Transform(back.Back, ref hr, ref hg, ref hb);
+                        }
+
+                        output[x] = new RgbaF16((Half)hr, (Half)hg, (Half)hb, opacity);
                     }
                 }
             }
@@ -192,6 +264,16 @@ public sealed partial class GainMap
                 if (rgbF.Length > 0)
                 {
                     ArrayPool<RgbF32>.Shared.Return(rgbF);
+                }
+
+                if (rgba8.Length > 0)
+                {
+                    ArrayPool<Rgba8>.Shared.Return(rgba8);
+                }
+
+                if (rgbaF.Length > 0)
+                {
+                    ArrayPool<RgbaF32>.Shared.Return(rgbaF);
                 }
 
                 ArrayPool<float>.Shared.Return(line);

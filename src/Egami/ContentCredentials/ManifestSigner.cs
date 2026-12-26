@@ -1177,11 +1177,15 @@ internal sealed class ManifestSigner
     }
 
     // The manifest box with the label in its description box replaced; nothing else in it changes.
-    private static byte[] Relabeled(byte[] box, string label)
+    internal static byte[] Relabeled(byte[] box, string label)
     {
-        int descriptionLength = (int)System.Buffers.Binary.BinaryPrimitives.ReadUInt32BigEndian(box.AsSpan(8));
-        ReadOnlySpan<byte> description = box.AsSpan(8, descriptionLength);
-        ReadOnlySpan<byte> payload = description[8..];
+        // The boxes may give their lengths in 8 bytes or as running to the end.
+        if (!Jumbf.TryReadBox(box, 0, box.Length, out Box manifest) || !Jumbf.TryReadBox(box, manifest.PayloadStart, manifest.End, out Box jumd))
+        {
+            throw new CorruptDataException("C2PA", 0, "A manifest box has no description box.");
+        }
+
+        ReadOnlySpan<byte> payload = box.AsSpan(jumd.PayloadStart, jumd.End - jumd.PayloadStart);
         int end = 17;
         while (end < payload.Length && payload[end] != 0)
         {
@@ -1194,7 +1198,7 @@ internal sealed class ManifestSigner
         text.CopyTo(changed, 17);
         payload[end..].CopyTo(changed.AsSpan(17 + text.Length));
         byte[] newDescription = JumbfWriter.Box(Jumbf.Description, changed);
-        return JumbfWriter.Box(Jumbf.Superbox, newDescription, box.AsMemory(8 + descriptionLength));
+        return JumbfWriter.Box(Jumbf.Superbox, newDescription, box.AsMemory(jumd.End, manifest.End - jumd.End));
     }
 
     // ---- checks --------------------------------------------------------------------------------------------------------------

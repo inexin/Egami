@@ -571,6 +571,11 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                 GainMapInfo info = parsed.HdrCapacityMax < parsed.HdrCapacityMin
                     ? parsed with { BaseRenditionIsHdr = true, HdrCapacityMin = parsed.HdrCapacityMax, HdrCapacityMax = parsed.HdrCapacityMin }
                     : parsed with { BaseRenditionIsHdr = false };
+                if (!info.UseBaseColorSpace)
+                {
+                    info = info with { AlternateProfile = AlternateColor(file) };
+                }
+
                 (int rows, int columns, _, _) = file.GainMapLayout;
                 HeifPlanes planes = file.GainMapCells.Count == 1 && rows * columns == 1
                     ? Cell(file, codec, file.GainMapCells[0], input)
@@ -709,6 +714,24 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         }
 
         return pixels;
+    }
+
+    /// <summary>
+    /// Gets the alternate rendition's color from the tmap item's nclx property, or <see langword="null"/> when it names no
+    /// primaries Egami knows.
+    /// </summary>
+    private static ColorProfile? AlternateColor(HeifImage file)
+    {
+        foreach ((HeifProperty property, _) in file.Heif.PropertiesOf(file.ToneMap!))
+        {
+            if (property.Type == Avif.AvifProperties.Colr && Avif.AvifProperties.ReadColor(file.Heif, property).Nclx is NclxColor n
+                && new ColorCodePoints((byte)n.Primaries, (byte)n.Transfer, 0, true) is var points && points.GetPrimaries() is ColorPrimaries primaries)
+            {
+                return ColorProfile.FromCodePoints(points) ?? ColorProfile.Create(primaries, TransferFunction.Srgb);
+            }
+        }
+
+        return null;
     }
 
     /// <summary>Gets the gain map image's nclx color, from its item or its first cell, or null to take its stream's.</summary>

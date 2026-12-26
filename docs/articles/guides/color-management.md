@@ -38,7 +38,8 @@ the suggested `RenderingIntent`, creation date), the description and copyright t
 output and color space classes, whether they convert through a matrix and curves or through `lut8`, `lut16`, `lutAtoB` and
 `lutBtoA` tables; a damaged tag that conversion needs throws `CorruptDataException`, and other classes or data spaces throw
 `UnsupportedFormatException`. A matrix profile gets its primaries and curve, so `IsEquivalentTo` recognizes an ICC profile written
-for one of the built-ins, and a version 4.4 `cicp` tag naming PQ or HLG wins over the rest.
+for one of the built-ins, and a version 4.4 `cicp` tag naming PQ or HLG wins over the rest. Primaries may be imaginary, as
+those of ACES AP0 are; a profile whose colorants give no chromaticities gets neither primaries nor a curve.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#icc)]
 

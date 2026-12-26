@@ -11,10 +11,12 @@ internal sealed class WebpEmbedding : StoreEmbedding
     private readonly List<(long Offset, long Length)> _kept;
     private readonly long _riffEnd;
     private readonly long _removedLength;
+    private readonly int _pad;   // 1 where the last chunk kept lacks its pad byte, which goes before the store
 
-    private WebpEmbedding(long length, List<(long Offset, long Length)> removed, long riffEnd)
+    private WebpEmbedding(long length, List<(long Offset, long Length)> removed, long riffEnd, int pad)
         : base(length)
     {
+        _pad = pad;
         _kept = Kept(length, removed);
         _riffEnd = riffEnd;
         _removedLength = removed.Sum(r => r.Length);
@@ -24,7 +26,7 @@ internal sealed class WebpEmbedding : StoreEmbedding
 
     internal override IReadOnlyList<Part> Parts(int storeLength)
     {
-        long riffSize = _riffEnd - _removedLength + WrappedLength(storeLength) - 8;
+        long riffSize = _riffEnd - _removedLength + _pad + WrappedLength(storeLength) - 8;
         if (riffSize > uint.MaxValue)
         {
             throw new UnsupportedFormatException("A WebP file is limited to 4 GB.");
@@ -34,7 +36,19 @@ internal sealed class WebpEmbedding : StoreEmbedding
         BinaryPrimitives.WriteUInt32LittleEndian(size, (uint)riffSize);
 
         // The chunk goes at the end of the RIFF; whatever follows the RIFF stays after it.
-        return Splice(_kept, _riffEnd, parts => parts.Add(Part.Wrapped(WrappedLength(storeLength))), [new Patch(4, size, Excluded: true)]);
+        return Splice(
+            _kept,
+            _riffEnd,
+            parts =>
+            {
+                if (_pad != 0)
+                {
+                    parts.Add(Part.Inline([0]));
+                }
+
+                parts.Add(Part.Wrapped(WrappedLength(storeLength)));
+            },
+            [new Patch(4, size, Excluded: true)]);
     }
 
     private protected override void WriteWrapped(Stream destination, ReadOnlySpan<byte> store)
@@ -52,8 +66,9 @@ internal sealed class WebpEmbedding : StoreEmbedding
 
     internal static new WebpEmbedding Plan(Stream stream, long start, long length, ContentCredentialsLocator.Found? old)
     {
-        // The locator's ranges are the RIFF size field and the chunk.
-        List<(long Offset, long Length)> removed = old is { Ranges.Count: > 0 } found ? [.. found.Ranges.Where(r => r.Offset != 4)] : [];
+        // Every C2PA chunk goes: beside the new one, a second would leave a file with no readable store.
+        List<(long Offset, long Length)> removed = [];
+        int pad = 0;
         Span<byte> head = stackalloc byte[8];
         if (ReadAt(stream, start, length, 0, head) != 8)
         {
@@ -82,9 +97,19 @@ internal sealed class WebpEmbedding : StoreEmbedding
                 throw new CorruptDataException("WebP", position, "A chunk runs past the end of the RIFF.");
             }
 
-            position = chunkEnd + (chunkEnd & 1) > end ? end : chunkEnd + (chunkEnd & 1);
+            long next = chunkEnd + (chunkEnd & 1) > end ? end : chunkEnd + (chunkEnd & 1);
+            if (head[..4].SequenceEqual("C2PA"u8))
+            {
+                removed.Add((position, next - position));
+            }
+            else
+            {
+                pad = chunkEnd + (chunkEnd & 1) > end ? 1 : 0;
+            }
+
+            position = next;
         }
 
-        return new WebpEmbedding(length, removed, end);
+        return new WebpEmbedding(length, removed, end, pad);
     }
 }

@@ -184,7 +184,10 @@ public sealed partial class GainMap
         ColorPrimaries primaries = profile.Primaries is { } p && (p.IsCloseTo(ColorPrimaries.Rec709) || p.IsCloseTo(ColorPrimaries.DisplayP3)) ? p : ColorPrimaries.DisplayP3;
         ColorProfile target = primaries.IsCloseTo(ColorPrimaries.Rec709) ? ColorProfile.Srgb : primaries.IsCloseTo(ColorPrimaries.DisplayP3) ? ColorProfile.DisplayP3 : ColorProfile.Create(primaries, TransferFunction.Srgb);
         using Raster<RgbaF32> wide = hdr.As<RgbaF32>();
-        wide.Apply(ops => ops.ToneMap(ToneMapping.Bt2390).ConvertColor(target));
+        // ConvertColor tone maps PQ and HLG itself, from the peak the metadata gives; ToneMap would read their encoded values
+        // as linear light. Other rasters are linear light, which ToneMap takes.
+        bool hdrEncoded = profile.IsHdr;
+        wide.Apply(ops => (hdrEncoded ? ops : ops.ToneMap(ToneMapping.Bt2390)).ConvertColor(target));
         Raster<Rgb8> result = wide.As<Rgb8>();
         result.Metadata.Hdr = null;
         return result;
@@ -233,12 +236,13 @@ public sealed partial class GainMap
                     ReadOnlySpan<RgbF32> h = hdr.Row(y)[x0..x1], s = sdr.Row(y)[x0..x1];
                     for (int x = 0; x < h.Length; x++)
                     {
-                        hr += Math.Max(h[x].R, 0);
-                        hg += Math.Max(h[x].G, 0);
-                        hb += Math.Max(h[x].B, 0);
-                        sr += Math.Max(s[x].R, 0);
-                        sg += Math.Max(s[x].G, 0);
-                        sb += Math.Max(s[x].B, 0);
+                        // Negative and NaN samples count as 0.
+                        hr += Light(h[x].R);
+                        hg += Light(h[x].G);
+                        hb += Light(h[x].B);
+                        sr += Light(s[x].R);
+                        sg += Light(s[x].G);
+                        sb += Light(s[x].B);
                     }
                 }
 
@@ -317,6 +321,8 @@ public sealed partial class GainMap
         return new GainMap(info, mapW, mapH, channels, pixels) { Quality = options.Quality };
     }
 
+    private static float Light(float value) => value > 0 ? value : 0;
+
     /// <summary>
     /// The log2 gain from <paramref name="sdr"/> to <paramref name="hdr"/>; on an SDR base a near-black value may not ask for much,
     /// as libultrahdr limits it, so noise in the base is not boosted. An HDR base is divided down, so it needs no limit.
@@ -324,6 +330,12 @@ public sealed partial class GainMap
     private static float Gain(double sdr, double hdr, float offset, bool hdrBase)
     {
         double gain = Math.Log2((hdr + offset) / (sdr + offset));
+
+        // 0/0 (black in both with no offset) and ∞/∞ say nothing: no gain.
+        if (double.IsNaN(gain))
+        {
+            return 0;
+        }
         return (float)(!hdrBase && sdr < 2.0 / 255 ? Math.Min(gain, 2.3) : gain);
     }
 

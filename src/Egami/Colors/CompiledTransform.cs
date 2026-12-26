@@ -12,7 +12,7 @@ internal readonly record struct ByteLayout(int Stride, bool Reversed);
 /// <summary>
 /// A conversion compiled for speed from the <see cref="ColorPipeline"/>: an identity, a matrix form (curves, one affine map,
 /// curves) when both ends are matrix or gray encodings, or a grid sampled from the pipeline (33 points a side for RGB input,
-/// 17 for CMYK, 4096 for gray) and interpolated. Values are normalized 0..1 for every channel.
+/// 17 for CMYK, 4096 for gray; spaced by the square root of the value for linear-light RGB) and interpolated. Values are normalized 0..1 for every channel.
 /// </summary>
 internal abstract class CompiledTransform
 {
@@ -53,7 +53,12 @@ internal abstract class CompiledTransform
         }
 
         // A grid over two or more than four inputs would be too coarse or too large: n-colour sources run the pipeline itself.
-        return pipeline.InputChannels is 1 or 3 or 4 ? new GridTransform(pipeline) : new DirectTransform(pipeline);
+        return pipeline.InputChannels switch
+        {
+            3 => new GridTransform(pipeline, shaped: from.Transfer is { IsLinear: true }),
+            1 or 4 => new GridTransform(pipeline),
+            _ => new DirectTransform(pipeline),
+        };
     }
 
     /// <summary>Converts colors stored as interleaved floats: <see cref="InputChannels"/> per color in, <see cref="OutputChannels"/> out.</summary>
@@ -218,11 +223,13 @@ internal sealed class MatrixTransform : CompiledTransform
         {
             _tone = ToneTable.For(tone, hdr.PeakRelative, hdr.TargetRelative);
             _luminance = form.Luminance is Vector3d l ? [(float)l.X, (float)l.Y, (float)l.Z] : null;
+            _clipGray = hdr.Clip && outputs == 1;
         }
     }
 
     private readonly float _inScale;
     private readonly float _outScale;
+    private readonly bool _clipGray;
     private readonly ToneTable? _tone;
     private readonly float[]? _luminance;
 
@@ -444,7 +451,7 @@ internal sealed class MatrixTransform : CompiledTransform
                 }
             }
         }
-        else if (_tone is not null && OutputChannels == 1)
+        else if (_clipGray)
         {
             for (int i = 0; i < r.Length; i++)
             {
@@ -694,21 +701,23 @@ internal sealed class ToneTable
 internal sealed class GridTransform : CompiledTransform
 {
     private readonly int _points;
+    private readonly bool _shaped;      // linear-light input: the grid is even in its square root, which gives shadows their cells
     private readonly float[] _grid;
     private readonly int[] _strides;     // per input: the grid offset of one step
     private readonly int[][] _offset8;   // per input and byte value: the grid offset of its cell
     private readonly float[] _fraction8; // per byte value: the position inside the cell
 
-    public GridTransform(ColorPipeline pipeline)
+    public GridTransform(ColorPipeline pipeline, bool shaped = false)
         : base(pipeline.InputChannels, pipeline.OutputChannels)
     {
+        _shaped = shaped;
         _points = InputChannels switch
         {
             1 => 4096,
             3 => 33,
             _ => 17,
         };
-        _grid = Sample(pipeline, InputChannels, OutputChannels, _points);
+        _grid = Sample(pipeline, InputChannels, OutputChannels, _points, shaped);
         _strides = new int[InputChannels];
         for (int c = InputChannels - 1, stride = OutputChannels; c >= 0; c--, stride *= _points)
         {
@@ -722,7 +731,7 @@ internal sealed class GridTransform : CompiledTransform
             _offset8[c] = new int[256];
             for (int v = 0; v < 256; v++)
             {
-                (int cell, _fraction8[v]) = Cell(v / 255f, _points);
+                (int cell, _fraction8[v]) = Cell(shaped ? MathF.Sqrt(v / 255f) : v / 255f, _points);
                 _offset8[c][v] = cell * _strides[c];
             }
         }
@@ -737,7 +746,10 @@ internal sealed class GridTransform : CompiledTransform
             int origin = 0;
             for (int c = 0; c < ins; c++)
             {
-                (int cell, f[c]) = Cell(source[(i * ins) + c], _points);
+                float value = source[(i * ins) + c];
+
+                // The square root of a negative value is NaN, which Cell takes as 0.
+                (int cell, f[c]) = Cell(_shaped ? MathF.Sqrt(value) : value, _points);
                 origin += cell * _strides[c];
             }
 
@@ -780,7 +792,7 @@ internal sealed class GridTransform : CompiledTransform
         }
     }
 
-    private static float[] Sample(ColorPipeline pipeline, int inputs, int outputs, int points)
+    private static float[] Sample(ColorPipeline pipeline, int inputs, int outputs, int points, bool shaped)
     {
         int nodes = 1;
         for (int i = 0; i < inputs; i++)
@@ -795,7 +807,8 @@ internal sealed class GridTransform : CompiledTransform
             // The first input varies slowest.
             for (int c = inputs - 1, rest = node; c >= 0; c--, rest /= points)
             {
-                input[c] = rest % points / (double)(points - 1);
+                double position = rest % points / (double)(points - 1);
+                input[c] = shaped ? position * position : position;
             }
 
             pipeline.Evaluate(input, output);

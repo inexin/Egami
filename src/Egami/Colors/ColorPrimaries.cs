@@ -30,18 +30,26 @@ public sealed record ColorPrimaries(Chromaticity Red, Chromaticity Green, Chroma
 
     /// <summary>
     /// Gets a value indicating whether the primaries can form a color space: every point valid, the triangle not flat and the
-    /// white inside it (not on an edge or a corner), with positive Bradford cone responses.
+    /// white inside it (not on an edge or a corner), with positive Bradford cone responses. A primary may be imaginary, outside
+    /// the spectral colors, as ACES and camera gamuts have them: its x or y may be negative (y not 0) or x + y above 1, within
+    /// ±4. The white must be a real color.
     /// </summary>
     public bool IsValid
     {
         get
         {
-            foreach (Chromaticity c in (ReadOnlySpan<Chromaticity>)[Red, Green, Blue, White])
+            foreach (Chromaticity c in (ReadOnlySpan<Chromaticity>)[Red, Green, Blue])
             {
-                if (!double.IsFinite(c.X) || !double.IsFinite(c.Y) || c.Y <= 0 || c.X < 0 || c.X + c.Y > 1.0000001)
+                // A primary is divided by its y, so it must not be 0; the bounds are far outside any published gamut.
+                if (!(Math.Abs(c.X) <= 4) || !(Math.Abs(c.Y) <= 4) || Math.Abs(c.Y) < 1e-6)
                 {
                     return false;
                 }
+            }
+
+            if (!double.IsFinite(White.X) || !double.IsFinite(White.Y) || White.Y <= 0 || White.X < 0 || White.X + White.Y > 1.0000001)
+            {
+                return false;
             }
 
             double area = ((Green.X - Red.X) * (Blue.Y - Red.Y)) - ((Blue.X - Red.X) * (Green.Y - Red.Y));
