@@ -160,7 +160,17 @@ internal static class JxlImageDecoder
     /// </summary>
     internal static float[][] DecodeXyb(byte[] codestream, int parallelism)
     {
-        EgamiInput input = new(new MemoryStream(codestream, writable: false), EgamiContext.Default, CancellationToken.None);
+        // The encoder's own draft: the reader limits, which writers do not check, do not apply to it.
+        SafetyLimits none = new()
+        {
+            MaxWidth = int.MaxValue,
+            MaxHeight = int.MaxValue,
+            MaxPixels = long.MaxValue,
+            MaxFrames = int.MaxValue,
+            MaxTotalBytes = long.MaxValue,
+            MaxMetadataBytes = long.MaxValue,
+        };
+        EgamiInput input = new(new MemoryStream(codestream, writable: false), EgamiContext.Default with { Limits = none }, CancellationToken.None);
         try
         {
             (JxlFile file, byte[] data) = Open(input, ReaderOptions.Default);
@@ -494,7 +504,7 @@ internal static class JxlImageDecoder
                 continue;
             }
 
-            if ((sequence.Count == 1 || (referencesFirst && i == sequence.Count - 1 && f.IsNormal && f.IsKeyFrame && ReplacesAll(f))) && IsInteger(f, frame, h, file)
+            if ((sequence.Count == 1 || (referencesFirst && i == sequence.Count - 1 && f.IsNormal && f.IsKeyFrame)) && ReplacesAll(f) && IsInteger(f, frame, h, file)
                 && (f.Flags & 0x11) == 0 && !f.HaveCrop && !h.ExtraChannels.Any(e => e.Type is JxlExtraChannelType.SpotColor or JxlExtraChannelType.Black || e.AlphaAssociated)
                 && ((f.Flags & 0x02) == 0 || TryAddPatches(frame, integers, h)))
             {
@@ -1028,7 +1038,14 @@ internal static class JxlImageDecoder
             if (curve is { Gamma: 0, TransferFunction: 18 })
             {
                 Span<float> y = color[1].AsSpan(start, count);
-                JxlColor.HlgToSceneLight(output.Gray ? y : color[0].AsSpan(start, count), y, output.Gray ? y : color[2].AsSpan(start, count), output.Gray ? [0, 1, 0] : output.Luminances, target);
+                if (output.Gray)
+                {
+                    JxlColor.HlgGrayToSceneLight(y, target);
+                }
+                else
+                {
+                    JxlColor.HlgToSceneLight(color[0].AsSpan(start, count), y, color[2].AsSpan(start, count), output.Luminances, target);
+                }
             }
 
             foreach (int c in output.Gray ? (ReadOnlySpan<int>)[1] : [0, 1, 2])

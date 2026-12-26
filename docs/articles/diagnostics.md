@@ -453,6 +453,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jxl.ExifDropped` | Warning | A JPEG XL Exif box's TIFF header offset is missing or points past the box; the box was dropped |
 | `Jxl.GainMapDropped` | Warning | A JPEG XL jhgm gain map box is damaged, or its metadata or map cannot be read; the SDR image loads without it |
 | `Jxl.IccProfileIgnored` | Warning | A JPEG XL ICC profile is for neither RGB nor gray and the image has no black channel; it was left aside |
+| `Jxl.IccProfileUnusable` | Warning | A JPEG XL ICC profile cannot be used to convert colors, and the pixels need no conversion; it was kept as it is |
 | `Jxl.LevelInvalid` | Warning | A JPEG XL jxll box holds a level other than 5 or 10; it is ignored |
 | `Jxl.RegionGroups` | Debug | How many of a JPEG XL frame's pass groups ReaderOptions.Region needed; the others were not decoded |
 | `Jxl.TrailingData` | Warning | A JPEG XL file ends with bytes after its last box that do not make a whole box; they were ignored |

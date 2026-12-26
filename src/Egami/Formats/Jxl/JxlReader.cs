@@ -93,14 +93,15 @@ internal sealed partial class JxlReader : IFormatReader, IRowSourceReader, IMeta
 
         if (linear)
         {
-            return gray ? GrayF32.Layout : alpha ? RgbaF32.Layout : RgbF32.Layout;
+            return alpha ? RgbaF32.Layout : gray ? GrayF32.Layout : RgbF32.Layout;
         }
 
         if (depth.IsFloat || depth.BitsPerSample > 16)
         {
-            return depth.IsFloat && depth.BitsPerSample <= 16 && !gray ? RgbaF16.Layout
-                : gray ? GrayF32.Layout
-                : alpha ? RgbaF32.Layout : RgbF32.Layout;
+            // There is no float gray with alpha, so it loads as color with alpha.
+            return depth.IsFloat && depth.BitsPerSample <= 16 && (!gray || alpha) ? RgbaF16.Layout
+                : alpha ? RgbaF32.Layout
+                : gray ? GrayF32.Layout : RgbF32.Layout;
         }
 
         return depth.BitsPerSample <= 8

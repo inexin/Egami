@@ -175,7 +175,7 @@ internal sealed partial class JxlVarDctEncoder
         JxlStageTimes.Lap(JxlStage.Input);
         JxlVarDctEncoder e = new(patch, settings, frame.IntensityTarget, 1, settings.Distance, alpha, frame, chunk, border);
         JxlStageTimes.Lap(JxlStage.Xyb);
-        e.ChooseParameters();
+        e.ChooseParameters(frame.Header.BitDepth.BitsPerSample);
         if (chunk > 0)
         {
             (e._xQmScale, e._bQmScale) = (frame.XQmScale, frame.BQmScale);

@@ -138,7 +138,7 @@ internal sealed class JxlModularEncoder
         {
             // enc_modular's extra channel quantizers: luma table, bit depth corrected.
             float[] quantizers = [.. distances.Select((d, i) => 0.25f * d * (((1 << bits[i]) - 1) / 255.0f))];
-            return e.PrepareLossy(gi, (comp, shift) => (int)(quantizers[comp] * 0.35f * 1.1f * LumaTable[shift]), lfGroups);
+            return e.PrepareLossy(gi, (comp, shift) => (int)(quantizers[comp] * 0.35f * 1.1f * LumaTable[shift]), lfGroups, channel => bits[channel] > MaxSqueezedBits);
         }
 
         // A chunk of a larger frame (libjxl's streaming mode) has no global palettes, and every channel goes to the groups.
@@ -214,10 +214,11 @@ internal sealed class JxlModularEncoder
     /// <summary>
     /// Encodes a lossy Modular frame without XYB (<see cref="JxlLossyMode.Modular"/>), as libjxl does for cjxl -m with
     /// uses_original_profile: the color through YCoCg, then every channel squeezed and quantized at <paramref name="distance"/>
-    /// (luma on the luma table, Co and Cg on the chroma table, each scaled for its bit depth), the extra channels at
-    /// <paramref name="extraDistance"/> (0 keeps them exact); gives the sections in TOC order.
+    /// (luma on the luma table, Co and Cg on the chroma table, each scaled for its bit depth), the alpha channel (the first
+    /// after the color, when <paramref name="hasAlpha"/>) at <paramref name="alphaDistance"/> (0 keeps it exact) and every
+    /// other channel (black, extra channels) exact; gives the sections in TOC order.
     /// </summary>
-    internal static List<byte[]> EncodeLossy(List<JxlChannel> channels, int colorChannels, int[] bits, float distance, float extraDistance, int effort, int width, int height, int groupShift, int parallelism)
+    internal static List<byte[]> EncodeLossy(List<JxlChannel> channels, int colorChannels, int[] bits, float distance, bool hasAlpha, float alphaDistance, int effort, int width, int height, int groupShift, int parallelism)
     {
         int groupDim = 128 << groupShift;
         int groups = Ceil(width, groupDim) * Ceil(height, groupDim);
@@ -236,12 +237,13 @@ internal sealed class JxlModularEncoder
             ForwardRct(gi, 0, 6, e._parallel, inPlace: true);
         }
 
-        // enc_modular's quantizers: 0.25 · d^1.2 for color, 0.25 · d for extra channels, times maxval / 255.
+        // enc_modular's quantizers: 0.25 · d^1.2 for color, 0.25 · d for alpha, times maxval / 255; 0 is lossless.
         float[] quantizers = new float[channels.Count];
         for (int c = 0; c < channels.Count; c++)
         {
             float correction = (float)(((1L << bits[c]) - 1) / 255.0);
-            quantizers[c] = c < colorChannels ? 0.25f * MathF.Pow(distance, 1.2f) * correction : 0.25f * extraDistance * correction;
+            quantizers[c] = c < colorChannels ? 0.25f * MathF.Pow(distance, 1.2f) * correction
+                : c == colorChannels && hasAlpha ? 0.25f * alphaDistance * correction : 0;
         }
 
         (_, List<JxlTreeNode> fixedTree) = e.PrepareLossy(gi, (comp, shift) =>
@@ -250,7 +252,7 @@ internal sealed class JxlModularEncoder
                 ? quantizers[comp] * 0.35f * ChromaTable[shift]
                 : quantizers[comp] * 0.35f * 1.1f * LumaTable[shift];
             return (int)q;
-        }, lfGroups);
+        }, lfGroups, channel => channel >= colorChannels && bits[channel] > MaxSqueezedBits);
 
         // From effort 4 the tree is learned, as libjxl learns it below its Falcon tier.
         List<JxlTreeNode> tree = effort >= 4 ? e.LearnLossyTree() : fixedTree;
@@ -342,9 +344,10 @@ internal sealed class JxlModularEncoder
     /// split into the global stream, the LF groups' (shifts of 3 and more both ways) and the groups'; coded under a tree that
     /// gives each stream's channel the gradient predictor and its quantizer as the residual multiplier.
     /// </summary>
-    private (JxlEncodeImage[] Streams, List<JxlTreeNode> Tree) PrepareLossy(JxlEncodeImage gi, Func<int, int, int> quantizer, int lfGroups)
+    private (JxlEncodeImage[] Streams, List<JxlTreeNode> Tree) PrepareLossy(JxlEncodeImage gi, Func<int, int, int> quantizer, int lfGroups, Func<int, bool>? unsqueezed = null)
     {
         int n = gi.Channels.Count;
+        List<bool> wide = [.. Enumerable.Range(0, n).Select(i => unsqueezed?.Invoke(i) == true)];
         List<JxlSqueezeStep> steps = [];
         int w = gi.Channels[0].Width, h = gi.Channels[0].Height;
         if (n > 2 && gi.Channels[1].Width == w && gi.Channels[1].Height == h)
@@ -398,20 +401,34 @@ internal sealed class JxlModularEncoder
         }
 
         List<int> component = [.. Enumerable.Range(0, n)];
-        foreach (JxlSqueezeStep step in steps)
+        List<JxlSqueezeStep>? split = wide.Contains(true) ? [] : null;
+        foreach (JxlSqueezeStep planned in steps)
         {
-            int offset = step.InPlace ? step.Begin + step.Count : gi.Channels.Count;
-            for (int c = step.Begin; c < step.Begin + step.Count; c++)
+            foreach (JxlSqueezeStep step in split is null ? [planned] : Runs(planned, wide))
             {
-                (JxlChannel avg, JxlChannel res) = step.Horizontal ? SqueezeHorizontal(gi.Channels[c]) : SqueezeVertical(gi.Channels[c]);
-                gi.Channels[c] = avg;
-                int at = offset + (c - step.Begin);
-                gi.Channels.Insert(at, res);
-                component.Insert(at, component[c]);
+                split?.Add(step);
+                int offset = step.InPlace ? step.Begin + step.Count : gi.Channels.Count;
+                for (int c = step.Begin; c < step.Begin + step.Count; c++)
+                {
+                    (JxlChannel avg, JxlChannel res) = step.Horizontal ? SqueezeHorizontal(gi.Channels[c]) : SqueezeVertical(gi.Channels[c]);
+                    gi.Channels[c] = avg;
+                    int at = offset + (c - step.Begin);
+                    gi.Channels.Insert(at, res);
+                    component.Insert(at, component[c]);
+                    wide.Insert(at, false);
+                }
             }
         }
 
-        gi.Transforms.Add(new JxlSqueeze(truncated ? steps : []));
+        // No steps written means the default ones, so a squeeze with none to take is left out altogether.
+        if (split is null)
+        {
+            gi.Transforms.Add(new JxlSqueeze(truncated ? steps : []));
+        }
+        else if (split.Count > 0)
+        {
+            gi.Transforms.Add(new JxlSqueeze(split));
+        }
         int[] quant = new int[gi.Channels.Count];
         for (int i = 0; i < gi.Channels.Count; i++)
         {
@@ -1141,8 +1158,20 @@ internal sealed class JxlModularEncoder
         _streams[LfStream(lf)] = gi;
     }
 
-    /// <summary>Copies a group's part of every channel larger than a group into its stream, then tries local palettes and RCTs.</summary>
+    /// <summary>
+    /// Copies a group's part of every channel larger than a group into its streams, one a pass, then tries local palettes and
+    /// RCTs.
+    /// </summary>
     private void PrepareGroup(JxlEncodeImage full, int g, int prefix)
+    {
+        int passes = (_lastPass / _groups) + 1;
+        for (int pass = 0; pass < passes; pass++)
+        {
+            PrepareGroup(full, g, prefix, pass, passes);
+        }
+    }
+
+    private void PrepareGroup(JxlEncodeImage full, int g, int prefix, int pass, int passes)
     {
         JxlEncodeImage gi = new(full.BitDepth);
         int x0 = g % _groupsX * _groupDim;
@@ -1150,7 +1179,10 @@ internal sealed class JxlModularEncoder
         for (int c = prefix; c < full.Channels.Count; c++)
         {
             JxlChannel fc = full.Channels[c];
-            if (InLfGroups(fc))
+
+            // With three passes, a channel subsampled by 4 goes in the first, by 2 in the second (the decoder looks there).
+            int shift = Math.Min(fc.HShift, fc.VShift);
+            if (InLfGroups(fc) || (passes > 1 && (shift >= 2 ? 0 : shift == 1 ? 1 : passes - 1) != pass))
             {
                 continue;
             }
@@ -1174,7 +1206,7 @@ internal sealed class JxlModularEncoder
             gi.Channels.Add(gc);
         }
 
-        _streams[GroupStream(g)] = gi;
+        _streams[1 + (3 * _lfGroups) + 17 + (pass * _groups) + g] = gi;
         if (gi.Channels.Count == 0)
         {
             return;
@@ -1187,6 +1219,37 @@ internal sealed class JxlModularEncoder
 
         SearchRct(gi);
         ChooseWp(gi);
+    }
+
+    // The widest palette the field holds: 5376 + 65535.
+    private const int MaxPaletteColors = 70911;
+
+    // Above this many bits (float32's) a squeeze's differences can pass 32 bits, so such a channel is left unsqueezed.
+    private const int MaxSqueezedBits = 28;
+
+    // A step cut to the runs of channels it may squeeze, last first, so an earlier run's places stay as they were.
+    private static List<JxlSqueezeStep> Runs(JxlSqueezeStep step, List<bool> wide)
+    {
+        List<JxlSqueezeStep> runs = [];
+        for (int end = step.Begin + step.Count; end > step.Begin;)
+        {
+            if (wide[end - 1])
+            {
+                end--;
+                continue;
+            }
+
+            int begin = end - 1;
+            while (begin > step.Begin && !wide[begin - 1])
+            {
+                begin--;
+            }
+
+            runs.Add(new JxlSqueezeStep(step.Horizontal, step.InPlace, begin, end - begin));
+            end = begin;
+        }
+
+        return runs;
     }
 
     // weighted::PredictorMode: libjxl's five parameter sets of the weighted predictor.
@@ -1707,7 +1770,7 @@ internal sealed class JxlModularEncoder
             JxlChannel ch = gi.Channels[gi.Meta + i];
             (int min, int max) = MinMax(ch.Data, _parallel);
             long colors = (long)max - min + 1;
-            int limit = (int)Math.Min(pixels / 16, channelColorsPercent / 100.0 * colors);
+            int limit = (int)Math.Min(MaxPaletteColors, Math.Min(pixels / 16, channelColorsPercent / 100.0 * colors));
             Palette(gi, gi.Meta + i, 1, limit, 0);
         }
     }

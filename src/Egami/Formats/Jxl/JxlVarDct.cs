@@ -101,9 +101,12 @@ internal sealed class JxlVarDct
         }
 
         long blocks = (long)BlocksX * BlocksY;
-        if (blocks * 64 * 3 * 4 > limits.MaxTotalBytes * 8)
+        // What is allocated here: per block a type, a multiplier, a sigma and three LF samples twice, and, when the
+        // coefficients are kept, 64 of them a channel.
+        long bytes = blocks * (1 + 4 + 4 + (3 * 2 * 4) + (keepCoefficients || _hasH || _hasV ? 3 * 64 * 4 : 0));
+        if (bytes > limits.MaxTotalBytes)
         {
-            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), limits.MaxPixels, blocks * 64);
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, bytes);
         }
 
         _blockType = new sbyte[blocks];

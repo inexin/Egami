@@ -1,3 +1,4 @@
+using Egami.Colors;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -61,6 +62,22 @@ internal sealed partial class JxlWriter
         }
     }
 
+    // The file has one color space, the first layer's: a layer in another is converted to it. CMYK samples are written by the
+    // plain formula under sRGB, as the first layer's are.
+    private static Raster<TPixel> InColorsOf<TPixel>(Raster layer, RasterMetadata first)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        ColorProfile from = layer.Metadata.GetColorProfile();
+        ColorProfile to = XybProfile(first);
+        if (from.Model == ColorModel.Cmyk || from.IsEquivalentTo(to))
+        {
+            return layer.As<TPixel>();
+        }
+
+        using Raster<TPixel> pixels = layer.As<TPixel>();
+        return pixels.ConvertColor<TPixel>(to);
+    }
+
     private static void WriteLayers<TPixel>(Stream output, int width, int height, IReadOnlyList<JxlLayer> layers, JxlWriterOptions options, EgamiContext context, bool alpha)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
@@ -78,7 +95,7 @@ internal sealed partial class JxlWriter
         for (int i = 0; i < layers.Count; i++)
         {
             JxlLayer layer = layers[i];
-            using Raster<TPixel> raster = layer.Raster.As<TPixel>();
+            using Raster<TPixel> raster = InColorsOf<TPixel>(layer.Raster, metadata);
             int w = raster.Width, h = raster.Height;
             TPixel[] pixels = new TPixel[w * h];
             for (int y = 0; y < h; y++)

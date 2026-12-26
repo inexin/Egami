@@ -260,11 +260,12 @@ internal static class JxlColor
 
     /// <summary>
     /// Takes display light to scene light for HLG output with libjxl's inverse OOTF: each pixel scaled by its luminance to the
-    /// power γ − 1, where γ = 1.111^−log2(peak / 1000) / 1.2 for a display <paramref name="peak"/> in nits.
+    /// power γ − 1, where γ = 1.111^−log2(peak / 1000) / 1.2 for a display <paramref name="peak"/> in nits. A pixel whose
+    /// luminance is not above zero (compression error around black) becomes black, as in djxl's integer output.
     /// </summary>
     internal static void HlgToSceneLight(Span<float> r, Span<float> g, Span<float> b, float[] luminances, float peak)
     {
-        float exponent = ((1 / 1.2f) * MathF.Pow(1.111f, -MathF.Log2(peak / 1000f))) - 1;
+        float exponent = HlgExponent(peak);
         if (exponent is > -0.01f and < 0.01f)
         {
             return;
@@ -273,12 +274,30 @@ internal static class JxlColor
         for (int i = 0; i < r.Length; i++)
         {
             float y = (luminances[0] * r[i]) + (luminances[1] * g[i]) + (luminances[2] * b[i]);
-            float ratio = MathF.Min(MathF.Pow(y, exponent), 1e9f);
+            float ratio = y > 0 ? MathF.Min(MathF.Pow(y, exponent), 1e9f) : 0;
             r[i] *= ratio;
             g[i] *= ratio;
             b[i] *= ratio;
         }
     }
+
+    /// <summary>The same for gray, whose one plane is its own luminance.</summary>
+    internal static void HlgGrayToSceneLight(Span<float> gray, float peak)
+    {
+        float exponent = HlgExponent(peak);
+        if (exponent is > -0.01f and < 0.01f)
+        {
+            return;
+        }
+
+        for (int i = 0; i < gray.Length; i++)
+        {
+            float y = gray[i];
+            gray[i] = y > 0 ? y * MathF.Min(MathF.Pow(y, exponent), 1e9f) : 0;
+        }
+    }
+
+    private static float HlgExponent(float peak) => ((1 / 1.2f) * MathF.Pow(1.111f, -MathF.Log2(peak / 1000f))) - 1;
 
     /// <summary>Converts Cb, Y, Cr planes in place to R, G, B with the JPEG (JFIF) matrix, Y offset by 128/255, as libjxl does.</summary>
     internal static void YCbCrToRgb(float[][] planes, int count, JxlParallel parallel)
@@ -621,7 +640,23 @@ internal sealed class JxlOutput
         JxlColorEncoding c = h.Color;
         bool gray = h.ColorChannels == 1;
         byte[]? icc = file.Icc;
-        ColorProfile own = JxlColor.Profile(c, icc);
+        ColorProfile own;
+        try
+        {
+            own = JxlColor.Profile(c, icc);
+        }
+        catch (EgamiException e) when (icc is not null && !linear && !h.XybEncoded && e is not LimitExceededException)
+        {
+            // The samples are in the profile's own space, so nothing is converted: the bytes go on the raster as they are.
+            const string Id = "Jxl.IccProfileUnusable";
+            if (!file.Container.Problems.Exists(p => p.Id == Id))
+            {
+                file.Container.Problems.Add(new JxlProblem(Id, $"The ICC profile cannot be used to convert colors ({e.Message}); it was kept as it is.", -1));
+            }
+
+            own = JxlColor.Profile(c, null);
+        }
+
         bool ignoresIcc = icc is not null && own.Model is not (ColorModel.Rgb or ColorModel.Gray);
         if (ignoresIcc)
         {

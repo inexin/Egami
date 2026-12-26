@@ -168,7 +168,7 @@ public static class JxlImage
     /// Writes layers as one frame each, so that <see cref="ReadLayers(string, ReaderOptions?, EgamiContext?)"/> gives them back
     /// with their place, blend mode, duration and name, and Load gives them blended. Each layer blends onto the canvas made by
     /// the ones before it, the first onto a transparent black canvas. All layers take the first one's pixel format (gray or
-    /// color, and its sample type) and, when any layer has alpha, alpha; others are converted. The file is lossless unless
+    /// color, and its sample type) and, when any layer has alpha, alpha; others are converted, their colors too when a layer is in another color space. The file is lossless unless
     /// <paramref name="options"/> sets <see cref="JxlWriterOptions.Lossless"/> to <see langword="false"/> or a
     /// <see cref="JxlWriterOptions.Distance"/>, and animated when any layer has a duration.
     /// </summary>
