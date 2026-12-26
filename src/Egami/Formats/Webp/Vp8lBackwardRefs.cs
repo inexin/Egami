@@ -41,7 +41,7 @@ internal static class Vp8lBackwardRefs
     /// cache will hold, since the cache's contents at a position do not depend on how the pixels before it were coded. The tokens
     /// are literals and copies; the caller turns literals into cache hits with <see cref="Vp8lCache.Apply"/>.
     /// </summary>
-    internal static int Build(ReadOnlySpan<uint> pixels, int width, Settings settings, int maxCacheBits, Span<ulong> tokens, out int cacheBits)
+    internal static int Build(ReadOnlySpan<uint> pixels, int width, Settings settings, int maxCacheBits, Span<ulong> tokens, out int cacheBits, float costStart = 0)
     {
         int count = pixels.Length;
         cacheBits = 0;
@@ -76,7 +76,7 @@ internal static class Vp8lBackwardRefs
             {
                 Span<ulong> greedy = firstArray.AsSpan(0, n);
                 tokens[..n].CopyTo(greedy);
-                int first = CostParse(pixels, width, lengths, distances, near, tokens, greedy, cacheBits);
+                int first = CostParse(pixels, width, lengths, distances, near, tokens, greedy, cacheBits, costStart);
                 int again = Vp8lCache.ChooseBits(tokens[..first], pixels, maxCacheBits);
                 if (again == cacheBits)
                 {
@@ -86,7 +86,7 @@ internal static class Vp8lBackwardRefs
                 Span<ulong> firstTokens = firstArray.AsSpan(0, Math.Max(first, n));
                 tokens[..first].CopyTo(firstTokens);
                 double firstBits = Estimate(firstTokens[..first], pixels, cacheBits);
-                int second = CostParse(pixels, width, lengths, distances, near, tokens, firstTokens[..first], again);
+                int second = CostParse(pixels, width, lengths, distances, near, tokens, firstTokens[..first], again, costStart);
                 if (Estimate(tokens[..second], pixels, again) <= firstBits)
                 {
                     cacheBits = again;
@@ -396,7 +396,7 @@ internal static class Vp8lBackwardRefs
     /// a match that ends there, under bit costs from the statistics of an earlier parse (<paramref name="model0"/>). A match is tried at the longest and shortest
     /// length of each length prefix it covers, since lengths that share a prefix cost the same but for their extra bits.
     /// </summary>
-    private static int CostParse(ReadOnlySpan<uint> pixels, int width, ReadOnlySpan<int> lengths, ReadOnlySpan<int> distances, ReadOnlySpan<int> near, Span<ulong> tokens, ReadOnlySpan<ulong> model0, int cacheBits)
+    private static int CostParse(ReadOnlySpan<uint> pixels, int width, ReadOnlySpan<int> lengths, ReadOnlySpan<int> distances, ReadOnlySpan<int> near, Span<ulong> tokens, ReadOnlySpan<ulong> model0, int cacheBits, float costStart)
     {
         int count = pixels.Length;
         Vp8lHistogram stats = new(cacheBits);
@@ -424,10 +424,17 @@ internal static class Vp8lBackwardRefs
             int[] viaArray = ArrayPool<int>.Shared.Rent(count + 1);
             Span<int> via = viaArray.AsSpan(0, count + 1);
             cost.Fill(float.MaxValue);
-            cost[0] = 0;
+            cost[0] = costStart;
             for (int i = 0; i < count; i++)
             {
                 float here = cost[i];
+                if (here > RebaseAbove)
+                {
+                    // Only differences between positions a copy apart matter, and a float this large no longer holds them.
+                    Rebase(cost[i..Math.Min(count + 1, i + MaxLength + 1)], here);
+                    here = 0;
+                }
+
                 uint p = pixels[i];
                 float literal = model.Literal(p);
                 if (cache is not null)
@@ -492,6 +499,18 @@ internal static class Vp8lBackwardRefs
             ArrayPool<ulong>.Shared.Return(statTokens);
             ArrayPool<float>.Shared.Return(costArray);
             ArrayPool<int>.Shared.Return(fromArray);
+        }
+    }
+
+    // Where the running cost starts again from 0: a float holds it to 1/8 bit up to here.
+    private const float RebaseAbove = 1 << 20;
+
+    // Positions not reached yet hold float.MaxValue, which subtracting leaves as it is.
+    private static void Rebase(Span<float> costs, float by)
+    {
+        foreach (ref float cost in costs)
+        {
+            cost -= by;
         }
     }
 
