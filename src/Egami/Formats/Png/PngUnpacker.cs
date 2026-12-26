@@ -47,17 +47,20 @@ internal sealed class PngUnpacker
     {
         _header = header;
         _palette = palette;
+
+        // Below 16 bits only the key's low bits count (PNG third edition, 11.3.1.1).
+        int mask = header.BitDepth < 16 ? (1 << header.BitDepth) - 1 : 0xFFFF;
         if (header.ColorType == PngColorType.Gray && transparency.Length >= 2)
         {
             _hasKey = true;
-            _keyR = BinaryPrimitives.ReadUInt16BigEndian(transparency);
+            _keyR = (ushort)(BinaryPrimitives.ReadUInt16BigEndian(transparency) & mask);
         }
         else if (header.ColorType == PngColorType.Rgb && transparency.Length >= 6)
         {
             _hasKey = true;
-            _keyR = BinaryPrimitives.ReadUInt16BigEndian(transparency);
-            _keyG = BinaryPrimitives.ReadUInt16BigEndian(transparency[2..]);
-            _keyB = BinaryPrimitives.ReadUInt16BigEndian(transparency[4..]);
+            _keyR = (ushort)(BinaryPrimitives.ReadUInt16BigEndian(transparency) & mask);
+            _keyG = (ushort)(BinaryPrimitives.ReadUInt16BigEndian(transparency[2..]) & mask);
+            _keyB = (ushort)(BinaryPrimitives.ReadUInt16BigEndian(transparency[4..]) & mask);
         }
 
         Natural = NaturalType(header, hasTransparency: _hasKey || (palette.Length > 0 && Array.Exists(palette, p => p.A != 255)));

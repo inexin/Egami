@@ -115,6 +115,26 @@ public class PsdEffectsTests
         Assert.Equal(White, pixels.Row(Left - 1)[16]);
     }
 
+    /// <summary>A layer that runs past the canvas has no edge there for a shadow to fall from.</summary>
+    [Fact]
+    public void ShadowsIgnoreTheCanvasEdgeWhereTheLayerRunsOn()
+    {
+        using Raster<Rgba8> pixels = Flatten(
+            Effects(("IrSh", Effect(
+                "IrSh",
+                ("Md  ", new EnumValue("BlnM", "Nrml")),
+                ("Clr ", Rgb(0, 0, 0)),
+                ("Opct", new Unit("#Prc", 100)),
+                ("uglg", false),
+                ("lagl", new Unit("#Ang", 90)),
+                ("Dstn", new Unit("#Pxl", 3)),
+                ("Ckmt", new Unit("#Prc", 100)),
+                ("blur", new Unit("#Pxl", 0))))),
+            square: (-8, -8, Size + 8, Size + 8));
+        Assert.Equal(Red, pixels.Row(0)[16]);
+        Assert.Equal(Red, pixels.Row(1)[16]);
+    }
+
     /// <summary>An outer glow tints around the shape and fades out within its size.</summary>
     [Fact]
     public void OuterGlowFadesAroundTheShape()
@@ -335,7 +355,7 @@ public class PsdEffectsTests
         byte[] pattern = PsdHandBuiltTests.Pattern("pat-1", 2, 2, [(0, 0, 255), (0, 255, 0), (0, 255, 0), (0, 0, 255)]);
         foreach ((string key, object effect) in all)
         {
-            yield return (key, Write(Effects((key, effect)), key == "patternFill" ? pattern : null, 128));
+            yield return (key, Write(Effects((key, effect)), key == "patternFill" ? pattern : null, 128, (Left, Left, Right, Right)));
         }
 
         byte[] old = new byte[51];
@@ -347,7 +367,7 @@ public class PsdEffectsTests
         old[38] = 1;
         old[40] = 191;
         byte[] block = [0, 0, 0, 1, .. "8BIMdsdw"u8, 0, 0, 0, (byte)old.Length, .. old];
-        yield return ("lrFX", Write([("lrFX", block)], null, 255));
+        yield return ("lrFX", Write([("lrFX", block)], null, 255, (Left, Left, Right, Right)));
     }
 
     private static Desc Glow(string kind, string source) => Effect(
@@ -375,9 +395,9 @@ public class PsdEffectsTests
     private static (string Key, byte[] Data)[] Effects(string key, params (string Key, object Value)[] effects) =>
         [(key, Versioned(new Desc("null", [("masterFXSwitch", true), .. effects]), 4))];
 
-    private static Raster<Rgba8> Flatten((string Key, byte[] Data)[] blocks, byte[]? pattern = null, int fill = 255, PsdFlattenOptions? options = null)
+    private static Raster<Rgba8> Flatten((string Key, byte[] Data)[] blocks, byte[]? pattern = null, int fill = 255, PsdFlattenOptions? options = null, (int Top, int Left, int Bottom, int Right)? square = null)
     {
-        using PsdDocument document = PsdImage.ReadLayers(new MemoryStream(Write(blocks, pattern, fill)));
+        using PsdDocument document = PsdImage.ReadLayers(new MemoryStream(Write(blocks, pattern, fill, square ?? (Left, Left, Right, Right))));
         using Raster flat = document.Flatten(options);
         return flat.As<Rgba8>();
     }
@@ -386,7 +406,7 @@ public class PsdEffectsTests
     /// Writes the 32-pixel 8-bit RGB file: a white background over the canvas, then the red square with a transparency channel
     /// (opaque), its fill opacity and <paramref name="blocks"/>; the pattern table, if any, after the layer info.
     /// </summary>
-    private static byte[] Write((string Key, byte[] Data)[] blocks, byte[]? pattern, int fill)
+    private static byte[] Write((string Key, byte[] Data)[] blocks, byte[]? pattern, int fill, (int Top, int Left, int Bottom, int Right) square)
     {
         using MemoryStream info = new();
         void I16(int v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteInt16BigEndian(b, (short)v); info.Write(b); }
@@ -394,7 +414,7 @@ public class PsdEffectsTests
         (string Name, int Top, int Left, int Bottom, int Right, (byte, byte, byte) Color, (string Key, byte[] Data)[] Blocks)[] layers =
         [
             ("Background", 0, 0, Size, Size, (255, 255, 255), []),
-            ("Square", Left, Left, Right, Right, (255, 0, 0), blocks),
+            ("Square", square.Top, square.Left, square.Bottom, square.Right, (255, 0, 0), blocks),
         ];
         I16(layers.Length);
         foreach (var layer in layers)

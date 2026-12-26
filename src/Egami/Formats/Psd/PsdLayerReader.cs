@@ -155,7 +155,14 @@ internal static class PsdLayerReader
                     }
                 }
 
-                return (convert is null ? null : convert(InkToRgba(ink, input.Context)), ink, null);
+                Raster? converted = null;
+                if (convert is not null)
+                {
+                    using Raster rgba = InkToRgba(ink, input.Context);
+                    converted = convert(rgba);
+                }
+
+                return (converted, ink, null);
             }
             catch
             {
@@ -241,7 +248,8 @@ internal static class PsdLayerReader
                     ink = Ink(planes, inks!, input.Context);
                     if (convert is not null)
                     {
-                        pixels = convert(InkToRgba(ink, input.Context));
+                        using Raster rgba = InkToRgba(ink, input.Context);
+                        pixels = convert(rgba);
                     }
                 }
                 else

@@ -59,6 +59,9 @@ public sealed class Vp8StreamEncoder : IDisposable
     /// <summary>Gets the frame height.</summary>
     public int Height { get; }
 
+    /// <summary>Gets or sets lower limits on the first and the token partitions, for tests.</summary>
+    internal (int ModeBytes, int PartitionBytes)? PartitionLimits { get; set; }
+
     /// <summary>Sets planes that receive each frame's unfiltered reconstruction, for tests; the loop filter search uses them too.</summary>
     internal Vp8Planes? Reconstruction
     {
@@ -100,6 +103,10 @@ public sealed class Vp8StreamEncoder : IDisposable
             FilterLevel = plan.FilterLevel,
             Partitions = plan.Partitions,
         };
+        if (PartitionLimits is (int modeBytes, int partitionBytes))
+        {
+            options = options with { MaxModeBytes = modeBytes, MaxPartitionBytes = partitionBytes };
+        }
         byte[] data;
         int intra;
         if (key)

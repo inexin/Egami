@@ -113,6 +113,13 @@ internal sealed class PsdPattern
             }
 
             int length = (int)BinaryPrimitives.ReadUInt32BigEndian(data[(p + 4)..]);
+            // The format says to skip what follows a length of 0: the array is not there.
+            if (length == 0)
+            {
+                p += 8;
+                continue;
+            }
+
             if (length < 23 || length > data.Length - p - 8)
             {
                 return null;

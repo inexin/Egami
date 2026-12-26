@@ -123,6 +123,7 @@ internal sealed class WebpRewrite : RangeRewrite
         }
 
         bool exifPlaced = false, xmpPlaced = false;
+        int lastKept = -1; // Where the file's last chunk went, when it is copied as it is.
         foreach (Chunk chunk in _chunks)
         {
             if (chunk.Type == ContentCredentials && RemoveContentCredentials)
@@ -163,6 +164,7 @@ internal sealed class WebpRewrite : RangeRewrite
             }
             else
             {
+                lastKept = chunk.Offset == _chunks[^1].Offset ? body.Count : -1;
                 body.Add(Part.Source(chunk.Offset, chunk.Length));
             }
         }
@@ -172,7 +174,21 @@ internal sealed class WebpRewrite : RangeRewrite
         appended.AddRange(xmpPlaced ? [] : xmp ?? []);
         if (appended.Count > 0)
         {
-            // A last chunk whose padding byte was cut off gets it back, so what follows starts where readers look.
+            // A last chunk that was cut short gets the size of what is there, and its padding byte back, so what follows
+            // starts where readers look.
+            if (lastKept >= 0)
+            {
+                Chunk last = _chunks[^1];
+                long held = last.Length - 8;
+                if (BinaryPrimitives.ReadUInt32LittleEndian(ReadRange(last.Offset + 4, 4)) > held)
+                {
+                    byte[] size32 = new byte[4];
+                    BinaryPrimitives.WriteUInt32LittleEndian(size32, (uint)held);
+                    body[lastKept] = Part.Source(last.Offset, 4);
+                    body.InsertRange(lastKept + 1, [Part.New(size32), Part.Source(last.Offset + 8, held)]);
+                }
+            }
+
             if ((Size(body) & 1) != 0)
             {
                 body.Add(Part.New(new byte[1]));

@@ -116,6 +116,16 @@ internal sealed class StackFlattener : LayerFlattener
         return !frame.Hidden;
     }
 
+    /// <summary>Notes that a filter drew on <paramref name="area"/> of the open group's canvas, which may lie past what its layers did.</summary>
+    public void Drew(Rect area)
+    {
+        GroupFrame frame = (GroupFrame)_frames[^1];
+        if (!frame.Hidden && area.Width > 0 && area.Height > 0)
+        {
+            frame.Drawing = Union(frame.Drawing, area);
+        }
+    }
+
     /// <summary>Opens a group; the layers added until <see cref="EndGroup"/> are inside it.</summary>
     public void BeginGroup(in StackLayer group, StackMask? mask = null)
     {

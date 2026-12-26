@@ -557,6 +557,37 @@ internal sealed partial class PsdFlattener
             }
         }
 
+        private long[]? _past;
+
+        /// <summary>
+        /// Gets how far the layer's bounds (its vector mask's, when it has one) run past the left, top, right and bottom of the
+        /// area, where that side of the area is the canvas's edge.
+        /// </summary>
+        private long[] Past
+        {
+            get
+            {
+                if (_past is null)
+                {
+                    PsdLayerRecord record = Pending.Record;
+                    long x0 = record.Left, y0 = record.Top, right = record.Right, bottom = record.Bottom;
+                    if ((record.Blocks.TryGetValue("vmsk", out byte[]? path) || record.Blocks.TryGetValue("vsms", out path))
+                        && PsdVectorMask.Bounds(path, owner._width, owner._height) is { } bounds && bounds.Right > bounds.Left)
+                    {
+                        // A shape's own path, rather than its pixels' bounds, which take in its smoothed edge.
+                        x0 = (long)Math.Round(Math.Max(bounds.Left, int.MinValue));
+                        y0 = (long)Math.Round(Math.Max(bounds.Top, int.MinValue));
+                        right = (long)Math.Round(Math.Min(bounds.Right, int.MaxValue));
+                        bottom = (long)Math.Round(Math.Min(bounds.Bottom, int.MaxValue));
+                    }
+
+                    _past = [Area.X == 0 ? -x0 : 0, Area.Y == 0 ? -y0 : 0, Area.Right == owner._width ? right - owner._width : 0, Area.Bottom == owner._height ? bottom - owner._height : 0];
+                }
+
+                return _past;
+            }
+        }
+
         /// <summary>
         /// Measures the distance field. Where the layer runs past the canvas, its edge out there counts too: the area grows (by
         /// the effects' reach at most) over the layer's bounds (its vector mask's, when it has one), which take the coverage of
@@ -564,21 +595,9 @@ internal sealed partial class PsdFlattener
         /// </summary>
         private void MeasureDistance(float[] distance)
         {
-            PsdLayerRecord record = Pending.Record;
-            long x0 = record.Left, y0 = record.Top, right = record.Right, bottom = record.Bottom;
-            if ((record.Blocks.TryGetValue("vmsk", out byte[]? path) || record.Blocks.TryGetValue("vsms", out path))
-                && PsdVectorMask.Bounds(path, owner._width, owner._height) is { } bounds && bounds.Right > bounds.Left)
-            {
-                // A shape's own path, rather than its pixels' bounds, which take in its smoothed edge.
-                x0 = (long)Math.Round(Math.Max(bounds.Left, int.MinValue));
-                y0 = (long)Math.Round(Math.Max(bounds.Top, int.MinValue));
-                right = (long)Math.Round(Math.Min(bounds.Right, int.MaxValue));
-                bottom = (long)Math.Round(Math.Min(bounds.Bottom, int.MaxValue));
-            }
-
             // How far the layer runs past each side of the canvas, and the padding: that, and a pixel past it, within reach.
             int reach = effects.Reach + 1;
-            long[] past = [Area.X == 0 ? -x0 : 0, Area.Y == 0 ? -y0 : 0, Area.Right == owner._width ? right - owner._width : 0, Area.Bottom == owner._height ? bottom - owner._height : 0];
+            long[] past = Past;
             int[] pad = new int[4];
             for (int k = 0; k < 4; k++)
             {
@@ -992,11 +1011,15 @@ internal sealed partial class PsdFlattener
             return plane;
         }
 
-        /// <summary>Moves a plane by (dx, dy) pixels, between pixels by bilinear weights, <paramref name="outside"/> coming in from beyond its edges.</summary>
+        /// <summary>
+        /// Moves a plane by (dx, dy) pixels, between pixels by bilinear weights. <paramref name="outside"/> comes in from beyond
+        /// its edges, except where the layer runs on past the canvas: there the edge's values do, as far as the layer goes.
+        /// </summary>
         private void Shift(float[] source, float[] target, double dx, double dy, float outside)
         {
             int ix = (int)Math.Floor(dx), iy = (int)Math.Floor(dy);
             float fx = (float)(dx - ix), fy = (float)(dy - iy);
+            long[] past = Past;
             for (int y = 0; y < H; y++)
             {
                 for (int x = 0; x < W; x++)
@@ -1009,7 +1032,9 @@ internal sealed partial class PsdFlattener
                 }
             }
 
-            float At(int x, int y) => x >= 0 && y >= 0 && x < W && y < H ? source[(y * W) + x] : outside;
+            float At(int x, int y) => x >= -Math.Max(past[0], 0) && y >= -Math.Max(past[1], 0) && x < W + Math.Max(past[2], 0) && y < H + Math.Max(past[3], 0)
+                ? source[(Math.Clamp(y, 0, H - 1) * W) + Math.Clamp(x, 0, W - 1)]
+                : outside;
         }
 
         /// <summary>Puts a plane through a contour and adds seeded noise of <paramref name="noise"/> to it.</summary>

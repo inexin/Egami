@@ -53,6 +53,9 @@ internal sealed partial class Vp8Encoder
     private readonly byte[] _searchBest = new byte[16 * S];
     private readonly byte[][] _candidatePred = BuildCandidateBuffers();
     private readonly byte[] _splitPred = new byte[16 * S];
+
+    // What an inter frame leaves out to fit its mode data: 1 the splits, 2 the new vectors and intra modes as well.
+    private int _headerSaving;
     private readonly int[] _trialSub = new int[16];
     private readonly byte[] _trialPartModes = new byte[16];
     private readonly int[] _bestSub = new int[16];
@@ -105,6 +108,7 @@ internal sealed partial class Vp8Encoder
         _inter = inter;
         inter.State.CoefficientProbabilities.CopyTo(_baseProbs);
         _maxI4HeaderBits = 256 * 16 * 16;
+        _headerSaving = 0;
         foreach (Segment m in _dqm)
         {
             m.Alpha = 0;
@@ -279,6 +283,7 @@ internal sealed partial class Vp8Encoder
         _uvAlpha = master._uvAlpha;
         _segmentCount = master._segmentCount;
         _maxI4HeaderBits = master._maxI4HeaderBits;
+        _headerSaving = master._headerSaving;
         _lambda = master._lambda;
         _lambdaSad = master._lambdaSad;
         _probIntra = master._probIntra;
@@ -343,12 +348,18 @@ internal sealed partial class Vp8Encoder
     /// <summary>Gathers the workers' tokens into this encoder's buffer in row order, and adds up their statistics and counts.</summary>
     private void MergeRows(int threads)
     {
-        int total = 0;
+        long sum = 0;
         for (int w = 0; w < threads; w++)
         {
-            total += _workers[w]._tokenCount;
+            sum += _workers[w]._tokenCount;
         }
 
+        if (sum > Array.MaxLength)
+        {
+            throw TooManyTokens();
+        }
+
+        int total = (int)sum;
         ushort[] merged = ArrayPool<ushort>.Shared.Rent(Math.Max(total, 4096));
         int at = 0;
         for (int mby = 0; mby < _mbh; mby++)
@@ -446,7 +457,10 @@ internal sealed partial class Vp8Encoder
             int start = n;
             Add(candidates, ref n, start, r, Vp8ModeInfo.Zero, 0, refCost + VectorModeCost(Vp8ModeInfo.Zero, near));
             Add(candidates, ref n, start, r, Vp8ModeInfo.Nearest, near.Nearest, refCost + VectorModeCost(Vp8ModeInfo.Nearest, near));
-            Add(candidates, ref n, start, r, Vp8ModeInfo.Near, near.Near, refCost + VectorModeCost(Vp8ModeInfo.Near, near));
+            if (_headerSaving < 2)
+            {
+                Add(candidates, ref n, start, r, Vp8ModeInfo.Near, near.Near, refCost + VectorModeCost(Vp8ModeInfo.Near, near));
+            }
 
             // A second reference is searched only where its near vectors come close to the best prediction of the ones before.
             bool search = start == 0 || inter.ReferenceGate == 0;
@@ -469,7 +483,7 @@ internal sealed partial class Vp8Encoder
                 search = 4 * near3 < inter.ReferenceGate * before;
             }
 
-            if (search)
+            if (search && _headerSaving < 2)
             {
                 int previous = 0;
                 if (inter.Previous is { } p && p.Reference[here] == r)
@@ -525,7 +539,7 @@ internal sealed partial class Vp8Encoder
 
         // Splits where the best 16 × 16 vector leaves much to code.
         int qs = Vp8Tables.AcTable[_baseQuant];
-        if (inter.Split > 0 && n > 0 && _rdInter.Nz != 0 && candidates[0].Sse > SplitGate * qs * qs)
+        if (inter.Split > 0 && _headerSaving == 0 && n > 0 && _rdInter.Nz != 0 && candidates[0].Sse > SplitGate * qs * qs)
         {
             // Splits of the best reference, from its searched vector.
             int r = best.Reference;
@@ -558,8 +572,8 @@ internal sealed partial class Vp8Encoder
 
         // Intra only where a 16 × 16 intra prediction comes near the best vector's, and the vector leaves enough to code that it
         // might lose.
-        bool tryIntra = n == 0 || inter.IntraGate == 0;
-        if (!tryIntra && 4L * candidates[0].Sse >= (long)inter.IntraFloor * qs * qs)
+        bool tryIntra = n == 0 || (inter.IntraGate == 0 && _headerSaving < 2);
+        if (!tryIntra && _headerSaving < 2 && 4L * candidates[0].Sse >= (long)inter.IntraFloor * qs * qs)
         {
             int intra = int.MaxValue;
             for (int mode = 0; mode < 4; mode++)
