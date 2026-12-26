@@ -207,7 +207,8 @@ internal sealed partial class JpegXrDecoder
     }
 
     // The samples of a quarter or sixteenth size line, which jxrlib makes from the lowpass coefficients as its thumbnails: a
-    // multiplier stands for the transform and overlap that are not run, and the result is cut off, not rounded.
+    // multiplier stands for the transform and overlap that are not run, and the result is cut off, not rounded. The middle
+    // value is added as at full size, where jxrlib's thumbnails differ for CMYK and for sixteen bit samples with SHIFT_BITS.
     private void ReducedValues(int at, Span<int> values)
     {
         int width = _width;
@@ -223,7 +224,7 @@ internal sealed partial class JpegXrDecoder
         int middle = _header.Depth switch
         {
             JpegXrOutputDepth.Bd8 => color == JpegXrOutputColor.Rgbe ? 0 : 128,
-            JpegXrOutputDepth.Bd16 => 32768,
+            JpegXrOutputDepth.Bd16 => 32768 >> _header.Primary.Shift,
             JpegXrOutputDepth.Bd5 => 16,
             JpegXrOutputDepth.Bd565 => 32,
             JpegXrOutputDepth.Bd10 => 512,
@@ -234,8 +235,7 @@ internal sealed partial class JpegXrDecoder
         {
             case JpegXrOutputColor.Rgb or JpegXrOutputColor.Rgbe:
                 {
-                    // jxrlib divides the sixteen bit middle by the mantissa shift for RGB, but not for other channels.
-                    int offset = ((_header.Depth == JpegXrOutputDepth.Bd16 ? middle >> _header.Primary.Shift : middle) << down) / factor;
+                    int offset = (middle << down) / factor;
                     bool gray = _primary.Color == JpegXrInternalColor.YOnly;
                     for (int x = 0; x < width; x++)
                     {
@@ -265,13 +265,12 @@ internal sealed partial class JpegXrDecoder
             case JpegXrOutputColor.Cmyk:
                 {
                     int offset = (middle << down) / factor;
-                    int blackOffset = ((middle << chromaDown) / factor) >> 1;
                     for (int x = 0; x < width; x++)
                     {
                         int m = ((offset - lines[at + x]) * factor) >> down;
                         int c = (lines[stride + at + x] * factor) >> chromaDown;
                         int yellow = -(lines[(2 * stride) + at + x] * factor) >> chromaDown;
-                        int k = ((lines[(3 * stride) + at + x] + blackOffset) * factor) >> chromaDown;
+                        int k = (lines[(3 * stride) + at + x] * factor) >> chromaDown;
                         k -= (m + 1) >> 1;
                         m -= (c >> 1) - k;
                         c -= ((yellow + 1) >> 1) - m;
@@ -334,7 +333,14 @@ internal sealed partial class JpegXrDecoder
             return;
         }
 
-        int alphaOffset = (_header.Depth is JpegXrOutputDepth.Bd8 or JpegXrOutputDepth.Bd16 ? middle << down : 0) / factor;
+        // Interleaved alpha's middle is not divided by SHIFT_BITS, at full size either.
+        int alphaMiddle = _header.Depth switch
+        {
+            JpegXrOutputDepth.Bd8 => 128,
+            JpegXrOutputDepth.Bd16 => 32768,
+            _ => 0,
+        };
+        int alphaOffset = (alphaMiddle << down) / factor;
         Span<int> alpha = values.Slice(Channels * width, width);
         ReadOnlySpan<int> coverage = lines.Slice((_primary.Channels * stride) + at, width);
         for (int x = 0; x < width; x++)

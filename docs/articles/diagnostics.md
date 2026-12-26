@@ -441,8 +441,8 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jpeg.ScanRepeated` | Warning | A lossless scan codes only components earlier scans coded; it was skipped |
 | `Jpeg.SegmentTruncated` | Warning | A segment between scans is cut off |
 | `Jpeg.StrayBytes` | Warning | Stray bytes between segments after a scan were skipped |
-| `Jpeg.TransformSkipped` | Warning | A lossless transform had no whole MCU to mirror on an edge, so it left that edge, or the whole image for auto-orientation, as it was |
 | `Jpeg.ThumbnailDropped` | Warning | A lossless transform could not turn the EXIF thumbnail with the image (it is not a JPEG, or is damaged); it was left out |
+| `Jpeg.TransformSkipped` | Warning | A lossless transform had no whole MCU to mirror on an edge, so it left that edge, or the whole image for auto-orientation, as it was |
 | `Jpeg2000.ChannelsDropped` | Warning | Channels that are neither color nor alpha (by the channel definitions, or beyond the color space's count), or the alpha of a CMYK image, were not loaded |
 | `Jpeg2000.ExtraCodestreams` | Warning | A JPX file holds several codestreams; only the first was read |
 | `Jpeg2000.MissingTiles` | Warning | Tiles have no data in the codestream; they were left black |
@@ -590,12 +590,12 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Save.ConvertedToRgb` | Warning | The format holds no CMYK; the inks were converted to RGB |
 | `Save.DepthReduced` | Warning | Samples deeper than the format holds were rounded, or floating-point samples clipped to integers |
 | `Save.FramesDropped` | Warning | The format holds one image here; only the first frame was written |
-| `Save.OptionIgnored` | Warning | An option the format cannot honor for this save was not applied |
 | `Save.GainMapDropped` | Warning | The format holds no gain map, or the map no longer fits the image; the SDR base was written without it |
 | `Save.HdrClipped` | Warning | An HDR raster with light above reference white was saved to a format that holds 0 to 1; the highlights were clipped and ToneMap would have kept them |
 | `Save.IcnsFitted` | Warning | A raster that is not one of ICNS's entry sizes was fitted to the largest one it fills |
 | `Save.IcoFitted` | Warning | A raster larger than an icon entry's 256 × 256 was fitted to 256 |
 | `Save.MetadataDropped` | Warning | Metadata the format cannot hold, or that is too large for it, was not written |
+| `Save.OptionIgnored` | Warning | An option the format cannot honor for this save was not applied |
 | `Streaming.BufferGrown` | Debug | An incremental decode's buffer grew past its first size to hold bytes not yet decoded |
 | `Streaming.ReadWhole` | Debug | A stream that cannot seek was read into memory whole, to find every image |
 | `Streaming.Replayed` | Debug | A transcode of a stream that cannot seek kept the bytes it read to plan, and read them again |

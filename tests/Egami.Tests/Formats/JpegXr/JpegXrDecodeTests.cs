@@ -54,6 +54,56 @@ public class JpegXrDecodeTests
         Assert.Equal(channels, compared);
     }
 
+    // jxrlib's thumbnails are no reference for these: its colors there are not those of its full decode.
+    [Theory]
+    [InlineData("cmyka32", 0, 4)]
+    [InlineData("cmyka32", 0, 16)]
+    [InlineData("gray16-lossless", 1, 4)]
+    [InlineData("gray16-lossless", 1, 16)]
+    public void AReducedLoadHasTheColorsOfTheWholeImage(string name, int shiftBits, int scale)
+    {
+        byte[] data = Read(name);
+        if (shiftBits != 0)
+        {
+            // SHIFT_BITS is the second byte of a sixteen bit gray image's plane header, after the sixteen byte image header.
+            int shiftAt = data.AsSpan().IndexOf("WMPHOTO\0"u8) + 17;
+            Assert.Equal((0, 0), (data[shiftAt - 1], data[shiftAt]));
+            data[shiftAt] = (byte)shiftBits;
+        }
+
+        RasterInfo info = Raster.Probe(data);
+        Size size = new((info.Width + scale - 1) / scale, (info.Height + scale - 1) / scale);
+        using Raster<Rgba16> whole = Raster.Load<Rgba16>(data);
+        using Raster<Rgba16> reduced = Raster.Load<Rgba16>(data, options: new JpegXrReaderOptions { MinimumSize = size });
+        Assert.Equal((size.Width, size.Height), (reduced.Width, reduced.Height));
+
+        // Only the reduced pixels made wholly of the image's own: the others take in the padding past its edges.
+        (int width, int height) = (info.Width / scale, info.Height / scale);
+        (double r, double g, double b, double a) expected = Mean(whole, width * scale, height * scale);
+        (double r, double g, double b, double a) actual = Mean(reduced, width, height);
+        const double Tolerance = 0.08 * ushort.MaxValue;
+        Assert.Equal(expected.r, actual.r, Tolerance);
+        Assert.Equal(expected.g, actual.g, Tolerance);
+        Assert.Equal(expected.b, actual.b, Tolerance);
+        Assert.Equal(expected.a, actual.a, Tolerance);
+
+        static (double R, double G, double B, double A) Mean(Raster<Rgba16> raster, int width, int height)
+        {
+            double r = 0, g = 0, b = 0, a = 0;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    Rgba16 pixel = raster.Row(y)[x];
+                    (r, g, b, a) = (r + pixel.R, g + pixel.G, b + pixel.B, a + pixel.A);
+                }
+            }
+
+            double count = (double)width * height;
+            return (r / count, g / count, b / count, a / count);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Decodable))]
     public void ARegionIsThatPartOfTheWholeAtEveryScale(string name)

@@ -91,6 +91,9 @@ PARTIAL = ["gray8-overlap2", "gray16-lossless", "bgr24-420-overlap2", "bgr24-420
            "gray32float", "rgb128float", "rgbe", "rgb555", "rgb565", "rgb101010", "cmyka32", "rgb24-420-legacy",
            "rgb24-444-legacy", "rgb24-422-legacy", "rgb96fixed"]
 
+# Cases whose colors in jxrlib's thumbnails are not those of its whole decode: the tests compare these with the whole image.
+NO_THUMBNAILS = {"cmyka32"}
+
 # JxrEncApp's -s for each set of bands left out.
 BANDS = {"noflexbits": 1, "nohighpass": 2, "dconly": 3}
 
@@ -253,7 +256,7 @@ def partial(name, code, width, height, lossy, coded, decoded, encode, decoder):
     # JxrDecApp cannot write part of a 16-bit packed pixel image.
     if code not in (29, 30):
         for variant, scale, skip in (("quarter", 4, 2), ("sixteenth", 16, 4)):
-            if width > scale and height > scale:
+            if width > scale and height > scale and name not in NO_THUMBNAILS:
                 decode(coded, variant, "-T", str(skip))
         top, left, rows, columns = height // 3, width // 3, height // 2, width // 2
         region = decode(coded, f"region-{left}-{top}-{columns}-{rows}", "-r", str(top), str(left), str(rows), str(columns))
