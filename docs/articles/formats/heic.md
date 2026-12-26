@@ -45,8 +45,10 @@ With Egami.Heic registered, HEIC loads like any format, in its natural pixel typ
   aperture at half-sample offsets, which Egami crops at whole samples. The colors come from the `colr` property, or else from
   the HEVC stream's own color description. An ICC profile is kept in `RasterMetadata.IccProfile`.
 - **Geometry and alpha.** The clean aperture (`clap`) is cropped; rotation and mirroring (`irot` and `imir`) are kept as the
-  orientation, which `AutoOrient` applies. An alpha image loads as straight alpha. Overlays (`iovl`) are composed.
-- **Metadata.** Exif and XMP items are read into `RasterMetadata.Exif` and `RasterMetadata.Xmp`.
+  orientation, which `AutoOrient` applies. An alpha image loads as straight alpha. Overlays (`iovl`) are composed, each layer
+  with its own clean aperture, rotation, mirroring and alpha.
+- **Metadata.** Exif and XMP items are read into `RasterMetadata.Exif` and `RasterMetadata.Xmp`. XMP compressed with deflate,
+  gzip or br is inflated, up to `SafetyLimits.MaxMetadataBytes`.
 
 The decoded HEVC planes are available without the conversion to RGB, as for AVIF and JPEG (see
 [Planar YUV](../guides/planar-yuv.md)):

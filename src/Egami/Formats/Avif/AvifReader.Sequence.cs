@@ -49,7 +49,7 @@ internal sealed partial class AvifReader
             GrainApplied = codec.AppliesGrain,
             Lossless = codec.Lossless,
         };
-        HeifImageReader.ReadSequenceItems(heif, metadata, input, "Avif.ExifDamaged");
+        HeifImageReader.ReadSequenceItems(heif, metadata, input, "Avif.ExifDamaged", "Avif.XmpDamaged");
         foreach (HeifProblem problem in heif.Problems)
         {
             metadata.WarningList.Add(problem.Id, problem.Message, problem.Offset);

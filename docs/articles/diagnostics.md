@@ -307,6 +307,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Avif.MatrixUnknown` | Warning | An AVIF image's matrix coefficients have no YuvMatrix; YuvRaster.Load marks the planes BT.601 |
 | `Avif.SequenceFirstFrame` | Warning | No longer reported: AVIF sequences decode every frame, inter frames included (Egami 1.1) |
 | `Avif.TargetSizeExceeded` | Warning | An AVIF image is larger than AvifWriterOptions.TargetSize even at quality 0; it was written at quality 0 |
+| `Avif.XmpDamaged` | Warning | An AVIF XMP item has a content encoding other than deflate, gzip or br, or compressed data that is damaged; the item was skipped |
 | `Bmp.DataOffsetInHeaders` | Warning | The pixel data offset points into the headers; the pixels are read from where the headers end |
 | `Bmp.EmbeddedSizeMismatch` | Warning | An embedded PNG or JPEG is not the size the BMP header gives |
 | `Bmp.IndexOutOfRange` | Warning | Pixels use indices past the palette; they are drawn black |
@@ -400,6 +401,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Heic.MatrixApproximated` | Warning | A HEIC image's matrix coefficients are reserved or constant luminance, which heif-dec does not convert; BT.601's were used |
 | `Heic.MatrixUnknown` | Warning | A HEIC image's matrix coefficients have no YuvMatrix; YuvRaster.Load marks the planes BT.601 |
 | `Heic.SequenceFirstFrame` | Warning | A HEIC image sequence has inter frames, which Egami.Heic does not decode; its first frame was loaded |
+| `Heic.XmpDamaged` | Warning | A HEIC XMP item has a content encoding other than deflate, gzip or br, or compressed data that is damaged; the item was skipped |
 | `Heif.ItemCount` | Warning | A HEIF (AVIF) iinf box's entry count differs from the infe boxes it holds; the boxes found are read |
 | `Heif.ItemEntryVersion` | Warning | A HEIF (AVIF) infe box has an unknown version; the item was skipped |
 | `Heif.OldItemEntry` | Warning | A HEIF (AVIF) infe box of version 0 or 1 has no item type; the item was skipped |

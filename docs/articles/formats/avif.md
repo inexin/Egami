@@ -13,7 +13,9 @@ a managed AV1 intra decoder and a managed AV1 intra encoder. `AvifFormat.Info` i
 
 AV1 intra frames decode with every coding tool, in-loop filter and film grain, equal to dav1d's decode, and are converted to RGB
 as libavif converts them, so `Raster.Load` equals avifdec's output. Alpha (straight or premultiplied), grids, overlays, the
-clean aperture (cropped), `irot` and `imir` (as the orientation), ICC, CICP, HDR metadata, Exif and XMP are all read.
+clean aperture (cropped), `irot` and `imir` (as the orientation), ICC, CICP, HDR metadata, Exif and XMP are all read. An
+overlay's layers are drawn with their own clean aperture, rotation, mirroring and alpha, and a gain map is cropped and turned by
+its own. XMP compressed with deflate, gzip or br is inflated, up to `SafetyLimits.MaxMetadataBytes`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Avif.cs#cookbook-load)]
 

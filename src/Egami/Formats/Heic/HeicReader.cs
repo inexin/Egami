@@ -101,7 +101,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
 {
     /// <summary>The image layer; without a codec, making one throws why the image cannot load, after the container was read.</summary>
     private readonly HeifImageReader _layer = new(format, new HeifDiagnosticIds("Heic.MatrixApproximated", "Heic.MatrixUnknown", "Heic.ExifDamaged", "Heic.GainMapDropped",
-        "Heic.SequenceFirstFrame", "Heic.FramesDropped", "Egami.Heic decodes intra pictures only"), codec ?? (_ => throw new UnsupportedFormatException(loadMessage)))
+        "Heic.XmpDamaged", "Heic.SequenceFirstFrame", "Heic.FramesDropped", "Egami.Heic decodes intra pictures only"), codec ?? (_ => throw new UnsupportedFormatException(loadMessage)))
     {
         Converter = c => new HeicRgbConverter(c.Color, c.Alpha, c.CodePoints, c.Layer),
         Describe = (file, _, metadata) => metadata.FormatDetails = HeicDetails.From((HeicFile)file, metadata.CodePoints ?? file.CodePoints),
@@ -220,7 +220,7 @@ internal sealed class HeicReader(Func<FormatInfo> format, string loadMessage, Fu
             CodePoints = sequence.CodePoints,
             FormatDetails = sequence.Details(sequence.CodePoints),
         };
-        HeifImageReader.ReadSequenceItems(sequence.Heif, metadata, input, "Heic.ExifDamaged");
+        HeifImageReader.ReadSequenceItems(sequence.Heif, metadata, input, "Heic.ExifDamaged", "Heic.XmpDamaged");
         foreach (HeifProblem problem in sequence.Problems)
         {
             metadata.WarningList.Add(problem.Id, problem.Message, problem.Offset);
