@@ -16,7 +16,8 @@ HDR 1.0) and Apple's HDRGainMap are three ways of writing the same idea down; `G
 
 `ReaderOptions.Hdr` asks for the HDR rendition instead: `HdrDecode.Headroom` is how much brighter than SDR white the display can
 go (or the map's full capacity), and the load gives linear `RgbaF16`, within about 1% of libultrahdr's decode.
-`GainMap.Apply` does the same for a raster in hand.
+`GainMap.Apply` does the same for a raster in hand. Both keep the picture's alpha, and work in the alternate picture's primaries
+where the map says so.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map)]
 
