@@ -261,7 +261,7 @@ internal static class JxlColor
     /// <summary>
     /// Takes display light to scene light for HLG output with libjxl's inverse OOTF: each pixel scaled by its luminance to the
     /// power γ − 1, where γ = 1.111^−log2(peak / 1000) / 1.2 for a display <paramref name="peak"/> in nits. A pixel whose
-    /// luminance is not above zero (compression error around black) is left as it is.
+    /// luminance is not above zero (compression error around black) becomes black, as in djxl's integer output.
     /// </summary>
     internal static void HlgToSceneLight(Span<float> r, Span<float> g, Span<float> b, float[] luminances, float peak)
     {
@@ -274,7 +274,7 @@ internal static class JxlColor
         for (int i = 0; i < r.Length; i++)
         {
             float y = (luminances[0] * r[i]) + (luminances[1] * g[i]) + (luminances[2] * b[i]);
-            float ratio = y > 0 ? MathF.Min(MathF.Pow(y, exponent), 1e9f) : 1;
+            float ratio = y > 0 ? MathF.Min(MathF.Pow(y, exponent), 1e9f) : 0;
             r[i] *= ratio;
             g[i] *= ratio;
             b[i] *= ratio;
@@ -293,7 +293,7 @@ internal static class JxlColor
         for (int i = 0; i < gray.Length; i++)
         {
             float y = gray[i];
-            gray[i] = y > 0 ? y * MathF.Min(MathF.Pow(y, exponent), 1e9f) : y;
+            gray[i] = y > 0 ? y * MathF.Min(MathF.Pow(y, exponent), 1e9f) : 0;
         }
     }
 

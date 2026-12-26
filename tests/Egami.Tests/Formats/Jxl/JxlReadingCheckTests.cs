@@ -20,7 +20,7 @@ public class JxlReadingCheckTests
         JxlColor.HlgToSceneLight(r, g, b, [0.2126f, 0.7152f, 0.0722f], 1000);
 
         Assert.All(r.Concat(g).Concat(b), v => Assert.True(float.IsFinite(v)));
-        Assert.Equal(-1e-6f, r[0]);
+        Assert.Equal(0, r[0]);
     }
 
     [Fact]
