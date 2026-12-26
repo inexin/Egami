@@ -205,6 +205,9 @@ internal sealed class J2kCodestream
 
     internal List<string> Comments { get; } = [];
 
+    /// <summary>Gets the bytes of the comment segments kept in <see cref="Comments"/>.</summary>
+    internal long CommentBytes { get; private set; }
+
     /// <summary>Gets the tile each tile-part belongs to, in codestream order, which PPM's packed headers follow.</summary>
     internal List<int> PartTiles { get; } = [];
 
@@ -303,7 +306,7 @@ internal sealed class J2kCodestream
 
                     break;
                 case Com:
-                    ReadComment(body);
+                    ReadComment(body, limits);
                     break;
                 case Cap:
                     ReadCap(body);
@@ -726,10 +729,12 @@ internal sealed class J2kCodestream
         PackedHeaders.Add((index, body));
     }
 
-    private void ReadComment(ReadOnlySpan<byte> body)
+    private void ReadComment(ReadOnlySpan<byte> body, SafetyLimits limits)
     {
         if (body.Length >= 2 && BinaryPrimitives.ReadUInt16BigEndian(body) == 1)
         {
+            CommentBytes += body.Length;
+            limits.CheckMetadataBytes(CommentBytes);
             Comments.Add(Encoding.Latin1.GetString(body[2..]).TrimEnd('\0'));
         }
     }
@@ -881,7 +886,7 @@ internal sealed class J2kCodestream
 
                         break;
                     case Com:
-                        ReadComment(body);
+                        ReadComment(body, limits);
                         break;
                     case Plt or Cod or Coc or Qcd or Qcc or Rgn:
                         break;

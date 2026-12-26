@@ -134,6 +134,77 @@ public class Jpeg2000DecodeTests
     }
 
     [Fact]
+    public void AStrictStreamedReadOfSubsampledSyccFailsWhenATileEndsEarly()
+    {
+        byte[] file = Sycc420(16, 16, Codestream(16, 16, [(1, 1), (2, 2), (2, 2)]));
+        ReaderOptions strict = new() { Recovery = RecoveryMode.Strict, Region = new Rect(0, 0, 8, 8) };
+
+        CorruptDataException e = Assert.Throws<CorruptDataException>(() => Raster.Load(file, options: strict));
+
+        Assert.True(e.IsTruncation);
+        using Raster lenient = Raster.Load(file, options: new ReaderOptions { Region = new Rect(0, 0, 8, 8) });
+        Assert.Equal((8, 8), (lenient.Width, lenient.Height));
+    }
+
+    [Fact]
+    public void AStrictReadFailsOnATileWithNoData()
+    {
+        // Two tiles side by side, the second with no tile-part.
+        byte[] data = Codestream(2, 1, tileWidth: 1, tileParts: [TilePart(0, data: [0])]);
+        ReaderOptions strict = new() { Recovery = RecoveryMode.Strict };
+
+        Assert.Throws<CorruptDataException>(() => Raster.Load(data, options: strict));
+        Assert.Throws<CorruptDataException>(() => Raster.Load(data, options: strict with { Region = new Rect(0, 0, 2, 1) }));
+        Assert.Throws<CorruptDataException>(() => SampleImage.Load(data, options: strict));
+        Assert.Throws<CorruptDataException>(() => YuvRaster.Load(new MemoryStream(data), options: strict));
+        using Raster lenient = Raster.Load(data);
+        Assert.Contains(lenient.Metadata.Warnings, w => w.Id == "Jpeg2000.MissingTiles");
+
+        // A region that leaves the missing tile out reads nothing wrong.
+        using Raster left = Raster.Load(data, options: strict with { Region = new Rect(0, 0, 1, 1) });
+
+        // Subsampled sYCC streams as the whole image.
+        byte[] sycc = Sycc420(32, 16, Codestream(32, 16, [(1, 1), (2, 2), (2, 2)], tileWidth: 16, tileParts: [TilePart(0, data: [0, 0, 0])]));
+        Assert.Throws<CorruptDataException>(() => Raster.Load(sycc, options: strict with { Region = new Rect(0, 0, 32, 16) }));
+    }
+
+    [Theory]
+    [InlineData("xmp")]
+    [InlineData("icc")]
+    [InlineData("comments")]
+    public void MetadataAndCommentsCountAgainstTheMetadataLimit(string kind)
+    {
+        byte[] comment = Marker(0x64, [0, 1, .. Enumerable.Repeat((byte)'a', 1500)]);
+        byte[] codestream = Codestream(1, 1, main: kind == "comments" ? [.. comment, .. comment] : null, tileParts: [TilePart(0, data: [0])]);
+        byte[] xmp = Box("uuid", [0xBE, 0x7A, 0xCF, 0xCB, 0x97, 0xA9, 0x42, 0xE8, 0x9C, 0x71, 0x99, 0x94, 0x91, 0xE3, 0xAF, 0xAC, .. new byte[3000]]);
+        byte[] data = kind switch
+        {
+            "xmp" => Jp2(codestream, Color(17), xmp),
+            "icc" => Jp2(codestream, Box("colr", [2, 0, 0, .. new byte[3000]])),
+            _ => codestream,
+        };
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxMetadataBytes = 2000 } };
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Raster.Load(data, context));
+
+        Assert.Equal(nameof(SafetyLimits.MaxMetadataBytes), e.LimitName);
+        Assert.Throws<LimitExceededException>(() => Raster.ReadMetadata(data, context));
+        using Raster within = Raster.Load(data);
+    }
+
+    [Theory]
+    [InlineData(false, "Jpeg2000.Truncated")]
+    [InlineData(true, "Jpeg2000.MissingTiles")]
+    public void YuvLoadNotesWhatIsMissing(bool missing, string warning)
+    {
+        byte[] data = Codestream(2, 1, tileWidth: 1, tileParts: missing ? [TilePart(0, data: [0])] : [TilePart(0, data: [0]), TilePart(1)]);
+
+        using YuvRaster planes = YuvRaster.Load(new MemoryStream(data));
+
+        Assert.Contains(planes.Metadata.Warnings, w => w.Id == warning);
+    }
+
+    [Fact]
     public void TheStructureLimitCountsEveryComponentsLevels()
     {
         // The first component has no decomposition levels and the other 16,383 have 32: two tiles of them are over the limit
@@ -150,4 +221,7 @@ public class Jpeg2000DecodeTests
         Assert.Contains("tiles and components", e.Message, StringComparison.Ordinal);
         Assert.True(allocated < 64 << 20, $"{allocated} bytes");
     }
+
+    private static byte[] Sycc420(int width, int height, byte[] codestream) =>
+        Jp2(codestream, [.. Box("ihdr", [.. BigEndian(height), .. BigEndian(width), 0, 3, 7, 7, 0, 0]), .. Color(18)]);
 }

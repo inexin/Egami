@@ -193,7 +193,7 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             WorkingBytes = working;
             _row = ArrayPool<byte>.Shared.Rent(Math.Max(1, _grid.Width * _pixels.Layout.BytesPerPixel));
             Metadata.FormatName = Jpeg2000Format.Info.Name;
-            Describe(Metadata, file, stream, options);
+            Describe(Metadata, file, stream, options, input.Limits);
         }
 
         public override int StoredWidth { get; }
@@ -331,9 +331,9 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             J2kImage image = _decoder.Decode(y0, y1, _window);
             _truncated |= image.Truncated;
             _missing += image.MissingTiles;
-            if (image.Truncated && _strict)
+            if (_strict)
             {
-                throw new CorruptDataException(_input.FormatName, -1, "The JPEG 2000 codestream ends before its last packet.") { IsTruncation = true };
+                CheckComplete(_input, image);
             }
 
             return image;
@@ -345,6 +345,11 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             J2kImage image = _decoder.Decode(_stream.OffsetY, _stream.Height, _window);
             _truncated |= image.Truncated;
             _missing += image.MissingTiles;
+            if (_strict)
+            {
+                CheckComplete(_input, image);
+            }
+
             (ChromaFormat format, int depth) = PlaneFormat(_stream, _pixels)!.Value;
             try
             {

@@ -19,7 +19,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         return Run(input, options, headerOnly: true, (file, stream) =>
         {
             RasterMetadata metadata = new();
-            Describe(metadata, file, stream, options);
+            Describe(metadata, file, stream, options, input.Limits);
             return metadata;
         });
     }
@@ -166,7 +166,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
                 Fill(raster, image, grid, pixels, input.Context.MaxParallelism);
             }
 
-            Describe(raster.Metadata, file, stream, options);
+            Describe(raster.Metadata, file, stream, options, input.Limits);
             Warn(input, raster, file, image, pixels);
             return raster;
         }
@@ -181,7 +181,10 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
         }
     }
 
-    /// <summary>Decodes the codestream at full resolution, within the limits; a truncated codestream fails a strict read.</summary>
+    /// <summary>
+    /// Decodes the codestream at full resolution, within the limits; a truncated codestream or a tile with no data fails a
+    /// strict read.
+    /// </summary>
     private static J2kImage Decode(EgamiInput input, J2kCodestream stream, ReaderOptions options, bool[]? needed)
     {
         long working = WorkingBytes(stream, 0, needed);
@@ -192,12 +195,23 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
 
         int layers = options is Jpeg2000ReaderOptions { MaxQualityLayers: int n } ? Math.Max(n, 1) : 0;
         J2kImage image = new J2kDecoder(stream, 0, layers, input.Context.MaxParallelism, input.CancellationToken) { Needed = needed }.Decode();
-        if (image.Truncated && options.Recovery == RecoveryMode.Strict)
+        if (options.Recovery == RecoveryMode.Strict)
         {
-            throw new CorruptDataException(input.FormatName, -1, "The JPEG 2000 codestream ends before its last packet.") { IsTruncation = true };
+            CheckComplete(input, image);
         }
 
         return image;
+    }
+
+    /// <summary>Fails a strict read of an image that lacks data, releasing its planes.</summary>
+    private static void CheckComplete(EgamiInput input, J2kImage image)
+    {
+        if (image.Truncated || image.MissingTiles > 0)
+        {
+            image.Release();
+            string message = image.Truncated ? "The JPEG 2000 codestream ends before its last packet." : $"{image.MissingTiles} JPEG 2000 tiles have no data.";
+            throw new CorruptDataException(input.FormatName, -1, message) { IsTruncation = image.Truncated };
+        }
     }
 
     /// <summary>Converts YUV planes to RGB in <typeparamref name="TNatural"/>, then to <typeparamref name="TPixel"/> when that is another type.</summary>
@@ -286,7 +300,7 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
     }
 
     /// <summary>Fills the metadata: format details, ICC, XMP and resolution.</summary>
-    internal static void Describe(RasterMetadata metadata, Jp2File file, J2kCodestream stream, ReaderOptions options)
+    internal static void Describe(RasterMetadata metadata, Jp2File file, J2kCodestream stream, ReaderOptions options, SafetyLimits limits)
     {
         J2kCodingStyle cod = stream.MainCod;
         Jpeg2000Details details = new()
@@ -335,7 +349,9 @@ internal sealed partial class Jpeg2000Reader : IFormatReader, IMetadataReader
             return;
         }
 
-        if (file.ColorMethod is 2 or 3 && Mode(options) == Jpeg2000Components.Color)
+        bool profile = file.ColorMethod is 2 or 3 && Mode(options) == Jpeg2000Components.Color;
+        limits.CheckMetadataBytes(stream.CommentBytes + file.Xmp.Length + (profile ? file.Icc.Length : 0));
+        if (profile)
         {
             metadata.IccProfile = file.Icc.ToArray();
         }
