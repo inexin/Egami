@@ -191,10 +191,12 @@ public class JxlGainMapWriteTests(ITestOutputHelper output)
     }
 
     /// <summary>The source tone mapped with BT.2390 to SDR as the writer makes the rendition, then put in <paramref name="target"/>.</summary>
+    /// <remarks>A conversion from PQ or HLG tone maps by itself; linear light is mapped first.</remarks>
     private static Raster<RgbaF32> ToneMapped(Raster<RgbaF32> source, ColorProfile target)
     {
         ColorProfile sdr = source.Metadata.GetColorProfile().Primaries is { } p && p.IsCloseTo(ColorPrimaries.Rec709) ? ColorProfile.Srgb : ColorProfile.DisplayP3;
-        using Raster<RgbaF32> mapped = source.Derive(ops => ops.ToneMap(ToneMapping.Bt2390).ConvertColor(sdr), TestContext.Current.CancellationToken);
+        bool encoded = source.Metadata.GetColorProfile().IsHdr;
+        using Raster<RgbaF32> mapped = source.Derive(ops => (encoded ? ops : ops.ToneMap(ToneMapping.Bt2390)).ConvertColor(sdr), TestContext.Current.CancellationToken);
         using Raster<Rgb8> eight = mapped.As<Rgb8>();
         Raster<RgbaF32> result = eight.As<RgbaF32>();
         result.Apply(ops => ops.ConvertColor(target));

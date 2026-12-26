@@ -6,10 +6,13 @@ using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
 using System.Text;
 using System.Text.Json;
+
 using Egami.ContentCredentials;
-using B = Egami.Tests.Credentials.C2paBuilder;
+
 using static Egami.Tests.Credentials.C2paSigned;
 using static Egami.Tests.Credentials.C2paSigningTests;
+
+using B = Egami.Tests.Credentials.C2paBuilder;
 
 namespace Egami.Tests.Credentials;
 
