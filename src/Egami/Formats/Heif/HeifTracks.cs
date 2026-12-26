@@ -75,6 +75,8 @@ internal static class HeifTracks
     private static readonly uint Stco = IsoTypes.Of("stco");
     private static readonly uint Co64 = IsoTypes.Of("co64");
     private static readonly uint HdlrType = IsoTypes.Of("hdlr");
+    private static readonly uint Vide = IsoTypes.Of("vide");
+    private static readonly uint Auxv = IsoTypes.Of("auxv");
 
     /// <summary>Reads every track of the file's moov box, or none when it has no moov box.</summary>
     internal static List<HeifTrack> Read(HeifFile file)
@@ -235,12 +237,14 @@ internal static class HeifTracks
                     continue;
                 }
 
-                // The first sample entry: a visual sample entry's 78 bytes of fields, then its boxes.
+                // The first sample entry: a visual sample entry's 78 bytes of fields, then its boxes. Other tracks' entries, such
+                // as audio's, are laid out otherwise; only their type is read.
                 IsoBoxReader entries = new(bytes, box.ContentIndex + 8, box.EndIndex, file.FormatName);
                 if (entries.Next(out IsoBox sampleEntry))
                 {
                     entryType = sampleEntry.Type;
-                    if (sampleEntry.ContentIndex + 78 <= sampleEntry.EndIndex)
+                    bool visual = track.Handler == IsoTypes.Pict || track.Handler == Vide || track.Handler == Auxv;
+                    if (visual && sampleEntry.ContentIndex + 78 <= sampleEntry.EndIndex)
                     {
                         IsoBoxReader inner = new(bytes, sampleEntry.ContentIndex + 78, sampleEntry.EndIndex, file.FormatName);
                         while (inner.Next(out IsoBox child))
