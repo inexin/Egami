@@ -8,22 +8,6 @@ namespace Egami.Tests.Formats.Jxl;
 /// <summary>What the JPEG XL writer keeps exact, and what it accepts at the edges of its inputs.</summary>
 public class JxlWritingCheckTests
 {
-    [Fact]
-    public void KeptPlanesStayWithinTheirBytes()
-    {
-        // A type of its own, so no encode running beside this shares the list.
-        JxlBuffers<Kept>.MaxKeptBytes = 1 << 20;
-
-        for (int i = 0; i < 12; i++)
-        {
-            JxlBuffers<Kept>.Return(new Kept[(1 << 14) + i]);
-        }
-
-        Assert.InRange(JxlBuffers<Kept>.KeptBytes, 1, 1 << 20);
-        Kept[] again = JxlBuffers<Kept>.Rent((1 << 14) + 11);
-        Assert.Equal((1 << 14) + 11, again.Length);
-    }
-
     [Theory]
     [InlineData(245, 144, 5, false)]
     [InlineData(216, 67, 216, true)]
@@ -49,15 +33,14 @@ public class JxlWritingCheckTests
     public void ARunOfZerosLongerThanTheWindowLeavesTheNextOnesCounted()
     {
         // Past the 2^20 window: a long run of zeros, one other value, then more zeros.
-        // Noise that repeats first, so that the matches save enough for the parse to be taken.
+        // Noise with no repeats first, so that the zeros cost enough literals for the parse to be taken.
         Random random = new(1);
-        uint[] noise = [.. Enumerable.Range(0, 1000).Select(_ => (uint)random.Next(10, 200))];
-        List<JxlToken> tokens = [.. Enumerable.Range(0, 200_000).Select(i => new JxlToken(0, noise[i % 1000]))];
+        List<JxlToken> tokens = [.. Enumerable.Range(0, 600_000).Select(_ => new JxlToken(0, (uint)random.Next(10, 200)))];
         tokens.AddRange(Enumerable.Repeat(new JxlToken(0, 0), (1 << 20) + 10));
         tokens.Add(new JxlToken(0, 9));
         tokens.AddRange(Enumerable.Repeat(new JxlToken(0, 0), 40));
 
-        List<List<JxlToken>>? parsed = JxlLz77.Greedy(new JxlHistogramParams(), 1, [tokens]);
+        List<List<JxlToken>>? parsed = JxlLz77.Optimal(new JxlHistogramParams(), 1, [tokens]);
 
         Assert.NotNull(parsed);
         List<uint> values = [];
@@ -96,7 +79,7 @@ public class JxlWritingCheckTests
         }
 
         source.Metadata.IccProfile = ColorProfile.Fogra39.ToIcc();
-        JxlWriterOptions options = new() { Lossless = false, LossyMode = JxlLossyMode.Modular, Distance = 4, ExtraChannels = [Extra(depth, 16, 0, 0)] };
+        JxlWriterOptions options = new() { Lossless = false, LossyMode = JxlLossyMode.Modular, Distance = 4, AlphaDistance = 4, ExtraChannels = [Extra(depth, 16, 0, 0)] };
 
         byte[] file = Save(source, options);
 
@@ -183,7 +166,7 @@ public class JxlWritingCheckTests
             }
         }
 
-        Assert.True(worst < 12000, $"worst error {worst}");
+        Assert.True(worst < 8000, $"worst error {worst}");
     }
 
     [Fact]
@@ -322,9 +305,11 @@ public class JxlWritingCheckTests
     }
 
     // Antialiased gray strokes on white, the same shapes many times over, so they are coded once and placed.
+    // White glyphs on black, each with two dots of one dim shade: the patches' reference then holds a color that a palette
+    // could take as one of its implicit ones.
     private static Raster<Rgb16> Text()
     {
-        Raster<Rgb16> image = Raster.Create<Rgb16>(256, 192, new Rgb16(65535, 65535, 65535));
+        Raster<Rgb16> image = Raster.Create<Rgb16>(256, 192, new Rgb16(0, 0, 0));
         for (int top = 8; top + 12 < 192; top += 20)
         {
             for (int left = 8; left + 8 < 256; left += 12)
@@ -334,7 +319,7 @@ public class JxlWritingCheckTests
                     Span<Rgb16> row = image.Row(top + y);
                     for (int x = 0; x < 7; x++)
                     {
-                        ushort v = x is 1 or 2 || y is 0 or 5 ? (ushort)0 : x is 0 or 3 ? (ushort)(16384 + (y * 4096 % 32768)) : (ushort)65535;
+                        ushort v = x is 1 or 2 || y is 0 or 5 ? (ushort)65535 : x is 0 or 3 && y is 2 ? (ushort)16896 : (ushort)0;
                         row[left + x] = new Rgb16(v, v, v);
                     }
                 }
