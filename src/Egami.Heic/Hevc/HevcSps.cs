@@ -317,10 +317,14 @@ internal sealed class HevcSps
         {
             bool range = r.Flag("sps_range_extension_flag");
             bool multilayer = r.Flag("sps_multilayer_extension_flag");
-            bool other = false;
+            bool other = false, threeD = false, screen = false;
             for (int i = 0; i < 6; i++)
             {
-                other |= r.Flag($"sps_extension_6bits[{i}]");
+                // The first two are sps_3d_extension_flag and sps_scc_extension_flag.
+                bool flag = r.Flag($"sps_extension_6bits[{i}]");
+                threeD |= flag && i == 0;
+                screen |= flag && i == 1;
+                other |= flag;
             }
 
             if (range)
@@ -334,6 +338,20 @@ internal sealed class HevcSps
                 sps.HighPrecisionOffsets = r.Flag("high_precision_offsets_enabled_flag");
                 sps.PersistentRiceAdaptation = r.Flag("persistent_rice_adaptation_enabled_flag");
                 sps.CabacBypassAlignment = r.Flag("cabac_bypass_alignment_enabled_flag");
+            }
+
+            if (screen && !threeD)
+            {
+                if (multilayer)
+                {
+                    r.Flag("inter_view_mv_vert_constraint_flag");
+                }
+
+                // sps_scc_extension() (7.3.2.2.3): its tools change how slices are parsed and reconstructed.
+                bool currentPicture = r.Flag("sps_curr_pic_ref_enabled_flag");
+                bool palette = r.Flag("palette_mode_enabled_flag");
+                sps.ScreenContentCoding = currentPicture || palette
+                    || r.U(2, "motion_vector_resolution_control_idc") != 0 || r.Flag("intra_boundary_filtering_disabled_flag");
             }
 
             if (multilayer || other)
@@ -350,6 +368,9 @@ internal sealed class HevcSps
         sps.HeightInCtbs = (sps.Height + (1 << sps.CtbLog2Size) - 1) >> sps.CtbLog2Size;
         return sps;
     }
+
+    /// <summary>Gets whether a screen content coding tool is on, which is not decoded.</summary>
+    internal bool ScreenContentCoding { get; private set; }
 
     /// <summary>Throws when the SPS uses something 2.9.4 does not decode (design question 4).</summary>
     internal void CheckSupported()

@@ -194,7 +194,7 @@ public sealed class HevcStreamDecoder : IDisposable
     /// </summary>
     /// <param name="data">Whole NAL units, of one access unit or more.</param>
     /// <exception cref="CorruptDataException">The data is broken.</exception>
-    /// <exception cref="UnsupportedFormatException">The stream uses a profile the decoder does not have (16-bit, High Throughput bypass alignment, separate colour planes).</exception>
+    /// <exception cref="UnsupportedFormatException">The stream uses a profile the decoder does not have (16-bit, High Throughput bypass alignment, separate colour planes, screen content coding tools).</exception>
     /// <exception cref="LimitExceededException">A picture's size breaks the context's safety limits.</exception>
     public void Send(ReadOnlySpan<byte> data)
     {
