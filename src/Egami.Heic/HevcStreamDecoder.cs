@@ -24,8 +24,8 @@ namespace Egami.Heic;
 /// </para>
 /// <para>
 /// Decoding starts at an IRAP picture (IDR, CRA or BLA): pictures before the first one are left out, and so are the leading
-/// pictures of a CRA or BLA picture that starts the stream that need pictures before it (RASL), as the specification says. Only the base layer of a layered stream (Dolby Vision's enhancement layer, MV-HEVC) decodes.
-/// The decoder checks each picture's size against the context's <see cref="EgamiContext.Limits"/>. An instance is not
+/// pictures of a CRA or BLA picture that starts the stream that need pictures before it (RASL), as the specification says. Only
+/// the base layer of a layered stream (Dolby Vision's enhancement layer, MV-HEVC) decodes. The decoder checks each picture's size against the context's <see cref="EgamiContext.Limits"/>. An instance is not
 /// thread-safe.
 /// </para>
 /// <para>
@@ -413,9 +413,7 @@ public sealed class HevcStreamDecoder : IDisposable
             ? new ColorCodePoints((byte)vui.ColourPrimaries, (byte)vui.TransferCharacteristics, (byte)vui.MatrixCoefficients, vui.FullRange)
             : new ColorCodePoints(2, 2, (byte)(sps.OutputHeight <= 576 ? 6 : 1), vui?.FullRange ?? false);
         ChromaFormat chroma = sps.ChromaFormatIdc switch { 0 => ChromaFormat.Yuv400, 2 => ChromaFormat.Yuv422, 3 => ChromaFormat.Yuv444, _ => ChromaFormat.Yuv420 };
-        // A monochrome stream's chroma depth applies to no samples.
-        int bitDepth = sps.ChromaFormatIdc == 0 ? sps.BitDepthLuma : Math.Max(sps.BitDepthLuma, sps.BitDepthChroma);
-        return new HevcFrameInfo(p.Kind, p.Kind is HevcPictureKind.Idr or HevcPictureKind.Cra or HevcPictureKind.Bla, p.Poc, sps.OutputWidth, sps.OutputHeight, bitDepth, chroma, p.TemporalId, color);
+        return new HevcFrameInfo(p.Kind, p.Kind is HevcPictureKind.Idr or HevcPictureKind.Cra or HevcPictureKind.Bla, p.Poc, sps.OutputWidth, sps.OutputHeight, Math.Max(sps.BitDepthLuma, sps.BitDepthChroma), chroma, p.TemporalId, color);
     }
 }
 
@@ -501,7 +499,7 @@ public enum HevcPictureKind
 /// <param name="Poc">PicOrderCntVal: its place in output order within its coded video sequence.</param>
 /// <param name="Width">The width of its conformance window, the picture as shown.</param>
 /// <param name="Height">The height of its conformance window.</param>
-/// <param name="BitDepth">The bit depth of its samples (the larger of luma's and chroma's; luma's for a monochrome stream).</param>
+/// <param name="BitDepth">The bit depth of its samples (the larger of luma's and chroma's).</param>
 /// <param name="Chroma">Its chroma format.</param>
 /// <param name="TemporalId">Its temporal sub-layer (TemporalId).</param>
 /// <param name="Color">Its colour from the sequence's VUI, or the HD or SD default when the VUI leaves it unspecified.</param>

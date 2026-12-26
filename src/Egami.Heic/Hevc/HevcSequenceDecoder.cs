@@ -154,7 +154,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
             // The first slice segment failed after its picture started.
             throw HevcErrors.Corrupt("The first slice segment of a picture is missing.");
         }
-        else if (_store.Active(header.PpsId) is var (sets, named) && (named != _picture.Pps || sets != _picture.Sps))
+        else if (_store.Active(header.PpsId) is var (activeSps, activePps) && (activeSps != _picture.Sps || activePps != _picture.Pps))
         {
             throw HevcErrors.Corrupt("The slice segments of a picture name different parameter sets.");
         }
