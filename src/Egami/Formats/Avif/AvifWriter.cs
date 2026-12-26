@@ -86,20 +86,24 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
             Chroma = yuv.ChromaFormat,
             Planes = [.. planes],
             ColorPrimaries = primaries,
-            TransferCharacteristics = transfer,
+            // AV1 reads the sRGB primaries and transfer with the identity matrix as full range, and codes no range bit. Limited
+            // range planes leave the transfer unspecified in the stream; the colr box, which readers go by, still names it.
+            TransferCharacteristics = matrix == 0 && primaries == 1 && transfer == 13 && yuv.Color.Range == YuvRange.Limited ? 2 : transfer,
             MatrixCoefficients = matrix,
             FullRange = yuv.Color.Range == YuvRange.Full,
             ChromaSamplePosition = yuv.Color.Siting switch { ChromaSiting.TopLeft => 2, ChromaSiting.Left => 1, _ => 0 },
         };
         bool lossless = options.Lossless ?? false;
-        Av1Encoder colorStream = Av1Encoder.Encode(color, new Av1EncoderSettings
+        // An AV1 frame codes at most 65536 samples a side: larger planes are written as a grid.
+        (int cellWidth, int cellHeight) = width <= 65536 && height <= 65536 ? (width, height) : GridCells(width, height, yuv.ChromaFormat, null);
+        CodedImage colorStream = CodedImage.Encode(color, cellWidth, cellHeight, new Av1EncoderSettings
         {
             Lossless = lossless,
             QIndex = QIndexFor(options.Quality),
             Effort = options.Effort,
             Parallelism = context.MaxParallelism,
         });
-        Av1Encoder? alphaStream = null;
+        CodedImage? alphaStream = null;
         if (yuv.A is YuvPlane<TSample> a)
         {
             Av1EncoderInput alpha = new()
@@ -111,7 +115,7 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
                 Planes = [Samples(a)],
                 FullRange = true,
             };
-            alphaStream = Av1Encoder.Encode(alpha, new Av1EncoderSettings
+            alphaStream = CodedImage.Encode(alpha, cellWidth, cellHeight, new Av1EncoderSettings
             {
                 Lossless = options.AlphaQuality == 100,
                 QIndex = QIndexFor(options.AlphaQuality),
@@ -124,7 +128,7 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
         GainMapItem? gainMap = !options.StripMetadata && yuv.Metadata.GainMap is GainMap map && Jpeg.JpegGainMapWriter.Fits(map, width, height)
             ? EncodeGainMap(map, options, context.MaxParallelism, primaries, options.GainMapQuality ?? options.Quality)
             : null;
-        WriteFile(output, width, height, colorStream, alphaStream, primaries, transfer, matrix, extras, gainMap);
+        WriteFile(output, width, height, colorStream, alphaStream, primaries, transfer, matrix, extras, gainMap, evenGrid: true);
 
         static ushort[] Samples(YuvPlane<TSample> plane)
         {
