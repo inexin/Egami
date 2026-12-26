@@ -681,7 +681,7 @@ internal sealed class J2kDecoder
     }
 
     /// <summary>Rounds (half to even), level-shifts and clamps a row of float samples.</summary>
-    private static void StoreRow(ReadOnlySpan<float> source, Span<int> target, int shift, int min, int max)
+    internal static void StoreRow(ReadOnlySpan<float> source, Span<int> target, int shift, int min, int max)
     {
         int x = 0;
         if (Vector.IsHardwareAccelerated)
@@ -694,13 +694,18 @@ internal sealed class J2kDecoder
             for (; x + Vector<int>.Count <= source.Length; x += Vector<int>.Count)
             {
                 Vector<float> v = Vector.Min(Vector.Max(Vector.Round(new Vector<float>(source[x..])), lowF), highF);
-                (Vector.ConvertToInt32(v) + add).CopyTo(target[x..]);
+                Vector.Min(Vector.ConvertToInt32(v) + add, high).CopyTo(target[x..]);
             }
         }
 
+        // Past 24 bits the float limits can round up past the integer ones, so the integers are clamped too.
+        long from = (long)min - shift;
+        long to = (long)max - shift;
         for (; x < source.Length; x++)
         {
-            target[x] = (int)Math.Clamp(MathF.Round(source[x]) + (long)shift, min, max);
+            float rounded = MathF.Round(source[x]);
+            long value = float.IsNaN(rounded) ? 0 : (long)Math.Clamp(rounded, int.MinValue, int.MaxValue);
+            target[x] = (int)Math.Clamp(value, from, to) + shift;
         }
     }
 }

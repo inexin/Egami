@@ -1,3 +1,5 @@
+using System.Numerics;
+
 using Egami.Formats;
 using Egami.Formats.Jpeg2000;
 using Egami.Pixels;
@@ -9,6 +11,32 @@ namespace Egami.Tests.Formats.Jpeg2000;
 /// <summary>Decoding edges: deep samples and code-blocks, tile headers, packed headers, regions, strict reads and metadata.</summary>
 public class Jpeg2000DecodeTests
 {
+    [Theory]
+    [InlineData(26, false)]
+    [InlineData(27, true)]
+    [InlineData(29, false)]
+    [InlineData(30, false)]
+    [InlineData(30, true)]
+    public void DeepLossyRowsStayInRangeAndRoundTheSameEverywhere(int precision, bool isSigned)
+    {
+        int shift = isSigned ? 0 : 1 << (precision - 1);
+        int min = isSigned ? -(1 << (precision - 1)) : 0;
+        int max = isSigned ? (1 << (precision - 1)) - 1 : (int)((1L << precision) - 1);
+        float[] values = [1e12f, -1e12f, max - shift, 1, 3.5f, -2.5f, float.NaN, float.PositiveInfinity, float.NegativeInfinity, min - shift, 0];
+
+        // One longer than whole vectors by each amount, so every value is converted in the vectors and in the tail.
+        for (int length = 1; length <= (2 * Vector<int>.Count) + values.Length; length++)
+        {
+            float[] source = [.. Enumerable.Range(0, length).Select(i => values[(i + length) % values.Length])];
+            int[] target = new int[length];
+
+            J2kDecoder.StoreRow(source, target, shift, min, max);
+
+            int[] expected = [.. source.Select(v => (int)Math.Clamp((float.IsNaN(v) ? 0 : (long)MathF.Round(Math.Clamp(v, -2e9f, 2e9f))) + shift, min, max))];
+            Assert.Equal(expected, target);
+        }
+    }
+
     [Theory]
     [InlineData(32767, false, 65535)]
     [InlineData(20000, true, 12768)]
