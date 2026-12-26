@@ -237,6 +237,10 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
         // CMYK rows carry black where other types carry alpha, so "keep alpha" must not freeze the black channel.
         private readonly bool _preserveAlpha;
 
+        // A kernel whose weights do not sum to 1 also scales the filtered alpha, so dividing by it would undo the gain: pixels
+        // whose whole window is opaque are stored as the opaque rows are.
+        private readonly bool _markWindows;
+
         internal Band(ConvolutionOperation op, OperationInput<TPixel> input)
         {
             _op = op;
@@ -256,6 +260,35 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
             _three = op._column is not null && op._row is not null && op._full is null && !op._box && op._edge != EdgeMode.Transparent
                 && !_preserveAlpha && op._sharpen == 0 && op._offset == 0 && RowConverter<TPixel>.FourByte && Vector128.IsHardwareAccelerated;
             _ringLength = (op._full is null ? _width : _width + (2 * op._rx)) * 4;
+            _markWindows = !op._box && op._edge != EdgeMode.Transparent && !_preserveAlpha && op._sharpen == 0 && !_converter.Raw
+                && Math.Abs(Gain(op) - 1) > 1e-4f;
+        }
+
+        private static float Gain(ConvolutionOperation op)
+        {
+            float[] first = op._full ?? op._row ?? [1], second = op._full is null ? op._column ?? [1] : [1];
+            return first.Sum() * second.Sum();
+        }
+
+        /// <summary>Notes for each column of a loaded row whether all the pixels the kernel reads across it are opaque.</summary>
+        private void MarkWindows(ReadOnlySpan<float> line, bool rowOpaque, Span<bool> marks)
+        {
+            if (rowOpaque)
+            {
+                marks.Fill(true);
+                return;
+            }
+
+            int taps = (2 * _op._rx) + 1, seeThrough = 0;
+            for (int x = 0; x < _width + taps - 1; x++)
+            {
+                seeThrough += line[(x * 4) + 3] < 1 ? 1 : 0;
+                if (x >= taps - 1)
+                {
+                    marks[x - taps + 1] = seeThrough == 0;
+                    seeThrough -= line[((x - taps + 1) * 4) + 3] < 1 ? 1 : 0;
+                }
+            }
         }
 
         internal void Run(int start, int end)
@@ -279,6 +312,7 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
             float[] centerBuffer = ArrayPool<float>.Shared.Rent(rowFloats);
             float[] sumBuffer = ArrayPool<float>.Shared.Rent(_op._box ? rowFloats : 0);
             bool[] opaque = ArrayPool<bool>.Shared.Rent(_ringRows);
+            bool[]? marks = _markWindows ? ArrayPool<bool>.Shared.Rent(_ringRows * _width) : null;
             try
             {
                 Span<float> ring = ringBuffer.AsSpan(0, _ringRows * _ringLength);
@@ -295,6 +329,11 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                     {
                         int slot = Slot(next);
                         opaque[slot] = LoadPadded(next, line);
+                        if (marks is not null)
+                        {
+                            MarkWindows(line, opaque[slot], marks.AsSpan(slot * _width, _width));
+                        }
+
                         Span<float> target = ring.Slice(slot * _ringLength, _ringLength);
                         if (_op._full is not null)
                         {
@@ -334,6 +373,23 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                             FullRow(ring, y, output);
                         }
 
+                        if (marks is not null && !allOpaque)
+                        {
+                            for (int x = 0; x < _width; x++)
+                            {
+                                bool whole = true;
+                                for (int v = y - ry; v <= y + ry && whole; v++)
+                                {
+                                    whole = marks[(Slot(v) * _width) + x];
+                                }
+
+                                if (whole)
+                                {
+                                    output[(x * 4) + 3] = 1;
+                                }
+                            }
+                        }
+
                         Finish(y, output, center, ref allOpaque);
                         _converter.Store(output, _input.Destination.Row(y), allOpaque);
                     }
@@ -347,6 +403,10 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                 ArrayPool<float>.Shared.Return(centerBuffer);
                 ArrayPool<float>.Shared.Return(sumBuffer);
                 ArrayPool<bool>.Shared.Return(opaque);
+                if (marks is not null)
+                {
+                    ArrayPool<bool>.Shared.Return(marks);
+                }
             }
         }
 
@@ -450,6 +510,11 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                 if (_preserveAlpha)
                 {
                     _converter.Unpremultiply(middle, opaque);
+                }
+
+                if (_op._box && RowConverter<TPixel>.Floating)
+                {
+                    FastBlur.Bound(middle);
                 }
             }
 

@@ -106,7 +106,10 @@ internal sealed class CannyOperation : IRasterOperation, INeedsNewPlane, Scopes.
                     Span<float> g = Floats(gray, y);
                     for (int x = 0; x < width; x++)
                     {
-                        g[x] = ((0.2126f * line[x * 4]) + (0.7152f * line[(x * 4) + 1]) + (0.0722f * line[(x * 4) + 2])) * line[(x * 4) + 3];
+                        float luma = ((0.2126f * line[x * 4]) + (0.7152f * line[(x * 4) + 1]) + (0.0722f * line[(x * 4) + 2])) * line[(x * 4) + 3];
+
+                        // NaN, infinity (no-data samples) and values whose gradient would overflow count as black.
+                        g[x] = MathF.Abs(luma) <= 1e18f ? luma : 0;
                     }
                 }
             }

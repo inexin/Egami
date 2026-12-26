@@ -392,6 +392,9 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     /// Gets whether working pixels of this type hold blue first: Bgra8 rows load in their stored order, and so do PremulBgra8
     /// ones except in linear light. A color given as red, green, blue has to be swapped to meet them.
     /// </summary>
+    /// <summary>Gets a value indicating whether rows are taken as stored, premultiplied, and never count as opaque.</summary>
+    internal bool Raw => _raw;
+
     internal bool BlueFirst => typeof(TPixel) == typeof(Bgra8) || (typeof(TPixel) == typeof(PremulBgra8) && !_linear);
 
     /// <summary>Converts <paramref name="source"/> to working pixels at the start of <paramref name="destination"/>.</summary>

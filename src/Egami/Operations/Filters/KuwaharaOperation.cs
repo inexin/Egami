@@ -111,6 +111,12 @@ internal sealed class KuwaharaOperation(int radius, float sigma) : IRasterOperat
                     for (int i = 0; i < stride; i++)
                     {
                         float luma = (lumaR * blurred[i * 4]) + (LumaG * blurred[(i * 4) + 1]) + (lumaB * blurred[(i * 4) + 2]);
+                        if (RowConverter<TPixel>.Ink)
+                        {
+                            // CMYK rows hold inks; the light they leave is (1 − C)(1 − K) and so on.
+                            luma = (1 - luma) * (1 - blurred[(i * 4) + 3]);
+                        }
+
                         long fixedLuma = (long)Math.Round(Math.Clamp(luma, 0, 1) * Fixed);
                         s1 += fixedLuma;
                         s2 += fixedLuma * fixedLuma;

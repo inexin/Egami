@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 using Egami.Operations.Geometry;
@@ -196,6 +197,11 @@ internal sealed class FastBlurOperation : IRasterOperation, INeedsNewPlane, ILin
                 _lastTranslucent = Math.Max(_lastTranslucent, v);
             }
 
+            if (RowConverter<TPixel>.Floating)
+            {
+                FastBlur.Bound(line.Slice(offset * 4, (last - first) * 4));
+            }
+
             Span<float> left = line.Slice(offset * 4, 4);
             for (int i = 0; i < offset; i++)
             {
@@ -223,6 +229,29 @@ internal static class FastBlur
     /// row of a strip loads twice the reach on top of the strip; wider strips spend less of the time on that.
     /// </summary>
     internal const int BoxStrip = 512;
+
+    /// <summary>The largest magnitude a running sum takes in: a half float's, far past any displayed light.</summary>
+    internal const float SumLimit = 65504;
+
+    /// <summary>
+    /// Replaces NaN by 0 and limits values to ±<see cref="SumLimit"/> in rows about to enter running sums, so that whatever a
+    /// sum takes in it can take out again, and one float sample never reaches past the kernel.
+    /// </summary>
+    internal static void Bound(Span<float> values)
+    {
+        Span<Vector<float>> vectors = MemoryMarshal.Cast<float, Vector<float>>(values);
+        Vector<float> high = new(SumLimit), low = new(-SumLimit);
+        for (int i = 0; i < vectors.Length; i++)
+        {
+            Vector<float> v = vectors[i];
+            vectors[i] = Vector.ConditionalSelect(Vector.Equals(v, v), Vector.Min(Vector.Max(v, low), high), Vector<float>.Zero);
+        }
+
+        for (int i = vectors.Length * Vector<float>.Count; i < values.Length; i++)
+        {
+            values[i] = float.IsNaN(values[i]) ? 0 : Math.Clamp(values[i], -SumLimit, SumLimit);
+        }
+    }
 
     /// <summary>Copies a row of <paramref name="width"/> pixels into the middle of <paramref name="padded"/> and repeats its end pixels into the <paramref name="pad"/> on each side.</summary>
     internal static void LoadPadded(ReadOnlySpan<float> row, Span<float> padded, int width, int channels, int pad)

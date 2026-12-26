@@ -61,6 +61,9 @@ internal sealed class PatchInpainter : IDisposable
 
     // The last target filled on the level and the source it took: the whole search starts from that source moved as far as the
     // target moved, which is often as good a match, so that most candidates stop early.
+    // Whether the coarsest levels were left out for holding no source.
+    private bool _shortPyramid;
+
     private int _lastTarget = -1;
     private int _lastSource = -1;
 
@@ -97,12 +100,31 @@ internal sealed class PatchInpainter : IDisposable
                 levels.Add(levels[^1].Halve());
             }
 
+            // A level on which the hole leaves no patch wholly known cannot start the fill: begin at the next finer one.
+            int built = levels.Count;
+            while (levels.Count > 0)
+            {
+                levels[^1].FindSources(inpainter._half);
+                if (levels[^1].SourceCount > 0)
+                {
+                    break;
+                }
+
+                levels[^1].Dispose();
+                levels.RemoveAt(levels.Count - 1);
+            }
+
+            if (levels.Count == 0)
+            {
+                return false;
+            }
+
+            inpainter._shortPyramid = levels.Count < built;
             for (int l = levels.Count - 1; l >= 0; l--)
             {
-                levels[l].FindSources(inpainter._half);
-                if (l == levels.Count - 1 && levels[l].SourceCount == 0)
+                if (l < levels.Count - 1)
                 {
-                    return false;
+                    levels[l].FindSources(inpainter._half);
                 }
 
                 levels[l].Offsets = l > 0;
@@ -138,6 +160,10 @@ internal sealed class PatchInpainter : IDisposable
     {
         _front.Dispose();
     }
+
+    /// <summary>The value with NaN and infinity taken as 0, so that one in the target does not decide every cost.</summary>
+    private static Vector128<float> Finite(Vector128<float> value) =>
+        Vector128.ConditionalSelect(Vector128.LessThanOrEqual(Vector128.Abs(value), Vector128.Create(float.MaxValue)), value, Vector128<float>.Zero);
 
     /// <summary>Fills every hole pixel of <paramref name="level"/>, guided by <paramref name="coarser"/> when there is one.</summary>
     private void FillLevel(Level level, Level? coarser, int depth)
@@ -211,13 +237,13 @@ internal sealed class PatchInpainter : IDisposable
                         if (state[t] != Unfilled)
                         {
                             relative[count] = (dy * width) + dx;
-                            target[count++] = pixels[t];
+                            target[count++] = Finite(pixels[t]);
                         }
                         else
                         {
                             end--;
                             relative[end] = (dy * width) + dx;
-                            target[end] = coarser is null ? prior[t] : prior[((ty >> 1) * coarser.Width) + (tx >> 1)];
+                            target[end] = Finite(coarser is null ? prior[t] : prior[((ty >> 1) * coarser.Width) + (tx >> 1)]);
                         }
                     }
                 }
@@ -392,12 +418,19 @@ internal sealed class PatchInpainter : IDisposable
         }
         else
         {
-            if (_searchRadius == 0)
+            if (_searchRadius != 0)
+            {
+                window = Math.Max(1, (int)(((long)_searchRadius + (1 << depth) - 1) >> depth));
+            }
+            else if (_shortPyramid && Math.Max(width, height) > CoarsestSide)
+            {
+                // The coarser levels held no source, so this one is larger than a pyramid's top: search outward from the target.
+                window = CoarsestSide / 2;
+            }
+            else
             {
                 return SearchAll(level, px, py, relative, target, costs);
             }
-
-            window = Math.Max(1, (_searchRadius + (1 << depth) - 1) >> depth);
         }
 
         // Widen the window until it holds a wholly known patch; once it covers the picture, search the whole of it.
@@ -552,7 +585,8 @@ internal sealed class PatchInpainter : IDisposable
                 sum += d * d;
             }
 
-            if (Vector128.Sum(sum) > bound)
+            // Written so that a NaN sum, from a NaN sample in the patch, loses as well.
+            if (!(Vector128.Sum(sum) <= bound))
             {
                 return float.PositiveInfinity;
             }
@@ -595,7 +629,7 @@ internal sealed class PatchInpainter : IDisposable
                 prior += d * d;
             }
 
-            if (cost + (PriorWeight * Vector128.Sum(prior)) > bound)
+            if (!(cost + (PriorWeight * Vector128.Sum(prior)) <= bound))
             {
                 return float.PositiveInfinity;
             }
@@ -610,7 +644,7 @@ internal sealed class PatchInpainter : IDisposable
     /// </summary>
     private readonly record struct Costs(int Known, float PerPixel)
     {
-        internal float Distance(int dx, int dy) => PerPixel * MathF.Sqrt((dx * dx) + (dy * dy));
+        internal float Distance(int dx, int dy) => PerPixel * MathF.Sqrt(((long)dx * dx) + ((long)dy * dy));
     }
 
     /// <summary>One level of the pyramid: premultiplied values, states, confidences, and the offsets its fill copied from.</summary>
