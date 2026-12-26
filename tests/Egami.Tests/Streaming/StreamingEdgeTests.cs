@@ -188,6 +188,74 @@ public sealed class StreamingEdgeTests
         }
     }
 
+    [Theory]
+    [InlineData("jpg", "region")]
+    [InlineData("jpg", "reduced")]
+    [InlineData("jpg", "converted")]
+    [InlineData("tif", "region")]
+    [InlineData("tif-fax", "region")]
+    public void WarningsFromTheRowsReachTheMetadataOfAReshapedDecode(string kind, string shape)
+    {
+        byte[] file = Damaged(kind);
+        ReaderOptions options = shape switch
+        {
+            "region" => new() { Region = new Rect(0, 0, 16, 64) },
+            "reduced" => new() { MinimumSize = new Size(16, 16) },
+            _ => new() { ConvertColorTo = ColorProfile.DisplayP3 },
+        };
+        using Raster whole = Raster.Load(file);
+        string[] expected = [.. whole.Metadata.Warnings.Select(w => w.Id).Distinct().Order(StringComparer.Ordinal)];
+
+        using Raster loaded = Raster.Load(file, options: options);
+        Assert.Equal(expected, loaded.Metadata.Warnings.Select(w => w.Id).Distinct().Order(StringComparer.Ordinal));
+
+        using RasterDecoder decoder = RasterDecoder.Open(file, options: options);
+        RasterMetadata held = decoder.Metadata;
+        using Raster? frame = decoder.ReadFrame<Rgb8>();
+        Assert.Equal(expected, held.Warnings.Select(w => w.Id).Distinct().Order(StringComparer.Ordinal));
+    }
+
+    // A 64 x 64 picture with the last quarter of its file cut off.
+    private static byte[] Damaged(string kind)
+    {
+        using Raster<Rgb8> raster = Raster.Create<Rgb8>(64, 64);
+        for (int y = 0; y < 64; y++)
+        {
+            Span<Rgb8> row = raster.Row(y);
+            for (int x = 0; x < 64; x++)
+            {
+                row[x] = new Rgb8((byte)((x * 37) + (y * 11)), (byte)((y * 53) ^ x), (byte)(x * y));
+            }
+        }
+
+        using MemoryStream file = new();
+        if (kind == "jpg")
+        {
+            raster.Save(file, JpegFormat.Info);
+            return file.ToArray()[..(int)(file.Length * 3 / 4)];
+        }
+
+        // A TIFF keeps its directory at the end, so bytes inside the strips are overwritten instead.
+        using Raster<Gray8> bits = raster.As<Gray8>();
+        foreach (ref Gray8 pixel in bits.Row(0))
+        {
+            pixel = new Gray8(0);
+        }
+
+        for (int y = 0; y < 64; y++)
+        {
+            foreach (ref Gray8 pixel in bits.Row(y))
+            {
+                pixel = new Gray8(pixel.L < 128 ? (byte)0 : (byte)255);
+            }
+        }
+
+        bits.Save(file, TiffFormat.Info, new TiffWriterOptions { Compression = kind == "tif-fax" ? TiffCompression.CcittGroup4 : TiffCompression.Deflate });
+        byte[] data = file.ToArray();
+        data.AsSpan(data.Length / 4, data.Length / 4).Fill(0x55);
+        return data;
+    }
+
     // Four columns of 40 gray rows, row y holding 6y; row 2 is not there the first time it is asked for.
     private sealed class Rows : RowSource
     {

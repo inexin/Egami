@@ -46,6 +46,8 @@ public sealed class RasterDecoder : IDisposable
     private RasterMetadata? _warnings;
     private DiagnosticReporter? _diagnostics;
     private bool _upkeptComplete;
+    private int _upkeptCopied;
+    private int _upkeptSeen;
     private bool _started;
     private bool _advancing;
     private bool _waiting;
@@ -174,6 +176,8 @@ public sealed class RasterDecoder : IDisposable
             {
                 _upkeptComplete = source.MetadataComplete;
                 _upkept = source.Metadata.Copy();
+                _upkeptCopied = _upkept.WarningList.Count;
+                _upkeptSeen = source.Metadata.WarningList.Added;
                 if (_plan.ChangesGeometry)
                 {
                     ExifUpkeep.Dimensions(_upkept, _plan.Output);
@@ -209,7 +213,19 @@ public sealed class RasterDecoder : IDisposable
                 }
             }
 
+            FollowWarnings(source);
             return _upkept;
+        }
+    }
+
+    // The copy was made when the file was opened: the warnings the rows raised since belong to it too.
+    private void FollowWarnings(RowSource source)
+    {
+        if (_upkept is not null && source.Metadata.WarningList is { } said && said.Added != _upkeptSeen)
+        {
+            _upkept.WarningList.Follow(said, _upkeptCopied);
+            _upkeptCopied = said.Count;
+            _upkeptSeen = said.Added;
         }
     }
 
@@ -1322,6 +1338,7 @@ public sealed class RasterDecoder : IDisposable
         _advancing = true;
         _trace?.FrameEnded();
         _source!.EndFrame();
+        FollowWarnings(_source);
         _frame = _source.NextFrame();
         if (_trace is TraceSession trace)
         {
@@ -1403,6 +1420,7 @@ public sealed class RasterDecoder : IDisposable
         {
             _trace?.FrameEnded();
             _source!.EndFrame();
+            FollowWarnings(_source);
         }
     }
 
