@@ -86,7 +86,7 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         PsdFile file = PsdFile.Read(input, options, wantsLayers: f => Flattens(f, options));
-        bool flattens = file.Records.Count > 0 && Flattens(file, options);
+        bool flattens = file.RecordsComplete && file.Records.Count > 0 && Flattens(file, options);
         Natural natural = flattens ? NaturalOf(file, !OpaqueByRecords(file)) : NaturalOf(file);
         PixelLayoutInfo layout = LayoutOf(natural);
         ImageOrientation orientation = ImageOrientation.Normal;
@@ -460,6 +460,9 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
                 case 1028:
                     metadata.SetIptcSource(data, input.Limits.MaxMetadataBytes);
                     break;
+                // A layered read takes the global light angle and altitude even with ReadMetadata off.
+                case 1037 or 1049 when !options.ReadMetadata:
+                    break;
                 default:
                     details.OtherResources.Add(new PsdResource(id, name, data));
                     break;
@@ -504,6 +507,7 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
         private readonly EgamiInput _input;
         private readonly PsdFile _file;
         private readonly PsdPlanes _planes;
+        private bool _disposed;
         private readonly bool _ownsInput;
         private readonly byte[][] _channelRows;
         private readonly int[] _needed;
@@ -871,6 +875,12 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
 
         protected override void Dispose(bool disposing)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             foreach (byte[] row in _channelRows)
             {
                 ArrayPool<byte>.Shared.Return(row);

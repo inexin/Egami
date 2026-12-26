@@ -38,10 +38,11 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         State state = ReadUpToImageData(input, options);
+        input.Limits.CheckDimensions(state.Header.Width, state.Header.Height);
         PngNaturalType natural = state.Unpacker.Natural;
         bool animated = state.Animated;
         PixelLayoutInfo layout = animated ? (state.Header.BitDepth == 16 ? Rgba16.Layout : Rgba8.Layout) : PngUnpacker.Layout(natural);
-        long frameBytes = (long)state.Header.Width * state.Header.Height * layout.BytesPerPixel;
+        long frameBytes = SaturatingProduct((long)state.Header.Width * state.Header.Height, layout.BytesPerPixel);
         int frames = animated ? state.AnimationFrames : 1;
         return new RasterInfo
         {
@@ -52,13 +53,16 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
             FrameCount = frames,
             BitsPerIndex = state.Header.ColorType == PngColorType.Palette ? state.Header.BitDepth : null,
             HasMetadata = state.HasMetadata,
-            EstimatedBytes = animated ? (frameBytes * frames) + frameBytes : frameBytes,
+            EstimatedBytes = animated ? SaturatingProduct(frameBytes, frames + 1L) : frameBytes,
             Orientation = state.Metadata.Exif?.Orientation ?? ImageOrientation.Normal,
             LoopCount = state.Png.Animated ? state.Plays : null,
             Access = Streams(options) ? RasterAccess.Streamed : RasterAccess.Buffered,
             WorkingBytes = Streams(options) ? WorkingBytes(state) : 0,
         };
     }
+
+    // Probes accept any size the limits allow, so an estimate must not wrap when they are raised.
+    private static long SaturatingProduct(long value, long times) => value > long.MaxValue / times ? long.MaxValue : value * times;
 
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -599,6 +603,24 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
             }
 
             state.Metadata.WarningList.Add("Png.RawProfileInvalid", $"The \"{entry.Key}\" text chunk cannot be decoded: {problem}. It is kept as text.");
+        }
+
+        if (!PngWriter.IsValidKeyword(entry.Key))
+        {
+            (state.Png.InvalidKeywords ??= new(StringComparer.Ordinal)).Add(entry.Key);
+        }
+
+        // A second profile or packet for a block the file gave already stays text; a save that removes the block leaves it out.
+        MetadataBlocks duplicate = RawProfiles.Kind(entry.Key) switch
+        {
+            "exif" or "APP1" when state.Metadata.Exif is not null => MetadataBlocks.Exif,
+            "iptc" when state.Metadata.HasIptc => MetadataBlocks.Iptc,
+            _ when entry.Key == "XML:com.adobe.xmp" && !state.Metadata.Xmp.IsEmpty => MetadataBlocks.Xmp,
+            _ => MetadataBlocks.None,
+        };
+        if (duplicate != MetadataBlocks.None)
+        {
+            (state.Png.DuplicateBlocks ??= new(ReferenceEqualityComparer.Instance))[entry] = duplicate;
         }
 
         state.Metadata.Text.Add(entry);
@@ -1349,6 +1371,7 @@ internal sealed partial class PngReader : IFormatReader, IIndexedAnimationReader
             }
         }
 
+        png.HdrFromChunks = hdr is not null;
         if (png.ReferenceWhiteLevel is double white)
         {
             hdr = (hdr ?? new Colors.HdrMetadata()) with { ReferenceWhiteLevel = white };

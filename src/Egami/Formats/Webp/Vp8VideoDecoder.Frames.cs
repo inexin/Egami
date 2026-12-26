@@ -162,6 +162,7 @@ internal sealed partial class Vp8VideoDecoder
         // Frames Decode would refuse decode here, so the error and what the buffer holds afterwards are Decode's.
         bool refused = !header.KeyFrame && (decoder.CopyToAlternate == 3 || decoder.CopyToGolden == 3);
         bool inline = refused || limit <= 1 || FrameThreads <= 1;
+        concealed |= refused && Conceal;
         Modes = decoder.ModeInfo;
         _inFlight.Add(job);
         if (inline)

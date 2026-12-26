@@ -10,6 +10,9 @@ namespace Egami.Formats.Psd;
 internal sealed partial class PsdFlattener
 {
     /// <summary>Gets the encoded value of a* and b* that is 0: 128 of 255, or 32768 of 65535.</summary>
+    // Under half a 16-bit step of chroma is a gray's rounding, not a hue.
+    private const float LabGray = 7e-6f;
+
     private float LabCenter => _file.Depth == 16 ? 32768f / 65535 : 128f / 255;
 
     /// <summary>Returns whether a mode is one Lab blends on lightness, chroma and hue rather than value by value.</summary>
@@ -36,7 +39,7 @@ internal sealed partial class PsdFlattener
             case BlendMode.Hue:
                 {
                     float chroma = MathF.Sqrt((ba * ba) + (bb * bb)), source = MathF.Sqrt((sa * sa) + (sb * sb));
-                    if (source > 0)
+                    if (source > LabGray)
                     {
                         cb[1] = center + (sa / source * chroma);
                         cb[2] = center + (sb / source * chroma);
@@ -48,7 +51,7 @@ internal sealed partial class PsdFlattener
             case BlendMode.Saturation:
                 {
                     float chroma = MathF.Sqrt((ba * ba) + (bb * bb)), source = MathF.Sqrt((sa * sa) + (sb * sb));
-                    if (chroma > 0)
+                    if (chroma > LabGray)
                     {
                         cb[1] = center + (ba / chroma * source);
                         cb[2] = center + (bb / chroma * source);

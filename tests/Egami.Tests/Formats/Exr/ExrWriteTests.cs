@@ -4,6 +4,7 @@ using Egami.Colors;
 using Egami.Formats;
 using Egami.Formats.Exr;
 using Egami.Pixels;
+using Egami.Tests.Colors;
 
 namespace Egami.Tests.Formats.Exr;
 
@@ -14,6 +15,31 @@ namespace Egami.Tests.Formats.Exr;
 public class ExrWriteTests
 {
     private static readonly ExrCompression[] Compressions = [ExrCompression.None, ExrCompression.Rle, ExrCompression.Zips, ExrCompression.Zip, ExrCompression.Piz];
+
+    [Fact]
+    public void ConvertsAProfileWithNoOneCurveToLinear()
+    {
+        using Raster<Rgb8> source = Raster.Create<Rgb8>(1, 1);
+        source.Row(0)[0] = new Rgb8(128, 128, 128);
+        (string, byte[])[] tags = IccBuilder.SrgbTags();
+        double gamma = 2.0;
+        for (int i = 0; i < tags.Length; i++)
+        {
+            if (tags[i].Item1.EndsWith("TRC", StringComparison.Ordinal))
+            {
+                tags[i].Item2 = IccBuilder.Gamma(gamma);
+                gamma += 0.2;
+            }
+        }
+
+        source.Metadata.IccProfile = IccBuilder.Build("mntr", "RGB ", "XYZ ", 0x04400000, tags);
+        using MemoryStream file = new();
+        source.Save(file, ExrFormat.Info);
+        file.Position = 0;
+        using Raster<RgbaF32> loaded = Raster.Load<RgbaF32>(file);
+
+        Assert.InRange(loaded.GetPixel(0, 0).G, 0.1f, 0.3f);
+    }
 
     public static TheoryData<ExrCompression, ExrPixelType> Cases()
     {

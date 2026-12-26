@@ -77,7 +77,12 @@ internal sealed partial class WebpReader : IFormatReader, IMetadataReader, IMeta
     public Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        WebpParser parser = WebpParser.Open(input, options);
+        return Read<TPixel>(input, options, WebpParser.Open(input, options));
+    }
+
+    private static Raster<TPixel> Read<TPixel>(EgamiInput input, ReaderOptions options, WebpParser parser)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
         if (parser.Animated)
         {
             return ReadAnimation<TPixel>(input, options, parser);
@@ -172,10 +177,9 @@ internal sealed partial class WebpReader : IFormatReader, IMetadataReader, IMeta
 
     public Raster Read(EgamiInput input, ReaderOptions options)
     {
-        // The natural type needs the header; a second look costs only the bytes up to the image chunk.
-        ReadOnlySpan<byte> peek = input.Peek(64 * 1024);
-        bool alpha = PeekAlpha(peek);
-        return alpha ? Read<Rgba8>(input, options) : Read<Rgb8>(input, options);
+        // The natural type comes from the header, however many chunks lie before the image data.
+        WebpParser parser = WebpParser.Open(input, options);
+        return parser.HasAlpha ? Read<Rgba8>(input, options, parser) : Read<Rgb8>(input, options, parser);
     }
 
     /// <summary>Returns the bytes a streaming decode holds.</summary>
@@ -261,45 +265,5 @@ internal sealed partial class WebpReader : IFormatReader, IMetadataReader, IMeta
         target.LoopCount = source.LoopCount;
         target.ColorSpace = ColorSpaceHint.Srgb;
         target.WarningList.AddRange(source.WarningList);
-    }
-
-    /// <summary>Returns whether the header in <paramref name="data"/> says the image has alpha (VP8X flag, VP8L hint or ALPH chunk).</summary>
-    private static bool PeekAlpha(ReadOnlySpan<byte> data)
-    {
-        if (data.Length < 20)
-        {
-            return true;
-        }
-
-        long at = 12;
-        bool alpha = false;
-        while (at + 8 <= data.Length)
-        {
-            int here = (int)at;
-            uint type = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[here..]);
-            long size = System.Buffers.Binary.BinaryPrimitives.ReadUInt32LittleEndian(data[(here + 4)..]);
-            switch (type)
-            {
-                case WebpContainer.Vp8X:
-                    if (here + 9 <= data.Length)
-                    {
-                        alpha |= (data[here + 8] & 0x10) != 0;
-                    }
-
-                    break;
-                case WebpContainer.Alph:
-                    return true;
-                case WebpContainer.Vp8L:
-                    return alpha || (here + 13 <= data.Length && (data[here + 12] & 0x10) != 0);
-                case WebpContainer.Vp8:
-                    return alpha;
-                case WebpContainer.Anmf:
-                    return true;
-            }
-
-            at += 8 + size + (size & 1);
-        }
-
-        return alpha;
     }
 }
