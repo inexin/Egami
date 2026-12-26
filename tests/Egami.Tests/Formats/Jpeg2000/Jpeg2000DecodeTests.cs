@@ -73,6 +73,21 @@ public class Jpeg2000DecodeTests
     }
 
     [Fact]
+    public void AFileCutInsideATileHeaderMarkerKeepsTheEarlierTiles()
+    {
+        byte[] comment = Marker(0x64, [0, 1, .. new byte[40]]);
+        byte[] whole = Codestream(2, 1, tileWidth: 1, tileParts: [TilePart(0, data: [0]), TilePart(1, comment, [0])]);
+        byte[] cut = whole[..^25];
+
+        using Raster<Gray8> raster = Raster.Load<Gray8>(cut);
+
+        Assert.Equal(128, raster.GetPixel(0, 0).L);
+        Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Jpeg2000.Truncated");
+        CorruptDataException e = Assert.Throws<CorruptDataException>(() => Raster.Load(cut, options: new ReaderOptions { Recovery = RecoveryMode.Strict }));
+        Assert.True(e.IsTruncation);
+    }
+
+    [Fact]
     public void PackedHeaderSegmentsAreJoinedByTheirIndex()
     {
         // PPM: one tile-part's two header bytes, the segment with index 1 first.

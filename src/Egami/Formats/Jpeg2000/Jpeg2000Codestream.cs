@@ -782,6 +782,9 @@ internal sealed class J2kCodestream
             }
 
             long end = psot == 0 ? data.Length : at + (long)psot;
+
+            // Whether the data's end, not the tile-part's own length, is what bounds this tile-part.
+            bool open = psot == 0 || end > data.Length;
             if (end > data.Length)
             {
                 Truncated = true;
@@ -831,6 +834,12 @@ internal sealed class J2kCodestream
                 }
 
                 int length = BinaryPrimitives.ReadUInt16BigEndian(data[(p + 2)..]);
+                if (open && length >= 2 && p + 2 + length > end)
+                {
+                    Truncated = true;
+                    return;
+                }
+
                 if (length < 2 || p + 2 + length > end)
                 {
                     throw new InvalidDataException("A tile-part header marker segment runs past its tile-part.");
