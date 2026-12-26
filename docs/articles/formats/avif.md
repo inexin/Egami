@@ -71,8 +71,8 @@ profile is written only when the colors have no code points and it is not plain 
 
 An image up to 8192 x 4352 is one AV1 frame, split into tiles every 4096 samples across that are coded in parallel; a larger
 image is written as a grid of equal cells, or of the `GridTileSize` you choose, coded in parallel too. The file is the same
-whatever the number of threads. A grid holds at most 256 columns and 256 rows, so the cells of an
-image that would need more are made only as much larger as needed. A subsampled grid must have even sides, so an image with an odd
+whatever the number of threads. A grid holds at most 256 columns, 256 rows and 65,535 cells, so
+the cells of an image that would need more are made only as much larger as needed. A subsampled grid must have even sides, so an image with an odd
 side is written one sample larger there and cropped back by a `clap` box, which `Load` applies.
 
 Every file Egami writes decodes in dav1d and libavif to the same pixels as in Egami; `tools/check-avif-interop.py` checks this.
