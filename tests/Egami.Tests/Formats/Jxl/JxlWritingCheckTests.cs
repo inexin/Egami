@@ -8,6 +8,22 @@ namespace Egami.Tests.Formats.Jxl;
 /// <summary>What the JPEG XL writer keeps exact, and what it accepts at the edges of its inputs.</summary>
 public class JxlWritingCheckTests
 {
+    [Fact]
+    public void KeptPlanesStayWithinTheirBytes()
+    {
+        // A type of its own, so no encode running beside this shares the list.
+        JxlBuffers<Kept>.MaxKeptBytes = 1 << 20;
+
+        for (int i = 0; i < 12; i++)
+        {
+            JxlBuffers<Kept>.Return(new Kept[(1 << 14) + i]);
+        }
+
+        Assert.InRange(JxlBuffers<Kept>.KeptBytes, 1, 1 << 20);
+        Kept[] again = JxlBuffers<Kept>.Rent((1 << 14) + 11);
+        Assert.Equal((1 << 14) + 11, again.Length);
+    }
+
     [Theory]
     [InlineData(245, 144, 5, false)]
     [InlineData(216, 67, 216, true)]
