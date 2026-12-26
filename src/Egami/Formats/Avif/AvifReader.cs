@@ -21,7 +21,7 @@ internal sealed partial class AvifReader : IFormatReader, IYuvFormatReader, IRow
     internal static readonly AvifReader Instance = new();
 
     private static readonly HeifDiagnosticIds Ids = new("Avif.MatrixApproximated", "Avif.MatrixUnknown", "Avif.ExifDamaged", "Avif.GainMapDropped",
-        "Avif.XmpDamaged",        "Avif.SequenceFirstFrame", "Avif.FramesDropped", "Egami decodes inter frames from 2.9.5");
+        "Avif.XmpDamaged", "Avif.SequenceFirstFrame", "Avif.FramesDropped", "Egami decodes inter frames from 2.9.5");
 
     /// <summary>The HEIF image layer with the AV1 codec, film grain as the options say, and AvifDetails.</summary>
     private static readonly HeifImageReader Still = new(() => AvifFormat.Info, Ids, Codec)
