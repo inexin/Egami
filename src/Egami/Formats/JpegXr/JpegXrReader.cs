@@ -66,6 +66,10 @@ internal sealed class JpegXrReader : IFormatReader, IMetadataReader, IRowSourceR
         bool hasAlpha = format.HasAlpha && (header.Alpha is not null || file.Alpha is not null);
         int colors = JpegXrDecoder.ColorChannels(header);
         int count = colors + (hasAlpha ? 1 : 0);
+
+        // The decoder is held beside the samples, so the two count together.
+        input.CheckFrameSize(width, height);
+        input.CheckMemory(file.WorkingBytes + ((long)width * height * count * sizeof(int)));
         int[] samples = SampleImage.Allocate(input, width, height, count);
         SampleComponent[] components = new SampleComponent[count];
         for (int c = 0; c < count; c++)

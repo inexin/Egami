@@ -326,6 +326,18 @@ public class JpegXrDecodeTests
     }
 
     [Fact]
+    public void StoredSamplesCountWhatTheDecoderHolds()
+    {
+        // The samples are 36,864 bytes and the decoder's rows about as many again.
+        byte[] data = Read("rgb24-444-tiles");
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = 60_000 }, MaxParallelism = 1 };
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => SampleImage.Load(data, context));
+
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
+    }
+
+    [Fact]
     public void ColorInfoBecomesCodePointsAndLeavesTheSamples()
     {
         byte[] plain = Read("rgb24-444-tiles");
