@@ -3,6 +3,7 @@ using System.Text;
 
 using Egami.Colors;
 using Egami.Formats;
+using Egami.Formats.Ccitt;
 using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -261,6 +262,31 @@ public class TiffLimitTests
         byte[] file = TiffJxlTests.Build(16, height, tiled: false, perStrip, 8, 3, 6, fl: false, 1, strips);
         using Raster raster = Raster.Load(file, options: new TiffReaderOptions { Recovery = RecoveryMode.Strict });
         Assert.Empty(raster.Metadata.Warnings);
+    }
+
+    [Fact]
+    public void ResavingAOneBitPalettePageKeepsItsColors()
+    {
+        // Eight pixels of index 0, which the color map gives a dark red.
+        byte[] map = new byte[12];
+        BinaryPrimitives.WriteUInt16LittleEndian(map, 0x8080);
+        BinaryPrimitives.WriteUInt16LittleEndian(map.AsSpan(2), 0xFFFF);
+        BinaryPrimitives.WriteUInt16LittleEndian(map.AsSpan(6), 0xFFFF);
+        byte[] rows = CcittFax.Encode([0], new CcittFaxParameters { K = -1, Columns = 8, BlackIs1 = true });
+        byte[] file = OnePixel(
+            [(256, Long, 1, 8), (258, Short, 1, 1), (259, Short, 1, 4), (262, Short, 1, 3), (273, Long, 1, 22), (279, Long, 1, (uint)rows.Length), (320, Short, 6, 0)],
+            [.. map, .. rows], replace: true);
+        using Raster<Rgb8> raster = Raster.Load<Rgb8>(file);
+        using MemoryStream output = new();
+        using (RasterEncoder<Rgb8> encoder = RasterEncoder.Create<Rgb8>(output, TiffFormat.Info, 8, 1, metadata: raster.Metadata))
+        {
+            encoder.WriteRows(raster);
+            encoder.Complete();
+        }
+
+        using Raster<Rgb8> saved = Raster.Load<Rgb8>(output.ToArray());
+        Rgb8 pixel = saved.Row(0)[0];
+        Assert.Equal((128, 0, 0), (pixel.R, pixel.G, pixel.B));
     }
 
     [Theory]
