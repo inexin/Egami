@@ -297,6 +297,8 @@ internal static class JxlFastLossless
     {
         int nb = channels.Length;
         ulong mask = (1UL << (8 * nb)) - 1;
+        // An empty slot reads as 0, the all-zero pixel: once one is seen, another color must not take its slot.
+        bool zero = false;
         for (int y = 0; y < height; y++)
         {
             int row = y * width;
@@ -310,7 +312,8 @@ internal static class JxlFastLossless
 
                 p = (uint)(p & mask);
                 int index = Hash(p);
-                if (palette[index] != 0 && p != palette[index])
+                zero |= p == 0;
+                if ((palette[index] != 0 && p != palette[index]) || (zero && index == 0 && p != 0))
                 {
                     return true;
                 }

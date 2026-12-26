@@ -141,11 +141,6 @@ internal sealed class JxlModularImage
             transforms.Add(applied);
         }
 
-        if (channels.Count > 1 << 16)
-        {
-            throw r.Corrupt($"The transforms make {channels.Count} channels.");
-        }
-
         foreach (JxlChannel c in channels)
         {
             samples += (long)c.Width * c.Height;
@@ -179,6 +174,14 @@ internal sealed class JxlModularImage
                     JxlTransforms.InverseSqueeze(squeeze, Channels, r);
                     break;
             }
+        }
+    }
+
+    private static void CheckChannelCount(List<JxlChannel> channels, JxlBitReader r)
+    {
+        if (channels.Count > 1 << 16)
+        {
+            throw r.Corrupt($"The transforms make {channels.Count} channels.");
         }
     }
 
@@ -239,9 +242,10 @@ internal sealed class JxlModularImage
 
                     // Deltas are predicted sample by sample, about four times the work of a plain lookup.
                     Spend(ref budget, (long)first.Width * first.Height * p.Count * (p.Deltas > 0 ? 4 : 1), r);
+                    // The first channel, of the same shape, holds the indices: no new plane for each palette.
                     channels.RemoveRange(p.Begin + 1, p.Count - 1);
-                    channels[p.Begin] = new JxlChannel(first.Width, first.Height, first.HShift, first.VShift);
                     channels.Insert(0, new JxlChannel(p.Colours, p.Count, -1, -1));
+                    CheckChannelCount(channels, r);
                     return meta;
                 }
 
@@ -296,6 +300,9 @@ internal sealed class JxlModularImage
                     {
                         channels.AddRange(residuals);
                     }
+
+                    // After every step: each insert moves the channels behind it.
+                    CheckChannelCount(channels, r);
                 }
 
                 return meta;

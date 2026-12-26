@@ -42,7 +42,10 @@ internal sealed class JxlFile
             return null;
         }
 
-        return (Math.Max(0, r.X - Border), Math.Max(0, r.Y - Border), r.X + r.Width + Border, r.Y + r.Height + Border);
+        // In long, then held to the frame: a region may reach past the image, as far as int goes.
+        static int Within(long value, int end) => (int)Math.Clamp(value, 0, end);
+        return (Within((long)r.X - Border, f.Width), Within((long)r.Y - Border, f.Height),
+            Within((long)r.X + r.Width + Border, f.Width), Within((long)r.Y + r.Height + Border, f.Height));
     }
 
     /// <summary>Gets the preview frame's header, or <see langword="null"/>.</summary>
@@ -129,8 +132,9 @@ internal sealed class JxlFile
             // seconds to upsample), so its own size is held to the limits too.
             input.CheckFrameSize(frame.Width, frame.Height);
             JxlToc toc = JxlToc.Read(r, frame);
+            // Checked before anything is added, so the three lists stay one length when a partial read stops here.
+            input.CheckFrameCount(Frames.Count + 1);
             Frames.Add(frame);
-            input.CheckFrameCount(Frames.Count);
             Tocs.Add(toc);
             SectionOffsets.Add(r.BitPosition / 8);
             r.SkipBytes(toc.TotalSize);

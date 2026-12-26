@@ -72,6 +72,8 @@ internal static class JxlTransforms
     /// <summary>Undoes a palette: the meta channel 0 holds the colours; the index channel becomes the palette's channels.</summary>
     internal static void InversePalette(JxlPalette p, List<JxlChannel> channels, int bitDepth)
     {
+        // The implicit colors are at most 24 bits (H.6.4).
+        bitDepth = Math.Min(bitDepth, 24);
         JxlChannel palette = channels[0];
         channels.RemoveAt(0);
         JxlChannel index = channels[p.Begin];
@@ -246,9 +248,10 @@ internal static class JxlTransforms
             for (int x = 0; x < res.Length; x++)
             {
                 int next = x + 1 < avg.Length ? avg[x + 1] : a;
-                int diff = unchecked(res[x] + Tendency(left, a, next));
-                int first = unchecked(a + (diff / 2));
-                int second = unchecked(first - diff);
+                // In 64 bits (H.6.2): wide samples (float bit patterns) overflow 32 at strong edges.
+                long diff = res[x] + Tendency(left, a, next);
+                int first = unchecked((int)(a + (diff / 2)));
+                int second = unchecked((int)(first - diff));
                 o[2 * x] = first;
                 o[(2 * x) + 1] = second;
                 a = next;
@@ -284,9 +287,9 @@ internal static class JxlTransforms
             for (int y = 0; y < residual.Height; y++)
             {
                 int next = y + 1 < average.Height ? avg[((y + 1) * width) + x] : a;
-                int diff = unchecked(res[(y * width) + x] + Tendency(top, a, next));
-                int first = unchecked(a + (diff / 2));
-                int second = unchecked(first - diff);
+                long diff = res[(y * width) + x] + Tendency(top, a, next);
+                int first = unchecked((int)(a + (diff / 2)));
+                int second = unchecked((int)(first - diff));
                 o[(2 * y * width) + x] = first;
                 o[(((2 * y) + 1) * width) + x] = second;
                 a = next;
@@ -305,13 +308,13 @@ internal static class JxlTransforms
     private static int Unshift(int shift) => shift > 0 ? shift - 1 : shift;
 
     /// <summary>The smooth tendency of three averages (H.6.2.2).</summary>
-    private static int Tendency(int a, int b, int c)
+    private static long Tendency(long a, long b, long c)
     {
         unchecked
         {
             if (a >= b && b >= c)
             {
-                int x = ((4 * a) - (3 * c) - b + 6) / 12;
+                long x = ((4 * a) - (3 * c) - b + 6) / 12;
                 if (x - (x & 1) > 2 * (a - b))
                 {
                     x = (2 * (a - b)) + 1;
@@ -327,7 +330,7 @@ internal static class JxlTransforms
 
             if (a <= b && b <= c)
             {
-                int x = ((4 * a) - (3 * c) - b - 6) / 12;
+                long x = ((4 * a) - (3 * c) - b - 6) / 12;
                 if (x + (x & 1) < 2 * (a - b))
                 {
                     x = (2 * (a - b)) - 1;

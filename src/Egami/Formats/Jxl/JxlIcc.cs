@@ -393,46 +393,17 @@ internal static class JxlIcc
     {
         int len = bytes.Length;
         byte[] output = new byte[len];
-        int n = 0;
-        if (width == 2)
+        int height = (len + width - 1) / width;
+        int s = 0;
+        int j = 0;
+        for (int i = 0; i < len; i++)
         {
-            int height = len / 2;
-            int odd = len % 2;
-            for (int i = 0; i < height; i++)
+            output[i] = bytes[j];
+            j += height;
+            if (j >= len)
             {
-                output[n++] = bytes[i];
-                output[n++] = bytes[i + height + odd];
+                j = ++s;
             }
-
-            if (odd != 0)
-            {
-                output[n] = bytes[height];
-            }
-
-            return output;
-        }
-
-        int step = len / 4;
-        int wide = len % 4;
-        for (int i = 0; i < step; i++)
-        {
-            int at = i;
-            for (int k = 0; k < wide; k++)
-            {
-                output[n++] = bytes[at];
-                at += step + 1;
-            }
-
-            for (int k = wide; k < 4; k++)
-            {
-                output[n++] = bytes[at];
-                at += step;
-            }
-        }
-
-        for (int k = 1; k <= wide; k++)
-        {
-            output[n++] = bytes[((step + 1) * k) - 1];
         }
 
         return output;

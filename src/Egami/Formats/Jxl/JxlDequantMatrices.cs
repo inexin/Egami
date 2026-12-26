@@ -160,24 +160,16 @@ internal sealed class JxlDequantMatrices
             case 0:
                 return Default(index) with { IsDefault = true };
             case 1:
-                return new Encoding(Kind.Hornuss) { Params = Fixed(r, 3) };
+                return new Encoding(Kind.Hornuss) { Params = Times64(Fixed(r, 3), 3) };
             case 2:
-                return new Encoding(Kind.Dct2) { Params = Fixed(r, 6) };
+                return new Encoding(Kind.Dct2) { Params = Times64(Fixed(r, 6), 6) };
             case 3:
                 return new Encoding(Kind.Dct4) { Params = Fixed(r, 2), DctParams = DctParams(r) };
             case 4:
                 return new Encoding(Kind.Dct4x8) { Params = Fixed(r, 1), DctParams = DctParams(r) };
             case 5:
                 {
-                    float[][] p = Fixed(r, 9);
-                    foreach (float[] row in p)
-                    {
-                        for (int k = 0; k < 6; k++)
-                        {
-                            row[k] *= 64;
-                        }
-                    }
-
+                    float[][] p = Times64(Fixed(r, 9), 6);
                     return new Encoding(Kind.Afv) { Params = p, DctParams = DctParams(r), Dct4x4Params = DctParams(r) };
                 }
 
@@ -194,6 +186,20 @@ internal sealed class JxlDequantMatrices
                     return new Encoding(Kind.Raw) { Denominator = denominator, Raw = [image.Channels[0].Data, image.Channels[1].Data, image.Channels[2].Data] };
                 }
         }
+    }
+
+    // The first parameters of these encodings are stored over 64 (I.2.4).
+    private static float[][] Times64(float[][] p, int count)
+    {
+        foreach (float[] row in p)
+        {
+            for (int k = 0; k < count; k++)
+            {
+                row[k] *= 64;
+            }
+        }
+
+        return p;
     }
 
     private static float[][] Fixed(JxlBitReader r, int n)
