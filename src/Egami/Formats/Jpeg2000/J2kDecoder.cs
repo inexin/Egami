@@ -124,10 +124,10 @@ internal sealed class J2kDecoder
 
         J2kImage image = new() { Planes = planes, RowOffsets = offsets, Widths = widths, Heights = heights, Components = _stream.Components };
         _stream.SplitPackedHeaders();
+        CountStructures(y0, y1, window);
         for (int t = 0; t < _stream.TileCount; t++)
         {
-            (int tx0, int ty0, int tx1, int ty1) = _stream.TileRect(t);
-            if (ty1 <= y0 || ty0 >= y1 || (window is { } w && !Touches(w, tx0, ty0, tx1, ty1)))
+            if (!Decodes(t, y0, y1, window))
             {
                 continue;
             }
@@ -140,14 +140,6 @@ internal sealed class J2kDecoder
                 continue;
             }
 
-            // Every tile builds each component's resolutions, bands and precincts: a codestream of many components and many
-            // tiny tiles would build far more of them than the image has samples.
-            _structures += (long)_stream.Components.Length * (_stream.CodingStyle(tile, 0).Levels + 2);
-            if (_structures > (Samples() / 4) + (1 << 20))
-            {
-                throw new InvalidDataException("The codestream has far more tiles and components than its samples can fill.");
-            }
-
             if (DecodeTile(tile, image, window))
             {
                 image.Truncated = true;
@@ -156,6 +148,38 @@ internal sealed class J2kDecoder
 
         image.Truncated |= _stream.Truncated;
         return image;
+    }
+
+    private bool Decodes(int tile, int y0, int y1, J2kWindow? window)
+    {
+        (int tx0, int ty0, int tx1, int ty1) = _stream.TileRect(tile);
+        return ty1 > y0 && ty0 < y1 && (window is not { } w || Touches(w, tx0, ty0, tx1, ty1));
+    }
+
+    /// <summary>
+    /// Every tile builds each component's resolutions, bands and precincts: counts those of the tiles about to be decoded,
+    /// added to the ones before, and fails before building any when there are far more than the image has samples.
+    /// </summary>
+    private void CountStructures(int y0, int y1, J2kWindow? window)
+    {
+        long limit = (Samples() / 4) + (1 << 20);
+        for (int t = 0; t < _stream.TileCount; t++)
+        {
+            if (_stream.Tiles[t] is not { } tile || !Decodes(t, y0, y1, window))
+            {
+                continue;
+            }
+
+            for (int c = 0; c < _stream.Components.Length; c++)
+            {
+                _structures += _stream.Levels(tile, c) + 2;
+            }
+
+            if (_structures > limit)
+            {
+                throw new InvalidDataException("The codestream has far more tiles and components than its samples can fill.");
+            }
+        }
     }
 
     private long Samples()
@@ -229,12 +253,13 @@ internal sealed class J2kDecoder
                 throw new InvalidDataException($"Component {c} has an NLT table and the reversible wavelet, which cannot undo it.");
             }
 
-            if (Wide(c) && (tc.RoiShift != 0 || (!tc.Style.Reversible && !component.Signed)))
+            bool isWide = Wide(c, components);
+            if (isWide && _stream.OpenExr && (tc.RoiShift != 0 || (!tc.Style.Reversible && !component.Signed)))
             {
                 throw new UnsupportedFormatException($"Component {c} has samples of more than 30 bits with a region of interest, or unsigned with the irreversible wavelet, which Egami does not read.");
             }
 
-            if (Wide(c) && tc.Style.Reversible)
+            if (isWide && tc.Style.Reversible)
             {
                 wide ??= new long[count][];
                 wide[c] = Rent<long>(size);
@@ -405,10 +430,19 @@ internal sealed class J2kDecoder
     }
 
     /// <summary>
-    /// Whether a component has more than 30 bits, as OpenEXR's float and uint channels do: with the reversible wavelet its
-    /// coefficients can then need more than 32.
+    /// Whether a component's coefficients can need more than 32 bits with the reversible wavelet: in an OpenEXR chunk, its
+    /// float and uint channels of more than 30 bits; else 28 bits or more, and the other components a transform joins to one.
     /// </summary>
-    private bool Wide(int c) => _stream.OpenExr && _stream.Components[c].Precision > 30;
+    private bool Wide(int c, J2kTileComponent[] components)
+    {
+        if (_stream.OpenExr)
+        {
+            return _stream.Components[c].Precision > 30;
+        }
+
+        bool Deep(int i) => components[i].Style.Reversible && _stream.Components[i].Precision >= 28;
+        return Deep(c) || (c < 3 && components.Length >= 3 && components[c].Style.Reversible && components[0].Style.Mct == 1 && (Deep(0) || Deep(1) || Deep(2)));
+    }
 
     private void RunTier1(List<(J2kCodeBlock Block, J2kBand Band, int Component, int Offset)> work, J2kTileComponent[] components, int[]?[] integers, float[]?[] floats, long[]?[]? wide, int[] tops)
     {
@@ -419,14 +453,7 @@ internal sealed class J2kDecoder
                 (J2kCodeBlock block, J2kBand band, int c, int offset) = work[i];
                 J2kTileComponent tc = components[c];
                 int stride = tc.Resolutions[tops[c]].Width;
-                if (wide?[c] is { } longs)
-                {
-                    tier1.DecodeWide(block, band, tc, longs, offset, stride);
-                }
-                else
-                {
-                    tier1.Decode(block, band, tc, integers[c], floats[c], offset, stride);
-                }
+                tier1.Decode(block, band, tc, integers[c], floats[c], offset, stride, wide?[c]);
             }
         }
 
@@ -579,9 +606,9 @@ internal sealed class J2kDecoder
     }
 
     /// <summary>
-    /// <see cref="Store(J2kTileComponent, int, int, int[], float[], J2kImage)"/> for a 32-bit component: the plane takes the
-    /// low 32 bits of each level-shifted sample, without clamping. OpenEXR's files need that: their encoder codes a uint
-    /// sample as the signed integer of the same bits, so one of 2^31 or more lies below the unsigned range until it wraps.
+    /// <see cref="Store(J2kTileComponent, int, int, int[], float[], J2kImage)"/> for 64-bit coefficients. In an OpenEXR
+    /// chunk the plane takes the low 32 bits of each level-shifted sample, without clamping: its encoder codes a uint sample
+    /// as the signed integer of the same bits, so one of 2^31 or more lies below the unsigned range until it wraps.
     /// </summary>
     private void Store(J2kTileComponent tc, int top, int c, long[] samples, J2kImage image)
     {
@@ -592,6 +619,14 @@ internal sealed class J2kDecoder
         int planeWidth = image.Widths[c];
         int[] plane = image.Planes[c];
         long shift = component.Signed ? 0 : 1L << (component.Precision - 1);
+        long min = long.MinValue;
+        long max = long.MaxValue;
+        if (!_stream.OpenExr)
+        {
+            min = component.Signed ? -(1L << (component.Precision - 1)) : 0;
+            max = min + (1L << component.Precision) - 1;
+        }
+
         int w = res.Width;
         int from = Math.Max(0, originY - res.Y0);
         int to = Math.Min(res.Height, originY + image.Heights[c] - res.Y0);
@@ -604,15 +639,19 @@ internal sealed class J2kDecoder
             if (Vector.IsHardwareAccelerated)
             {
                 Vector<long> add = new(shift);
+                Vector<long> low = new(min);
+                Vector<long> high = new(max);
                 for (; x <= w - (2 * Vector<long>.Count); x += 2 * Vector<long>.Count)
                 {
-                    Vector.Narrow(new Vector<long>(source[x..]) + add, new Vector<long>(source[(x + Vector<long>.Count)..]) + add).CopyTo(target[x..]);
+                    Vector<long> first = Vector.Min(Vector.Max(new Vector<long>(source[x..]) + add, low), high);
+                    Vector<long> second = Vector.Min(Vector.Max(new Vector<long>(source[(x + Vector<long>.Count)..]) + add, low), high);
+                    Vector.Narrow(first, second).CopyTo(target[x..]);
                 }
             }
 
             for (; x < w; x++)
             {
-                target[x] = (int)(source[x] + shift);
+                target[x] = (int)Math.Clamp(source[x] + shift, min, max);
             }
 
             if (complement != 0)
@@ -666,7 +705,7 @@ internal sealed class J2kDecoder
     }
 
     /// <summary>Rounds (half to even), level-shifts and clamps a row of float samples.</summary>
-    private static void StoreRow(ReadOnlySpan<float> source, Span<int> target, int shift, int min, int max)
+    internal static void StoreRow(ReadOnlySpan<float> source, Span<int> target, int shift, int min, int max)
     {
         int x = 0;
         if (Vector.IsHardwareAccelerated)
@@ -679,13 +718,18 @@ internal sealed class J2kDecoder
             for (; x + Vector<int>.Count <= source.Length; x += Vector<int>.Count)
             {
                 Vector<float> v = Vector.Min(Vector.Max(Vector.Round(new Vector<float>(source[x..])), lowF), highF);
-                (Vector.ConvertToInt32(v) + add).CopyTo(target[x..]);
+                Vector.Min(Vector.ConvertToInt32(v) + add, high).CopyTo(target[x..]);
             }
         }
 
+        // Past 24 bits the float limits can round up past the integer ones, so the integers are clamped too.
+        long from = (long)min - shift;
+        long to = (long)max - shift;
         for (; x < source.Length; x++)
         {
-            target[x] = (int)Math.Clamp(MathF.Round(source[x]) + (long)shift, min, max);
+            float rounded = MathF.Round(source[x]);
+            long value = float.IsNaN(rounded) ? 0 : (long)Math.Clamp(rounded, int.MinValue, int.MaxValue);
+            target[x] = (int)Math.Clamp(value, from, to) + shift;
         }
     }
 }

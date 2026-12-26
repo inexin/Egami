@@ -49,7 +49,9 @@ public enum JpegTransformEdges
 {
     /// <summary>
     /// Drops the partial MCU from an edge that is mirrored, so the image loses up to 15 pixels there (up to 7 for gray), as
-    /// <c>jpegtran -trim</c> does. Edges that stay in place keep every pixel.
+    /// <c>jpegtran -trim</c> does. Edges that stay in place keep every pixel. A mirrored side shorter than one MCU
+    /// stays as it is, or for <see cref="JpegTransformOperation.AutoOrient"/> without a crop nothing is turned and the orientation
+    /// is kept (both reported as <c>Jpeg.TransformSkipped</c>).
     /// </summary>
     Trim,
 
@@ -90,7 +92,8 @@ public sealed class JpegTransformOptions
 
     /// <summary>
     /// Gets whether the result keeps only the luma component, a gray image with no loss, as <c>jpegtran -grayscale</c> does.
-    /// Applies to YCbCr files; gray files are unchanged, and RGB, CMYK and YCCK files throw <see cref="NotSupportedException"/>.
+    /// Applies to YCbCr files; gray files are unchanged, and RGB, CMYK and YCCK files, or one whose luma is sampled below its
+    /// chroma, throw <see cref="NotSupportedException"/>.
     /// </summary>
     public bool Grayscale { get; init; }
 

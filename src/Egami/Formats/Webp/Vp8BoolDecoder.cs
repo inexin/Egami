@@ -18,6 +18,7 @@ internal struct Vp8BoolDecoder
     private int _bits;
     private uint _range;
     private bool _eof;
+    private bool _pastEnd;
 
     /// <summary>Starts decoding <paramref name="length"/> bytes of <paramref name="data"/> from <paramref name="offset"/>.</summary>
     internal Vp8BoolDecoder(byte[] data, int offset, int length)
@@ -29,6 +30,7 @@ internal struct Vp8BoolDecoder
         _bits = -8;
         _range = 255 - 1;
         _eof = false;
+        _pastEnd = false;
 
         // Nothing is read until the first bit: fed in pieces, a partition may not have arrived yet.
     }
@@ -36,8 +38,11 @@ internal struct Vp8BoolDecoder
     /// <summary>Gets how far into the data the decoder has loaded bytes (up to seven ahead of the bits it has used).</summary>
     internal readonly int Position => _position;
 
-    /// <summary>Gets whether decoding has gone past the end of the data (zero bits were read in its place).</summary>
-    internal readonly bool PastEnd => _eof && _bits < 0;
+    /// <summary>
+    /// Gets whether decoding has gone past the end of the data (zero bits were read in its place). It stays true: each further
+    /// zero byte refills the window, which would otherwise hide that the data ran out.
+    /// </summary>
+    internal readonly bool PastEnd => _pastEnd || (_eof && _bits < 0);
 
     /// <summary>Decodes one bit whose probability of being 0 is <paramref name="probability"/> / 256.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -204,6 +209,7 @@ internal struct Vp8BoolDecoder
             // Past the end: keep reading zeros.
             _value <<= 8;
             _bits += 8;
+            _pastEnd = true;
         }
     }
 }

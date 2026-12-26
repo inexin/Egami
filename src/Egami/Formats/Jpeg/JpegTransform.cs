@@ -122,7 +122,23 @@ internal static class JpegTransformer
             WarningList warnings = new();
             warnings.AddRange(header.Metadata.WarningList);
             using JpegDecoder<Gray8> decoder = new(header, ReaderOptions.Default, warnings, fastUpsampling: false, scale: 1);
-            Plan plan = new(header, decoder, options);
+            Plan plan = new(header, decoder, options, keepStored: false);
+            // A crop inside the partial MCUs stays unmirrored as jpegtran leaves it, which only auto-orientation has to say.
+            if (plan.LeftUnmirrored && (options.Crop is null || plan.AutoOriented))
+            {
+                // Half a turn is no longer the orientation the file names, so nothing is turned and the tag stays. A crop is in
+                // the turned image's coordinates, so with one the turn goes ahead.
+                if (plan.AutoOriented && options.Crop is null)
+                {
+                    plan = new(header, decoder, options, keepStored: true);
+                    warnings.Add("Jpeg.TransformSkipped", "An edge to mirror has no whole MCU, so the image was not turned and keeps its EXIF orientation.");
+                }
+                else
+                {
+                    warnings.Add("Jpeg.TransformSkipped", "An edge to mirror has no whole MCU, so it was not mirrored.");
+                }
+            }
+
             decoder.DecodeCoefficients(input);
             using JpegBitWriter writer = new(destination);
             writer.Marker(JpegMarker.Soi);
@@ -315,7 +331,7 @@ internal static class JpegTransformer
         private readonly int _limit;
         private readonly byte[] _from;
 
-        internal Plan(JpegHeader header, JpegDecoder<Gray8> decoder, JpegTransformOptions options)
+        internal Plan(JpegHeader header, JpegDecoder<Gray8> decoder, JpegTransformOptions options, bool keepStored)
         {
             _header = header;
             _decoder = decoder;
@@ -324,8 +340,9 @@ internal static class JpegTransformer
                 throw new ArgumentOutOfRangeException(nameof(options), "The operation or edge mode is not one of the defined values.");
             }
 
-            AutoOriented = options.Operation == JpegTransformOperation.AutoOrient;
-            Operation = AutoOriented ? Upright(header.Metadata.Exif?.Orientation ?? ImageOrientation.Normal) : options.Operation;
+            AutoOriented = options.Operation == JpegTransformOperation.AutoOrient && !keepStored;
+            Operation = keepStored ? JpegTransformOperation.None
+                : AutoOriented ? Upright(header.Metadata.Exif?.Orientation ?? ImageOrientation.Normal) : options.Operation;
             (_transpose, _flipX, _flipY) = Operation switch
             {
                 JpegTransformOperation.FlipHorizontal => (false, true, false),
@@ -344,6 +361,12 @@ internal static class JpegTransformer
                 if (header.ColorSpace != JpegColorSpace.YCbCr)
                 {
                     throw new NotSupportedException($"Only YCbCr JPEG can drop its color losslessly; this file is {header.ColorSpace}.");
+                }
+
+                (int lumaH, int lumaV) = decoder.Sampling(0);
+                if (header.Components.Select((_, i) => decoder.Sampling(i)).Any(s => s.H > lumaH || s.V > lumaV))
+                {
+                    throw new NotSupportedException("This file samples its luma below its chroma, so it has no full-size gray image to keep.");
                 }
 
                 Gray = true;
@@ -381,8 +404,9 @@ internal static class JpegTransformer
 
             _cropX = x;
             _cropY = y;
-            Width = Edge(_flipX, width, x, _fullColumns, unitWidth, options.Edges, "right");
-            Height = Edge(_flipY, height, y, _fullRows, unitHeight, options.Edges, "bottom");
+            Width = Edge(_flipX, width, x, _fullColumns, unitWidth, options.Edges, "right", out bool rightLeft);
+            Height = Edge(_flipY, height, y, _fullRows, unitHeight, options.Edges, "bottom", out bool bottomLeft);
+            LeftUnmirrored = rightLeft || bottomLeft;
             McusX = (Width + unitWidth - 1) / unitWidth;
             McusY = (Height + unitHeight - 1) / unitHeight;
 
@@ -396,6 +420,9 @@ internal static class JpegTransformer
 
         /// <summary>Gets whether the operation came from the EXIF orientation, which is then reset.</summary>
         internal bool AutoOriented { get; }
+
+        /// <summary>Gets whether trimming found no whole MCU to keep on a mirrored axis, which therefore stays as it is.</summary>
+        internal bool LeftUnmirrored { get; }
 
         /// <summary>Gets whether blocks move at all.</summary>
         internal bool Moved => Operation != JpegTransformOperation.None;
@@ -419,8 +446,9 @@ internal static class JpegTransformer
         /// Returns the result's size along one axis. A mirrored axis with a partial MCU inside the area is trimmed back to whole
         /// MCUs (jpegtran's trim_right_edge rule, which also leaves an area inside the partial MCU alone), or refused when strict.
         /// </summary>
-        private static int Edge(bool mirrored, int size, int offset, int fullUnits, int unit, JpegTransformEdges edges, string side)
+        private static int Edge(bool mirrored, int size, int offset, int fullUnits, int unit, JpegTransformEdges edges, string side, out bool unmirrored)
         {
+            unmirrored = false;
             int units = size / unit;
             bool partial = mirrored && offset + units >= fullUnits && size > (fullUnits - offset) * unit;
             if (!partial || edges == JpegTransformEdges.Keep)
@@ -433,6 +461,7 @@ internal static class JpegTransformer
                 throw new InvalidOperationException($"The {side} edge is not a whole number of {unit}-pixel MCUs, so it cannot be mirrored losslessly. Use JpegTransformEdges.Trim or Keep.");
             }
 
+            unmirrored = units == 0;
             return units > 0 && offset + units == fullUnits ? units * unit : size;
         }
 
@@ -440,19 +469,32 @@ internal static class JpegTransformer
         internal void Write(JpegBitWriter writer, EgamiInput input, JpegTransformOptions options)
         {
             bool sixteen = false;
-            List<int> slots = [];
-            foreach (int s in _source)
+            // A slot may have been redefined between scans: each component keeps the table it was coded with, and a table that
+            // differs from the one in its slot moves to a free one (four components, four slots).
+            ushort[]?[] tables = new ushort[]?[4];
+            int[] quantSlots = new int[_source.Length];
+            for (int i = 0; i < _source.Length; i++)
             {
-                int slot = _header.Components[s].QuantTable;
-                if (!slots.Contains(slot))
+                int slot = _header.Components[_source[i]].QuantTable;
+                ushort[] latched = _decoder.LatchedTable(_source[i]) ?? _header.QuantTables[slot]!;
+                if (tables[slot] is ushort[] taken && !taken.AsSpan().SequenceEqual(latched))
                 {
-                    slots.Add(slot);
+                    int same = Array.FindIndex(tables, t => t is not null && t.AsSpan().SequenceEqual(latched));
+                    slot = same >= 0 ? same : Array.IndexOf(tables, null);
                 }
+
+                tables[slot] = latched;
+                quantSlots[i] = slot;
             }
 
-            foreach (int slot in slots.Order())
+            for (int slot = 0; slot < tables.Length; slot++)
             {
-                ushort[] table = _transpose ? Transposed(_header.QuantTables[slot]!) : _header.QuantTables[slot]!;
+                if (tables[slot] is not ushort[] stored)
+                {
+                    continue;
+                }
+
+                ushort[] table = _transpose ? Transposed(stored) : stored;
                 bool wide = table.Any(q => q > byte.MaxValue);
                 sixteen |= wide;
                 byte[] dqt = new byte[wide ? 129 : 65];
@@ -483,7 +525,7 @@ internal static class JpegTransformer
                 JpegFrameComponent c = _header.Components[_source[i]];
                 sof[6 + (3 * i)] = (byte)c.Id;
                 sof[7 + (3 * i)] = (byte)((_h[i] << 4) | _v[i]);
-                sof[8 + (3 * i)] = (byte)c.QuantTable;
+                sof[8 + (3 * i)] = (byte)quantSlots[i];
             }
 
             byte marker = options.Arithmetic
@@ -734,7 +776,9 @@ internal static class JpegTransformer
             ReadOnlySpan<byte> from = _from;
             ReadOnlySpan<short> sign = s_signs.AsSpan((flipX ? 64 : 0) + (flipY ? 128 : 0), 64);
             int limit = _limit;
-            for (int k = 0; k < 64; k++)
+            // The DC (first, and never negated) reaches one further down: a black 8-bit block at a step of 1 is -1024.
+            target[0] = (short)Math.Clamp((int)block[from[0]], -limit - 1, limit);
+            for (int k = 1; k < 64; k++)
             {
                 target[k] = (short)Math.Clamp(block[from[k]] * sign[k], -limit, limit);
             }

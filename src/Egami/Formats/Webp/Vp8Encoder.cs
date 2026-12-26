@@ -27,6 +27,12 @@ internal sealed record Vp8EncoderOptions
     /// <summary>Gets the number of token partitions, 1, 2, 4 or 8; macroblock rows take turns. One is smallest; more let decoders work in parallel.</summary>
     internal int Partitions { get; init; } = 1;
 
+    /// <summary>Gets the most bytes the first partition may hold: its size has 19 bits (RFC 6386, 9.1). Tests lower it.</summary>
+    internal int MaxModeBytes { get; init; } = (1 << 19) - 1;
+
+    /// <summary>Gets the most bytes a token partition before the last may hold: its size has 24 bits (RFC 6386, 9.5). Tests lower it.</summary>
+    internal int MaxPartitionBytes { get; init; } = (1 << 24) - 1;
+
     /// <summary>Gets a quantizer index, 0 to 127, that replaces the quality's and turns segments off; null to use the quality.</summary>
     internal int? Quantizer { get; init; }
 
@@ -104,7 +110,6 @@ internal sealed partial class Vp8Encoder
     private const int UOff = 16;
     private const int VOff = 24;
     private const int C0 = S + 8;
-    private const int MaxPartition0 = (1 << 19) - 1;
 
     private static readonly int[] ScanY = BuildScanY();
     private static readonly int[] ScanUv = [UOff, UOff + 4, UOff + (4 * S), UOff + (4 * S) + 4, VOff, VOff + 4, VOff + (4 * S), VOff + (4 * S) + 4];
@@ -206,23 +211,38 @@ internal sealed partial class Vp8Encoder
 
     private byte[] EncodeFrame()
     {
+        _partitionsUsed = 0;
+        bool recode = true;
         while (true)
         {
-            if (_inter is null)
+            if (recode)
             {
-                MainLoop();
-            }
-            else
-            {
-                InterLoop();
+                if (_inter is null)
+                {
+                    MainLoop();
+                }
+                else
+                {
+                    InterLoop();
+                }
+
+                FinalizeProbabilities();
+                AdjustFilterStrength();
             }
 
-            FinalizeProbabilities();
-            AdjustFilterStrength();
+            recode = true;
             using Vp8BoolEncoder first = _inter is null ? WritePartition0() : WriteInterPartition0();
             ReadOnlySpan<byte> p0 = first.Finish();
-            if (p0.Length > MaxPartition0)
+            if (p0.Length > _options.MaxModeBytes)
             {
+                // An inter frame's mode data is mostly vectors: drop the splits, then the new vectors, before halving 4x4 modes.
+                if (_inter is not null && _headerSaving < 2)
+                {
+                    _headerSaving++;
+                    _maxI4HeaderBits = 0;
+                    continue;
+                }
+
                 if (_maxI4HeaderBits == 0)
                 {
                     throw new NotSupportedException("The image needs more mode data than one VP8 frame header holds; encode it lossless or smaller.");
@@ -249,11 +269,35 @@ internal sealed partial class Vp8Encoder
                 }
             }
 
+            if (TooLongForItsSizeField(_parts))
+            {
+                // More partitions make each shorter; with one, no size is written. The macroblocks are coded as they were.
+                _partitionsUsed = PartitionCount < 8 ? PartitionCount * 2 : 1;
+                recode = false;
+                continue;
+            }
+
             return Assemble(p0, _parts);
         }
     }
 
-    private int PartitionCount => _options.Partitions is 2 or 4 or 8 ? _options.Partitions : 1;
+    private bool TooLongForItsSizeField(byte[][] parts)
+    {
+        for (int i = 0; i < parts.Length - 1; i++)
+        {
+            if (parts[i].Length > _options.MaxPartitionBytes)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private int PartitionCount => _partitionsUsed > 0 ? _partitionsUsed : _options.Partitions is 2 or 4 or 8 ? _options.Partitions : 1;
+
+    // The partition count that replaces the asked one when a partition grew past what its size field holds; 0 for none.
+    private int _partitionsUsed;
 
     // The token partitions of the frame encoded last, kept so its header can be written again with another filter level.
     private byte[][] _parts = [];

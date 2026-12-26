@@ -54,6 +54,56 @@ public class JpegXrDecodeTests
         Assert.Equal(channels, compared);
     }
 
+    // jxrlib's thumbnails are no reference for these: its colors there are not those of its full decode.
+    [Theory]
+    [InlineData("cmyka32", 0, 4)]
+    [InlineData("cmyka32", 0, 16)]
+    [InlineData("gray16-lossless", 1, 4)]
+    [InlineData("gray16-lossless", 1, 16)]
+    public void AReducedLoadHasTheColorsOfTheWholeImage(string name, int shiftBits, int scale)
+    {
+        byte[] data = Read(name);
+        if (shiftBits != 0)
+        {
+            // SHIFT_BITS is the second byte of a sixteen bit gray image's plane header, after the sixteen byte image header.
+            int shiftAt = data.AsSpan().IndexOf("WMPHOTO\0"u8) + 17;
+            Assert.Equal((0, 0), (data[shiftAt - 1], data[shiftAt]));
+            data[shiftAt] = (byte)shiftBits;
+        }
+
+        RasterInfo info = Raster.Probe(data);
+        Size size = new((info.Width + scale - 1) / scale, (info.Height + scale - 1) / scale);
+        using Raster<Rgba16> whole = Raster.Load<Rgba16>(data);
+        using Raster<Rgba16> reduced = Raster.Load<Rgba16>(data, options: new JpegXrReaderOptions { MinimumSize = size });
+        Assert.Equal((size.Width, size.Height), (reduced.Width, reduced.Height));
+
+        // Only the reduced pixels made wholly of the image's own: the others take in the padding past its edges.
+        (int width, int height) = (info.Width / scale, info.Height / scale);
+        (double r, double g, double b, double a) expected = Mean(whole, width * scale, height * scale);
+        (double r, double g, double b, double a) actual = Mean(reduced, width, height);
+        const double Tolerance = 0.08 * ushort.MaxValue;
+        Assert.Equal(expected.r, actual.r, Tolerance);
+        Assert.Equal(expected.g, actual.g, Tolerance);
+        Assert.Equal(expected.b, actual.b, Tolerance);
+        Assert.Equal(expected.a, actual.a, Tolerance);
+
+        static (double R, double G, double B, double A) Mean(Raster<Rgba16> raster, int width, int height)
+        {
+            double r = 0, g = 0, b = 0, a = 0;
+            for (int y = 0; y < height; y++)
+            {
+                for (int x = 0; x < width; x++)
+                {
+                    Rgba16 pixel = raster.Row(y)[x];
+                    (r, g, b, a) = (r + pixel.R, g + pixel.G, b + pixel.B, a + pixel.A);
+                }
+            }
+
+            double count = (double)width * height;
+            return (r / count, g / count, b / count, a / count);
+        }
+    }
+
     [Theory]
     [MemberData(nameof(Decodable))]
     public void ARegionIsThatPartOfTheWholeAtEveryScale(string name)
@@ -260,6 +310,81 @@ public class JpegXrDecodeTests
         Assert.Equal(300, raster.Metadata.Resolution?.X);
         Assert.Equal(ImageOrientation.Rotate90, Raster.Probe(data).Orientation);
         Assert.Equal(xmp, Raster.ReadMetadata(data).Xmp.ToArray());
+    }
+
+    [Theory]
+    [InlineData("rgb24-420-legacy")]
+    [InlineData("rgb24-422-legacy")]
+    [InlineData("rgb24-444-legacy")]
+    [InlineData("rgb24-columns-legacy")]
+    public void ARegionAlongTheBottomOfAnOldStreamMatchesTheWholeImage(string name)
+    {
+        byte[] data = Read(name);
+        using Raster<Rgb8> whole = Raster.Load<Rgb8>(data);
+        for (int x = 0; x < whole.Width; x += 8)
+        {
+            Rect region = new(x, whole.Height - 8, 8, 8);
+
+            using Raster<Rgb8> part = Raster.Load<Rgb8>(data, options: new ReaderOptions { Region = region });
+
+            for (int y = 0; y < part.Height; y++)
+            {
+                Assert.True(whole.Row(region.Y + y).Slice(x, part.Width).SequenceEqual(part.Row(y)), $"Row {y} of {region} differs.");
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData(31)]
+    [InlineData(33)]
+    [InlineData(127)]
+    [InlineData(159)]
+    [InlineData(255)]
+    public void ADarkChannelBesideABrightOneComesOutDark(int exponent)
+    {
+        // Fixed point values, the exponent above a mantissa of seven bits: a red one, no green and the smallest of blues.
+        int[] values = [exponent << 7, 0, 255, 0];
+
+        JpegXrDecoder.SharedExponent(values, 1, 0);
+
+        Assert.Equal([128, 0, 0, exponent], values);
+    }
+
+    [Fact]
+    public void TheContainersRotationStaysBesideOtherExifTags()
+    {
+        byte[] software = "test\0"u8.ToArray();
+        byte[] turned = WithTags(Read("rgb24-444-tiles"), (0x0131, 2, software.Length, software), (0xBC02, 4, 1, BitConverter.GetBytes(4)));
+        byte[] tagged = WithTags(Read("rgb24-444-tiles"), (0x0112, 3, 1, BitConverter.GetBytes((ushort)6)));
+
+        // The same file with the transformation tag (0xBC02) renamed away.
+        byte[] silent = [.. tagged];
+        int transformation = silent.AsSpan().LastIndexOf([(byte)0x02, (byte)0xBC, (byte)0x04, (byte)0x00]);
+        silent[transformation] = 0x03;
+
+        using Raster raster = Raster.Load(turned);
+        using Raster identity = Raster.Load(tagged);
+        using Raster untagged = Raster.Load(silent);
+
+        Assert.Equal(ImageOrientation.Rotate90, raster.Metadata.Exif!.Orientation);
+        Assert.Equal(ImageOrientation.Rotate90, Raster.ReadMetadata(turned).Exif!.Orientation);
+        Assert.True(raster.Metadata.Exif.TryGet(new ExifKey(0x0131, ExifIfd.Primary), out _));
+
+        // The transformation tag, here none, is what the file says; without one, an orientation tag stands.
+        Assert.Equal(ImageOrientation.Normal, identity.Metadata.Exif!.Orientation);
+        Assert.Equal(ImageOrientation.Rotate90, untagged.Metadata.Exif!.Orientation);
+    }
+
+    [Fact]
+    public void StoredSamplesCountWhatTheDecoderHolds()
+    {
+        // The samples are 36,864 bytes and the decoder's rows about as many again.
+        byte[] data = Read("rgb24-444-tiles");
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxTotalBytes = 60_000 }, MaxParallelism = 1 };
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => SampleImage.Load(data, context));
+
+        Assert.Equal(nameof(SafetyLimits.MaxTotalBytes), e.LimitName);
     }
 
     [Fact]

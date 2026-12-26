@@ -104,6 +104,7 @@ internal sealed class JpegLosslessWriter<TPixel> : RowEncoder<TPixel>
     private readonly JpegBitWriter _writer;
     private readonly JpegLosslessScan _scan;
     private readonly JpegWriterOptions _options;
+    private readonly Rgba8? _background;
     private readonly Kind _kind;
     private readonly int _width;
     private readonly int _height;
@@ -173,7 +174,9 @@ internal sealed class JpegLosslessWriter<TPixel> : RowEncoder<TPixel>
         }
 
         _wide = ArrayPool<ushort>.Shared.Rent(_width * 4);
-        _composited = jpeg.Background is null ? null : new Rgb16[_width];
+        // CMYK pixels have no alpha, so a background has nothing to fill and must not send their inks through RGB.
+        _background = TPixel.Layout.ChannelOrder == PixelChannelOrder.Cmyk ? null : jpeg.Background;
+        _composited = _background is null ? null : new Rgb16[_width];
 
         // 8-bit pixels written at 8 bits as their own components convert straight to bytes, which is the same as the 16-bit
         // path's widen and round back.
@@ -183,7 +186,7 @@ internal sealed class JpegLosslessWriter<TPixel> : RowEncoder<TPixel>
             PixelChannelOrder.Cmyk => Kind.Cmyk,
             _ => Kind.Rgb,
         };
-        _narrow = source == 8 && _precision == 8 && jpeg.Background is null && _kind == natural ? ArrayPool<byte>.Shared.Rent(_width * _count) : null;
+        _narrow = source == 8 && _precision == 8 && _background is null && _kind == natural ? ArrayPool<byte>.Shared.Rent(_width * _count) : null;
         _writer = new JpegBitWriter(output);
         _writer.Marker(JpegMarker.Soi);
         if (_kind == Kind.Gray)
@@ -283,7 +286,7 @@ internal sealed class JpegLosslessWriter<TPixel> : RowEncoder<TPixel>
         }
 
         Span<ushort> wide = _wide.AsSpan(0, _width * _count);
-        if (_options.Background is Rgba8 background)
+        if (_background is Rgba8 background)
         {
             Span<Rgba16> rgba = MemoryMarshal.Cast<ushort, Rgba16>(_wide.AsSpan(0, _width * 4));
             PixelConvert.Convert(row, rgba);

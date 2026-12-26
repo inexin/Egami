@@ -163,8 +163,12 @@ internal static class ExrHeaderReader
     /// <summary>The bound window coordinates stay within, as in OpenEXR.</summary>
     private const int MaxCoordinate = int.MaxValue / 2;
 
-    /// <summary>Reads every header and the chunk table from the start of <paramref name="data"/>; returns the parts and where the table ended.</summary>
-    internal static List<ExrPartHeader> Read(ReadOnlySpan<byte> data, EgamiInput input)
+    /// <summary>
+    /// Reads every header and the chunk table from <paramref name="data"/>, the start of a file of <paramref name="length"/> bytes;
+    /// returns the parts and where the table ended. A <see cref="CorruptDataException"/> marked as a truncation says that a longer
+    /// start of the file may read; any other, that none will.
+    /// </summary>
+    internal static List<ExrPartHeader> Read(ReadOnlySpan<byte> data, long length, EgamiInput input)
     {
         if (data.Length < 8 || BinaryPrimitives.ReadUInt32LittleEndian(data) != Magic)
         {
@@ -195,7 +199,7 @@ internal static class ExrHeaderReader
                 throw input.Corrupt(pos, $"The file has more than {MaxParts} parts.");
             }
 
-            parts.Add(ReadPart(data, ref pos, input, multipart, tiledFlag, deepFlag));
+            parts.Add(ReadPart(data, length, ref pos, input, multipart, tiledFlag, deepFlag));
         }
         while (multipart);
 
@@ -205,13 +209,31 @@ internal static class ExrHeaderReader
         }
 
         // The chunk tables: one 64-bit offset a chunk, part after part.
+        long tables = 0;
         foreach (ExrPartHeader part in parts)
         {
             long count = part.ChunkCount;
-            if (count < 0 || count > (data.Length - pos) / 8)
+            if (count < 0 || count > (length - pos - (tables * 8)) / 8)
             {
                 throw input.Corrupt(pos, $"The chunk table of {count} entries does not fit in the file.");
             }
+
+            tables += count;
+        }
+
+        if (tables > input.Limits.MaxTotalBytes / 8)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Limits.MaxTotalBytes, tables * 8);
+        }
+
+        if (tables > (data.Length - pos) / 8)
+        {
+            throw Truncated(pos, $"The chunk tables of {tables} entries do not fit in the data.", pos + (tables * 8));
+        }
+
+        foreach (ExrPartHeader part in parts)
+        {
+            long count = part.ChunkCount;
 
             long[] offsets = new long[count];
             for (int i = 0; i < count; i++)
@@ -227,7 +249,17 @@ internal static class ExrHeaderReader
         return parts;
     }
 
-    private static ExrPartHeader ReadPart(ReadOnlySpan<byte> data, ref int pos, EgamiInput input, bool multipart, bool tiledFlag, bool deepFlag)
+    private static CorruptDataException Truncated(long offset, string problem, long needed = 0)
+    {
+        CorruptDataException error = new(ExrFormat.Info.Name, offset, problem) { IsTruncation = true };
+        error.Data[NeededBytes] = needed;
+        return error;
+    }
+
+    /// <summary>The key under which a truncation says how much of the file it takes, 0 when it does not know.</summary>
+    internal const string NeededBytes = "Egami.NeededBytes";
+
+    private static ExrPartHeader ReadPart(ReadOnlySpan<byte> data, long length, ref int pos, EgamiInput input, bool multipart, bool tiledFlag, bool deepFlag)
     {
         List<ExrHeaderEntry> attributes = [];
         List<ExrChannelInfo>? channels = null;
@@ -248,7 +280,7 @@ internal static class ExrHeaderReader
         {
             if (pos >= data.Length)
             {
-                throw input.Corrupt(pos, "The file ends inside a header.");
+                throw Truncated(pos, "The file ends inside a header.");
             }
 
             if (data[pos] == 0)
@@ -267,19 +299,24 @@ internal static class ExrHeaderReader
             string attrType = ReadString(data, ref pos, input);
             if (pos > data.Length - 4)
             {
-                throw input.Corrupt(pos, "The file ends inside a header.");
+                throw Truncated(pos, "The file ends inside a header.");
             }
 
             int size = BinaryPrimitives.ReadInt32LittleEndian(data[pos..]);
             pos += 4;
-            if (size < 0 || size > data.Length - pos)
+            if (size < 0 || size > length - pos)
             {
                 throw input.Corrupt(at, $"Attribute '{attrName}' says it holds {size} bytes, past the end of the file.");
             }
 
+            input.Limits.CheckMetadataBytes((long)pos + size);
+            if (size > data.Length - pos)
+            {
+                throw Truncated(at, $"Attribute '{attrName}' says it holds {size} bytes, past the end of the data.");
+            }
+
             ReadOnlySpan<byte> value = data.Slice(pos, size);
             pos += size;
-            input.Limits.CheckMetadataBytes(pos);
             attributes.Add(new ExrHeaderEntry(attrName, attrType, value.ToArray()));
             switch (attrName)
             {
@@ -497,6 +534,11 @@ internal static class ExrHeaderReader
     private static string ReadString(ReadOnlySpan<byte> data, ref int pos, EgamiInput input)
     {
         int end = data[pos..].IndexOf((byte)0);
+        if (end < 0 && data.Length - pos <= 255)
+        {
+            throw Truncated(pos, "The file ends inside a header name.");
+        }
+
         if (end < 0 || end > 255)
         {
             throw input.Corrupt(pos, "A header name is not terminated within 255 bytes.");

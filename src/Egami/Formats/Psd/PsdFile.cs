@@ -19,7 +19,9 @@ internal sealed class PsdFile
     private const int TransparentIndexId = 1047;
     private const int AlphaNamesId = 1006;
     private const int UnicodeAlphaNamesId = 1045;
-    private const int IccProfileId = 1039;
+    internal const int IccProfileId = 1039;
+    private const int GlobalAngleId = 1037;
+    private const int GlobalAltitudeId = 1049;
 
     public int Version { get; private set; }
 
@@ -75,6 +77,9 @@ internal sealed class PsdFile
         PsdColorMode.Cmyk => 4,
         _ => 1,
     };
+
+    /// <summary>Gets a value indicating whether every layer record was read; Load flattens only then.</summary>
+    public bool RecordsComplete { get; private set; }
 
     /// <summary>Gets whether the channel after the color ones is the flattened image's transparency.</summary>
     public bool MergedAlpha => LayerCount < 0 && Channels > ColorChannels && Mode is not (PsdColorMode.Bitmap or PsdColorMode.Multichannel);
@@ -234,7 +239,7 @@ internal sealed class PsdFile
                 break;
             }
 
-            bool needed = id is VersionInfoId or TransparentIndexId or AlphaNamesId or UnicodeAlphaNamesId || (_layered && id == IccProfileId);
+            bool needed = id is VersionInfoId or TransparentIndexId or AlphaNamesId or UnicodeAlphaNamesId || (_layered && id is IccProfileId or GlobalAngleId or GlobalAltitudeId);
             if (needed || options.ReadMetadata)
             {
                 kept += size;
@@ -355,6 +360,8 @@ internal sealed class PsdFile
             }
 
             Span<byte> head = stackalloc byte[8];
+            PsdLayerRecord? patternUser = null; // The layer the pattern tables are kept with, found once.
+            long patternBytes = 0;
             while (input.Position + 12 <= end)
             {
                 input.ReadExactly(head);
@@ -377,12 +384,14 @@ internal sealed class PsdFile
                         ReadLayerInfo(input, blockEnd, options);
                     }
                 }
-                else if (_layered && Records.Find(r => r.Has("PtFl") || r.Has("lfx2") || r.Has("lmfx") || r.Has("lfxs")) is PsdLayerRecord user
-                    && (head[4..].SequenceEqual("Patt"u8) || head[4..].SequenceEqual("Pat2"u8) || head[4..].SequenceEqual("Pat3"u8)))
+                else if (_layered && blockLength > 0
+                    && (head[4..].SequenceEqual("Patt"u8) || head[4..].SequenceEqual("Pat2"u8) || head[4..].SequenceEqual("Pat3"u8))
+                    && (patternUser ??= Records.Find(r => r.Has("PtFl") || r.Has("lfx2") || r.Has("lmfx") || r.Has("lfxs"))) is PsdLayerRecord user)
                 {
                     // The pattern tables (the layer section's global data) are kept with the first pattern fill layer's (or layer
                     // with effects') blocks, under PatternKeyPrefix and their key, where the flattener finds them.
-                    input.CheckMetadataBytes(user.Blocks.Where(b => b.Key.StartsWith(PatternKeyPrefix, StringComparison.Ordinal)).Sum(b => (long)b.Value.Length) + blockLength);
+                    patternBytes += blockLength;
+                    input.CheckMetadataBytes(patternBytes);
                     byte[] patterns = new byte[blockLength];
                     input.ReadExactly(patterns);
                     user.Blocks[$"{PatternKeyPrefix}{user.Blocks.Count}"] = patterns;
@@ -428,7 +437,10 @@ internal sealed class PsdFile
 
             long start = input.Position;
             PsdLayerRecord record = ReadRecord(input, end, ref level);
-            kept += input.Position - start + (record.Info.Name.Length * 2L);
+
+            // Only what is kept counts: the blocks that are skipped do not. It is never more than the record itself.
+            long held = 64 + (record.BlendRanges.Length * 4L) + (record.Channels.Length * 12L) + (record.Keys.Count * 8L) + record.Blocks.Sum(b => (long)b.Value.Length);
+            kept += Math.Min(input.Position - start, held) + (record.Info.Name.Length * 2L);
             input.CheckMetadataBytes(kept);
             Records.Add(record);
             Layers.Add(record.Info);
@@ -451,6 +463,7 @@ internal sealed class PsdFile
             Warnings.Add("Psd.LayerDataTruncated", "The layers' channel data runs past the end of the layer info; the missing pixels are 0.", end);
         }
 
+        RecordsComplete = true;
         _channels?.Invoke(this, input, end);
     }
 

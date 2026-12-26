@@ -162,6 +162,9 @@ internal static class JpegGainMap
                 metadata.WarningList.Add("Jpeg.GainMapDropped", $"The ISO 21496-1 gain map metadata is damaged ({problem}); the image loads as SDR only.");
                 return null;
             }
+
+            // The headrooms alone can say the base is the HDR rendition, as in HEIF and JPEG XL.
+            info = Jxl.JxlGainMap.Direction(info);
         }
 
         XmpData? xmp = header.Metadata.XmpData;
@@ -206,17 +209,17 @@ internal static class JpegGainMap
             return null;
         }
 
-        return new GainMap(info, width, height, channels, bytes, () => Decode(bytes, channels, width, height));
+        return new GainMap(info, width, height, channels, bytes, () => Decode(context, bytes, channels, width, height));
     }
 
     /// <summary>Decodes the gain map JPEG to 8-bit gray or RGB rows.</summary>
-    private static byte[] Decode(byte[] bytes, int channels, int width, int height)
+    private static byte[] Decode(EgamiContext context, byte[] bytes, int channels, int width, int height)
     {
         // The load checks the size against its limits before anything is allocated for it.
         byte[] pixels;
         if (channels == 1)
         {
-            using Raster<Gray8> gray = Raster.Load<Gray8>(bytes, options: new ReaderOptions { ReadMetadata = false, Format = JpegFormat.Info });
+            using Raster<Gray8> gray = Raster.Load<Gray8>(bytes, context, options: new ReaderOptions { ReadMetadata = false, Format = JpegFormat.Info });
             pixels = new byte[checked(width * height)];
             for (int y = 0; y < height; y++)
             {
@@ -225,7 +228,7 @@ internal static class JpegGainMap
         }
         else
         {
-            using Raster<Rgb8> rgb = Raster.Load<Rgb8>(bytes, options: new ReaderOptions { ReadMetadata = false, Format = JpegFormat.Info });
+            using Raster<Rgb8> rgb = Raster.Load<Rgb8>(bytes, context, options: new ReaderOptions { ReadMetadata = false, Format = JpegFormat.Info });
             pixels = new byte[checked(width * height * 3)];
             for (int y = 0; y < height; y++)
             {

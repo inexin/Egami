@@ -80,6 +80,10 @@ internal sealed partial class JpegXrDecoder : IDisposable
     private readonly int _lastColumn;
     private readonly int _firstRow;
 
+    // HD Photo 1.0's overlap filter along the bottom edge takes the quantizer of the image's last macroblock, so a window
+    // that reaches the bottom has that macroblock's tile parsed, whether or not it needs the tile's columns.
+    private readonly bool _lastTile;
+
     // One macroblock row as lines of samples: the primary image's channels, then alpha.
     private int[]? _lines;
 
@@ -126,6 +130,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
         _firstColumn = Math.Max(0, (_left / _samples) - 2);
         _lastColumn = Math.Min(header.MbWidth - 1, ((_left + _width - 1) / _samples) + 2);
         _firstRow = Math.Max(0, (_top / _samples) - 2);
+        _lastTile = header.SubVersion == 0 && (_top + _height - 1) / _samples >= header.MbHeight - 1;
         Channels = ColorChannels(header);
         HasAlpha = hasAlpha && (header.Alpha is not null || alphaImage is not null);
         _primary = new JpegXrPlane(header, header.Primary, (int)view.Bands, _scale);
@@ -172,7 +177,10 @@ internal sealed partial class JpegXrDecoder : IDisposable
     /// <summary>Gets whether the codestream ended before the macroblocks decoded so far did.</summary>
     public bool Truncated { get; private set; }
 
-    /// <summary>Gets how many pixels' macroblocks are parsed for the window: whole tile columns, from the top of a tile row.</summary>
+    /// <summary>
+    /// Gets how many pixels' macroblocks are parsed for the window: whole tile columns, from the top of a tile row, and for
+    /// HD Photo 1.0 the image's last tile where the window reaches the bottom.
+    /// </summary>
     public long ParsedPixels
     {
         get
@@ -194,7 +202,8 @@ internal sealed partial class JpegXrDecoder : IDisposable
             }
 
             int end = Math.Min(_header.MbHeight - 1, ((_top + _height - 1) / _samples) + 2);
-            return across * (end + 1 - start) * 256;
+            long corner = _lastTile && !Needs(columns.Length - 1) ? (long)(_header.MbWidth - columns[^1]) * (_header.MbHeight - _header.TileRows[^1]) : 0;
+            return ((across * (end + 1 - start)) + corner) * 256;
         }
     }
 
@@ -350,7 +359,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
         bool top = row == rows[parser.TileRow];
         for (int column = 0; column < columns.Length; column++)
         {
-            if (!parser.Owns(column) || !Needs(column))
+            if (!parser.Owns(column) || !Needs(column, parser.TileRow))
             {
                 continue;
             }
@@ -396,6 +405,10 @@ internal sealed partial class JpegXrDecoder : IDisposable
         return columns[column] <= _lastColumn && end > _firstColumn;
     }
 
+    // Whether the tile of a column in a tile row is parsed.
+    private bool Needs(int column, int tileRow) => Needs(column)
+        || (_lastTile && column == _header.TileColumns.Length - 1 && tileRow == _header.TileRows.Length - 1);
+
     // Each tile of a tile row has its own packet, or in frequency order one per band, found through the index table.
     private void StartTileRow(Parser parser)
     {
@@ -406,7 +419,7 @@ internal sealed partial class JpegXrDecoder : IDisposable
         bool flexbitsUsed = parser.Primary.UsesFlexbits || parser.Alpha is { UsesFlexbits: true };
         for (int column = 0; column < columns; column++)
         {
-            if (!parser.Owns(column) || !Needs(column))
+            if (!parser.Owns(column) || !Needs(column, parser.TileRow))
             {
                 continue;
             }

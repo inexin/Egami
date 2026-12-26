@@ -49,7 +49,8 @@ internal sealed class ExrWriter : IFormatWriter
         Raster<RgbaF32>? linear = null;
         try
         {
-            if (profile.Transfer is TransferFunction transfer && !transfer.IsLinear)
+            // A profile with no one curve (a table, three different curves, a CMYK one) is converted too: only a known linear one is not.
+            if (profile.Transfer?.IsLinear != true)
             {
                 linear = raster.ConvertColor<RgbaF32>(ColorProfile.Create(primaries, TransferFunction.Linear, "Linear"), new ColorTransformOptions { ToneMapping = ToneMapping.Clip, ReferenceWhiteNits = 203 });
             }

@@ -241,9 +241,9 @@ public class PsdLimitTests
         return PsdAdjustment.Of(record, false, EgamiContext.Default);
     }
 
-    private static byte[] Path(byte[][] records) => [0, 0, 0, 3, 0, 0, 0, 0, .. records.SelectMany(r => r)];
+    internal static byte[] Path(byte[][] records) => [0, 0, 0, 3, 0, 0, 0, 0, .. records.SelectMany(r => r)];
 
-    private static byte[] Record(int selector, int count, int operation)
+    internal static byte[] Record(int selector, int count, int operation)
     {
         byte[] record = new byte[26];
         BinaryPrimitives.WriteUInt16BigEndian(record, (ushort)selector);
@@ -253,7 +253,7 @@ public class PsdLimitTests
     }
 
     /// <summary>A knot whose three points are the same, in fractions of the canvas.</summary>
-    private static byte[] Knot(double y, double x)
+    internal static byte[] Knot(double y, double x)
     {
         byte[] record = new byte[26];
         record[1] = 1;
@@ -266,10 +266,10 @@ public class PsdLimitTests
         return record;
     }
 
-    private static PsdDocument Read(byte[] file, EgamiContext? context = null) => PsdImage.ReadLayers(new MemoryStream(file), context: context);
+    internal static PsdDocument Read(byte[] file, EgamiContext? context = null) => PsdImage.ReadLayers(new MemoryStream(file), context: context);
 
     /// <summary>A raw channel of <paramref name="count"/> bytes of <paramref name="value"/>, after its compression code.</summary>
-    private static byte[] Raw(int count, byte value) => [0, 0, .. Enumerable.Repeat(value, count)];
+    internal static byte[] Raw(int count, byte value) => [0, 0, .. Enumerable.Repeat(value, count)];
 
     /// <summary>A layer of one gray over a square canvas.</summary>
     private static Rec Solid(int size, byte value) =>
@@ -288,12 +288,12 @@ public class PsdLimitTests
     /// the channels' declared length, <paramref name="Extra"/> the extra data's, <paramref name="Ranges"/> the blending
     /// ranges', and <paramref name="Tail"/> ends the extra data.
     /// </summary>
-    private sealed record Rec(
+    internal sealed record Rec(
         int Width = 0, int Height = 0, (short Id, byte[] Data)[]? Channels = null, int Section = 0, bool Clipped = false, bool Hidden = false,
         (string Key, byte[] Data)[]? Blocks = null, (int Width, int Height, byte Color)? Mask = null, long? Length = null, long? Extra = null,
-        long? Ranges = null, byte[]? Tail = null);
+        long? Ranges = null, byte[]? Tail = null, string Blend = "norm", byte Opacity = 255, uint[]? BlendIf = null);
 
-    private static byte[] File(Rec[] layers, int width = 4, int height = 4, int depth = 8, int mode = 3, bool big = false, long? sections = null)
+    internal static byte[] File(Rec[] layers, int width = 4, int height = 4, int depth = 8, int mode = 3, bool big = false, long? sections = null, byte[]? resources = null)
     {
         using MemoryStream info = new();
         void I16(int v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteInt16BigEndian(b, (short)v); info.Write(b); }
@@ -330,8 +330,9 @@ public class PsdLimitTests
                 data.Add(bytes);
             }
 
-            info.Write("8BIMnorm"u8);
-            info.Write([255, (byte)(layer.Clipped ? 1 : 0), (byte)(layer.Hidden ? 2 : 0), 0]);
+            info.Write("8BIM"u8);
+            info.Write(System.Text.Encoding.ASCII.GetBytes(layer.Blend));
+            info.Write([layer.Opacity, (byte)(layer.Clipped ? 1 : 0), (byte)(layer.Hidden ? 2 : 0), 0]);
 
             using MemoryStream extra = new();
             if (layer.Mask is (int maskWidth, int maskHeight, byte color))
@@ -348,7 +349,12 @@ public class PsdLimitTests
                 extra.Write(U32(0));
             }
 
-            extra.Write(U32(layer.Ranges ?? 0));
+            extra.Write(U32(layer.Ranges ?? (layer.BlendIf?.Length * 4) ?? 0));
+            foreach (uint range in layer.BlendIf ?? [])
+            {
+                extra.Write(U32(range));
+            }
+
             if (layer.Ranges is null)
             {
                 extra.Write([1, (byte)'L', 0, 0]);
@@ -388,14 +394,15 @@ public class PsdLimitTests
         file.Write("8BPS"u8);
         U16(big ? 2 : 1);
         file.Write(new byte[6]);
-        int colors = mode == 3 ? 3 : 1;
+        int colors = mode switch { 3 or 9 => 3, 4 => 4, _ => 1 };
         U16(colors);
         file.Write(U32(height));
         file.Write(U32(width));
         U16(depth);
         U16(mode);
         file.Write(U32(0));
-        file.Write(U32(0));
+        file.Write(U32(resources?.Length ?? 0));
+        file.Write(resources ?? []);
         Length(file, sections ?? (big ? 8 : 4) + info.Length + 4);
         Length(file, sections is long all ? all - 100 : info.Length);
         info.WriteTo(file);
@@ -403,7 +410,7 @@ public class PsdLimitTests
         {
             file.Write(U32(0));
             U16(0);
-            file.Write(new byte[colors * height * (depth == 1 ? (width + 7) / 8 : width)]);
+            file.Write(new byte[colors * height * (depth == 1 ? (width + 7) / 8 : width * (depth / 8))]);
         }
 
         return file.ToArray();
