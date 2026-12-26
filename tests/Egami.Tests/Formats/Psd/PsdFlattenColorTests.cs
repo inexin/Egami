@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics;
 
@@ -5,6 +6,7 @@ using Egami.Formats;
 using Egami.Formats.Psd;
 using Egami.Operations;
 using Egami.Pixels;
+using Egami.Streaming;
 
 using static Egami.Tests.Formats.Psd.PsdLimitTests;
 
@@ -109,6 +111,116 @@ public class PsdFlattenColorTests
         Stopwatch clock = Stopwatch.StartNew();
         using PsdDocument document = Read(grown);
         Assert.True(clock.Elapsed < TimeSpan.FromSeconds(5), $"{clock.Elapsed}");
+    }
+
+    [Fact]
+    public void AdjustmentsFollowTheirBlendingRanges()
+    {
+        Rec invert = new(Blocks: [("nvrt", [])], BlendIf: [0x0000FFFF, 0x8080FFFF]);
+        Assert.Equal(40, Gray(File([Byte(40), invert])));
+        Assert.Equal(55, Gray(File([Byte(200), invert])));
+    }
+
+    [Theory]
+    [InlineData("sLit", 255, 70)]
+    [InlineData("div ", 128, 144)]
+    public void AdjustmentsBlendAsPixelLayersDo(string mode, byte fill, byte expected)
+    {
+        byte value = mode == "sLit" ? (byte)26 : (byte)100;
+        Rec invert = new(Blocks: [("nvrt", []), ("iOpa", [fill, 0, 0, 0])], Blend: mode);
+        Assert.InRange(Gray(File([Byte(value), invert])), expected - 1, expected + 1);
+    }
+
+    [Fact]
+    public void MasksWithManyTallEdgesCountAgainstTheWorkBudget()
+    {
+        // 200 edges up and down the whole canvas: every sub-scanline crosses all of them.
+        byte[] path = Path([Record(0, 200, 1), .. Enumerable.Range(0, 200).Select(i => Knot(i % 2, i / 200.0))]);
+        EgamiContext context = EgamiContext.Default with { Limits = SafetyLimits.Default with { MaxPixels = 10_000 } };
+        Rec layer = Byte(100, 100) with { Blocks = [("vmsk", path)] };
+        using PsdDocument document = Read(File([layer], 100, 100), context);
+        Assert.Throws<LimitExceededException>(() => document.Flatten());
+    }
+
+    [Fact]
+    public void RasterizingAVectorMaskCanBeStopped()
+    {
+        byte[] path = Path([Record(0, 3, 1), Knot(0, 0), Knot(0, 1), Knot(1, 0)]);
+        int calls = 0;
+        Assert.Throws<OperationCanceledException>(() => PsdVectorMask.Rasterize(path, 100, 1000, _ =>
+        {
+            if (++calls == 50)
+            {
+                throw new OperationCanceledException();
+            }
+        }));
+    }
+
+    [Fact]
+    public void ClosingPsdRowsTwiceHandsEachBufferBackOnce()
+    {
+        byte[] file = File([], width: 64, height: 1);
+        (RowSource rows, _) = FormatPipeline.OpenSource(new MemoryStream(file), EgamiContext.Default, ReaderOptions.Default, TestContext.Current.CancellationToken);
+        rows.Dispose();
+        rows.Dispose();
+
+        byte[][] rented = [.. Enumerable.Range(0, 8).Select(_ => ArrayPool<byte>.Shared.Rent(64))];
+        Assert.Equal(rented.Length, rented.Distinct().Count());
+    }
+
+    [Fact]
+    public void ConvertedCmykLayersReturnTheirTemporaryPixels()
+    {
+        Live source = new();
+        Rec layer = new(4, 4, Channels: [(0, Raw(16, 10)), (1, Raw(16, 20)), (2, Raw(16, 30)), (3, Raw(16, 40))]);
+        using (PsdImage.ReadLayers<Rgba8>(new MemoryStream(File([layer], mode: 4)), context: EgamiContext.Default with { Memory = source }))
+        {
+        }
+
+        Assert.Equal(0, source.Count);
+    }
+
+    private sealed class Live : IPixelMemorySource
+    {
+        private int _count;
+
+        public int MaxBlockBytes => PooledPixelMemorySource.Shared.MaxBlockBytes;
+
+        public int Count => _count;
+
+        public IMemoryOwner<byte> Allocate(int byteLength, ClearMode clear)
+        {
+            _count++;
+            return new Owner(PooledPixelMemorySource.Shared.Allocate(byteLength, clear), this);
+        }
+
+        private sealed class Owner(IMemoryOwner<byte> inner, Live source) : IMemoryOwner<byte>
+        {
+            private IMemoryOwner<byte>? _inner = inner;
+
+            public Memory<byte> Memory => _inner!.Memory;
+
+            public void Dispose()
+            {
+                if (_inner is not null)
+                {
+                    _inner.Dispose();
+                    _inner = null;
+                    source._count--;
+                }
+            }
+        }
+    }
+
+    private static Rec Byte(byte value, int size = 4) =>
+        new(size, size, Channels: [(0, Raw(size * size, value)), (1, Raw(size * size, value)), (2, Raw(size * size, value))]);
+
+    private static int Gray(byte[] file)
+    {
+        using PsdDocument document = Read(file);
+        using Raster flat = document.Flatten();
+        using Raster<Rgb8> pixels = flat.As<Rgb8>();
+        return pixels.Row(1)[1].R;
     }
 
     private static Rec Floats(float value, float alpha = 1) => Floats(value, value, value, alpha);

@@ -62,13 +62,18 @@ internal sealed partial class PsdFlattener
     /// Adjusts one premultiplied encoded Lab pixel through sRGB: the adjusted color goes back to Lab, blends there with the
     /// layer's mode over the color under it and mixes in by <paramref name="t"/>.
     /// </summary>
-    private void LabAdjust(PsdAdjustment adjustment, BlendMode mode, float[] target, int at, float a, float t, int x, int y)
+    private void LabAdjust(PsdAdjustment adjustment, BlendMode mode, float fill, uint[]? ranges, float[] target, int at, float a, float t, int x, int y)
     {
         float l = target[at] / a, la = target[at + 1] / a, lb = target[at + 2] / a;
         (double sr, double sg, double sb) = SrgbOf(l, la, lb);
         float r = (float)sr, g = (float)sg, b = (float)sb;
         adjustment.Apply(ref r, ref g, ref b);
         (float al, float aa, float ab) = LabOf(Math.Clamp(r, 0, 1), Math.Clamp(g, 0, 1), Math.Clamp(b, 0, 1));
+        if (ranges is not null)
+        {
+            t *= RangeWeight(ranges, al, aa, ab, target.AsSpan(at, _stride));
+        }
+
         if (IsLabNonSeparable(mode))
         {
             Span<float> under = [l, la, lb];
@@ -77,13 +82,48 @@ internal sealed partial class PsdFlattener
         }
         else if (mode != BlendMode.SourceOver)
         {
-            (double R, double G, double B, double A) m = BlendReference.Blend(mode, (al, aa, ab, 1), (l, la, lb, 1), 1, x, y);
-            (al, aa, ab) = ((float)m.R, (float)m.G, (float)m.B);
+            (al, aa, ab) = BlendAdjusted(mode, fill, (al, aa, ab), (l, la, lb), x, y);
         }
 
         target[at] = (l + ((al - l) * t)) * a;
         target[at + 1] = (la + ((aa - la) * t)) * a;
         target[at + 2] = (lb + ((ab - lb) * t)) * a;
+    }
+
+    /// <summary>Returns how much of an adjusted color the layer's blending ranges let through over the premultiplied pixel under it.</summary>
+    private float RangeWeight(uint[] ranges, float r, float g, float b, ReadOnlySpan<float> under)
+    {
+        Span<float> source = stackalloc float[5];
+        (source[0], source[1], source[2]) = (r, g, b);
+        if (_channels == 4)
+        {
+            // The adjusted color as inks, the black under it kept.
+            (source[0], source[1], source[2]) = (1 - Math.Clamp(r, 0, 1), 1 - Math.Clamp(g, 0, 1), 1 - Math.Clamp(b, 0, 1));
+            source[3] = under[3] / under[4];
+        }
+
+        source[_channels] = 1;
+        BlendIf(ranges, source[.._stride], under);
+        return source[_channels];
+    }
+
+    /// <summary>Blends an adjusted color with the color under it as a pixel layer's mode does.</summary>
+    private static (float, float, float) BlendAdjusted(BlendMode mode, float fill, (float R, float G, float B) s, (float R, float G, float B) d, int x, int y)
+    {
+        if (IsSpecial(mode) && (fill < 1 || mode is BlendMode.HardMix or BlendMode.VividLight))
+        {
+            return (SpecialBlend(mode, d.R, s.R, fill), SpecialBlend(mode, d.G, s.G, fill), SpecialBlend(mode, d.B, s.B, fill));
+        }
+
+        if (mode == BlendMode.SoftLight)
+        {
+            Span<float> source = [s.R, s.G, s.B, 1], under = [d.R, d.G, d.B, 1];
+            SoftLight(source, under, 1);
+            return (under[0], under[1], under[2]);
+        }
+
+        (double R, double G, double B, double A) m = BlendReference.Blend(mode, (s.R, s.G, s.B, 1), (d.R, d.G, d.B, 1), 1, x, y);
+        return ((float)m.R, (float)m.G, (float)m.B);
     }
 
     /// <summary>Applies an adjustment layer to the canvas under it, or to its clipping base's content when it is clipped.</summary>
@@ -114,7 +154,10 @@ internal sealed partial class PsdFlattener
 
         Charge((long)area.Width * area.Height);
         BlendMode mode = ModeOf(info);
-        float opacity = info.Opacity * info.FillOpacity;
+        // The special modes take fill opacity into their formula; the others just multiply it in.
+        float opacity = info.Opacity * (IsSpecial(mode) ? 1 : info.FillOpacity);
+        float fill = info.FillOpacity;
+        uint[]? ranges = HasRanges(record.BlendRanges) ? record.BlendRanges : null;
         bool gray = IsGray(_file);
         Span<float> shape = (_shape ??= new float[_width]).AsSpan(0, area.Width);
         for (int y = area.Y; y < area.Bottom; y++)
@@ -137,7 +180,7 @@ internal sealed partial class PsdFlattener
                 }
                 else if (_lab)
                 {
-                    LabAdjust(adjustment, mode, target, at, a, t, area.X + x, y);
+                    LabAdjust(adjustment, mode, fill, ranges, target, at, a, t, area.X + x, y);
                     continue;
                 }
                 else
@@ -152,10 +195,14 @@ internal sealed partial class PsdFlattener
                     ar = ag = ab = (0.3f * ar) + (0.59f * ag) + (0.11f * ab);
                 }
 
+                if (ranges is not null)
+                {
+                    t *= RangeWeight(ranges, ar, ag, ab, target.AsSpan(at, _stride));
+                }
+
                 if (mode != BlendMode.SourceOver)
                 {
-                    (double R, double G, double B, double A) m = BlendReference.Blend(mode, (ar, ag, ab, 1), (r, g, b, 1), 1, area.X + x, y);
-                    (ar, ag, ab) = ((float)m.R, (float)m.G, (float)m.B);
+                    (ar, ag, ab) = BlendAdjusted(mode, fill, (ar, ag, ab), (r, g, b), area.X + x, y);
                 }
 
                 (ar, ag, ab) = (r + ((ar - r) * t), g + ((ag - g) * t), b + ((ab - b) * t));

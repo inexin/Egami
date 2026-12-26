@@ -241,9 +241,9 @@ public class PsdLimitTests
         return PsdAdjustment.Of(record, false, EgamiContext.Default);
     }
 
-    private static byte[] Path(byte[][] records) => [0, 0, 0, 3, 0, 0, 0, 0, .. records.SelectMany(r => r)];
+    internal static byte[] Path(byte[][] records) => [0, 0, 0, 3, 0, 0, 0, 0, .. records.SelectMany(r => r)];
 
-    private static byte[] Record(int selector, int count, int operation)
+    internal static byte[] Record(int selector, int count, int operation)
     {
         byte[] record = new byte[26];
         BinaryPrimitives.WriteUInt16BigEndian(record, (ushort)selector);
@@ -253,7 +253,7 @@ public class PsdLimitTests
     }
 
     /// <summary>A knot whose three points are the same, in fractions of the canvas.</summary>
-    private static byte[] Knot(double y, double x)
+    internal static byte[] Knot(double y, double x)
     {
         byte[] record = new byte[26];
         record[1] = 1;
@@ -291,7 +291,7 @@ public class PsdLimitTests
     internal sealed record Rec(
         int Width = 0, int Height = 0, (short Id, byte[] Data)[]? Channels = null, int Section = 0, bool Clipped = false, bool Hidden = false,
         (string Key, byte[] Data)[]? Blocks = null, (int Width, int Height, byte Color)? Mask = null, long? Length = null, long? Extra = null,
-        long? Ranges = null, byte[]? Tail = null, string Blend = "norm", byte Opacity = 255);
+        long? Ranges = null, byte[]? Tail = null, string Blend = "norm", byte Opacity = 255, uint[]? BlendIf = null);
 
     internal static byte[] File(Rec[] layers, int width = 4, int height = 4, int depth = 8, int mode = 3, bool big = false, long? sections = null, byte[]? resources = null)
     {
@@ -349,7 +349,12 @@ public class PsdLimitTests
                 extra.Write(U32(0));
             }
 
-            extra.Write(U32(layer.Ranges ?? 0));
+            extra.Write(U32(layer.Ranges ?? (layer.BlendIf?.Length * 4) ?? 0));
+            foreach (uint range in layer.BlendIf ?? [])
+            {
+                extra.Write(U32(range));
+            }
+
             if (layer.Ranges is null)
             {
                 extra.Write([1, (byte)'L', 0, 0]);

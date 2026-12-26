@@ -106,7 +106,8 @@ public class PsdHandBuiltTests
     [Theory]
     [InlineData(0, 0)]
     [InlineData(1, 0)]
-    public void PatternFillTilesFromThePhase(int phaseX, int phaseY)
+    [InlineData(0, 0, true)]
+    public void PatternFillTilesFromThePhase(int phaseX, int phaseY, bool emptyMask = false)
     {
         (byte, byte, byte)[] colors = [(255, 0, 0), (0, 255, 0), (0, 0, 255), (255, 255, 255)];
         byte[] settings = PsdDescriptorWriter.Versioned(new(
@@ -116,7 +117,7 @@ public class PsdHandBuiltTests
         byte[] file = Write(
             [new("Pattern", "norm", Blocks: [("PtFl", settings)])],
             4,
-            [("Patt", Pattern("pat-1", 2, 2, colors))]);
+            [("Patt", Pattern("pat-1", 2, 2, colors, emptyMask))]);
 
         using PsdDocument document = PsdImage.ReadLayers(new MemoryStream(file));
         using Raster flat = document.Flatten();
@@ -199,7 +200,7 @@ public class PsdHandBuiltTests
     /// A pattern table holding one 8-bit RGB pattern, its colors row by row, as the specification lays out a pattern: its
     /// header, then the virtual memory array list of three raw channels and two unwritten masks.
     /// </summary>
-    internal static byte[] Pattern(string id, int width, int height, (byte R, byte G, byte B)[] colors)
+    internal static byte[] Pattern(string id, int width, int height, (byte R, byte G, byte B)[] colors, bool emptyMask = false)
     {
         using MemoryStream body = new();
         void U16(int v) { Span<byte> b = stackalloc byte[2]; BinaryPrimitives.WriteUInt16BigEndian(b, (ushort)v); body.Write(b); }
@@ -235,6 +236,12 @@ public class PsdHandBuiltTests
             {
                 body.WriteByte(c == 0 ? r : c == 1 ? g : b);
             }
+        }
+
+        // The user mask: not written, or written with a length of 0.
+        if (emptyMask)
+        {
+            U32(1);
         }
 
         U32(0);

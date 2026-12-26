@@ -507,6 +507,7 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
         private readonly EgamiInput _input;
         private readonly PsdFile _file;
         private readonly PsdPlanes _planes;
+        private bool _disposed;
         private readonly bool _ownsInput;
         private readonly byte[][] _channelRows;
         private readonly int[] _needed;
@@ -874,6 +875,12 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
 
         protected override void Dispose(bool disposing)
         {
+            if (_disposed)
+            {
+                return;
+            }
+
+            _disposed = true;
             foreach (byte[] row in _channelRows)
             {
                 ArrayPool<byte>.Shared.Return(row);
