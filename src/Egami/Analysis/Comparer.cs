@@ -1,5 +1,4 @@
 using System.Buffers;
-using System.Runtime.CompilerServices;
 
 using Egami.Operations;
 
@@ -55,10 +54,20 @@ internal static class Comparer
                     {
                         RgbaD p = ra[x], q = rb[x];
                         double sa = premultiply ? p.A : 1, da = premultiply ? q.A : 1;
-                        double dr = Difference(p.R * sa, q.R * da);
-                        double dg = Difference(p.G * sa, q.G * da);
-                        double db = Difference(p.B * sa, q.B * da);
-                        double dalpha = Difference(p.A, q.A);
+                        double dr = Math.Abs((p.R * sa) - (q.R * da));
+                        double dg = Math.Abs((p.G * sa) - (q.G * da));
+                        double db = Math.Abs((p.B * sa) - (q.B * da));
+                        double dalpha = Math.Abs(p.A - q.A);
+
+                        // One test for all four: the sum is NaN when any of them is.
+                        if (double.IsNaN(dr + dg + db + dalpha))
+                        {
+                            dr = Difference(dr, p.R * sa, q.R * da);
+                            dg = Difference(dg, p.G * sa, q.G * da);
+                            db = Difference(db, p.B * sa, q.B * da);
+                            dalpha = Difference(dalpha, p.A, q.A);
+                        }
+
                         abs[0] += dr;
                         abs[1] += dg;
                         abs[2] += db;
@@ -118,14 +127,10 @@ internal static class Comparer
     }
 
     /// <summary>
-    /// |x − y|, and 0 for equal values that subtraction cannot compare: an infinity against itself, and NaN against NaN.
+    /// <paramref name="d"/>, which is |x − y|, or 0 for equal values that subtraction cannot compare: an infinity against
+    /// itself, and NaN against NaN.
     /// </summary>
-    [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static double Difference(double x, double y)
-    {
-        double d = Math.Abs(x - y);
-        return double.IsNaN(d) && x.Equals(y) ? 0 : d;
-    }
+    private static double Difference(double d, double x, double y) => double.IsNaN(d) && x.Equals(y) ? 0 : d;
 
     /// <summary>Checks the two rasters, the frame and the region, and returns the rectangle compared.</summary>
     internal static Rect Region(Raster a, Raster b, Rect? region, int frame)

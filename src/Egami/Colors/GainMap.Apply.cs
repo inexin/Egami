@@ -116,6 +116,10 @@ public sealed partial class GainMap
     private static void Transform(float[] m, ref float r, ref float g, ref float b) =>
         (r, g, b) = ((m[0] * r) + (m[1] * g) + (m[2] * b), (m[3] * r) + (m[4] * g) + (m[5] * b), (m[6] * r) + (m[7] * g) + (m[8] * b));
 
+    private static readonly Half Opaque = (Half)1f;
+
+    private static readonly Half[] HalfOf = [.. Enumerable.Range(0, 256).Select(i => (Half)(i / 255f))];
+
     private void ApplyRows(Raster baseImage, Raster<RgbaF16> result, float[][] factors, float[] toLinear, TransferFunction transfer, (float[] To, float[] Back)? working)
     {
         bool alpha = baseImage.Layout.HasAlpha;
@@ -142,11 +146,12 @@ public sealed partial class GainMap
         int threads = (long)width * height < 256 * 1024 ? 1 : Math.Max(1, Math.Min(baseImage.Context.MaxParallelism, bands));
         Parallel.For(0, bands, new ParallelOptions { MaxDegreeOfParallelism = threads }, band =>
         {
-            Rgb8[] rgb8 = eightBit ? ArrayPool<Rgb8>.Shared.Rent(width) : [];
-            RgbF32[] rgbF = eightBit ? [] : ArrayPool<RgbF32>.Shared.Rent(width);
+            // A base with alpha is read with it, one row of one of these four.
+            Rgb8[] rgb8 = eightBit && !alpha ? ArrayPool<Rgb8>.Shared.Rent(width) : [];
+            RgbF32[] rgbF = !eightBit && !alpha ? ArrayPool<RgbF32>.Shared.Rent(width) : [];
+            Rgba8[] rgba8 = eightBit && alpha ? ArrayPool<Rgba8>.Shared.Rent(width) : [];
+            RgbaF32[] rgbaF = !eightBit && alpha ? ArrayPool<RgbaF32>.Shared.Rent(width) : [];
             float[] line = ArrayPool<float>.Shared.Rent(mapW * channels);
-            Rgba8[] rgba8 = alpha && eightBit ? ArrayPool<Rgba8>.Shared.Rent(width) : [];
-            RgbaF32[] rgbaF = alpha && !eightBit ? ArrayPool<RgbaF32>.Shared.Rent(width) : [];
             try
             {
                 for (int y = band * Band; y < Math.Min(height, (band + 1) * Band); y++)
@@ -163,28 +168,59 @@ public sealed partial class GainMap
                     }
 
                     Span<RgbaF16> output = result.Row(y);
-                    if (eightBit)
+                    if (rgb8.Length > 0)
                     {
                         baseImage.ReadRow(y, 0, rgb8.AsSpan(0, width));
                     }
-                    else
+                    else if (rgba8.Length > 0)
+                    {
+                        baseImage.ReadRow(y, 0, rgba8.AsSpan(0, width));
+                    }
+                    else if (rgbF.Length > 0)
                     {
                         baseImage.ReadRow(y, 0, rgbF.AsSpan(0, width));
+                    }
+                    else
+                    {
+                        baseImage.ReadRow(y, 0, rgbaF.AsSpan(0, width));
                     }
 
                     for (int x = 0; x < width; x++)
                     {
                         float r, g, bl;
+                        Half opacity = Opaque;
                         if (eightBit)
                         {
-                            Rgb8 p = rgb8[x];
+                            Rgb8 p;
+                            if (alpha)
+                            {
+                                Rgba8 q = rgba8[x];
+                                p = new Rgb8(q.R, q.G, q.B);
+                                opacity = HalfOf[q.A];
+                            }
+                            else
+                            {
+                                p = rgb8[x];
+                            }
+
                             r = toLinear[p.R];
                             g = toLinear[p.G];
                             bl = toLinear[p.B];
                         }
                         else
                         {
-                            RgbF32 p = rgbF[x];
+                            RgbF32 p;
+                            if (alpha)
+                            {
+                                RgbaF32 q = rgbaF[x];
+                                p = new RgbF32(q.R, q.G, q.B);
+                                opacity = (Half)q.A;
+                            }
+                            else
+                            {
+                                p = rgbF[x];
+                            }
+
                             r = (float)transfer.ToLinear(p.R);
                             g = (float)transfer.ToLinear(p.G);
                             bl = (float)transfer.ToLinear(p.B);
@@ -214,24 +250,7 @@ public sealed partial class GainMap
                             Transform(back.Back, ref hr, ref hg, ref hb);
                         }
 
-                        output[x] = new RgbaF16((Half)hr, (Half)hg, (Half)hb, (Half)1f);
-                    }
-
-                    if (rgba8.Length > 0)
-                    {
-                        baseImage.ReadRow(y, 0, rgba8.AsSpan(0, width));
-                        for (int x = 0; x < width; x++)
-                        {
-                            output[x].A = (Half)(rgba8[x].A * (1f / 255));
-                        }
-                    }
-                    else if (rgbaF.Length > 0)
-                    {
-                        baseImage.ReadRow(y, 0, rgbaF.AsSpan(0, width));
-                        for (int x = 0; x < width; x++)
-                        {
-                            output[x].A = (Half)rgbaF[x].A;
-                        }
+                        output[x] = new RgbaF16((Half)hr, (Half)hg, (Half)hb, opacity);
                     }
                 }
             }
