@@ -160,6 +160,45 @@ public sealed class ErrorTests
         Assert.Equal(packets.Where((_, i) => i != Hidden).Select(p => p.Timestamp).Order(), times);
     }
 
+    // open-gop's later IRAP pictures are CRA pictures, which after an end of sequence NAL unit drop what waits for output; b's
+    // IDR picture does with no_output_of_prior_pics_flag.
+    [Theory]
+    [InlineData("open-gop", false)]
+    [InlineData("b", true)]
+    public void PicturesDroppedAtAnIrapPictureTakeNoTimestamp(string clip, bool noOutputOfPriorPics)
+    {
+        List<EncodedPacket> packets = Packets(clip, out VideoTrackInfo track);
+        int restart = noOutputOfPriorPics ? 0 : packets.FindIndex(1, p => p.IsKeyframe);
+        byte[] sets = [.. Units(packets[0]).Where(u => Type(u) is >= 32 and <= 34).SelectMany(u => (byte[])[0, 0, 0, 1, .. u.Span])];
+        static MediaTime After(MediaTime time) => new(time.Ticks + 1000, time.TimeBase);
+
+        // The first packets, then a new coded video sequence from the IRAP picture, later in time.
+        List<EncodedPacket> first = packets[..6];
+        List<EncodedPacket> second = [.. packets.Skip(restart).Select(p => new EncodedPacket(p.TrackNumber, p.Data.ToArray(), After(p.Timestamp)) { IsKeyframe = p.IsKeyframe })];
+        byte[] data = [.. sets, .. second[0].Data.Span];
+        if (noOutputOfPriorPics)
+        {
+            foreach (ReadOnlyMemory<byte> unit in NalFraming.SplitAnnexB(data).Where(u => Type(u) is 19 or 20))
+            {
+                // The slice header's second bit, after first_slice_segment_in_pic_flag.
+                System.Runtime.InteropServices.MemoryMarshal.AsMemory(unit).Span[2] |= 0x40;
+            }
+        }
+        else
+        {
+            data = [0, 0, 0, 1, 36 << 1, 1, .. data];
+        }
+
+        second[0] = new EncodedPacket(second[0].TrackNumber, data, second[0].Timestamp) { IsKeyframe = true };
+
+        List<MediaTime> times = Times(track, [.. first, .. second]);
+        List<MediaTime> alone = Times(track, second);
+
+        int before = times.Count - alone.Count;
+        Assert.InRange(before, 1, first.Count - 1); // Some of the first packets' pictures were dropped.
+        Assert.Equal(first.Select(p => p.Timestamp).Order().Take(before).Concat(alone), times);
+    }
+
     private static List<ReadOnlyMemory<byte>> Units(EncodedPacket packet) => NalFraming.SplitAnnexB(packet.Data);
 
     private static int Type(ReadOnlyMemory<byte> unit) => (unit.Span[0] >> 1) & 63;

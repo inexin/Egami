@@ -296,6 +296,47 @@ public class HevcStreamDecoderTests
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AFrameCarriesTheTagOfTheDataThatStartedItsPicture(bool frameThreads)
+    {
+        // B-frames: the pictures come out in another order than they go in, some calls later.
+        List<ReadOnlyMemory<byte>> units = NalFraming.SplitAnnexB(Corpus("b.h265"));
+        using HevcStreamDecoder decoder = new(new HevcDecoderOptions { FrameThreads = frameThreads }, EgamiContext.Default with { MaxParallelism = frameThreads ? 8 : 1 });
+        List<(long Tag, int Poc)> frames = [];
+        List<long> sent = [];
+        foreach (ReadOnlyMemory<byte> unit in units)
+        {
+            byte[] data = [0, 0, 0, 1, .. unit.Span];
+            long tag = 100 + sent.Count;
+            decoder.Send(data, tag);
+            if (HevcNal.Parse(unit.Span) is { IsSlice: true } nal && (nal.Rbsp[2] & 0x80) != 0)
+            {
+                sent.Add(tag);
+            }
+
+            Receive();
+        }
+
+        decoder.Flush();
+        Receive();
+
+        Assert.Equal(sent, frames.Select(f => f.Tag).Order());
+        Assert.NotEqual(sent, frames.Select(f => f.Tag));
+
+        void Receive()
+        {
+            while (decoder.NextFrame is { } info)
+            {
+                YuvRaster<byte> raster = YuvRaster.Create(info.Width, info.Height, info.Chroma, YuvColor.Bt709Limited);
+                Assert.True(decoder.TryReceiveFrame(raster, out HevcFrameInfo received));
+                Assert.Equal(info, received);
+                frames.Add((received.Tag, received.Poc));
+            }
+        }
+    }
+
     private static int Type(byte[] unit) => (unit[3] >> 1) & 63;
 
     private static byte[] Corpus(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "video", "corpus", "hevc", name));

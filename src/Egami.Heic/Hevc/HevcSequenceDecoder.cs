@@ -65,6 +65,9 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     /// </summary>
     internal int FrameThreads { get; set; }
 
+    /// <summary>Gets or sets the number pictures that start from now on carry (<see cref="HevcDpbPicture.Tag"/>).</summary>
+    internal long Tag { get; set; }
+
     /// <summary>
     /// Gets or sets how many pictures may be in flight at most, below the number the picture size allows (about 200 MB of
     /// buffers); 0 leaves that number.
@@ -137,6 +140,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
             limits.CheckFrameSize(sps.Width, sps.Height);
             _picture = NewPicture(sps, pps);
             _current = _dpb.Start(nal, header, _picture, output);
+            _current.Tag = Tag;
             _live.Add(_current);
             PictureStarted?.Invoke(_current);
             _picOutput = header.PicOutput;

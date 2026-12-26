@@ -80,7 +80,7 @@ image item on its own, with its own color and crop, and its own rotation as the 
 
 A HEIC image sequence (the hevc and hevx brands), such as a burst or an animation, loads every frame, as an animation: the
 track's pictures in output order, inter-coded ones too, equal to libheif's `heif-dec -S`. Frame delays follow the composition
-times where the track reorders its pictures, and a frame the alpha track has no sample for is opaque.
+times where the track reorders its pictures. An alpha track must have a sample for every frame.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Heic.cs#sequence)]
 
@@ -94,7 +94,8 @@ picture: pictures before the first one are left out, as are the leading pictures
 them, and only the base layer of a layered stream decodes. Screen content coding tools are not decoded. Where luma and chroma are
 coded at different bit depths, the one of fewer bits is shifted up to the other's. In `HevcDecoderOptions`, `ConcealErrors` keeps
 a picture with damaged slice data as far as it decoded, and `CheckPictureHashes` checks each picture against its decoded picture
-hash, dropping one that does not match.
+hash, dropping one that does not match. To tell which access unit a frame is, send each with a tag (`Send(data, tag)`):
+`HevcFrameInfo.Tag` returns it with the unit's picture, in output order, and a picture that is never output takes its tag with it.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Heic.cs#stream)]
 

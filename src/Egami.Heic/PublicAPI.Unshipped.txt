@@ -1,1 +1,4 @@
 #nullable enable
+Egami.Heic.HevcFrameInfo.Tag.get -> long
+Egami.Heic.HevcFrameInfo.Tag.init -> void
+Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan<byte> data, long tag) -> void

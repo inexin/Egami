@@ -24,7 +24,15 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
     private readonly HevcStreamDecoder _decoder;
     private readonly int _lengthSize;
     private readonly Queue<YuvVideoFrame> _ready = new();
-    private readonly PriorityQueue<(MediaTime Time, MediaTime? Duration, Hdr10PlusMetadata? Hdr10Plus), MediaTime> _times = new();
+    private readonly PriorityQueue<(MediaTime Time, MediaTime? Duration, Hdr10PlusMetadata? Hdr10Plus), (int Sequence, MediaTime Time)> _times = new();
+
+#if !EGAMI_RELEASED_DEPENDENCIES
+    // The coded video sequence the last picture sent is in, and the HDR10+ metadata waiting for its picture by packet tag: the
+    // decoder returns a tag with each frame, so a frame has its own packet's metadata and tells which sequence it is in.
+    // Egami.Heic 1.6.0 has no tags: there the metadata goes with the timestamp, and every picture counts as of one sequence.
+    private int _sequence;
+    private readonly Dictionary<long, Hdr10PlusMetadata> _hdr10Plus = [];
+#endif
     private DiagnosticReporter? _diagnostics;
     private HdrMetadata? _hdr;
     private bool _waitingForIrap;
@@ -86,7 +94,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
             return;
         }
 
-        (int pictures, bool irap, Hdr10PlusMetadata? hdr10Plus) = Scan(units);
+        (int pictures, int sequence, bool irap, Hdr10PlusMetadata? hdr10Plus) = Scan(units);
         if (_waitingForIrap)
         {
             if (!irap)
@@ -99,7 +107,18 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
 
         try
         {
+#if EGAMI_RELEASED_DEPENDENCIES
             _decoder.Send(packet.Data.Span);
+#else
+            // A packet's pictures have one tag: its number, and the sequence its first picture is in.
+            long tag = ((long)sequence << 32) | (uint)_packet;
+            if (hdr10Plus is not null && pictures > 0)
+            {
+                _hdr10Plus[tag] = hdr10Plus;
+            }
+
+            _decoder.Send(packet.Data.Span, tag);
+#endif
         }
         catch (CorruptDataException e) when (_errors != DecodeErrorMode.Throw)
         {
@@ -108,7 +127,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
             Report("Hevc.CorruptFrame", $"Packet {_packet} cannot be decoded ({e.Message}); frames up to the next IRAP picture are dropped.");
             TakeOutput();
             _decoder.Reset();
-            _times.Clear();
+            ForgetWaiting();
             _first = true;
             _waitingForIrap = true;
             return;
@@ -116,7 +135,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
 
         for (int i = 0; i < pictures; i++)
         {
-            _times.Enqueue((packet.Timestamp, packet.Duration, hdr10Plus), packet.Timestamp);
+            _times.Enqueue((packet.Timestamp, packet.Duration, hdr10Plus), (sequence, packet.Timestamp));
         }
 
         TakeOutput();
@@ -135,7 +154,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
         }
 
         TakeOutput();
-        _times.Clear();
+        ForgetWaiting();
     }
 
     public bool TryReceive([NotNullWhen(true)] out YuvVideoFrame? frame)
@@ -163,7 +182,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
         }
 
         _decoder.Reset();
-        _times.Clear();
+        ForgetWaiting();
         _waitingForIrap = false;
         _first = true;
         _afterEndOfSequence = false;
@@ -199,17 +218,19 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
     /// <summary>
     /// What an access unit holds: how many pictures start in it that the decoder outputs (VCL units of the base layer with
     /// first_slice_segment_in_pic_flag, but not pictures it skips or whose pic_output_flag is 0), whether one is an IRAP picture,
-    /// and the HDR10+ metadata and mastering display and content light level of its prefix SEI.
+    /// the coded video sequence the first of them is in, and the HDR10+ metadata and mastering display and content light level of
+    /// its prefix SEI.
     /// </summary>
-    private (int Pictures, bool Irap, Hdr10PlusMetadata? Hdr10Plus) Scan(List<ReadOnlyMemory<byte>> units)
+    private (int Pictures, int Sequence, bool Irap, Hdr10PlusMetadata? Hdr10Plus) Scan(List<ReadOnlyMemory<byte>> units)
     {
-        int pictures = 0;
+        int pictures = 0, sequence = 0;
         bool irap = false;
         Hdr10PlusMetadata? hdr10Plus = null;
         foreach (ReadOnlyMemory<byte> memory in units)
         {
             ReadOnlySpan<byte> unit = memory.Span;
-            if (unit.Length < 3)
+            // An end of sequence unit is its 2-byte header alone.
+            if (unit.Length < 2)
             {
                 continue;
             }
@@ -220,12 +241,20 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
                 continue;
             }
 
-            if (type < 32 && (unit[2] & 0x80) != 0)
+            if (type < 32 && unit.Length > 2 && (unit[2] & 0x80) != 0)
             {
                 if (type is >= 16 and <= 23)
                 {
                     // BLA and IDR pictures, and a CRA picture first in the stream or after an end of sequence, skip their RASL pictures.
                     _skipRasl = _first || _afterEndOfSequence || type <= 20;
+#if !EGAMI_RELEASED_DEPENDENCIES
+                    if (_skipRasl)
+                    {
+                        // A new coded video sequence: what the one before still holds comes out first, or is dropped.
+                        _sequence++;
+                    }
+
+#endif
                     _first = _afterEndOfSequence = false;
                     irap = true;
                 }
@@ -243,6 +272,9 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
 
                 if (!_outputFlags || IsOutput(unit, type))
                 {
+#if !EGAMI_RELEASED_DEPENDENCIES
+                    sequence = pictures == 0 ? _sequence : sequence;
+#endif
                     pictures++;
                 }
             }
@@ -265,7 +297,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
             }
         }
 
-        return (pictures, irap, hdr10Plus);
+        return (pictures, sequence, irap, hdr10Plus);
     }
 
     // The PPSs among an hvcC record's parameter set arrays (ISO/IEC 14496-15 8.3.3.1), after its 22 bytes of fields.
@@ -339,11 +371,53 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
         }
     }
 
+    private void ForgetWaiting()
+    {
+        _times.Clear();
+#if !EGAMI_RELEASED_DEPENDENCIES
+        _hdr10Plus.Clear();
+#endif
+    }
+
+#if !EGAMI_RELEASED_DEPENDENCIES
+    // A frame of a later sequence is out: the decoder dropped whatever of earlier ones still waits, so their timestamps and
+    // metadata go too.
+    private void ForgetSequencesBefore(int sequence)
+    {
+        bool dropped = false;
+        while (_times.TryPeek(out _, out (int Sequence, MediaTime Time) waiting) && waiting.Sequence < sequence)
+        {
+            _times.Dequeue();
+            dropped = true;
+        }
+
+        if (!dropped)
+        {
+            return;
+        }
+
+        foreach (long tag in _hdr10Plus.Keys)
+        {
+            if ((int)(tag >> 32) < sequence)
+            {
+                _hdr10Plus.Remove(tag);
+            }
+        }
+    }
+#endif
+
     private void TakeOutput()
     {
         while (_decoder.NextFrame is { } next)
         {
+#if !EGAMI_RELEASED_DEPENDENCIES
+            ForgetSequencesBefore((int)(next.Tag >> 32));
+#endif
             (MediaTime time, MediaTime? duration, Hdr10PlusMetadata? hdr10Plus) = _times.TryDequeue(out var t, out _) ? t : (MediaTime.Zero, null, null);
+#if !EGAMI_RELEASED_DEPENDENCIES
+            // The picture's own, whichever packet the time is from (a raw stream's times are in decoding order).
+            _hdr10Plus.Remove(next.Tag, out hdr10Plus);
+#endif
             ColorCodePoints color = ColorOf(next.Color, next.Height, _track.Color);
             ChromaSiting siting = _track.ChromaSiting ?? ChromaSiting.Left;
             YuvColor yuvColor = color.TryGetYuvColor(siting, out YuvColor c) ? c

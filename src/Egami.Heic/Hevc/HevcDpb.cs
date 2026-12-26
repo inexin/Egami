@@ -39,6 +39,9 @@ internal sealed class HevcDpbPicture(HevcPicture picture, int poc, int id) : INa
     /// <summary>Gets or sets the picture's decoded picture hash SEI message, or null.</summary>
     internal HevcPictureHash? Hash { get; set; }
 
+    /// <summary>Gets or sets the number its caller gave the data the picture started in.</summary>
+    internal long Tag { get; set; }
+
     /// <summary>Gets or sets the number of the coded video sequence the picture is in, from 0.</summary>
     internal int Sequence { get; set; }
 

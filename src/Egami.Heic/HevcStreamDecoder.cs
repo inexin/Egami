@@ -17,7 +17,7 @@ namespace Egami.Heic;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="Send"/> takes the NAL units of one access unit or more: an Annex B byte stream (start codes), or after
+/// <see cref="Send(ReadOnlySpan{byte})"/> takes the NAL units of one access unit or more: an Annex B byte stream (start codes), or after
 /// <see cref="SetConfiguration"/> with an MP4 or Matroska hvcC record, NAL units each after a size field. Pictures come out in output
 /// order once the stream's reordering allows, through <see cref="TryReceiveFrame"/>; <see cref="Flush"/> lets the rest out at
 /// the end of the stream.
@@ -32,12 +32,12 @@ namespace Egami.Heic;
 /// With <see cref="HevcDecoderOptions.FrameThreads"/>, where <see cref="EgamiContext.MaxParallelism"/> is above 1, the decoder has
 /// frame threads: it decodes up to 16 pictures at once
 /// (fewer for large pictures) on threads of its own, each as soon as the rows its motion vectors reach in its references are
-/// done. A picture then comes out of <see cref="TryReceiveFrame"/> once it is whole, a few calls to <see cref="Send"/> later, or
+/// done. A picture then comes out of <see cref="TryReceiveFrame"/> once it is whole, a few calls to <see cref="Send(ReadOnlySpan{byte})"/> later, or
 /// at <see cref="Flush"/>; the pictures are the same as on one thread. Damaged slice data that <see cref="HevcDecoderOptions.ConcealErrors"/>
 /// does not conceal is then raised by <see cref="TryReceiveFrame"/> when its picture comes out, and so is a picture hash that does
 /// not match. Without frame threads (the default), with <see cref="HevcDecoderOptions.LowDelay"/>, or on one thread, each picture
-/// decodes in <see cref="Send"/>, its tiles and wavefront rows on up to <see cref="EgamiContext.MaxParallelism"/> threads, comes
-/// out as soon as the stream's order allows, and <see cref="Send"/> throws for its damage.
+/// decodes in <see cref="Send(ReadOnlySpan{byte})"/>, its tiles and wavefront rows on up to <see cref="EgamiContext.MaxParallelism"/> threads, comes
+/// out as soon as the stream's order allows, and <see cref="Send(ReadOnlySpan{byte})"/> throws for its damage.
 /// </para>
 /// </remarks>
 /// <example>
@@ -144,7 +144,7 @@ public sealed class HevcStreamDecoder : IDisposable
 
     /// <summary>
     /// Takes an MP4 or Matroska codec configuration record (hvcC, ISO/IEC 14496-15 8.3.3): its parameter sets, and the size of
-    /// the NAL unit size fields that <see cref="Send"/> then expects.
+    /// the NAL unit size fields that <see cref="Send(ReadOnlySpan{byte})"/> then expects.
     /// </summary>
     /// <param name="hvcC">The record's bytes, from configurationVersion on.</param>
     /// <exception cref="CorruptDataException">The record is broken.</exception>
@@ -196,9 +196,23 @@ public sealed class HevcStreamDecoder : IDisposable
     /// <exception cref="CorruptDataException">The data is broken.</exception>
     /// <exception cref="UnsupportedFormatException">The stream uses a profile the decoder does not have (16-bit, High Throughput bypass alignment, separate colour planes, screen content coding tools).</exception>
     /// <exception cref="LimitExceededException">A picture's size breaks the context's safety limits.</exception>
-    public void Send(ReadOnlySpan<byte> data)
+    public void Send(ReadOnlySpan<byte> data) => Send(data, 0);
+
+    /// <summary>
+    /// Decodes NAL units as <see cref="Send(ReadOnlySpan{byte})"/> does, and tags them: each picture whose first slice segment is
+    /// in <paramref name="data"/> comes out with <paramref name="tag"/> in its <see cref="HevcFrameInfo.Tag"/>. Frames come out in
+    /// output order, some calls later, and some pictures never do (pic_output_flag 0, or dropped where a new coded video sequence
+    /// starts), so the tag is how a caller tells which of its access units a frame is, to give it the unit's timestamp.
+    /// </summary>
+    /// <param name="data">Whole NAL units, of one access unit or more.</param>
+    /// <param name="tag">Any number of the caller's, such as the access unit's index.</param>
+    /// <exception cref="CorruptDataException">The data is broken.</exception>
+    /// <exception cref="UnsupportedFormatException">The stream uses a profile the decoder does not have.</exception>
+    /// <exception cref="LimitExceededException">A picture's size breaks the context's safety limits.</exception>
+    public void Send(ReadOnlySpan<byte> data, long tag)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
+        _decoder.Tag = tag;
         // Into a buffer used again for every call: parsing copies each NAL unit out of it.
         if (_input.Length < data.Length)
         {
@@ -413,7 +427,7 @@ public sealed class HevcStreamDecoder : IDisposable
             ? new ColorCodePoints((byte)vui.ColourPrimaries, (byte)vui.TransferCharacteristics, (byte)vui.MatrixCoefficients, vui.FullRange)
             : new ColorCodePoints(2, 2, (byte)(sps.OutputHeight <= 576 ? 6 : 1), vui?.FullRange ?? false);
         ChromaFormat chroma = sps.ChromaFormatIdc switch { 0 => ChromaFormat.Yuv400, 2 => ChromaFormat.Yuv422, 3 => ChromaFormat.Yuv444, _ => ChromaFormat.Yuv420 };
-        return new HevcFrameInfo(p.Kind, p.Kind is HevcPictureKind.Idr or HevcPictureKind.Cra or HevcPictureKind.Bla, p.Poc, sps.OutputWidth, sps.OutputHeight, Math.Max(sps.BitDepthLuma, sps.BitDepthChroma), chroma, p.TemporalId, color);
+        return new HevcFrameInfo(p.Kind, p.Kind is HevcPictureKind.Idr or HevcPictureKind.Cra or HevcPictureKind.Bla, p.Poc, sps.OutputWidth, sps.OutputHeight, Math.Max(sps.BitDepthLuma, sps.BitDepthChroma), chroma, p.TemporalId, color) { Tag = p.Tag };
     }
 }
 
@@ -442,7 +456,7 @@ public sealed record HevcDecoderOptions
     /// Gets a value indicating whether the decoder uses frame threads where <see cref="EgamiContext.MaxParallelism"/> is above 1:
     /// several pictures decode at once on threads of their own, so a picture comes out of
     /// <see cref="HevcStreamDecoder.TryReceiveFrame"/> a few access units later, and damage that is not concealed, or a picture
-    /// hash that does not match, throws there rather than from <see cref="HevcStreamDecoder.Send"/>. The pictures are the same
+    /// hash that does not match, throws there rather than from <see cref="HevcStreamDecoder.Send(ReadOnlySpan{byte})"/>. The pictures are the same
     /// either way. Defaults to false; Egami.Video's HEVC decoder turns it on.
     /// </summary>
     public bool FrameThreads { get; init; }
@@ -507,4 +521,11 @@ public enum HevcPictureKind
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Heic.cs" region="stream"/>
 /// </example>
 public readonly record struct HevcFrameInfo(HevcPictureKind Kind, bool IsIrap, int Poc, int Width, int Height, int BitDepth, ChromaFormat Chroma,
-    int TemporalId, ColorCodePoints Color);
+    int TemporalId, ColorCodePoints Color)
+{
+    /// <summary>
+    /// Gets the tag given to the <see cref="HevcStreamDecoder.Send(ReadOnlySpan{byte}, long)"/> call whose data started the
+    /// picture; 0 when the call gave none.
+    /// </summary>
+    public long Tag { get; init; }
+}
