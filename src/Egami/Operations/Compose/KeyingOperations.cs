@@ -45,9 +45,8 @@ internal static class FloodFill
 {
     /// <summary>
     /// Marks every pixel connected to <paramref name="seed"/> whose color matches the seed's, a scanline fill on one thread. A row
-    /// is compared with the seed's color once, when the fill first reaches it. The matches and the visited set are one bit a pixel
-    /// each, and the runs still to look at are a stack of them; all come from <paramref name="memory"/>, so they count against
-    /// MaxTotalBytes.
+    /// is converted a block at a time, as far as the fill looks at it. The visited set is one bit a pixel, and the runs still to
+    /// look at are a stack of them; both come from <paramref name="memory"/>, so they count against MaxTotalBytes.
     /// </summary>
     /// <returns>The marked pixels, one bit each, row by row; the caller disposes it.</returns>
     internal static IMemoryOwner<byte> Region<TPixel>(
@@ -59,19 +58,10 @@ internal static class FloodFill
         IMemoryOwner<byte> owner = memory.Allocate((int)((bits + 7) / 8), ClearMode.Zero);
         Span<byte> marked = owner.Memory.Span;
         RgbaF32[] buffer = ArrayPool<RgbaF32>.Shared.Rent(width);
-        IMemoryOwner<byte>? matchOwner = null;
-        byte[]? compared = null;
         Runs pending = default;
         try
         {
-            matchOwner = memory.Allocate((int)((bits + 7) / 8), ClearMode.Zero);
-            Span<byte> matches = matchOwner.Memory.Span;
-            compared = ArrayPool<byte>.Shared.Rent(height);
-            compared.AsSpan(0, height).Clear();
-            Span<RgbaF32> row = buffer.AsSpan(0, width);
-            PixelConvert.Convert<TPixel, RgbaF32>(plane.Row(seed.Y), row);
-            FuzzColor target = new(row[seed.X]);
-            double threshold = FuzzColor.Threshold(tolerance);
+            RowMatches<TPixel> row = new(plane, buffer.AsSpan(0, width), seed, tolerance);
             int popped = 0;
             pending = new Runs(memory);
             pending.Push(seed.X, seed.X, seed.Y);
@@ -84,35 +74,22 @@ internal static class FloodFill
                 }
 
                 long line = (long)y * width;
-                if (compared[y] == 0)
-                {
-                    compared[y] = 1;
-                    cancellationToken.ThrowIfCancellationRequested();
-                    PixelConvert.Convert<TPixel, RgbaF32>(plane.Row(y), row);
-                    for (int x = 0; x < width; x++)
-                    {
-                        if (!(target.Distance2(row[x]) > threshold))
-                        {
-                            Mark(matches, line + x);
-                        }
-                    }
-                }
-
+                row.MoveTo(y);
                 for (int x = first; x <= last; x++)
                 {
-                    if (Marked(marked, line + x) || !Marked(matches, line + x))
+                    if (Marked(marked, line + x) || !row.Matches(x))
                     {
                         continue;
                     }
 
                     // Extend left and right along the row, then queue what is not yet marked above and below the span.
                     int left = x, right = x;
-                    while (left > 0 && !Marked(marked, line + left - 1) && Marked(matches, line + left - 1))
+                    while (left > 0 && !Marked(marked, line + left - 1) && row.Matches(left - 1))
                     {
                         left--;
                     }
 
-                    while (right < width - 1 && !Marked(marked, line + right + 1) && Marked(matches, line + right + 1))
+                    while (right < width - 1 && !Marked(marked, line + right + 1) && row.Matches(right + 1))
                     {
                         right++;
                     }
@@ -163,16 +140,74 @@ internal static class FloodFill
         finally
         {
             pending.Dispose();
-            matchOwner?.Dispose();
-            if (compared is not null)
-            {
-                ArrayPool<byte>.Shared.Return(compared);
-            }
-
             ArrayPool<RgbaF32>.Shared.Return(buffer);
         }
 
         return owner;
+    }
+
+    /// <summary>
+    /// Which pixels of one row match the seed's color. Pixels are converted in blocks next to what is already converted, so a
+    /// short run costs a block rather than a row, however often the fill changes rows.
+    /// </summary>
+    private ref struct RowMatches<TPixel>
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        private const int Block = 16;
+
+        private readonly PixelPlane<TPixel> _plane;
+        private readonly Span<RgbaF32> _row;
+        private readonly FuzzColor _target;
+        private readonly double _threshold;
+        private int _y, _from, _to; // the converted columns of row _y
+
+        public RowMatches(PixelPlane<TPixel> plane, Span<RgbaF32> row, Point seed, float tolerance)
+        {
+            _plane = plane;
+            _row = row;
+            _y = seed.Y;
+            Convert(seed.X);
+            _target = new FuzzColor(row[seed.X]);
+            _threshold = FuzzColor.Threshold(tolerance);
+        }
+
+        public void MoveTo(int y)
+        {
+            if (y != _y)
+            {
+                (_y, _from, _to) = (y, 0, 0);
+            }
+        }
+
+        public bool Matches(int x)
+        {
+            if (x < _from || x >= _to)
+            {
+                Convert(x);
+            }
+
+            return !(_target.Distance2(_row[x]) > _threshold);
+        }
+
+        private void Convert(int x)
+        {
+            int start = x - (x % Block), end = Math.Min(start + Block, _row.Length);
+            PixelConvert.Convert<TPixel, RgbaF32>(_plane.Row(_y)[start..end], _row[start..end]);
+
+            // One stretch of the row is remembered; a block that does not touch it replaces it.
+            if (start == _to && _to > _from)
+            {
+                _to = end;
+            }
+            else if (end == _from && _to > _from)
+            {
+                _from = start;
+            }
+            else
+            {
+                (_from, _to) = (start, end);
+            }
+        }
     }
 
     /// <summary>A stack of runs of pixels (first and last column, row), in memory from a source that counts it.</summary>

@@ -546,7 +546,8 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
         bool raw = _raw && PremulFloat;
         for (int i = 0; i < pixels.Length; i += 4)
         {
-            float alpha = pixels[i + 3] > 0 ? Math.Min(pixels[i + 3], 1) : 0;
+            // A type without alpha is opaque whatever the working alpha says, as in Store.
+            float alpha = !HasAlpha ? 1 : pixels[i + 3] > 0 ? Math.Min(pixels[i + 3], 1) : 0;
             float scale = raw ? 1 : alpha > 0 ? 1 / alpha : 0;
             for (int c = 0; c < 3; c++)
             {

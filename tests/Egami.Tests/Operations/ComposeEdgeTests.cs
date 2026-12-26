@@ -121,12 +121,12 @@ public class ComposeEdgeTests
     }
 
     [Fact]
-    public void FloodFillOfAFlatPictureNeedsLittleMoreThanTwoBitsAPixel()
+    public void FloodFillOfAFlatPictureNeedsLittleMoreThanOneBitAPixel()
     {
         Recording memory = new();
         using Raster<Gray8> raster = Raster.Create<Gray8>(1000, 1000);
         using System.Buffers.IMemoryOwner<byte> region = Egami.Operations.Compose.FloodFill.Region(raster.Frames[0].Plane, new Point(0, 0), 0, Connectivity.Four, memory, Ct);
-        Assert.InRange(memory.Bytes, 250_000, 260_000);
+        Assert.InRange(memory.Bytes, 125_000, 135_000);
     }
 
     private static Raster<Rgba8> Checkerboard(int size)
