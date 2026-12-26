@@ -21,20 +21,27 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
     private readonly ColorMatrix[] _stages;
     private readonly int _count;
 
+    // The same chain for pixel types without alpha, where every step reads alpha as 1; null when this one already does.
+    private readonly ColorMatrixOperation? _opaque;
+
     internal ColorMatrixOperation(ColorMatrix matrix)
     {
         _stages = [matrix];
         _count = 1;
     }
 
-    private ColorMatrixOperation(ColorMatrix[] stages, int count)
+    private ColorMatrixOperation(ColorMatrix[] stages, int count, ColorMatrixOperation? opaque = null)
     {
         _stages = stages;
         _count = count;
+        _opaque = opaque;
     }
 
     /// <summary>Gets the stages, each clamped after it runs.</summary>
     internal IReadOnlyList<ColorMatrix> Stages => new ArraySegment<ColorMatrix>(_stages, 0, _count);
+
+    /// <summary>Gets the chain that runs on pixel types without alpha, when it differs from this one.</summary>
+    internal ColorMatrixOperation? Opaque => _opaque;
 
     public Size OutputSize(Size input)
     {
@@ -86,11 +93,48 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
             stages[i] = new ColorMatrix(values);
         }
 
-        return new ColorMatrixOperation(stages, _count);
+        return new ColorMatrixOperation(stages, _count, _opaque?.OnlyRows(channels));
     }
 
     /// <summary>Returns this chain followed by <paramref name="next"/>, fusing across stages that cannot clip.</summary>
     internal ColorMatrixOperation Then(ColorMatrixOperation next)
+    {
+        ColorMatrixOperation fused = Fuse(next);
+        ColorMatrixOperation first = _opaque ?? this;
+        if (!first.ChangesAlpha() && next._opaque is null)
+        {
+            return fused;
+        }
+
+        // A pixel type without alpha stores none between two steps, so the step after reads 1.
+        ColorMatrixOperation opaque = first.WithOpaqueResult().Fuse(next._opaque ?? next);
+        return new ColorMatrixOperation(fused._stages, fused._count, opaque);
+    }
+
+    private bool ChangesAlpha()
+    {
+        ColorMatrix last = _stages[_count - 1];
+        return last[3, 0] != 0 || last[3, 1] != 0 || last[3, 2] != 0 || last[3, 3] != 1 || last[3, 4] != 0;
+    }
+
+    /// <summary>Returns this chain with the last stage's alpha made 1.</summary>
+    private ColorMatrixOperation WithOpaqueResult()
+    {
+        ColorMatrix[] stages = _stages[.._count];
+        Span<float> values = stackalloc float[20];
+        for (int row = 0; row < 4; row++)
+        {
+            for (int column = 0; column < 5; column++)
+            {
+                values[(row * 5) + column] = row < 3 ? stages[^1][row, column] : column == 4 ? 1 : 0;
+            }
+        }
+
+        stages[^1] = new ColorMatrix(values);
+        return new ColorMatrixOperation(stages, _count);
+    }
+
+    private ColorMatrixOperation Fuse(ColorMatrixOperation next)
     {
         // One array, sized for the worst case; merged stages leave its end unused rather than costing a second copy.
         ColorMatrix[] stages = new ColorMatrix[_count + next._count];
@@ -114,6 +158,12 @@ internal sealed class ColorMatrixOperation : IRasterOperation, Scopes.IRunsOnVie
     public void Run<TPixel>(OperationInput<TPixel> input)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        if (_opaque is not null && TPixel.Layout.Alpha == AlphaKind.None)
+        {
+            _opaque.Run(input);
+            return;
+        }
+
         bool identity = true;
         for (int i = 0; i < _count; i++)
         {

@@ -1,5 +1,6 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
 
 using Egami.Operations.Geometry;
 using Egami.Pixels;
@@ -379,6 +380,9 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     /// <summary>Egami's 8-bit premultiplied types: their stored values are already the working form.</summary>
     internal static readonly bool Premul8 = typeof(TPixel) == typeof(PremulRgba8) || typeof(TPixel) == typeof(PremulBgra8);
 
+    /// <summary>Types whose color samples are floats, which hold values outside 0..1.</summary>
+    internal static readonly bool Floating = TPixel.Layout.ChannelType is PixelChannelType.Float32 or PixelChannelType.Float16;
+
     /// <summary>Egami's float premultiplied type.</summary>
     internal static readonly bool PremulFloat = typeof(TPixel) == typeof(PremulRgbaF32);
 
@@ -389,6 +393,9 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     /// Gets whether working pixels of this type hold blue first: Bgra8 rows load in their stored order, and so do PremulBgra8
     /// ones except in linear light. A color given as red, green, blue has to be swapped to meet them.
     /// </summary>
+    /// <summary>Gets a value indicating whether rows are taken as stored, premultiplied, and never count as opaque.</summary>
+    internal bool Raw => _raw;
+
     internal bool BlueFirst => typeof(TPixel) == typeof(Bgra8) || (typeof(TPixel) == typeof(PremulBgra8) && !_linear);
 
     /// <summary>Converts <paramref name="source"/> to working pixels at the start of <paramref name="destination"/>.</summary>
@@ -492,6 +499,66 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
                 bytes[i + 3] = (byte)(int)((pixels[i + 3] * 255f) + 0.5f);
             }
 
+            return;
+        }
+
+        if (_linear)
+        {
+            FromLinear(pixels);
+        }
+
+        PixelConvert.Convert<RgbaF32, TPixel>(MemoryMarshal.Cast<float, RgbaF32>(pixels), destination);
+    }
+
+    /// <summary>
+    /// <see cref="Store"/> for results that only the type's own range may limit: a float type keeps values outside 0..1, and a
+    /// premultiplied float row is written as it is. Alpha is still kept in 0..1 for every other type.
+    /// </summary>
+    internal void StoreUnclamped(Span<float> source, Span<TPixel> destination)
+    {
+        Span<float> pixels = source[..(destination.Length * 4)];
+        if (_raw && PremulFloat)
+        {
+            pixels.CopyTo(MemoryMarshal.Cast<TPixel, float>(destination));
+            return;
+        }
+
+        for (int i = 3; i < pixels.Length; i += 4)
+        {
+            pixels[i] = pixels[i] > 0 ? Math.Min(pixels[i], 1) : 0;
+        }
+
+        if (Floating)
+        {
+            StoreFloat(pixels, destination, float.NegativeInfinity);
+            return;
+        }
+
+        Store(pixels, destination, opaque: false);
+    }
+
+    /// <summary>
+    /// Stores working pixels into a float type without the upper limit of <see cref="Store"/>: colors are divided by alpha and kept
+    /// no lower than <paramref name="least"/>. The source is used as scratch.
+    /// </summary>
+    internal void StoreFloat(Span<float> source, Span<TPixel> destination, float least)
+    {
+        Span<float> pixels = source[..(destination.Length * 4)];
+        bool raw = _raw && PremulFloat;
+        Vector128<float> bottom = Vector128.Create(least);
+        Vector128<float> below = float.IsNegativeInfinity(least) ? Vector128<float>.Zero : bottom;
+        foreach (ref Vector128<float> pixel in MemoryMarshal.Cast<float, Vector128<float>>(pixels))
+        {
+            // A type without alpha is opaque whatever the working alpha says, as in Store.
+            float w = pixel.GetElement(3);
+            float alpha = !HasAlpha ? 1 : w > 0 ? Math.Min(w, 1) : 0;
+            Vector128<float> color = pixel * (raw ? 1 : alpha > 0 ? 1 / alpha : 0);
+            pixel = Vector128.ConditionalSelect(Vector128.GreaterThan(color, bottom), color, below).WithElement(3, alpha);
+        }
+
+        if (raw)
+        {
+            pixels.CopyTo(MemoryMarshal.Cast<TPixel, float>(destination));
             return;
         }
 

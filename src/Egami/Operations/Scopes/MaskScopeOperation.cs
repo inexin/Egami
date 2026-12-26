@@ -15,17 +15,27 @@ namespace Egami.Operations.Scopes;
 /// others keep the original area in a scratch plane counted against MaxTotalBytes. 8-bit targets mix with 8-bit coverage, the
 /// others with float coverage.
 /// </summary>
-internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope
+internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, Tone.IMeasuredScope, Geometry.IHoldsBuffers
 {
     private readonly Mask _mask;
     private readonly IReadOnlyList<IRasterOperation> _steps;
     private readonly MaskCoverage? _coverage;
+    private SelfCopy _self;
 
     internal MaskScopeOperation(Mask mask, IReadOnlyList<IRasterOperation> steps, MaskCoverage? coverage = null)
     {
         _mask = mask;
         _steps = steps;
         _coverage = coverage;
+    }
+
+    public void ReleaseBuffers()
+    {
+        _self.Release();
+        foreach (IRasterOperation step in _steps)
+        {
+            (step as Geometry.IHoldsBuffers)?.ReleaseBuffers();
+        }
     }
 
     public Size OutputSize(Size input)
@@ -72,10 +82,10 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         }
 
         // Masking a raster with itself reads coverage from a copy, so the changes being mixed do not change the mask.
-        Raster? snapshot = coverage.Source.HasPlane(input.Destination) ? coverage.Source.Derive(_ => { }) : null;
+        Raster read = _self.Read(coverage.Source, input);
         try
         {
-            MaskCoverage reading = snapshot is null ? coverage : coverage.From(snapshot);
+            MaskCoverage reading = ReferenceEquals(read, coverage.Source) ? coverage : coverage.From(read);
             if (_steps.Count == 1 && _steps[0] is IRunsOnViews and not FlipOperation and not IReadsWholeView { ReadsWholeView: true })
             {
                 Fused(input, area, reading);
@@ -87,7 +97,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         }
         finally
         {
-            snapshot?.Dispose();
+            _self.Done(input);
         }
     }
 

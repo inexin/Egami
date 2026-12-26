@@ -11,7 +11,8 @@ namespace Egami.Operations.Filters;
 /// <summary>
 /// The bilateral filter (Tomasi and Manduchi, 1998): each neighbour in the (2r + 1) square weighs
 /// exp(−d² / 2σs²) · exp(−Δ² / 2σr²), d its distance and Δ the root-mean-square difference of its premultiplied red, green and
-/// blue from the center's, so on gray images Δ is the intensity difference ImageMagick's -bilateral-blur uses. Rows are kept as
+/// blue from the center's, so on gray images Δ is the intensity difference ImageMagick's -bilateral-blur uses. On CMYK the three
+/// inks take those places and black's difference counts as one more. Rows are kept as
 /// planes of each channel so eight pixels are weighed at once. Above radius 8 the taps are taken every s pixels, s = ⌈r / 8⌉, with
 /// weights scaled by s², which keeps the cost bounded.
 /// </summary>
@@ -98,7 +99,7 @@ internal sealed class BilateralBlurOperation : IRasterOperation, INeedsNewPlane,
                         allOpaque &= opaque[k];
                     }
 
-                    Row(ring, padded, side, y, width, output.AsSpan(0, width * 4));
+                    Row<TPixel>(ring, padded, side, y, width, output.AsSpan(0, width * 4));
                     converter.Store(output.AsSpan(0, width * 4), destination.Row(y), allOpaque);
                 }
             }
@@ -115,8 +116,11 @@ internal sealed class BilateralBlurOperation : IRasterOperation, INeedsNewPlane,
     private static int Slot(int v, int rows) => ((v % rows) + rows) % rows;
 
     /// <summary>Filters output row <paramref name="y"/> from the ring, writing interleaved premultiplied floats.</summary>
-    private void Row(float[] ring, int padded, int side, int y, int width, Span<float> output)
+    private void Row<TPixel>(float[] ring, int padded, int side, int y, int width, Span<float> output)
+        where TPixel : unmanaged, IPixelType<TPixel>
     {
+        // The fourth plane of CMYK rows is black ink, not alpha.
+        bool ink = RowConverter<TPixel>.Ink;
         int r = _r;
         ref float rings = ref MemoryMarshal.GetArrayDataReference(ring);
         int center = Slot(y, side) * 4 * padded;
@@ -135,6 +139,7 @@ internal sealed class BilateralBlurOperation : IRasterOperation, INeedsNewPlane,
             {
                 nuint c = (nuint)(center + r + x);
                 Vector256<float> cr = Vector256.LoadUnsafe(ref rings, c), cg = Vector256.LoadUnsafe(ref rings, c + (nuint)padded), cb = Vector256.LoadUnsafe(ref rings, c + (nuint)(2 * padded));
+                Vector256<float> ck = Vector256.LoadUnsafe(ref rings, c + (nuint)(3 * padded));
                 Vector256<float> sr = Vector256<float>.Zero, sg = sr, sb = sr, sa = sr, sw = sr;
                 foreach ((int dx, int dy, float weight) in _taps)
                 {
@@ -142,7 +147,13 @@ internal sealed class BilateralBlurOperation : IRasterOperation, INeedsNewPlane,
                     Vector256<float> nr = Vector256.LoadUnsafe(ref rings, at), ng = Vector256.LoadUnsafe(ref rings, at + (nuint)padded);
                     Vector256<float> nb = Vector256.LoadUnsafe(ref rings, at + (nuint)(2 * padded)), na = Vector256.LoadUnsafe(ref rings, at + (nuint)(3 * padded));
                     Vector256<float> dr = nr - cr, dg = ng - cg, db = nb - cb;
-                    Vector256<float> w = FastExp.Exp(((dr * dr) + (dg * dg) + (db * db)) * scale) * weight;
+                    Vector256<float> square = (dr * dr) + (dg * dg) + (db * db);
+                    if (ink)
+                    {
+                        square += (na - ck) * (na - ck);
+                    }
+
+                    Vector256<float> w = FastExp.Exp(square * scale) * weight;
                     sr += nr * w;
                     sg += ng * w;
                     sb += nb * w;
@@ -170,13 +181,20 @@ internal sealed class BilateralBlurOperation : IRasterOperation, INeedsNewPlane,
         {
             int c = center + r + x;
             float cr = ring[c], cg = ring[c + padded], cb = ring[c + (2 * padded)];
+            float ck = ring[c + (3 * padded)];
             float sr = 0, sg = 0, sb = 0, sa = 0, sw = 0;
             foreach ((int dx, int dy, float weight) in _taps)
             {
                 int at = rowAt[dy + r] + x + dx;
                 float nr = ring[at], ng = ring[at + padded], nb = ring[at + (2 * padded)], na = ring[at + (3 * padded)];
                 float dr = nr - cr, dg = ng - cg, db = nb - cb;
-                float w = FastExp.Exp(((dr * dr) + (dg * dg) + (db * db)) * _rangeScale) * weight;
+                float square = (dr * dr) + (dg * dg) + (db * db);
+                if (ink)
+                {
+                    square += (na - ck) * (na - ck);
+                }
+
+                float w = FastExp.Exp(square * _rangeScale) * weight;
                 sr += nr * w;
                 sg += ng * w;
                 sb += nb * w;

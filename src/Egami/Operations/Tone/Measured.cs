@@ -451,7 +451,8 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
 
     /// <summary>
     /// Resolves every measured step of a sub-chain in order: the steps before one run on copies of the frames inside
-    /// <paramref name="area"/>, then it measures the copies inside <paramref name="inner"/>.
+    /// <paramref name="area"/>, then it measures the copies inside <paramref name="inner"/>. A step with none before it measures
+    /// the frames themselves.
     /// </summary>
     internal static List<IRasterOperation> ResolveSteps<TPixel>(
         IReadOnlyList<IRasterOperation> steps, IReadOnlyList<PixelPlane<TPixel>> frames, Rect area, MeasureScope inner, EgamiContext context, CancellationToken cancellationToken)
@@ -468,7 +469,7 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
             List<PixelPlane<TPixel>> copies = [];
             try
             {
-                for (int f = 0; f < frames.Count; f++)
+                for (int f = 0; k > 0 && f < frames.Count; f++)
                 {
                     PixelPlane<TPixel> copy = PixelPlane.Allocate<TPixel>(frames[f].Width, frames[f].Height, context.Memory);
                     copies.Add(copy);
@@ -477,15 +478,13 @@ internal sealed class MeasuredScopeOperation(IMeasuredScope scope) : IMeasuredSt
                         frames[f].Row(y).CopyTo(copy.Row(y));
                     }
 
-                    if (k > 0)
-                    {
-                        ScopeRunner.Run(resolved.GetRange(0, k), new OperationInput<TPixel>(copy, copy, context, f, cancellationToken), area);
-                    }
+                    ScopeRunner.Run(resolved.GetRange(0, k), new OperationInput<TPixel>(copy, copy, context, f, cancellationToken), area);
                 }
 
+                IReadOnlyList<PixelPlane<TPixel>> measured = k > 0 ? copies : frames;
                 resolved[k] = resolved[k] is IScopedMeasuredStep leaf
-                    ? leaf.Measure(copies, inner, context, cancellationToken)
-                    : ((MeasuredScopeOperation)resolved[k]).Scope.Resolve(copies, inner, context, cancellationToken);
+                    ? leaf.Measure(measured, inner, context, cancellationToken)
+                    : ((MeasuredScopeOperation)resolved[k]).Scope.Resolve(measured, inner, context, cancellationToken);
             }
             finally
             {

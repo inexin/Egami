@@ -363,7 +363,9 @@ internal static class OperationPipeline
             int index = Pending;
             IMeasuredStep measured = (IMeasuredStep)Steps[index];
             long started = System.Diagnostics.Stopwatch.GetTimestamp();
-            ((List<IRasterOperation>)Steps)[index] = measured.Measure(frames, context, cancellationToken);
+            // A scope copies frames to measure them, which the chain's budget counts.
+            EgamiContext measuring = measured is Tone.MeasuredScopeOperation ? context with { Memory = memory } : context;
+            ((List<IRasterOperation>)Steps)[index] = measured.Measure(frames, measuring, cancellationToken);
             if (TicksOf(this) is long[] ticks)
             {
                 ticks[index] += System.Diagnostics.Stopwatch.GetTimestamp() - started;
@@ -394,7 +396,7 @@ internal static class OperationPipeline
         /// Operation.GainMapDropped. A geo-reference follows steps that keep the pixel grid's axes and is dropped by any other
         /// geometry step, reported as Operation.GeoReferenceDropped.
         /// </summary>
-        internal void UpdateMetadata(RasterMetadata metadata, Size input, EgamiContext? context = null)
+        internal void UpdateMetadata(RasterMetadata metadata, Size input, EgamiContext? context = null, Colors.ColorModel? pixels = null)
         {
             if (Steps.Count > 0)
             {
@@ -411,7 +413,7 @@ internal static class OperationPipeline
             {
                 if (Steps[i] is Color.IUpdatesColor color)
                 {
-                    color.UpdateMetadata(metadata);
+                    color.UpdateMetadata(metadata, pixels);
                     metadata.GainMap = null;
                 }
                 else if (Steps[i] is IUpdatesMetadata updates)

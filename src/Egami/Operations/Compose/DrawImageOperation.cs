@@ -17,8 +17,10 @@ namespace Egami.Operations.Compose;
 /// </summary>
 internal sealed class DrawImageOperation(
     Raster image, Rect sourceArea, Point position, float opacity, BlendMode mode = BlendMode.SourceOver, bool linear = false, Colors.LinearCurve? curve = null)
-    : IRasterOperation, ILinearLight, Scopes.IAreaTranslatable
+    : IRasterOperation, ILinearLight, Scopes.IAreaTranslatable, IHoldsBuffers
 {
+    private SelfCopy _self;
+
     /// <summary>Initializes a new instance of the <see cref="DrawImageOperation"/> class that draws the whole image.</summary>
     public DrawImageOperation(Raster image, Point position, float opacity, BlendMode mode = BlendMode.SourceOver, bool linear = false)
         : this(image, new Rect(0, 0, image.Width, image.Height), position, opacity, mode, linear)
@@ -35,6 +37,8 @@ internal sealed class DrawImageOperation(
     public IRasterOperation? InArea(Rect area) =>
         new DrawImageOperation(image, sourceArea, new Point(position.X - area.X, position.Y - area.Y), opacity, mode, linear, curve);
 
+    public void ReleaseBuffers() => _self.Release();
+
     public Size OutputSize(Size input)
     {
         return input;
@@ -50,8 +54,8 @@ internal sealed class DrawImageOperation(
             return;
         }
 
-        // Drawing a raster onto itself would read rows this step has already changed, so it reads from a snapshot.
-        Raster source = image.HasPlane(input.Source) || image.HasPlane(input.Destination) ? image.Derive(_ => { }) : image;
+        // Drawing a raster onto itself would read rows this step has already changed, so it reads from a copy.
+        Raster source = _self.Read(image, input);
         try
         {
             if (mode != BlendMode.SourceOver || linear)
@@ -73,10 +77,7 @@ internal sealed class DrawImageOperation(
         }
         finally
         {
-            if (!ReferenceEquals(source, image))
-            {
-                source.Dispose();
-            }
+            _self.Done(input);
         }
     }
 
