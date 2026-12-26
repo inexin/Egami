@@ -263,6 +263,28 @@ public class JpegXrDecodeTests
     }
 
     [Theory]
+    [InlineData("rgb24-420-legacy")]
+    [InlineData("rgb24-422-legacy")]
+    [InlineData("rgb24-444-legacy")]
+    [InlineData("rgb24-columns-legacy")]
+    public void ARegionAlongTheBottomOfAnOldStreamMatchesTheWholeImage(string name)
+    {
+        byte[] data = Read(name);
+        using Raster<Rgb8> whole = Raster.Load<Rgb8>(data);
+        for (int x = 0; x < whole.Width; x += 8)
+        {
+            Rect region = new(x, whole.Height - 8, 8, 8);
+
+            using Raster<Rgb8> part = Raster.Load<Rgb8>(data, options: new ReaderOptions { Region = region });
+
+            for (int y = 0; y < part.Height; y++)
+            {
+                Assert.True(whole.Row(region.Y + y).Slice(x, part.Width).SequenceEqual(part.Row(y)), $"Row {y} of {region} differs.");
+            }
+        }
+    }
+
+    [Theory]
     [InlineData(31)]
     [InlineData(33)]
     [InlineData(127)]

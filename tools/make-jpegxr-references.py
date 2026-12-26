@@ -81,6 +81,7 @@ CASES = [
     ("rgb101010", 31, 24, 20, "-q 6 -d 3 -l 1"),
     ("cmyka32", 32, 18, 22, "-q 6 -l 1 -a 2"),
     ("rgb24-budget", 9, 384, 256, "-q 150 -d 1 -l 1"),
+    ("rgb24-columns-legacy", 9, 128, 32, "-q 60 -d 3 -l 2 -U 1 2"),
 ]
 
 # The cases whose partial decodes are checked too.
