@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 using Egami.Colors;
 using Egami.Metadata;
 using Egami.Operations.Geometry;
@@ -69,11 +71,27 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
     /// <summary>Replaces a recorded profile for <paramref name="target"/> with its gray form when the pixels are gray.</summary>
     internal static void FitProfile(RasterMetadata metadata, ColorProfile target, ColorModel? pixels)
     {
-        if (pixels == ColorModel.Gray && !metadata.IccProfile.IsEmpty && ForPixels(target, ColorModel.Gray) is { Model: ColorModel.Gray } gray)
+        if (pixels != ColorModel.Gray || metadata.IccProfile.IsEmpty)
         {
-            metadata.IccProfile = gray.ToIcc();
+            return;
         }
+
+        // Written once per target: building and writing the profile costs more than a small conversion may allocate.
+        if (!GrayProfiles.TryGetValue(target, out byte[]? bytes))
+        {
+            if (ForPixels(target, ColorModel.Gray) is not { Model: ColorModel.Gray } gray)
+            {
+                return;
+            }
+
+            bytes = gray.ToIcc();
+            GrayProfiles.AddOrUpdate(target, bytes);
+        }
+
+        metadata.IccProfile = bytes;
     }
+
+    private static readonly ConditionalWeakTable<ColorProfile, byte[]> GrayProfiles = [];
 
     /// <summary>
     /// Returns the encoding as pixels of <paramref name="model"/> read it: gray pixels take an RGB encoding's curve and white.
