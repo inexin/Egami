@@ -2,6 +2,8 @@ using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 
+using Egami.Heic.Hevc;
+using Egami.Nal;
 using Egami.Pixels;
 
 namespace Egami.Heic.Tests;
@@ -181,6 +183,136 @@ public class HevcStreamDecoderTests
             Assert.NotEmpty(frames);
             return frames;
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AStreamCutBeforeAnIrapPictureStartsAtTheNextOne(bool frameThreads)
+    {
+        byte[][] units = [.. Units(Corpus("open-gop.h265"))];
+        int firstSlice = Array.FindIndex(units, u => Type(u) < 32);
+        int cra = Array.FindIndex(units, u => Type(u) == 21);
+        int sets = Array.FindLastIndex(units, cra, u => Type(u) == 32);
+
+        // The parameter sets, then the trailing pictures that follow the first IDR picture.
+        List<string> cut = Decode([.. units[..firstSlice], .. units[(firstSlice + 1)..]], frameThreads);
+
+        Assert.NotEmpty(cut);
+        Assert.Equal(Decode(units[sets..], frameThreads), cut);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void UnitsBetweenTheSliceSegmentsOfAPictureDoNotEndIt(bool frameThreads)
+    {
+        byte[][] units = [.. Units(Corpus("slices.h265"))];
+        byte[] pps = units.First(u => Type(u) == 34);
+        byte[] sei = [0, 0, 1, 39 << 1, 1, 5, 1, 0xAA, 0x80];
+        List<byte[]> between = [];
+        for (int i = 0; i < units.Length; i++)
+        {
+            between.Add(units[i]);
+            if (Type(units[i]) < 32 && i + 1 < units.Length && Type(units[i + 1]) < 32 && (units[i + 1][5] & 0x80) == 0)
+            {
+                between.Add(sei);
+                between.Add(pps);
+            }
+        }
+
+        Assert.True(between.Count > units.Length + 10);
+        Assert.Equal(Decode(units, frameThreads), Decode([.. between], frameThreads));
+
+        // The still decoder, which takes the first picture alone.
+        HevcPicture still = HevcDecoder.Decode(Nals(units), SafetyLimits.Default, out _, cancellationToken: TestContext.Current.CancellationToken);
+        HevcPicture split = HevcDecoder.Decode(Nals(between), SafetyLimits.Default, out _, cancellationToken: TestContext.Current.CancellationToken);
+        Assert.Equal(HevcDecodeTests.Md5(still), HevcDecodeTests.Md5(split));
+
+        static List<HevcNal> Nals(IEnumerable<byte[]> units) => [.. units.Select(u => HevcNal.Parse(u.AsSpan(3)))];
+    }
+
+    // The first and the last of the stream's decoded picture hashes; at Flush several pictures come out at once.
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APictureThatDoesNotMatchItsHashIsDroppedOnce(bool last)
+    {
+        byte[][] units = [.. Units(File.ReadAllBytes(Stream))];
+        int hash = last ? Array.FindLastIndex(units, u => Type(u) == 40) : Array.FindIndex(units, u => Type(u) == 40);
+        units[hash] = [.. units[hash]];
+        units[hash][8] ^= 1; // The first byte of the MD5: after the start code, the unit and message headers and hash_type.
+
+        using HevcStreamDecoder decoder = new(new HevcDecoderOptions { CheckPictureHashes = true });
+        List<string> frames = [];
+        int errors = 0;
+        foreach (Action step in units.Select<byte[], Action>(u => () => decoder.Send(u)).Append(decoder.Flush).Append(decoder.Flush))
+        {
+            try
+            {
+                step();
+            }
+            catch (CorruptDataException)
+            {
+                errors++;
+            }
+
+            Receive(decoder, frames);
+        }
+
+        Assert.Equal(1, errors);
+        Assert.Equal(Expected.Length - 1, frames.Count);
+        string missing = Assert.Single(Expected, f => !frames.Contains(f));
+        Assert.Equal(Expected.Where(f => f != missing), frames);
+    }
+
+    [Theory]
+    [InlineData(8, 10)]
+    [InlineData(10, 8)]
+    public void AComponentOfFewerBitsIsShiftedUpToTheFramesDepth(int lumaDepth, int chromaDepth)
+    {
+        HevcEncoderSettings settings = new() { Width = 64, Height = 64, Lossless = true };
+        (ushort[][] planes, int[] strides) = HevcEncoderTests.Synthetic(settings, 1);
+        HevcEncodedPicture encoded = HevcEncoder.Encode(settings, planes, strides, TestContext.Current.CancellationToken);
+        byte[] sps = HevcBits.WithBitDepths(encoded.Sps, lumaDepth, chromaDepth);
+        HevcPicture picture = HevcDecoder.Decode([HevcNal.Parse(encoded.Vps), HevcNal.Parse(sps), HevcNal.Parse(encoded.Pps), HevcNal.Parse(encoded.Slice)],
+            SafetyLimits.Default, out _, 1, TestContext.Current.CancellationToken);
+
+        using HevcStreamDecoder decoder = new();
+        decoder.Send(HevcBits.AnnexB(encoded.Vps, sps, encoded.Pps, encoded.Slice));
+        decoder.Flush();
+        Assert.Equal(10, decoder.NextFrame!.Value.BitDepth);
+        YuvRaster<ushort> frame = YuvRaster.Create(64, 64, ChromaFormat.Yuv420, 10, YuvColor.Bt709Limited);
+        Assert.True(decoder.TryReceiveFrame(frame, out _));
+        YuvPlane<ushort>[] output = [frame.Y, frame.U!, frame.V!];
+        for (int c = 0; c < 3; c++)
+        {
+            int shift = 10 - (c == 0 ? lumaDepth : chromaDepth);
+            ushort[] expected = picture.Copy(c);
+            for (int y = 0; y < output[c].Height; y++)
+            {
+                Assert.Equal(expected.AsSpan(y * picture.Widths[c], output[c].Width).ToArray().Select(v => (ushort)(v << shift)), output[c].Row(y).ToArray());
+            }
+        }
+    }
+
+    private static int Type(byte[] unit) => (unit[3] >> 1) & 63;
+
+    private static byte[] Corpus(string name) => File.ReadAllBytes(Path.Combine(AppContext.BaseDirectory, "video", "corpus", "hevc", name));
+
+    private static List<string> Decode(byte[][] units, bool frameThreads)
+    {
+        using HevcStreamDecoder decoder = new(new HevcDecoderOptions { FrameThreads = frameThreads }, EgamiContext.Default with { MaxParallelism = frameThreads ? 8 : 1 });
+        List<string> frames = [];
+        foreach (byte[] unit in units)
+        {
+            decoder.Send(unit);
+            ReceiveAnyDepth(decoder, frames);
+        }
+
+        decoder.Flush();
+        ReceiveAnyDepth(decoder, frames);
+        return frames;
     }
 
     private static void ReceiveAnyDepth(HevcStreamDecoder decoder, List<string> frames)

@@ -23,8 +23,8 @@ namespace Egami.Heic;
 /// the end of the stream.
 /// </para>
 /// <para>
-/// Decoding starts at an IRAP picture (IDR, CRA or BLA); leading pictures of a CRA or BLA picture that starts the stream are left
-/// out, as the specification says. Only the base layer of a layered stream (Dolby Vision's enhancement layer, MV-HEVC) decodes.
+/// Decoding starts at an IRAP picture (IDR, CRA or BLA): pictures before the first one are left out, and so are the leading
+/// pictures of a CRA or BLA picture that starts the stream that need pictures before it (RASL), as the specification says. Only the base layer of a layered stream (Dolby Vision's enhancement layer, MV-HEVC) decodes.
 /// The decoder checks each picture's size against the context's <see cref="EgamiContext.Limits"/>. An instance is not
 /// thread-safe.
 /// </para>
@@ -50,6 +50,7 @@ public sealed class HevcStreamDecoder : IDisposable
     private readonly List<(HevcDpbPicture Picture, int Poc)> _output = [];
     private readonly Queue<(HevcDpbPicture Picture, int Poc)> _frames = new();
     private int _lengthSize;
+    private int? _mismatch;
     private byte[] _input = [];
     private bool _disposed;
 
@@ -213,6 +214,8 @@ public sealed class HevcStreamDecoder : IDisposable
             {
                 Take(HevcNal.Parse(unit.Span));
             }
+
+            ThrowMismatch();
         }
         catch (CorruptDataException)
         {
@@ -229,13 +232,15 @@ public sealed class HevcStreamDecoder : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         _decoder.Flush(_output);
         Collect();
+        ThrowMismatch();
     }
 
     /// <summary>Copies the next picture in output order into <paramref name="destination"/>, cropped to its conformance window.</summary>
     /// <param name="destination">
     /// A raster of the frame's size (<see cref="NextFrame"/>) and chroma format: 8-bit for an 8-bit stream, else 16-bit of the
     /// stream's bit depth, or for a 9-bit or 11-bit stream (bit depths a <see cref="YuvRaster{T}"/> does not have) of 10 or 12
-    /// bits, with the samples shifted up one bit. Its color is left as it is.
+    /// bits, with the samples shifted up one bit. Where luma and chroma are coded at different depths, the one of fewer bits is
+    /// shifted up to the frame's. Its color is left as it is.
     /// </param>
     /// <param name="info">What the frame was.</param>
     /// <returns>True when a frame was copied; false when none is ready.</returns>
@@ -295,6 +300,8 @@ public sealed class HevcStreamDecoder : IDisposable
                 }
 
                 ushort[] plane = picture.Planes[c];
+                // A component coded at fewer bits than the frame is shifted up to it.
+                int up = destination.BitDepth - (c == 0 ? sps.BitDepthLuma : sps.BitDepthChroma);
                 if (destination is YuvRaster<byte> bytes)
                 {
                     YuvPlane<byte> target = c == 0 ? bytes.Y : c == 1 ? bytes.U! : bytes.V!;
@@ -309,7 +316,7 @@ public sealed class HevcStreamDecoder : IDisposable
                     for (int y = 0; y < height; y++)
                     {
                         ReadOnlySpan<ushort> source = plane.AsSpan(((top + y) * stride) + left, width);
-                        if (shift == 0)
+                        if (up == 0)
                         {
                             source.CopyTo(target.Row(y));
                         }
@@ -318,7 +325,7 @@ public sealed class HevcStreamDecoder : IDisposable
                             Span<ushort> row = target.Row(y);
                             for (int x = 0; x < source.Length; x++)
                             {
-                                row[x] = (ushort)(source[x] << shift);
+                                row[x] = (ushort)(source[x] << up);
                             }
                         }
                     }
@@ -344,6 +351,7 @@ public sealed class HevcStreamDecoder : IDisposable
         _decoder.WaitForJobs();
         _frames.Clear();
         _output.Clear();
+        _mismatch = null;
         _decoder.Reset();
     }
 
@@ -375,13 +383,26 @@ public sealed class HevcStreamDecoder : IDisposable
             // With frame threads the picture may still be decoding; TryReceiveFrame checks it once it is whole.
             if (_options.CheckPictureHashes && picture.Picture.Progress is null && picture.Hash is { } hash && !HevcDecoder.Matches(picture.Picture, hash))
             {
-                throw HevcErrors.Corrupt($"The picture with order count {poc} does not match its decoded picture hash.");
+                // Dropped; the error waits until the call has taken all of its units.
+                _mismatch ??= poc;
+                HevcSequenceDecoder.Release(picture);
+                continue;
             }
 
             _frames.Enqueue((picture, poc));
         }
 
         _output.Clear();
+    }
+
+    /// <summary>Throws for a picture that <see cref="Collect"/> dropped because it does not match its hash.</summary>
+    private void ThrowMismatch()
+    {
+        if (_mismatch is int poc)
+        {
+            _mismatch = null;
+            throw HevcErrors.Corrupt($"The picture with order count {poc} does not match its decoded picture hash.");
+        }
     }
 
     private static HevcFrameInfo Info(HevcDpbPicture p)
@@ -392,7 +413,9 @@ public sealed class HevcStreamDecoder : IDisposable
             ? new ColorCodePoints((byte)vui.ColourPrimaries, (byte)vui.TransferCharacteristics, (byte)vui.MatrixCoefficients, vui.FullRange)
             : new ColorCodePoints(2, 2, (byte)(sps.OutputHeight <= 576 ? 6 : 1), vui?.FullRange ?? false);
         ChromaFormat chroma = sps.ChromaFormatIdc switch { 0 => ChromaFormat.Yuv400, 2 => ChromaFormat.Yuv422, 3 => ChromaFormat.Yuv444, _ => ChromaFormat.Yuv420 };
-        return new HevcFrameInfo(p.Kind, p.Kind is HevcPictureKind.Idr or HevcPictureKind.Cra or HevcPictureKind.Bla, p.Poc, sps.OutputWidth, sps.OutputHeight, Math.Max(sps.BitDepthLuma, sps.BitDepthChroma), chroma, p.TemporalId, color);
+        // A monochrome stream's chroma depth applies to no samples.
+        int bitDepth = sps.ChromaFormatIdc == 0 ? sps.BitDepthLuma : Math.Max(sps.BitDepthLuma, sps.BitDepthChroma);
+        return new HevcFrameInfo(p.Kind, p.Kind is HevcPictureKind.Idr or HevcPictureKind.Cra or HevcPictureKind.Bla, p.Poc, sps.OutputWidth, sps.OutputHeight, bitDepth, chroma, p.TemporalId, color);
     }
 }
 
@@ -478,7 +501,7 @@ public enum HevcPictureKind
 /// <param name="Poc">PicOrderCntVal: its place in output order within its coded video sequence.</param>
 /// <param name="Width">The width of its conformance window, the picture as shown.</param>
 /// <param name="Height">The height of its conformance window.</param>
-/// <param name="BitDepth">The bit depth of its samples (the larger of luma's and chroma's).</param>
+/// <param name="BitDepth">The bit depth of its samples (the larger of luma's and chroma's; luma's for a monochrome stream).</param>
 /// <param name="Chroma">Its chroma format.</param>
 /// <param name="TemporalId">Its temporal sub-layer (TemporalId).</param>
 /// <param name="Color">Its colour from the sequence's VUI, or the HD or SD default when the VUI leaves it unspecified.</param>
