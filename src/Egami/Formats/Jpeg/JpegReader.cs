@@ -235,7 +235,10 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
         target.ShareIptc(source);
         target.Xmp = source.Xmp;
         target.IccProfile = source.IccProfile;
-        target.ColorSpace = source.ColorSpace == ColorSpaceHint.Unknown ? ColorSpaceHint.Srgb : source.ColorSpace;
+        // A file that says nothing is sRGB, unless its EXIF marks an Adobe RGB camera, which GetColorProfile reads.
+        target.ColorSpace = source.ColorSpace == ColorSpaceHint.Unknown && !RasterMetadata.IsAdobeRgbCamera(source.Exif)
+            ? ColorSpaceHint.Srgb
+            : source.ColorSpace;
         foreach (TextEntry entry in source.Text)
         {
             target.Text.Add(entry);

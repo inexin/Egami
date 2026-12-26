@@ -17,6 +17,9 @@ namespace Egami.Metadata;
 public sealed class IptcData
 {
     private const byte Marker = 0x1C;
+
+    // Far past what files hold, and a bound on the objects a small compressed block can ask for.
+    private const int MaxEntries = 65_536;
     private static readonly byte[] Utf8Escape = [0x1B, 0x25, 0x47];
 
     private readonly List<IptcEntry> _entries = [];
@@ -271,6 +274,7 @@ public sealed class IptcData
         byte[] original = iim.ToArray();
         IptcData data = new(original);
         data._entries.Capacity = Math.Min(iim.Length / 16, 1 << 16);
+        HashSet<IptcKey> overLong = [];
         bool utf8 = false;
         long total = 0;
         int i = 0;
@@ -321,6 +325,12 @@ public sealed class IptcData
                 break;
             }
 
+            if (data._entries.Count == MaxEntries)
+            {
+                data.Damaged($"The IPTC block holds more than {MaxEntries} datasets; the rest were left out.");
+                break;
+            }
+
             total += length;
             if (total > maxBytes)
             {
@@ -328,7 +338,8 @@ public sealed class IptcData
                 break;
             }
 
-            if (key.MaxLength is int max && length > max)
+            // One warning a key: a small file can repeat one dataset millions of times.
+            if (key.MaxLength is int max && length > max && overLong.Add(key))
             {
                 (data._warnings ??= []).Add($"IPTC {key} is {length} bytes, longer than the {max} the IIM specification allows.");
             }
@@ -376,7 +387,8 @@ public sealed class IptcData
         }
     }
 
-    private static bool IsText(IptcKey key) => key.Record == 2 && key.Dataset is > 0 and < 200;
+    // 2:125 is the rasterized caption, a bitmap.
+    private static bool IsText(IptcKey key) => key.Record == 2 && key.Dataset is > 0 and < 200 and not 125;
 
     private static byte[] Encode(IptcKey key, string value)
     {

@@ -620,3 +620,4 @@ Egami.Formats.Exr.ExrCompression.Htj2k256 = 10 -> Egami.Formats.Exr.ExrCompressi
 Egami.Formats.Exr.ExrCompression.Htj2k32 = 11 -> Egami.Formats.Exr.ExrCompression
 Egami.Formats.Exr.ExrCompression.Lj2k = 12 -> Egami.Formats.Exr.ExrCompression
 Egami.Formats.Exr.ExrCompression.Zstd = 13 -> Egami.Formats.Exr.ExrCompression
+Egami.Metadata.ExifType.Utf8 = 129 -> Egami.Metadata.ExifType

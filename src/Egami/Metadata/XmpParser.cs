@@ -124,7 +124,9 @@ internal static class XmpParser
         string? language = node.Attribute(XmpNamespaces.Xml, "lang");
         if (node.Attribute(XmpNamespaces.Rdf, "resource") is string uri)
         {
-            return (uri, new XmpQualifiers(language, [], true));
+            List<KeyValuePair<XmpName, object>> beside =
+                [.. node.PropertyAttributes().Select(a => new KeyValuePair<XmpName, object>(new XmpName(a.Namespace, a.Name), a.Value))];
+            return (uri, new XmpQualifiers(language, beside, true));
         }
 
         string? parseType = node.Attribute(XmpNamespaces.Rdf, "parseType");
@@ -167,30 +169,35 @@ internal static class XmpParser
     {
         XmpStruct structure = new();
         ReadFields(node, structure, depth);
-        string? value = node.Attribute(XmpNamespaces.Rdf, "value") ?? node.Children.Find(c => c.Is(XmpNamespaces.Rdf, "value"))?.Text;
+        object? value = node.Attribute(XmpNamespaces.Rdf, "value");
+        bool isUri = false;
+        string? lang = language;
         if (value is null)
         {
-            return (structure, Qualified(language));
+            if (node.Children.Find(c => c.Is(XmpNamespaces.Rdf, "value")) is not { } element)
+            {
+                return (structure, Qualified(language));
+            }
+
+            (value, XmpQualifiers? own) = ReadValue(element, depth + 1);
+            isUri = own?.IsUri == true;
+            lang ??= own?.Language;
         }
 
-        List<KeyValuePair<XmpName, string>> others = [];
-        string? lang = language;
+        List<KeyValuePair<XmpName, object>> others = [];
         foreach (XmpField field in structure.Fields)
         {
-            if (field.Value is string text)
+            if (field.Name.Namespace == XmpNamespaces.Xml && field.Name.Name == "lang" && field.Value is string text)
             {
-                if (field.Name.Namespace == XmpNamespaces.Xml && field.Name.Name == "lang")
-                {
-                    lang = text;
-                }
-                else
-                {
-                    others.Add(new(field.Name, text));
-                }
+                lang = text;
+            }
+            else
+            {
+                others.Add(new(field.Name, field.Value));
             }
         }
 
-        return (value, new XmpQualifiers(lang, others, false));
+        return (value, new XmpQualifiers(lang, others, isUri));
     }
 
     private static XmpQualifiers? Qualified(string? language) => language is null ? null : new XmpQualifiers(language, [], false);

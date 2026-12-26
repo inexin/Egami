@@ -45,10 +45,10 @@ internal static class ExifStrings
         if (code.SequenceEqual(UnicodeCode))
         {
             text = text[..(text.Length & ~1)];
-            // Some cameras write UTF-16 in the other byte order; the order whose text reads better wins, the block's on a tie.
+            // Some cameras write UTF-16 in the other byte order. The block's order is taken unless its text reads clearly badly.
             string first = TrimZeros((bigEndian ? Encoding.BigEndianUnicode : Encoding.Unicode).GetString(text));
             string other = TrimZeros((bigEndian ? Encoding.Unicode : Encoding.BigEndianUnicode).GetString(text));
-            return Score(other) > Score(first) ? other : first;
+            return ReadsBetter(other, first) ? other : first;
         }
 
         if (code.SequenceEqual(JisCode))
@@ -80,8 +80,18 @@ internal static class ExifStrings
     private static string TrimZeros(string text) => text.TrimEnd('\0');
 
     // Text in the wrong byte order turns Latin characters into CJK ones, and others into unassigned, private-use or control
-    // characters and unpaired surrogates.
-    private static int Score(string text)
+    // characters and unpaired surrogates. So the other order wins when it has fewer of the latter, or when it is mostly Latin
+    // text of more than one character where the block's order has no Latin at all.
+    private static bool ReadsBetter(string other, string first)
+    {
+        (int otherBad, int otherLatin) = Count(other);
+        (int firstBad, int firstLatin) = Count(first);
+        return otherBad != firstBad
+            ? otherBad < firstBad
+            : firstLatin == 0 && otherLatin * 2 > other.Length && other.AsSpan().ContainsAnyExcept(other[0]);
+    }
+
+    private static (int Bad, int Latin) Count(string text)
     {
         int bad = 0, latin = 0;
         for (int i = 0; i < text.Length; i++)
@@ -105,6 +115,6 @@ internal static class ExifStrings
             }
         }
 
-        return latin - (4 * bad);
+        return (bad, latin);
     }
 }

@@ -93,25 +93,33 @@ internal static class XmpWriter
     {
         if (qualifiers?.Language is string language)
         {
-            xml.WriteAttributeString("xml", "lang", XmpNamespaces.Xml, language);
+            xml.WriteAttributeString("xml", "lang", XmpNamespaces.Xml, Clean(language));
+        }
+
+        if (qualifiers is { Others.Count: > 0 })
+        {
+            // A qualified value: the value in rdf:value, with the qualifiers beside it.
+            xml.WriteAttributeString("rdf", "parseType", XmpNamespaces.Rdf, "Resource");
+            xml.WriteStartElement("rdf", "value", XmpNamespaces.Rdf);
+            WriteValue(xml, prefixes, value, qualifiers.IsUri ? new XmpQualifiers(null, [], true) : null);
+            xml.WriteEndElement();
+            foreach ((XmpName qualifier, object q) in qualifiers.Others)
+            {
+                xml.WriteStartElement(prefixes[qualifier.Namespace], qualifier.Name, qualifier.Namespace);
+                WriteValue(xml, prefixes, q, null);
+                xml.WriteEndElement();
+            }
+
+            return;
         }
 
         switch (value)
         {
-            case string text when qualifiers is { Others.Count: > 0 }:
-                xml.WriteAttributeString("rdf", "parseType", XmpNamespaces.Rdf, "Resource");
-                xml.WriteElementString("rdf", "value", XmpNamespaces.Rdf, text);
-                foreach ((XmpName qualifier, string q) in qualifiers.Others)
-                {
-                    xml.WriteElementString(prefixes[qualifier.Namespace], qualifier.Name, qualifier.Namespace, q);
-                }
-
-                break;
             case string text when qualifiers?.IsUri == true:
-                xml.WriteAttributeString("rdf", "resource", XmpNamespaces.Rdf, text);
+                xml.WriteAttributeString("rdf", "resource", XmpNamespaces.Rdf, Clean(text));
                 break;
             case string text:
-                xml.WriteString(text);
+                xml.WriteString(Clean(text));
                 break;
             case XmpArray array:
                 xml.WriteStartElement("rdf", array.Kind switch { XmpArrayKind.Bag => "Bag", XmpArrayKind.Sequence => "Seq", _ => "Alt" }, XmpNamespaces.Rdf);
@@ -132,6 +140,40 @@ internal static class XmpWriter
                 }
 
                 break;
+        }
+    }
+
+    // Text as XML 1.0 can hold it: other characters and unpaired surrogates become U+FFFD.
+    private static string Clean(string text)
+    {
+        char[]? cleaned = null;
+        for (int i = 0; i < text.Length; i++)
+        {
+            char c = text[i];
+            if (XmlConvert.IsXmlChar(c))
+            {
+                continue;
+            }
+
+            if (char.IsHighSurrogate(c) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+            {
+                i++;
+                continue;
+            }
+
+            cleaned ??= text.ToCharArray();
+            cleaned[i] = '\uFFFD';
+        }
+
+        return cleaned is null ? text : new string(cleaned);
+    }
+
+    private static void CollectQualifiers(XmpQualifiers? qualifiers, HashSet<string> used)
+    {
+        foreach ((XmpName name, object value) in qualifiers?.Others ?? [])
+        {
+            used.Add(name.Namespace);
+            Collect(value, used);
         }
     }
 
@@ -170,10 +212,7 @@ internal static class XmpWriter
                 {
                     used.Add(field.Name.Namespace);
                     Collect(field.Value, used);
-                    foreach ((XmpName q, string _) in field.Qualifiers?.Others ?? [])
-                    {
-                        used.Add(q.Namespace);
-                    }
+                    CollectQualifiers(field.Qualifiers, used);
                 }
 
                 break;
@@ -181,10 +220,7 @@ internal static class XmpWriter
                 foreach ((object item, XmpQualifiers? q) in array.Items)
                 {
                     Collect(item, used);
-                    foreach ((XmpName name, string _) in q?.Others ?? [])
-                    {
-                        used.Add(name.Namespace);
-                    }
+                    CollectQualifiers(q, used);
                 }
 
                 break;

@@ -687,6 +687,6 @@ internal sealed class WebpParser
             ? u.AsInteger() : 2;
         return new Resolution(rx, ry, unit switch { 3 => ResolutionUnit.PerCentimeter, 1 => ResolutionUnit.None, _ => ResolutionUnit.PerInch });
 
-        static bool IsNumber(ExifEntry entry) => entry.Count > 0 && entry.Type != ExifType.Ascii && ExifEntry.Size(entry.Type) > 0;
+        static bool IsNumber(ExifEntry entry) => entry.Count > 0 && !ExifEntry.IsText(entry.Type) && ExifEntry.Size(entry.Type) > 0;
     }
 }

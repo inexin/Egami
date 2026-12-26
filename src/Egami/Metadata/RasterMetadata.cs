@@ -418,7 +418,7 @@ public sealed partial class RasterMetadata
     private sealed record ParsedProfile(ReadOnlyMemory<byte> Bytes, Colors.ColorProfile? Profile);
 
     // DCF: EXIF ColorSpace "uncalibrated" (0xFFFF) with interoperability index "R03" is a camera set to Adobe RGB.
-    private static bool IsAdobeRgbCamera(ExifData? exif)
+    internal static bool IsAdobeRgbCamera(ExifData? exif)
     {
         return exif is not null && exif.TryGet(ExifKey.ColorSpace, out ExifEntry? space) && space.Count > 0
             && space.Type is ExifType.Short or ExifType.Long && space.AsInteger() == 0xFFFF
@@ -541,7 +541,7 @@ public sealed partial class RasterMetadata
             _iptcSource = _iptcSource,
             _iptcLimit = _iptcLimit,
             IccProfile = IccProfile.ToArray(),
-            Xmp = Xmp.ToArray(),
+            Xmp = _xmpView is null ? Xmp.ToArray() : default,
             ColorSpace = ColorSpace,
             Gamma = Gamma,
             CodePoints = CodePoints,
@@ -553,6 +553,14 @@ public sealed partial class RasterMetadata
             FormatDetails = FormatDetails?.Copy(),
             LoopCount = LoopCount,
         };
+        // A parsed packet is copied as it is now, which can hold more than its bytes: a JPEG's extended part.
+        if (_xmpView is not null)
+        {
+            copy._xmp = _xmp.ToArray();
+            copy._xmpView = _xmpView.Copy();
+            copy._xmpParsed = true;
+        }
+
         foreach (TextEntry entry in Text)
         {
             copy.Text.Add(entry);
