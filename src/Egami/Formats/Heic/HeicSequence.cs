@@ -60,9 +60,15 @@ internal sealed class HeicSequence : IHeifSequence
             ?? throw new CorruptDataException(heif.FormatName, -1, "The HEIC sequence's color track has no hvcC box."));
         AlphaConfig = alpha is null ? null : HevcConfig.Read(heif, Property(alpha, HeicFile.HvcC)
             ?? throw new CorruptDataException(heif.FormatName, -1, "The HEIC sequence's alpha track has no hvcC box."));
-        if (Property(color, AvifProperties.Colr) is HeifProperty colr)
+        // A sample entry may have two colr boxes, an ICC profile and an nclx color: the first of each counts.
+        foreach (IsoBox box in color.EntryBoxes)
         {
-            (Nclx, Icc) = AvifProperties.ReadColor(heif, colr);
+            if (box.Type == AvifProperties.Colr)
+            {
+                (NclxColor? nclx, ReadOnlyMemory<byte> icc) = AvifProperties.ReadColor(heif, new HeifProperty(box.Type, box));
+                Nclx ??= nclx;
+                Icc = Icc.IsEmpty ? icc : Icc;
+            }
         }
 
         AlphaPremultiplied = alpha is not null && color.References.TryGetValue(Prem, out uint[]? prem) && Array.IndexOf(prem, alpha.Id) >= 0;
@@ -149,7 +155,11 @@ internal sealed class HeicSequence : IHeifSequence
         return new HeicSequence(heif, color, alpha);
     }
 
-    public TimeSpan Delay(int index) => Color.Timescale == 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(Color.Samples[index].Duration / (double)Color.Timescale);
+    public TimeSpan Delay(int index)
+    {
+        _durations ??= Durations(Color.Samples);
+        return Color.Timescale == 0 ? TimeSpan.Zero : TimeSpan.FromSeconds(_durations[index] / (double)Color.Timescale);
+    }
 
     public (HeifPlanes Color, HeifPlanes? Alpha) Decode(int index, IHeifCodec codec, EgamiInput input)
     {
@@ -162,20 +172,22 @@ internal sealed class HeicSequence : IHeifSequence
         }
 
         HeifPlanes color = _color.Frame(index, Color, this, input);
+        if (!_streamColorRead && Nclx is null)
+        {
+            // From the first picture decoded here, whichever frame it is, and before the alpha track's decoder gives its own.
+            _streamCodePoints = codec.CodePoints;
+            _streamColorRead = true;
+        }
+
         if (color.BitDepth != BitDepth || color.Monochrome != Monochrome)
         {
             throw input.Corrupt(-1, $"Frame {index} of the HEIC sequence is {color.BitDepth}-bit{(color.Monochrome ? " monochrome" : "")}, but its hvcC box says {BitDepth}-bit{(Monochrome ? " monochrome" : "")}.");
         }
 
-        if (index == 0 && Nclx is null)
-        {
-            _streamCodePoints = codec.CodePoints;
-        }
-
         HeifPlanes? alpha = null;
-        if (AlphaTrack is HeifTrack track && index < track.Samples.Count)
+        if (AlphaTrack is HeifTrack track)
         {
-            alpha = _alpha!.Frame(index, track, this, input).LumaOnly();
+            alpha = index < track.Samples.Count ? _alpha!.Frame(index, track, this, input).LumaOnly() : Opaque(color);
             if (alpha.Width != color.Width || alpha.Height != color.Height)
             {
                 throw input.Corrupt(-1, $"The alpha frame is {alpha.Width} x {alpha.Height}, but the color frame is {color.Width} x {color.Height}.");
@@ -183,6 +195,47 @@ internal sealed class HeicSequence : IHeifSequence
         }
 
         return (color, alpha);
+    }
+
+    // How long each frame shows, frames being in output order: by their samples' decode durations, or, where composition
+    // offsets reorder them, from one composition time to the next (the last keeps its sample's duration).
+    private static long[] Durations(List<HeifSample> samples)
+    {
+        long[] durations = [.. samples.Select(s => s.Duration)];
+        if (samples.TrueForAll(s => s.CompositionOffset == 0))
+        {
+            return durations;
+        }
+
+        (long Time, long Duration)[] shown = new (long, long)[samples.Count];
+        long decoded = 0;
+        for (int i = 0; i < samples.Count; i++)
+        {
+            shown[i] = (decoded + samples[i].CompositionOffset, samples[i].Duration);
+            decoded += samples[i].Duration;
+        }
+
+        Array.Sort(shown);
+        for (int i = 0; i < shown.Length; i++)
+        {
+            durations[i] = i + 1 < shown.Length ? shown[i + 1].Time - shown[i].Time : shown[i].Duration;
+        }
+
+        return durations;
+    }
+
+    // Alpha for a frame the alpha track has no sample for.
+    private HeifPlanes Opaque(HeifPlanes color)
+    {
+        if (_opaque is null || _opaque.Width != color.Width || _opaque.Height != color.Height)
+        {
+            int depth = AlphaConfig!.LumaBitDepth;
+            ushort[] samples = new ushort[color.Width * color.Height];
+            Array.Fill(samples, (ushort)((1 << depth) - 1));
+            _opaque = new HeifPlanes(color.Width, color.Height, depth, 0, 0, true, [samples], [color.Width]);
+        }
+
+        return _opaque;
     }
 
     /// <summary>Gets the details Load reports for the sequence.</summary>
@@ -230,6 +283,9 @@ internal sealed class HeicSequence : IHeifSequence
         return null;
     }
 
+    private long[]? _durations;
+    private bool _streamColorRead;
+    private HeifPlanes? _opaque;
     private TrackFrames? _color;
     private TrackFrames? _alpha;
 

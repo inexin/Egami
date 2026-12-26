@@ -79,7 +79,8 @@ image item on its own, with its own color and crop, and its own rotation as the 
 ## Image sequences
 
 A HEIC image sequence (the hevc and hevx brands), such as a burst or an animation, loads every frame, as an animation: the
-track's pictures in output order, inter-coded ones too, equal to libheif's `heif-dec -S`.
+track's pictures in output order, inter-coded ones too, equal to libheif's `heif-dec -S`. Frame delays follow the composition
+times where the track reorders its pictures, and a frame the alpha track has no sample for is opaque.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Heic.cs#sequence)]
 
@@ -88,11 +89,12 @@ track's pictures in output order, inter-coded ones too, equal to libheif's `heif
 `HevcStreamDecoder` decodes an HEVC video stream an access unit at a time, as Egami.Video's HEVC support does: an Annex B byte
 stream, or an MP4 or Matroska track's samples after `SetConfiguration` with its hvcC record. Pictures come out in output order
 into a `YuvRaster`, cropped to the stream's conformance window, with their order count, NAL unit type and color in
-`HevcFrameInfo` (with its `HevcPictureKind`); `Flush` lets the last ones out at the end of the stream. Decoding starts at an IRAP picture; leading pictures of
-a CRA picture that starts the stream are left out, and only the base layer of a layered stream decodes. In `HevcDecoderOptions`,
-`ConcealErrors` keeps a
-picture with damaged slice data as far as it decoded, and `CheckPictureHashes` checks each picture against its decoded picture
-hash.
+`HevcFrameInfo` (with its `HevcPictureKind`); `Flush` lets the last ones out at the end of the stream. Decoding starts at an IRAP
+picture: pictures before the first one are left out, as are the leading pictures of a CRA picture that starts the stream that need
+them, and only the base layer of a layered stream decodes. Screen content coding tools are not decoded. Where luma and chroma are
+coded at different bit depths, the one of fewer bits is shifted up to the other's. In `HevcDecoderOptions`, `ConcealErrors` keeps
+a picture with damaged slice data as far as it decoded, and `CheckPictureHashes` checks each picture against its decoded picture
+hash, dropping one that does not match.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Heic.cs#stream)]
 

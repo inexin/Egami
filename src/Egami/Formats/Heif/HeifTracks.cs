@@ -4,12 +4,13 @@ using Egami.Formats.Iso;
 
 namespace Egami.Formats.Heif;
 
-/// <summary>One sample of a track: where its bytes are in the file, how long it shows (in the track's timescale), and whether it is a sync sample.</summary>
+/// <summary>One sample of a track: where its bytes are in the file, its timing (in the track's timescale), and whether it is a sync sample.</summary>
 /// <param name="Offset">The sample's offset in the file.</param>
 /// <param name="Size">The sample's size in bytes.</param>
 /// <param name="Duration">How long the sample shows, in timescale units.</param>
 /// <param name="Sync">Whether the sample is a sync sample (a key frame).</param>
-internal readonly record struct HeifSample(long Offset, int Size, long Duration, bool Sync);
+/// <param name="CompositionOffset">How much later than it is decoded the sample shows (ctts), in timescale units.</param>
+internal readonly record struct HeifSample(long Offset, int Size, long Duration, bool Sync, int CompositionOffset = 0);
 
 /// <summary>
 /// A track of an image sequence (ISO/IEC 14496-12, as HEIF 23008-12 clause 7 uses it): its handler, size, timescale, the first
@@ -69,6 +70,7 @@ internal static class HeifTracks
     private static readonly uint Stbl = IsoTypes.Of("stbl");
     private static readonly uint Stsd = IsoTypes.Of("stsd");
     private static readonly uint Stts = IsoTypes.Of("stts");
+    private static readonly uint Ctts = IsoTypes.Of("ctts");
     private static readonly uint Stss = IsoTypes.Of("stss");
     private static readonly uint Stsc = IsoTypes.Of("stsc");
     private static readonly uint Stsz = IsoTypes.Of("stsz");
@@ -218,6 +220,7 @@ internal static class HeifTracks
         ReadOnlySpan<byte> bytes = file.Bytes.Span;
         uint entryType = 0;
         List<(long Count, long Delta)> times = [];
+        List<(long Count, int Offset)> compositions = [];
         HashSet<long>? sync = null;
         List<(long FirstChunk, long Samples)> chunks = [];
         List<long> offsets = [];
@@ -256,6 +259,15 @@ internal static class HeifTracks
                 for (int i = 0; i < count; i++)
                 {
                     times.Add((BinaryPrimitives.ReadUInt32BigEndian(c[(8 + (8 * i))..]), BinaryPrimitives.ReadUInt32BigEndian(c[(12 + (8 * i))..])));
+                }
+            }
+            else if (box.Type == Ctts)
+            {
+                // Offsets are unsigned in version 0 and signed in version 1; writers put negative ones in either.
+                int count = Count(file, box, c, 8);
+                for (int i = 0; i < count; i++)
+                {
+                    compositions.Add((BinaryPrimitives.ReadUInt32BigEndian(c[(8 + (8 * i))..]), BinaryPrimitives.ReadInt32BigEndian(c[(12 + (8 * i))..])));
                 }
             }
             else if (box.Type == Stss)
@@ -320,8 +332,9 @@ internal static class HeifTracks
         }
 
         // Samples in chunk order: stsc's runs give how many samples each chunk holds, stco where the chunk starts.
-        int sample = 0, run = 0, timeRun = 0;
+        int sample = 0, run = 0, timeRun = 0, compositionRun = 0;
         long timeLeft = times.Count > 0 ? times[0].Count : 0;
+        long compositionLeft = compositions.Count > 0 ? compositions[0].Count : 0;
         for (int chunk = 0; chunk < offsets.Count && sample < sizes.Count; chunk++)
         {
             while (run + 1 < chunks.Count && chunks[run + 1].FirstChunk <= chunk + 1)
@@ -341,7 +354,15 @@ internal static class HeifTracks
 
                 long duration = times.Count > 0 ? times[timeRun].Delta : 0;
                 timeLeft--;
-                track.Samples.Add(new HeifSample(at, sizes[sample], duration, sync is null || sync.Contains(sample + 1)));
+                while (compositionLeft == 0 && compositionRun + 1 < compositions.Count)
+                {
+                    compositionRun++;
+                    compositionLeft = compositions[compositionRun].Count;
+                }
+
+                int composition = compositionLeft > 0 ? compositions[compositionRun].Offset : 0;
+                compositionLeft--;
+                track.Samples.Add(new HeifSample(at, sizes[sample], duration, sync is null || sync.Contains(sample + 1), composition));
                 at += sizes[sample];
             }
         }
