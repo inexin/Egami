@@ -63,7 +63,9 @@ public sealed class MipChain : IDisposable
             Colors.LinearCurve? curve = colorSpace == ColorSpace.Linear ? Colors.LinearCurve.For(source.Metadata.GetColorProfile().Transfer) : null;
             while (levels[^1].Width > 1 || levels[^1].Height > 1)
             {
-                levels.Add(levels[^1].Accept(new Halve(curve)));
+                Raster last = levels[^1];
+                int k = levels.Count - 1;
+                levels.Add(last.Accept(new Halve(curve, Coverage(source.Width, last.Width, k), Coverage(source.Height, last.Height, k))));
             }
         }
         catch
@@ -100,7 +102,23 @@ public sealed class MipChain : IDisposable
         }
 
         Raster level = LevelFor(width, height);
-        return level.Derive(ops => ops.Resize(width, height, filter, _colorSpace));
+        Raster source = _levels[0];
+        int k = 0;
+        while (!ReferenceEquals(_levels[k], level))
+        {
+            k++;
+        }
+
+        // A level of an odd size reaches past the source: its last column or row stands for less than the others, so the resize
+        // reads the part of the level that the source covers.
+        double across = source.Width / (double)(1L << k), down = source.Height / (double)(1L << k);
+        if (across == level.Width && down == level.Height)
+        {
+            return level.Derive(ops => ops.Resize(width, height, filter, _colorSpace));
+        }
+
+        return level.Derive(ops => ops.Add(ResizeOperation.Window(
+            0, 0, across, down, new Size(width, height), filter, _colorSpace, null, across - (level.Width - 1), down - (level.Height - 1))));
     }
 
     /// <summary>
@@ -161,8 +179,16 @@ public sealed class MipChain : IDisposable
         return chosen;
     }
 
-    /// <summary>Makes the next level: each pixel averages a 2 × 2 block (fewer at an odd edge), premultiplied.</summary>
-    private sealed class Halve(Colors.LinearCurve? curve) : IRasterVisitor<Raster>
+    /// <summary>
+    /// How much of the last pixel along one side of level <paramref name="level"/> the source covers: 1 when the size divides evenly.
+    /// </summary>
+    private static float Coverage(int source, int size, int level) => (float)((source - ((long)(size - 1) << level)) / (double)(1L << level));
+
+    /// <summary>
+    /// Makes the next level: each pixel averages a 2 × 2 block (fewer at an odd edge), premultiplied. A pixel counts for the part of
+    /// the source it covers, which for the last column is <paramref name="lastWidth"/> and for the last row <paramref name="lastHeight"/>.
+    /// </summary>
+    private sealed class Halve(Colors.LinearCurve? curve, float lastWidth, float lastHeight) : IRasterVisitor<Raster>
     {
         public Raster Visit<TPixel>(Raster<TPixel> source)
             where TPixel : unmanaged, IPixelType<TPixel>
@@ -192,6 +218,10 @@ public sealed class MipChain : IDisposable
             Metadata.RasterMetadata metadata = source.Metadata.Copy();
             ExifUpkeep.Dimensions(metadata, new Size(width, height));
             ExifUpkeep.DropThumbnail(metadata);
+            Size input = new(source.Width, source.Height);
+            ExifUpkeep.Subject(metadata, SubjectMap.Resize(input, 0, 0, 2.0 * width, 2.0 * height, new Size(width, height)), input);
+            metadata.FormatDetails?.PixelsChanged();
+            metadata.FormatDetails?.PixelsMoved();
             Raster<TPixel> level = new(frames, metadata, source.Context);
             return level;
         }
@@ -213,6 +243,7 @@ public sealed class MipChain : IDisposable
                     {
                         bool opaque = converter.Load(source.Row(2 * y), top);
                         bool two = (2 * y) + 1 < sh;
+                        float below = (2 * y) + 1 == sh - 1 ? lastHeight : 1f;
                         if (two)
                         {
                             opaque &= converter.Load(source.Row((2 * y) + 1), bottom);
@@ -222,13 +253,14 @@ public sealed class MipChain : IDisposable
                         {
                             int a = 8 * x;
                             bool pair = (2 * x) + 1 < sw;
-                            float scale = 1f / ((pair ? 2 : 1) * (two ? 2 : 1));
+                            float right = (2 * x) + 1 == sw - 1 ? lastWidth : 1f;
+                            float scale = 1f / ((pair ? 1 + right : 1) * (two ? 1 + below : 1));
                             for (int c = 0; c < 4; c++)
                             {
-                                float sum = top[a + c] + (pair ? top[a + 4 + c] : 0);
+                                float sum = top[a + c] + (pair ? top[a + 4 + c] * right : 0);
                                 if (two)
                                 {
-                                    sum += bottom[a + c] + (pair ? bottom[a + 4 + c] : 0);
+                                    sum += (bottom[a + c] + (pair ? bottom[a + 4 + c] * right : 0)) * below;
                                 }
 
                                 output[(4 * x) + c] = sum * scale;

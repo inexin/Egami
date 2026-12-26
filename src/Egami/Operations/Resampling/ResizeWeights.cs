@@ -328,7 +328,7 @@ internal sealed class ResizeWeights : IDisposable
     /// (both may be fractional) to <paramref name="size"/> output pixels. Taps outside <paramref name="low"/>..<paramref name="high"/>
     /// are dropped and the rest renormalized, as ImageMagick does, so edge pixels are not weighted twice.
     /// </summary>
-    internal static ResizeWeights Build(ResampleFilter filter, int size, double offset, double extent, int low, int high)
+    internal static ResizeWeights Build(ResampleFilter filter, int size, double offset, double extent, int low, int high, double highShare = 1)
     {
         double scale = size / extent;
         int[] first = ArrayPool<int>.Shared.Rent(size);
@@ -364,7 +364,7 @@ internal sealed class ResizeWeights : IDisposable
             double sum = 0;
             for (int j = start; j <= end; j++)
             {
-                double w = ResampleKernels.Weight(filter, j - center, stretch);
+                double w = ResampleKernels.Weight(filter, j - center, stretch) * (j == high ? highShare : 1);
                 buffer[j - start] = w;
                 sum += w;
             }

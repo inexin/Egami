@@ -257,8 +257,8 @@ internal static class OperationPipeline
     /// the frame step replaces the list of frames, and so on. <paramref name="frames"/> says which planes the chain owns.
     /// </summary>
     /// <returns>The frames after the chain; planes it made are owned, planes it left as they were are not, for Derive to copy.</returns>
-    internal static List<Animation.FrameSlot<TPixel>> RunTimeline<TPixel>(
-        Plan plan, List<Animation.FrameSlot<TPixel>> frames, RasterMetadata metadata, EgamiContext context, BudgetedMemorySource memory, CancellationToken cancellationToken)
+    internal static void RunTimeline<TPixel>(
+        Plan plan, ref List<Animation.FrameSlot<TPixel>> frames, RasterMetadata metadata, EgamiContext context, BudgetedMemorySource memory, CancellationToken cancellationToken)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int from = 0;
@@ -270,25 +270,49 @@ internal static class OperationPipeline
                 to++;
             }
 
-            for (int i = 0; i < frames.Count; i++)
+            // Planes of a new size wait here until every frame has one, so a failure leaves the frames all one size.
+            PixelPlane<TPixel>?[] resized = new PixelPlane<TPixel>?[frames.Count];
+            try
             {
-                Animation.FrameSlot<TPixel> slot = frames[i];
-                PixelPlane<TPixel> result = RunFrame(plan, from, to, slot.Plane, slot.Owned, context, memory, i, cancellationToken);
-                if (!ReferenceEquals(result, slot.Plane))
+                for (int i = 0; i < frames.Count; i++)
                 {
-                    if (slot.Owned)
+                    Animation.FrameSlot<TPixel> slot = frames[i];
+                    PixelPlane<TPixel> result = RunFrame(plan, from, to, slot.Plane, slot.Owned, context, memory, i, cancellationToken);
+                    if (ReferenceEquals(result, slot.Plane))
                     {
-                        slot.Plane.Dispose();
+                        continue;
                     }
 
-                    slot.Plane = result;
-                    slot.Owned = true;
+                    if (result.Width == slot.Plane.Width && result.Height == slot.Plane.Height)
+                    {
+                        Replace(slot, result);
+                    }
+                    else
+                    {
+                        resized[i] = result;
+                    }
+                }
+
+                for (int i = 0; i < resized.Length; i++)
+                {
+                    if (resized[i] is PixelPlane<TPixel> result)
+                    {
+                        Replace(frames[i], result);
+                        resized[i] = null;
+                    }
+                }
+            }
+            finally
+            {
+                foreach (PixelPlane<TPixel>? left in resized)
+                {
+                    left?.Dispose();
                 }
             }
 
             if (to == plan.Steps.Count)
             {
-                return frames;
+                return;
             }
 
             cancellationToken.ThrowIfCancellationRequested();
@@ -308,6 +332,18 @@ internal static class OperationPipeline
 
             from = to + 1;
         }
+    }
+
+    private static void Replace<TPixel>(Animation.FrameSlot<TPixel> slot, PixelPlane<TPixel> plane)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        if (slot.Owned)
+        {
+            slot.Plane.Dispose();
+        }
+
+        slot.Plane = plane;
+        slot.Owned = true;
     }
 
     /// <summary>The planned steps and the frame size after each.</summary>

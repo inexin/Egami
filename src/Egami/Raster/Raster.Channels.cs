@@ -11,9 +11,9 @@ public abstract partial class Raster
 {
     /// <summary>
     /// Returns a new gray raster holding one channel of every frame: <see cref="Gray8"/> from 8-bit pixel types, <see cref="Gray16"/>
-    /// from 16-bit ones, <see cref="GrayF32"/> from half and float ones. A gray raster's red, green and blue are its gray value; a
-    /// raster without alpha gives an all-white alpha. Resolution and EXIF are kept; the ICC profile is dropped, as one channel of a
-    /// color image is not a gray image in any profile.
+    /// from 16-bit ones and packed ones with channels wider than 8 bits, <see cref="GrayF32"/> from half and float ones. A gray raster's red, green and blue are its gray value; a
+    /// raster without alpha gives an all-white alpha. Resolution and EXIF are kept; the ICC profile and other colour tags and any
+    /// gain map are dropped, as one channel of a color image is not a gray image in any profile.
     /// </summary>
     /// <param name="channel">The channel. <see cref="ColorChannel.Luminance"/> is 0.2126 R + 0.7152 G + 0.0722 B of the stored values.</param>
     /// <returns>The new raster. The caller must dispose it.</returns>
@@ -28,7 +28,7 @@ public abstract partial class Raster
         {
             PixelChannelType.Float16 or PixelChannelType.Float32 => ExtractChannel<GrayF32>(channel),
             PixelChannelType.Unorm16 => ExtractChannel<Gray16>(channel),
-            PixelChannelType.Other when MaxBits(Layout) > 8 => ExtractChannel<Gray16>(channel),
+            PixelChannelType.Other or PixelChannelType.Packed when MaxBits(Layout) > 8 => ExtractChannel<Gray16>(channel),
             _ => ExtractChannel<Gray8>(channel),
         };
     }
@@ -158,13 +158,28 @@ public abstract partial class Raster
         return max;
     }
 
+    // Leaves metadata that says sRGB of new pixels: no profile or colour tag of the source, no gain map made for its pixels, and
+    // nothing of how they were stored.
     private static void DropProfile(RasterMetadata metadata)
     {
         metadata.IccProfile = default;
         metadata.Gamma = null;
-        if (metadata.ColorSpace is ColorSpaceHint.EmbeddedIcc or ColorSpaceHint.Gamma)
+        metadata.CodePoints = null;
+        metadata.Primaries = null;
+        metadata.Hdr = null;
+        metadata.GainMap = null;
+        if (metadata.ColorSpace is ColorSpaceHint.EmbeddedIcc or ColorSpaceHint.Gamma or ColorSpaceHint.Linear)
         {
             metadata.ColorSpace = ColorSpaceHint.Unknown;
+        }
+
+        metadata.FormatDetails?.ClearColorTags();
+        metadata.FormatDetails?.PixelsChanged();
+
+        // An Adobe RGB camera's EXIF still names that space: say sRGB outright then.
+        if (!metadata.GetColorProfile().IsEquivalentTo(Colors.ColorProfile.Srgb))
+        {
+            metadata.ColorSpace = ColorSpaceHint.Srgb;
         }
     }
 

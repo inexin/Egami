@@ -552,6 +552,7 @@ public sealed partial class RasterMetadata
             FormatName = FormatName,
             FormatDetails = FormatDetails?.Copy(),
             LoopCount = LoopCount,
+            LoadedFrom = LoadedFrom,
         };
         // A parsed packet is copied as it is now, which can hold more than its bytes: a JPEG's extended part.
         if (_xmpView is not null)
@@ -569,6 +570,9 @@ public sealed partial class RasterMetadata
         copy.WarningList.CopyOf(WarningList);
         return copy;
     }
+
+    // Where a load put the stored pixels, when it cropped or reduced them and may still attach a world file.
+    internal (Operations.Geometry.SubjectMap Map, Size Stored)? LoadedFrom { get; set; }
 
     /// <summary>Replaces everything this metadata holds with what <paramref name="source"/> holds, sharing its values.</summary>
     internal void ReplaceWith(RasterMetadata source)
@@ -590,6 +594,7 @@ public sealed partial class RasterMetadata
         FormatName = source.FormatName;
         FormatDetails = source.FormatDetails;
         LoopCount = source.LoopCount;
+        LoadedFrom = source.LoadedFrom;
         Text.Clear();
         foreach (TextEntry entry in source.Text)
         {

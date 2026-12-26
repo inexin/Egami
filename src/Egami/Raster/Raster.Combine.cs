@@ -204,6 +204,7 @@ public abstract partial class Raster
             Operations.Geometry.ExifUpkeep.Dimensions(metadata, size);
             Operations.Geometry.ExifUpkeep.DropThumbnail(metadata);
             Operations.Geometry.ExifUpkeep.Subject(metadata, null, size);
+            metadata.FormatDetails?.PixelsChanged();
             Raster<TPixel> canvas = new(plane, metadata, first.Context);
             try
             {
@@ -215,7 +216,7 @@ public abstract partial class Raster
                     {
                         Colors.ColorProfile own = image.Metadata.GetColorProfile();
                         Raster source = image;
-                        if (!ReferenceEquals(own, profile) && (own.Name != profile.Name || own.Model != profile.Model))
+                        if (!ReferenceEquals(own, profile) && (own.Model != profile.Model || !own.IsEquivalentTo(profile)))
                         {
                             // In place where the image's pixels can hold the profile's model, else straight to the canvas's type.
                             Colors.ColorModel pixels = image.Accept(new PixelModel());

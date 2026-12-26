@@ -37,7 +37,7 @@ coverage is 0 (full when inverted).
 ## Channels
 
 `ExtractChannel` pulls one channel (`ColorChannel`: red, green, blue, alpha or luminance) out as a gray raster, `Gray8` from 8-bit
-images, `Gray16` from 16-bit ones and `GrayF32` from float ones; `CombineChannels` builds an image from three or four gray rasters.
+images, `Gray16` from 16-bit and 10-bit ones and `GrayF32` from float ones; `CombineChannels` builds an image from three or four gray rasters.
 Both equal ImageMagick's -separate and -combine at 8 and 16 bits.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Channels.cs#extract-combine)]

@@ -40,7 +40,7 @@ public sealed class Raster<TPixel> : Raster
     /// <summary>Gets the frames. <c>Frames[0]</c> always exists.</summary>
     public FrameList<TPixel> Frames { get; }
 
-    /// <summary>Returns one row of the first frame. Do not use the span after the raster is disposed or resized.</summary>
+    /// <summary>Returns one row of the first frame. Do not use the span after the raster is disposed or resized, and keep the raster alive while you use it (see <see cref="PixelPlane{TPixel}"/>).</summary>
     /// <param name="y">The row index, 0 to <see cref="Raster.Height"/> - 1.</param>
     /// <returns>The row, exactly <see cref="Raster.Width"/> pixels long.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="y"/> is outside the raster.</exception>
@@ -168,14 +168,21 @@ public sealed class Raster<TPixel> : Raster
         if (plan.HasFrameSteps)
         {
             List<FrameSlot<TPixel>> slots = [.. _frames.Select(frame => new FrameSlot<TPixel>(frame.Plane, frame.Metadata, owned: true))];
-            List<FrameSlot<TPixel>> result = OperationPipeline.RunTimeline(plan, slots, Metadata, Context, memory, cancellationToken);
-            _frames.Clear();
-            foreach (FrameSlot<TPixel> slot in result)
+            try
             {
-                _frames.Add(new Frame<TPixel>(slot.Plane, slot.Metadata));
+                OperationPipeline.RunTimeline(plan, ref slots, Metadata, Context, memory, cancellationToken);
             }
+            finally
+            {
+                // The raster takes the frames the chain reached, also when a step failed: the planes it left behind are disposed.
+                _frames.Clear();
+                foreach (FrameSlot<TPixel> slot in slots)
+                {
+                    _frames.Add(new Frame<TPixel>(slot.Plane, slot.Metadata));
+                }
 
-            ClearStoredLayout(_frames);
+                ClearStoredLayout(_frames);
+            }
         }
         else if (plan.HasMeasuredSteps)
         {
@@ -311,11 +318,10 @@ public sealed class Raster<TPixel> : Raster
         if (plan.HasFrameSteps)
         {
             List<FrameSlot<TPixel>> slots = [.. _frames.Select(frame => new FrameSlot<TPixel>(frame.Plane, frame.Metadata.Copy(), owned: false))];
-            List<FrameSlot<TPixel>> result = [];
             try
             {
-                result = OperationPipeline.RunTimeline(plan, slots, derived, Context, memory, cancellationToken);
-                foreach (FrameSlot<TPixel> slot in result)
+                OperationPipeline.RunTimeline(plan, ref slots, derived, Context, memory, cancellationToken);
+                foreach (FrameSlot<TPixel> slot in slots)
                 {
                     // A frame the chain left as it was still gets its own pixels.
                     if (!slot.Owned)
@@ -335,7 +341,7 @@ public sealed class Raster<TPixel> : Raster
             }
             catch
             {
-                foreach (FrameSlot<TPixel> slot in result.Count > 0 ? result : slots)
+                foreach (FrameSlot<TPixel> slot in slots)
                 {
                     if (slot.Owned)
                     {
@@ -600,6 +606,16 @@ public sealed class Raster<TPixel> : Raster
         }
 
         RasterMetadata metadata = Metadata.Copy();
+        metadata.FormatDetails?.PixelsChanged();
+        if (metadata.GainMap is not null && !from.IsEquivalentTo(to))
+        {
+            // The map was made for the colours the pixels had.
+            metadata.GainMap = null;
+            DiagnosticReporter? diagnostics = null;
+            Context.Emit(ref diagnostics, DiagnosticLevel.Warning, "Operation.GainMapDropped", $"The pixels were converted to another colour space, which the gain map cannot follow; the gain map was dropped, so the image saves as SDR only.");
+            diagnostics?.Complete();
+        }
+
         metadata.SetColorProfile(target, options);
         return new Raster<TTo>(frames, metadata, Context);
     }

@@ -76,6 +76,10 @@ internal static class WorldFileSidecar
         try
         {
             metadata.GeoReference = GeoReference.FromWorldFile(WorldFile.Read(sidecar, context.Limits));
+            if (metadata.LoadedFrom is var (map, stored))
+            {
+                Operations.Geometry.GeoUpkeep.Apply(metadata, map, stored);
+            }
         }
         catch (CorruptDataException e) when (options.Recovery != RecoveryMode.Strict)
         {

@@ -178,7 +178,12 @@ public sealed class RasterDecoder : IDisposable
                 {
                     ExifUpkeep.Dimensions(_upkept, _plan.Output);
                     ExifUpkeep.DropThumbnail(_upkept);
-                    GeoUpkeep.Apply(_upkept, StoredToOutput(source), new Size(source.StoredWidth, source.StoredHeight));
+                    SubjectMap map = StoredToOutput(source);
+                    Size stored = new(source.StoredWidth, source.StoredHeight);
+                    ExifUpkeep.Subject(_upkept, map, stored);
+
+                    // A world file beside the image says where the stored pixels lie: it is moved when it is attached.
+                    _upkept.LoadedFrom = _options.ReadWorldFile ? (map, stored) : null;
                 }
 
                 if (_plan.Factor > 1 || _plan.NativeScale > 1 || target is not null)
@@ -195,6 +200,11 @@ public sealed class RasterDecoder : IDisposable
                 if (target is not null)
                 {
                     // The rows are converted, so the metadata says what they now mean, as ConvertColor records it.
+                    if (_upkept.GainMap is not null && !source.Metadata.GetColorProfile().IsEquivalentTo(target))
+                    {
+                        _upkept.GainMap = null;
+                    }
+
                     _upkept.SetColorProfile(target, Colors.ColorTransformOptions.Default);
                 }
             }
@@ -1180,9 +1190,23 @@ public sealed class RasterDecoder : IDisposable
     internal Raster<TPixel> ReadAll<TPixel>()
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        if (!_started && !_plan!.ChangesGeometry && _source is BufferedRowSource { Raster: Raster<TPixel> })
+        // A raster the reader decoded whole is handed over as it is, also when the reader did all the reducing itself; it then
+        // takes the metadata that follows the reduction.
+        if (!_started && !_plan!.ResamplesRows && _source is BufferedRowSource { Raster: Raster<TPixel> })
         {
-            return (Raster<TPixel>)((BufferedRowSource)_source).Take();
+            RasterMetadata? upkept = _plan.ChangesGeometry ? Metadata.Copy() : null;
+            Raster<TPixel> taken = (Raster<TPixel>)((BufferedRowSource)_source).Take();
+            if (upkept is not null)
+            {
+                taken.Metadata.ReplaceWith(upkept);
+                foreach (Frame<TPixel> frame in taken.Frames)
+                {
+                    frame.Metadata.Bounds = null;
+                    frame.Metadata.FormatDetails = null;
+                }
+            }
+
+            return taken;
         }
 
         List<Frame<TPixel>> frames = [];

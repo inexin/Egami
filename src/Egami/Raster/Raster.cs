@@ -146,6 +146,7 @@ public abstract partial class Raster : IDisposable
     /// Returns a new raster of <typeparamref name="TTo"/> with every frame converted from the encoding this raster is in
     /// (<see cref="RasterMetadata.GetColorProfile"/>) to <paramref name="target"/>, and metadata that says so. This is how a CMYK
     /// image becomes RGB through its profile, or RGB becomes CMYK for print; <see cref="As{TTo}"/> converts numerically instead.
+    /// A gain map is dropped when the colour space changes, as <see cref="RasterOps"/>'s colour conversion drops it.
     /// </summary>
     /// <typeparam name="TTo">The pixel type to convert to. Its model need not be the target's: see <see cref="ColorTransform"/>.</typeparam>
     /// <param name="target">The encoding to convert to.</param>
