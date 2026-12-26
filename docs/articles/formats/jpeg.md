@@ -147,9 +147,9 @@ the same pixels as the file `jpegtran` makes with the same switches, on every su
 A block of 8 × 8 pixels moves as a whole, so an edge that is not a whole number of MCUs (8 pixels, or 16 with subsampled chroma)
 cannot be mirrored to the other side intact. `JpegTransformEdges.Trim` drops that partial MCU from each mirrored edge, so the image loses up to 15
 pixels there, as `jpegtran -trim` does; `Strict` throws instead, as `-perfect` does; `Keep` leaves it in place unmirrored, as
-`jpegtran` does by default. Edges that are not mirrored keep every pixel, and `Transpose` never loses any. Where trimming would
-leave no whole MCU on a mirrored axis, that axis stays as it is, and `AutoOrient` turns nothing and keeps the orientation; both
-add a `Jpeg.TransformSkipped` warning.
+`jpegtran` does by default. Edges that are not mirrored keep every pixel, and `Transpose` never loses any. A mirrored side
+shorter than one MCU stays as it is, and `AutoOrient` (without a crop) then turns nothing and keeps the orientation; both add a
+`Jpeg.TransformSkipped` warning.
 
 EXIF's pixel dimensions follow the result, and its thumbnail gets the same rotation, flip and gray conversion; after a crop the
 thumbnail is dropped, since it would still show the whole picture. An MPF index (the extra images some cameras append) is

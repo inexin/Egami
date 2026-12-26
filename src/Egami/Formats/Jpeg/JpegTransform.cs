@@ -123,10 +123,12 @@ internal static class JpegTransformer
             warnings.AddRange(header.Metadata.WarningList);
             using JpegDecoder<Gray8> decoder = new(header, ReaderOptions.Default, warnings, fastUpsampling: false, scale: 1);
             Plan plan = new(header, decoder, options, keepStored: false);
-            if (plan.LeftUnmirrored)
+            // A crop inside the partial MCUs stays unmirrored as jpegtran leaves it, which only auto-orientation has to say.
+            if (plan.LeftUnmirrored && (options.Crop is null || plan.AutoOriented))
             {
-                // Half a turn is no longer the orientation the file names, so nothing is turned and the tag stays.
-                if (plan.AutoOriented)
+                // Half a turn is no longer the orientation the file names, so nothing is turned and the tag stays. A crop is in
+                // the turned image's coordinates, so with one the turn goes ahead.
+                if (plan.AutoOriented && options.Crop is null)
                 {
                     plan = new(header, decoder, options, keepStored: true);
                     warnings.Add("Jpeg.TransformSkipped", "An edge to mirror has no whole MCU, so the image was not turned and keeps its EXIF orientation.");

@@ -320,7 +320,7 @@ internal sealed class JpegLosslessDecoder : IDisposable
                     }
                 }
 
-                if (arithmetic is not null ? arithmetic.Failed : DataRanOut(reader))
+                if (arithmetic is not null ? arithmetic.Failed : reader.PastEnd && !LostOnlyAnInterval(reader))
                 {
                     Problem("Jpeg.DataEnded", "The image data ends early or is damaged. The rest of the image is black.");
                     return false;
@@ -470,14 +470,14 @@ internal sealed class JpegLosslessDecoder : IDisposable
     }
 
     /// <summary>
-    /// Returns whether the data ended within the sample just decoded. At a restart marker only the rest of the interval is lost,
-    /// which is reported here and the decode goes on; a file with no restart interval has no such boundary.
+    /// For a sample that used padding: returns whether the data stopped at a restart marker, so that only the rest of its interval
+    /// is lost, which is reported here. A file with no restart interval has no such boundary.
     /// </summary>
-    private bool DataRanOut(JpegBitReader reader)
+    private bool LostOnlyAnInterval(JpegBitReader reader)
     {
-        if (!reader.PastEnd || !reader.AtRestartMarker || _header.RestartInterval == 0)
+        if (!reader.AtRestartMarker || _header.RestartInterval == 0)
         {
-            return reader.PastEnd;
+            return false;
         }
 
         if (!_cutShort)
@@ -486,7 +486,7 @@ internal sealed class JpegLosslessDecoder : IDisposable
             Problem("Jpeg.DataEnded", "A restart interval's data ends early. The rest of the interval is damaged.");
         }
 
-        return false;
+        return true;
     }
 
     private JpegHuffmanTable Table(JpegHuffmanSpec spec)
