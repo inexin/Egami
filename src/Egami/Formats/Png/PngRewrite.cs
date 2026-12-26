@@ -89,7 +89,7 @@ internal sealed class PngRewrite : RangeRewrite
         {
             ReadOnlyMemory<byte> tiff = MetadataSnapshot.ExifBytes(exif);
             Replace(
-                c => c.Type == PngChunkType.Exif || c.Role.Block == MetadataBlocks.Exif,
+                c => c.Type == PngChunkType.Exif || c.Role.Block == MetadataBlocks.Exif || IsProfile(c.Role.Text, MetadataBlocks.Exif),
                 tiff.IsEmpty ? [] : NewChunk(PngChunkType.Exif, default, tiff),
                 data,
                 beforeData);
@@ -148,12 +148,13 @@ internal sealed class PngRewrite : RangeRewrite
         if (Has(MetadataBlocks.Iptc))
         {
             List<Part> block = iptc.IsEmpty ? [] : NewChunk(PngChunkType.Ztxt, default, PngWriter.IptcData(iptc.Span));
-            Replace(c => c.Role.Block == MetadataBlocks.Iptc, block, -1, beforeData);
+            // A second profile the reader kept as text goes too, or the next load would read it.
+            Replace(c => c.Role.Block == MetadataBlocks.Iptc || IsProfile(c.Role.Text, MetadataBlocks.Iptc), block, -1, beforeData);
         }
 
         if (Has(MetadataBlocks.Text))
         {
-            ReplaceText(target.Text, !xmp.IsEmpty, !iptc.IsEmpty, replaced, beforeData);
+            ReplaceText(target.Text, !xmp.IsEmpty, rewriteExif, Has(MetadataBlocks.Iptc), replaced, beforeData, warnings);
         }
 
         if (RemoveContentCredentials)
@@ -219,9 +220,10 @@ internal sealed class PngRewrite : RangeRewrite
     }
 
     // An entry that stays keeps its chunk's bytes; a changed one takes the place of the old chunk with its key.
-    private void ReplaceText(IList<TextEntry> text, bool hasXmp, bool hasIptc, Dictionary<int, List<Part>> replaced, List<Part> beforeData)
+    private void ReplaceText(IList<TextEntry> text, bool hasXmp, bool newExif, bool newIptc, Dictionary<int, List<Part>> replaced, List<Part> beforeData, WarningList warnings)
     {
-        List<TextEntry?> wanted = [.. text.Where(t => !(hasXmp && t.Key == "XML:com.adobe.xmp") && !(hasIptc && t.Key == RawProfiles.Prefix + "iptc"))];
+        List<TextEntry?> wanted = [.. text.Where(t => !(hasXmp && t.Key == "XML:com.adobe.xmp")
+            && !(newExif && IsProfile(t, MetadataBlocks.Exif)) && !(newIptc && IsProfile(t, MetadataBlocks.Iptc)))];
         List<int> unmatched = [];
         for (int i = 0; i < _chunks.Count; i++)
         {
@@ -255,8 +257,19 @@ internal sealed class PngRewrite : RangeRewrite
                 }
             }
 
+            TextEntry? writable = PngWriter.Repaired(entry, details, out string? problem);
+            if (problem is not null)
+            {
+                warnings.Add("Save.MetadataDropped", problem);
+            }
+
+            if (writable is null)
+            {
+                return [];
+            }
+
             using MemoryStream chunk = new();
-            PngWriter.WriteTextChunk(chunk, entry, details is not null && at >= 0 && at < details.TextSources.Count ? details.TextSources[at] : null);
+            PngWriter.WriteTextChunk(chunk, writable, details is not null && at >= 0 && at < details.TextSources.Count ? details.TextSources[at] : null);
             return [Part.New(chunk.ToArray())];
         }
 
@@ -278,6 +291,15 @@ internal sealed class PngRewrite : RangeRewrite
             }
         }
     }
+
+    // Whether a text entry is a legacy "Raw profile type" copy of a metadata block.
+    private static bool IsProfile(TextEntry? entry, MetadataBlocks block) =>
+        entry is not null && RawProfiles.Kind(entry.Key) switch
+        {
+            "exif" or "APP1" => block == MetadataBlocks.Exif,
+            "iptc" => block == MetadataBlocks.Iptc,
+            _ => false,
+        };
 
     private static bool HasResolution(ExifData exif) => exif.TryGet(ExifKey.XResolution, out _) || exif.TryGet(ExifKey.YResolution, out _);
 
