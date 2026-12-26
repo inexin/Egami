@@ -270,43 +270,14 @@ internal static class OperationPipeline
                 to++;
             }
 
-            // Planes of a new size wait here until every frame has one, so a failure leaves the frames all one size.
-            PixelPlane<TPixel>?[] resized = new PixelPlane<TPixel>?[frames.Count];
-            try
+            // Each plane takes its frame's place as it is made, so that no more is held than one frame over the raster's own.
+            for (int i = 0; i < frames.Count; i++)
             {
-                for (int i = 0; i < frames.Count; i++)
+                Animation.FrameSlot<TPixel> slot = frames[i];
+                PixelPlane<TPixel> result = RunFrame(plan, from, to, slot.Plane, slot.Owned, context, memory, i, cancellationToken);
+                if (!ReferenceEquals(result, slot.Plane))
                 {
-                    Animation.FrameSlot<TPixel> slot = frames[i];
-                    PixelPlane<TPixel> result = RunFrame(plan, from, to, slot.Plane, slot.Owned, context, memory, i, cancellationToken);
-                    if (ReferenceEquals(result, slot.Plane))
-                    {
-                        continue;
-                    }
-
-                    if (result.Width == slot.Plane.Width && result.Height == slot.Plane.Height)
-                    {
-                        Replace(slot, result);
-                    }
-                    else
-                    {
-                        resized[i] = result;
-                    }
-                }
-
-                for (int i = 0; i < resized.Length; i++)
-                {
-                    if (resized[i] is PixelPlane<TPixel> result)
-                    {
-                        Replace(frames[i], result);
-                        resized[i] = null;
-                    }
-                }
-            }
-            finally
-            {
-                foreach (PixelPlane<TPixel>? left in resized)
-                {
-                    left?.Dispose();
+                    Replace(slot, result);
                 }
             }
 

@@ -201,9 +201,26 @@ public class RasterUpkeepTests
                     Assert.Equal(raster.Width, frame.Row(y).Length);
                 }
             }
+
+            Assert.Equal(3, raster.Frames.Count);
+            if (failsOnASecondFrame)
+            {
+                // Every frame is at the old size, those the step had not reached with their own pixels.
+                Assert.Equal((100, 100), (raster.Width, raster.Height));
+                Assert.Equal(new Rgba8(80, 0, 0, 255), raster.Frames[2].Row(99)[99]);
+            }
         }
 
         Assert.Equal(0, memory.Live);
+    }
+
+    [Fact]
+    public void AFrameChainThatResizesHoldsOnlyOneFrameMoreThanTheRaster()
+    {
+        CountingSource memory = new();
+        using Raster<Rgba8> raster = Animation(new EgamiContext { Memory = memory, MaxParallelism = 1 });
+        raster.Apply(ops => ops.Resize(120, 120).Reverse(), Ct);
+        Assert.Equal(4, memory.Peak);
     }
 
     [Fact]
@@ -312,11 +329,13 @@ public class RasterUpkeepTests
 
         public int Live => _live;
 
+        public int Peak { get; private set; }
+
         public int MaxBlockBytes => 1 << 20;
 
         public System.Buffers.IMemoryOwner<byte> Allocate(int byteLength, ClearMode clear)
         {
-            Interlocked.Increment(ref _live);
+            Peak = Math.Max(Peak, Interlocked.Increment(ref _live));
             return new Block(this, byteLength);
         }
 

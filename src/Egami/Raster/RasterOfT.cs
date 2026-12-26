@@ -162,6 +162,43 @@ public sealed class Raster<TPixel> : Raster
         span.Chain(names, ticks, input, size, _frames.Count, typeof(TPixel).Name);
     }
 
+    // Cuts or pads each frame to the last one's size. One plane at a time, from the context's memory rather than the chain's
+    // budget, which the failure may have used up: the raster held these frames at this size before the chain.
+    private void Refit(List<FrameSlot<TPixel>> slots)
+    {
+        Size size = new(slots[^1].Plane.Width, slots[^1].Plane.Height);
+        for (int i = slots.Count - 2; i >= 0; i--)
+        {
+            PixelPlane<TPixel> plane = slots[i].Plane;
+            if (plane.Width == size.Width && plane.Height == size.Height)
+            {
+                continue;
+            }
+
+            PixelPlane<TPixel> fitted;
+            try
+            {
+                fitted = PixelPlane.Allocate<TPixel>(size.Width, size.Height, Context.Memory, ClearMode.Zero);
+            }
+            catch (Exception e) when (e is OutOfMemoryException or LimitExceededException)
+            {
+                // Without room for it the frame goes, and the raster stays one size.
+                plane.Dispose();
+                slots.RemoveAt(i);
+                continue;
+            }
+
+            int width = Math.Min(plane.Width, size.Width);
+            for (int y = Math.Min(plane.Height, size.Height) - 1; y >= 0; y--)
+            {
+                plane.Row(y)[..width].CopyTo(fitted.Row(y));
+            }
+
+            plane.Dispose();
+            slots[i].Plane = fitted;
+        }
+    }
+
     // Runs a planned chain on the frames. Every frame takes a new size or none does.
     private void RunInPlace(OperationPipeline.Plan plan, BudgetedMemorySource memory, CancellationToken cancellationToken)
     {
@@ -175,6 +212,8 @@ public sealed class Raster<TPixel> : Raster
             finally
             {
                 // The raster takes the frames the chain reached, also when a step failed: the planes it left behind are disposed.
+                // A step that failed part way through the frames leaves them two sizes; all take that of those it did not reach.
+                Refit(slots);
                 _frames.Clear();
                 foreach (FrameSlot<TPixel> slot in slots)
                 {
