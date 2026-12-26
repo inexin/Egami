@@ -45,8 +45,10 @@ With Egami.Heic registered, HEIC loads like any format, in its natural pixel typ
   aperture at half-sample offsets, which Egami crops at whole samples. The colors come from the `colr` property, or else from
   the HEVC stream's own color description. An ICC profile is kept in `RasterMetadata.IccProfile`.
 - **Geometry and alpha.** The clean aperture (`clap`) is cropped; rotation and mirroring (`irot` and `imir`) are kept as the
-  orientation, which `AutoOrient` applies. An alpha image loads as straight alpha. Overlays (`iovl`) are composed.
-- **Metadata.** Exif and XMP items are read into `RasterMetadata.Exif` and `RasterMetadata.Xmp`.
+  orientation, which `AutoOrient` applies. An alpha image loads as straight alpha. Overlays (`iovl`) are composed, each layer
+  with its own clean aperture, rotation, mirroring and alpha.
+- **Metadata.** Exif and XMP items are read into `RasterMetadata.Exif` and `RasterMetadata.Xmp`. XMP compressed with deflate,
+  gzip or br is inflated, up to `SafetyLimits.MaxMetadataBytes`.
 
 The decoded HEVC planes are available without the conversion to RGB, as for AVIF and JPEG (see
 [Planar YUV](../guides/planar-yuv.md)):
@@ -122,8 +124,8 @@ With Egami.Heic registered, `Save` writes HEIC for the `.heic` and `.heif` exten
   `AlphaQuality` below 100 codes it lossy.
 - **Size.** An image up to 8,912,896 samples (HEVC level 5.1, such as 4096 x 2176) is one picture; a larger one is a grid of 512 x
   512 cells, as iPhones write. `GridTileSize` asks for a grid of other cells. A
-  grid holds at most 256 columns and 256 rows, so the cells of an image that would need more are made only as much larger as
-  needed. Cells and the picture's CTB rows (wavefronts) code
+  grid holds at most 256 columns, 256 rows and 65,535 cells, so the cells of an image that would need more are made only as
+  much larger as needed. Cells and the picture's CTB rows (wavefronts) code
   in parallel; the file is the same on any number of threads.
 - **Metadata and extras.** Exif and XMP are kept as items, the orientation as `irot` and `imir` (the pixels are not rotated), a
   gain map as an ISO 21496-1 tone-map item, and `ThumbnailSize` adds a thumbnail. `TargetSize` searches the quality for the

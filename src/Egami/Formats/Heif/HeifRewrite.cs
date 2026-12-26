@@ -48,7 +48,7 @@ internal sealed class HeifRewrite : MetadataRewrite
 
     /// <summary>Starts a rewrite of <paramref name="heif"/>; <paramref name="image"/> is its still image, or null for a sequence.</summary>
     internal HeifRewrite(HeifFile heif, HeifImage? image, RasterMetadata metadata)
-        : base(metadata)
+        : base(WithStoredXmp(heif, metadata))
     {
         if (heif.Expanded)
         {
@@ -62,6 +62,19 @@ internal sealed class HeifRewrite : MetadataRewrite
 
         _heif = heif;
         _image = image;
+    }
+
+    // XMP that cannot be decoded loads as none. An edit sees its stored bytes instead, so that removing or setting XMP is a
+    // change that acts on the item, and leaving it alone keeps the item as it is.
+    private static RasterMetadata WithStoredXmp(HeifFile heif, RasterMetadata metadata)
+    {
+        if (metadata.Xmp.IsEmpty && heif.Items.FirstOrDefault(i => i.Type == IsoTypes.Mime && i.ContentType == XmpType && i.UnsupportedEssential == 0
+            && Array.IndexOf(i.ReferencesOf(HeifImage.Cdsc), heif.PrimaryItemId) >= 0) is HeifItem item)
+        {
+            metadata.Xmp = heif.ItemData(item).ToArray();
+        }
+
+        return metadata;
     }
 
     // A sequence's color profile is in its track, which is not rewritten.
@@ -569,48 +582,69 @@ internal sealed class HeifRewrite : MetadataRewrite
         family.UnionWith(_heif.Items.Where(i => i.ReferencesOf(Thmb).Contains(_image.Primary.Id)).Select(i => i.Id));
         HashSet<int> shared = [.. items.Where(i => !family.Contains(i.Key)).SelectMany(i => i.Value).Select(a => a.Index).Where(old.Contains)];
 
-        int described = 0;
-        foreach (int index in old)
+        // The new box is stored once, in the place of the first old one that only the family used, if there is one; the others
+        // become free boxes, which keep the other properties' indexes (23008-12 9.3.1).
+        int now = 0;
+        if (colr is not null)
         {
-            int now = index;
-            if (!shared.Contains(index))
+            int place = old.FirstOrDefault(index => !shared.Contains(index));
+            if (place != 0)
             {
-                // A free box keeps the other properties' indexes (23008-12 9.3.1).
-                properties[index - 1] = colr ?? [0, 0, 0, 8, (byte)'f', (byte)'r', (byte)'e', (byte)'e'];
+                properties[place - 1] = colr;
+                now = place;
             }
-            else if (colr is not null)
+            else
             {
                 now = Added(properties, colr);
             }
+        }
 
-            described = described == 0 ? now : described;
-            foreach ((uint id, List<HeifAssociation> associations) in items)
+        foreach (int index in old)
+        {
+            if (index != now && !shared.Contains(index))
             {
-                if (!family.Contains(id) && shared.Contains(index))
+                properties[index - 1] = [0, 0, 0, 8, (byte)'f', (byte)'r', (byte)'e', (byte)'e'];
+            }
+        }
+
+        foreach ((uint id, List<HeifAssociation> associations) in items)
+        {
+            bool member = family.Contains(id);
+            int kept = 0;
+            bool stored = false;
+            for (int i = 0; i < associations.Count; i++)
+            {
+                HeifAssociation association = associations[i], next = association;
+                if (old.Contains(association.Index) && (member || !shared.Contains(association.Index)))
                 {
-                    continue;
+                    if (colr is null)
+                    {
+                        continue;
+                    }
+
+                    next = association with { Index = now };
                 }
 
-                if (colr is null)
+                // Two old profiles of one item become one association.
+                if (colr is not null && next.Index == now)
                 {
-                    associations.RemoveAll(a => a.Index == index);
-                }
-                else if (now != index)
-                {
-                    for (int i = 0; i < associations.Count; i++)
+                    if (stored)
                     {
-                        if (associations[i].Index == index)
-                        {
-                            associations[i] = new HeifAssociation(now, associations[i].Essential);
-                        }
+                        continue;
                     }
+
+                    stored = true;
                 }
+
+                associations[kept++] = next;
             }
+
+            associations.RemoveRange(kept, associations.Count - kept);
         }
 
         if (colr is not null)
         {
-            Describe(properties, items, old, described != 0 ? described : Added(properties, colr));
+            Describe(properties, items, old, now);
             LeaveColorToTheProfile(properties, items, colr);
         }
     }
@@ -619,9 +653,11 @@ internal sealed class HeifRewrite : MetadataRewrite
     // do the primaries of a matrix that is worked out from them.
     private static void LeaveColorToTheProfile(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, byte[] colr)
     {
+        // The boxes that hold the profile are found once: a grid's many cells name the same one.
+        HashSet<int> profiles = [.. Enumerable.Range(1, properties.Count).Where(i => properties[i - 1].AsSpan().SequenceEqual(colr))];
         foreach (List<HeifAssociation> associations in items.Values)
         {
-            if (!associations.Any(a => properties[a.Index - 1].AsSpan().SequenceEqual(colr)))
+            if (!associations.Any(a => profiles.Contains(a.Index)))
             {
                 continue;
             }
@@ -658,12 +694,13 @@ internal sealed class HeifRewrite : MetadataRewrite
     }
 
     // Gives the primary item the new profile where the reader would not otherwise find it: it takes a grid's or overlay's
-    // color from the first cell only when the primary item has none of its own.
+    // color from the first cell only when the primary item has none of its own. A later cell's profile is one the reader
+    // does not look at.
     private void Describe(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, HashSet<int> old, int index)
     {
         HeifItem primary = _image!.Primary;
         bool described = primary.Associations.Any(a => IsColorType(a.Index, "nclx"u8));
-        if (primary.Associations.Any(a => old.Contains(a.Index)) || (old.Count > 0 && !described))
+        if (primary.Associations.Any(a => old.Contains(a.Index)) || (!described && _image.Cells[0].Associations.Any(a => old.Contains(a.Index))))
         {
             return;
         }
@@ -704,19 +741,29 @@ internal sealed class HeifRewrite : MetadataRewrite
 
     private void SetOrientation(List<byte[]> properties, SortedDictionary<uint, List<HeifAssociation>> items, ImageOrientation orientation)
     {
-        // The primary image and what is shown with it: its thumbnails, auxiliary images, tone map and gain map.
+        // The primary image and what is shown with it: its thumbnails, auxiliary images, tone map and gain map, and a sample
+        // transform over it with its inputs and their auxiliary images.
         HeifItem primary = _image!.Primary;
-        HashSet<uint> turned = [primary.Id];
+        HashSet<uint> turned = [primary.Id], images = [primary.Id];
         foreach (HeifItem item in _heif.Items)
         {
-            if (item.ReferencesOf(Thmb).Contains(primary.Id) || item.ReferencesOf(HeifImage.Auxl).Contains(primary.Id))
-            {
-                turned.Add(item.Id);
-            }
-            else if (item.Type == HeifImage.Tmap && item.ReferencesOf(HeifImage.Dimg) is { } inputs && inputs.Contains(primary.Id))
+            if ((item.Type == HeifImage.Tmap || item.Type == HeifImage.Sato) && item.ReferencesOf(HeifImage.Dimg) is { } inputs
+                && inputs.Contains(primary.Id))
             {
                 turned.Add(item.Id);
                 turned.UnionWith(inputs);
+                if (item.Type == HeifImage.Sato)
+                {
+                    images.UnionWith(inputs);
+                }
+            }
+        }
+
+        foreach (HeifItem item in _heif.Items)
+        {
+            if (item.ReferencesOf(Thmb).Contains(primary.Id) || item.ReferencesOf(HeifImage.Auxl).Any(images.Contains))
+            {
+                turned.Add(item.Id);
             }
         }
 

@@ -637,6 +637,21 @@ internal static class Av1FilmGrainModel
             return [.. points];
         }
 
+        // A chroma model's last coefficient was fitted noise against noise. The decoder adds it times the luma grain before
+        // scaling by the chroma strength, so it takes the luma strength over the chroma strength (as libaom scales it).
+        Model? Rescaled(Model? chroma)
+        {
+            if (chroma is null || chroma.Coefficients.Length <= 2 * Lag * (Lag + 1))
+            {
+                return chroma;
+            }
+
+            double own = chroma.Bins.Where(b => b >= 0).DefaultIfEmpty(0).Average();
+            double[] coefficients = [.. chroma.Coefficients];
+            coefficients[^1] = own > 0 ? Math.Clamp(coefficients[^1] * luma.Bins.Where(b => b >= 0).Average() / own, -2, 127 / 64.0) : 0;
+            return chroma with { Coefficients = coefficients };
+        }
+
         (int, double)[] y = PointsOf(luma, 14), u = cb is null ? [] : PointsOf(cb, 10), v = cr is null ? [] : PointsOf(cr, 10);
         double maxScaling = 1e-4;
         foreach ((int, double Scaling) p in y.Concat(u).Concat(v))
@@ -650,6 +665,8 @@ internal static class Av1FilmGrainModel
             return null;
         }
 
+        cb = Rescaled(cb);
+        cr = Rescaled(cr);
         int log2 = Math.Clamp((int)Math.Floor(Math.Log2(maxScaling) + 1), 2, 5);
         double factor = 1 << (8 - log2);
         (int, int)[] Scaled((int Value, double Scaling)[] points) =>

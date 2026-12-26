@@ -141,8 +141,9 @@ public abstract partial class YuvRaster
     /// Encodes the picture in <paramref name="format"/>. JPEG encodes the planes straight, with no color conversion or chroma
     /// downsampling, when they are 8-bit BT.601 at full range (4:2:0, 4:2:2 and 4:4:4 keep their sampling, 4:0:0 is gray); other
     /// planes are converted to that first, 4:1:1 to 4:2:2 and 4:1:0 to 4:2:0. AVIF encodes planes of 8, 10 or 12 bits straight,
-    /// their matrix, range and chroma siting written into the file, and alpha as an alpha item; AV1 has no 4:1:1 or 4:1:0, so those
-    /// are saved from RGB. Other formats are saved from
+    /// their matrix, range and chroma siting written into the file, and alpha as an alpha item; AV1 has no 4:1:1 or 4:1:0, and codes
+    /// the identity matrix at 4:4:4 only, so those (and 4:2:0 or 4:2:2 planes with the identity matrix) are saved from RGB. Planes
+    /// wider or taller than 65536, the most one AV1 frame holds, are written as a grid. Other formats are saved from
     /// <see cref="ToRaster(YuvConvertOptions?)"/>.
     /// </summary>
     /// <param name="stream">Where to write, from its current position. It is left open.</param>
@@ -195,7 +196,9 @@ public abstract partial class YuvRaster
             return;
         }
 
-        if (format.Writer is Formats.Avif.AvifWriter && BitDepth is 8 or 10 or 12 && ChromaFormat is not (ChromaFormat.Yuv411 or ChromaFormat.Yuv410))
+        // AV1 codes the identity matrix at 4:4:4 only, so subsampled identity planes are saved from RGB, as 4:1:1 and 4:1:0 are.
+        if (format.Writer is Formats.Avif.AvifWriter && BitDepth is 8 or 10 or 12 && ChromaFormat is not (ChromaFormat.Yuv411 or ChromaFormat.Yuv410)
+            && !(Color.Matrix == YuvMatrix.Identity && ChromaFormat is ChromaFormat.Yuv420 or ChromaFormat.Yuv422))
         {
             Formats.Avif.AvifWriterOptions avif = options as Formats.Avif.AvifWriterOptions ?? new Formats.Avif.AvifWriterOptions { StripMetadata = options?.StripMetadata ?? false };
             if (this is YuvRaster<byte> bytes)

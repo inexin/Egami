@@ -77,12 +77,8 @@ internal sealed partial class HeicWriter : IFormatWriter, IRowFormatWriter
 
         return Cells(GridCell, GridCell);
 
-        // Cells grow only as far as needed for the grid to hold their columns and rows.
-        (int, int) Cells(int cellWidth, int cellHeight) => (
-            Align(Math.Max(cellWidth, (width + HeifImageLayout.MaxGridCount - 1) / HeifImageLayout.MaxGridCount), alignX),
-            Align(Math.Max(cellHeight, (height + HeifImageLayout.MaxGridCount - 1) / HeifImageLayout.MaxGridCount), alignY));
-
-        static int Align(int value, int to) => (value + to - 1) / to * to;
+        // Cells grow only as far as needed for the grid to hold them.
+        (int, int) Cells(int cellWidth, int cellHeight) => HeifImageLayout.GridCells(width, height, cellWidth, cellHeight, alignX, alignY);
     }
 
     /// <summary>

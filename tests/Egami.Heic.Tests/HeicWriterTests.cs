@@ -322,6 +322,8 @@ public class HeicWriterTests
         Assert.Equal((64, 66), HeicWriter.GridCells(64, 16448, ChromaFormat.Yuv420, new Size(64, 64)));
         Assert.Equal((64, 64), HeicWriter.GridCells(16384, 64, ChromaFormat.Yuv420, new Size(64, 64)));
         Assert.Equal((514, 512), HeicWriter.GridCells(131200, 16, ChromaFormat.Yuv420, null));
+        // 256 rows of 256 columns is one cell more than a grid counts.
+        Assert.Equal((66, 64), HeicWriter.GridCells(16384, 16384, ChromaFormat.Yuv420, new Size(64, 64)));
     }
 
     [Fact]

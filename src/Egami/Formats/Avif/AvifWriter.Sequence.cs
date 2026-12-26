@@ -36,6 +36,12 @@ internal sealed partial class AvifWriter
         AvifDetails? details = metadata.FormatDetails as AvifDetails;
         bool lossless = options.Lossless ?? details?.Lossless ?? false;
         int bitDepth = options.BitDepth ?? (!deep ? 8 : lossless ? (details is { BitDepth: > 8 } ? details.BitDepth : 12) : 10);
+        if (bitDepth > 12)
+        {
+            SaveLosses.Report(context, "Avif.BitDepthReduced", "AVIF animations are written as AV1, which codes at most 12 bits a sample; the frames were written at 12 bits.");
+            bitDepth = 12;
+        }
+
         ChromaFormat chroma = gray ? ChromaFormat.Yuv400
             : lossless ? ChromaFormat.Yuv444
             : options.Chroma is ChromaFormat chosen and (ChromaFormat.Yuv420 or ChromaFormat.Yuv422 or ChromaFormat.Yuv444) ? chosen
@@ -49,7 +55,8 @@ internal sealed partial class AvifWriter
         bool alpha = false;
         for (int i = 0; i < frames && layout.HasAlpha && !alpha; i++)
         {
-            using Raster<Rgba16> rgba = Single(raster, i).As<Rgba16>();
+            using Raster<TPixel> frame = Single(raster, i);
+            using Raster<Rgba16> rgba = frame.As<Rgba16>();
             alpha = !Opaque(rgba);
         }
 
@@ -132,11 +139,11 @@ internal sealed partial class AvifWriter
     }
 
     /// <summary>A track of an image sequence: its id, handler, stream, samples (temporal units, the first a key frame) and their durations, and its colr.</summary>
-    private sealed record Track(uint Id, string Handler, Av1SequenceHeader Sequence, byte[] SequenceObu, List<byte[]> Samples, long[] Durations,
+    internal sealed record Track(uint Id, string Handler, Av1SequenceHeader Sequence, byte[] SequenceObu, List<byte[]> Samples, long[] Durations,
         byte[]? Nclx, ReadOnlyMemory<byte> Icc);
 
     /// <summary>Writes the file of an image sequence: ftyp, meta (the first frame as items), moov (the tracks), then mdat.</summary>
-    private static void WriteSequenceFile(Stream output, int width, int height, Track color, Track? alpha, int primaries, int transfer, int matrix,
+    internal static void WriteSequenceFile(Stream output, int width, int height, Track color, Track? alpha, int primaries, int transfer, int matrix,
         FileMetadata metadata, int loopCount)
     {
         Av1SequenceHeader sequence = color.Sequence;
