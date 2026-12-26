@@ -103,6 +103,36 @@ public class Jpeg2000DecodeTests
         Assert.Equal(new byte[] { 0xAA, 0xBB, 0xCC }, tile.Tiles[0]!.PacketHeaders.SelectMany(h => h.ToArray()));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AReducedLoadKeepsToTheLevelsATileHeaderGives(bool component)
+    {
+        byte[] fewer = component ? Marker(0x53, [0, 0, 0, 4, 4, 0, 1]) : Cod(0);
+        byte[] data = Codestream(64, 64, tileWidth: 32, levels: 2, tileParts: [TilePart(0, data: [0, 0, 0]), TilePart(1, fewer, [0])]);
+
+        using Raster<Gray8> small = Raster.Load<Gray8>(data, options: new ReaderOptions { MinimumSize = new Size(16, 16) });
+
+        Assert.Equal((16, 16), (small.Width, small.Height));
+        Assert.Equal(128, small.GetPixel(15, 15).L);
+    }
+
+    [Theory]
+    [InlineData(0, 16)]
+    [InlineData(2, 14)]
+    public void ARegionPastTheEdgesIsClippedToTheImage(int corner, int size)
+    {
+        byte[] data = Codestream(16, 16, levels: 1, tileParts: [TilePart(0, data: [0, 0])]);
+        Rect region = new(corner, corner, int.MaxValue, int.MaxValue);
+
+        using Raster<Gray8> raster = Raster.Load<Gray8>(data, options: new ReaderOptions { Region = region });
+        using Raster<Gray8> half = Raster.Load<Gray8>(data, options: new ReaderOptions { Region = region, MinimumSize = new Size(4, 4) });
+
+        Assert.Equal((size, size), (raster.Width, raster.Height));
+        Assert.Equal(128, raster.GetPixel(size - 1, size - 1).L);
+        Assert.Equal(128, half.GetPixel(half.Width - 1, half.Height - 1).L);
+    }
+
     [Fact]
     public void TheStructureLimitCountsEveryComponentsLevels()
     {

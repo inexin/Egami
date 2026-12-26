@@ -66,6 +66,16 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             }
         }
 
+        // Tile headers may give fewer levels than the main one. A header-only parse has read none of them.
+        foreach (J2kTileData? tile in stream.Tiles)
+        {
+            levels = Math.Min(levels, tile?.Cod?.Levels ?? levels);
+            foreach (J2kCodingStyle coc in tile?.Coc?.Values ?? Enumerable.Empty<J2kCodingStyle>())
+            {
+                levels = Math.Min(levels, coc.Levels);
+            }
+        }
+
         int scale = 1;
         for (int r = 1; r <= Math.Min(levels, 16); r++)
         {
@@ -162,11 +172,14 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
                 // The region, in reduced pixels, moved onto the reduced reference grid.
                 int x0 = J2kTier2.CeilShift(stream.OffsetX, _reduce);
                 int y0 = J2kTier2.CeilShift(stream.OffsetY, _reduce);
+                // Its far edges are kept inside the image: a region may reach well past it.
+                int right = (int)Math.Clamp((long)region.X + region.Width, 0, StoredWidth);
+                int bottom = (int)Math.Clamp((long)region.Y + region.Height, 0, StoredHeight);
                 _window = new J2kWindow(
-                    x0 + (region.X / NativeScale),
-                    y0 + (region.Y / NativeScale),
-                    x0 + ((region.X + region.Width + NativeScale - 1) / NativeScale),
-                    y0 + ((region.Y + region.Height + NativeScale - 1) / NativeScale));
+                    x0 + (Math.Max(0, region.X) / NativeScale),
+                    y0 + (Math.Max(0, region.Y) / NativeScale),
+                    x0 + (int)((right + (long)NativeScale - 1) / NativeScale),
+                    y0 + (int)((bottom + (long)NativeScale - 1) / NativeScale));
             }
 
             _yuv = _pixels.Model == J2kModel.Sycc && PlaneFormat(stream, _pixels) is (ChromaFormat format, _) && format != ChromaFormat.Yuv444;
