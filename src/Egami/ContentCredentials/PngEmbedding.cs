@@ -38,7 +38,9 @@ internal sealed class PngEmbedding : StoreEmbedding
 
     internal static new PngEmbedding Plan(Stream stream, long start, long length, ContentCredentialsLocator.Found? old)
     {
-        List<(long Offset, long Length)> removed = old is { Ranges.Count: > 0 } found ? [.. found.Ranges] : [];
+        // Every caBX chunk goes, the ones a reader refuses too (a second, or one after the image data): beside the new one they
+        // would leave a file with no readable store.
+        List<(long Offset, long Length)> removed = [];
         long insertAt = -1;
         Span<byte> head = stackalloc byte[8];
         long position = 8;
@@ -48,8 +50,16 @@ internal sealed class PngEmbedding : StoreEmbedding
             uint type = BinaryPrimitives.ReadUInt32BigEndian(head[4..]);
             if (type == 0x49444154)
             {
-                insertAt = position;
-                break;
+                insertAt = insertAt < 0 ? position : insertAt;
+            }
+            else if (type == CredentialsChunk)
+            {
+                if (12L + size > length - position)
+                {
+                    throw new CorruptDataException("PNG", position, "A caBX chunk runs past the end of the file.");
+                }
+
+                removed.Add((position, 12L + size));
             }
 
             if (type == 0x49454E44)
@@ -65,7 +75,7 @@ internal sealed class PngEmbedding : StoreEmbedding
             throw new CorruptDataException("PNG", position, "The PNG has no image data to put Content Credentials before.");
         }
 
-        if (removed.Count > 0)
+        if (removed.Count > 0 && removed[0].Offset < insertAt)
         {
             insertAt = removed[0].Offset;
         }

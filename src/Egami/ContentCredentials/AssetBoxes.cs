@@ -24,6 +24,12 @@ internal static class AssetBoxes
 
     private const int MaxBoxes = 100_000;
 
+    // A JPEG may have a restart marker after every MCU, each a box of its own: 187,500 at 48 megapixels. They have a limit apart.
+    private const int MaxRestartBoxes = 2_000_000;
+    private const int ScanSize = 65_536;
+
+    private static readonly string[] RestartNames = ["RST0", "RST1", "RST2", "RST3", "RST4", "RST5", "RST6", "RST7"];
+
     /// <summary>Returns the boxes, or <see langword="null"/> for a format that has none of this kind.</summary>
     internal static List<AssetBox>? Read(AssetReader asset, ContentCredentialsLocator.Found? found)
     {
@@ -52,11 +58,11 @@ internal static class AssetBoxes
         }
     }
 
-    private static void Add(List<AssetBox> boxes, string name, long start, long length, int skip = 0)
+    private static void Add(List<AssetBox> boxes, string name, long start, long length, int skip = 0, int limit = MaxBoxes)
     {
-        if (boxes.Count == MaxBoxes)
+        if (boxes.Count >= limit)
         {
-            throw new CorruptDataException("C2PA", start, $"The file holds more than {MaxBoxes} boxes.");
+            throw new CorruptDataException("C2PA", start, $"The file holds more than {limit} boxes.");
         }
 
         boxes.Add(new AssetBox(name, start, length, skip));
@@ -68,7 +74,7 @@ internal static class AssetBoxes
         0xC8 => "JPG",
         0xCC => "DAC",
         >= 0xC0 and <= 0xCF => "SOF" + (code - 0xC0),
-        >= 0xD0 and <= 0xD7 => "RST" + (code - 0xD0),
+        >= 0xD0 and <= 0xD7 => RestartNames[code - 0xD0],
         0xD8 => "SOI",
         0xD9 => "EOI",
         0xDA => "SOS",
@@ -91,13 +97,16 @@ internal static class AssetBoxes
         long storeStart = store.Count > 0 ? store[0].Offset : -1;
         long storeLength = store.Count > 0 ? store[^1].Offset + store[^1].Length - storeStart : 0;
         long position = 0;
+        int restarts = 0;
+        using ScanWindow window = new();
 
         // Fill bytes before a marker belong to a box like every other byte: to the segment they precede, or to the one before
         // them when what follows is the store, which no hash covers.
         void AddSegment(string name, long length, int skip = 0)
         {
             long from = boxes.Count > 0 ? boxes[^1].End : position;
-            Add(boxes, name, from, position - from + length, skip == 0 ? 0 : skip + (int)Math.Min(position - from, int.MaxValue / 2));
+            // Restart boxes do not count toward the limit of the others, up to their own.
+            Add(boxes, name, from, position - from + length, skip == 0 ? 0 : skip + (int)Math.Min(position - from, int.MaxValue / 2), MaxBoxes + restarts);
         }
 
         while (asset.TryRead(position, head[..2]) && head[0] == 0xFF)
@@ -140,7 +149,8 @@ internal static class AssetBoxes
             }
             else if (code is >= 0xD0 and <= 0xD7)
             {
-                long end = EndOfScan(asset, position + 2);
+                long end = EndOfScan(asset, position + 2, window);
+                restarts = Math.Min(restarts + 1, MaxRestartBoxes);
                 AddSegment(name, end - position);
                 position = end;
             }
@@ -173,7 +183,7 @@ internal static class AssetBoxes
                     }
                 }
 
-                long end = code == 0xDA ? EndOfScan(asset, position + length) : position + length;
+                long end = code == 0xDA ? EndOfScan(asset, position + length, window) : position + length;
                 AddSegment(name, end - position, skip);
                 position = end;
             }
@@ -181,46 +191,61 @@ internal static class AssetBoxes
     }
 
     // Where the entropy-coded data that starts here ends: at the next marker, restart markers included.
-    private static long EndOfScan(AssetReader asset, long position)
+    private static long EndOfScan(AssetReader asset, long position, ScanWindow window)
     {
-        byte[] buffer = ArrayPool<byte>.Shared.Rent(65_536);
-        try
+        while (position < asset.Length)
         {
-            while (position < asset.Length)
+            ReadOnlySpan<byte> bytes = window.From(asset, position);
+            if (bytes.Length < 2)
             {
-                int read = asset.Read(position, buffer);
-                if (read < 2)
-                {
-                    return asset.Length;
-                }
-
-                int at = 0;
-                while (at < read - 1)
-                {
-                    int found = buffer.AsSpan(at, read - 1 - at).IndexOf((byte)0xFF);
-                    if (found < 0)
-                    {
-                        break;
-                    }
-
-                    at += found;
-                    if (buffer[at + 1] is not (0 or 0xFF))
-                    {
-                        return position + at;
-                    }
-
-                    at++;
-                }
-
-                position += read - 1;
+                return asset.Length;
             }
 
-            return asset.Length;
+            int at = 0;
+            while (at < bytes.Length - 1)
+            {
+                int found = bytes[at..^1].IndexOf((byte)0xFF);
+                if (found < 0)
+                {
+                    break;
+                }
+
+                at += found;
+                if (bytes[at + 1] is not (0 or 0xFF))
+                {
+                    return position + at;
+                }
+
+                at++;
+            }
+
+            position += bytes.Length - 1;
         }
-        finally
+
+        return asset.Length;
+    }
+
+    // The last block read of the entropy-coded data, kept from one restart marker to the next so that each byte is read once.
+    private sealed class ScanWindow : IDisposable
+    {
+        private readonly byte[] _buffer = ArrayPool<byte>.Shared.Rent(ScanSize);
+        private long _start;
+        private int _count;
+
+        internal ReadOnlySpan<byte> From(AssetReader asset, long position)
         {
-            ArrayPool<byte>.Shared.Return(buffer);
+            long offset = position - _start;
+            if (offset < 0 || offset > _count - 2)
+            {
+                _start = position;
+                _count = asset.Read(position, _buffer.AsSpan(0, ScanSize));
+                offset = 0;
+            }
+
+            return _buffer.AsSpan((int)offset, _count - (int)offset);
         }
+
+        public void Dispose() => ArrayPool<byte>.Shared.Return(_buffer);
     }
 
     private static void Png(AssetReader asset, List<AssetBox> boxes)

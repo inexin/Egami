@@ -314,9 +314,25 @@ internal abstract class StoreEmbedding
         long at = offset;
         if (patches is not null)
         {
-            foreach (Patch patch in patches)
+            // The patches are in order: start at the first one in the range.
+            int low = 0, high = patches.Count;
+            while (low < high)
             {
-                if (patch.Offset < at || patch.Offset >= end)
+                int middle = (low + high) >>> 1;
+                if (patches[middle].Offset < offset)
+                {
+                    low = middle + 1;
+                }
+                else
+                {
+                    high = middle;
+                }
+            }
+
+            for (int i = low; i < patches.Count && patches[i].Offset < end; i++)
+            {
+                Patch patch = patches[i];
+                if (patch.Offset < at)
                 {
                     continue;
                 }
@@ -338,27 +354,52 @@ internal abstract class StoreEmbedding
     }
 
     /// <summary>Maps positions of the source to positions of the signed file, around what was taken out and put in.</summary>
-    private protected sealed class Remap(IReadOnlyList<(long Offset, long Length)> removed, long insertAt, long inserted)
+    private protected sealed class Remap
     {
+        private readonly (long Offset, long Length)[] _removed;
+        private readonly long[] _before;   // the length of the removed ranges before each one, and of all of them
+        private readonly long _insertAt;
+        private readonly long _inserted;
+
+        internal Remap(IReadOnlyList<(long Offset, long Length)> removed, long insertAt, long inserted)
+        {
+            _removed = [.. removed.OrderBy(r => r.Offset)];
+            _before = new long[_removed.Length + 1];
+            for (int i = 0; i < _removed.Length; i++)
+            {
+                _before[i + 1] = _before[i] + _removed[i].Length;
+            }
+
+            (_insertAt, _inserted) = (insertAt, inserted);
+        }
+
         /// <summary>Returns where a position of the source is in the signed file.</summary>
         internal long this[long position]
         {
             get
             {
-                long mapped = position;
-                foreach ((long offset, long length) in removed)
+                // The ranges that begin before the position; the last may hold it.
+                int low = 0, high = _removed.Length;
+                while (low < high)
                 {
-                    if (position >= offset + length)
+                    int middle = (low + high) >>> 1;
+                    if (_removed[middle].Offset < position)
                     {
-                        mapped -= length;
+                        low = middle + 1;
                     }
-                    else if (position > offset)
+                    else
                     {
-                        mapped -= position - offset;
+                        high = middle;
                     }
                 }
 
-                return position >= insertAt ? mapped + inserted : mapped;
+                long mapped = position - _before[low];
+                if (low > 0 && _removed[low - 1].Offset + _removed[low - 1].Length > position)
+                {
+                    mapped += _removed[low - 1].Offset + _removed[low - 1].Length - position;
+                }
+
+                return position >= _insertAt ? mapped + _inserted : mapped;
             }
         }
     }
