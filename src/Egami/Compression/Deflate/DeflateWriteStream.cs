@@ -1,4 +1,4 @@
-using System.Buffers;
+﻿using System.Buffers;
 using System.Buffers.Binary;
 
 using Egami.Formats;
@@ -47,8 +47,9 @@ public sealed class DeflateWriteStream : Stream
     /// </summary>
     public const int WholeStream = int.MaxValue;
 
-    // The most a buffer holds: the history and a chunk, kept under the array length limit.
-    private const int MaxBuffer = 0x7FFFFFC7 - (1 << 20);
+    // The most a buffer holds: the history and a chunk. A chunk's compressed bound, about 0.1% over its length, must fit an
+    // array too.
+    private const int MaxBuffer = 0x7FFFFFC7 - (4 << 20);
 
     private readonly Stream _output;
     private readonly bool _leaveOpen;
@@ -114,6 +115,9 @@ public sealed class DeflateWriteStream : Stream
         _buffer = ArrayPool<byte>.Shared.Rent(Math.Min(_chunkSize, 1 << 16) + DeflateCompressor.HistorySize);
         _checksum = format == DeflateFormat.ZLib ? 1u : 0u;
     }
+
+    /// <summary>Gets the chunk size in use.</summary>
+    internal int ChunkSize => _chunkSize;
 
     /// <inheritdoc/>
     public override bool CanRead => false;
@@ -232,6 +236,7 @@ public sealed class DeflateWriteStream : Stream
             }
             finally
             {
+                _finished = true;
                 Release();
                 if (!_leaveOpen)
                 {
@@ -281,7 +286,6 @@ public sealed class DeflateWriteStream : Stream
             _output.Write(Header().Span);
         }
 
-        _finished = true;
         _output.Write(FinalChunk().Span);
         _output.Write(Trailer().Span);
     }

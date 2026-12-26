@@ -53,6 +53,9 @@ public sealed unsafe partial class DeflateCompressor
     // call has no history and is final.
     private nint _historyLength;
     private bool _finalChunk = true;
+
+    // Whether the chunk being compressed must not depend on what was compressed before it.
+    private bool _independent;
     private readonly long _maxPassthroughSize;
     private readonly uint _maxSearchDepth;
     private readonly uint _niceMatchLength;

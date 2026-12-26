@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Buffers.Binary;
 using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
@@ -101,8 +102,10 @@ internal sealed class ZstdDecoder
     private uint repeat2;
     private uint repeat3;
 
-    // The output written by every block decoded whole, for DecodePartial.
+    // The output written by every block decoded whole, for DecodePartial, and whether it may stop with the output full.
     private int _progress;
+    private bool _partial;
+    private bool _full;
 
     // The block's sequences, decoded before they are carried out, and where the block starts in the input, for messages.
     private readonly Sequence[] _sequences = new Sequence[(MaxBlockSize / 3) + 1];
@@ -130,7 +133,8 @@ internal sealed class ZstdDecoder
 
     /// <summary>
     /// Decodes as <see cref="Decode"/> does, but on corrupt data returns the bytes of the blocks decoded before it instead of
-    /// throwing, for readers that keep what a damaged strip still holds.
+    /// throwing, and stops with the output full when the data holds more than it, for readers that keep what a damaged or
+    /// padded strip holds.
     /// </summary>
     public static int DecodePartial(ReadOnlySpan<byte> input, Span<byte> output)
     {
@@ -139,6 +143,7 @@ internal sealed class ZstdDecoder
         try
         {
             decoder._progress = 0;
+            decoder._partial = true;
             return decoder.Run(input, output);
         }
         catch (CorruptDataException)
@@ -147,6 +152,7 @@ internal sealed class ZstdDecoder
         }
         finally
         {
+            decoder._partial = false;
             cached = decoder;
         }
     }
@@ -165,7 +171,8 @@ internal sealed class ZstdDecoder
     {
         int at = 0;
         int written = 0;
-        while (at < input.Length)
+        _full = false;
+        while (at < input.Length && !_full)
         {
             if (input.Length - at < 4)
             {
@@ -251,12 +258,12 @@ internal sealed class ZstdDecoder
         {
             ulong size = ReadLittleEndian(input.Slice(at, sizeSize)) + (sizeSize == 2 ? 256u : 0u);
             at += sizeSize;
-            if (size > (ulong)(output.Length - written))
+            if (size > (ulong)(output.Length - written) && !_partial)
             {
                 throw Corrupt($"A frame holds {size} bytes, more than the {output.Length - written} the output has room for.", at);
             }
 
-            contentSize = (long)size;
+            contentSize = (long)Math.Min(size, long.MaxValue);
         }
 
         if (single)
@@ -302,7 +309,21 @@ internal sealed class ZstdDecoder
 
             if (type != 2 && size > output.Length - written)
             {
-                throw Corrupt("The data holds more than the output has room for.", at - 3);
+                if (!_partial)
+                {
+                    throw Corrupt("The data holds more than the output has room for.", at - 3);
+                }
+
+                if (type == 0)
+                {
+                    input.Slice(at, output.Length - written).CopyTo(output[written..]);
+                }
+                else
+                {
+                    output[written..].Fill(input[at]);
+                }
+
+                return Full(output, ref written, at);
             }
 
             if (type == 0)
@@ -318,7 +339,20 @@ internal sealed class ZstdDecoder
             else
             {
                 int before = written;
-                written = Block(input.Slice(at, size), output, written, start, window, blockMax, at);
+                if (_partial && output.Length - written < blockMax)
+                {
+                    written = LastBlock(input.Slice(at, size), output, written, start, window, blockMax, at);
+                    if (_full)
+                    {
+                        _progress = written;
+                        return at;
+                    }
+                }
+                else
+                {
+                    written = Block(input.Slice(at, size), output, written, start, window, blockMax, at);
+                }
+
                 if (written - before > blockMax)
                 {
                     throw Corrupt($"A block decodes to more than the frame's block size of {blockMax}.", at - 3);
@@ -355,6 +389,44 @@ internal sealed class ZstdDecoder
         }
 
         return at;
+    }
+
+    private int Full(Span<byte> output, ref int written, int at)
+    {
+        written = output.Length;
+        _progress = written;
+        _full = true;
+        return at;
+    }
+
+    // A compressed block near the end of a partial decode's output, which it may hold more than: on failure it is decoded again
+    // with room for a whole block, and what fits is kept.
+    private int LastBlock(ReadOnlySpan<byte> block, Span<byte> output, int written, int frameStart, long window, int blockMax,
+        long offset)
+    {
+        (uint first, uint second, uint third) = (repeat1, repeat2, repeat3);
+        try
+        {
+            return Block(block, output, written, frameStart, window, blockMax, offset);
+        }
+        catch (CorruptDataException) when (output.Length <= Array.MaxLength - blockMax - CopySlack)
+        {
+            (repeat1, repeat2, repeat3) = (first, second, third);
+            byte[] room = ArrayPool<byte>.Shared.Rent(output.Length + blockMax + CopySlack);
+            try
+            {
+                output[..written].CopyTo(room);
+                int end = Block(block, room.AsSpan(0, written + blockMax), written, frameStart, window, blockMax, offset);
+                int kept = Math.Min(end, output.Length);
+                room.AsSpan(written, kept - written).CopyTo(output[written..]);
+                _full = end > output.Length;
+                return kept;
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(room);
+            }
+        }
     }
 
     private static ulong ReadLittleEndian(ReadOnlySpan<byte> bytes)
