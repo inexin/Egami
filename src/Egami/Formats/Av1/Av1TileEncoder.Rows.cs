@@ -15,6 +15,7 @@ internal sealed class Av1TileRows
     private readonly int[] _done;
     private readonly ushort[]?[] _saved;
     private readonly object _gate = new();
+    private bool _failed;
 
     internal Av1TileRows(Av1Frame frame, int tileRow, int tileCol, bool sequential = false)
     {
@@ -68,27 +69,47 @@ internal sealed class Av1TileRows
         Interlocked.Add(ref _estimated, estimated);
     }
 
-    /// <summary>Waits until row <paramref name="row"/> has decided its first <paramref name="count"/> superblocks (or all of them).</summary>
-    internal void WaitFor(int row, int count, CancellationToken cancellationToken)
+    /// <summary>
+    /// Waits until row <paramref name="row"/> has decided its first <paramref name="count"/> superblocks (or all of them); false
+    /// when a row of the tile has failed (<see cref="Fail"/>), so they may never be.
+    /// </summary>
+    internal bool WaitFor(int row, int count, CancellationToken cancellationToken)
     {
         if (row < 0)
         {
-            return;
+            return true;
         }
 
         count = Math.Min(count, Columns);
         if (Volatile.Read(ref _done[row]) >= count)
         {
-            return;
+            return true;
         }
 
         lock (_gate)
         {
             while (_done[row] < count)
             {
+                if (_failed)
+                {
+                    return false;
+                }
+
                 cancellationToken.ThrowIfCancellationRequested();
                 Monitor.Wait(_gate, 50);
             }
+        }
+
+        return true;
+    }
+
+    /// <summary>Marks the tile's search failed, so no row waits for one that will not finish.</summary>
+    internal void Fail()
+    {
+        lock (_gate)
+        {
+            _failed = true;
+            Monitor.PulseAll(_gate);
         }
     }
 
@@ -120,6 +141,19 @@ internal sealed partial class Av1TileEncoder
     /// <summary>Decides and reconstructs one superblock row of the tile, the rows above it deciding as it goes.</summary>
     internal void EncodeRow(Av1TileRows rows, int row)
     {
+        try
+        {
+            DecideRow(rows, row);
+        }
+        catch
+        {
+            rows.Fail();
+            throw;
+        }
+    }
+
+    private void DecideRow(Av1TileRows rows, int row)
+    {
         int miRow = MiRowStart + (row * _sbMi);
         bool intra = _header.FrameIsIntra;
         _rowWavefront = !rows.Sequential;
@@ -149,7 +183,12 @@ internal sealed partial class Av1TileEncoder
         for (int miCol = MiColStart; miCol < MiColEnd; miCol += _sbMi, column++)
         {
             _frame.CancellationToken.ThrowIfCancellationRequested();
-            rows.WaitFor(row - 1, column + 2, _frame.CancellationToken);
+            if (!rows.WaitFor(row - 1, column + 2, _frame.CancellationToken))
+            {
+                // Another row failed, and its error is the one the encode gives.
+                return;
+            }
+
             if (intra && rows.Sequential)
             {
                 if (row == 0 && column == 0)

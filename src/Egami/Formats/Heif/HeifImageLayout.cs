@@ -67,6 +67,30 @@ internal static class HeifImageLayout
     /// <summary>The most columns, or rows, a grid holds: ImageGrid stores each count less one in a byte.</summary>
     internal const int MaxGridCount = 256;
 
+    /// <summary>Gets the sides of a grid's cells for an image: the sides asked for, made larger where a grid could not hold the cells.</summary>
+    /// <param name="width">The image's width.</param>
+    /// <param name="height">The image's height.</param>
+    /// <param name="cellWidth">The cell width asked for.</param>
+    /// <param name="cellHeight">The cell height asked for.</param>
+    /// <param name="alignX">What a cell's width must divide by.</param>
+    /// <param name="alignY">What a cell's height must divide by.</param>
+    internal static (int Width, int Height) GridCells(int width, int height, int cellWidth, int cellHeight, int alignX, int alignY)
+    {
+        (cellWidth, cellHeight) = (Side(width, cellWidth, MaxGridCount, alignX), Side(height, cellHeight, MaxGridCount, alignY));
+
+        // A grid's dimg reference counts its cells in 16 bits, one fewer than 256 rows of 256.
+        if ((long)Count(width, cellWidth) * Count(height, cellHeight) > ushort.MaxValue)
+        {
+            cellWidth = Side(width, cellWidth, MaxGridCount - 1, alignX);
+        }
+
+        return (cellWidth, cellHeight);
+
+        static int Count(int size, int cell) => (int)((size + (long)cell - 1) / cell);
+
+        static int Side(int size, int cell, int most, int align) => (int)((Math.Max(cell, (size + (long)most - 1) / most) + align - 1) / align * align);
+    }
+
     /// <summary>Writes the file of an image coded whole or as a grid.</summary>
     internal static void WriteFile(Stream output, HeifImageCodec codec, string majorBrand, IReadOnlyList<string> brands, int width, int height, bool monochrome,
         bool fullRange, HeifCodedImage color, HeifCodedImage? alpha, int primaries, int transfer, int matrix, HeifImageMetadata? metadata = null,

@@ -416,7 +416,17 @@ internal sealed class Av1Encoder
                     tile++;
                 }
 
-                Av1TileEncoder encoder = mine[tile] ??= new Av1TileEncoder(frame, rows[tile].TileRow, rows[tile].TileCol, source, decisions, settings, primary[tile]);
+                Av1TileEncoder encoder;
+                try
+                {
+                    encoder = mine[tile] ??= new Av1TileEncoder(frame, rows[tile].TileRow, rows[tile].TileCol, source, decisions, settings, primary[tile]);
+                }
+                catch
+                {
+                    rows[tile].Fail();
+                    throw;
+                }
+
                 encoder.EncodeRow(rows[tile], job - firstJob[tile]);
             }
         });

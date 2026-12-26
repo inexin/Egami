@@ -4,7 +4,8 @@ using System.Buffers.Binary;
 namespace Egami.QuickTime;
 
 // 'cvid' (Cinepak), after Dr. Tim Ferguson's description: a frame header (flags, 24-bit length, width, height, strip
-// count), then strips (id, size, rect) of chunks. Codebook chunks (0x20xx) fill the V4 (bit 0x0200 clear) or V1
+// count), then strips (id, size, rect) of chunks. A strip's or chunk's header is one byte of id and 24 bits of size
+// (the second id byte of the description is 0 while the size fits 16 bits). Codebook chunks (0x20xx) fill the V4 (bit 0x0200 clear) or V1
 // codebook with 2x2 entries: four luma values plus signed U and V (6 bytes), or four values only (bit 0x0400: grayscale
 // or palette indices); bit 0x0100 marks a partial update gated by 32-bit masks. Vector chunks cover the strip's 4x4
 // blocks in raster order: 0x3000 with a mask bit per block (1: four V4 indices, 0: one V1 index), 0x3100 with a skip bit
@@ -54,7 +55,7 @@ internal sealed class CinepakDecoder(int books)
                 _v1[slot - 1].CopyTo(v1.AsSpan());
             }
 
-            int size = Word(data, p + 2);
+            int size = Size(data, p);
             int y1 = Word(data, p + 4), y2 = Word(data, p + 8);
             int x2 = Word(data, p + 10);
             int stripHeight = y2 - y1;
@@ -67,8 +68,8 @@ internal sealed class CinepakDecoder(int books)
             int c = p + 12;
             while (c + 4 <= end)
             {
-                int id = Word(data, c);
-                int chunkSize = Word(data, c + 2);
+                int id = data[c] << 8;
+                int chunkSize = Size(data, c);
                 if (chunkSize < 4)
                 {
                     break;
@@ -94,6 +95,9 @@ internal sealed class CinepakDecoder(int books)
     }
 
     private static int Word(ReadOnlySpan<byte> data, int at) => BinaryPrimitives.ReadUInt16BigEndian(data[at..]);
+
+    // The 24-bit size of the strip or chunk whose header starts at a byte.
+    private static int Size(ReadOnlySpan<byte> data, int at) => (data[at + 1] << 16) | Word(data, at + 2);
 
     private static void ReadCodebook(Entry[] book, ReadOnlySpan<byte> chunk, bool fourBytes, bool partial)
     {

@@ -16,15 +16,21 @@ internal static class TestHeif
         /// <summary>Gets the content type of a mime item.</summary>
         public string? ContentType { get; init; }
 
+        /// <summary>Gets the content encoding of a mime item.</summary>
+        public string? ContentEncoding { get; init; }
+
         /// <summary>Gets the extents, given where the item's data lies; null for one extent over the data.</summary>
         public Func<long, (long Offset, long Length)[]>? Extents { get; init; }
     }
 
-    /// <summary>Writes ftyp, meta (hdlr, pitm, iinf, iref, iprp, iloc with 8-byte fields) and mdat.</summary>
+    /// <summary>
+    /// Writes ftyp, meta (hdlr, pitm, iinf, iref, iprp, grpl when there are altr groups, iloc with 8-byte fields) and mdat. av1C
+    /// and properties of the made-up type zzzz are marked essential.
+    /// </summary>
     internal static byte[] Build(IReadOnlyList<Item> items, IReadOnlyList<byte[]> properties, int primary,
-        IReadOnlyList<(string Type, int From, int[] To)>? references = null)
+        IReadOnlyList<(string Type, int From, int[] To)>? references = null, IReadOnlyList<int[]>? alternatives = null, string extraBrands = "")
     {
-        byte[] ftyp = HeifWriter.Box("ftyp", "avif\0\0\0\0avifmif1miaf"u8.ToArray());
+        byte[] ftyp = HeifWriter.Box("ftyp", Encoding.ASCII.GetBytes("avif\0\0\0\0avifmif1miaf" + extraBrands));
         List<byte> ipma = [0, 0, 0, 0, .. U32(items.Count)];
         List<byte> infe = [];
         foreach (Item item in items)
@@ -33,11 +39,16 @@ internal static class TestHeif
             ipma.Add((byte)item.Properties.Length);
             foreach (int p in item.Properties)
             {
-                bool essential = Encoding.ASCII.GetString(properties[p - 1], 4, 4) == "av1C";
+                bool essential = Encoding.ASCII.GetString(properties[p - 1], 4, 4) is "av1C" or "zzzz";
                 ipma.Add((byte)((essential ? 0x80 : 0) | p));
             }
 
             byte[] type = item.ContentType is string content ? [.. Encoding.ASCII.GetBytes(content), 0] : [];
+            if (item.ContentEncoding is string encoding)
+            {
+                type = [.. type, .. Encoding.ASCII.GetBytes(encoding), 0];
+            }
+
             infe.AddRange(HeifWriter.Box("infe", [2, 0, 0, 0, .. U16(item.Id), 0, 0, .. Encoding.ASCII.GetBytes(item.Type), 0, .. type]));
         }
 
@@ -63,7 +74,9 @@ internal static class TestHeif
                 mdat += item.Data.Length;
             }
 
-            return HeifWriter.Box("meta", new byte[4], hdlr, pitm, iinf, iref, iprp, HeifWriter.Box("iloc", [.. iloc]));
+            byte[] grpl = alternatives is null ? [] : HeifWriter.Box("grpl", [.. alternatives.SelectMany((g, n) =>
+                HeifWriter.Box("altr", [0, 0, 0, 0, .. U32(1000 + n), .. U32(g.Length), .. g.SelectMany(U32)]))]);
+            return HeifWriter.Box("meta", new byte[4], hdlr, pitm, iinf, iref, iprp, grpl, HeifWriter.Box("iloc", [.. iloc]));
         }
 
         long start = ftyp.Length + Meta(0).Length + 8;

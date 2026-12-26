@@ -68,8 +68,8 @@ internal sealed class NalBumpingBuffer<T>
     }
 
     /// <summary>
-    /// Stores the current picture (H.265 C.5.2.3): when it waits for output, every picture already waiting has waited one more
-    /// picture.
+    /// Stores the current picture (H.265 C.5.2.3): when it waits for output, every waiting picture that follows it in output order
+    /// has waited one more picture (PicLatencyCount).
     /// </summary>
     internal void Insert(T picture, int poc, bool needsOutput)
     {
@@ -77,7 +77,7 @@ internal sealed class NalBumpingBuffer<T>
         {
             for (int i = 0; i < _entries.Count; i++)
             {
-                if (_entries[i].NeedsOutput)
+                if (_entries[i].NeedsOutput && _entries[i].Poc > poc)
                 {
                     _entries[i] = _entries[i] with { Latency = _entries[i].Latency + 1 };
                 }

@@ -13,7 +13,9 @@ a managed AV1 intra decoder and a managed AV1 intra encoder. `AvifFormat.Info` i
 
 AV1 intra frames decode with every coding tool, in-loop filter and film grain, equal to dav1d's decode, and are converted to RGB
 as libavif converts them, so `Raster.Load` equals avifdec's output. Alpha (straight or premultiplied), grids, overlays, the
-clean aperture (cropped), `irot` and `imir` (as the orientation), ICC, CICP, HDR metadata, Exif and XMP are all read.
+clean aperture (cropped), `irot` and `imir` (as the orientation), ICC, CICP, HDR metadata, Exif and XMP are all read. An
+overlay's layers are drawn with their own clean aperture, rotation, mirroring and alpha, and a gain map is cropped and turned by
+its own. XMP compressed with deflate, gzip or br is inflated, up to `SafetyLimits.MaxMetadataBytes`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Avif.cs#cookbook-load)]
 
@@ -59,6 +61,8 @@ copy).
 From effort 5, 8-bit 4:2:0 images are converted with sharp RGB to YUV, as libavif does: luma and chroma are refined together so
 sharp colored edges keep their color. A `YuvRaster` is written as its planes are, at 8, 10 or 12 bits, with no conversion or
 chroma resampling; its matrix, range and chroma siting go into the file, and `Lossless` keeps every sample of the planes.
+AV1 codes the identity matrix at 4:4:4 only, so 4:2:0 and 4:2:2 planes with it are saved from RGB. Planes wider or taller than
+65536, the most one AV1 frame holds, are written as a grid.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Avif.cs#write-yuv)]
 
@@ -69,8 +73,8 @@ profile is written only when the colors have no code points and it is not plain 
 
 An image up to 8192 x 4352 is one AV1 frame, split into tiles every 4096 samples across that are coded in parallel; a larger
 image is written as a grid of equal cells, or of the `GridTileSize` you choose, coded in parallel too. The file is the same
-whatever the number of threads. A grid holds at most 256 columns and 256 rows, so the cells of an
-image that would need more are made only as much larger as needed. A subsampled grid must have even sides, so an image with an odd
+whatever the number of threads. A grid holds at most 256 columns, 256 rows and 65,535 cells, so
+the cells of an image that would need more are made only as much larger as needed. A subsampled grid must have even sides, so an image with an odd
 side is written one sample larger there and cropped back by a `clap` box, which `Load` applies.
 
 Every file Egami writes decodes in dav1d and libavif to the same pixels as in Egami; `tools/check-avif-interop.py` checks this.
@@ -117,7 +121,9 @@ A raster with more than one frame saves as an image sequence (the avis brand), a
 a key frame and inter frames in a track, each with its delay, and the loop count in the edit list. When any frame has transparency
 the alpha goes into a second, monochrome track; it is exact unless `AlphaQuality` is below 100. The first frame is also the file's
 primary image, so readers of stills show it. `Quality`, `Effort`, `Lossless`, `Chroma` and `BitDepth` apply to every frame; gain
-maps and grids are for stills only. avifdec decodes every frame exactly as Egami does.
+maps and grids are for stills only. So is 16-bit: an animation asked for `BitDepth = 16`, or a lossless one that would take 16
+from the file it was read from, is written at 12 bits and reports `Avif.BitDepthReduced`. avifdec decodes every frame exactly as
+Egami does.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Avif.cs#write-animation)]
 
@@ -145,7 +151,7 @@ metadata. `AvifImage.ReadItem` decodes any image item on its own.
 ## Sequences and layers
 
 Image sequences (avis) load every frame, inter frames included, each with its duration from the sample table, and the loop
-count from the edit list; an alpha track gives each frame its alpha. Every frame equals avifdec's. A range of frames
+count from the edit list; an alpha track gives each frame its alpha, and a color frame without an alpha sample is corrupt data. Every frame equals avifdec's. A range of frames
 (`ReaderOptions.Frames`) decodes from the key frame before its first. Layered images load their best layer (see
 [Progressive AVIF](#progressive-avif)).
 

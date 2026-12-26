@@ -80,15 +80,45 @@ public class NalBumpingBufferTests
     [Fact]
     public void BumpsAPictureThatWaitedTooLong()
     {
+        // POC 30 has two later decoded pictures before it in output order, so it has waited as long as it may; the pictures
+        // before it in output order leave first.
         NalBumpingBuffer<Picture> buffer = new() { Capacity = 8, MaxLatencyPictures = 2 };
-        buffer.Insert(new Picture(10), 10, needsOutput: true);
+        buffer.Insert(new Picture(30), 30, needsOutput: true);
         Assert.False(buffer.TryBumpAfterInsert(out _, out _));
         buffer.Insert(new Picture(20), 20, needsOutput: true);
         Assert.False(buffer.TryBumpAfterInsert(out _, out _));
-        buffer.Insert(new Picture(30), 30, needsOutput: true);
-        Assert.True(buffer.TryBumpAfterInsert(out _, out int poc));
-        Assert.Equal(10, poc);
-        Assert.False(buffer.TryBumpAfterInsert(out _, out _));
+        buffer.Insert(new Picture(10), 10, needsOutput: true);
+        List<int> output = [];
+        while (buffer.TryBumpAfterInsert(out _, out int poc))
+        {
+            output.Add(poc);
+        }
+
+        Assert.Equal([10, 20, 30], output);
+    }
+
+    [Fact]
+    public void CountsLatencyOnlyForPicturesThatComeAfterTheNewOneInOutputOrder()
+    {
+        // H.265 C.5.2.3: POC 10 waits for one later decoded picture that precedes it (POC 3), then one more (POC 5); POC 20
+        // does not count towards it.
+        NalBumpingBuffer<Picture> buffer = new() { Capacity = 8, MaxNumReorder = 2, MaxLatencyPictures = 2 };
+        List<int> output = [];
+        foreach (int poc in (int[])[0, 10, 20, 3, 5])
+        {
+            buffer.Insert(new Picture(poc), poc, needsOutput: true);
+            while (buffer.TryBumpAfterInsert(out _, out int bumped))
+            {
+                output.Add(bumped);
+            }
+        }
+
+        while (buffer.TryFlush(out _, out int last))
+        {
+            output.Add(last);
+        }
+
+        Assert.Equal([0, 3, 5, 10, 20], output);
     }
 
     [Fact]
