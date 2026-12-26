@@ -238,8 +238,17 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
 
         if (typeof(TPixel) == typeof(Alpha8))
         {
-            // Alpha8 is written as gray: its values as they are.
-            MemoryMarshal.AsBytes(row).CopyTo(target);
+            // Alpha8 is written as gray: its values as they are, converted where the page stores gray in another form (WebP).
+            ReadOnlySpan<Gray8> gray = MemoryMarshal.Cast<TPixel, Gray8>(row);
+            if (_plan.Store == TiffStore.Rgb8)
+            {
+                PixelConvert.Convert(gray, MemoryMarshal.Cast<byte, Rgb8>(target));
+            }
+            else
+            {
+                MemoryMarshal.AsBytes(gray).CopyTo(target);
+            }
+
             return;
         }
 

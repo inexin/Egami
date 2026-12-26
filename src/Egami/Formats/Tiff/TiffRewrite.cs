@@ -22,7 +22,7 @@ internal sealed class TiffRewrite : RangeRewrite
     private const int MakerNote = 0x927C;
 
     /// <summary>The C2PA manifest store's tag (C2PA specification, "Embedding manifests into TIFF").</summary>
-    private const int C2paTag = 0xCD41;
+    internal const int C2paTag = 0xCD41;
 
     private readonly TiffContainer _image;
     private readonly TiffFile _file;
@@ -379,26 +379,17 @@ internal sealed class TiffRewrite : RangeRewrite
             throw new InvalidOperationException("The edited TIFF would pass 4 GB, the most a classic TIFF holds; save it as BigTIFF.");
         }
 
+        // What points at the edited IFD: the header, or the nearest IFD before it that is still in the chain.
         List<(long Offset, byte[] Bytes)> patches = [];
-        long link = _file.Big ? 8 : 4;
-        Table? previous = null;
         if (_index > 0)
         {
-            previous = ReadTable(_image.Chain[_index - 1].Offset);
-            link = previous.Offset + CountSize + ((long)previous.Entries.Count * EntrySize);
-        }
-
-        byte[] pointer = new byte[_file.OffsetSize];
-        Put(pointer, (ulong)ifd);
-        // A table that lost its store entry has its link one entry earlier.
-        int shrunk = previous is null ? -1 : removed.FindIndex(r => r.Offset == previous.Offset);
-        if (shrunk >= 0)
-        {
-            pointer.CopyTo(removed[shrunk].Bytes.AsSpan((int)(link - previous!.Offset) - EntrySize));
+            SetLink(removed, ReadTable(_image.Chain[Linked(_index - 1)].Offset), (ulong)ifd);
         }
         else
         {
-            patches.Add((link, pointer));
+            byte[] pointer = new byte[_file.OffsetSize];
+            Put(pointer, (ulong)ifd);
+            patches.Add((_file.Big ? 8 : 4, pointer));
         }
 
         patches.AddRange(removed);
@@ -439,8 +430,13 @@ internal sealed class TiffRewrite : RangeRewrite
                 parts.Add(Part.Source(from, offset - from));
             }
 
-            parts.Add(Part.New(bytes));
-            from = offset + bytes.Length;
+            // Two patches may cover the same bytes, such as a store two IFDs share; each byte is written once.
+            long covered = Math.Max(0, from - offset);
+            if (covered < bytes.Length)
+            {
+                parts.Add(Part.New(bytes.AsMemory((int)covered)));
+                from = offset + bytes.Length;
+            }
         }
 
         if (end > from)
@@ -450,6 +446,9 @@ internal sealed class TiffRewrite : RangeRewrite
 
         return parts;
     }
+
+    // The chain indexes of the IFDs that removing a store takes out of the chain.
+    private readonly HashSet<int> _unlinked = [];
 
     // The store is the value of tag 0xCD41 in the first or last IFD (C2PA, A.3.8). The edited page's IFD is written anew without
     // it. Another IFD is closed up where it is, or unlinked when the store was all it held. Either way its bytes are zeroed.
@@ -461,6 +460,8 @@ internal sealed class TiffRewrite : RangeRewrite
             RemovedContentCredentials = true;
         }
 
+        // Where each IFD that stays must now point, when the ones after it are unlinked.
+        Dictionary<int, ulong> links = [];
         for (int i = 0; i < _image.Chain.Count; i++)
         {
             if (i == _index || ReadTable(_image.Chain[i].Offset) is not Table table || table.Find(C2paTag) is not Entry store)
@@ -478,17 +479,9 @@ internal sealed class TiffRewrite : RangeRewrite
             patches.Add((table.Offset, bytes));
             if (table.Entries.Count == 1 && i > 0)
             {
-                // An IFD with no entry is not allowed, so the one before it now points past it.
-                if (i - 1 == _index && !edit.IsEmpty)
-                {
-                    edit.Next = table.Next;
-                    continue;
-                }
-
-                Table previous = ReadTable(_image.Chain[i - 1].Offset);
-                byte[] next = new byte[_file.OffsetSize];
-                Put(next, table.Next);
-                patches.Add((previous.Offset + CountSize + ((long)previous.Entries.Count * EntrySize), next));
+                // An IFD with no entry is not allowed, so the nearest one before it that stays now points past it.
+                _unlinked.Add(i);
+                links[Linked(i - 1)] = table.Next;
                 continue;
             }
 
@@ -516,6 +509,52 @@ internal sealed class TiffRewrite : RangeRewrite
             }
 
             Put(bytes.AsSpan(at, _file.OffsetSize), table.Next);
+        }
+
+        foreach ((int from, ulong next) in links)
+        {
+            if (from == _index && !edit.IsEmpty)
+            {
+                edit.Next = next;
+            }
+            else
+            {
+                SetLink(patches, ReadTable(_image.Chain[from].Offset), next);
+            }
+        }
+    }
+
+    // The nearest IFD of the chain at or before index that stays in it.
+    private int Linked(int index)
+    {
+        while (_unlinked.Contains(index))
+        {
+            index--;
+        }
+
+        return index;
+    }
+
+    // Points table's link at target, within the patches made so far where they cover it.
+    private void SetLink(List<(long Offset, byte[] Bytes)> patches, Table table, ulong target)
+    {
+        byte[] pointer = new byte[_file.OffsetSize];
+        Put(pointer, target);
+        long link = table.Offset + CountSize + ((long)table.Entries.Count * EntrySize);
+        int closed = patches.FindIndex(p => p.Offset == table.Offset);
+        int earlier = patches.FindIndex(p => p.Offset == link);
+        if (closed >= 0)
+        {
+            // A table that lost its store entry has its link one entry earlier.
+            pointer.CopyTo(patches[closed].Bytes.AsSpan((int)(link - table.Offset) - EntrySize));
+        }
+        else if (earlier >= 0)
+        {
+            patches[earlier] = (link, pointer);
+        }
+        else
+        {
+            patches.Add((link, pointer));
         }
     }
 
@@ -850,7 +889,7 @@ internal sealed class TiffRewrite : RangeRewrite
 
         // Old-style JPEG's tables have no byte counts: a quantization table takes 64 bytes, a Huffman table at most 272.
         long fixedLength = entry.Tag switch { 519 => 64, 520 or 521 => 272, _ => 0 };
-        if (dead.Items.Count == 0 || (lengths == 0 && fixedLength == 0))
+        if (dead.Empty || (lengths == 0 && fixedLength == 0))
         {
             return;
         }
@@ -1203,7 +1242,22 @@ internal sealed class TiffRewrite : RangeRewrite
     // Byte ranges, few of them.
     private sealed class Ranges
     {
-        public List<(long Start, long End)> Items { get; } = [];
+        private readonly List<(long Start, long End)> _items = [];
+
+        // What was subtracted and is not yet taken out of the items: applied in one pass, however many there are.
+        private readonly List<(long Start, long End)> _cuts = [];
+
+        public List<(long Start, long End)> Items
+        {
+            get
+            {
+                Apply();
+                return _items;
+            }
+        }
+
+        /// <summary>Gets whether no range was added, or a pass over them left none.</summary>
+        public bool Empty => _items.Count == 0;
 
         public void Add(long start, long length)
         {
@@ -1215,26 +1269,78 @@ internal sealed class TiffRewrite : RangeRewrite
 
         public void Subtract(long start, long length)
         {
-            long end = start + length;
-            for (int i = Items.Count - 1; i >= 0; i--)
+            if (length > 0 && _items.Count > 0)
             {
-                (long from, long to) = Items[i];
-                if (start >= to || end <= from || length <= 0)
+                _cuts.Add((start, start + length));
+                if (_cuts.Count >= Math.Max(1 << 16, 4 * _items.Count))
                 {
-                    continue;
-                }
-
-                Items.RemoveAt(i);
-                if (from < start)
-                {
-                    Items.Add((from, start));
-                }
-
-                if (end < to)
-                {
-                    Items.Add((end, to));
+                    Apply();
                 }
             }
+        }
+
+        private void Apply()
+        {
+            if (_cuts.Count == 0)
+            {
+                return;
+            }
+
+            // The cuts, sorted and merged, so that both their starts and their ends ascend.
+            _cuts.Sort();
+            int merged = 0;
+            for (int i = 1; i < _cuts.Count; i++)
+            {
+                if (_cuts[i].Start <= _cuts[merged].End)
+                {
+                    _cuts[merged] = (_cuts[merged].Start, Math.Max(_cuts[merged].End, _cuts[i].End));
+                }
+                else
+                {
+                    _cuts[++merged] = _cuts[i];
+                }
+            }
+
+            int count = merged + 1;
+            List<(long Start, long End)> left = new(_items.Count);
+            foreach ((long start, long end) in _items)
+            {
+                // The first cut that ends past the range's start.
+                int low = 0;
+                int high = count;
+                while (low < high)
+                {
+                    int middle = (low + high) / 2;
+                    if (_cuts[middle].End <= start)
+                    {
+                        low = middle + 1;
+                    }
+                    else
+                    {
+                        high = middle;
+                    }
+                }
+
+                long from = start;
+                for (; low < count && _cuts[low].Start < end; low++)
+                {
+                    if (_cuts[low].Start > from)
+                    {
+                        left.Add((from, _cuts[low].Start));
+                    }
+
+                    from = _cuts[low].End;
+                }
+
+                if (from < end)
+                {
+                    left.Add((from, end));
+                }
+            }
+
+            _cuts.Clear();
+            _items.Clear();
+            _items.AddRange(left);
         }
 
         // Sorted, merged and inside the file. A lone byte between two ranges is padding before a word boundary.

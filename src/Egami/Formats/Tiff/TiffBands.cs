@@ -30,6 +30,7 @@ internal static class TiffBands
         }
 
         input.Limits.CheckFrameSize(page.Width, page.Height);
+        page.CheckSampleBytes(input.Limits);
 
         // Nothing is dropped or offset here: those warnings are Load's.
         Drop(page.Warnings, "Tiff.ExtraSamplesDropped");

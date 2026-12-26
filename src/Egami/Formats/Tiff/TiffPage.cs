@@ -248,12 +248,12 @@ internal sealed class TiffPage
         (page.Width, page.Height) = ((int)width, (int)height);
         page.Compression = (int)file.Integer(ifd, TiffTags.Compression, TiffCodes.None);
         page.Samples = (int)file.Integer(ifd, TiffTags.SamplesPerPixel, 1);
-        if (page.Samples is < 1 or > 32)
+        if (page.Samples is < 1 or > 65535)
         {
             throw input.Corrupt(ifd.Offset, $"SamplesPerPixel is {page.Samples}.");
         }
 
-        ulong[] bits = ifd.TryGet(TiffTags.BitsPerSample, out TiffEntry bitsEntry) ? file.Integers(bitsEntry, 64) : [1];
+        ulong[] bits = ifd.TryGet(TiffTags.BitsPerSample, out TiffEntry bitsEntry) ? file.Integers(bitsEntry, Math.Max(64, page.Samples)) : [1];
         page.Bits = (int)bits[0];
         page.Format = (int)file.Integer(ifd, TiffTags.SampleFormat, 1);
         if (!ifd.Has(TiffTags.Photometric))
@@ -347,6 +347,16 @@ internal sealed class TiffPage
                 input.CheckMetadataBytes(tables.ByteCount);
                 page.JpegTables = file.Bytes(tables);
             }
+        }
+
+        if (page.Compression == TiffCodes.Jpeg && page.Photometric is 3 or 8 or 9 or 10)
+        {
+            throw new NotSupportedException($"TIFF: JPEG compression with photometric interpretation {page.Photometric} is not read.");
+        }
+
+        if (page.Planar && (page.Compression is TiffCodes.OldJpeg or TiffCodes.Webp || (page.Compression == TiffCodes.Jpeg && page.Photometric == 6)))
+        {
+            throw new NotSupportedException($"TIFF: planar {TiffCodes.Name(page.Compression)} compression with photometric interpretation {page.Photometric} is not read.");
         }
 
         if (page.Compression == TiffCodes.Webp && (page.Bits != 8 || page.Samples is not (3 or 4) || page.Photometric != 2))
@@ -460,7 +470,7 @@ internal sealed class TiffPage
                 InkSet = (int)File.Integer(Ifd, TiffTags.InkSet, 1);
                 if (Ifd.TryGet(TiffTags.InkNames, out TiffEntry names) && names.ValueAt >= 0 && names.Count <= 64 * 1024)
                 {
-                    InkNames = System.Text.Encoding.Latin1.GetString(File.Bytes(names)).Split('\0', StringSplitOptions.RemoveEmptyEntries);
+                    InkNames = InkTiff.DecodeNames(File.Bytes(names));
                 }
 
                 int inks = (int)File.Integer(Ifd, TiffTags.NumberOfInks, (ulong)Samples);
@@ -500,7 +510,10 @@ internal sealed class TiffPage
                     }
                 }
 
-                ReadReferenceBlackWhite([0, 255, 128, 255, 128, 255]);
+                // TIFF 6.0 section 20: 0 and NV-1 for luma, NV/2 and NV-1 for chroma, NV being 2 to the depth.
+                double top = Float || Bits is < 8 or > 32 ? 255 : Math.Pow(2, Bits) - 1;
+                double middle = Float || Bits is < 8 or > 32 ? 128 : Math.Pow(2, Bits - 1);
+                ReadReferenceBlackWhite([0, top, middle, top, middle, top]);
                 break;
             case 8 or 9 or 10:
                 ColorSamples = 3;
@@ -570,7 +583,7 @@ internal sealed class TiffPage
             return;
         }
 
-        ulong[] kinds = Ifd.TryGet(TiffTags.ExtraSamples, out TiffEntry entry) && entry.ValueAt >= 0 ? File.Integers(entry, 64) : [];
+        ulong[] kinds = Ifd.TryGet(TiffTags.ExtraSamples, out TiffEntry entry) && entry.ValueAt >= 0 ? File.Integers(entry, Math.Max(64, Samples)) : [];
         Extra = new int[extras];
         for (int i = 0; i < extras; i++)
         {
@@ -801,6 +814,25 @@ internal sealed class TiffPage
     public TiffUnitContext? JpegBound { get; set; }
 
     /// <summary>
+    /// Holds what a chunky page of more than 32 samples decodes to, which is every sample whichever are kept, to
+    /// <see cref="SafetyLimits.MaxTotalBytes"/>: its samples can be far more than the raster's size says.
+    /// </summary>
+    /// <exception cref="LimitExceededException">It is larger.</exception>
+    public void CheckSampleBytes(SafetyLimits limits)
+    {
+        if (Planar || Samples <= 32)
+        {
+            return;
+        }
+
+        double bytes = (double)Width * Height * Samples * ((Bits + 7) / 8);
+        if (bytes > limits.MaxTotalBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, (long)Math.Min(bytes, long.MaxValue / 2));
+        }
+    }
+
+    /// <summary>
     /// Returns the length of one buffer for <paramref name="units"/> units' decoded bytes.
     /// </summary>
     /// <exception cref="LimitExceededException">No buffer is that long.</exception>
@@ -809,6 +841,9 @@ internal sealed class TiffPage
         long bytes = UnitBytes * units;
         return bytes <= Array.MaxLength ? (int)bytes : throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, bytes);
     }
+
+    /// <summary>Returns the bytes of <paramref name="rows"/> rows of a unit of subsampled 8-bit YCbCr: blocks of luma samples, Cb and Cr.</summary>
+    public long SubsampledBytes(int rows) => (long)((UnitWidth + SubH - 1) / SubH) * ((rows + SubV - 1) / SubV) * ((SubH * SubV) + 2);
 
     /// <summary>Gets the bytes a unit decodes to.</summary>
     public long UnitBytes

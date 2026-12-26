@@ -97,7 +97,7 @@ internal static class InkTiff
         ifd.Add(TiffTags.InkSet, 3, cmyk ? 1UL : 2UL);
         if (!cmyk)
         {
-            byte[] names = System.Text.Encoding.Latin1.GetBytes(string.Concat(raster.Plates.Select(p => p.Name + "\0")));
+            byte[] names = EncodeNames(string.Concat(raster.Plates.Select(p => p.Name + "\0")));
             ifd.AddRaw(TiffTags.InkNames, 2, names.Length, names);
         }
 
@@ -116,6 +116,17 @@ internal static class InkTiff
         ifd.AddRaw(TiffTags.IccProfile, 7, icc.Length, icc);
         ifd.Write();
         file.Finish();
+    }
+
+    // InkNames is ASCII; Latin-1 as before where it holds every name, else UTF-8, which readers of such files take.
+    private static byte[] EncodeNames(string names) =>
+        names.Any(c => c > 0xFF) ? System.Text.Encoding.UTF8.GetBytes(names) : System.Text.Encoding.Latin1.GetBytes(names);
+
+    /// <summary>Splits the InkNames tag's bytes into names, as UTF-8 where they are valid UTF-8 and Latin-1 where not.</summary>
+    internal static string[] DecodeNames(ReadOnlySpan<byte> bytes)
+    {
+        System.Text.Encoding encoding = System.Text.Unicode.Utf8.IsValid(bytes) ? System.Text.Encoding.UTF8 : System.Text.Encoding.Latin1;
+        return encoding.GetString(bytes).Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
     private static ReadOnlySpan<byte> Compress(TiffCompression compression, ReadOnlySpan<byte> data, byte[] packed)
@@ -209,7 +220,7 @@ internal static class InkTiff
         else
         {
             string[] given = ifd.TryGet(TiffTags.InkNames, out TiffEntry namesEntry) && namesEntry.ValueAt >= 0 && namesEntry.Count <= 64 * 1024
-                ? System.Text.Encoding.Latin1.GetString(file.Bytes(namesEntry)).Split('\0', StringSplitOptions.RemoveEmptyEntries)
+                ? DecodeNames(file.Bytes(namesEntry))
                 : [];
             names = given.Length >= inkCount && given.Take(inkCount).Distinct(StringComparer.Ordinal).Count() == inkCount
                 ? given[..inkCount]

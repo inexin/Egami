@@ -133,8 +133,9 @@ internal static class Jbig2Halftone
             Jbig2Bitmap plane;
             if (p.Mmr)
             {
-                (plane, int consumed) = Jbig2Generic.DecodeMmr(w, h, data.AsSpan(at, end - at));
+                (plane, int consumed, bool cut) = Jbig2Generic.DecodeMmr(w, h, data.AsSpan(at, end - at));
                 at += consumed;
+                arith.MmrShort |= cut;
             }
             else
             {

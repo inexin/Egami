@@ -54,6 +54,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         _input = input;
         _image = image;
         _page = page;
+        page.CheckSampleBytes(input.Limits);
         _ownsInput = ownsInput;
         _strict = options.Recovery == RecoveryMode.Strict;
         Metadata = image.Metadata(pyramid?.Page ?? page, options);
@@ -382,7 +383,15 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         long unit = ((long)band * page.Across) + col;
         if (Encoded)
         {
-            DecodeEncoded(unit, rows, x0, columns, _band!.Memory.Span);
+            if (page.Planar)
+            {
+                DecodePlanes(unit, perPlane, rows, x0, columns, _band!.Memory.Span);
+            }
+            else
+            {
+                DecodeEncoded(unit, rows, x0, columns, _band!.Memory.Span);
+            }
+
             return;
         }
 
@@ -400,7 +409,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
 
         Span<byte> raw = _raw!.Memory.Span;
         int unitRows = page.Tiled ? page.UnitHeight : rows;
-        int expected = page.Subsampled ? _unitBytes : (int)(page.UnitRowBytes * unitRows);
+        int expected = page.Subsampled ? (int)page.SubsampledBytes(unitRows) : (int)(page.UnitRowBytes * unitRows);
         int slots = page.Subsampled ? 1 : page.Across;
         for (int p = 0; p < page.Planes; p++)
         {
@@ -452,9 +461,12 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         if (count <= 0 || count > int.MaxValue)
         {
             Short(unit);
+            Blank(target, x0, 0, columns, 0, rows);
             return;
         }
 
+        int copiedRows = 0;
+        int copiedColumns = 0;
         byte[] rented = ArrayPool<byte>.Shared.Rent((int)count);
         try
         {
@@ -473,7 +485,7 @@ internal sealed partial class TiffRows<TNatural> : RowSource
 
             int pixelBytes = TNatural.Layout.BytesPerPixel;
             int width = Math.Min(columns, decoded.Width);
-            bool invert = page.Photometric == 5 && page.Compression != TiffCodes.Webp;
+            bool invert = (page.Photometric == 5 && page.Compression != TiffCodes.Webp) || page.Photometric == 0;
             bool ycbcr = TiffJpeg.RawYCbCr(page);
             for (int r = 0; r < rows && r < decoded.Height; r++)
             {
@@ -492,6 +504,9 @@ internal sealed partial class TiffRows<TNatural> : RowSource
                         b = (byte)~b;
                     }
                 }
+
+                copiedRows = r + 1;
+                copiedColumns = width;
             }
         }
         catch (Exception e) when (!_strict && e is CorruptDataException or InvalidDataException)
@@ -501,6 +516,115 @@ internal sealed partial class TiffRows<TNatural> : RowSource
         finally
         {
             ArrayPool<byte>.Shared.Return(rented);
+        }
+
+        // What the unit did not give reads as zero samples, not as what the band held before.
+        Blank(target, x0, 0, columns, copiedRows, rows);
+        Blank(target, x0, copiedColumns, columns, 0, copiedRows);
+    }
+
+    /// <summary>Clears columns <paramref name="left"/> to <paramref name="right"/> of a unit's rows in the band.</summary>
+    private void Blank(Span<byte> target, int x0, int left, int right, int top, int bottom)
+    {
+        int pixel = TNatural.Layout.BytesPerPixel;
+        for (int r = top; r < bottom && left < right; r++)
+        {
+            target.Slice((r * _stride) + ((x0 + left) * pixel), (right - left) * pixel).Clear();
+        }
+    }
+
+    /// <summary>
+    /// Decodes a planar JPEG page's unit: each plane is a gray stream of its own, put in its channel of the natural pixels. The
+    /// color planes come first, then alpha; other extra samples are dropped, as for chunky pages.
+    /// </summary>
+    private void DecodePlanes(long unit, long perPlane, int rows, int x0, int columns, Span<byte> target)
+    {
+        TiffPage page = _page;
+        if (page.Photometric == 5 && page.AlphaIndex >= 0)
+        {
+            throw new NotSupportedException("TIFF: planar JPEG compression of CMYK with alpha is not read.");
+        }
+
+        for (int p = 0; p < page.ColorSamples; p++)
+        {
+            DecodePlane(unit + (p * perPlane), p, page.Photometric is 0 or 5, rows, x0, columns, target);
+        }
+
+        if (page.AlphaIndex >= 0)
+        {
+            DecodePlane(unit + (page.AlphaIndex * perPlane), page.ColorSamples, false, rows, x0, columns, target);
+        }
+    }
+
+    private void DecodePlane(long unit, int channel, bool invert, int rows, int x0, int columns, Span<byte> target)
+    {
+        if (_page.Bits > 8)
+        {
+            DecodePlane<Gray16>(unit, channel, invert, rows, x0, columns, target);
+        }
+        else
+        {
+            DecodePlane<Gray8>(unit, channel, invert, rows, x0, columns, target);
+        }
+    }
+
+    private void DecodePlane<TGray>(long unit, int channel, bool invert, int rows, int x0, int columns, Span<byte> target)
+        where TGray : unmanaged, IPixelType<TGray>
+    {
+        TiffPage page = _page;
+        (long offset, long count) = page.Unit(unit);
+        int size = TGray.Layout.BytesPerPixel;
+        int pixel = TNatural.Layout.BytesPerPixel;
+        int copied = 0;
+        int width = 0;
+        if (count > 0 && count <= int.MaxValue)
+        {
+            byte[] rented = ArrayPool<byte>.Shared.Rent((int)count);
+            try
+            {
+                int n = page.File.Source.Read(offset, rented.AsSpan(0, (int)count));
+                int unitHeight = page.Tiled ? page.UnitHeight : rows;
+                using Raster<TGray> decoded = TiffJpeg.Decode<TGray>(page, rented.AsSpan(0, n), page.UnitWidth, unitHeight, _input.Context, _strict);
+                if (decoded.Metadata.Warnings.Count > 0 || decoded.Width < columns || decoded.Height < rows)
+                {
+                    Short(unit);
+                }
+
+                width = Math.Min(columns, decoded.Width);
+                for (; copied < rows && copied < decoded.Height; copied++)
+                {
+                    ReadOnlySpan<byte> from = MemoryMarshal.AsBytes(decoded.Row(copied)[..width]);
+                    Span<byte> to = target.Slice((copied * _stride) + (x0 * pixel) + (channel * size), ((width - 1) * pixel) + size);
+                    for (int x = 0; x < width; x++)
+                    {
+                        for (int k = 0; k < size; k++)
+                        {
+                            to[(x * pixel) + k] = invert ? (byte)~from[(x * size) + k] : from[(x * size) + k];
+                        }
+                    }
+                }
+            }
+            catch (Exception e) when (!_strict && e is CorruptDataException or InvalidDataException)
+            {
+                Short(unit);
+            }
+            finally
+            {
+                ArrayPool<byte>.Shared.Return(rented);
+            }
+        }
+        else
+        {
+            Short(unit);
+        }
+
+        // Samples the plane did not give are zero.
+        for (int r = 0; r < rows; r++)
+        {
+            for (int x = r < copied ? width : 0; x < columns; x++)
+            {
+                target.Slice((r * _stride) + ((x0 + x) * pixel) + (channel * size), size).Clear();
+            }
         }
     }
 

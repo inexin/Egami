@@ -174,7 +174,8 @@ internal sealed partial class TiffReader : IFormatReader, IRowSourceReader, IMul
             MinimumSize = options.MinimumSize,
             Region = options.Region,
         };
-        return [.. image.Images(options).Select(d => tiff with { Directory = d })];
+        TiffMetadataShare share = new();
+        return [.. image.Images(options).Select(d => tiff with { Directory = d, Share = share })];
     }
 
     private sealed class OpenRows(EgamiInput input, TiffContainer image, TiffPage page, ReaderOptions options, bool ownsInput, Pyramid? pyramid = null)

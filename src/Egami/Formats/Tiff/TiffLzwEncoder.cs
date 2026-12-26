@@ -16,7 +16,7 @@ internal static class TiffLzwEncoder
     private const int HashSize = 1 << 13;
 
     /// <summary>Returns the most bytes <see cref="Encode"/> writes for <paramref name="length"/> input bytes.</summary>
-    public static int MaxEncodedLength(int length) => ((length + 2) * 12 / 8) + 16 + (length / 2000 * 2);
+    public static int MaxEncodedLength(int length) => (int)Math.Min(int.MaxValue, ((length + 2L) * 12 / 8) + 16 + (length / 2000 * 2));
 
     /// <summary>Encodes <paramref name="data"/> into <paramref name="output"/>, which holds at least <see cref="MaxEncodedLength"/> bytes.</summary>
     public static int Encode(ReadOnlySpan<byte> data, Span<byte> output)

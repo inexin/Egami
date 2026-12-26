@@ -42,7 +42,7 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
 
             TiffPlan plan = TiffPlan.ForIndexed(start.Metadata, start.Options, indexed);
             Quantization.IndexedImage.ReportAlphaDropped(start.Context, "TIFF", indexed);
-            TiffOutput indexedFile = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor(start.Options, start.Width, start.Height, TPixel.Layout, 1));
+            TiffOutput indexedFile = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor<TPixel>(start.Options, start.Width, start.Height, indexed: true));
             return new TiffPageEncoder<TPixel>(indexedFile, start, pageIndex: 0, pageCount: 1, ownsFile: true, plan);
         }
 
@@ -51,7 +51,7 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
             return new TiffCogEncoder<TPixel>(output, start);
         }
 
-        TiffOutput file = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor(start.Options, start.Width, start.Height, TPixel.Layout, 1));
+        TiffOutput file = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor<TPixel>(start.Options, start.Width, start.Height));
         return new TiffPageEncoder<TPixel>(file, start, pageIndex: 0, pageCount: 1, ownsFile: true);
     }
 
@@ -71,7 +71,7 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
         long pixels = 0;
         foreach (Raster raster in rasters)
         {
-            pixels += (long)raster.Width * raster.Height * raster.Layout.BytesPerPixel;
+            pixels += raster.Accept(new SizeVisitor(options));
         }
 
         bool big = TiffPlan.Big(options, pixels);
@@ -86,6 +86,12 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
         }
 
         file.Finish();
+    }
+
+    private sealed class SizeVisitor(WriterOptions options) : IRasterVisitor<long>
+    {
+        public long Visit<TPixel>(Raster<TPixel> raster)
+            where TPixel : unmanaged, IPixelType<TPixel> => TiffPlan.PixelBytesFor<TPixel>(options, raster.Width, raster.Height);
     }
 
     private sealed class CogVisitor(TiffWriter writer, Stream output, WriterOptions options) : IRasterVisitor<bool>
@@ -387,7 +393,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
         bool ccitt = compression is TiffCodes.CcittGroup3 or TiffCodes.CcittGroup4;
         TiffStore store = StoreFor<TPixel>();
         Rgb8[] palette = [];
-        if (ccitt && tiff.Compression is null && !tiff.Reduce && source is { BitsPerSample: 1, Unchanged: true } && whole is null)
+        if (ccitt && tiff.Compression is null && !tiff.Reduce && source is { BitsPerSample: 1, Unchanged: true, Photometric: TiffPhotometric.WhiteIsZero or TiffPhotometric.BlackIsZero } && whole is null)
         {
             // A streamed encode cannot look at its pixels: a 1-bit source unchanged since loading is bilevel. With the whole
             // raster they are looked at, as they may have been drawn on since.
@@ -471,7 +477,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             // Lossless JPEG (SOF3) keeps 8 and 16-bit samples as they are, RGB as RGB and the inks as they are; floats go to 16 bits.
             (store, photometric, samples, bits, format, extra) = store switch
             {
-                TiffStore.Gray8 => (TiffStore.Gray8, 1, 1, 8, 1, -1),
+                TiffStore.Bilevel or TiffStore.Gray8 => (TiffStore.Gray8, 1, 1, 8, 1, -1),
                 TiffStore.Gray16 or TiffStore.GrayF32 => (TiffStore.Gray16, 1, 1, 16, 1, -1),
                 TiffStore.Rgb8 => (TiffStore.Rgb8, 2, 3, 8, 1, -1),
                 TiffStore.Rgb16 or TiffStore.RgbF32 => (TiffStore.Rgb16, 2, 3, 16, 1, -1),
@@ -488,7 +494,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
                 // RGB goes in as YCbCr 4:2:0, as libtiff's JPEGCOLORMODE does; deeper RGB is narrowed to 8 bits first.
                 (store, photometric, samples, bits, format, extra) = (TiffStore.Rgb8, 6, 3, 8, 1, -1);
             }
-            else if (store is TiffStore.Gray8 or TiffStore.Gray16 or TiffStore.GrayF32)
+            else if (store is TiffStore.Bilevel or TiffStore.Gray8 or TiffStore.Gray16 or TiffStore.GrayF32)
             {
                 (store, photometric, samples, bits, format, extra) = (TiffStore.Gray8, 1, 1, 8, 1, -1);
             }
@@ -565,7 +571,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             throw new ArgumentException("TIFF: a Cloud Optimized GeoTIFF is tiled; TileSize 0 (strips) cannot be used.", nameof(options));
         }
 
-        int tile = tiff.TileSize ?? (tiff.CloudOptimized ? TiffCog.DefaultTileSize : source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
+        int tile = tiff.TileSize ?? (tiff.CloudOptimized ? TiffCog.DefaultTileSize : KeptTileSize(source));
         return new TiffPlan(store, photometric, samples, bits, format, extra, compression, predictor, tile,
             associated && store is not (TiffStore.PremulRgba8 or TiffStore.PremulRgbaF32))
         {
@@ -574,6 +580,12 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
             Lossless = lossless,
         };
     }
+
+    /// <summary>The largest tile of a source that a save keeps: larger ones are written in strips unless TileSize asks.</summary>
+    private const int LargestKeptTile = 4096;
+
+    private static int KeptTileSize(TiffDetails? source) =>
+        source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 && w <= LargestKeptTile ? w : 0;
 
     /// <summary>
     /// Chooses how an indexed image is stored: a palette page of the smallest depth that holds the highest index and every entry,
@@ -606,7 +618,7 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
 
         int bits = image.SmallestDepth();
         Rgb8[] palette = [.. image.Palette.Colors.Select(c => new Rgb8(c.R, c.G, c.B))];
-        int tile = tiff.TileSize ?? (source is { TileWidth: int w, TileHeight: int h } && w == h && w % 16 == 0 ? w : 0);
+        int tile = tiff.TileSize ?? KeptTileSize(source);
         return new TiffPlan(TiffStore.Palette, 3, 1, bits, 1, -1, compression, 1, tile, false)
         {
             Palette = palette,
@@ -715,8 +727,37 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
         metadata.FormatDetails is TiffDetails { ByteOrder: TiffByteOrder.BigEndian } && options is not null;
 
     /// <summary>Chooses classic TIFF or BigTIFF for one page of this size, throwing for classic TIFF when it cannot fit.</summary>
-    public static bool LayoutFor(WriterOptions options, int width, int height, PixelLayoutInfo layout, int frames) =>
-        Big(options, (long)width * height * layout.BytesPerPixel * frames);
+    public static bool LayoutFor<TPixel>(WriterOptions options, int width, int height, bool indexed = false)
+        where TPixel : unmanaged, IPixelType<TPixel> => Big(options, PixelBytesFor<TPixel>(options, width, height, indexed));
+
+    /// <summary>
+    /// Returns the uncompressed bytes of a page of this size as stored: pixel types TIFF does not have are widened, and tiles
+    /// asked for are whole.
+    /// </summary>
+    public static long PixelBytesFor<TPixel>(WriterOptions options, int width, int height, bool indexed = false)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        long across = width;
+        long down = height;
+        if (options is TiffWriterOptions { TileSize: int tile and > 0 })
+        {
+            across = (across + tile - 1) / tile * tile;
+            down = (down + tile - 1) / tile * tile;
+        }
+
+        int pixel = indexed ? 1 : StoreFor<TPixel>() switch
+        {
+            TiffStore.Gray8 => 1,
+            TiffStore.GrayAlpha8 or TiffStore.Gray16 => 2,
+            TiffStore.Rgb8 => 3,
+            TiffStore.GrayAlpha16 or TiffStore.GrayF32 or TiffStore.Rgba8 or TiffStore.Cmyk8 or TiffStore.PremulRgba8 => 4,
+            TiffStore.Rgb16 => 6,
+            TiffStore.Rgba16 or TiffStore.RgbaF16 or TiffStore.Cmyk16 => 8,
+            TiffStore.RgbF32 => 12,
+            _ => 16,
+        };
+        return across * down * pixel;
+    }
 
     /// <summary>Chooses classic TIFF or BigTIFF for <paramref name="pixelBytes"/> of uncompressed pixels.</summary>
     public static bool Big(WriterOptions options, long pixelBytes)

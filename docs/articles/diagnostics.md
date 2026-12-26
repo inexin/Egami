@@ -424,7 +424,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jbig2.ColourPaletteSkipped` | Warning | A colour palette segment was skipped; the page decodes as bilevel |
 | `Jbig2.RegionClipped` | Warning | A region lies partly outside its page; the part outside was dropped |
 | `Jbig2.RegionDamaged` | Warning | A region segment is damaged; it was skipped and the rest of the page decoded |
-| `Jbig2.RegionDataShort` | Warning | A region's arithmetic-coded data ends early; the rest of it is what the decoder makes of 1-bits |
+| `Jbig2.RegionDataShort` | Warning | A region's arithmetic-coded data ends early (the rest of it is what the decoder makes of 1-bits), or MMR data ends early or is damaged (the rows it does not give are white) |
 | `Jbig2.ReservedSegment` | Warning | A segment has a type T.88 reserves; it was skipped |
 | `Jbig2.Truncated` | Warning | The data ends inside a segment; what it holds was decoded |
 | `Jpeg.ArithmeticDamaged` | Warning | Arithmetic-coded data is damaged; the rest of the image is gray |

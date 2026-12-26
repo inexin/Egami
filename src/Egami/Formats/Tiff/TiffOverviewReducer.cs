@@ -55,6 +55,10 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
     private readonly bool _masked;
     private readonly double _noData;
     private readonly double _noDataStored;
+
+    // The range of an integer sample; empty for floating point.
+    private readonly double _low;
+    private readonly double _high;
     private readonly float[] _hPositive = [];
     private readonly double[] _hSum = [];
     private readonly float[] _vPositive = [];
@@ -87,6 +91,12 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
         _nearest = _packed || filter == ResampleFilter.Nearest;
         _alpha = plan.Extra == 2 && plan.Store != TiffStore.Bands ? _samples - 1 : -1;
         _alphaMax = _format == 3 ? 1 : (1L << _bits) - 1;
+        (_low, _high) = _format switch
+        {
+            3 => (double.PositiveInfinity, double.NegativeInfinity),
+            2 => (-Math.Pow(2, _bits - 1), Math.Pow(2, _bits - 1) - 1),
+            _ => (0, Math.Pow(2, _bits) - 1),
+        };
         int tile = plan.TileSize;
         _paddedWidth = (width + tile - 1) / tile * tile;
         ResampleFilter used = _nearest ? ResampleFilter.Nearest : filter;
@@ -789,6 +799,11 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                 {
                     values[i] = _noData;
                 }
+                else if (!(values[i] > _low && values[i] < _high && Math.Abs(values[i] - _noData) > 0.5) && (_alpha < 0 || i % _samples != _alpha))
+                {
+                    // Only a value near the no-data value or outside the sample's range can be stored as it.
+                    values[i] = Beside(values[i]);
+                }
             }
         }
         else if (_alpha >= 0)
@@ -870,6 +885,35 @@ internal sealed class TiffOverviewReducer : ITiffRowSink
                 }
 
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Returns a valid sample as it is, or, where it would be stored as the no-data value and so read as a hole, the nearest
+    /// other value of the sample type.
+    /// </summary>
+    private double Beside(double value)
+    {
+        double noData = _noData;
+        switch ((_bits, _format))
+        {
+            case (32, 3):
+                float single = (float)value;
+                return single != (float)noData ? value : value < noData ? MathF.BitDecrement(single) : MathF.BitIncrement(single);
+            case (16, 3):
+                Half half = (Half)value;
+                return half != (Half)noData ? value : (double)(value < noData ? Half.BitDecrement(half) : Half.BitIncrement(half));
+            case (64, 3):
+                return value != noData ? value : Math.BitIncrement(value);
+            default:
+                double min = _low;
+                double max = _high;
+                if (Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), min, max) != noData)
+                {
+                    return value;
+                }
+
+                return (value >= noData && noData < max) || noData <= min ? noData + 1 : noData - 1;
         }
     }
 

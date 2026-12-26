@@ -44,6 +44,9 @@ public sealed record TiffReaderOptions : ReaderOptions
 
     /// <summary>Gets the directory LoadAll asks for: a main-chain index and a SubIFD index (-1 for none). Overrides <see cref="Page"/>.</summary>
     internal (int Chain, int Sub)? Directory { get; init; }
+
+    /// <summary>Gets what the pages of one LoadAll keep of their metadata between them.</summary>
+    internal TiffMetadataShare? Share { get; init; }
 }
 
 /// <summary>Options for writing TIFF.</summary>

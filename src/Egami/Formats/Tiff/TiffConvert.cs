@@ -158,7 +158,7 @@ internal sealed class TiffConvert
     {
         TiffPage page = _page;
         int samples = page.Samples;
-        Span<double> s = stackalloc double[samples];
+        Span<double> s = samples <= 32 ? stackalloc double[samples] : new double[samples];
         for (int i = 0; i < count; i++)
         {
             int pixel = x + i;
@@ -253,6 +253,18 @@ internal sealed class TiffConvert
                 double m = s[1] / max;
                 double y = s[2] / max;
                 double k = s[3] / max;
+                if (page.AssociatedAlpha)
+                {
+                    // The inks are stored premultiplied, so they are divided by alpha before the conversion to RGB.
+                    if (a <= 0)
+                    {
+                        (r, g, b) = (0, 0, 0);
+                        break;
+                    }
+
+                    (c, m, y, k) = (Unpremultiply(c, a), Unpremultiply(m, a), Unpremultiply(y, a), Unpremultiply(k, a));
+                }
+
                 if (page.Natural is TiffNatural.Cmyk8 or TiffNatural.Cmyk16)
                 {
                     WriteCmyk(c, m, y, k, natural);
@@ -273,7 +285,7 @@ internal sealed class TiffConvert
                 break;
         }
 
-        if (page.AssociatedAlpha && page.Photometric is 2 or 5)
+        if (page.AssociatedAlpha && page.Photometric == 2)
         {
             (r, g, b) = (Unpremultiply(r, a), Unpremultiply(g, a), Unpremultiply(b, a));
         }
