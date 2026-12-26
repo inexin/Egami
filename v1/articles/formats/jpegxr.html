@@ -104,8 +104,8 @@ RasterInfo info = Raster.Probe(&quot;photo.jxr&quot;);
 <p><code>ReaderOptions.Region</code> decodes a rectangle and <code>ReaderOptions.MinimumSize</code> a smaller image, in <code>Load</code>, <code>Probe</code> and
 <code>RasterDecoder</code> alike. JPEG XR codes each picture as three resolutions, so both save real work:</p>
 <ul>
-<li><strong>Reduced sizes.</strong> 1/4 is made from the DC and lowpass bands and 1/16 from the DC band alone, as jxrlib's thumbnails are.
-The size is the stored size divided and rounded up. <code>MinimumSize</code> picks the smallest of 1, 1/4 and 1/16 that covers it and
+<li><strong>Reduced sizes.</strong> 1/4 is made from the DC and lowpass bands and 1/16 from the DC band alone, as jxrlib's thumbnails are
+(except as <a href="#limits">Limits</a> says). The size is the stored size divided and rounded up. <code>MinimumSize</code> picks the smallest of 1, 1/4 and 1/16 that covers it and
 averages further by a whole factor.</li>
 <li><strong>Regions.</strong> Only the tile columns the region touches are parsed, from the top of the tile row that holds its first
 macroblock, plus the two macroblocks around it that the overlap filters and chroma interpolation reach. A file of one tile
@@ -228,7 +228,8 @@ warning.</p>
 <li><code>JpegXrFormat</code> reads and does not write.</li>
 <li>Of a file holding several images, the first is read.</li>
 <li><code>SampleImage.Load</code> reads the whole image, whatever <code>Region</code> and <code>MinimumSize</code> say.</li>
-<li>Reduced sizes are made as jxrlib makes its thumbnails; T.832 does not say how.</li>
+<li>Reduced sizes are made as jxrlib makes its thumbnails; T.832 does not say how. For CMYK, and for 16-bit samples whose
+SHIFT_BITS is not 0, Egami keeps the colors of the whole image, where jxrlib's thumbnails do not.</li>
 </ul>
 <h2 id="what-is-decoded">What is decoded</h2>
 <table>

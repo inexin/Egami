@@ -131,7 +131,9 @@ the result is always exact and full size.</p>
     <dt id="Egami_Formats_Jpeg_JpegTransformEdges_Trim"><code>Trim = 0</code></dt>
   
   <dd><p>Drops the partial MCU from an edge that is mirrored, so the image loses up to 15 pixels there (up to 7 for gray), as
-<code>jpegtran -trim</code> does. Edges that stay in place keep every pixel.</p>
+<code>jpegtran -trim</code> does. Edges that stay in place keep every pixel. A mirrored side shorter than one MCU
+stays as it is, or for <a class="xref" href="Egami.Formats.Jpeg.JpegTransformOperation.html#Egami_Formats_Jpeg_JpegTransformOperation_AutoOrient">AutoOrient</a> without a crop nothing is turned and the orientation
+is kept (both reported as <code>Jpeg.TransformSkipped</code>).</p>
 </dd>
   </dl>
 

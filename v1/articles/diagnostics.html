@@ -1731,6 +1731,11 @@ are one activity each.</p>
 <td>A lossless transform could not turn the EXIF thumbnail with the image (it is not a JPEG, or is damaged); it was left out</td>
 </tr>
 <tr>
+<td><code>Jpeg.TransformSkipped</code></td>
+<td>Warning</td>
+<td>A lossless transform had no whole MCU to mirror on an edge, so it left that edge, or the whole image for auto-orientation, as it was</td>
+</tr>
+<tr>
 <td><code>Jpeg2000.ChannelsDropped</code></td>
 <td>Warning</td>
 <td>Channels that are neither color nor alpha (by the channel definitions, or beyond the color space's count), or the alpha of a CMYK image, were not loaded</td>
@@ -2489,6 +2494,11 @@ are one activity each.</p>
 <td><code>Save.MetadataDropped</code></td>
 <td>Warning</td>
 <td>Metadata the format cannot hold, or that is too large for it, was not written</td>
+</tr>
+<tr>
+<td><code>Save.OptionIgnored</code></td>
+<td>Warning</td>
+<td>An option the format cannot honor for this save was not applied</td>
 </tr>
 <tr>
 <td><code>Streaming.BufferGrown</code></td>

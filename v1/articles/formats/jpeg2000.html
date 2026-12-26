@@ -97,7 +97,8 @@ codestreams in JP2 files.</p>
 <p>JP2 and JPX files start with the JP2 signature box and raw codestreams (J2K, J2C, a PDF's JPXDecode stream) with SOC and SIZ, so
 <code>Raster.Load</code> recognizes both. <code>MinimumSize</code> drops whole wavelet levels, JPEG 2000's own reduction (a quarter of the levels'
 work for each level dropped), and <code>Region</code> decodes only the tiles and code-blocks the rectangle needs, so a thumbnail of a large
-scan or a viewport into a map costs a fraction of the whole decode. Rows stream a row of tiles at a time.</p>
+scan or a viewport into a map costs a fraction of the whole decode. Rows stream a row of tiles at a time; subsampled sYCC,
+whose chroma is interpolated across rows, is instead held whole.</p>
 <pre><code class="lang-csharp">// JP2, JPX and raw codestreams are detected like any other format, so is a PDF's JPXDecode stream.
 using Raster photo = Raster.Load(&quot;photo.jp2&quot;);
 
@@ -131,7 +132,7 @@ by half their range, with the <code>Jpeg2000.SignedSamples</code> warning; <code
 component's precision and sign (see <a href="index.html#stored-samples">Stored samples</a>). Premultiplied alpha loads straight. ICC profiles go to
 <code>RasterMetadata.IccProfile</code> and the pixels stay as stored, as for every format; XMP, the resolution box and COM markers are read.</p>
 <p>Subsampled sYCC (4:2:0 and 4:2:2) is upsampled with the YUV kernels at JPEG 2000's chroma siting, or loads straight into a
-<code>YuvRaster</code> without upsampling; <code>FastUpsampling</code> repeats chroma as OpenJPEG does instead. <code>MaxQualityLayers</code> decodes only the
+<code>YuvRaster</code> without upsampling (gray and sYCC without a palette have YUV planes); <code>FastUpsampling</code> repeats chroma as OpenJPEG does instead. <code>MaxQualityLayers</code> decodes only the
 first layers of a layered file, for a quick preview.</p>
 <pre><code class="lang-csharp">// A PDF that names its own color space wants the codestream's components as stored.
 using Raster components = Raster.Load(jpxStream, options: new Jpeg2000ReaderOptions { Components = Jpeg2000Components.Raw });
@@ -209,9 +210,11 @@ count; the wavelets and color conversions are vectorized. On a 10-megapixel phot
 thread and every file two to four times faster on all cores.</p>
 <h2 id="damaged-and-hostile-data">Damaged and hostile data</h2>
 <p>Every size in SIZ is checked against <code>SafetyLimits</code> before a tile is read; the number of tiles, components, levels, passes and
-packet lengths are bounded by the standard and by the data; the samples held count against <code>MaxTotalBytes</code>, and a codestream
-whose tiles and components would build far more structure than its samples fill is refused. A codestream that ends early decodes
-what it holds with the <code>Jpeg2000.Truncated</code> warning, and throws <code>CorruptDataException</code> in strict mode.</p>
+packet lengths are bounded by the standard and by the data; the samples held count against <code>MaxTotalBytes</code>, comments, XMP and
+ICC profiles together against <code>MaxMetadataBytes</code>, and a codestream whose tiles and components would build far more structure
+than its samples fill is refused. A code-block of more than 62 bit-planes throws <code>UnsupportedFormatException</code>. A codestream
+that ends early, or has a tile with no data, decodes what it holds with the <code>Jpeg2000.Truncated</code> or <code>Jpeg2000.MissingTiles</code>
+warning, and throws <code>CorruptDataException</code> in strict mode.</p>
 
 </article>
 

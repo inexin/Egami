@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Jpeg_JpegTransformOptions" data-uid="Egami.Formats.Jpeg.JpegTransformOptions" class="text-break">
-Class JpegTransformOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L76"><i class="bi bi-code-slash"></i></a>
+Class JpegTransformOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L78"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -168,7 +168,7 @@ Console.WriteLine($"{result.Width} × {result.Height}");</code></pre>
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_Arithmetic" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.Arithmetic">
   Arithmetic
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L120"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L123"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the result is arithmetic-coded (<code>jpegtran -arithmetic</code>; SOF9, or SOF10 with <a class="xref" href="Egami.Formats.Jpeg.JpegTransformOptions.html#Egami_Formats_Jpeg_JpegTransformOptions_Progressive">Progressive</a>), as
@@ -203,7 +203,7 @@ ignored. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_CopyMetadata" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.CopyMetadata">
   CopyMetadata
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L128"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L131"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether EXIF, ICC, XMP, IPTC, comments and other application segments are copied (<code>jpegtran -copy all</code>).
@@ -238,7 +238,7 @@ only the JFIF or Adobe segment that says how to read the colors is written.</p>
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_Crop" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.Crop">
   Crop
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L89"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L91"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the area to keep, in the coordinates of the image after <a class="xref" href="Egami.Formats.Jpeg.JpegTransformOptions.html#Egami_Formats_Jpeg_JpegTransformOptions_Operation">Operation</a>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the
@@ -272,7 +272,7 @@ result can be up to 15 pixels wider and taller than asked; its right and bottom 
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_Default" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L79"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L81"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options: no change, edges trimmed, optimized Huffman tables, metadata copied.</p>
@@ -304,7 +304,7 @@ result can be up to 15 pixels wider and taller than asked; its right and bottom 
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_Edges" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.Edges">
   Edges
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L98"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L101"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets what happens to partial MCUs at a mirrored edge. Defaults to <a class="xref" href="Egami.Formats.Jpeg.JpegTransformEdges.html#Egami_Formats_Jpeg_JpegTransformEdges_Trim">Trim</a>.</p>
@@ -336,11 +336,12 @@ result can be up to 15 pixels wider and taller than asked; its right and bottom 
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_Grayscale" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.Grayscale">
   Grayscale
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L95"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L98"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the result keeps only the luma component, a gray image with no loss, as <code>jpegtran -grayscale</code> does.
-Applies to YCbCr files; gray files are unchanged, and RGB, CMYK and YCCK files throw <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a>.</p>
+Applies to YCbCr files; gray files are unchanged, and RGB, CMYK and YCCK files, or one whose luma is sampled below its
+chroma, throw <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -369,7 +370,7 @@ Applies to YCbCr files; gray files are unchanged, and RGB, CMYK and YCCK files t
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_Operation" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.Operation">
   Operation
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L82"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L84"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rotation or flip. Defaults to <a class="xref" href="Egami.Formats.Jpeg.JpegTransformOperation.html#Egami_Formats_Jpeg_JpegTransformOperation_None">None</a>.</p>
@@ -401,7 +402,7 @@ Applies to YCbCr files; gray files are unchanged, and RGB, CMYK and YCCK files t
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_OptimizeHuffman" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.OptimizeHuffman">
   OptimizeHuffman
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L112"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L115"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether a sequential result gets Huffman tables made for it (<code>jpegtran -optimize</code>), which makes it a few percent
@@ -435,7 +436,7 @@ source for the tables alone. 12-bit files always get their own; progressive ones
 
   <h3 id="Egami_Formats_Jpeg_JpegTransformOptions_Progressive" data-uid="Egami.Formats.Jpeg.JpegTransformOptions.Progressive">
   Progressive
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L105"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L108"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the result is written progressive, with the scan script and per-scan tables of
@@ -469,7 +470,7 @@ source for the tables alone. 12-bit files always get their own; progressive ones
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L76" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jpeg/JpegTransformOptions.cs/#L78" class="edit-link">Edit this page</a>
         </div>
 
 

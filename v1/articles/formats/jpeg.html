@@ -334,7 +334,7 @@ the same pixels as the file <code>jpegtran</code> makes with the same switches, 
 <tr>
 <td><code>Grayscale</code></td>
 <td><code>false</code></td>
-<td>Keeps only luma: a gray file with no loss. YCbCr files only</td>
+<td>Keeps only luma: a gray file with no loss. YCbCr files only, with luma sampled at least as much as chroma</td>
 </tr>
 <tr>
 <td><code>Edges</code></td>
@@ -366,7 +366,9 @@ the same pixels as the file <code>jpegtran</code> makes with the same switches, 
 <p>A block of 8 × 8 pixels moves as a whole, so an edge that is not a whole number of MCUs (8 pixels, or 16 with subsampled chroma)
 cannot be mirrored to the other side intact. <code>JpegTransformEdges.Trim</code> drops that partial MCU from each mirrored edge, so the image loses up to 15
 pixels there, as <code>jpegtran -trim</code> does; <code>Strict</code> throws instead, as <code>-perfect</code> does; <code>Keep</code> leaves it in place unmirrored, as
-<code>jpegtran</code> does by default. Edges that are not mirrored keep every pixel, and <code>Transpose</code> never loses any.</p>
+<code>jpegtran</code> does by default. Edges that are not mirrored keep every pixel, and <code>Transpose</code> never loses any. A mirrored side
+shorter than one MCU stays as it is, and <code>AutoOrient</code> (without a crop) then turns nothing and keeps the orientation; both add a
+<code>Jpeg.TransformSkipped</code> warning.</p>
 <p>EXIF's pixel dimensions follow the result, and its thumbnail gets the same rotation, flip and gray conversion; after a crop the
 thumbnail is dropped, since it would still show the whole picture. An MPF index (the extra images some cameras append) is
 dropped too. Other segments are copied byte for byte. The result's size and any warnings about a damaged source are in the
