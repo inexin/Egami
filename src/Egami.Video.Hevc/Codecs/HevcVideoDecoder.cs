@@ -34,6 +34,10 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
     private bool _first = true;
     private bool _afterEndOfSequence;
     private bool _skipRasl;
+
+    // Per PPS id: 0 when its slices have no pic_output_flag, else 1 more than the extra header bits that come before it.
+    private readonly byte[] _outputFlagAfter = new byte[64];
+    private bool _outputFlags;
     private int _packet = -1;
     private bool _disposed;
 
@@ -53,6 +57,7 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
             {
                 _decoder.SetConfiguration(config.Span);
                 _lengthSize = (config.Span[21] & 3) + 1;
+                ReadConfigurationSets(config.Span);
             }
             catch (CorruptDataException e)
             {
@@ -193,8 +198,8 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
 
     /// <summary>
     /// What an access unit holds: how many pictures start in it that the decoder outputs (VCL units of the base layer with
-    /// first_slice_segment_in_pic_flag, but not RASL pictures it skips), whether one is an IRAP picture, and the HDR10+ metadata
-    /// and mastering display and content light level of its prefix SEI.
+    /// first_slice_segment_in_pic_flag, but not pictures it skips or whose pic_output_flag is 0), whether one is an IRAP picture,
+    /// and the HDR10+ metadata and mastering display and content light level of its prefix SEI.
     /// </summary>
     private (int Pictures, bool Irap, Hdr10PlusMetadata? Hdr10Plus) Scan(List<ReadOnlyMemory<byte>> units)
     {
@@ -224,12 +229,26 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
                     _first = _afterEndOfSequence = false;
                     irap = true;
                 }
+#if !EGAMI_RELEASED_DEPENDENCIES
+                else if (_first)
+                {
+                    // Before the first IRAP picture, where the decoder starts. Egami.Heic 1.6.0's decodes these pictures.
+                    continue;
+                }
+#endif
                 else if (_skipRasl && type is 8 or 9)
                 {
                     continue;
                 }
 
-                pictures++;
+                if (!_outputFlags || IsOutput(unit, type))
+                {
+                    pictures++;
+                }
+            }
+            else if (type == 34)
+            {
+                ReadPps(unit);
             }
             else if (type == 36)
             {
@@ -247,6 +266,77 @@ internal sealed class HevcVideoDecoder : IVideoDecoder
         }
 
         return (pictures, irap, hdr10Plus);
+    }
+
+    // The PPSs among an hvcC record's parameter set arrays (ISO/IEC 14496-15 8.3.3.1), after its 22 bytes of fields.
+    private void ReadConfigurationSets(ReadOnlySpan<byte> config)
+    {
+        int at = 23;
+        for (int array = 0; array < config[22] && at + 3 <= config.Length; array++)
+        {
+            int count = (config[at + 1] << 8) | config[at + 2];
+            at += 3;
+            for (int i = 0; i < count && at + 2 <= config.Length; i++)
+            {
+                int length = Math.Min((config[at] << 8) | config[at + 1], config.Length - at - 2);
+                ReadOnlySpan<byte> unit = config.Slice(at + 2, length);
+                at += 2 + length;
+                if (unit.Length >= 3 && ((unit[0] >> 1) & 63) == 34)
+                {
+                    ReadPps(unit);
+                }
+            }
+        }
+    }
+
+    // A reader past the NAL unit header, over as much of the unit as the first syntax elements take.
+    private static NalBitReader Head(ReadOnlySpan<byte> unit) => new(NalFraming.Unescape(unit[..Math.Min(unit.Length, 16)]), 2);
+
+    // Notes whether a PPS's slices have pic_output_flag (7.3.2.3.1). A broken one is left to the decoder to report.
+    private void ReadPps(ReadOnlySpan<byte> unit)
+    {
+        try
+        {
+            NalBitReader r = Head(unit);
+            uint id = r.Ue("pps_pic_parameter_set_id", 63);
+            r.Ue("pps_seq_parameter_set_id", 15);
+            r.Flag("dependent_slice_segments_enabled_flag");
+            bool present = r.Flag("output_flag_present_flag");
+            int extra = (int)r.U(3, "num_extra_slice_header_bits");
+            _outputFlagAfter[id] = present ? (byte)(1 + extra) : (byte)0;
+            _outputFlags |= present;
+        }
+        catch (CorruptDataException)
+        {
+        }
+    }
+
+    // Whether the picture a first slice segment starts is output (pic_output_flag, 7.3.6.1): one that is not gives no frame.
+    private bool IsOutput(ReadOnlySpan<byte> unit, int type)
+    {
+        try
+        {
+            NalBitReader r = Head(unit);
+            r.Flag("first_slice_segment_in_pic_flag");
+            if (type is >= 16 and <= 23)
+            {
+                r.Flag("no_output_of_prior_pics_flag");
+            }
+
+            int after = _outputFlagAfter[r.Ue("slice_pic_parameter_set_id", 63)];
+            if (after == 0)
+            {
+                return true;
+            }
+
+            r.U(after - 1, "slice_reserved_flag");
+            r.Ue("slice_type", 2);
+            return r.Flag("pic_output_flag");
+        }
+        catch (CorruptDataException)
+        {
+            return true;
+        }
     }
 
     private void TakeOutput()
