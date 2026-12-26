@@ -169,6 +169,24 @@ public class PsdFlattenColorTests
     }
 
     [Fact]
+    public void ProbeAndLoadAgreeWhenTheLayerRecordsAreDamaged()
+    {
+        byte[] plane = PsdLimitTests.Raw(4, 100);
+        byte[] file = PsdLimitTests.File(
+            [
+                new PsdLimitTests.Rec(2, 2, Channels: [(0, plane), (1, plane), (2, plane)]),
+                new PsdLimitTests.Rec(2, 2, Channels: [.. Enumerable.Range(0, 57).Select(i => ((short)i, plane))]),
+            ]);
+        PsdReaderOptions options = new() { Composite = PsdComposite.Flatten };
+        EgamiContext context = EgamiContext.Default;
+
+        RasterInfo info = Raster.Probe(file, PsdFormat.Info, context, options);
+        using Raster raster = Raster.Load(file, PsdFormat.Info, context, options);
+
+        Assert.Equal(info.Layout, raster.Layout);
+    }
+
+    [Fact]
     public void ConvertedCmykLayersReturnTheirTemporaryPixels()
     {
         Live source = new();

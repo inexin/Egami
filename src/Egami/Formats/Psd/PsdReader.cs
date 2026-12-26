@@ -86,7 +86,7 @@ internal sealed partial class PsdReader : IFormatReader, IRowSourceReader, IMeta
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         PsdFile file = PsdFile.Read(input, options, wantsLayers: f => Flattens(f, options));
-        bool flattens = file.Records.Count > 0 && Flattens(file, options);
+        bool flattens = file.RecordsComplete && file.Records.Count > 0 && Flattens(file, options);
         Natural natural = flattens ? NaturalOf(file, !OpaqueByRecords(file)) : NaturalOf(file);
         PixelLayoutInfo layout = LayoutOf(natural);
         ImageOrientation orientation = ImageOrientation.Normal;

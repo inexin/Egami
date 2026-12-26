@@ -78,6 +78,9 @@ internal sealed class PsdFile
         _ => 1,
     };
 
+    /// <summary>Gets a value indicating whether every layer record was read; Load flattens only then.</summary>
+    public bool RecordsComplete { get; private set; }
+
     /// <summary>Gets whether the channel after the color ones is the flattened image's transparency.</summary>
     public bool MergedAlpha => LayerCount < 0 && Channels > ColorChannels && Mode is not (PsdColorMode.Bitmap or PsdColorMode.Multichannel);
 
@@ -460,6 +463,7 @@ internal sealed class PsdFile
             Warnings.Add("Psd.LayerDataTruncated", "The layers' channel data runs past the end of the layer info; the missing pixels are 0.", end);
         }
 
+        RecordsComplete = true;
         _channels?.Invoke(this, input, end);
     }
 
