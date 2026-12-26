@@ -243,13 +243,32 @@ public sealed class MipChain : IDisposable
                     {
                         bool opaque = converter.Load(source.Row(2 * y), top);
                         bool two = (2 * y) + 1 < sh;
-                        float below = (2 * y) + 1 == sh - 1 ? lastHeight : 1f;
                         if (two)
                         {
                             opaque &= converter.Load(source.Row((2 * y) + 1), bottom);
                         }
 
-                        for (int x = 0; x < width; x++)
+                        // Blocks of whole pixels first; those that reach a pixel the source only partly covers are weighted.
+                        float below = (2 * y) + 1 == sh - 1 ? lastHeight : 1f;
+                        int whole = below != 1f ? 0 : (sw & 1) == 0 && lastWidth != 1f ? width - 1 : width;
+                        for (int x = 0; x < whole; x++)
+                        {
+                            int a = 8 * x;
+                            bool pair = (2 * x) + 1 < sw;
+                            float scale = 1f / ((pair ? 2 : 1) * (two ? 2 : 1));
+                            for (int c = 0; c < 4; c++)
+                            {
+                                float sum = top[a + c] + (pair ? top[a + 4 + c] : 0);
+                                if (two)
+                                {
+                                    sum += bottom[a + c] + (pair ? bottom[a + 4 + c] : 0);
+                                }
+
+                                output[(4 * x) + c] = sum * scale;
+                            }
+                        }
+
+                        for (int x = whole; x < width; x++)
                         {
                             int a = 8 * x;
                             bool pair = (2 * x) + 1 < sw;
