@@ -497,7 +497,14 @@ internal static class PaletteBuilder
             }
         }
 
-        Rgba8[] built = wu.Build(Math.Max(2, options.MaxColors - reserve - (anyTransparent ? 1 : 0)));
+        int asked = Math.Max(1, options.MaxColors - reserve - (anyTransparent ? 1 : 0));
+        Rgba8[] built = wu.Build(asked);
+        if (built.Length > 0 && built.Length < asked)
+        {
+            // Colors this close share histogram cells; split them on their full values.
+            built = ColorSplit.Build(rowCount, rows, binaryAlpha, options.AlphaThreshold, asked);
+        }
+
         if (options.RefineIterations > 0)
         {
             built = Refine(built, rowCount, rows, binaryAlpha, options.AlphaThreshold, options.RefineIterations);

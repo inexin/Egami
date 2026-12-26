@@ -151,11 +151,15 @@ internal sealed class MatrixStage(ColorMatrix matrix) : FilterStage
 
 /// <summary>
 /// One curve per channel. Exact in double precision through <see cref="MapChannel"/>; on floats, each curve runs as a 4,096-entry
-/// table read with linear interpolation.
+/// table read with linear interpolation, except in the first cells, which are read exactly.
 /// </summary>
 internal sealed class CurveStage : FilterStage
 {
     internal const int TableSize = 4096;
+
+    // Curves such as gamma's are too steep next to 0 for straight lines between entries, so inputs below this entry are mapped
+    // exactly.
+    private const int ExactCells = 16;
 
     private readonly ToneCurve[] _curves;
     private readonly bool _stepped;
@@ -202,12 +206,12 @@ internal sealed class CurveStage : FilterStage
         float[]? r = Table(context, 0), g = Table(context, 1), b = Table(context, 2), a = Table(context, 3);
         foreach (ref Vector4 v in pixels)
         {
-            v = new Vector4(Read(r, v.X), Read(g, v.Y), Read(b, v.Z), Read(a, v.W));
+            v = new Vector4(Read(r, _curves[0], v.X), Read(g, _curves[1], v.Y), Read(b, _curves[2], v.Z), Read(a, _curves[3], v.W));
         }
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static float Read(float[]? table, float x)
+    private static float Read(float[]? table, ToneCurve curve, float x)
     {
         if (table is null)
         {
@@ -215,6 +219,11 @@ internal sealed class CurveStage : FilterStage
         }
 
         float position = Clamp01(x) * (TableSize - 1);
+        if (position < ExactCells)
+        {
+            return position > 0 ? (float)curve.Map(x) : table[0];
+        }
+
         int i = (int)position;
         float f = position - i;
         // The guard entry repeats the last value, so i + 1 is always in range.
