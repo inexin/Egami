@@ -32,7 +32,7 @@ public sealed partial class RasterOps
     /// Finds thin edges with Canny's detector, as ImageMagick's -canny 0x{sigma}+{low × 100}%+{high × 100}% does: the luma is
     /// smoothed by a Gaussian, Canny's first differences give the gradient, pixels that are not the strongest across their edge are
     /// dropped, and hysteresis keeps pixels whose magnitude reaches <paramref name="high"/> times the largest, plus those
-    /// 8-connected to them that reach <paramref name="low"/> times it. Writes white edges on black, one pixel wide, with alpha
+    /// 8-connected to them that reach <paramref name="low"/> times it. A luma that is NaN or infinite counts as black. Writes white edges on black, one pixel wide, with alpha
     /// kept: a gray result works as a <see cref="Mask"/> as it is, a color one with <see cref="MaskChannel.Luminance"/>. Reads the
     /// whole image, so inside a scope it sees all of it.
     /// </summary>

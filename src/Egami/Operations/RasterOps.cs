@@ -406,7 +406,10 @@ public sealed partial class RasterOps
         return Add(FastBlurOperation.Boxes(BoxRadii(sigma, 3), linear));
     }
 
-    /// <summary>Replaces each pixel with the mean of the (2r + 1) square around it. Edges repeat the edge pixel.</summary>
+    /// <summary>
+    /// Replaces each pixel with the mean of the (2r + 1) square around it. Edges repeat the edge pixel. Float samples that are
+    /// NaN count as 0, and others no further from 0 than 65,504, a half float's largest value.
+    /// </summary>
     /// <param name="radius">The radius in pixels; 0 changes nothing.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="radius"/> is negative or above 1000.</exception>
@@ -449,6 +452,8 @@ public sealed partial class RasterOps
     /// <summary>
     /// Convolves with a kernel, applied as laid out. Color and alpha are filtered together in premultiplied form unless
     /// <paramref name="preserveAlpha"/> is set, which filters only the color and keeps each pixel's alpha, as edge-detect kernels need.
+    /// Where the weights do not sum to 1, a pixel whose whole window is opaque takes the weighted sum as it is; next to
+    /// transparency its color is divided by the filtered alpha, as everywhere else.
     /// </summary>
     /// <param name="kernel">The kernel. Separable kernels run as two 1D passes.</param>
     /// <param name="edge">How taps past the border are read. Defaults to <see cref="EdgeMode.Clamp"/>.</param>

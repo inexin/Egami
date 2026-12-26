@@ -98,6 +98,7 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
 /// <summary>A step that changes what the pixels' color values mean, and so the metadata that says it.</summary>
 internal interface IUpdatesColor
 {
+    /// <summary>Records in <paramref name="metadata"/> what the values mean after this step.</summary>
     /// <param name="metadata">The raster's metadata.</param>
     /// <param name="pixels">The color model of the raster's pixels, when the caller knows it.</param>
     void UpdateMetadata(RasterMetadata metadata, ColorModel? pixels);

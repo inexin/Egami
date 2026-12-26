@@ -12,7 +12,8 @@ public sealed partial class RasterOps
     /// <summary>
     /// Blurs with a Gaussian of standard deviation <paramref name="sigma"/> pixels, computed by <paramref name="method"/>.
     /// <see cref="BlurMethod.Exact"/> is <see cref="Blur(float, ColorSpace)"/>; <see cref="BlurMethod.Fast"/> costs the same at any
-    /// σ, for shadows, glows and other large blurs. Edges repeat the edge pixel.
+    /// σ, for shadows, glows and other large blurs. Edges repeat the edge pixel. The fast method counts float samples that are
+    /// NaN as 0, and others no further from 0 than 65,504, a half float's largest value.
     /// </summary>
     /// <param name="sigma">The standard deviation in pixels; 0 changes nothing.</param>
     /// <param name="colorSpace">Where pixels are blended.</param>
@@ -61,8 +62,8 @@ public sealed partial class RasterOps
     /// <summary>
     /// Blurs as an out-of-focus lens does: each point spreads into the aperture's shape, a disc or a polygon of 5 to 12 blades,
     /// so small lights become discs, unlike a Gaussian's soft spots. Works in linear light by default, since a lens adds light;
-    /// <see cref="LensBlurOptions.HighlightGain"/> makes bright lights bloom. The cost does not grow with the radius: the blur
-    /// runs by FFT on tiles. Edges repeat the edge pixel.
+    /// <see cref="LensBlurOptions.HighlightGain"/> makes bright lights bloom (on CMYK, the light each ink leaves). The cost does
+    /// not grow with the radius: the blur runs by FFT on tiles. Edges repeat the edge pixel.
     /// </summary>
     /// <param name="radius">The aperture's radius in pixels, from 0 (changes nothing) to 128.</param>
     /// <param name="options">The aperture and highlights, or <see langword="null"/> for a round aperture in linear light.</param>
@@ -230,7 +231,8 @@ public sealed partial class RasterOps
     /// Gaussian of <paramref name="spatialSigma"/>, and by how much its color differs, through a Gaussian of
     /// <paramref name="rangeSigma"/>, so noise flattens and edges stay. The color difference is the root-mean-square difference
     /// of red, green and blue on 0..1, so on a gray image the sigmas mean what ImageMagick's -bilateral-blur
-    /// WxW+(255·rangeSigma)+spatialSigma means. Alpha is averaged with the same weights; edges repeat the edge pixel.
+    /// WxW+(255·rangeSigma)+spatialSigma means. On CMYK the three color inks take those places and black's squared difference is
+    /// added. Alpha is averaged with the same weights; edges repeat the edge pixel.
     /// </summary>
     /// <param name="spatialSigma">The reach in pixels, above 0 and at most 50.</param>
     /// <param name="rangeSigma">How different a color may be and still count, above 0, on the 0..1 scale: 0.1 keeps most edges.</param>
@@ -353,7 +355,7 @@ public sealed partial class RasterOps
     /// </summary>
     /// <param name="kind">The kind of noise.</param>
     /// <param name="amount">The strength, as ImageMagick's -attenuate, from 0 (changes nothing) to 10; 1 gives ImageMagick's default.</param>
-    /// <param name="monochrome">Whether red, green and blue get the same noise, so it has no color.</param>
+    /// <param name="monochrome">Whether red, green and blue get the same noise, so it has no color. A gray value always gets one noise.</param>
     /// <param name="seed">The seed: change it for different noise.</param>
     /// <returns>This builder.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="kind"/> is not defined, or <paramref name="amount"/> is outside 0..10.</exception>
