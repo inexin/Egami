@@ -1,6 +1,8 @@
 using Egami.Barcodes.ErrorCorrection;
 using Egami.Barcodes.Matrix;
 
+using System.Numerics;
+
 namespace Egami.Barcodes.Reading;
 
 /// <summary>
@@ -14,15 +16,19 @@ internal static class AztecDecoder
 
     private static readonly string[] s_tables = BuildTables();
 
-    public static DecodedData? Decode(BarcodeModules grid)
+    public static DecodedData? Decode(BarcodeModules grid) => Decode(grid, out _);
+
+    /// <summary>Decodes a grid and tells the orientation (0 to 7) its symbol is in.</summary>
+    public static DecodedData? Decode(BarcodeModules grid, out int orientation)
     {
+        orientation = 0;
         int size = grid.Width;
         if (size != grid.Height || !IsSymbolSize(size))
         {
             return null;
         }
 
-        for (int orientation = 0; orientation < 8; orientation++)
+        for (; orientation < 8; orientation++)
         {
             // An orientation decodes only if its mode message corrects, compact or (from 19 modules) full-range; that is read
             // through the orientation before the grid is turned.
@@ -40,6 +46,23 @@ internal static class AztecDecoder
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The corners of a sampled grid (top left, top right, bottom right, bottom left of the grid) put in the order of the
+    /// symbol's own corners, for the orientation it decoded in.
+    /// </summary>
+    public static Vector2[] Upright(Vector2[] corners, int orientation)
+    {
+        var upright = new Vector2[4];
+        for (int i = 0; i < 4; i++)
+        {
+            // Mirroring swaps left and right; each quarter turn then moves a corner three places on.
+            int mirrored = orientation >= 4 ? i ^ 1 : i;
+            upright[i] = corners[(mirrored + (3 * (orientation % 4))) % 4];
+        }
+
+        return upright;
     }
 
     /// <summary>

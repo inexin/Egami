@@ -46,7 +46,7 @@ internal static class LinearScanner
         // is given up (the scan lines can be further apart than such a symbol is tall).
         foreach (Reads reads in swapped is null ? [normal] : (Reads[])[normal, swapped])
         {
-            foreach (Candidate candidate in reads.Votes.Values.Where(c => !c.Reported).ToList())
+            foreach (Candidate candidate in reads.Votes.Values.SelectMany(v => v).Where(c => !c.Reported).ToList())
             {
                 var across = new Vector2(-candidate.LineStep.Y, candidate.LineStep.X);
                 for (int d = 1; d <= 16 && !candidate.Reported; d++)
@@ -82,7 +82,7 @@ internal static class LinearScanner
     {
         public bool Swapped { get; } = swapped;
 
-        public Dictionary<(BarcodeFormat, string), Candidate> Votes { get; } = [];
+        public Dictionary<(BarcodeFormat, string), List<Candidate>> Votes { get; } = [];
 
         public List<Candidate> Reported { get; } = [];
 
@@ -127,6 +127,22 @@ internal static class LinearScanner
         // The scan line of the first read, and of the last.
         public Vector2 LineStart, LineStep, LastLine, LastStep;
         public int LineLength;
+
+        /// <summary>
+        /// Whether a read is of the symbol these lines cross: its middle no further along the symbol than half the symbol's
+        /// length from theirs, and no further from the lines than that length.
+        /// </summary>
+        public bool IsAt(Vector2 from, Vector2 to)
+        {
+            Vector2 along = Top.To - Top.From, middle = (from + to) / 2;
+            float length = along.Length();
+            along /= length;
+            var down = new Vector2(-along.Y, along.X);
+            Vector2 top = (Top.From + Top.To) / 2, bottom = (Bottom.From + Bottom.To) / 2;
+            float a = Vector2.Dot(top, down), b = Vector2.Dot(bottom, down);
+            Vector2 nearest = Vector2.Lerp(top, bottom, b > a ? Math.Clamp((Vector2.Dot(middle, down) - a) / (b - a), 0, 1) : 0);
+            return MathF.Abs(Vector2.Dot(middle - nearest, along)) <= length / 2 && MathF.Abs(Vector2.Dot(middle - nearest, down)) <= length;
+        }
 
         /// <summary>Widens the lines the symbol was read on with another read.</summary>
         public void Cover(Vector2 from, Vector2 to)
@@ -278,7 +294,7 @@ internal static class LinearScanner
     /// <summary>Reads the runs left to right, then right to left (the symbol upside down).</summary>
     private static void ReadRuns(LineBuffers line, ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, int length, Vector2 start, Vector2 step, BarcodeFormat formats, Reads reads)
     {
-        if (LinearDecoder.Read(runs, offsets, formats, line.Code39FullAscii) is LinearRead read)
+        for (int from = 1; LinearDecoder.Read(runs, offsets, formats, line.Code39FullAscii, from) is LinearRead read; from = After(offsets, from, read.End))
         {
             Vote(read, start + (step * read.Start), start + (step * read.End), (start, step, length), reads);
         }
@@ -309,7 +325,7 @@ internal static class LinearScanner
         }
 
         backPositions[count] = length;
-        if (LinearDecoder.Read(back, backPositions, formats, line.Code39FullAscii) is LinearRead reversed)
+        for (int from = 1; LinearDecoder.Read(back, backPositions, formats, line.Code39FullAscii, from) is LinearRead reversed; from = After(backPositions, from, reversed.End))
         {
             Vote(reversed, start + (step * (length - reversed.Start)), start + (step * (length - reversed.End)), (start, step, length), reads);
         }
@@ -326,13 +342,41 @@ internal static class LinearScanner
         }
     }
 
+    /// <summary>The first dark run past a symbol that ends at <paramref name="end"/>, and past <paramref name="from"/>.</summary>
+    private static int After(ReadOnlySpan<float> offsets, int from, float end)
+    {
+        int next = from + 2;
+        while (next < offsets.Length - 1 && offsets[next] < end)
+        {
+            next += 2;
+        }
+
+        return next;
+    }
+
     private static void Vote(LinearRead read, Vector2 from, Vector2 to, (Vector2 Start, Vector2 Step, int Length) line, Reads reads)
     {
-        Dictionary<(BarcodeFormat, string), Candidate> votes = reads.Votes;
         var key = (read.Data.Format, read.Data.Text);
-        if (!votes.TryGetValue(key, out Candidate? candidate))
+        if (!reads.Votes.TryGetValue(key, out List<Candidate>? same))
         {
-            votes[key] = new Candidate { Count = 1, Data = read.Data, Top = (from, to), Bottom = (from, to), LineStart = line.Start, LineStep = line.Step, LineLength = line.Length, LastLine = line.Start, LastStep = line.Step };
+            reads.Votes[key] = same = [];
+        }
+
+        // The same content elsewhere in the picture is another symbol (a stacked DataBar is read from pieces, anywhere).
+        bool anywhere = (read.Data.Format & DataBarCollector.Formats) != 0;
+        Candidate? candidate = null;
+        foreach (Candidate c in same)
+        {
+            if (anywhere || c.IsAt(from, to))
+            {
+                candidate = c;
+                break;
+            }
+        }
+
+        if (candidate is null)
+        {
+            same.Add(new Candidate { Count = 1, Data = read.Data, Top = (from, to), Bottom = (from, to), LineStart = line.Start, LineStep = line.Step, LineLength = line.Length, LastLine = line.Start, LastStep = line.Step });
             return;
         }
 

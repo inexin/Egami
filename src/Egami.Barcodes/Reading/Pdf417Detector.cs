@@ -72,6 +72,10 @@ internal static class Pdf417Detector
         });
 
         var results = new List<Found>();
+
+        // The samples that reading rows between edges may take, for one direction: many times the image's pixels, which real
+        // symbols stay far below, but no more however many patterns there are.
+        long budget = (8L * bits.Width * bits.Height) + 4_000_000;
         if (starts.Count < 3 && stops.Count < 3)
         {
             return results;
@@ -119,7 +123,7 @@ internal static class Pdf417Detector
                 stop = (top + (forward * reach), bottom + (forward * reach));
             }
 
-            if (Read(bits, image, top, bottom, stop.Value.Top, stop.Value.Bottom, unit) is Found found)
+            if (Read(bits, image, top, bottom, stop.Value.Top, stop.Value.Bottom, unit, ref budget) is Found found)
             {
                 results.Add(found);
             }
@@ -142,7 +146,7 @@ internal static class Pdf417Detector
             }
 
             float reach = MathF.Min(Reach(bits, top, back), Reach(bits, bottom, back));
-            if (reach > unit * 20 && Read(bits, image, top + (back * reach), bottom + (back * reach), top, bottom, unit) is Found found)
+            if (reach > unit * 20 && Read(bits, image, top + (back * reach), bottom + (back * reach), top, bottom, unit, ref budget) is Found found)
             {
                 results.Add(found);
             }
@@ -294,7 +298,7 @@ internal static class Pdf417Detector
     /// quarters of a module down (at least every pixel): a symbol row is at least three modules high, so each is read four
     /// times or more.
     /// </summary>
-    private static Found? Read(BitImage bits, LuminanceImage image, Vector2 startTop, Vector2 startBottom, Vector2 stopTop, Vector2 stopBottom, float unit)
+    private static Found? Read(BitImage bits, LuminanceImage image, Vector2 startTop, Vector2 startBottom, Vector2 stopTop, Vector2 stopBottom, float unit, ref long budget)
     {
         Vector2[] quad = [startTop, stopTop, stopBottom, startBottom];
         var square = Perspective.SquareToQuad(quad);
@@ -308,6 +312,14 @@ internal static class Pdf417Detector
         // Rows start two modules before the start edge, so the first run is light, and end two modules after the stop edge.
         float margin = unit * 2 / width;
         int across = (int)(width * 2 * (1 + (2 * margin))), down = (int)height;
+        int rowStep = Math.Max(1, (int)(unit * 0.75f));
+        long samples = (long)across * ((down + rowStep - 1) / rowStep);
+        if (samples > budget)
+        {
+            return null;
+        }
+
+        budget -= samples;
         var lines = new List<Pdf417Decoder.Line>();
         var runs = new List<int>();
         var positions = new List<int>();
@@ -322,7 +334,6 @@ internal static class Pdf417Detector
             xs[i] = -margin + ((1 + (2 * margin)) * i / across);
         }
 
-        int rowStep = Math.Max(1, (int)(unit * 0.75f));
         for (int row = 0; row < down; row += rowStep)
         {
             float v = (row + 0.5f) / down;

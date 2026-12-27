@@ -12,10 +12,13 @@ internal sealed record class LinearRead(DecodedData Data, float Start, float End
 /// </summary>
 internal static partial class LinearDecoder
 {
-    /// <summary>Reads the first symbol of the allowed formats on the line, left to right.</summary>
-    public static LinearRead? Read(ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, BarcodeFormat formats, bool code39FullAscii = false)
+    /// <summary>
+    /// Reads the first symbol of the allowed formats on the line, left to right, starting at the dark run
+    /// <paramref name="from"/> or a later one.
+    /// </summary>
+    public static LinearRead? Read(ReadOnlySpan<float> runs, ReadOnlySpan<float> offsets, BarcodeFormat formats, bool code39FullAscii = false, int from = 1)
     {
-        for (int i = 1; i < runs.Length; i += 2)
+        for (int i = from; i < runs.Length; i += 2)
         {
             LinearRead? read = null;
             if ((formats & (BarcodeFormat.Ean13 | BarcodeFormat.Ean8 | BarcodeFormat.UpcA | BarcodeFormat.UpcE)) != 0)
