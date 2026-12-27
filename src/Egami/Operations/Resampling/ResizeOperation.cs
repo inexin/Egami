@@ -511,6 +511,35 @@ internal sealed class RowConverter<TPixel>(Colors.LinearCurve? curve, bool inksA
     }
 
     /// <summary>
+    /// Returns the range a whole picture's values span, for <see cref="StoreResized"/> in operations whose output rows can read
+    /// any source row. Only float and half types need it; the others get an empty range without reading the picture.
+    /// </summary>
+    internal RowRange RangeOf(PixelPlane<TPixel> source)
+    {
+        RowRange range = default;
+        if (!Floating || _ink)
+        {
+            return range;
+        }
+
+        float[] buffer = ArrayPool<float>.Shared.Rent(source.Width * 4);
+        try
+        {
+            for (int y = 0; y < source.Height; y++)
+            {
+                range = range.With(LoadRanged(source.Row(y), buffer));
+            }
+        }
+        finally
+        {
+            ArrayPool<float>.Shared.Return(buffer);
+        }
+
+        // Taps outside the picture can leave any output pixel translucent.
+        return range with { Opaque = false };
+    }
+
+    /// <summary>
     /// Converts working pixels back to <typeparamref name="TPixel"/>, dividing out alpha and clamping the filter's overshoot.
     /// <paramref name="opaque"/> says every source row that contributed was opaque. The source is used as scratch.
     /// </summary>

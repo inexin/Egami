@@ -161,4 +161,70 @@ public class GeometryInputTests
             Ct);
         Assert.InRange(flat.Row(flat.Height / 2)[flat.Width / 2].R, 58700, 59200);
     }
+
+    private sealed class Shift : IWarp
+    {
+        public Size OutputSize(Size input) => input;
+
+        public void Map(int y, Size input, Span<Vector2> source)
+        {
+            for (int x = 0; x < source.Length; x++)
+            {
+                source[x] = new Vector2(x + 0.8f, y + 0.8f);
+            }
+        }
+    }
+
+    public static TheoryData<string> Resampling => new() { "rotate", "bilinear", "affine", "shrink", "perspective", "warp", "mirrored warp" };
+
+    private static void Resample(RasterOps ops, string how)
+    {
+        _ = how switch
+        {
+            "rotate" => ops.Rotate(10),
+            "bilinear" => ops.Rotate(10, ResampleFilter.Bilinear),
+            "affine" => ops.Transform(Matrix3x2.CreateSkew(0.2f, 0)),
+            "shrink" => ops.Transform(Matrix3x2.CreateRotation(0.1f) * Matrix3x2.CreateScale(0.5f)),
+            "perspective" => ops.QuadDistort(new(0, 0), new(60, 4), new(64, 64), new(2, 60)),
+            "warp" => ops.Warp(new Shift()),
+            _ => ops.Warp(new Shift(), new SamplingOptions { Edges = EdgeMode.Mirror }),
+        };
+    }
+
+    [Theory]
+    [MemberData(nameof(Resampling))]
+    public void ResamplingKeepsValuesOutsideZeroToOneInFloatRasters(string how)
+    {
+        using Raster<RgbaF32> source = Raster.Create(64, 64, new RgbaF32(4, -0.5f, 0.5f, 1));
+        using Raster<RgbaF32> result = source.Derive(o => Resample(o, how), TestContext.Current.CancellationToken);
+        RgbaF32 middle = result.GetPixel(result.Width / 2, result.Height / 2);
+        Assert.Equal(4f, middle.R, 0.01f);
+        Assert.Equal(-0.5f, middle.G, 0.01f);
+        Assert.Equal(0.5f, middle.B, 0.01f);
+    }
+
+    [Theory]
+    [MemberData(nameof(Resampling))]
+    public void ResamplingHoldsTheOvershootToTheValuesRead(string how)
+    {
+        using Raster<RgbaF32> source = Raster.Create(64, 64, new RgbaF32(0, 0, 0, 1));
+        for (int y = 0; y < 64; y++)
+        {
+            source.Row(y)[32..].Fill(new RgbaF32(4, 4, 4, 1));
+        }
+
+        using Raster<RgbaF32> result = source.Derive(o => Resample(o, how), TestContext.Current.CancellationToken);
+        float most = 0, least = 0;
+        for (int y = 0; y < result.Height; y++)
+        {
+            foreach (RgbaF32 pixel in result.Row(y))
+            {
+                most = Math.Max(most, pixel.R);
+                least = Math.Min(least, pixel.R);
+            }
+        }
+
+        Assert.Equal(4f, most, 0.01f);
+        Assert.Equal(0f, least);
+    }
 }
