@@ -141,7 +141,8 @@ format, an array of volumes only to KTX 2. `Texture.FromSurfaces` and `Texture.F
 
 Warnings start `Ktx.` for a KTX 1 file and `Ktx2.` for a KTX 2 file. A lenient read of a file that ends early keeps the rows
 it has and leaves the rest black with `LevelShort` or `DataMissing`; a supercompressed level that does not inflate reads as
-black with `LevelDamaged`; a header that claims more mips than its size allows is read with the mips it can have and
+black with `LevelDamaged`; a Zstandard or zlib level whose stated uncompressed size is not the size of its images gets
+`LevelSizeWrong`, and no more than the images is inflated; a header that claims more mips than its size allows is read with the mips it can have and
 `MipCountRepaired`; a KTX 1 `imageSize` word that disagrees with the format gets `ImageSizeWrong`, and the format's size is
 used; damaged key/value data or descriptor is skipped with `KeyValueDamaged` or `DescriptorDamaged`. A strict read throws
 `CorruptDataException` for each. Probe reads the headers, the level index, the descriptor and the key/value data, never the
