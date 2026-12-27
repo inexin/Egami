@@ -13,27 +13,28 @@ namespace Egami.Operations.Tone;
 /// </summary>
 internal sealed class FilterContext : IDisposable
 {
-    private readonly Dictionary<object, float[]> _tables = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<object, bool> _fits = new(ReferenceEqualityComparer.Instance);
+    // Each table, and once asked, whether straight lines between its entries hold the curve.
+    private readonly Dictionary<object, (float[] Table, bool? Fits)> _tables = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Returns <paramref name="curve"/>'s 4,096-entry table plus a guard entry, building it the first time.</summary>
     internal float[] Table(ToneCurve curve)
     {
         lock (_tables)
         {
-            if (!_tables.TryGetValue(curve, out float[]? table))
+            if (!_tables.TryGetValue(curve, out (float[] Table, bool? Fits) entry))
             {
-                table = ArrayPool<float>.Shared.Rent(CurveStage.TableSize + 1);
+                float[] table = ArrayPool<float>.Shared.Rent(CurveStage.TableSize + 1);
                 for (int i = 0; i < CurveStage.TableSize; i++)
                 {
                     table[i] = (float)curve.Map(i / (double)(CurveStage.TableSize - 1));
                 }
 
                 table[CurveStage.TableSize] = table[CurveStage.TableSize - 1];
-                _tables.Add(curve, table);
+                entry = (table, null);
+                _tables.Add(curve, entry);
             }
 
-            return table;
+            return entry.Table;
         }
     }
 
@@ -43,13 +44,14 @@ internal sealed class FilterContext : IDisposable
         float[] table = Table(curve);
         lock (_tables)
         {
-            if (!_fits.TryGetValue(curve, out bool fits))
+            bool? fits = _tables[curve].Fits;
+            if (fits is null)
             {
                 fits = curve.FitsTable(table.AsSpan(0, CurveStage.TableSize), CurveStage.ExactCells);
-                _fits.Add(curve, fits);
+                _tables[curve] = (table, fits);
             }
 
-            return fits;
+            return fits.Value;
         }
     }
 
@@ -57,7 +59,7 @@ internal sealed class FilterContext : IDisposable
     {
         lock (_tables)
         {
-            foreach (float[] table in _tables.Values)
+            foreach ((float[] table, _) in _tables.Values)
             {
                 ArrayPool<float>.Shared.Return(table);
             }

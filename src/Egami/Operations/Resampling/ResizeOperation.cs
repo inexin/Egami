@@ -732,10 +732,20 @@ internal readonly record struct RowRange(bool Opaque, float Low = 0, float High 
     /// <summary>Reads the colors of working pixels.</summary>
     internal static RowRange Of(ReadOnlySpan<float> pixels, bool opaque)
     {
-        Vector128<float> low = Vector128<float>.Zero, high = Vector128<float>.Zero;
-        foreach (Vector128<float> pixel in MemoryMarshal.Cast<float, Vector128<float>>(pixels))
+        // Four pixels a turn. The native operations keep the second operand for a value that is not a number.
+        ReadOnlySpan<Vector256<float>> pairs = MemoryMarshal.Cast<float, Vector256<float>>(pixels);
+        Vector256<float> lows = Vector256<float>.Zero, highs = Vector256<float>.Zero;
+        int i = 0;
+        for (; i + 1 < pairs.Length; i += 2)
         {
-            // The native operations keep the second operand for a value that is not a number.
+            Vector256<float> first = pairs[i], second = pairs[i + 1];
+            lows = Vector256.MinNative(second, Vector256.MinNative(first, lows));
+            highs = Vector256.MaxNative(second, Vector256.MaxNative(first, highs));
+        }
+
+        Vector128<float> low = Vector128.MinNative(lows.GetLower(), lows.GetUpper()), high = Vector128.MaxNative(highs.GetLower(), highs.GetUpper());
+        foreach (Vector128<float> pixel in MemoryMarshal.Cast<float, Vector128<float>>(pixels[(i * 8)..]))
+        {
             low = Vector128.MinNative(pixel, low);
             high = Vector128.MaxNative(pixel, high);
         }
