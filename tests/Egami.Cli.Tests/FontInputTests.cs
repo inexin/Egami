@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text.Json;
+
 using Egami.Fonts.TeX;
 
 namespace Egami.Cli.Tests;
