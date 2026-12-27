@@ -193,6 +193,7 @@ internal sealed class CdrFile
                 throw new LimitExceededException("MaxEntries", OdfPackage.MaxEntries, zip.Entries.Count);
             }
 
+            OdfPackage.CheckClaimedLengths(zip, _limit);
             long total = 0;
             foreach (ZipArchiveEntry entry in zip.Entries)
             {

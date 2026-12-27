@@ -162,7 +162,8 @@ internal static class OdgGeometry
 
         if (ViewBox(viewBox) is (double x, double y, double w, double h))
         {
-            Matrix3x2 map = Matrix3x2.CreateTranslation((float)-x, (float)-y) * Matrix3x2.CreateScale(width / (float)w, height / (float)h);
+            (double scaleX, double scaleY) = Scales(w, h, width, height);
+            Matrix3x2 map = Matrix3x2.CreateTranslation((float)-x, (float)-y) * Matrix3x2.CreateScale((float)scaleX, (float)scaleY);
             return InRange(path, map) ? path.Transform(map) : null;
         }
 
@@ -179,10 +180,11 @@ internal static class OdgGeometry
         }
 
         (double x, double y, double w, double h) = ViewBox(viewBox) ?? (0, 0, Math.Max(1, width), Math.Max(1, height));
+        (double scaleX, double scaleY) = Scales(w, h, width, height);
         Vector2[] result = new Vector2[numbers.Length / 2];
         for (int i = 0; i < result.Length; i++)
         {
-            result[i] = new Vector2((float)((numbers[2 * i] - x) / w * width), (float)((numbers[(2 * i) + 1] - y) / h * height));
+            result[i] = new Vector2((float)((numbers[2 * i] - x) * scaleX), (float)((numbers[(2 * i) + 1] - y) * scaleY));
             if (!InRange(result[i]))
             {
                 return null;
@@ -192,11 +194,22 @@ internal static class OdgGeometry
         return result;
     }
 
+    /// <summary>
+    /// Points to the viewBox's units along each axis. A viewBox with no width or no height, as a straight upright or level
+    /// line has, takes the other axis's scale, or 1/100 mm a unit where it has neither.
+    /// </summary>
+    private static (double X, double Y) Scales(double w, double h, float width, float height)
+    {
+        const double HundredthMillimetre = 72 / 2540.0;
+        double x = w > 0 ? width / w : 0, y = h > 0 ? height / h : 0;
+        return (w > 0 ? x : h > 0 ? y : HundredthMillimetre, h > 0 ? y : w > 0 ? x : HundredthMillimetre);
+    }
+
     /// <summary>A viewBox ("x y width height"), or null.</summary>
     public static (double X, double Y, double Width, double Height)? ViewBox(string? value)
     {
         double[] numbers = [.. Numbers(value ?? "")];
-        return numbers.Length == 4 && numbers[2] > 0 && numbers[3] > 0 ? (numbers[0], numbers[1], numbers[2], numbers[3]) : null;
+        return numbers.Length == 4 && numbers[2] >= 0 && numbers[3] >= 0 ? (numbers[0], numbers[1], numbers[2], numbers[3]) : null;
     }
 
     /// <summary>The numbers of a list separated by spaces or commas.</summary>

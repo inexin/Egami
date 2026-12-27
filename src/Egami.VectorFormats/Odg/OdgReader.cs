@@ -23,7 +23,7 @@ internal sealed class OdgPage
 
     public bool BackgroundFull { get; init; } = true;
 
-    public IReadOnlyList<OdgItem> MasterItems { get; init; } = [];
+    public IReadOnlyList<OdgItem> MasterItems { get; set; } = [];
 
     public List<OdgItem> Items { get; } = [];
 }
@@ -117,6 +117,7 @@ internal sealed partial class OdgReader
 
         Dictionary<string, IReadOnlyList<OdgItem>> masters = new(StringComparer.Ordinal);
         int index = 0;
+        int count = drawing.Elements(DrawNs + "page").Count();
         foreach (XElement page in drawing.Elements(DrawNs + "page"))
         {
             _report.Page = index++;
@@ -125,7 +126,7 @@ internal sealed partial class OdgReader
                 throw new LimitExceededException(nameof(SafetyLimits.MaxFrames), _context.Limits.MaxFrames, document.Pages.Count + 1);
             }
 
-            document.Pages.Add(ReadPage(page, masters));
+            document.Pages.Add(ReadPage(page, masters, count));
         }
 
         _report.Page = null;
@@ -156,7 +157,7 @@ internal sealed partial class OdgReader
         }
     }
 
-    private OdgPage ReadPage(XElement page, Dictionary<string, IReadOnlyList<OdgItem>> masters)
+    private OdgPage ReadPage(XElement page, Dictionary<string, IReadOnlyList<OdgItem>> masters, int pages)
     {
         XElement? master = _styles.MasterPage(page.Attr(DrawNs, "master-page-name"));
         XElement? layout = _styles.PageLayout(master?.Attr(StyleNs, "page-layout-name"));
@@ -178,7 +179,9 @@ internal sealed partial class OdgReader
         IReadOnlyDictionary<XName, string> masterProperties = _styles.Own(OdgStyles.MasterScope, "drawing-page", master?.Attr(DrawNs, "style-name"), StyleNs + "drawing-page-properties");
         bool pageFills = pageProperties.Get(DrawNs, "fill") is not null;
         IReadOnlyDictionary<XName, string> background = pageFills ? pageProperties : masterProperties;
-        OdgFillLook? fill = Fill(background, pageFills ? OdgStyles.ContentScope : OdgStyles.MasterScope);
+        // A page without a background of its own may also turn its master's off.
+        bool hidden = !pageFills && pageProperties.Get(PresentationNs, "background-visible") == "false";
+        OdgFillLook? fill = hidden ? null : Fill(background, pageFills ? OdgStyles.ContentScope : OdgStyles.MasterScope);
         bool full = (pageProperties.Get(DrawNs, "background-size") ?? masterProperties.Get(DrawNs, "background-size")) != "border";
 
         IReadOnlyList<OdgItem> masterItems = [];
@@ -207,6 +210,18 @@ internal sealed partial class OdgReader
         };
 
         ReadShapes(page, OdgStyles.ContentScope, result.Items);
+        if (_hasFields)
+        {
+            PageFields fields = new((_report.Page ?? 0) + 1, pages, result.Name ?? "");
+            result.MasterItems = WithFields(result.MasterItems, fields);
+            IReadOnlyList<OdgItem> own = WithFields(result.Items, fields);
+            if (own != result.Items)
+            {
+                result.Items.Clear();
+                result.Items.AddRange(own);
+            }
+        }
+
         foreach (XElement other in page.Elements().Where(e => e.Name.Namespace == OfficeNs && e.Name.LocalName == "forms"))
         {
             if (other.HasElements)
@@ -216,6 +231,60 @@ internal sealed partial class OdgReader
         }
 
         return result;
+    }
+
+    /// <summary>What a page's fields show: its number, the number of pages and its name.</summary>
+    private readonly record struct PageFields(int Number, int Count, string Name);
+
+    /// <summary>
+    /// The items with a page's numbers in their fields. A master page's items are read once and shared by its pages, so what
+    /// holds a field is copied for each page; the rest, and the list when nothing holds one, stays as it is.
+    /// </summary>
+    private IReadOnlyList<OdgItem> WithFields(IReadOnlyList<OdgItem> items, PageFields fields)
+    {
+        List<OdgItem>? changed = null;
+        for (int i = 0; i < items.Count; i++)
+        {
+            OdgItem item = items[i];
+            OdgItem made = item;
+            if (item is OdgGroup group)
+            {
+                IReadOnlyList<OdgItem> inner = WithFields(group.Items, fields);
+                if (inner != group.Items)
+                {
+                    OdgGroup copy = new() { Layer = group.Layer, Clip = group.Clip };
+                    copy.Items.AddRange(inner);
+                    made = copy;
+                }
+            }
+            else if (item is OdgShape { Text: { } text } shape && text.Paragraphs.Exists(p => p.Runs.Exists(r => r.Field != OdgField.None)))
+            {
+                made = shape.With(text.With([.. text.Paragraphs.Select(p => p.With([.. p.Runs.Select(r => Filled(r, fields))]))]));
+            }
+
+            if (made != item)
+            {
+                changed ??= [.. items];
+                changed[i] = made;
+            }
+        }
+
+        return changed ?? items;
+    }
+
+    private OdgRun Filled(OdgRun run, PageFields fields)
+    {
+        string value = run.Field switch
+        {
+            OdgField.PageNumber => Numeral(fields.Number, run.NumberFormat ?? "1"),
+            OdgField.PageCount => Numeral(fields.Count, run.NumberFormat ?? "1"),
+            OdgField.PageName when fields.Name.Length > 0 => fields.Name,
+            _ => run.Text,
+        };
+
+        // Each page keeps its own copy of the runs, so each counts.
+        TakeText(value.Length);
+        return run with { Text = value };
     }
 
     /// <summary>Counts an element read, against the limit.</summary>

@@ -92,7 +92,7 @@ internal static partial class OdgPainter
         {
             "middle" => area.Y + ((area.Height - height) / 2),
             "bottom" => area.Bottom - height,
-            "baseline" when laid.Count > 0 => area.Y - laid[0].Paragraph.SpaceBefore - (laid[0].Layout.FirstBaseline / Units),
+            "baseline" when laid.Count > 0 => area.Y - laid[0].Paragraph.SpaceBefore - (laid[0].Layout.FirstBaseline / Units) - LineShift(laid[0].Paragraph, render),
             _ => area.Y,
         };
 
@@ -114,11 +114,12 @@ internal static partial class OdgPainter
             foreach ((OdgParagraph paragraph, _, TextLayout layout, TextLayout? label) in laid)
             {
                 y += paragraph.SpaceBefore;
-                Draw(canvas, layout, new Vector2(x + paragraph.MarginLeft, y), scales[paragraph]);
-                StrokeText(canvas, layout, paragraph, new Vector2(x + paragraph.MarginLeft, y), scales[paragraph]);
+                float top = y + LineShift(paragraph, render);
+                Draw(canvas, layout, new Vector2(x + paragraph.MarginLeft, top), scales[paragraph]);
+                StrokeText(canvas, layout, paragraph, new Vector2(x + paragraph.MarginLeft, top), scales[paragraph]);
                 if (label is not null && layout.Lines.Count > 0)
                 {
-                    Draw(canvas, label, new Vector2(x + paragraph.LabelIndent, y + ((layout.FirstBaseline - label.FirstBaseline) / Units)), scales[paragraph]);
+                    Draw(canvas, label, new Vector2(x + paragraph.LabelIndent, top + ((layout.FirstBaseline - label.FirstBaseline) / Units)), scales[paragraph]);
                 }
 
                 y += (layout.Height / Units) + paragraph.SpaceAfter;
@@ -229,7 +230,7 @@ internal static partial class OdgPainter
         {
             canvas.Translate(at.X, at.Y);
             canvas.Scale(scale / Units, 1 / Units);
-            canvas.StrokePath(layout.ToPath(Vector2.Zero), ToStroke(outline with { Width = outline.Width * Units }), new SolidPaint(outline.Color));
+            canvas.StrokePath(layout.ToPath(Vector2.Zero), ToStroke(outline with { Width = outline.Width * Units, Dash = outline.Dash?.Scaled(Units) }), new SolidPaint(outline.Color));
         }
         finally
         {
@@ -287,7 +288,7 @@ internal static partial class OdgPainter
 
         // The paragraph's own style sizes only an empty paragraph's line: as in LibreOffice, a line is as tall as its runs, so
         // the runs' first style stands in for it (the default style is also the line's strut in Egami.Fonts).
-        OdgRunStyle root = paragraph.Runs.Count > 0 && !paragraph.StyleSetsLines ? paragraph.Runs[0].Style : paragraph.Style;
+        OdgRunStyle root = Root(paragraph);
         TextStyle rootStyle = Style(root, paragraph, styles, render);
         if (rootStyle.FontFamilies is not { Count: > 0 })
         {
@@ -317,11 +318,60 @@ internal static partial class OdgPainter
         return pixels > 0 ? pixels * 72 / 600 : points;
     }
 
+    /// <summary>The style that stands for a paragraph's lines.</summary>
+    private static OdgRunStyle Root(OdgParagraph paragraph) =>
+        paragraph.Runs.Count > 0 && !paragraph.StyleSetsLines ? paragraph.Runs[0].Style : paragraph.Style;
+
+    /// <summary>
+    /// The height of a run's line as a factor of its size: its font's ascent and descent, with no line gap, as LibreOffice sets
+    /// lines. When the weight came from the name of a face that is not installed, the stand-in for its regular weight gives the
+    /// line height: a black stand-in (Arial Black) is far taller than the family the face belongs to.
+    /// </summary>
+    private static float? LineRatio(OdgRunStyle run, OdgRenderContext render)
+    {
+        IReadOnlyList<FontFamily> metrics = render.Fonts.Families(run.Family, run.Weight, run.Italic);
+        FontStyle style = new(run.Weight, 5, run.Italic ? FontSlant.Italic : FontSlant.Upright);
+        if (metrics.Count == 0 || metrics[0].Match(style).Typeface is not { UnitsPerEm: > 0 } face)
+        {
+            return null;
+        }
+
+        FontExtents extents = face.Extents;
+        return Math.Max(0, extents.Ascent - extents.Descent) / face.UnitsPerEm;
+    }
+
+    /// <summary>Whether a paragraph adds space to its lines' own height.</summary>
+    private static bool AddsLineSpace(OdgParagraph paragraph) =>
+        paragraph.LineFixed is null && paragraph.LineProportional is null && (paragraph.LineAtLeast is not null || paragraph.LineSpacing != 0);
+
+    /// <summary>A line's height in points from its natural one: at least so high, or with the space between lines added.</summary>
+    private static float SpacedLine(float natural, OdgParagraph paragraph) =>
+        paragraph.LineAtLeast is { } atLeast ? Math.Max(natural, atLeast) : Math.Max(0, natural + paragraph.LineSpacing);
+
+    /// <summary>
+    /// How far down a paragraph's lines are drawn from where Egami.Fonts puts them, in points. It puts half of the added space
+    /// above a line's text; LibreOffice puts a minimum height's above and the space between lines below.
+    /// </summary>
+    private static float LineShift(OdgParagraph paragraph, OdgRenderContext render)
+    {
+        OdgRunStyle root = Root(paragraph);
+        if (!AddsLineSpace(paragraph) || LineRatio(root, render) is not { } ratio)
+        {
+            return 0;
+        }
+
+        float natural = ratio * FormattingSize(root.Size);
+        float half = (SpacedLine(natural, paragraph) - natural) / 2;
+        return paragraph.LineAtLeast is not null ? half : -half;
+    }
+
     /// <summary>A run's style for Egami.Fonts in <see cref="Units"/>, with the paragraph's line height.</summary>
     private static TextStyle Style(OdgRunStyle run, OdgParagraph paragraph, Dictionary<OdgRunStyle, TextStyle> styles, OdgRenderContext render)
     {
         LineHeight? lineHeight = paragraph.LineFixed is { } fixedHeight ? LineHeight.Absolute(fixedHeight * Units) : null;
-        if (lineHeight is null && paragraph.LineProportional is null && paragraph.LineAtLeast is null && paragraph.LineSpacing == 0 && styles.TryGetValue(run, out TextStyle? cached))
+        // Only a style whose line height is its own can be shared between paragraphs.
+        bool shared = paragraph.LineFixed is null && paragraph.LineProportional is null && !AddsLineSpace(paragraph);
+        if (shared && styles.TryGetValue(run, out TextStyle? cached))
         {
             return cached;
         }
@@ -330,15 +380,11 @@ internal static partial class OdgPainter
         IReadOnlyList<FontFamily> families = render.Fonts.Families(run.Family, weight, run.Italic);
         FontStyle fontStyle = new(weight, 5, run.Italic ? FontSlant.Italic : FontSlant.Upright);
 
-        // LibreOffice sets a line as tall as its font's ascent and descent, with no line gap. When the weight came from the name
-        // of a face that is not installed, the stand-in for its regular weight gives the line height: a black stand-in (Arial
-        // Black) is far taller than the family the face belongs to.
-        IReadOnlyList<FontFamily> metrics = weight == run.Weight ? families : render.Fonts.Families(run.Family, run.Weight, run.Italic);
-        FontStyle metricStyle = weight == run.Weight ? fontStyle : new(run.Weight, 5, fontStyle.Slant);
-        if (lineHeight is null && metrics.Count > 0 && metrics[0].Match(metricStyle).Typeface is { UnitsPerEm: > 0 } face)
+        if (lineHeight is null && LineRatio(run, render) is { } ratio)
         {
-            FontExtents extents = face.Extents;
-            lineHeight = LineHeight.Multiple(Math.Max(0, extents.Ascent - extents.Descent) / face.UnitsPerEm * (paragraph.LineProportional ?? 1));
+            lineHeight = AddsLineSpace(paragraph)
+                ? LineHeight.Absolute(SpacedLine(ratio * FormattingSize(run.Size), paragraph) * Units)
+                : LineHeight.Multiple(ratio * (paragraph.LineProportional ?? 1));
         }
 
         TextStyle style = new()
@@ -356,7 +402,7 @@ internal static partial class OdgPainter
             Features = run.Kerning ? null : s_noKerning,
         };
 
-        if (paragraph.LineFixed is null && paragraph.LineProportional is null)
+        if (shared)
         {
             styles[run] = style;
         }
