@@ -26,27 +26,27 @@ public class DitherLimitTests
         Assert.Throws<OperationCanceledException>(() => PictReader.Decode(picture, options));
     }
 
-    // A mask of 1,000 bands, the depth of which each pixel must not be searched through.
+    // A mask of 4,000 bands, the depth of which each pixel must not be searched through.
     [Fact]
     [Trait("Category", "Timing")]
     public void ADitheredCopyThroughAMaskOfManyRowsIsQuick()
     {
         var mask = QuickDrawRegion.Empty;
-        for (int y = 0; y < 2000; y += 2)
+        for (int y = 0; y < 8000; y += 2)
         {
-            mask = mask.Union(QuickDrawRegion.FromRect(new Rect(0, y, 2000, 1)));
+            mask = mask.Union(QuickDrawRegion.FromRect(new Rect(0, y, 100, 1)));
         }
 
-        var port = new QuickDrawPort(2000, 2000, new QuickDrawOptions { ScreenDepth = 8 });
+        var port = new QuickDrawPort(100, 8000, new QuickDrawOptions { ScreenDepth = 8 });
         using Raster<Rgba8> source = Raster.Create<Rgba8>(1, 1);
         source.Row(0)[0] = new Rgba8(255, 0, 0, 255);
         var clock = System.Diagnostics.Stopwatch.StartNew();
 
-        port.CopyBits(source, new Rect(0, 0, 1, 1), new Rect(0, 0, 2000, 2000), TransferMode.DitherCopy, mask);
+        port.CopyBits(source, new Rect(0, 0, 1, 1), new Rect(0, 0, 100, 8000), TransferMode.DitherCopy, mask);
 
         Assert.InRange(clock.Elapsed.TotalSeconds, 0, 1);
         using Raster<Rgba8> drawn = port.ToRaster<Rgba8>();
-        Assert.Equal(new Rgba8(255, 0, 0, 255), drawn.Row(0)[1999]);
-        Assert.NotEqual(new Rgba8(255, 0, 0, 255), drawn.Row(1)[1999]);
+        Assert.Equal(new Rgba8(255, 0, 0, 255), drawn.Row(0)[99]);
+        Assert.NotEqual(new Rgba8(255, 0, 0, 255), drawn.Row(1)[99]);
     }
 }
