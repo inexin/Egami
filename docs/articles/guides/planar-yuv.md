@@ -78,7 +78,8 @@ encodes them straight, with the same bytes as libjpeg-turbo's encoder from plane
 Planes with alpha saved with `JpegWriterOptions.Background` are put on that color first, through RGB.
 Saving planes as AVIF encodes them straight too, at 8, 10 or 12 bits with any matrix, range and siting (see the
 [AVIF guide](../formats/avif.md)); AV1 has no 4:1:1 or 4:1:0, and codes the identity matrix at 4:4:4 only, so those are saved from
-RGB.
+RGB. So are planes saved with AVIF options that need pixels, such as a target size; the file then has the writer's own matrix,
+range and siting.
 
 Loading planes skips chroma upsampling and color conversion, so it is faster than `Raster.Load` on one thread. On several
 threads both are limited by the same Huffman decoding and take about the same time.
@@ -91,7 +92,8 @@ JPEG decoder's own libjpeg-turbo color code.
 [!code-csharp[](../../../tests/Egami.DocSamples/PlanarYuv.cs#operations)]
 
 `Resize` runs each plane through the same filters as `RasterOps.Resize` and clamps to the bit depth; the chroma format, siting and
-color stay. For now it is somewhat slower than resizing the same picture as `Rgba8`, whose resize has a faster horizontal
+color stay. Chroma is resampled so each sample stays where the siting puts it on the luma, so colors do not move against edges,
+also at odd sizes. For now it is somewhat slower than resizing the same picture as `Rgba8`, whose resize has a faster horizontal
 pass. `ResizeTo` does the same into a raster you already have, so a player scales every frame into one raster. `Crop`
 must start on a chroma sample, so chroma is copied exactly. Both move the metadata that points at pixels (EXIF subject area,
 gain map, geo-reference) with the picture.

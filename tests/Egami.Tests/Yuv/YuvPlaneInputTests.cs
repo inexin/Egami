@@ -114,4 +114,66 @@ public class YuvPlaneInputTests
         using Raster<Rgb8> back = Raster.Load<Rgb8>(file.ToArray());
         Assert.Equal(ColorPrimaries.DisplayP3, back.Metadata.GainMap!.Info.AlternateProfile!.Primaries);
     }
+
+    private static YuvRaster<byte> Noise(int spread = 110)
+    {
+        YuvRaster<byte> planes = YuvRaster.Create(128, 128, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
+        Random random = new(7);
+        for (int y = 0; y < 128; y++)
+        {
+            foreach (ref byte sample in planes.Y.Row(y))
+            {
+                sample = (byte)(126 + random.Next(-spread, spread));
+            }
+        }
+
+        for (int y = 0; y < 64; y++)
+        {
+            planes.U!.Row(y).Fill(110);
+            planes.V!.Row(y).Fill(150);
+        }
+
+        return planes;
+    }
+
+    private static (AvifDetails Details, int Length) SaveAvif(YuvRaster<byte> planes, AvifWriterOptions options)
+    {
+        using MemoryStream file = new();
+        planes.Save(file, AvifFormat.Info, options);
+        using Raster loaded = Raster.Load(file.ToArray());
+        return (Assert.IsType<AvifDetails>(loaded.Metadata.FormatDetails), (int)file.Length);
+    }
+
+    [Fact]
+    public void AvifSavesFromPlanesHonorATargetSize()
+    {
+        using YuvRaster<byte> planes = Noise();
+        int straight = SaveAvif(planes, new AvifWriterOptions { Effort = 0, Quality = 90 }).Length;
+        int target = straight / 2;
+        (AvifDetails details, int length) = SaveAvif(planes, new AvifWriterOptions { Effort = 0, Quality = 90, TargetSize = target });
+        Assert.InRange(length, 1, target);
+        Assert.Equal(ChromaFormat.Yuv420, details.Chroma);
+    }
+
+    [Fact]
+    public void AvifSavesFromPlanesHonorOtherShapes()
+    {
+        using YuvRaster<byte> planes = Noise();
+        Assert.Equal(10, SaveAvif(planes, new AvifWriterOptions { Effort = 0, BitDepth = 10 }).Details.BitDepth);
+        Assert.Equal(ChromaFormat.Yuv444, SaveAvif(planes, new AvifWriterOptions { Effort = 0, Chroma = ChromaFormat.Yuv444 }).Details.Chroma);
+        Assert.True(SaveAvif(planes, new AvifWriterOptions { Effort = 0, Progressive = true }).Details.IsProgressive);
+        Assert.True(SaveAvif(planes, new AvifWriterOptions { Effort = 0, Layers = [new AvifLayer { Quality = 10, Scale = 0.5 }, new AvifLayer { Quality = 60 }] }).Details.IsProgressive);
+
+        // Film grain is measured on flat areas with a little noise.
+        using YuvRaster<byte> grainy = Noise(4);
+        Assert.True(SaveAvif(grainy, new AvifWriterOptions { Effort = 0, FilmGrainDenoise = 25 }).Details.HasFilmGrain);
+    }
+
+    [Fact]
+    public void AvifSavesFromPlanesStayStraightWhenTheOptionsAskForTheirShape()
+    {
+        using YuvRaster<byte> planes = Noise();
+        AvifDetails details = SaveAvif(planes, new AvifWriterOptions { Effort = 0, BitDepth = 8, Chroma = ChromaFormat.Yuv420 }).Details;
+        Assert.False(details.CodePoints.FullRange);
+    }
 }
