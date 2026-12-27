@@ -10,7 +10,8 @@ namespace Egami.Formats.Extended.Pcx;
 /// <summary>
 /// Reads PCX, written from ZSoft's "PCX Technical Reference Manual" (revision 5): one-plane images of 1, 2, 4 or 8 bits, 1-bit
 /// images of 2 to 4 planes (EGA), and 8-bit images of 3 (RGB) or 4 (RGBA) planes. Rows stream from the input, except for 8-bit
-/// indexed images, whose palette follows the pixels: those read the rest of the file first.
+/// indexed images, whose palette follows the pixels: those read the rest of the file first. An 8-bit image of one plane is gray when
+/// the header says so and that palette is all gray.
 /// </summary>
 internal sealed partial class PcxReader : ExtendedReader
 {
@@ -19,6 +20,12 @@ internal sealed partial class PcxReader : ExtendedReader
 
     /// <summary>The marker before the 256-color palette at the end of the file.</summary>
     internal const byte PaletteMarker = 0x0C;
+
+    /// <summary>The bytes of the 256-color palette with its marker.</summary>
+    private const int PaletteLength = 769;
+
+    /// <summary>What <c>ProbeAsync</c> shows a reader of a longer stream that cannot seek: its first bytes, as a whole file.</summary>
+    private const int FirstProbeRead = 64 * 1024;
 
     /// <summary>Returns whether the header has the ZSoft byte and a version, encoding and layout the format defines.</summary>
     internal static bool Matches(ReadOnlySpan<byte> header)
@@ -36,6 +43,11 @@ internal sealed partial class PcxReader : ExtendedReader
     public override RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         Header header = ReadHeader(input);
+        if (IsPaletteGrayHint(header) && EndsWithColorPalette(input, header))
+        {
+            header = header with { Layout = Rgb8.Layout };
+        }
+
         RasterInfo info = Describe(PcxFormat.Info, header.Width, header.Height, header.Layout, RasterAccess.Streamed, header.WorkingBytes);
         return info with { BitsPerIndex = BitsPerIndex(header) };
     }
@@ -50,13 +62,17 @@ internal sealed partial class PcxReader : ExtendedReader
         if (header.Planes == 1 && header.Bits == 8)
         {
             // The palette is the last 769 bytes: read the rest of the file to reach it. Run-length coding at most doubles the data.
-            long raw = (long)header.LineBytes * header.Height;
-            byte[] data = InputData.ReadToEnd(input, (raw * 2) + 769 + 4096, out int length);
-            if (length >= 769 && data[length - 769] == PaletteMarker)
+            byte[] data = InputData.ReadToEnd(input, MostAfterHeader(header), out int length);
+            if (length >= PaletteLength && data[length - PaletteLength] == PaletteMarker)
             {
+                if (IsPaletteGrayHint(header) && IsColorPalette(data.AsSpan(length - PaletteLength, PaletteLength)))
+                {
+                    header = header with { Layout = Rgb8.Layout };
+                }
+
                 palette = new Rgb8[256];
-                MemoryMarshal.Cast<byte, Rgb8>(data.AsSpan(length - 768, 768)).CopyTo(palette);
-                length -= 769;
+                MemoryMarshal.Cast<byte, Rgb8>(data.AsSpan(length - PaletteLength + 1, PaletteLength - 1)).CopyTo(palette);
+                length -= PaletteLength;
             }
             else
             {
@@ -83,6 +99,108 @@ internal sealed partial class PcxReader : ExtendedReader
         }
 
         return rows;
+    }
+
+    /// <summary>Returns whether the header calls an image gray whose colors are those of the palette at its end.</summary>
+    private static bool IsPaletteGrayHint(Header header) => header.Planes == 1 && header.Bits == 8 && header.Layout.ChannelOrder == PixelChannelOrder.Gray;
+
+    /// <summary>The bytes read after the header of an 8-bit indexed image: run-length coding at most doubles the pixels.</summary>
+    private static long MostAfterHeader(Header header) => ((long)header.LineBytes * header.Height * 2) + PaletteLength + 4096;
+
+    private static bool IsColorPalette(ReadOnlySpan<byte> end)
+    {
+        if (end[0] != PaletteMarker)
+        {
+            return false;
+        }
+
+        foreach (Rgb8 color in MemoryMarshal.Cast<byte, Rgb8>(end[1..]))
+        {
+            if (color.R != color.G || color.G != color.B)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Looks for a color palette where <see cref="Open"/> would find it, without keeping the file: at its offset when the stream
+    /// can seek, else by reading through to the end.
+    /// </summary>
+    private static bool EndsWithColorPalette(EgamiInput input, Header header)
+    {
+        long most = MostAfterHeader(header);
+        Span<byte> end = stackalloc byte[PaletteLength];
+        if (input.Length is long length)
+        {
+            long at = Math.Min(length, HeaderLength + most) - PaletteLength;
+            if (at < HeaderLength || input.ReadAt(at, end) < PaletteLength || !IsColorPalette(end))
+            {
+                return false;
+            }
+
+            // Data of exactly this length may be only the start of a file: then it ends inside the pixels, and these are not a palette.
+            return length != FirstProbeRead || HoldsEveryPixel(input, header, at - HeaderLength);
+        }
+
+        byte[] window = new byte[4 * PaletteLength];
+        int kept = 0;
+        for (long total = 0; total < most;)
+        {
+            input.CancellationToken.ThrowIfCancellationRequested();
+            int read = input.Read(window.AsSpan(kept, (int)Math.Min(window.Length - kept, most - total)));
+            if (read == 0)
+            {
+                break;
+            }
+
+            total += read;
+            int held = kept + read;
+            kept = Math.Min(held, PaletteLength);
+            window.AsSpan(held - kept, kept).CopyTo(window);
+        }
+
+        return kept == PaletteLength && IsColorPalette(window.AsSpan(0, PaletteLength));
+    }
+
+    /// <summary>Returns whether the next <paramref name="available"/> bytes hold the pixels of every scanline.</summary>
+    private static bool HoldsEveryPixel(EgamiInput input, Header header, long available)
+    {
+        long pixels = (long)header.LineBytes * header.Height;
+        if (!header.Rle)
+        {
+            return available >= pixels;
+        }
+
+        ByteFeed feed = new(input);
+        long decoded = 0;
+        for (long used = 0; decoded < pixels; used++)
+        {
+            int b = used < available ? feed.Next() : -1;
+            if (b < 0)
+            {
+                return false;
+            }
+
+            if ((b & 0xC0) == 0xC0)
+            {
+                used++;
+                if (feed.Next() < 0)
+                {
+                    return false;
+                }
+
+                decoded += b & 0x3F;
+            }
+            else
+            {
+                decoded++;
+            }
+        }
+
+        return true;
     }
 
     private static Rgb8[] Gray256()
