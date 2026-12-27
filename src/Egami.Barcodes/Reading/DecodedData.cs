@@ -45,6 +45,12 @@ internal sealed class TextBuilder
 
     public byte[] Bytes => [.. _bytes];
 
+    /// <summary>Gets a value indicating whether no data has been appended yet.</summary>
+    public bool IsEmpty => _bytes.Count == 0;
+
+    /// <summary>Gets a value indicating whether an ECI has named the character set.</summary>
+    public bool HasEci => _encoding is not null;
+
     public void Append(byte b)
     {
         _bytes.Add(b);
@@ -148,8 +154,13 @@ internal sealed class TextBuilder
                 27 or 170 => Encoding.ASCII,
                 25 => Encoding.BigEndianUnicode,
                 33 => Encoding.Unicode,
-                34 => Encoding.UTF32,
-                >= 4 and <= 18 and not 14 => CodePagesEncodingProvider.Instance.GetEncoding(28588 + eci) ?? Encoding.Latin1,
+                34 => new UTF32Encoding(bigEndian: true, byteOrderMark: false),
+                35 => Encoding.UTF32,
+                0 or 2 => CodePagesEncodingProvider.Instance.GetEncoding(437) ?? Encoding.Latin1,
+                13 => CodePagesEncodingProvider.Instance.GetEncoding(874) ?? Encoding.Latin1,
+                31 => CodePagesEncodingProvider.Instance.GetEncoding(936) ?? Encoding.Latin1,
+                32 => CodePagesEncodingProvider.Instance.GetEncoding(54936) ?? Encoding.Latin1,
+                >= 4 and <= 18 and not (13 or 14) => CodePagesEncodingProvider.Instance.GetEncoding(28588 + eci) ?? Encoding.Latin1,
                 20 => CodePagesEncodingProvider.Instance.GetEncoding(932) ?? Encoding.Latin1,
                 21 => CodePagesEncodingProvider.Instance.GetEncoding(1250) ?? Encoding.Latin1,
                 22 => CodePagesEncodingProvider.Instance.GetEncoding(1251) ?? Encoding.Latin1,

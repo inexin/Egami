@@ -392,30 +392,59 @@ internal sealed class DataBarCollector
             {
                 if (_segments.Count >= MaxSegments)
                 {
-                    continue;
+                    DropOlderHalf();
                 }
 
-                index = _segments.Count;
-                _segments.Add((blocks, origin + (direction * start), origin + (direction * end)));
-                _symbols.Add([]);
-                for (int o = 0; o < blocks.Length; o++)
-                {
-                    List<(int Segment, int Block, List<int> Segments)> places = _finders[blocks[o].Finder];
-                    int place = places.FindIndex(p => Same(_segments[p.Segment].Blocks.AsSpan(p.Block), blocks.AsSpan(o)));
-                    if (place < 0)
-                    {
-                        places.Add((index, o, [index]));
-                    }
-                    else
-                    {
-                        places[place].Segments.Add(index);
-                    }
-                }
-
+                index = Store(blocks, origin + (direction * start), origin + (direction * end));
                 Assemble(index);
             }
 
             found.AddRange(_symbols[index]);
+        }
+    }
+
+    /// <summary>Keeps a segment, filed under each finder it holds.</summary>
+    private int Store(DataBarExpandedReader.Block[] blocks, Vector2 from, Vector2 to)
+    {
+        int index = _segments.Count;
+        _segments.Add((blocks, from, to));
+        _symbols.Add([]);
+        for (int o = 0; o < blocks.Length; o++)
+        {
+            List<(int Segment, int Block, List<int> Segments)> places = _finders[blocks[o].Finder];
+            int place = places.FindIndex(p => Same(_segments[p.Segment].Blocks.AsSpan(p.Block), blocks.AsSpan(o)));
+            if (place < 0)
+            {
+                places.Add((index, o, [index]));
+            }
+            else
+            {
+                places[place].Segments.Add(index);
+            }
+        }
+
+        return index;
+    }
+
+    /// <summary>
+    /// Makes room in a full store: a picture of many symbols, or of noise, goes on being read, with the newest segments, which
+    /// are the ones a stacked symbol's next row belongs with.
+    /// </summary>
+    private void DropOlderHalf()
+    {
+        var segments = _segments.GetRange(MaxSegments / 2, _segments.Count - (MaxSegments / 2));
+        var symbols = _symbols.GetRange(MaxSegments / 2, _symbols.Count - (MaxSegments / 2));
+        _segments.Clear();
+        _symbols.Clear();
+        foreach (List<(int Segment, int Block, List<int> Segments)> places in _finders)
+        {
+            places.Clear();
+        }
+
+        for (int i = 0; i < segments.Count; i++)
+        {
+            int index = Store(segments[i].Blocks, segments[i].From, segments[i].To);
+            _symbols[index] = symbols[i];
         }
     }
 

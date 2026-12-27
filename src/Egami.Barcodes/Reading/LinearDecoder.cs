@@ -589,7 +589,11 @@ internal static partial class LinearDecoder
             at += 10;
         }
 
-        if (at + 3 > runs.Length || digits.Length < 4 || !(runs[at] > narrow * 1.8f))
+        // The stop pattern and quiet zone, also where the line ran out of digit pairs: a symbol cut off has none. A picture's edge
+        // stands for the quiet zone only past a space wider than any in a symbol, or when the symbol starts at the other edge too.
+        if (at + 3 > runs.Length || digits.Length < 4 || !(runs[at] > narrow * 1.8f && runs[at + 1] < narrow * 1.6f && runs[at + 2] < narrow * 1.6f)
+            || !QuietAfter(runs, at + 3, narrow * 8)
+            || (at + 3 >= runs.Length - 1 && !(at + 3 == runs.Length - 1 && runs[at + 3] > narrow * 3.5f) && !(start == 0 || (start == 1 && runs[0] < narrow * 3.5f))))
         {
             return null;
         }

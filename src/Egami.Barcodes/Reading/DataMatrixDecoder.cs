@@ -135,7 +135,7 @@ internal static class DataMatrixDecoder
         Base256,
     }
 
-    private static DecodedData? Parse(ReadOnlySpan<byte> codewords)
+    internal static DecodedData? Parse(ReadOnlySpan<byte> codewords)
     {
         var text = new TextBuilder();
         var trailer = "";
@@ -164,7 +164,17 @@ internal static class DataMatrixDecoder
                     }
                     else if (c <= 229)
                     {
-                        text.AppendText((c - 130).ToString("00", System.Globalization.CultureInfo.InvariantCulture));
+                        string pair = (c - 130).ToString("00", System.Globalization.CultureInfo.InvariantCulture);
+                        if (text.HasEci)
+                        {
+                            // An ECI's character set may take these bytes together with their neighbours, as UTF-16 does.
+                            text.Append((byte)pair[0]);
+                            text.Append((byte)pair[1]);
+                        }
+                        else
+                        {
+                            text.AppendText(pair);
+                        }
                     }
                     else
                     {
@@ -177,7 +187,8 @@ internal static class DataMatrixDecoder
                                 mode = Mode.Base256;
                                 break;
                             case 232:
-                                if (i == 1)
+                                // First in the symbol, or fifth after a structured append header.
+                                if (i == 1 || (i == 5 && codewords[0] == 233))
                                 {
                                     text.Gs1 = true;
                                 }

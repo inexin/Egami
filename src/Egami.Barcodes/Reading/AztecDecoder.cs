@@ -298,7 +298,7 @@ internal static class AztecDecoder
     }
 
     /// <summary>Decodes the mode stream: latches and shifts between Upper, Lower, Mixed, Punctuation and Digit, Binary Shift, FLG(n).</summary>
-    private static DecodedData? Parse(BitBuffer stream)
+    internal static DecodedData? Parse(BitBuffer stream)
     {
         var text = new TextBuilder();
         int latch = Upper, shift = -1, at = 0, n = stream.Count;
@@ -313,7 +313,6 @@ internal static class AztecDecoder
             return value;
         }
 
-        bool first = true;
         while (true)
         {
             int mode = shift >= 0 ? shift : latch;
@@ -413,7 +412,7 @@ internal static class AztecDecoder
                         int digits = Read(3);
                         if (digits == 0)
                         {
-                            if (first)
+                            if (text.IsEmpty && !text.Gs1)
                             {
                                 text.Gs1 = true;
                             }
@@ -443,7 +442,6 @@ internal static class AztecDecoder
                             text.SetEci(eci);
                         }
 
-                        first = false;
                         continue;
                     }
 
@@ -479,11 +477,6 @@ internal static class AztecDecoder
                     }
 
                     break;
-            }
-
-            if (shift < 0)
-            {
-                first = false;
             }
         }
 
