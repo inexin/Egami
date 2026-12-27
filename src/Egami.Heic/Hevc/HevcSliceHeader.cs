@@ -131,6 +131,12 @@ internal sealed class HevcSliceHeader
 
         h.PpsId = (int)r.Ue("slice_pic_parameter_set_id", 63);
         (HevcSps sps, HevcPps pps) = parameterSets(h.PpsId);
+        if (sps.ScreenContentCoding || pps.ScreenContentCoding)
+        {
+            // Here, before the header is read on: the tools add syntax to it.
+            throw HevcErrors.Unsupported("The stream uses screen content coding tools.");
+        }
+
         if (!h.FirstSliceSegmentInPic)
         {
             if (pps.DependentSliceSegmentsEnabled)

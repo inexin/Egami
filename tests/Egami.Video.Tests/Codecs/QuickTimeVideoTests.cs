@@ -347,6 +347,28 @@ public class QuickTimeVideoTests
         }
     }
 
+    // A strip's and a chunk's header is one byte of id and three of size, so both may pass 65,535 bytes.
+    [Fact]
+    public void CinepakStripsAndChunksMayPass64KB()
+    {
+        static byte[] Header(int id, int size, params byte[] rest) => [(byte)id, (byte)(size >> 16), (byte)(size >> 8), (byte)size, .. rest];
+
+        // Each strip is four rows: a gray V1 codebook chunk, padded past 64 KB in the first strip, then entry 0 for both blocks.
+        static byte[] Strip(byte luma, int padding)
+        {
+            byte[] book = Header(0x22, 10 + padding, [luma, luma, luma, luma, 0, 0, .. new byte[padding]]);
+            byte[] vectors = Header(0x32, 6, 0, 0);
+            return Header(0x11, 12 + book.Length + vectors.Length, [0, 0, 0, 0, 0, 4, 0, 8, .. book, .. vectors]);
+        }
+
+        byte[] strips = [.. Strip(50, 70_000), .. Strip(200, 0)];
+        byte[] data = [.. Header(0, strips.Length + 10, 0, 8, 0, 8, 0, 2), .. strips];
+        using IVideoDecoder decoder = Decoder("cvid", 8, 8, 24);
+        using YuvVideoFrame frame = Frame(decoder, data);
+        var planes = (YuvRaster<byte>)frame.Raster;
+        Assert.Equal((50, 200), (planes.Y.Row(0)[0], planes.Y.Row(4)[0]));
+    }
+
     // 1-bit Animation has no lines ended by -1: (skip, code) pairs, the skip's top bit starting the next line. FFmpeg cannot
     // write it; the pictures are the ones FFmpeg decodes from these two hand-built frames.
     [Fact]

@@ -2,6 +2,7 @@ using System.Buffers;
 using System.Numerics;
 
 using Egami.Operations.Filters;
+using Egami.Operations.Resampling;
 using Egami.Pixels;
 
 namespace Egami.Operations.Tone;
@@ -17,6 +18,16 @@ internal readonly struct Owned(PixelPlane<GrayF32> plane) : IDisposable
 /// <summary>Helpers for the neighbourhood tone steps: a lightness plane from the chain's memory, and writing lightness back.</summary>
 internal static class LightnessPlane
 {
+    /// <summary>
+    /// Returns <paramref name="value"/>, on a scale where white is <paramref name="white"/>, fit to enter running sums: NaN as 0,
+    /// and no further from 0 than a half float reaches.
+    /// </summary>
+    internal static float Summable(float value, float white)
+    {
+        float limit = Filters.FastBlur.SumLimit * white;
+        return float.IsNaN(value) ? 0 : Math.Clamp(value, -limit, limit);
+    }
+
     /// <summary>Allocates a plane through the chain's budgeted memory, so it counts against MaxTotalBytes.</summary>
     internal static PixelPlane<GrayF32> Allocate<TPixel>(OperationInput<TPixel> input, int width, int height)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -209,11 +220,13 @@ internal sealed class ClaheOperation(int tilesX, int tilesY, float clipLimit, in
             }
 
             // What is left goes one count at a time to bins still under the limit, spread across the range.
+            // A pass that finds only full bins is repeated one bin further on, until every start of the stride has been tried.
+            int first = 0;
             while (excess >= 1)
             {
                 double before = excess;
                 int stride = Math.Max(1, (int)(bins / excess));
-                for (int k = 0; k < bins && excess >= 1; k += stride)
+                for (int k = first; k < bins && excess >= 1; k += stride)
                 {
                     if (histogram[k] < limit)
                     {
@@ -222,7 +235,11 @@ internal sealed class ClaheOperation(int tilesX, int tilesY, float clipLimit, in
                     }
                 }
 
-                if (excess >= before)
+                if (excess < before)
+                {
+                    first = 0;
+                }
+                else if (++first >= stride)
                 {
                     break;
                 }
@@ -264,13 +281,15 @@ internal sealed class LocalContrastOperation(float radius, float strength) : IRa
             try
             {
                 Span<RgbaF32> row = buffer.AsSpan(0, width);
+                bool floating = RowConverter<TPixel>.Floating; // only float samples can lie outside what the sums take
                 for (int y = start; y < end; y++)
                 {
                     PixelConvert.Convert<TPixel, RgbaF32>(input.Source.Row(y), row);
                     Span<GrayF32> l = luma.Row(y);
                     for (int x = 0; x < width; x++)
                     {
-                        l[x].L = (float)ToneMath.Intensity(row[x].R, row[x].G, row[x].B);
+                        float lightness = (float)ToneMath.Intensity(row[x].R, row[x].G, row[x].B);
+                        l[x].L = floating ? LightnessPlane.Summable(lightness, 1) : lightness;
                     }
                 }
             }
@@ -438,6 +457,7 @@ internal sealed class AdaptiveThresholdOperation(float limit, int? window, Rgba8
             try
             {
                 Span<RgbaF32> row = buffer.AsSpan(0, width);
+                bool floating = RowConverter<TPixel>.Floating;
                 for (int y = start; y < end; y++)
                 {
                     PixelConvert.Convert<TPixel, RgbaF32>(input.Source.Row(y), row);
@@ -445,7 +465,8 @@ internal sealed class AdaptiveThresholdOperation(float limit, int? window, Rgba8
                     for (int x = 0; x < width; x++)
                     {
                         // Luminance in 8-bit steps, rounded, as the sums of a byte image.
-                        l[x].L = MathF.Round(255 * ((0.2126f * row[x].R) + (0.7152f * row[x].G) + (0.0722f * row[x].B)));
+                        float lightness = MathF.Round(255 * ((0.2126f * row[x].R) + (0.7152f * row[x].G) + (0.0722f * row[x].B)));
+                        l[x].L = floating ? LightnessPlane.Summable(lightness, 255) : lightness;
                     }
                 }
             }

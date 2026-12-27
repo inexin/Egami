@@ -29,18 +29,18 @@ internal static class XzDecoder
     /// written. Throws a <see cref="CorruptDataException"/> when the data breaks the format or needs more room than the output
     /// has, and an <see cref="UnsupportedFormatException"/> for a filter other than delta and LZMA2.
     /// </summary>
-    public static int Decode(ReadOnlySpan<byte> input, Span<byte> output) => Run(input, output, out _);
+    public static int Decode(ReadOnlySpan<byte> input, Span<byte> output) => Run(input, output, partial: false, out _);
 
     /// <summary>
-    /// Decodes as <see cref="Decode"/> does, but on corrupt data returns the bytes of the blocks decoded before it instead of
-    /// throwing, for readers that keep what a damaged strip still holds.
+    /// Decodes as <see cref="Decode"/> does, but on corrupt data returns the bytes decoded before it instead of throwing, and
+    /// stops with the output full when the data holds more than it, for readers that keep what a damaged or padded strip holds.
     /// </summary>
     public static int DecodePartial(ReadOnlySpan<byte> input, Span<byte> output)
     {
         int done = 0;
         try
         {
-            return Run(input, output, out done);
+            return Run(input, output, partial: true, out done);
         }
         catch (CorruptDataException)
         {
@@ -132,7 +132,7 @@ internal static class XzDecoder
     /// <summary>Gets the exception for corrupt data.</summary>
     internal static CorruptDataException Corrupt(string problem) => new("xz", -1, problem);
 
-    private static int Run(ReadOnlySpan<byte> input, Span<byte> output, out int done)
+    private static int Run(ReadOnlySpan<byte> input, Span<byte> output, bool partial, out int done)
     {
         Lzma2Decoder decoder = cached ?? new Lzma2Decoder();
         cached = null;
@@ -161,8 +161,12 @@ internal static class XzDecoder
                     continue;
                 }
 
-                at = Stream(input, at, output, ref done, decoder);
+                at = Stream(input, at, output, ref done, decoder, partial);
                 any = true;
+                if (at < 0)
+                {
+                    break;
+                }
             }
 
             if (!any)
@@ -178,7 +182,8 @@ internal static class XzDecoder
         }
     }
 
-    private static int Stream(ReadOnlySpan<byte> input, int at, Span<byte> output, ref int done, Lzma2Decoder decoder)
+    // Returns where the stream ends, or -1 when a partial decode has filled the output.
+    private static int Stream(ReadOnlySpan<byte> input, int at, Span<byte> output, ref int done, Lzma2Decoder decoder, bool partial)
     {
         if (input.Length - at < HeaderSize || !input.Slice(at, 6).SequenceEqual(HeaderMagic))
         {
@@ -218,7 +223,12 @@ internal static class XzDecoder
             }
 
             int start = done;
-            (int next, long unpadded) = Block(input, at, output, ref done, decoder, check, checkSize);
+            (int next, long unpadded) = Block(input, at, output, ref done, decoder, check, checkSize, partial);
+            if (next < 0)
+            {
+                return -1;
+            }
+
             at = next;
             long uncompressed = done - start;
             blocksUnpadded += unpadded;
@@ -279,7 +289,7 @@ internal static class XzDecoder
     }
 
     private static (int Next, long Unpadded) Block(ReadOnlySpan<byte> input, int at, Span<byte> output, ref int done,
-        Lzma2Decoder decoder, int check, int checkSize)
+        Lzma2Decoder decoder, int check, int checkSize, bool partial)
     {
         int headerSize = (input[at] + 1) * 4;
         if (input.Length - at < headerSize)
@@ -351,30 +361,41 @@ internal static class XzDecoder
         at += headerSize;
         int start = done;
         int limit = uncompressedSize >= 0 ? (int)Math.Min(output.Length, start + uncompressedSize) : output.Length;
-        if (uncompressedSize > output.Length - start)
+        if (uncompressedSize > output.Length - start && !partial)
         {
             throw Corrupt($"A block holds {uncompressedSize} bytes, more than the {output.Length - start} the output has room for.");
         }
 
-        ReadOnlySpan<byte> data = compressedSize >= 0
-            ? (compressedSize <= input.Length - at ? input.Slice(at, (int)compressedSize) : throw Corrupt("A block runs past the end of the data."))
-            : input[at..];
-        int used = decoder.Decode(data, output[..limit], start, out int end);
-        if ((compressedSize >= 0 && used != compressedSize) || (uncompressedSize >= 0 && end - start != uncompressedSize))
+        ReadOnlySpan<byte> data = compressedSize >= 0 && compressedSize <= input.Length - at ? input.Slice(at, (int)compressedSize)
+            : compressedSize < 0 || partial ? input[at..]
+            : throw Corrupt("A block runs past the end of the data.");
+        int used;
+        int end;
+        try
+        {
+            used = decoder.Decode(data, output[..limit], start, out end, partial);
+        }
+        catch (CorruptDataException) when (partial)
+        {
+            done = decoder.Reached;
+            UndoDelta(output[start..done], delta);
+            throw;
+        }
+
+        // A partial decode that filled the output keeps what it has: the rest of the block and its check are not wanted.
+        if (used < 0 && limit == output.Length)
+        {
+            UndoDelta(output[start..end], delta);
+            done = end;
+            return (-1, 0);
+        }
+
+        if (used < 0 || (compressedSize >= 0 && used != compressedSize) || (uncompressedSize >= 0 && end - start != uncompressedSize))
         {
             throw Corrupt("A block's sizes do not match its header.");
         }
 
-        if (delta > 0)
-        {
-            // The delta filter came first when encoding, so it is undone last: each byte adds the one a distance before.
-            Span<byte> block = output[start..end];
-            for (int i = delta; i < block.Length; i++)
-            {
-                block[i] += block[i - delta];
-            }
-        }
-
+        UndoDelta(output[start..end], delta);
         done = end;
         long unpadded = headerSize + used + checkSize;
         at = Pad(input, at + used, used);
@@ -385,6 +406,18 @@ internal static class XzDecoder
 
         Verify(check, output[start..end], input.Slice(at, checkSize));
         return (at + checkSize, unpadded);
+    }
+
+    // The delta filter came first when encoding, so it is undone last: each byte adds the one a distance before.
+    private static void UndoDelta(Span<byte> block, int delta)
+    {
+        if (delta > 0)
+        {
+            for (int i = delta; i < block.Length; i++)
+            {
+                block[i] += block[i - delta];
+            }
+        }
     }
 
     private static void Verify(int check, ReadOnlySpan<byte> data, ReadOnlySpan<byte> expected)

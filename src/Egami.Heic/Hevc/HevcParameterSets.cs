@@ -171,11 +171,12 @@ internal sealed class HevcVps
             }
 
             uint hrdCount = r.Ue("vps_num_hrd_parameters", 1024);
+            (bool Nal, bool Vcl, bool SubPic) fields = default;
             for (int i = 0; i < hrdCount; i++)
             {
                 r.Ue("hrd_layer_set_idx[i]");
                 bool common = i == 0 || r.Flag("cprms_present_flag[i]");
-                HevcVui.ReadHrd(r, common, maxSubLayersMinus1);
+                fields = HevcVui.ReadHrd(r, common, maxSubLayersMinus1, fields);
             }
         }
 
@@ -248,9 +249,15 @@ internal sealed class HevcVui : NalVui
     }
 
     /// <summary>Reads hrd_parameters() (H.265 E.2.2), which intra decoding does not use.</summary>
-    internal static void ReadHrd(NalBitReader r, bool commonInfPresent, int maxSubLayersMinus1)
+    /// <param name="r">The reader.</param>
+    /// <param name="commonInfPresent">Whether the structure has its common fields.</param>
+    /// <param name="maxSubLayersMinus1">The last sub-layer it describes.</param>
+    /// <param name="previous">The common fields of the structure before it, which one without its own takes (7.4.3.1).</param>
+    /// <returns>Whether it has NAL, VCL and sub-picture parameters.</returns>
+    internal static (bool Nal, bool Vcl, bool SubPic) ReadHrd(NalBitReader r, bool commonInfPresent, int maxSubLayersMinus1,
+        (bool Nal, bool Vcl, bool SubPic) previous = default)
     {
-        bool nal = false, vcl = false, subPic = false;
+        (bool nal, bool vcl, bool subPic) = commonInfPresent ? default : previous;
         if (commonInfPresent)
         {
             nal = r.Flag("nal_hrd_parameters_present_flag");
@@ -313,6 +320,8 @@ internal sealed class HevcVui : NalVui
                 }
             }
         }
+
+        return (nal, vcl, subPic);
     }
 }
 
