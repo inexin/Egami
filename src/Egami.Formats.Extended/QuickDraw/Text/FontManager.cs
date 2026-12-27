@@ -332,7 +332,7 @@ internal static class FontManager
         }
 
         // The remaining stretch: text scale x requested / actual size, as 8.8 rounded.
-        int actual = found.ActualSize & 0x7F;
+        int actual = found.ActualSize;
         int sizeRatio = FixedMath.FixRatio((short)size, (short)actual);
         int Out(int n, int d) => (FixedMath.FixMul(FixedMath.FixRatio((short)n, (short)d), sizeRatio) + 0x80) >> 8;
         // Mac OS 9: the folded ratio times (folded size << 16) / strike size, multiplied half up, capped at $7FFF.
