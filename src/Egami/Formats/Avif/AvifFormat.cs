@@ -193,6 +193,15 @@ public sealed class AvifDetails : FormatDetails
         };
     }
 
+    /// <summary>Gets where the AV1 sequence header says 4:2:0 chroma sits, or null when it does not say or the chroma is not 4:2:0.</summary>
+    internal static ChromaSiting? Siting(ChromaFormat chroma, Av1.Av1SequenceHeader sequence) =>
+        chroma != ChromaFormat.Yuv420 ? null : sequence.ChromaSamplePosition switch
+        {
+            1 => Pixels.ChromaSiting.Left,
+            2 => Pixels.ChromaSiting.TopLeft,
+            _ => null,
+        };
+
     /// <summary>Gets the details of a file whose structure has been read.</summary>
     internal static AvifDetails From(AvifFile file)
     {
@@ -206,12 +215,7 @@ public sealed class AvifDetails : FormatDetails
             BitDepth = file.BitDepth,
             HasSampleTransform = file.SampleTransform is not null,
             Chroma = file.Config.Chroma,
-            ChromaSiting = file.Config.Chroma != ChromaFormat.Yuv420 ? null : file.Sequence.ChromaSamplePosition switch
-            {
-                1 => Pixels.ChromaSiting.Left,
-                2 => Pixels.ChromaSiting.TopLeft,
-                _ => null,
-            },
+            ChromaSiting = Siting(file.Config.Chroma, file.Sequence),
             CodePoints = file.CodePoints,
             HasAlpha = file.Alpha is not null,
             AlphaPremultiplied = file.AlphaPremultiplied,
@@ -387,7 +391,8 @@ public sealed class AvifWriterOptions : WriterOptions
     /// deeper ones; a lossless file of deeper pixels takes the depth of the AVIF file they were read from, else 12. 16 bits, which
     /// AV1 cannot code, are written as a sample transform (AVIF 1.2.0): lossless as an 8-bit image of the high bytes and a hidden
     /// 8-bit image of the low bytes, lossy as a 12-bit image and a hidden 8-bit residual that overlaps it by 4 bits. Readers without
-    /// sample transforms show the 8- or 12-bit image.
+    /// sample transforms show the 8- or 12-bit image. Animations have no sample transform: 16 bits are written at 12, and
+    /// <c>Avif.BitDepthReduced</c> is reported.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not 8, 10, 12 or 16.</exception>
     /// <example>
@@ -412,8 +417,8 @@ public sealed class AvifWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets the size of the cells of a grid image, or <see langword="null"/> (the default) to write one frame up to 8192 x 4352
-    /// and a grid of equal cells only for larger images. A grid holds at most 256 columns and 256 rows: the cells of an image
-    /// that would need more are made only as much larger as needed.
+    /// and a grid of equal cells only for larger images. A grid holds at most 256 columns, 256 rows and 65,535 cells: the
+    /// cells of an image that would need more are made only as much larger as needed.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">A side is below 64 or above 8192.</exception>
     public Size? GridTileSize

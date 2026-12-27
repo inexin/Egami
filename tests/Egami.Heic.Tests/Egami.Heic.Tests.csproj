@@ -28,6 +28,8 @@
     <None Include="../images/heic/**/*" LinkBase="images/heic" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hevc/b.h265" Link="video/corpus/hevc/b.h265" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../video/corpus/hevc/main10.h265" Link="video/corpus/hevc/main10.h265" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/hevc/open-gop.h265" Link="video/corpus/hevc/open-gop.h265" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../video/corpus/hevc/slices.h265" Link="video/corpus/hevc/slices.h265" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/heic/manifest.json" Link="reference/heic/manifest.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/heic/*.png" LinkBase="reference/heic" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../reference/heic/hm-headers.json.gz" Link="reference/heic/hm-headers.json.gz" CopyToOutputDirectory="PreserveNewest" />

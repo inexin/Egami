@@ -1175,7 +1175,7 @@ static void ParseExif(Stream stream)
     _ = (exif.Orientation, exif.DateTaken, exif.CameraMake, exif.CameraModel, exif.Location, exif.Thumbnail.Length);
     foreach (ExifEntry entry in exif.Entries)
     {
-        if (entry.Type == ExifType.Ascii)
+        if (entry.Type is ExifType.Ascii or ExifType.Utf8)
         {
             _ = entry.AsString();
         }

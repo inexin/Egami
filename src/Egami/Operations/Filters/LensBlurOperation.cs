@@ -224,6 +224,20 @@ internal sealed class LensBlurOperation : IRasterOperation, INeedsNewPlane, ILin
                 }
 
                 int at = ty * n;
+                if (RowConverter<TPixel>.Ink && gain != 1)
+                {
+                    // CMYK rows hold inks: the gain is for the light each one leaves, 1 − ink.
+                    for (int tx = 0; tx < n; tx++)
+                    {
+                        re0[at + tx] = 1 - Lift(1 - row[tx * 4], gain, threshold);
+                        im0[at + tx] = 1 - Lift(1 - row[(tx * 4) + 1], gain, threshold);
+                        re1[at + tx] = 1 - Lift(1 - row[(tx * 4) + 2], gain, threshold);
+                        im1[at + tx] = 1 - Lift(1 - row[(tx * 4) + 3], gain, threshold);
+                    }
+
+                    continue;
+                }
+
                 for (int tx = 0; tx < n; tx++)
                 {
                     re0[at + tx] = Lift(row[tx * 4], gain, threshold);

@@ -1,4 +1,6 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 using Egami.Colors;
 using Egami.Metadata;
@@ -54,7 +56,7 @@ internal sealed class ToneMapOperation(ColorTransformOptions options, HdrMetadat
                 Span<TPixel> from = src.Row(y), to = dst.Row(y);
                 for (int x = 0; x < from.Length; x++)
                 {
-                    Vector4 v = from[x].ToScaled();
+                    Vector4 v = Finite(from[x].ToScaled());
                     float max = gray ? v.X : MathF.Max(v.X, MathF.Max(v.Y, v.Z));
                     float ratio = table.Ratio(max);
                     to[x] = TPixel.FromScaled(new Vector4(v.X * ratio, v.Y * ratio, v.Z * ratio, v.W));
@@ -63,7 +65,19 @@ internal sealed class ToneMapOperation(ColorTransformOptions options, HdrMetadat
         });
     }
 
-    public void UpdateMetadata(RasterMetadata metadata) => metadata.Hdr = null;
+    public void UpdateMetadata(RasterMetadata metadata, ColorModel? pixels) => metadata.Hdr = null;
+
+    // An infinite highlight is mapped as the brightest finite one, so it comes out at the target's peak. Alpha is left as it is.
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static Vector4 Finite(Vector4 v)
+    {
+        const float Most = 1e30f;
+
+        // The limit comes first, so NaN passes through as before.
+        Vector128<float> high = Vector128.Create(Most, Most, Most, float.PositiveInfinity);
+        Vector128<float> low = Vector128.Create(-Most, -Most, -Most, float.NegativeInfinity);
+        return Vector128.MaxNative(low, Vector128.MinNative(high, v.AsVector128())).AsVector4();
+    }
 
     // The file's curve, for pixels that are linear light in the raster's primaries, 1 being the curve's reference white.
     private CompiledTransform? CurveFor(bool gray)
@@ -103,7 +117,7 @@ internal sealed class ToneMapOperation(ColorTransformOptions options, HdrMetadat
                     int n = Math.Min(Count, from.Length - x);
                     for (int i = 0; i < n; i++)
                     {
-                        Vector4 v = from[x + i].ToScaled();
+                        Vector4 v = Finite(from[x + i].ToScaled());
                         alpha[i] = v.W;
                         colors[i * channels] = v.X;
                         if (!gray)

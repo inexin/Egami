@@ -263,7 +263,7 @@ internal sealed partial class WebpReader : IFormatReader, IMetadataReader, IMeta
         target.Xmp = source.Xmp;
         target.Resolution = source.Resolution;
         target.LoopCount = source.LoopCount;
-        target.ColorSpace = ColorSpaceHint.Srgb;
+        target.ColorSpace = RasterMetadata.IsAdobeRgbCamera(source.Exif) ? ColorSpaceHint.Unknown : ColorSpaceHint.Srgb;
         target.WarningList.AddRange(source.WarningList);
     }
 }

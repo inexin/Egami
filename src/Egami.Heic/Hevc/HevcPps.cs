@@ -116,6 +116,9 @@ internal sealed class HevcPps
     /// <summary>Gets lists_modification_present_flag.</summary>
     internal bool ListsModificationPresent { get; private set; }
 
+    /// <summary>Gets whether a screen content coding tool is on, which is not decoded.</summary>
+    internal bool ScreenContentCoding { get; private set; }
+
     /// <summary>Gets slice_segment_header_extension_present_flag.</summary>
     internal bool SliceHeaderExtensionPresent { get; private set; }
 
@@ -222,10 +225,14 @@ internal sealed class HevcPps
         {
             bool range = r.Flag("pps_range_extension_flag");
             bool multilayer = r.Flag("pps_multilayer_extension_flag");
-            bool other = false;
+            bool other = false, threeD = false, screen = false;
             for (int i = 0; i < 6; i++)
             {
-                other |= r.Flag($"pps_extension_6bits[{i}]");
+                // The first two are pps_3d_extension_flag and pps_scc_extension_flag.
+                bool flag = r.Flag($"pps_extension_6bits[{i}]");
+                threeD |= flag && i == 0;
+                screen |= flag && i == 1;
+                other |= flag;
             }
 
             if (range)
@@ -252,6 +259,12 @@ internal sealed class HevcPps
 
                 pps.Log2SaoOffsetScaleLuma = (int)r.Ue("log2_sao_offset_scale_luma", 6);
                 pps.Log2SaoOffsetScaleChroma = (int)r.Ue("log2_sao_offset_scale_chroma", 6);
+            }
+
+            // pps_scc_extension() (7.3.2.3.3), which follows the multilayer and 3D extensions; those are not read.
+            if (screen && !multilayer && !threeD)
+            {
+                pps.ScreenContentCoding = r.Flag("pps_curr_pic_ref_enabled_flag") || r.Flag("residual_adaptive_colour_transform_enabled_flag");
             }
 
             if (multilayer || other)

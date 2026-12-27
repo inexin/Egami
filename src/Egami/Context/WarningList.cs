@@ -229,6 +229,46 @@ internal sealed class WarningList : IReadOnlyList<EgamiDiagnostic>
         CopyFrom(source);
     }
 
+    /// <summary>Gets how many entries were added, those the summaries count included.</summary>
+    internal int Added
+    {
+        get
+        {
+            int added = _count;
+            if (CappedIds is List<Capped> capped)
+            {
+                foreach (Capped id in capped)
+                {
+                    added += id.More;
+                }
+            }
+
+            return added;
+        }
+    }
+
+    /// <summary>
+    /// Takes <paramref name="source"/>'s entries again, when this list copied its first <paramref name="copied"/> and source has
+    /// gained more since. What was added to this list itself, past those, is kept. All count as delivered: source delivers its own.
+    /// </summary>
+    internal void Follow(WarningList source, int copied)
+    {
+        EgamiDiagnostic[] own = Items.AsSpan(copied, _count - copied).ToArray();
+        Action<EgamiDiagnostic>? sink = (_state as Extras)?.Sink;
+        CopyFrom(source);
+        foreach (EgamiDiagnostic item in own)
+        {
+            Add(item);
+        }
+
+        if (sink is not null)
+        {
+            GetExtras().Sink ??= sink;
+        }
+
+        _delivered = _count;
+    }
+
     /// <summary>Replaces this list's entries, cap, handler and delivery state with <paramref name="source"/>'s.</summary>
     internal void ReplaceWith(WarningList source)
     {

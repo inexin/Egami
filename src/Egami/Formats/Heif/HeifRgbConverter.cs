@@ -550,8 +550,9 @@ internal sealed class HeifRgbConverter : IHeifRgbConverter
 
             if (_floatUnmultiply)
             {
-                int unormA = Math.Min(aPlane![aRow + px], _yuvMax);
-                float ac = Math.Clamp(unormA / (float)_yuvMax, 0f, 1f);
+                // The alpha image may have another depth than the color.
+                int alphaMax = (1 << _alpha!.BitDepth) - 1;
+                float ac = Math.Min(aPlane![aRow + px], alphaMax) / (float)alphaMax;
                 if (ac == 0f)
                 {
                     (rc, gc, bc) = (0f, 0f, 0f);

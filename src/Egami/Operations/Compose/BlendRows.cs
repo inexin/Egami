@@ -142,7 +142,15 @@ internal readonly struct BlendRows<TPixel>
                 SwapRedBlue(d);
             }
 
-            _converter.Store(d, destination, opaque: false);
+            if (RowConverter<TPixel>.Floating)
+            {
+                // A float destination keeps values above 1.
+                _converter.StoreFloat(d, destination, 0);
+            }
+            else
+            {
+                _converter.Store(d, destination, opaque: false);
+            }
         }
         finally
         {

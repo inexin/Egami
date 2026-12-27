@@ -67,13 +67,11 @@ internal sealed class VignetteOperation : IRasterOperation, Scopes.IAreaStep
         float u = dx * invA2, v = dy * invB2;
         float f2 = (dx * u) + (dy * v);
         float gradient2 = (u * u) + (v * v);
-        if (!(gradient2 > MinGradient))
-        {
-            return 1;
-        }
-
+        // No point lies further inside than the short semi-axis; the first-order distance says otherwise near the center of a
+        // long ellipse, where it would jump between the two axes.
+        float deepest = -1 / MathF.Sqrt(Math.Max(invA2, invB2));
         float f = MathF.Sqrt(f2);
-        float distance = (f - 1) * f / MathF.Sqrt(gradient2);
+        float distance = gradient2 > MinGradient ? MathF.Max((f - 1) * f / MathF.Sqrt(gradient2), deepest) : deepest;
         float t = Math.Clamp(((distance / sigma) + Span) * Scale, 0, Steps);
         int i = (int)t;
         float w = t - i;
@@ -92,6 +90,7 @@ internal sealed class VignetteOperation : IRasterOperation, Scopes.IAreaStep
         {
             float v = dy * invB2, dyv = dy * v, vv = v * v;
             Vector256<float> lanes = Vector256.Create(0f, 1, 2, 3, 4, 5, 6, 7);
+            Vector256<float> deepest = Vector256.Create(-1 / MathF.Sqrt(Math.Max(invA2, invB2)));
             Vector256<float> a2 = Vector256.Create(invA2), one = Vector256<float>.One, min = Vector256.Create(MinGradient);
             Vector256<float> sigmas = Vector256.Create(sigma), half = Vector256.Create(0.5f), center = Vector256.Create(cx), span = Vector256.Create(Span), scale = Vector256.Create(Scale);
             Vector256<float> top = Vector256.Create((float)Steps);
@@ -106,14 +105,14 @@ internal sealed class VignetteOperation : IRasterOperation, Scopes.IAreaStep
                         Vector256<float> f2 = (dx * u) + Vector256.Create(dyv);
                         Vector256<float> gradient2 = (u * u) + Vector256.Create(vv);
                         Vector256<float> f = Vector256.Sqrt(f2);
-                        Vector256<float> distance = (f - one) * f / Vector256.Sqrt(gradient2);
+                        Vector256<float> distance = Vector256.ConditionalSelect(
+                            Vector256.GreaterThan(gradient2, min), Vector256.Max((f - one) * f / Vector256.Sqrt(gradient2), deepest), deepest);
                         Vector256<float> t = Vector256.Min(Vector256.Max(((distance / sigmas) + span) * scale, Vector256<float>.Zero), top);
                         Vector256<int> index = Vector256.ConvertToInt32(Vector256.Floor(t));
                         Vector256<float> w = t - Vector256.ConvertToSingle(index);
                         Vector256<float> p0 = Avx2.GatherVector256(table, index, 4);
                         Vector256<float> p1 = Avx2.GatherVector256(table + 1, index, 4);
                         Vector256<float> mask = p0 + (w * (p1 - p0));
-                        mask = Vector256.ConditionalSelect(Vector256.GreaterThan(gradient2, min), mask, one);
                         (one - mask).StoreUnsafe(ref coverage[i]);
                     }
                 }

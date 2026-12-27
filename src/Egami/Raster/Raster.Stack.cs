@@ -144,6 +144,8 @@ public abstract partial class Raster
             }
 
             RasterMetadata metadata = first.Metadata.Copy();
+            metadata.GainMap = null;
+            metadata.FormatDetails?.PixelsChanged();
             return new Raster<TPixel>([new Frame<TPixel>(plane, first.FrameMetadataAt(0).Copy())], metadata, context);
         }
 
