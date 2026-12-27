@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Numerics;
 using System.Runtime.CompilerServices;
+using System.Runtime.Intrinsics;
 
 using Egami.Operations.Color;
 
@@ -151,11 +152,15 @@ internal sealed class MatrixStage(ColorMatrix matrix) : FilterStage
 
 /// <summary>
 /// One curve per channel. Exact in double precision through <see cref="MapChannel"/>; on floats, each curve runs as a 4,096-entry
-/// table read with linear interpolation.
+/// table read with linear interpolation, except in the first cells, which are read exactly.
 /// </summary>
 internal sealed class CurveStage : FilterStage
 {
     internal const int TableSize = 4096;
+
+    // Curves such as gamma's are too steep next to 0 for straight lines between entries, so inputs below this entry are mapped
+    // exactly.
+    private const int ExactCells = 16;
 
     private readonly ToneCurve[] _curves;
     private readonly bool _stepped;
@@ -200,10 +205,29 @@ internal sealed class CurveStage : FilterStage
         }
 
         float[]? r = Table(context, 0), g = Table(context, 1), b = Table(context, 2), a = Table(context, 3);
+        // One test a pixel keeps the usual read free of it; a pixel with a value next to 0 takes the other one.
+        Vector128<float> near = Vector128.Create(ExactCells / (float)(TableSize - 1));
         foreach (ref Vector4 v in pixels)
         {
-            v = new Vector4(Read(r, v.X), Read(g, v.Y), Read(b, v.Z), Read(a, v.W));
+            v = Vector128.LessThanAny(v.AsVector128(), near)
+                ? ReadNearZero(r, g, b, a, v)
+                : new Vector4(Read(r, v.X), Read(g, v.Y), Read(b, v.Z), Read(a, v.W));
         }
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private Vector4 ReadNearZero(float[]? r, float[]? g, float[]? b, float[]? a, Vector4 v) =>
+        new(Exact(r, 0, v.X), Exact(g, 1, v.Y), Exact(b, 2, v.Z), Exact(a, 3, v.W));
+
+    private float Exact(float[]? table, int channel, float x)
+    {
+        float position = Clamp01(x) * (TableSize - 1);
+        if (table is null || !(position < ExactCells))
+        {
+            return Read(table, x);
+        }
+
+        return position > 0 ? (float)_curves[channel].Map(x) : table[0];
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
