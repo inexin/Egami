@@ -147,7 +147,8 @@ public sealed class DicomFile
     /// Writes the file again in the transfer syntax of <paramref name="options"/>, keeping every element (group lengths, which
     /// would no longer be right, are left out). Pixel data already in that transfer syntax, or native in a little-endian file
     /// written native, is copied as it is; any other is decoded and encoded again, with the photometric interpretation and bit
-    /// depth it then has. A lossy transfer syntax records itself in Lossy Image Compression, its ratio and method, and gives the
+    /// depth it then has. Compressed pixel data nested in a sequence, such as an Icon Image Sequence's, going into another
+    /// transfer syntax is written uncompressed (PS3.5 A.4). YBR_PARTIAL_422 and YBR_PARTIAL_420 pixel data is not encoded again. A lossy transfer syntax records itself in Lossy Image Compression, its ratio and method, and gives the
     /// image a new SOP Instance UID (PS3.3 C.7.6.1.1.5). The file meta information is made anew, keeping its other elements.
     /// </summary>
     /// <param name="stream">Where to write. It is left open.</param>

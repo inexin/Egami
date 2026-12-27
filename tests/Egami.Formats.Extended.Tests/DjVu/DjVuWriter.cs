@@ -21,6 +21,12 @@ internal static class DjVuWriter
     private static byte[] Form(string type, IEnumerable<byte[]> chunks)
         => Chunk("FORM", [.. Encoding.ASCII.GetBytes(type), .. chunks.SelectMany(c => c)]);
 
+    /// <summary>A shared file's FORM:DJVI with the chunks.</summary>
+    public static byte[] SharedForm(params byte[][] chunks) => Form("DJVI", chunks);
+
+    /// <summary>An INCL chunk naming the shared file.</summary>
+    public static byte[] Include(string id) => Chunk("INCL", Encoding.UTF8.GetBytes(id));
+
     public static byte[] Info(int width, int height) => Chunk("INFO", [(byte)(width >> 8), (byte)width, (byte)(height >> 8), (byte)height, 26, 0, 44, 1, 22, 1]);
 
     /// <summary>A single-page document of a width by height page with the chunks after its INFO.</summary>
@@ -240,7 +246,8 @@ internal static class DjVuWriter
 
         public void PassThrough(int bit)
         {
-            int z = 0x8000 + ((_a + _a + _a) >> 3);
+            // The split BZZ reads its block sizes and flags with.
+            int z = 0x8000 + (_a >> 1);
             if (bit == 0)
             {
                 Add(z - _a);
@@ -325,9 +332,20 @@ internal static class DjVuWriter
 
         private readonly int _pageHeight;
 
-        public Jb2(int width, int height)
+        /// <summary>
+        /// Starts a stream; with <paramref name="shared"/>, it first asks for that many shapes of a shared dictionary (record
+        /// 9), of the widths given.
+        /// </summary>
+        public Jb2(int width, int height, params int[] shared)
         {
             _pageHeight = height;
+            if (shared.Length > 0)
+            {
+                Number(Jb2Context.RecordType, 0, 11, 9);
+                Number(Jb2Context.DictionarySize, 0, Max, shared.Length);
+                _libraryWidths.AddRange(shared);
+            }
+
             Number(Jb2Context.RecordType, 0, 11, 0);
             Number(Jb2Context.ImageSize, 0, Max, width);
             Number(Jb2Context.ImageSize, 0, Max, height);

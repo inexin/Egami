@@ -47,7 +47,9 @@ text and film fields. The writers write them back, so a frame keeps its timecode
 DPX is written 10-bit, big endian and filled three samples to a word (packing 1, method A) unless the details or
 `DpxWriterOptions` say otherwise: `BitsPerSample` picks 8, 10, 12 or 16, `BigEndian` the byte order and `Transfer` the
 transfer and colorimetric codes. Without one, a raster read from DPX keeps its own, one read from Cineon is printing density,
-and any other is user defined. 12-bit samples are filled to 16-bit words. Cineon is always written 10-bit RGB, big endian.
+and any other is user defined; a raster of linear light, as loaded with `Linearize`, is written as linear instead of printing
+density or logarithmic. 12-bit samples are filled to 16-bit words. Cineon is always written 10-bit RGB, big endian.
+A Cineon file only means printing density, so a raster of linear light is converted to it on save, with the constants above.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#dpx-save)]
 
@@ -59,7 +61,7 @@ A DPX file may hold up to eight image elements, such as a colour and a matte, or
 one Egami reads; `Raster.Probe` counts them in `ImageCount`, LoadAll gives every one, and `DpxReaderOptions.Element` picks one.
 Elements in a layout Egami does not read (composite video, the generic 2 to 8-component descriptors and user-defined ones) are skipped. A file whose
 orientation is bottom-up or right to left loads upright; the four orientations that swap rows and columns load as stored, with
-the warning `Dpx.OrientationIgnored`.
+the warning `Dpx.OrientationIgnored`. An orientation of all ones (undefined) is left to right, top to bottom.
 
 Rows decode from the input as `RasterDecoder` asks for them; a bottom-up or run-length coded element reads whole first. A
 lenient read of a file that ends early keeps the rows it has and leaves the rest black, with the warning `Dpx.RowsMissing` or

@@ -201,8 +201,9 @@ internal sealed class DicomDisplay
         Details.AppliedModalityLut = modality is not null;
         Func<long, double> toModality = modality is not null ? x => modality.Lookup(x) : x => (x * slope) + intercept;
         Func<double, double> value;
-        if (_options.Values == DicomValues.Stored)
+        if (_options.Values == DicomValues.Stored || _info.IsPalette)
         {
+            // Palette indices without their tables are names of entries, not measurements to rescale or window.
             value = static m => m;
             toModality = static x => x;
         }
@@ -295,7 +296,7 @@ internal sealed class DicomDisplay
     /// <summary>Returns the window to use: the one asked for, or the first with a usable width.</summary>
     private static int? Valid(DicomFrameParameters p, int index)
     {
-        if (p.Widths[index] > 0 || (p.Function == DicomWindowFunction.Linear && p.Widths[index] >= 0))
+        if (p.Widths[index] > 0)
         {
             return index;
         }

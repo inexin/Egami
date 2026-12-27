@@ -202,7 +202,7 @@ public sealed class FitsFile
         where T : unmanaged, System.Numerics.IFloatingPointIeee754<T>
     {
         long start = Math.Min(hdu.DataStart, _data.Length);
-        ReadOnlySpan<byte> data = _data.Span.Slice((int)start, (int)Math.Min(hdu.DataLength, _data.Length - start));
+        ReadOnlyMemory<byte> data = _data.Slice((int)start, (int)Math.Min(hdu.DataLength, _data.Length - start));
         if (hdu.Kind == FitsHduKind.CompressedImage)
         {
             FitsTiles.Decode(data, hdu, values, first, planes, default);
@@ -210,7 +210,7 @@ public sealed class FitsFile
         else
         {
             long skip = first * hdu.Width * hdu.Height * (Math.Abs(hdu.Bitpix) / 8);
-            FitsData.Decode(data[(int)Math.Min(skip, data.Length)..], hdu.Bitpix, hdu.Scale, hdu.Zero, hdu.Blank, values);
+            FitsData.Decode(data.Span[(int)Math.Min(skip, data.Length)..], hdu.Bitpix, hdu.Scale, hdu.Zero, hdu.Blank, values);
         }
     }
 }

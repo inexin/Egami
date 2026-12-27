@@ -121,6 +121,8 @@ public enum DicomDateRetention
     /// <summary>
     /// Every date (DA, and the date of DT) moves back by the same 1 to 3650 days, made from the key and the original Patient ID,
     /// so intervals between a patient's studies stay; times of day are kept (0028,0303 <c>MODIFIED</c>): the Modified Dates Option.
+    /// A value the option cannot move, such as a date that is not a full date or a time stamp held as bytes, gets the basic
+    /// profile's action and a <c>Dicom.BadDate</c> warning.
     /// </summary>
     Modified,
 }

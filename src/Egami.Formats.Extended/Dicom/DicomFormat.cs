@@ -12,7 +12,7 @@ namespace Egami.Formats.Extended.Dicom;
 /// <see cref="ExtendedContextExtensions.WithDicom"/>; in preview. A load gives one frame as a viewer shows it (see
 /// <see cref="DicomReaderOptions"/>), each frame of a multi-frame file is an image of its own for
 /// <see cref="Raster.LoadAll(Stream, EgamiContext?, ReaderOptions?)"/>, and <see cref="DicomFile"/> reads every element. A save
-/// writes a Secondary Capture image (see <see cref="DicomWriterOptions"/>).
+/// writes a Secondary Capture image (see <see cref="DicomWriterOptions"/>) of at most 65535 × 65535 pixels.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/Dicom.cs" region="dicom-pixels"/>
@@ -195,16 +195,25 @@ internal sealed class DicomReader : ExtendedReader, IMultiImageReader, IFormatRe
         public Rows(EgamiInput input, DicomReaderOptions options, DicomFile file, DicomImageInfo info, DicomDisplay display)
             : base(input, options, DicomFormat.Info, "Dicom", info.Columns, info.Rows)
         {
-            foreach (EgamiDiagnostic warning in file.Warnings)
+            try
             {
-                input.Warn(Metadata, warning.Id, warning.Message, warning.Offset);
-            }
+                foreach (EgamiDiagnostic warning in file.Warnings)
+                {
+                    input.Warn(Metadata, warning.Id, warning.Message, warning.Offset);
+                }
 
-            void Note(string name, string message) => input.Warn(Metadata, $"Dicom.{name}", message);
-            DicomPixelDecoder decoder = new(info, input, options, Note);
-            Raster<Rgb8>? rgb = options.Values == DicomValues.Display && typeof(TNatural) == typeof(Rgb8) ? decoder.DecodeJpegRgb(options.Frame) : null;
-            _render = rgb is not null ? new RasterRender(rgb) : display.Render(decoder.Decode(options.Frame), Note);
-            Metadata.FormatDetails = display.Details;
+                void Note(string name, string message) => input.Warn(Metadata, $"Dicom.{name}", message);
+                DicomPixelDecoder decoder = new(info, input, options, Note);
+                Raster<Rgb8>? rgb = options.Values == DicomValues.Display && typeof(TNatural) == typeof(Rgb8) ? decoder.DecodeJpegRgb(options.Frame) : null;
+                _render = rgb is not null ? new RasterRender(rgb) : display.Render(decoder.Decode(options.Frame), Note);
+                Metadata.FormatDetails = display.Details;
+            }
+            catch
+            {
+                // Nobody gets the reader to dispose, so its rented row goes back here.
+                Dispose();
+                throw;
+            }
         }
 
         protected override void Dispose(bool disposing)

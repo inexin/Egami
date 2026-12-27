@@ -32,7 +32,7 @@ internal static class Bzz
             int size = 0;
             for (int i = 0; i < 24; i++)
             {
-                size = (size << 1) | zp.DecodePassThrough();
+                size = (size << 1) | zp.DecodeBlockHeaderBit();
             }
 
             if (size == 0)
@@ -71,9 +71,9 @@ internal static class Bzz
     private static int DecodeBlock(ZpDecoder zp, byte[] contexts, byte[] block)
     {
         int shift = 0;
-        if (zp.DecodePassThrough() != 0)
+        if (zp.DecodeBlockHeaderBit() != 0)
         {
-            shift = zp.DecodePassThrough() != 0 ? 2 : 1;
+            shift = zp.DecodeBlockHeaderBit() != 0 ? 2 : 1;
         }
 
         Span<byte> mtf = stackalloc byte[256];

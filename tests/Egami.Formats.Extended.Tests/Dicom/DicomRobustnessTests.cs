@@ -93,7 +93,7 @@ public sealed class DicomRobustnessTests
     [Fact]
     public void SegmentedPaletteCopiesATruncatedSegmentUpToTheEndOfTheData()
     {
-        DicomLut? lut = Segmented(256, [2, 1, 1, 0, 0, 100, 5]);
+        DicomLut? lut = Segmented(256, [2, 1, 8, 0, 0, 100, 5]);
 
         Assert.Equal([5, 5], lut!.Entries);
     }

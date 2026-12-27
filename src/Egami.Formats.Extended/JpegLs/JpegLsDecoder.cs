@@ -91,28 +91,58 @@ internal sealed class JpegLsDecoder
         _scan.DecodeGroup(sink, strict);
     }
 
-    /// <summary>Decodes every scan into <paramref name="sink"/>; components no scan holds are left as they are.</summary>
-    public void DecodeAll(JpegLsLineSink sink, bool strict)
+    /// <summary>
+    /// Decodes every scan into <paramref name="sink"/>; components no scan holds are left as they are. A frame codes each
+    /// component in one scan (T.87), so scans decode components again only as many times as the frame has components: the work
+    /// stays in proportion to the image, however many scans the data holds.
+    /// </summary>
+    public void DecodeAll(JpegLsLineSink sink, bool strict, CancellationToken cancellationToken = default)
     {
         HashSet<int> seen = [];
+        HashSet<int> repeated = [];
+        int repeats = 0;
+        bool skipped = false;
         while (_scan is not null)
         {
             foreach (JpegLsComponent component in _scan.Components)
             {
                 if (!seen.Add(component.Id))
                 {
-                    _warn("ScanRepeated", $"Component {component.Id} is in more than one scan; the later one wins.");
+                    repeats++;
+                    if (repeated.Add(component.Id))
+                    {
+                        _warn("ScanRepeated", $"Component {component.Id} is in more than one scan; the later one wins.");
+                    }
                 }
             }
 
             while (!_scan.Done)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 _scan.DecodeGroup(sink, strict);
             }
 
             _at = _scan.End;
             _scan = null;
-            int sos = JpegLsSegments.NextScan(_data, _length, ref _at, Header, true, _warn);
+            int sos;
+            while ((sos = JpegLsSegments.NextScan(_data, _length, ref _at, Header, true, _warn)) >= 0
+                && repeats + Repeated(sos, seen) > Header.Components.Length)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (strict)
+                {
+                    throw new JpegLsDataException("The scans code components again more times than the frame has components.");
+                }
+
+                if (!skipped)
+                {
+                    skipped = true;
+                    _warn("ScanRepeated", "The scans code components again more times than the frame has components; the rest of them were not decoded.");
+                }
+
+                _at = EndOfScan(sos);
+            }
+
             if (sos >= 0)
             {
                 _scan = new JpegLsScanDecoder(_data, _length, sos, Header, _warn);
@@ -131,6 +161,62 @@ internal sealed class JpegLsDecoder
                 _warn("ComponentMissing", $"No scan holds component {component.Id}; it is left black.");
             }
         }
+    }
+
+    /// <summary>
+    /// Returns how many of the components the SOS segment at <paramref name="sos"/> names were decoded before, or are named
+    /// twice; 0 for a malformed one, which the scan decoder refuses.
+    /// </summary>
+    private int Repeated(int sos, HashSet<int> seen)
+    {
+        int size = (_data[sos] << 8) | _data[sos + 1];
+        int count = size > 2 ? _data[sos + 2] : 0;
+        if (size < 6 + (2 * count))
+        {
+            return 0;
+        }
+
+        Span<bool> named = stackalloc bool[256];
+        named.Clear();
+        int repeated = 0;
+        for (int i = 0; i < count; i++)
+        {
+            int id = _data[sos + 3 + (2 * i)];
+            if (named[id] || seen.Contains(id))
+            {
+                repeated++;
+            }
+
+            named[id] = true;
+        }
+
+        return repeated;
+    }
+
+    /// <summary>Returns where the coded data of the scan whose SOS segment is at <paramref name="sos"/> ends, without decoding it.</summary>
+    private int EndOfScan(int sos)
+    {
+        int at = sos + ((_data[sos] << 8) | _data[sos + 1]);
+        while (at < _length)
+        {
+            int ff = _data.AsSpan(at, _length - at).IndexOf((byte)0xFF);
+            if (ff < 0 || at + ff + 1 >= _length)
+            {
+                break;
+            }
+
+            // Coded data stuffs a 0 bit after 0xFF, so a marker is 0xFF and a byte of 0x80 or more; restarts are within the scan.
+            at += ff;
+            byte next = _data[at + 1];
+            if (next >= 0x80 && next != 0xFF && next is not (>= JpegLsMarker.Rst0 and <= JpegLsMarker.Rst0 + 7))
+            {
+                return at;
+            }
+
+            at++;
+        }
+
+        return _length;
     }
 
     private void Validate()

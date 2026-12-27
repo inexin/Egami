@@ -128,6 +128,86 @@ public sealed class FitsRobustnessTests
     }
 
     [Fact]
+    public void RefusesAnImageWhoseValuesCannotBeCounted()
+    {
+        byte[] file = Header(Card("SIMPLE", true), Card("BITPIX", 8), Card("NAXIS", 3), Card("NAXIS1", 64), Card("NAXIS2", 64), Card("NAXIS3", 1125899906842624L));
+
+        Assert.Throws<CorruptDataException>(() => FitsFile.Load(new MemoryStream(file)));
+    }
+
+    [Fact]
+    public void JoinsAStringOfManyContinueCardsOnce()
+    {
+        const int Count = 3000;
+        List<string> cards = [Card("SIMPLE", true), Card("BITPIX", 8), Card("NAXIS", 0), "LONGSTR = 'a&' / first"];
+        for (int i = 0; i < Count; i++)
+        {
+            cards.Add("CONTINUE  '" + new string('x', 60) + "&'" + (i < 2 ? " / c" : ""));
+        }
+
+        cards.Add("CONTINUE  'z'");
+        cards.Add(Card("AFTER", 1));
+        byte[] file = Header([.. cards]);
+
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        FitsFile fits = FitsFile.Load(new MemoryStream(file));
+
+        // Copying the string so far for every card would take hundreds of megabytes.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 20 << 20);
+        FitsHeader header = fits.Hdus[0].Header;
+        Assert.Equal("a" + new string('x', 60 * Count) + "z", header.GetString("LONGSTR"));
+        Assert.Equal("first c c", header.Find("LONGSTR")!.Comment);
+        Assert.Equal(1, header.GetInteger("AFTER"));
+    }
+
+    [Fact]
+    public void DecodesTilesThatShareOneArrayWithoutCopyingIt()
+    {
+        byte[] file = Overlapping(40);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        using Raster raster = Raster.Load(file, TestImages.Context, Strict);
+
+        // The file is read once; a copy of the shared array for every tile would be 40 MB more.
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 12 << 20);
+        Assert.Empty(raster.Metadata.Warnings);
+    }
+
+    [Fact]
+    public void LimitsTheCodedBytesTilesReadTogether()
+    {
+        byte[] file = Overlapping(200);
+
+        using Raster raster = Raster.Load(file, TestImages.Context);
+
+        Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Fits.TilesDamaged");
+        Assert.Throws<CorruptDataException>(() => Raster.Load(file, TestImages.Context, Strict));
+    }
+
+    /// <summary>A GZIP_1 image of one-pixel tiles whose descriptors all point at one array of 1 MB.</summary>
+    private static byte[] Overlapping(int tiles)
+    {
+        byte[] shared = new byte[1 << 20];
+        Gzip(Samples(16, [5])).CopyTo(shared, 0);
+        List<Tile> list = [new Tile(shared), .. Enumerable.Repeat(new Tile([]), tiles - 1)];
+        byte[] file = [.. Empty(), .. Compressed("GZIP_1", 16, [1, tiles], [1, 1], list)];
+
+        // The rows follow the two header blocks, each row one 8-byte descriptor: all become the first.
+        int rows = 2880 * 2;
+        while (file[rows] == ' ' || BinaryPrimitives.ReadInt32BigEndian(file.AsSpan(rows)) != shared.Length)
+        {
+            rows += 2880;
+        }
+
+        for (int i = 1; i < tiles; i++)
+        {
+            file.AsSpan(rows, 8).CopyTo(file.AsSpan(rows + (i * 8)));
+        }
+
+        return file;
+    }
+
+    [Fact]
     public void ReportsADescriptorWhoseEndOverflowsAsADamagedTile()
     {
         byte[] row = new byte[16];

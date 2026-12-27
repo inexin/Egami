@@ -162,7 +162,8 @@ public enum KtxTextureFormat
     /// <summary>
     /// Basis Universal ETC1S with BasisLZ supercompression: shared endpoint and selector codebooks
     /// (<see cref="Ktx2WriterOptions.BasisQuality"/> sets their size), the smallest files, transcodable to any GPU format. An
-    /// alpha channel gets its own slices when the raster has transparent pixels.
+    /// alpha channel gets its own slices when the raster has transparent pixels. One texture's images together hold at most
+    /// about 44 million 4 × 4 blocks, alpha blocks included; more throws <see cref="ArgumentException"/>.
     /// </summary>
     Etc1s,
 
@@ -302,7 +303,7 @@ public sealed class Ktx2WriterOptions : WriterOptions
     /// <summary>
     /// Gets whether to write the format's _SRGB form, or <see langword="null"/> (the default) to write it when the source texture
     /// was sRGB, or else when the raster is tagged sRGB. The 8-bit colour formats, BC1 to BC3, BC7, ETC1, ETC2, ASTC and the
-    /// Basis formats have one; for the others the default falls back to UNORM, and <see langword="true"/> throws.
+    /// Basis formats have one; for the others the default falls back to UNORM (the descriptor still names sRGB values as such), and <see langword="true"/> throws.
     /// </summary>
     public bool? Srgb { get; init; }
 

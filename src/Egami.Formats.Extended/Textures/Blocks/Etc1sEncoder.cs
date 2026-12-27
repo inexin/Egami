@@ -39,6 +39,18 @@ internal static class Etc1sEncoder
     /// <summary>Returns the codebook size quality <paramref name="quality"/> (1 to 255) asks for, before the number of blocks caps it.</summary>
     public static int CodebookSize(int quality) => (int)Math.Min(MaxCodebook, Math.Round(Math.Pow(2, 4 + (9.98 * (Math.Clamp(quality, 1, 255) - 1) / 254))));
 
+    /// <summary>Gets the most 4 × 4 blocks, alpha blocks included, that one texture's images may hold together.</summary>
+    public static int MaxBlocks => Array.MaxLength / 48;
+
+    /// <summary>Throws <see cref="ArgumentException"/> when <paramref name="blocks"/> is more than <see cref="MaxBlocks"/>.</summary>
+    public static void CheckBlocks(long blocks)
+    {
+        if (blocks > MaxBlocks)
+        {
+            throw new ArgumentException($"KTX 2: ETC1S encodes at most {MaxBlocks} blocks of 4 × 4 pixels, alpha blocks included; the images hold {blocks}.");
+        }
+    }
+
     /// <summary>
     /// Encodes <paramref name="images"/>, in KTX 2's order (mip level, then layer, face and depth slice), to ETC1S; with
     /// <paramref name="alpha"/> each image also gets an alpha slice. <paramref name="threads"/> caps the threads (−1: no cap).
@@ -48,6 +60,13 @@ internal static class Etc1sEncoder
         ParallelOptions options = new() { MaxDegreeOfParallelism = threads };
         effort = Math.Clamp(effort, 0, 6);
         List<(int BlocksX, int BlocksY, int Rgb, int Alpha)> layout = [];
+        long blocks = 0;
+        foreach (Etc1sImage image in images)
+        {
+            blocks += (image.Width + 3L) / 4 * ((image.Height + 3L) / 4) * (alpha ? 2 : 1);
+        }
+
+        CheckBlocks(blocks);
         int total = 0;
         foreach (Etc1sImage image in images)
         {

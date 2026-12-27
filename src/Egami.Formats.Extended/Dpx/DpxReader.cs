@@ -56,7 +56,7 @@ internal sealed class DpxReader : ExtendedReader, IMultiImageReader
             LinePadding = element.EndOfLinePadding,
             Details = header.Details(element),
             Linear = plan.Linearize || element.Transfer == DpxTransfer.Linear,
-            Orientation = header.Orientation,
+            Orientation = header.Turn,
         };
         return FilmRows.Open(input, options, source);
     }
@@ -180,7 +180,7 @@ internal sealed class DpxReader : ExtendedReader, IMultiImageReader
                 3 => floatOut ? RgbF32.Layout : wide ? Rgb16.Layout : Rgb8.Layout,
                 _ => floatOut ? RgbaF32.Layout : wide ? Rgba16.Layout : Rgba8.Layout,
             };
-            int orientation = header.Orientation;
+            int orientation = header.Turn;
             return new Plan
             {
                 Layout = layout,

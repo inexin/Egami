@@ -100,11 +100,18 @@ internal sealed class DicomCharacterSet
         }
 
         byte[] bytes = _single.GetBytes(text);
+
+        // ISO_IR 13 is JIS X 0201, one byte a character; the code page read for it also holds two-byte characters.
+        if (Terms[0] == "ISO_IR 13" && bytes.Any(b => b is (>= 0x80 and <= 0xA0) or >= 0xE0))
+        {
+            return null;
+        }
+
         return _single.GetString(bytes) == text ? bytes : null;
     }
 
-    /// <summary>Decodes a text value.</summary>
-    public string Decode(ReadOnlySpan<byte> value)
+    /// <summary>Decodes a text value of <paramref name="vr"/>, which says which characters delimit parts of it.</summary>
+    public string Decode(ReadOnlySpan<byte> value, DicomVR vr)
     {
         if (!Extended)
         {
@@ -136,8 +143,12 @@ internal sealed class DicomCharacterSet
                 continue;
             }
 
-            // Delimiters reset G0 to the initial set (PS3.5 6.1.2.5.3); in a two-byte 7-bit set they are part of a character.
-            if (!IsDouble(g0) && b is 0x5C or 0x3D or 0x5E or 0x0D or 0x0A or 0x09 or 0x0C)
+            // Controls and delimiters reset to the initial sets (PS3.5 6.1.2.5.3): '\' where an element may hold several values, '^' and
+            // '=' in person names. In a two-byte 7-bit set they are part of a character.
+            bool delimiter = b is 0x0D or 0x0A or 0x09 or 0x0C
+                || (b == 0x5C && vr is not (DicomVR.LT or DicomVR.ST or DicomVR.UT))
+                || (b is 0x3D or 0x5E && vr == DicomVR.PN);
+            if (!IsDouble(g0) && delimiter)
             {
                 Flush(text, value[start..(i + 1)], g0, g1);
                 g0 = _g0.Value;

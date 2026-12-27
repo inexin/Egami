@@ -28,9 +28,11 @@ components load their first four, with a warning.
 
 A lenient read of a damaged file keeps what decoded. Inside a file with restart markers, a restart interval that cannot be
 decoded is left black and decoding goes on at the next marker (`JpegLs.IntervalDamaged`); without them the rows from the
-damage on are left transparent black (`JpegLs.Damaged`). A file that ends early keeps its rows with `JpegLs.RowsMissing`. JPEG-LS
-has no check sums, so damage that still decodes gives wrong samples without a warning. A strict read throws
-`CorruptDataException` instead.
+damage on are left transparent black (`JpegLs.Damaged`); a file decoded whole keeps what had decoded before the damage. A
+scan that codes a component again replaces what the earlier one gave (`JpegLs.ScanRepeated`), but scans code components again
+only as many times as the image has components: the rest are not decoded, and a strict read throws. A file that ends early
+keeps its rows with `JpegLs.RowsMissing`. JPEG-LS has no check sums, so damage that still decodes gives wrong samples without
+a warning. A strict read throws `CorruptDataException` instead.
 
 ## Writing
 

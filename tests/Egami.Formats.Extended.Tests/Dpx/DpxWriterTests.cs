@@ -123,6 +123,29 @@ public sealed class DpxWriterTests
     }
 
     [Fact]
+    public void WritesLinearLightToCineonAsPrintingDensity()
+    {
+        using Raster<RgbF32> linear = Raster.Create<RgbF32>(3, 1);
+        linear.Metadata.ColorSpace = Metadata.ColorSpaceHint.Linear;
+        linear.Row(0)[0] = new RgbF32(0, 0.18f, 1);
+        linear.Row(0)[1] = new RgbF32(4, 100, -1);
+        linear.Row(0)[2] = new RgbF32(float.NaN, 0.5f, 0.01f);
+
+        byte[] file = TestImages.Save(linear, "Cineon");
+
+        // Black is code 95 and white 685; what the format cannot hold stops at codes 0 and 1023.
+        using Raster<Rgb16> codes = Raster.Load<Rgb16>(file, TestImages.Context);
+        Assert.Equal((95, 685), (Code(codes.Row(0)[0].R), Code(codes.Row(0)[0].B)));
+        Assert.Equal((1023, 0), (Code(codes.Row(0)[1].G), Code(codes.Row(0)[1].B)));
+        using Raster<RgbF32> back = Raster.Load<RgbF32>(file, TestImages.Context, new DpxReaderOptions { Linearize = true });
+        Assert.Equal(0.18f, back.Row(0)[0].G, 2);
+        Assert.Equal(4f, back.Row(0)[1].R, 1);
+        Assert.Equal(0.5f, back.Row(0)[2].G, 2);
+
+        static int Code(ushort value) => ((value * 1023) + 32767) / 65535;
+    }
+
+    [Fact]
     public void ReadsCineonPackingsAndOrientation()
     {
         // Rewrite a Cineon file Egami wrote as gray, packed bit to bit (packing 0, from the top of each word), bottom-up.
@@ -170,6 +193,47 @@ public sealed class DpxWriterTests
                 Assert.Equal((ushort)(((codes[(y * 5) + x] * 65535L) + 511) / 1023), back.Row(y)[x].L);
             }
         }
+    }
+
+    [Fact]
+    public void ReadsAnUndefinedCineonOrientationAsTopDown()
+    {
+        using Raster<Gray16> raster = Wide<Gray16>(5, 3);
+        byte[] file = TestImages.Save(raster, "Cineon");
+        using Raster expected = Raster.Load(file, TestImages.Context);
+        file[192] = 0xFF;
+
+        using Raster back = Raster.Load(file, TestImages.Context);
+
+        Assert.DoesNotContain(back.Metadata.Warnings, w => w.Id == "Cineon.OrientationIgnored");
+        using Raster<Rgb16> a = expected.As<Rgb16>();
+        using Raster<Rgb16> b = back.As<Rgb16>();
+        TestImages.AssertEqual(a, b);
+    }
+
+    [Theory]
+    [InlineData((int)DpxTransfer.PrintingDensity)]
+    [InlineData((int)DpxTransfer.Logarithmic)]
+    public void LabelsALinearizedFileSavedAgainAsLinear(int transfer)
+    {
+        uint[] samples = [95, 95, 95, 400, 400, 400, 685, 685, 685];
+        byte[] file = DpxFiles.Build(3, 1, true, 0, new DpxFiles.Element(50, 10, 1, samples, Transfer: transfer, Colorimetric: transfer));
+        DpxReaderOptions linearize = new() { Linearize = true };
+        using Raster<RgbF32> linear = Raster.Load<RgbF32>(file, TestImages.Context, linearize);
+
+        byte[] saved = TestImages.Save(linear, "DPX");
+
+        Assert.Equal((byte)DpxTransfer.Linear, saved[801]);
+        Assert.Equal((byte)DpxTransfer.Linear, saved[802]);
+
+        // Loading with Linearize again does not convert the samples a second time.
+        using Raster<RgbF32> again = Raster.Load<RgbF32>(saved, TestImages.Context, linearize);
+        Assert.Equal(linear.Row(0)[1].R, again.Row(0)[1].R, 2);
+        Assert.Equal(1, again.Row(0)[2].R, 2);
+
+        // A transfer the caller asks for is written as asked.
+        byte[] asked = TestImages.Save(linear, "DPX", new DpxWriterOptions { Transfer = DpxTransfer.PrintingDensity });
+        Assert.Equal((byte)DpxTransfer.PrintingDensity, asked[801]);
     }
 
     [Fact]

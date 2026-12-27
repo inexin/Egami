@@ -121,6 +121,12 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
         DdsDetails? ddsSource = first.Metadata.FormatDetails as DdsDetails;
         Target target = Choose(ktx, first);
         bool srgb = ktx.Srgb ?? ktxSource?.IsSrgb ?? ddsSource?.IsSrgb ?? TaggedSrgb(first.Metadata);
+
+        // A format without an sRGB form still says that its values are sRGB encoded; integer and depth data are numbers, and
+        // the BC4, BC5 and EAC blocks mostly hold heights, normals and masks, so only an sRGB tag says otherwise for them.
+        bool srgbValues = srgb && !target.IsData
+            && (first.Metadata.ColorSpace == ColorSpaceHint.Srgb || target.Format is not (KtxTextureFormat.Bc4 or KtxTextureFormat.Bc5
+                or KtxTextureFormat.EacR11 or KtxTextureFormat.EacR11Signed or KtxTextureFormat.EacRg11 or KtxTextureFormat.EacRg11Signed));
         if (srgb && !target.HasSrgb)
         {
             if (ktx.Srgb == true)
@@ -150,6 +156,17 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
         bool premultiplied = ktx.PremultipliedAlpha;
         int maxParallelism = Math.Max(1, first.Context.MaxParallelism);
         bool alpha = target.Format is KtxTextureFormat.Etc1s or KtxTextureFormat.Uastc && surfaces.Any(HasTransparency);
+        if (target.Format == KtxTextureFormat.Etc1s)
+        {
+            long blocks = 0;
+            for (int m = 0; m < mips; m++)
+            {
+                blocks += (Math.Max(1, width >> m) + 3L) / 4 * ((Math.Max(1, height >> m) + 3L) / 4) * count(m) * (alpha ? 2 : 1);
+            }
+
+            Etc1sEncoder.CheckBlocks(blocks);
+        }
+
         byte[][][] encoded = new byte[mips][][];
         for (int m = 0; m < mips; m++)
         {
@@ -202,14 +219,14 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
             };
         }
 
-        byte[] dfd = Dfd(target, srgb, alpha, premultiplied, first.Metadata);
+        byte[] dfd = Dfd(target, srgb || srgbValues, alpha, premultiplied, first.Metadata);
         byte[] kvd = KeyValues(depth > 0 ? "rdi" : "rd");
         Assemble(output, target.VkFor(srgb), target, width, height, depth, layers, faces, scheme, dfd, kvd, globalData, levels, uncompressed);
     }
 
     /// <summary>Returns the format to write: the options', a KTX or DDS source's own, or the one nearest the pixel type.</summary>
     private static Target Choose(Ktx2WriterOptions ktx, Raster first) =>
-        Target.For(ktx.Format ?? FromKtx(first.Metadata.FormatDetails as KtxDetails) ?? FromDds(first.Metadata.FormatDetails as DdsDetails) ?? FromPixels(first.Layout));
+        Target.For(ktx.Format ?? FromKtx(first) ?? FromDds(first.Metadata.FormatDetails as DdsDetails) ?? FromPixels(first.Layout));
 
     /// <summary>Returns whether any pixel of a raster with an alpha channel is not opaque.</summary>
     private static bool HasTransparency(Raster raster)
@@ -245,14 +262,28 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
         return metadata.ColorSpace is ColorSpaceHint.Unknown or ColorSpaceHint.Srgb;
     }
 
-    /// <summary>Returns a KTX or KTX 2 source's format when the writer can write it.</summary>
-    private static KtxTextureFormat? FromKtx(KtxDetails? details)
-    {
-        if (details is null)
-        {
-            return null;
-        }
+    /// <summary>Returns a KTX or KTX 2 source's format when the writer can write it and it holds the raster's channels.</summary>
+    private static KtxTextureFormat? FromKtx(Raster raster) =>
+        raster.Metadata.FormatDetails is KtxDetails details && OwnFormat(details) is KtxTextureFormat format
+            && (!raster.Layout.HasAlpha || Holds(format, details.Swizzle))
+            ? format
+            : null;
 
+    // A swizzle applied on load can leave pixels the file's own format has no room for: alpha taken from a colour channel,
+    // or colour in a format of one or two channels. The KTXswizzle key is not written.
+    private static bool Holds(KtxTextureFormat format, string swizzle) => swizzle == "rgba" || format switch
+    {
+        KtxTextureFormat.R8 or KtxTextureFormat.R16 or KtxTextureFormat.R32F or KtxTextureFormat.Bc4 or KtxTextureFormat.EacR11
+            or KtxTextureFormat.EacR11Signed => swizzle == "rrr1",
+        KtxTextureFormat.Rg8 or KtxTextureFormat.Rg16 or KtxTextureFormat.Bc5 or KtxTextureFormat.EacRg11 or KtxTextureFormat.EacRg11Signed => false,
+        KtxTextureFormat.Rgb8 or KtxTextureFormat.Rgb16 or KtxTextureFormat.RgbF32 or KtxTextureFormat.R11G11B10F or KtxTextureFormat.Rgb9E5
+            or KtxTextureFormat.Bgr565 or KtxTextureFormat.Bc6h or KtxTextureFormat.Bc6hSigned or KtxTextureFormat.Etc1 or KtxTextureFormat.Etc2Rgb
+            or KtxTextureFormat.Bc1 or KtxTextureFormat.Rgb10A2 or KtxTextureFormat.Bgra5551 => swizzle[3] is '1' or 'a',
+        _ => true,
+    };
+
+    private static KtxTextureFormat? OwnFormat(KtxDetails details)
+    {
         if (details.VkFormat == 0)
         {
             return details.FormatName.StartsWith("ETC1S", StringComparison.Ordinal) ? KtxTextureFormat.Etc1s

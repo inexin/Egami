@@ -103,7 +103,13 @@ internal static class FitsFiles
     public static byte[] Empty() => Header(Card("SIMPLE", true), Card("BITPIX", 8), Card("NAXIS", 0), Card("EXTEND", true));
 
     /// <summary>One tile's coded bytes, and its optional scale, zero and blank.</summary>
-    public sealed record Tile(byte[] Data, double? Scale = null, double? Zero = null, int? Blank = null, byte[]? Floats = null);
+    public sealed record Tile(byte[] Data, double? Scale = null, double? Zero = null, int? Blank = null, byte[]? Floats = null)
+    {
+        /// <summary>Gets the values the tile keeps as they are in <c>UNCOMPRESSED_DATA</c>, whose elements are <see cref="PlainElement"/>.</summary>
+        public byte[]? Plain { get; init; }
+
+        public char PlainElement { get; init; } = 'B';
+    }
 
     /// <summary>
     /// A tile-compressed image extension: a binary table with one row a tile and the coded bytes in the heap, as the tiled-image
@@ -115,6 +121,12 @@ internal static class FitsFiles
         bool blanks = tiles.Any(t => t.Blank is not null);
         bool floats = tiles.Any(t => t.Floats is not null);
         List<(string Name, string Form, int Width)> columns = [("COMPRESSED_DATA", $"1P{element}", 8)];
+        char? plain = tiles.FirstOrDefault(t => t.Plain is not null)?.PlainElement;
+        if (plain is not null)
+        {
+            columns.Add(("UNCOMPRESSED_DATA", $"1P{plain}", 8));
+        }
+
         if (floats)
         {
             columns.Add(("GZIP_COMPRESSED_DATA", "1PB", 8));
@@ -142,6 +154,15 @@ internal static class FitsFiles
             BinaryPrimitives.WriteInt32BigEndian(b[4..], heap.Count);
             rows.AddRange(b.ToArray());
             heap.AddRange(t.Data);
+            if (plain is not null)
+            {
+                byte[] p = t.Plain ?? [];
+                BinaryPrimitives.WriteInt32BigEndian(b, p.Length / (t.PlainElement switch { 'I' => 2, 'J' or 'E' => 4, 'K' or 'D' => 8, _ => 1 }));
+                BinaryPrimitives.WriteInt32BigEndian(b[4..], heap.Count);
+                rows.AddRange(b.ToArray());
+                heap.AddRange(p);
+            }
+
             if (floats)
             {
                 byte[] f = t.Floats ?? [];

@@ -37,6 +37,7 @@ internal static class FitsHeaderReader
         long start = input.Position;
         byte[] block = new byte[Block];
         List<FitsCard> cards = [];
+        LongString continued = new();
         for (int b = 0; ; b++)
         {
             int got = ReadBlock(input, block);
@@ -69,11 +70,12 @@ internal static class FitsHeaderReader
                 ReadOnlySpan<byte> card = block.AsSpan(c, CardLength);
                 if (card.StartsWith("END"u8) && card[3..].IndexOfAnyExcept((byte)' ') < 0)
                 {
+                    continued.Finish(cards);
                     FitsHdu hdu = FitsHdu.Create(index, new FitsHeader(cards), start, input.Position, input);
                     return hdu;
                 }
 
-                Add(cards, card);
+                Add(cards, card, continued);
             }
 
             if (b + 1 >= MaxBlocks)
@@ -104,22 +106,21 @@ internal static class FitsHeaderReader
     }
 
     /// <summary>Parses a card and adds it, joining a <c>CONTINUE</c> card to the long string before it.</summary>
-    internal static void Add(List<FitsCard> cards, ReadOnlySpan<byte> card)
+    private static void Add(List<FitsCard> cards, ReadOnlySpan<byte> card, LongString continued)
     {
         string text = Encoding.Latin1.GetString(card);
         string keyword = text[..8].TrimEnd();
-        if (keyword == "CONTINUE" && cards.Count > 0 && cards[^1].Value is string previous && previous.EndsWith('&'))
+        if (keyword == "CONTINUE" && cards.Count > 0 && continued.Continues(cards[^1]))
         {
             (object? more, string? comment) = ParseValue(text[8..]);
             if (more is string next)
             {
-                FitsCard last = cards[^1];
-                string? joined = last.Comment is null ? comment : comment is null ? last.Comment : last.Comment + " " + comment;
-                cards[^1] = last with { Value = previous[..^1] + next, Comment = joined };
+                continued.Append(cards[^1], next, comment);
                 return;
             }
         }
 
+        continued.Finish(cards);
         if (keyword == "HIERARCH")
         {
             int equals = text.IndexOf('=', 9);
@@ -210,6 +211,48 @@ internal static class FitsHeaderReader
         }
 
         return (value, comment);
+    }
+
+    /// <summary>
+    /// The long string the last card's <c>CONTINUE</c> cards build: the pieces are gathered and the card is made once, when
+    /// they end, as making it anew for every piece would copy the string so far each time.
+    /// </summary>
+    private sealed class LongString
+    {
+        private readonly StringBuilder _value = new();
+        private readonly StringBuilder _comment = new();
+        private bool _open;
+
+        /// <summary>Returns whether the string so far, or the last card's, ends in <c>&amp;</c>, so a piece may follow.</summary>
+        public bool Continues(FitsCard last)
+            => _open ? _value.Length > 0 && _value[^1] == '&' : last.Value is string s && s.EndsWith('&');
+
+        public void Append(FitsCard last, string next, string? comment)
+        {
+            if (!_open)
+            {
+                _open = true;
+                _value.Clear().Append((string)last.Value!);
+                _comment.Clear().Append(last.Comment);
+            }
+
+            _value.Length--;
+            _value.Append(next);
+            if (comment is not null)
+            {
+                _comment.Append(_comment.Length > 0 ? " " : "").Append(comment);
+            }
+        }
+
+        /// <summary>Gives the last card the string gathered for it, if any.</summary>
+        public void Finish(List<FitsCard> cards)
+        {
+            if (_open)
+            {
+                _open = false;
+                cards[^1] = cards[^1] with { Value = _value.ToString(), Comment = _comment.Length > 0 ? _comment.ToString() : null };
+            }
+        }
     }
 
     private static object? Typed(string token)

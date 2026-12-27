@@ -69,6 +69,20 @@ internal sealed class DpxSamples
     private const double Density = 0.002;
     private const double NegativeGamma = 0.6;
 
+    /// <summary>Returns the 10-bit printing-density code value of linear light, the inverse of linearizing it.</summary>
+    public static int PrintingDensityCode(float linear)
+    {
+        // 1 / gain is what reference black stands below reference white in linear light.
+        double black = Math.Pow(10, (RefBlack - RefWhite) * Density / NegativeGamma);
+        double light = (linear * (1 - black)) + black;
+        if (!(light > 0))
+        {
+            return 0;
+        }
+
+        return (int)Math.Clamp(Math.Round(RefWhite + (Math.Log10(light) * NegativeGamma / Density)), 0, 1023);
+    }
+
     private readonly int _width;
     private readonly int _pixelSamples;
     private readonly int _outChannels;

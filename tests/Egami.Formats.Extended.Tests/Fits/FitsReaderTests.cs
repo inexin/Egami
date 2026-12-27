@@ -319,6 +319,79 @@ public sealed class FitsReaderTests
         AssertDecodes(file, values, "NOCOMPRESS", zbitpix);
     }
 
+    [Theory]
+    [InlineData("RICE_1", 16, 'I')]
+    [InlineData("GZIP_1", 32, 'J')]
+    [InlineData("PLIO_1", 16, 'B')]
+    [InlineData("GZIP_2", -32, 'B')]
+    public void ReadsATileKeptUncompressedBesideCompressedOnes(string type, int zbitpix, char element)
+    {
+        // A tile that could not be compressed has an empty array and its values as they are, BSCALE, BZERO and BLANK applying.
+        double[] stored = [-300, 0, 7, 1234];
+        List<Tile> tiles = [new Tile([]) { Plain = Samples(zbitpix, stored), PlainElement = element }];
+        byte[] file = [.. Empty(), .. Compressed(type, zbitpix, [4, 1], [4, 1], tiles, 'B', Card("BSCALE", 2.0), Card("BZERO", 10.0), Card("BLANK", 7))];
+        IEnumerable<double> expected = stored.Select(v => zbitpix > 0 && v == 7 ? double.NaN : (v * (zbitpix > 0 ? 2 : 1)) + (zbitpix > 0 ? 10 : 0));
+
+        FitsFile fits = FitsFile.Load(new MemoryStream(file));
+
+        Assert.Equal(expected, fits.ReadValues(fits.Hdus[1]));
+    }
+
+    [Fact]
+    public void ReadsIntegersKeptInTheGzipColumn()
+    {
+        double[] stored = [-300, 0, 7, 1234];
+        List<Tile> tiles = [new Tile([], Floats: Gzip(Samples(16, stored)))];
+        byte[] file = [.. Empty(), .. Compressed("RICE_1", 16, [4, 1], [4, 1], tiles)];
+
+        FitsFile fits = FitsFile.Load(new MemoryStream(file));
+
+        Assert.Equal(stored, fits.ReadValues(fits.Hdus[1]));
+    }
+
+    [Theory]
+    [InlineData(1024, 1000)]
+    [InlineData(2048, 1000)]
+    public void ZScaleSamplesMoreThanOneColumn(int width, int height)
+    {
+        // A dark first column, as a mosaic border, on a sky of 500 to 599. The height makes the step between samples a
+        // whole number of rows.
+        byte[] file = Image(16, [width, height], Enumerable.Range(0, width * height).Select(i => i % width == 0 ? 0.0 : 500 + (i % 100 * 19 % 100)));
+
+        using Raster raster = Raster.Load(file, TestImages.Context, new FitsReaderOptions { Stretch = FitsStretch.ZScale });
+
+        FitsDetails details = (FitsDetails)raster.Metadata.FormatDetails!;
+        // The limits describe the sky, not the border, whose zeros alone would give 0 to 1.
+        Assert.InRange(details.StretchLow, 300, 560);
+        Assert.InRange(details.StretchHigh, 540, 700);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void KeepsTheImagesBeforeADamagedHeader(bool cut)
+    {
+        byte[] second = cut
+            ? [.. Header(Card("XTENSION", "IMAGE"), Card("BITPIX", 8), Card("NAXIS", 0), "COMMENT".PadRight(80))[..80], .. Enumerable.Repeat((byte)' ', 2880)]
+            : Header(Card("XTENSION", "IMAGE"), Card("BITPIX", 0), Card("NAXIS", 0));
+        if (cut)
+        {
+            // An END card past the first block, then cut off after that block.
+            second = second[..2880];
+        }
+
+        byte[] file = [.. Image(8, [3, 2], [1, 2, 3, 4, 5, 6]), .. second];
+
+        Assert.Equal(1, Raster.Probe(new MemoryStream(file), TestImages.Context).ImageCount);
+        using (RasterList all = Raster.LoadAll(new MemoryStream(file), TestImages.Context))
+        {
+            Assert.Single(all);
+        }
+
+        ReaderOptions strict = new() { Recovery = RecoveryMode.Strict };
+        Assert.Throws<CorruptDataException>(() => Raster.LoadAll(new MemoryStream(file), TestImages.Context, strict));
+    }
+
     [Fact]
     public void ReadsUncompressedQuantizedTiles()
     {

@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
+using Egami.Formats;
 using Egami.Formats.Extended.Textures;
 using Egami.Formats.Extended.Textures.Blocks;
 using Egami.Metadata;
@@ -49,7 +50,8 @@ internal sealed class DdsWriter : IFormatWriter, IMultiImageWriter, ITextureWrit
         bool premultiplied = dds.PremultipliedAlpha;
         StoredMips?[] stored = [.. rasters.Select(r => (r.Metadata.FormatDetails as DdsDetails)?.Mips)];
         if (!premultiplied && stored.All(s => s is { Bytes: not null } && s.Dxgi == dxgi && s.Size == new Size(first.Width, first.Height))
-            && stored.Select(s => s!.Count).Distinct().Count() == 1 && (dds.MipLevels == 0 || dds.MipLevels == stored[0]!.Count + 1))
+            && stored.Select(s => s!.Count).Distinct().Count() == 1 && (dds.MipLevels == 0 || dds.MipLevels == stored[0]!.Count + 1)
+            && rasters.Select((r, i) => Unchanged(r, stored[i]!)).All(unchanged => unchanged))
         {
             // Unchanged since a load at mip 0: rewrite the file's own mips.
             mips = stored[0]!.Count + 1;
@@ -153,7 +155,14 @@ internal sealed class DdsWriter : IFormatWriter, IMultiImageWriter, ITextureWrit
     private static (Target Target, bool Srgb, int Dxgi) Choose(DdsWriterOptions dds, Raster first)
     {
         DdsDetails? source = first.Metadata.FormatDetails as DdsDetails;
-        Target target = Target.For(dds.Format ?? FromSource(source) ?? FromPixels(first.Layout));
+        DdsTextureFormat? kept = FromSource(source);
+        if (kept is DdsTextureFormat planar && Target.For(planar).IsPlanar && (first.Width % 2 != 0 || first.Height % 2 != 0))
+        {
+            // A 4:2:0 file can load at an odd size, which only the pixel type's format can hold.
+            kept = null;
+        }
+
+        Target target = Target.For(dds.Format ?? kept ?? FromPixels(first.Layout));
         bool srgb = dds.Srgb ?? source?.IsSrgb ?? false;
         if (srgb && target.SrgbDxgi == 0)
         {
@@ -421,6 +430,48 @@ internal sealed class DdsWriter : IFormatWriter, IMultiImageWriter, ITextureWrit
         };
     }
 
+    // Whether the raster's pixels are still the ones its stored mips were made for.
+    private static bool Unchanged(Raster raster, StoredMips mips) => mips.Natural switch
+    {
+        TextureNatural.Gray8 => Matches<Gray8>(raster, mips.Checksum),
+        TextureNatural.Gray16 => Matches<Gray16>(raster, mips.Checksum),
+        TextureNatural.GrayF32 => Matches<GrayF32>(raster, mips.Checksum),
+        TextureNatural.GrayAlpha8 => Matches<GrayAlpha8>(raster, mips.Checksum),
+        TextureNatural.GrayAlpha16 => Matches<GrayAlpha16>(raster, mips.Checksum),
+        TextureNatural.Alpha8 => Matches<Alpha8>(raster, mips.Checksum),
+        TextureNatural.Rgb8 => Matches<Rgb8>(raster, mips.Checksum),
+        TextureNatural.Rgb16 => Matches<Rgb16>(raster, mips.Checksum),
+        TextureNatural.RgbF32 => Matches<RgbF32>(raster, mips.Checksum),
+        TextureNatural.Rgba8 => Matches<Rgba8>(raster, mips.Checksum),
+        TextureNatural.Rgba16 => Matches<Rgba16>(raster, mips.Checksum),
+        TextureNatural.RgbaF16 => Matches<RgbaF16>(raster, mips.Checksum),
+        TextureNatural.RgbaF32 => Matches<RgbaF32>(raster, mips.Checksum),
+        TextureNatural.Rgb10A2 => Matches<Rgb10A2>(raster, mips.Checksum),
+        TextureNatural.Bgr565 => Matches<Bgr565>(raster, mips.Checksum),
+        TextureNatural.Bgr555 => Matches<Bgr555>(raster, mips.Checksum),
+        TextureNatural.Bgra5551 => Matches<Bgra5551>(raster, mips.Checksum),
+        TextureNatural.Bgra4444 => Matches<Bgra4444>(raster, mips.Checksum),
+        _ => false,
+    };
+
+    private static bool Matches<TPixel>(Raster raster, uint checksum)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> pixels = raster as Raster<TPixel> ?? raster.As<TPixel>();
+        uint crc = 0;
+        for (int y = 0; y < pixels.Height; y++)
+        {
+            crc = Crc32.Update(crc, MemoryMarshal.AsBytes(pixels.Row(y)));
+        }
+
+        if (!ReferenceEquals(pixels, raster))
+        {
+            pixels.Dispose();
+        }
+
+        return crc == checksum;
+    }
+
     private static byte[] Bytes<TPixel>(Raster<TPixel> raster)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
@@ -491,6 +542,56 @@ internal sealed class DdsWriter : IFormatWriter, IMultiImageWriter, ITextureWrit
                         {
                             p[i + c] *= p[i + 3];
                         }
+                    }
+
+                    break;
+                }
+
+            case TextureNatural.Rgb10A2:
+                {
+                    Span<uint> p = MemoryMarshal.Cast<byte, uint>(work.AsSpan());
+                    for (int i = 0; i < p.Length; i++)
+                    {
+                        uint a = p[i] >> 30;
+                        uint value = a << 30;
+                        for (int shift = 0; shift < 30; shift += 10)
+                        {
+                            value |= ((((p[i] >> shift) & 1023) * a) + 1) / 3 << shift;
+                        }
+
+                        p[i] = value;
+                    }
+
+                    break;
+                }
+
+            case TextureNatural.Bgra5551:
+                {
+                    Span<ushort> p = MemoryMarshal.Cast<byte, ushort>(work.AsSpan());
+                    for (int i = 0; i < p.Length; i++)
+                    {
+                        if ((p[i] & 0x8000) == 0)
+                        {
+                            p[i] = 0;
+                        }
+                    }
+
+                    break;
+                }
+
+            case TextureNatural.Bgra4444:
+                {
+                    Span<ushort> p = MemoryMarshal.Cast<byte, ushort>(work.AsSpan());
+                    for (int i = 0; i < p.Length; i++)
+                    {
+                        int a = p[i] >> 12;
+                        int value = a << 12;
+                        for (int shift = 0; shift < 12; shift += 4)
+                        {
+                            value |= ((((p[i] >> shift) & 15) * a) + 7) / 15 << shift;
+                        }
+
+                        p[i] = (ushort)value;
                     }
 
                     break;
