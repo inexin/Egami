@@ -1129,9 +1129,16 @@ internal sealed partial class DjVuReader : ExtendedReader, IMultiImageReader, IR
             }
 
             string id = Encoding.UTF8.GetString(owner.Read(chunk, budget.Input)).TrimEnd('\0', '\n', '\r', ' ');
-            if (depth >= MaxIncludeDepth || !seen.Add(id))
+            if (depth >= MaxIncludeDepth)
             {
-                throw new InvalidDataException(depth >= MaxIncludeDepth ? $"The INCL chunks nest more than {MaxIncludeDepth} deep." : $"Shared file {id} includes itself.");
+                throw new InvalidDataException($"The INCL chunks nest more than {MaxIncludeDepth} deep.");
+            }
+
+            // A file looked at already had no dictionary, or is still being looked through: two files may include one shared
+            // file, and files that include each other end here too.
+            if (!seen.Add(id))
+            {
+                continue;
             }
 
             DjVuComponent? shared = document.Find(id);

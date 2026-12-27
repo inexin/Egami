@@ -363,6 +363,34 @@ public sealed class DjVuReaderTests
     }
 
     [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void ASharedFileNamedTwiceIsNotACycle(bool nested)
+    {
+        // The shared file with the dictionary comes after one with none that the lookup reaches twice: through another shared
+        // file that includes it, or from two INCL chunks of the page itself.
+        byte[] dictionary = new DjVuWriter.Jb2(0, 0).KeptShape(2, 2).End();
+        byte[] mask = new DjVuWriter.Jb2(8, 8, 2).Repeat(2).End();
+        byte[][] page = [DjVuWriter.Include("first"), DjVuWriter.Include("notes"), DjVuWriter.Include("shapes"), DjVuWriter.Chunk("Sjbz", mask)];
+        byte[] first = nested ? DjVuWriter.SharedForm(DjVuWriter.Include("notes")) : DjVuWriter.SharedForm();
+        byte[] notes = DjVuWriter.SharedForm();
+        byte[][] forms =
+        [
+            DjVuWriter.PageForm(8, 8, nested ? page : [page[0], page[1], page[1], page[2], page[3]]),
+            first,
+            notes,
+            DjVuWriter.SharedForm(DjVuWriter.Chunk("Djbz", dictionary)),
+        ];
+        string[] ids = ["page", "first", "notes", "shapes"];
+        byte[] file = DjVuWriter.Bundle(forms, forms.Length, i => i, i => ids[i]);
+
+        using Raster loaded = Raster.Load(new MemoryStream(file), TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Strict });
+
+        using Raster<Gray8> gray = loaded.As<Gray8>();
+        Assert.Contains(Enumerable.Range(0, 8), y => gray.Row(y).ToArray().Any(p => p.L == 0));
+    }
+
+    [Theory]
     [InlineData("text1.djvu")]
     [InlineData("bundled.djvu")]
     [InlineData("shared.djvu")]
