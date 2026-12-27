@@ -192,6 +192,31 @@ public class RawLimitTests
     }
 
     [Fact]
+    public void APanasonicStripThatRunsPastTheFileIsReported()
+    {
+        // As above, but the strip claims 4096 bits where 8 bytes follow.
+        static byte[] U16s(params int[] v) => [.. v.SelectMany(x => new[] { (byte)x, (byte)(x >> 8) })];
+        static byte[] Build(int at)
+        {
+            TiffBuilder.Ifd ifd = new();
+            ifd.Tags.AddRange([TiffTag.Undefined(0x0040, U16s(1, 1, 0)), TiffTag.Short(0x0042, 1), TiffTag.Short(0x0043, 1),
+                TiffTag.Undefined(0x0044, U16s(1, at, 0)), TiffTag.Undefined(0x0045, U16s(1, 0, 0)), TiffTag.Undefined(0x0046, U16s(1, 4096, 0)),
+                TiffTag.Undefined(0x0047, U16s(1, 64)), TiffTag.Undefined(0x0048, U16s(1, 64))]);
+            return TiffBuilder.Write(ifd);
+        }
+
+        int length = Build(0).Length;
+        byte[] data = [.. Build(length), .. new byte[8]];
+        RawTiff tiff = Tiff(data);
+        RawSensor sensor = Sensor(64, 64, data, RawCodec.PanasonicV8, 1, new PanasonicTags(tiff.ReadIfd(8)!, true));
+        using EgamiInput input = Input(Context, TestContext.Current.CancellationToken);
+        List<string> damaged = [];
+        using RawPixels pixels = new(input, 64, 64, 1, false);
+        MakerDecoders.Decode(sensor, tiff, pixels, input, new ParallelOptions { MaxDegreeOfParallelism = 1 }, (_, message) => damaged.Add(message));
+        Assert.Contains(damaged, m => m.Contains("runs past the end", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void AnEmptyScanHeaderAtTheEndOfTheDataIsInvalid()
     {
         byte[] jpeg = [0xFF, 0xD8, 0xFF, 0xC3, 0, 11, 14, 0, 2, 0, 2, 1, 1, 0x11, 0, 0xFF, 0xDA, 0, 2];

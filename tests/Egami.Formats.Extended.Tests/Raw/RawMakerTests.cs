@@ -166,6 +166,36 @@ public class RawMakerTests
         Assert.Equal(0, mosaic.Row(63)[63].L);
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Rw2DataThatEndsEarlyIsReported(int rawFormat)
+    {
+        TiffBuilder.Ifd ifd0 = new() { OffsetsTag = 0x0118, CountsTag = 0xC6FF };
+        ifd0.Tags.AddRange([TiffTag.Ascii(271, "Panasonic"), TiffTag.Ascii(272, "DMC-TEST"), TiffTag.Short(0x0002, 112), TiffTag.Short(0x0003, 64),
+            TiffTag.Short(0x000A, 12), TiffTag.Short(0x002D, rawFormat)]);
+        ifd0.Units.Add([.. Enumerable.Range(0, 100).Select(i => (byte)(i * 37))]);
+        byte[] file = TiffBuilder.Write(ifd0);
+        file[2] = 0x55;
+        using Raster<Gray16> lenient = Raster.Load<Gray16>(file, Context, new RawReaderOptions { Output = RawOutput.Mosaic, Recovery = RecoveryMode.Lenient });
+        Assert.Contains(lenient.Metadata.Warnings, w => w.Id == "Raw.DataDamaged");
+        Assert.Throws<CorruptDataException>(() => Raster.Load<Gray16>(file, Context, new RawReaderOptions { Output = RawOutput.Mosaic, Recovery = RecoveryMode.Strict }).Dispose());
+    }
+
+    [Fact]
+    public void ARafWhoseExifNamesNoCameraTakesItsHeadersName()
+    {
+        byte[] file = Raf(48, 32, 14, false, new byte[48 * 32 * 2]);
+        byte[] named = [.. file];
+        "X-T2\0\0"u8.CopyTo(named.AsSpan(28));
+        using Raster unknown = Raster.Load(file, Context);
+        using Raster known = Raster.Load(named, Context);
+        RawDetails details = Assert.IsType<RawDetails>(known.Metadata.FormatDetails);
+        Assert.Equal("X-T2", details.Model);
+        Assert.NotEqual(Assert.IsType<RawDetails>(unknown.Metadata.FormatDetails).CameraToXyz, details.CameraToXyz);
+    }
+
     [Fact]
     public void OldPanasonicFileWithSixteenBitWordsDecodes()
     {
