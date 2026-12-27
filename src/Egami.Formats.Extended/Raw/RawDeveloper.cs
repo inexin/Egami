@@ -24,9 +24,10 @@ internal sealed class RawDeveloper
         _warnings = warnings;
         _frame = frame;
         _options = options;
-        _half = half && frame.Cfa is not null;
-        Target = target;
         Rect active = frame.Active;
+        // An area one pixel wide or high has no 2 × 2 block to halve, so it develops at its own size.
+        _half = half && frame.Cfa is not null && active.Width >= 2 && active.Height >= 2;
+        Target = target;
         (double cx, double cy, double cw, double ch) = frame.Crop;
         int scale = _half ? 2 : 1;
         int x = (int)Math.Round(cx) / scale;
@@ -62,6 +63,21 @@ internal sealed class RawDeveloper
     public string? LensProfile { get; private set; }
 
     /// <summary>
+    /// Throws when one of the develop's buffers would be larger than a .NET array can be, so a load of an image too large to
+    /// develop fails before its data is decoded.
+    /// </summary>
+    public void CheckBuffers(RawSensor sensor)
+    {
+        double active = (double)_frame.Active.Width * _frame.Active.Height * sensor.Samples;
+        double stored = _frame.Opcodes1 is null ? 0 : (double)sensor.Width * sensor.Height * sensor.Samples;
+        double developed = (double)PlaneWidth * PlaneHeight * 3;
+        if (Math.Max(Math.Max(active, stored), developed) * sizeof(float) > Array.MaxLength)
+        {
+            throw new NotSupportedException($"Egami cannot develop a raw image this large ({_frame.Active.Width} × {_frame.Active.Height}).");
+        }
+    }
+
+    /// <summary>
     /// Runs the develop and hands each output row, as encoded RGB in <see cref="Target"/>, to <paramref name="write"/>, which may be
     /// called from several threads at once for different rows.
     /// </summary>
@@ -76,6 +92,7 @@ internal sealed class RawDeveloper
         Rect active = frame.Active;
         int samples = pixels.Samples;
         int aw = active.Width, ah = active.Height;
+        CheckBuffers(frame.Sensor);
         RawCfa? cfa = frame.Cfa?.Shift(active.X, active.Y);
 
         long mosaicBytes = (long)aw * ah * samples * 4;
@@ -87,6 +104,19 @@ internal sealed class RawDeveloper
         if (frame.Opcodes2 is byte[] list2)
         {
             DngOpcodes.Apply(list2, new RawPlane(mosaic, aw, ah, samples, cfa) { Parallel = parallel }, 2, _options.LensCorrections, input, _warnings);
+        }
+
+        if (cfa is not null && samples > 1)
+        {
+            // A colour filter array with several samples a pixel (a Dual Pixel file's DNG) develops its first, the main image.
+            Span<float> values = mosaic.Span;
+            for (int i = 0; i < aw * ah; i++)
+            {
+                values[i] = values[i * samples];
+            }
+
+            mosaic = mosaic[..(aw * ah)];
+            samples = 1;
         }
 
         if (cfa is not null && _options.LuminanceNoiseReduction > 0)
@@ -178,12 +208,13 @@ internal sealed class RawDeveloper
         }
 
         List<RawLensProfile> profiles = RawLensProfiles.Load(_options.LensProfiles, _warnings, frame.LensModel);
-        if (RawLensProfiles.Match(profiles, frame.Make, frame.Model, frame.LensModel) is not RawLensProfile profile)
+        double? cameraCrop = frame.FocalLength35 is double f35 && focal > 0 ? f35 / focal : null;
+        if (RawLensProfiles.Match(profiles, frame.Make, frame.Model, frame.LensModel, cameraCrop) is not RawLensProfile profile)
         {
             return AutoCa(rgb, width, height, parallel);
         }
 
-        double crop = frame.FocalLength35 is double f35 && focal > 0 ? f35 / focal : profile.CropFactor;
+        double crop = cameraCrop ?? profile.CropFactor;
         string? applied = RawLens.Apply(rgb, width, height, Output, profile, focal, frame.FNumber ?? 0, frame.FocusDistance ?? 1000, crop, parallel);
         return applied is null ? null : $"{(profile.Format == RawLensFormat.Lcp ? "Adobe" : "Lensfun")}: {(profile.Maker.Length > 0 ? profile.Maker + " " : "")}{profile.Lens} ({applied})";
     }

@@ -265,6 +265,36 @@ public class RawOlderFormatsTests
     }
 
     /// <summary>Strict loading of damaged data throws; lenient loading reads what there is and warns.</summary>
+    [Fact]
+    public void AnErfOfAnUnlistedBodyWithoutAPictureSizeDevelopsWholly()
+    {
+        const int Width = 40, Height = 6;
+        byte[] file = Erf(Width, Height, EpsonBlocks(Image(Width, Height, 12, 9), Width, Height));
+        "R-X9z"u8.CopyTo(file.AsSpan(file.AsSpan().IndexOf("R-D1s"u8)));
+        RasterInfo info = Raster.Probe(file, Context);
+        Assert.Equal((Width, Height), (info.Width, info.Height));
+    }
+
+    [Fact]
+    public void AMefWithoutASmallPreviewDevelopsWholly()
+    {
+        const int Width = 172, Height = 132;
+        byte[] file = Mef(Width, Height, TiffPacked12(Image(Width, Height, 12, 10)), previewWidth: Width, previewHeight: Height);
+        RasterInfo info = Raster.Probe(file, Context);
+        Assert.Equal((Width, Height), (info.Width, info.Height));
+    }
+
+    [Fact]
+    public void APreviewPastTheLimitsDoesNotFailTheDevelop()
+    {
+        const int Width = 340, Height = 260;
+        ushort[] image = ColourImage(Width, Height, 1064, 2064, 1564);
+        byte[] file = Erf(Width, Height, EpsonBlocks(image, Width, Height), black: [64, 64, 64, 64], picture: (320, 240), preview: Jpeg(400, 300, (128, 128, 128), repaired: false));
+        EgamiContext small = Context with { Limits = SafetyLimits.Default with { MaxPixels = 100_000 } };
+        using Raster raster = Raster.Load(file, small, new RawReaderOptions { ColorNoiseReduction = 0, LensCorrections = false });
+        Assert.Contains(raster.Metadata.Warnings, w => w.Id == "Raw.WhiteBalanceDaylight");
+    }
+
     private static void AssertDamaged(byte[] file)
     {
         Assert.Throws<CorruptDataException>(() => Raster.Load<Gray16>(file, Context, new RawReaderOptions { Output = RawOutput.Mosaic, Recovery = RecoveryMode.Strict }).Dispose());

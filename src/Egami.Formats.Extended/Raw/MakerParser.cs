@@ -269,11 +269,15 @@ internal static class MakerParser
     }
 
     /// <summary>Fills in what every maker format shares: camera, exposure, previews, and the camera table's colour and levels.</summary>
-    internal static void Common(RawFrame frame, RawIfd ifd0, RawIfd? exif, List<RawIfd> all, MakerNote? note)
+    internal static void Common(RawFrame frame, RawIfd ifd0, RawIfd? exif, List<RawIfd> all, MakerNote? note, (string Make, string Model)? otherwise = null)
     {
         frame.MetadataIfd = ifd0;
         frame.Make = ifd0.Ascii(RawTags.Make) ?? "";
         frame.Model = ifd0.Ascii(RawTags.Model) ?? "";
+        if (frame.Model.Length == 0 && otherwise is (string make, { Length: > 0 } model))
+        {
+            (frame.Make, frame.Model) = (make, model);
+        }
         frame.Orientation = (int)ifd0.Int(RawTags.Orientation, 1);
         double? Exif(int tag) => exif?.Has(tag) == true ? exif.Double(tag) : ifd0.Has(tag) ? ifd0.Double(tag) : null;
         frame.Iso = Exif(RawTags.IsoSpeed);
@@ -497,7 +501,7 @@ internal static class MakerParser
                 small = true;
                 bits = 12;
             }
-            else if (table.Length == 0 && strips == 1 && PackedLayout(width, height, bits, count, (int)(note?.Ifd.Int(0x0093, 0) ?? 0)) is NikonPacking packing)
+            else if (PackedLayout(width, height, bits, count, (int)(note?.Ifd.Int(0x0093, 0) ?? 0)) is NikonPacking packing)
             {
                 codec = RawCodec.NikonPacked;
                 data = packing;
@@ -536,9 +540,11 @@ internal static class MakerParser
     }
 
     /// <summary>
-    /// Finds the packed layout of a strip labelled compression 34713 that has no linearization table: samples of 12 or 14 bits
-    /// stored LSB-first, row after row, each row <c>ceil(width × bits / 8)</c> bytes or that rounded up to 16 (the Z series pads).
-    /// The strip must fit one layout exactly (its bytes divide into the rows as a stride), so a compressed strip is never taken
+    /// Finds the packed layout of data labelled compression 34713 that is not compressed: samples of 12 or 14 bits stored
+    /// LSB-first, row after row, each row <c>ceil(width × bits / 8)</c> bytes or that rounded up to 16 (the Z series pads); or
+    /// the D100's rows, where each 16 bytes hold ten 12-bit samples stored MSB-first and one byte of padding. A linearization
+    /// table in the maker note does not say which: it can be there either way.
+    /// The data must fit one layout exactly (its bytes divide into the rows as a stride), so a compressed strip is never taken
     /// for one. When both depths fit, maker-note tag 0x0093 (6: 12 bits, 10: 14 bits) decides, then the IFD's depth.
     /// </summary>
     /// <param name="width">The raw width.</param>
@@ -566,7 +572,7 @@ internal static class MakerParser
 
         if (fitting.Count == 0)
         {
-            return null;
+            return stride == (width + 9L) / 10 * 16 ? new NikonPacking((int)stride, 12, Tens: true) : null;
         }
 
         int chosen = fitting.Count == 1 ? fitting[0] : mode == 6 && fitting.Contains(12) ? 12 : mode == 10 && fitting.Contains(14) ? 14 : fitting.Contains(bits) ? bits : fitting[0];
@@ -838,6 +844,23 @@ internal static class MakerParser
             }
         }
 
+        // The older notes also hold the black levels and the red and blue balance in the note itself.
+        if (note is not null && note.Bytes.AsSpan().StartsWith("OLYMP\0"u8))
+        {
+            if (frame.AsShotNeutral is null && note.Ifd.Doubles(0x1017, 2) is { Length: >= 1 } red && note.Ifd.Doubles(0x1018, 2) is { Length: >= 1 } blue
+                && red[0] > 0 && blue[0] > 0)
+            {
+                frame.AsShotNeutral = [256 / red[0], 1, 256 / blue[0]];
+            }
+
+            if (!frame.HasOwnLevels && note.Ifd.Doubles(0x1012, 4) is { Length: 4 } levels)
+            {
+                frame.BlackRows = frame.BlackColumns = 2;
+                frame.Black = levels;
+                frame.HasOwnLevels = frame.OwnBlackOnly = true;
+            }
+        }
+
         _ = tiff;
         return frame;
     }
@@ -963,6 +986,7 @@ internal static class MakerParser
         const int left = 20, top = 12;
         long pictureWidth = note?.Ifd.Int(0x020B) ?? 0, pictureHeight = note?.Ifd.Int(0x020C) ?? 0;
         frame.Active = new Rect(0, 0, width, height);
+        frame.Crop = (0, 0, width, height);
         if (pictureWidth > 0 && pictureHeight > 0 && left + pictureWidth <= width && top + pictureHeight <= height)
         {
             frame.Crop = (left, top, pictureWidth, pictureHeight);
@@ -1013,6 +1037,7 @@ internal static class MakerParser
         frame.White = [(1 << sensor.Bits) - 1];
         frame.EstimateWhite = true;
         frame.Active = new Rect(0, 0, sensor.Width, sensor.Height);
+        frame.Crop = (0, 0, sensor.Width, sensor.Height);
         RawPreviewSource? biggest = null;
         foreach (RawIfd ifd in all)
         {
@@ -1381,8 +1406,8 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
 
     /// <summary>
     /// Finds the maker note (EXIF tag 0x927C) and opens its IFD by the layout each maker uses, as ExifTool's tag pages describe
-    /// them: Nikon's own TIFF after <c>Nikon\0</c>, Pentax's <c>AOC\0</c> and byte order, Olympus's <c>OLYMPUS\0</c> and
-    /// <c>OM SYSTEM</c> headers, and Canon's and Sony's plain IFDs.
+    /// them: Nikon's own TIFF after <c>Nikon\0</c>, Pentax's <c>AOC\0</c> and byte order, Olympus's <c>OLYMPUS\0</c>,
+    /// <c>OLYMP\0</c> and <c>OM SYSTEM</c> headers, and Canon's and Sony's plain IFDs.
     /// </summary>
     public static MakerNote? Read(RawTiff tiff, RawIfd? exif, RawKind kind)
     {
@@ -1439,6 +1464,12 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
                 return inner.ReadIfd(header + 4) is RawIfd ifd ? new MakerNote(ifd, bytes) : null;
             }
 
+            if (b.StartsWith("OLYMP\0"u8) && b.Length > 10)
+            {
+                // The older Olympus bodies: an 8-byte header, then a plain IFD whose offsets count from the file's TIFF header.
+                return tiff.ReadIfd(at + 8 - tiff.Origin) is RawIfd older ? new MakerNote(older, bytes) : null;
+            }
+
             if (b.StartsWith("SONY DSC \0\0\0"u8) || b.StartsWith("SONY CAM \0\0\0"u8))
             {
                 return tiff.ReadIfd(at + 12 - tiff.Origin) is RawIfd ifd ? new MakerNote(ifd, bytes) : null;
@@ -1457,8 +1488,11 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
 /// <summary>Nikon's metadata block (maker-note tag 0x0096): versions, initial predictors, curve and split row (NEF spec, section 3).</summary>
 internal sealed record NikonMeta(byte[] Bytes, bool BigEndian);
 
-/// <summary>The layout of a packed uncompressed NEF strip: the bytes of a row and the bits of a sample.</summary>
-internal sealed record NikonPacking(int Stride, int Bits);
+/// <summary>
+/// The layout of packed uncompressed NEF data: the bytes of a row and the bits of a sample; <paramref name="Tens"/> for the
+/// D100's groups of ten MSB-first 12-bit samples in 16 bytes.
+/// </summary>
+internal sealed record NikonPacking(int Stride, int Bits, bool Tens = false);
 
 /// <summary>Pentax's Huffman table (maker-note tag 0x0220, PEF spec, section 2).</summary>
 internal sealed record PentaxTable(byte[] Bytes, bool BigEndian);

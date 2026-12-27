@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Text;
 
 using Egami.Formats.Extended.Raw;
+using Egami.Formats.Jpeg;
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -110,6 +111,18 @@ public class RawCrwMrwTests
         const int Width = 16, Height = 8;
         byte[] file = Crw(Width, Height, "Canon PowerShot G5", 0, false, null, HighPlane(Width * Height));
         Assert.Throws<NotSupportedException>(() => Raster.Load<Gray16>(file, Context, Mosaic).Dispose());
+    }
+
+    [Fact]
+    public void CrwOfThePowerShotG5LoadsItsEmbeddedPicture()
+    {
+        using Raster<Rgb8> picture = Raster.Create<Rgb8>(32, 24, Context);
+        using MemoryStream jpeg = new();
+        picture.Save(jpeg, JpegFormat.Info);
+        byte[] file = Crw(16, 8, "Canon PowerShot G5", 0, false, null, HighPlane(128), extra: [(0x2007, jpeg.ToArray())]);
+        Assert.Equal(16, Raster.Probe(file, Context).Width);
+        using Raster<Rgb8> preview = Raster.Load<Rgb8>(file, Context, new RawReaderOptions { Output = RawOutput.Preview });
+        Assert.Equal((32, 24), (preview.Width, preview.Height));
     }
 
     [Fact]

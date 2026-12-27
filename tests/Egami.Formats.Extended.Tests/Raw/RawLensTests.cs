@@ -217,6 +217,110 @@ public sealed class RawLensTests : IDisposable
         Assert.Contains(missing.Metadata.Warnings, w => w.Id == "Raw.LensProfilesMissing");
     }
 
+    [Fact]
+    public void AcmModelsMeasureInFocalLengthsAsAdobesDo()
+    {
+        RawLensProfile acm = new(RawLensFormat.Lensfun, "", "Lens");
+        acm.Distortion.Add(new RawLensSample(30, 0, 0, "acm", [0.05, 0, 0, 0, 0]));
+        RawLensProfile adobe = new(RawLensFormat.Lcp, "", "Lens");
+        adobe.Distortion.Add(new RawLensSample(30, 8, 1000, "lcp", [30 / 36.0, 30 / 36.0, double.NaN, double.NaN, 0.05, 0, 0, 0, 0, 1]));
+        AssertSameCorrection(acm, 1, adobe, 1, 30);
+    }
+
+    [Fact]
+    public void AnAdobeProfileOfAnotherSensorSizeIsScaledToTheCamera()
+    {
+        // The same lens, calibrated on a full-frame sensor and on one 1.5 times smaller: the latter's focal length in units of
+        // its own longer side is 1.5 times the former's.
+        static RawLensProfile Profile(double crop, double focal)
+        {
+            RawLensProfile profile = new(RawLensFormat.Lcp, "", "Lens") { CropFactor = crop };
+            profile.Distortion.Add(new RawLensSample(30, 8, 1000, "lcp", [focal, focal, double.NaN, double.NaN, -0.1, 0, 0, 0, 0, 1]));
+            return profile;
+        }
+
+        AssertSameCorrection(Profile(1, 30 / 36.0), 1.5, Profile(1.5, 45 / 36.0), 1.5, 30);
+    }
+
+    [Fact]
+    public void ALensfunCorrectionThatReachesPastTheEdgeEnlargesTheImage()
+    {
+        const int Width = 60, Height = 40;
+        RawLensProfile profile = new(RawLensFormat.Lensfun, "", "Lens");
+        profile.Distortion.Add(new RawLensSample(30, 8, 1000, "poly3", [0.1]));
+        float[] rgb = Ramp(Width, Height);
+        Assert.NotNull(RawLens.Apply(rgb, Width, Height, new Rect(0, 0, Width, Height), profile, 30, 0, 1000, 1, new ParallelOptions()));
+        // Without the enlargement the first columns of the top row all clamp to the image's first.
+        Assert.True(rgb[2 * 3] > rgb[0] + 0.002f, $"{rgb[0]} {rgb[2 * 3]}");
+    }
+
+    [Fact]
+    public void TheProfileOfTheCamerasSensorSizeIsPreferred()
+    {
+        static string Entry(string maker, string crop) => $"""
+            <lens><maker>{maker}</maker><model>Test 24-70mm f/2.8</model><cropfactor>{crop}</cropfactor>
+              <calibration><vignetting model="pa" focal="24" aperture="2.8" distance="1000" k1="-0.5" k2="0" k3="0" /></calibration></lens>
+            """;
+        File.WriteAllText(Path.Combine(_folder, "lenses.xml"), $"""<lensdatabase version="1">{Entry("Small", "1.5")}{Entry("Full", "1")}</lensdatabase>""");
+        DngFile dng = new DngFile { Width = 48, Height = 32 }.Fill((_, _, _) => 20000);
+        dng.Exif.Add(TiffTag.Rational(37386, 24));
+        dng.Exif.Add(TiffTag.Short(41989, 24));
+        dng.Exif.Add(TiffTag.Rational(33437, 2.8));
+        dng.Exif.Add(TiffTag.Ascii(42036, "Test 24-70mm f/2.8"));
+        using Raster raster = Raster.Load(dng.Build(), TestImages.Context, new RawReaderOptions { LensProfiles = [_folder], ColorNoiseReduction = 0 });
+        RawDetails details = Assert.IsType<RawDetails>(raster.Metadata.FormatDetails);
+        Assert.Contains("Full", details.LensProfile);
+    }
+
+    [Theory]
+    [InlineData("Canon", "Canon EF 24-70mm f/2.8L II USM", "EF24-70mm f/2.8L II USM")]
+    [InlineData("Sony", "Sony E 35mm F1.8 OSS", "E 35mm F1.8 OSS")]
+    public void LensNamesMatchWithoutTheirMakerAndWithJoinedWords(string maker, string model, string exifLens)
+    {
+        List<RawLensProfile> profiles = [new(RawLensFormat.Lensfun, maker, model)];
+        Assert.Same(profiles[0], RawLensProfiles.Match(profiles, maker, "Camera", exifLens));
+    }
+
+    [Fact]
+    public void AnLcpEntryWithoutAFocalLengthInTheModelTakesItFromItsFocalLength()
+    {
+        XDocument xml = XDocument.Parse("""
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+             <rdf:Description xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/" xmlns:stCamera="http://ns.adobe.com/photoshop/1.0/camera-profile">
+              <photoshop:CameraProfiles><rdf:Seq><rdf:li><rdf:Description stCamera:LensPrettyName="Lens" stCamera:FocalLength="18" stCamera:SensorFormatFactor="1.5">
+               <stCamera:PerspectiveModel stCamera:RadialDistortParam1="0.01" />
+              </rdf:Description></rdf:li></rdf:Seq></photoshop:CameraProfiles></rdf:Description></rdf:RDF></x:xmpmeta>
+            """);
+        RawLensSample sample = Assert.Single(Assert.Single(RawLensProfiles.Lcp(xml)).Distortion);
+        Assert.Equal(0.75, sample.Parameters[0], 6);
+        Assert.Equal(0.75, sample.Parameters[1], 6);
+    }
+
+    private static float[] Ramp(int width, int height)
+    {
+        float[] rgb = new float[width * height * 3];
+        for (int i = 0; i < rgb.Length; i++)
+        {
+            int x = i / 3 % width, y = i / 3 / width;
+            rgb[i] = (x + (2f * y)) / (width + (2f * height));
+        }
+
+        return rgb;
+    }
+
+    private static void AssertSameCorrection(RawLensProfile first, double firstCrop, RawLensProfile second, double secondCrop, double focal)
+    {
+        const int Width = 60, Height = 40;
+        float[] a = Ramp(Width, Height), b = Ramp(Width, Height);
+        Assert.NotNull(RawLens.Apply(a, Width, Height, new Rect(0, 0, Width, Height), first, focal, 0, 1000, firstCrop, new ParallelOptions()));
+        Assert.NotNull(RawLens.Apply(b, Width, Height, new Rect(0, 0, Width, Height), second, focal, 0, 1000, secondCrop, new ParallelOptions()));
+        Assert.NotEqual(Ramp(Width, Height), a);
+        for (int i = 0; i < a.Length; i++)
+        {
+            Assert.Equal(b[i], a[i], 3e-3f);
+        }
+    }
+
     private static byte[] Shot(string lens, double focal, double fnumber, Func<int, int, int>? value = null, byte[]? opcodes3 = null)
     {
         DngFile dng = new DngFile { Width = 48, Height = 32, Opcodes3 = opcodes3 }.Fill((x, y, _) => value?.Invoke(x, y) ?? 20000);

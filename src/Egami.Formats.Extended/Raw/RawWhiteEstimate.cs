@@ -27,7 +27,7 @@ internal static class RawWhiteEstimate
         {
             neutral = FromPreview(file, frame, pixels, input);
         }
-        catch (Exception e) when (e is InvalidDataException or NotSupportedException or ArgumentException or IndexOutOfRangeException)
+        catch (Exception e) when (e is EgamiException or InvalidDataException or NotSupportedException or ArgumentException or IndexOutOfRangeException)
         {
             // A preview that cannot be read is no reason to fail the develop.
         }

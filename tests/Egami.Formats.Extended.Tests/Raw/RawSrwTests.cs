@@ -65,6 +65,24 @@ public class RawSrwTests
     }
 
     [Fact]
+    public void V0RowTableFarBehindTheStripIsReadFromAStream()
+    {
+        const int Width = 64, Height = 6;
+        ushort[] image = Image(Width, Height, 12, 6);
+        byte[] strip = EncodeV0(image, Width, Height);
+        byte[] built = Srw("NX300", Width, Height, 12, V0, strip, rowTable: true);
+        byte[] file = [.. built, .. new byte[1 << 20], .. strip[..(4 * Height)]];
+        Patch(file, false, 0xA010, (uint)(file.Length - (4 * Height)));
+        using MemoryStream memory = new(file);
+        using BufferedStream stream = new(memory);
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(stream, Context, Mosaic);
+        for (int y = 0; y < Height; y++)
+        {
+            Assert.Equal(image.AsSpan(y * Width, Width).ToArray(), mosaic.Row(y).ToArray().Select(p => p.L));
+        }
+    }
+
+    [Fact]
     public void V1RoundTrips()
     {
         const int Width = 64, Height = 6;

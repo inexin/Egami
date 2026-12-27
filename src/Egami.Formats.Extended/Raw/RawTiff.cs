@@ -159,6 +159,10 @@ internal sealed class RawSource : IDisposable
     private bool _ended;
     private bool _pooled;
 
+    // Pooled buffers a larger one replaced. Parsers keep spans over the source while it reads on, so a replaced buffer
+    // keeps its bytes until Trim or Dispose gives it back.
+    private List<byte[]>? _retired;
+
     public RawSource(EgamiInput input)
     {
         _input = input;
@@ -220,7 +224,11 @@ internal sealed class RawSource : IDisposable
                 _input.CheckMemory(size);
                 byte[] larger = System.Buffers.ArrayPool<byte>.Shared.Rent((int)size);
                 Data.AsSpan(0, Length).CopyTo(larger);
-                Return();
+                if (_pooled)
+                {
+                    (_retired ??= []).Add(Data);
+                }
+
                 Data = larger;
                 _pooled = true;
             }
@@ -238,8 +246,26 @@ internal sealed class RawSource : IDisposable
         return end <= Length;
     }
 
+    /// <summary>
+    /// Gives back the buffers larger ones replaced. Call it only when no span over an earlier read is held, as once a file's
+    /// structure is parsed.
+    /// </summary>
+    public void Trim()
+    {
+        if (_retired is not null)
+        {
+            foreach (byte[] buffer in _retired)
+            {
+                System.Buffers.ArrayPool<byte>.Shared.Return(buffer);
+            }
+
+            _retired = null;
+        }
+    }
+
     public void Dispose()
     {
+        Trim();
         Return();
         Data = [];
         Length = 0;

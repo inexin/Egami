@@ -127,9 +127,12 @@ internal static class RawLensProfiles
 
     /// <summary>
     /// Returns the profile that fits a camera and lens: the lens model's words must all be in the file's lens name (case and
-    /// order ignored), as Lensfun matches names; among those, one for the same camera maker first.
+    /// order ignored), as Lensfun matches names, with letters and the digits after them as separate words and the lens maker's
+    /// name needed by neither side; among those, the most words first, then one calibrated on a sensor no smaller than the
+    /// camera's (its crop factor no larger than <paramref name="cropFactor"/>, when that is known) and nearest it, then one for
+    /// the same maker and camera.
     /// </summary>
-    public static RawLensProfile? Match(List<RawLensProfile> profiles, string make, string model, string? lens)
+    public static RawLensProfile? Match(List<RawLensProfile> profiles, string make, string model, string? lens, double? cropFactor = null)
     {
         if (string.IsNullOrWhiteSpace(lens))
         {
@@ -137,29 +140,38 @@ internal static class RawLensProfiles
         }
 
         string[] words = Words(lens);
+        string[] camera = Words(make);
         RawLensProfile? best = null;
-        int bestScore = -1;
+        (int Words, bool Covers, double Crop, int Bonus) bestScore = (0, false, 0, 0);
         foreach (RawLensProfile p in profiles)
         {
-            string[]? candidate = p.Names.Select(Words).Where(c => Distinctive(c) && c.All(w => words.Contains(w, StringComparer.Ordinal)))
-                .OrderByDescending(c => c.Length).FirstOrDefault();
-            if (candidate is null)
+            int length = 0;
+            foreach (string[] name in p.NameWords)
+            {
+                length = Math.Max(length, Matching(name, words, p.MakerWords));
+            }
+
+            if (length == 0)
             {
                 continue;
             }
 
-            int score = candidate.Length * 4;
+            // A few per cent over is the same sensor: the camera's crop factor comes from rounded focal lengths.
+            bool covers = cropFactor is not double crop || p.CropFactor <= crop * 1.05;
+            double nearness = cropFactor is not double wanted ? 0 : covers ? p.CropFactor : -p.CropFactor;
+            int bonus = p.MakerWords.Length > 0 && camera.Length > 0 && p.MakerWords[0] == camera[0] ? 4 : 0;
             if (p.CameraMake is string m && string.Equals(m.Trim(), make.Trim(), StringComparison.OrdinalIgnoreCase))
             {
-                score += 2;
+                bonus += 2;
             }
 
             if (p.CameraModel is string c && string.Equals(c.Trim(), model.Trim(), StringComparison.OrdinalIgnoreCase))
             {
-                score += 1;
+                bonus += 1;
             }
 
-            if (score > bestScore)
+            (int, bool, double, int) score = (length, covers, nearness, bonus);
+            if (best is null || score.CompareTo(bestScore) > 0)
             {
                 best = p;
                 bestScore = score;
@@ -169,14 +181,34 @@ internal static class RawLensProfiles
         return best;
     }
 
-    private static string[] Words(string s) => s.ToUpperInvariant().Split([' ', ',', '(', ')', '/'], StringSplitOptions.RemoveEmptyEntries);
+    /// <summary>Splits a name at spaces and punctuation, and between letters and the digits that follow them ("EF24", "F2.8").</summary>
+    internal static string[] Words(string s) => Regex.Replace(s.ToUpperInvariant(), @"(?<=\p{L})(?=\d)", " ").Split([' ', ',', '(', ')', '/'], StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>
-    /// Gets whether a name says which lens it is: some word other than a focal length, "mm", an f-number or "lens" (LCP files
-    /// often give a third-party lens's Lens as just "24-70mm", "24.0-70.0 mm f/2.8" or "Sigma Lens", which fits many lenses).
+    /// Returns how many of a profile name's words the lens name has: 0 when it lacks one that is not the maker's, or when
+    /// those it has do not say which lens it is. They do when there are two or more and one is something other than a focal
+    /// length, "mm", an f-number or "lens" (LCP files often give a third-party lens's Lens as just "24-70mm",
+    /// "24.0-70.0 mm f/2.8" or "Sigma Lens", which fits many lenses).
     /// </summary>
-    private static bool Distinctive(string[] words) => words.Length >= 2 && words.Any(w => w.Any(char.IsLetter) && w is not ("MM" or "LENS" or "F")
-        && !Regex.IsMatch(w, @"^F?[0-9.]+(-[0-9.]+)?(MM)?$"));
+    private static int Matching(string[] name, string[] lens, string[] maker)
+    {
+        int count = 0;
+        bool telling = false;
+        foreach (string word in name)
+        {
+            if (Array.IndexOf(lens, word) >= 0)
+            {
+                count++;
+                telling = telling || (word is not ("MM" or "LENS" or "F") && word.Any(char.IsLetter) && !Regex.IsMatch(word, @"^F?[0-9.]+(-[0-9.]+)?(MM)?$"));
+            }
+            else if (Array.IndexOf(maker, word) < 0)
+            {
+                return 0;
+            }
+        }
+
+        return count >= 2 && telling ? count : 0;
+    }
 
     /// <summary>Gets a lens name's focal length as written, such as "16-35" or "50" (from "16-35mm", "EF16-35mm" or "50 mm").</summary>
     internal static string? FocalToken(string lens) => FocalTokens(lens).FirstOrDefault();
@@ -292,8 +324,17 @@ internal static class RawLensProfiles
             }
 
             double M(XElement e, string name, double fallback = 0) => Number(Value(e, name)) ?? fallback;
+            // FocalLengthX and FocalLengthY are optional: the focal length over the longer side of the calibration sensor,
+            // which is 36 mm over its crop factor. An entry that gives neither them nor a focal length says nothing usable.
+            double byFocal = focal * profile.CropFactor / 36;
+            double focalX = M(model, "FocalLengthX", M(model, "FocalLengthY", byFocal)), focalY = M(model, "FocalLengthY", focalX);
+            if (!(focalX > 0 && focalY > 0))
+            {
+                continue;
+            }
+
             // Without ImageXCenter and ImageYCenter (fractions of the width and height) the optical centre is the image's.
-            double[] geometry = [M(model, "FocalLengthX", 1), M(model, "FocalLengthY", 1), M(model, "ImageXCenter", double.NaN), M(model, "ImageYCenter", double.NaN)];
+            double[] geometry = [focalX, focalY, M(model, "ImageXCenter", double.NaN), M(model, "ImageYCenter", double.NaN)];
             profile.Fisheye = fisheye is not null && perspective is null;
             if (fisheye is not null && perspective is null)
             {
@@ -401,6 +442,15 @@ internal sealed class RawLensProfile(RawLensFormat format, string maker, string 
 
     /// <summary>Gets the names a camera's lens model is matched against.</summary>
     public IEnumerable<string> Names => OtherName is null || OtherName == Lens ? [Lens] : [Lens, OtherName];
+
+    private string[]? _makerWords;
+    private string[][]? _nameWords;
+
+    /// <summary>Gets the maker's name as words, split once: profiles are matched at every develop.</summary>
+    public string[] MakerWords => _makerWords ??= RawLensProfiles.Words(Maker);
+
+    /// <summary>Gets each of <see cref="Names"/> as words.</summary>
+    public string[][] NameWords => _nameWords ??= [.. Names.Select(RawLensProfiles.Words)];
 
     public string? CameraMake { get; init; }
 

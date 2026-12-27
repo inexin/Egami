@@ -286,6 +286,25 @@ public sealed class RawDetails : FormatDetails
     /// </summary>
     internal bool Moved { get; private set; }
 
+    // What a mosaic's values also need that the properties above do not hold, so that saving it as DNG keeps it: the
+    // linearization table, the black level deltas, the opcode lists, the orientation and the samples' type.
+    internal ushort[]? Linearization { get; set; }
+
+    internal double[]? BlackDeltaH { get; set; }
+
+    internal double[]? BlackDeltaV { get; set; }
+
+    internal byte[]? Opcodes1 { get; set; }
+
+    internal byte[]? Opcodes2 { get; set; }
+
+    internal byte[]? Opcodes3 { get; set; }
+
+    internal int StoredOrientation { get; set; }
+
+    /// <summary>Gets or sets whether the raw data is integers, which a mosaic loaded as floats holds scaled to 0 to 1.</summary>
+    internal bool IntegerData { get; set; }
+
     /// <inheritdoc/>
     public override FormatDetails Copy()
     {

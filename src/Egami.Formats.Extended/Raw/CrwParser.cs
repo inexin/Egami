@@ -69,12 +69,9 @@ internal static class CrwParser
 
         int selector = (int)Math.Min(U32(bytes, table.At, big) ?? int.MaxValue, int.MaxValue);
         long entropyOffset = U32(bytes, table.At + 8, big) ?? long.MaxValue;
-        if (!CanonCrwDecoder.Knows(selector))
-        {
-            throw new NotSupportedException($"Egami does not read this CRW's decoder table ({selector}).");
-        }
-
-        if (entropyOffset > bytes.Length)
+        // A coding Egami does not read fails when the raw data is decoded, so the previews stay readable.
+        string? unsupported = CanonCrwDecoder.Knows(selector) ? null : $"Egami does not read this CRW's decoder table ({selector}).";
+        if (unsupported is null && entropyOffset > bytes.Length)
         {
             throw new InvalidDataException("The CRW's entropy offset lies past the file.");
         }
@@ -89,7 +86,7 @@ internal static class CrwParser
 
         if (model.Contains("PowerShot G5", StringComparison.Ordinal))
         {
-            throw new NotSupportedException("Egami does not read the PowerShot G5's raw coding; the embedded JPEG loads as the preview.");
+            unsupported = "Egami does not read the PowerShot G5's raw coding; the embedded JPEG loads as the preview.";
         }
 
         if (!records.TryGetValue(RawData, out (int At, int Length) data) || (long)data.At + data.Length > bytes.Length)
@@ -109,8 +106,8 @@ internal static class CrwParser
         // behind it, where a file without a plane is deep in coded data. Both need a payload that holds a plane and the header.
         ReadOnlySpan<byte> payload = bytes.Slice(data.At, data.Length);
         long quarter = ((long)width * height) + 3 >> 2;
-        long span = quarter + entropyOffset;
-        bool fits = payload.Length > span;
+        long span = quarter + Math.Min(entropyOffset, int.MaxValue);
+        bool fits = unsupported is null && payload.Length > span;
         bool headerAfterPlane = fits && entropyOffset >= 64 && !payload.Slice((int)quarter, (int)entropyOffset).ContainsAnyExcept((byte)0);
         bool low = headerAfterPlane;
         if (!low && fits)
@@ -129,7 +126,7 @@ internal static class CrwParser
         RawTiff tiff = new(source, big);
         RawIfd empty = new(tiff, 0, [], 0);
         int bits = low ? 12 : 10;
-        RawSensor raw = MakerParser.Sensor(empty, RawCodec.CanonCrw, width, height, bits, new CrwLayout(selector, (int)entropyOffset, low), data.At, data.Length);
+        RawSensor raw = MakerParser.Sensor(empty, RawCodec.CanonCrw, width, height, bits, new CrwLayout(selector, (int)Math.Min(entropyOffset, int.MaxValue), low, unsupported), data.At, data.Length);
         RawFrame frame = new() { Sensor = raw };
         frame.Make = make;
         frame.Model = model;

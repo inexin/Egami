@@ -166,6 +166,69 @@ public class RawMakerTests
         Assert.Equal(0, mosaic.Row(63)[63].L);
     }
 
+    [Theory]
+    [InlineData(4)]
+    [InlineData(6)]
+    [InlineData(7)]
+    public void Rw2DataThatEndsEarlyIsReported(int rawFormat)
+    {
+        TiffBuilder.Ifd ifd0 = new() { OffsetsTag = 0x0118, CountsTag = 0xC6FF };
+        ifd0.Tags.AddRange([TiffTag.Ascii(271, "Panasonic"), TiffTag.Ascii(272, "DMC-TEST"), TiffTag.Short(0x0002, 112), TiffTag.Short(0x0003, 64),
+            TiffTag.Short(0x000A, 12), TiffTag.Short(0x002D, rawFormat)]);
+        ifd0.Units.Add([.. Enumerable.Range(0, 100).Select(i => (byte)(i * 37))]);
+        byte[] file = TiffBuilder.Write(ifd0);
+        file[2] = 0x55;
+        using Raster<Gray16> lenient = Raster.Load<Gray16>(file, Context, new RawReaderOptions { Output = RawOutput.Mosaic, Recovery = RecoveryMode.Lenient });
+        Assert.Contains(lenient.Metadata.Warnings, w => w.Id == "Raw.DataDamaged");
+        Assert.Throws<CorruptDataException>(() => Raster.Load<Gray16>(file, Context, new RawReaderOptions { Output = RawOutput.Mosaic, Recovery = RecoveryMode.Strict }).Dispose());
+    }
+
+    [Fact]
+    public void ARafWhoseExifNamesNoCameraTakesItsHeadersName()
+    {
+        byte[] file = Raf(48, 32, 14, false, new byte[48 * 32 * 2]);
+        byte[] named = [.. file];
+        "X-T2\0\0"u8.CopyTo(named.AsSpan(28));
+        using Raster unknown = Raster.Load(file, Context);
+        using Raster known = Raster.Load(named, Context);
+        RawDetails details = Assert.IsType<RawDetails>(known.Metadata.FormatDetails);
+        Assert.Equal("X-T2", details.Model);
+        Assert.NotEqual(Assert.IsType<RawDetails>(unknown.Metadata.FormatDetails).CameraToXyz, details.CameraToXyz);
+    }
+
+    [Fact]
+    public void AnOrfWithTheOlderMakerNoteTakesItsBalanceAndBlackFromIt()
+    {
+        // "OLYMP\0" and a version, then an IFD whose offsets count from the file's start: black levels, red and blue balance.
+        byte[] placeholder = new byte[8 + 2 + (3 * 12) + 4 + 8];
+        placeholder.AsSpan().Fill(0xA5);
+        TiffBuilder.Ifd ifd0 = new();
+        ifd0.Tags.AddRange([TiffTag.Long(256, 64), TiffTag.Long(257, 64), TiffTag.Ascii(271, "OLYMPUS IMAGING CORP."), TiffTag.Ascii(272, "E-500")]);
+        ifd0.Units.Add(new byte[64 * 64 * 2]);
+        ifd0.Exif = new TiffBuilder.Ifd();
+        ifd0.Exif.Tags.Add(TiffTag.Undefined(0x927C, placeholder));
+        byte[] file = TiffBuilder.Write(ifd0);
+        int at = file.AsSpan().IndexOf(placeholder);
+        "RO"u8.CopyTo(file.AsSpan(2));
+        Span<byte> note = file.AsSpan(at, placeholder.Length);
+        note.Clear();
+        "OLYMP\0\x01"u8.CopyTo(note);
+        BinaryPrimitives.WriteUInt16LittleEndian(note[8..], 3);
+        Entry(file, at + 10, 0x1012, 3, at + 50);
+        Entry(file, at + 22, 0x1017, 3, 500);
+        Entry(file, at + 34, 0x1018, 3, 400);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at + 14), 4);
+        for (int i = 0; i < 4; i++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at + 50 + (2 * i)), (ushort)(61 + i));
+        }
+
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(file, Context, Mosaic);
+        RawDetails details = Assert.IsType<RawDetails>(mosaic.Metadata.FormatDetails);
+        Assert.Equal([61.0, 62, 63, 64], details.BlackLevels);
+        Assert.Equal([256 / 500.0, 1, 256 / 400.0], details.AsShotNeutral);
+    }
+
     [Fact]
     public void OldPanasonicFileWithSixteenBitWordsDecodes()
     {

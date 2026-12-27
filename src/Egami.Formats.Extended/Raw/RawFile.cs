@@ -71,7 +71,9 @@ internal sealed class RawFile : IDisposable
         RawSource source = new(input);
         try
         {
-            return Open(input, source);
+            RawFile file = Open(input, source);
+            source.Trim();
+            return file;
         }
         catch
         {

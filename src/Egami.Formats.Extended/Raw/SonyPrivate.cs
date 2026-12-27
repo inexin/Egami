@@ -22,7 +22,7 @@ internal static class SonyPrivate
         }
 
         long offset = sr2.Int(0x7200), length = sr2.Int(0x7201) & ~3L;
-        uint key = BinaryPrimitives.ReadUInt32LittleEndian(sr2.Bytes(keyEntry));
+        uint key = tiff.BigEndian ? BinaryPrimitives.ReadUInt32BigEndian(sr2.Bytes(keyEntry)) : BinaryPrimitives.ReadUInt32LittleEndian(sr2.Bytes(keyEntry));
         if (offset <= 0 || length <= 0 || length > 1 << 20 || !tiff.Source.Ensure(tiff.Origin + offset + length))
         {
             return;
