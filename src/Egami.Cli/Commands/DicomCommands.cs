@@ -271,8 +271,7 @@ internal static class DicomCommands
             throw new UsageException("No output: give -o with a file, a folder, a template such as out/{dir}/{name}.dcm, or - for standard output.");
         }
 
-        bool folder = template is not null && !template.IsStdout
-            && (template.Text.EndsWith('/') || template.Text.EndsWith('\\') || (!template.HasPlaceholders && Directory.Exists(session.ResolvePath(template.Text))));
+        bool folder = template is not null && template.IsFolder(session);
         if (files.Count > 1 && template is not null && !folder && (template.IsStdout || !template.IsPerInput))
         {
             throw new UsageException($"{files.Count} inputs would all write '{template.Text}'; give a folder or a template with {{name}}, {{dir}} or {{index}}.");
@@ -288,7 +287,7 @@ internal static class DicomCommands
                 : template.IsStdout
                     ? "-"
                     : folder
-                        ? Path.Combine(session.ResolvePath(template.Text), extension.Length > 0 ? $"{file.Name}.{extension}" : file.Name)
+                        ? Path.Combine(template.FolderFor(session, file, "dcm"), extension.Length > 0 ? $"{file.Name}.{extension}" : file.Name)
                         : session.ResolvePath(template.Resolve(file, "dcm"));
             if (path != "-")
             {

@@ -41,9 +41,15 @@ internal static class BuiltinSteps
     {
         ColorSpace space = linear ? ColorSpace.Linear : ColorSpace.Encoded;
         bool box = spec.Width is not null && spec.Height is not null && !spec.WidthPercent && !spec.HeightPercent;
-        if (box && !spec.Exact && !spec.Minimum && !spec.OnlyEnlarge)
+        // ^ fills the box and < only enlarges; cover and pad still crop or pad to it, rather than stretch.
+        if (box && !spec.Exact && (fit is FitMode.Cover or FitMode.Pad || (!spec.Minimum && !spec.OnlyEnlarge)))
         {
             int w = (int)spec.Width!.Value, h = (int)spec.Height!.Value;
+            if (spec.OnlyEnlarge && (fit == FitMode.Cover ? source.Width >= w && source.Height >= h : source.Width > w || source.Height > h))
+            {
+                return;
+            }
+
             switch (fit)
             {
                 case FitMode.Contain:

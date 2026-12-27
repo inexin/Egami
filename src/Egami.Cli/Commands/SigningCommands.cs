@@ -355,10 +355,8 @@ internal static class SigningCommands
             return "-";
         }
 
-        string text = output.Text;
-        bool folder = text.EndsWith('/') || text.EndsWith('\\') || (!output.HasPlaceholders && Directory.Exists(session.ResolvePath(text)));
         string file = input.File.Path is { } path ? Path.GetFileName(path) : input.File.Name;
-        return folder ? Path.Combine(session.ResolvePath(text), file + ".c2pa") : session.ResolvePath(output.Resolve(input.File, "c2pa"));
+        return output.IsFolder(session) ? Path.Combine(output.FolderFor(session, input.File, "c2pa"), file + ".c2pa") : session.ResolvePath(output.Resolve(input.File, "c2pa"));
     }
 
     private static void Report(CliSession session, IEnumerable<Signed?> files, string verb)

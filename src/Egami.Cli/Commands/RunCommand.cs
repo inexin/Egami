@@ -185,7 +185,7 @@ internal static class RunCommand
         session.Vector = VectorOptions.Build(parsed.Value("--page"), parsed.Value("--dpi"));
         session.Dpi = VectorOptions.ParseDpi(parsed.Value("--dpi"));
         OutputTemplate? output = parsed.Value("-o") is { } outputText ? OutputTemplate.Parse(outputText) : null;
-        if (output is { IsStdout: true } && inputs.Count > 1)
+        if (inputs.Count > 1 && (output is { IsStdout: true } || items.OfType<SaveItem>().Any(s => s.Save.Path == "-")))
         {
             throw new UsageException("-o - writes one image to standard output; with several inputs give a template such as out/{name}.png.");
         }

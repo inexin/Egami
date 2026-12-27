@@ -537,7 +537,7 @@ internal static class FontCommands
         }
 
         string? extension = template is null ? input.File.Extension
-            : template.IsStdout || TraceCommand.Folder(session, template) ? null
+            : template.IsStdout || template.IsFolder(session) ? null
             : System.IO.Path.GetExtension(template.Text).TrimStart('.');
         return extension is not null && ParseFormat(extension, quiet: true) is { } fromName ? fromName : fallback;
     }

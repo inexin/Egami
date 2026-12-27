@@ -1,6 +1,7 @@
 using Egami.Cli.Host;
 using Egami.Cli.Steps;
 using Egami.Formats;
+using Egami.Formats.Tiff;
 using Egami.Metadata;
 using Egami.Operations;
 
@@ -72,25 +73,65 @@ internal static class Runner
 
         for (int i = 0; i < work.Count; i++)
         {
-            if (work[i] is SaveItem { Save: var save } && save.Common.TryGetValue("strip-metadata", out string? strip) && strip == "true")
+            if (work[i] is SaveItem { Save: var save } && ValueParsers.IsOn(save.Common, "strip-metadata"))
             {
                 Dictionary<string, string> common = new(save.Common, StringComparer.Ordinal);
                 common.Remove("strip-metadata");
                 work[i] = new SaveItem(save with { Common = common });
-                work.Insert(i, new EditItem("strip", image => StripAllButProfile(image.Metadata)));
+
+                // The strip is this save's alone: what comes after it gets the metadata back.
+                RasterMetadata? whole = null;
+                bool more = i + 1 < work.Count;
+                work.Insert(i, new EditItem("strip", image =>
+                {
+                    whole = more ? image.Metadata.Copy() : null;
+                    StripAllButProfile(image.Metadata);
+                }));
                 i++;
+                if (more)
+                {
+                    work.Insert(++i, new EditItem("unstrip", image => Restore(image.Metadata, whole!)));
+                }
             }
         }
     }
 
-    private static void StripAllButProfile(RasterMetadata metadata)
+    // Everything the writers' own StripMetadata leaves out, but for the color profile.
+    internal static void StripAllButProfile(RasterMetadata metadata)
     {
+        metadata.GeoReference = null;
+        if (metadata.FormatDetails is TiffDetails tiff)
+        {
+            tiff.OtherTags.Clear();
+        }
+
         metadata.Exif = null;
         metadata.Xmp = default;
         metadata.XmpData = null;
         metadata.Iptc = null;
         metadata.Text.Clear();
         metadata.Resolution = null;
+    }
+
+    private static void Restore(RasterMetadata metadata, RasterMetadata whole)
+    {
+        metadata.Exif = whole.Exif;
+        metadata.Xmp = whole.Xmp;
+        metadata.Iptc = whole.Iptc;
+        foreach (TextEntry entry in whole.Text)
+        {
+            metadata.Text.Add(entry);
+        }
+
+        metadata.Resolution = whole.Resolution;
+        metadata.GeoReference = whole.GeoReference;
+        if (metadata.FormatDetails is TiffDetails tiff && whole.FormatDetails is TiffDetails kept)
+        {
+            foreach (TiffTag tag in kept.OtherTags)
+            {
+                tiff.OtherTags.Add(tag);
+            }
+        }
     }
 
     /// <summary>Finds a format by its name or one of its extensions, among those the tool can read or write.</summary>
@@ -112,7 +153,7 @@ internal static class Runner
             {
                 // Lossless JPEG is an options object (JpegWriterOptions.Lossless): --lossless turns it on at its defaults, the
                 // predictor picked per image and no point transform; --set jpeg.lossless.* chooses more.
-                if (value == "true")
+                if ((bool)ValueParsers.Bool(value))
                 {
                     values["lossless.point-transform"] = "0";
                 }
@@ -245,11 +286,10 @@ internal static class Runner
             return "-";
         }
 
-        string text = template.Text;
-        bool folder = text.EndsWith('/') || text.EndsWith('\\') || (!template.HasPlaceholders && Directory.Exists(session.ResolvePath(text)));
+        bool folder = template.IsFolder(session);
         string extension = format is { Extensions.Count: > 0 } ? format.Extensions[0] : file.Extension.Length > 0 ? file.Extension : inputFormat().Extensions[0];
         return folder
-            ? Path.Combine(session.ResolvePath(text), $"{file.Name}.{extension}")
+            ? Path.Combine(template.FolderFor(session, file, extension), $"{file.Name}.{extension}")
             : session.ResolvePath(template.Resolve(file, extension));
     }
 
@@ -313,7 +353,8 @@ internal static class Runner
         Size upright = swaps ? new Size(info.Height, info.Width) : new Size(info.Width, info.Height);
         Size? target = step switch
         {
-            { Info.Name: "resize", Args: [SizeSpec spec, var fit, ..] } => spec.Target(upright, fit is FitMode mode ? mode : FitMode.Contain),
+            // Enlarging never gains from a reduced decode, and whether to enlarge is judged by the stored size.
+            { Info.Name: "resize", Args: [SizeSpec { OnlyEnlarge: false } spec, var fit, ..] } => spec.Target(upright, fit is FitMode mode ? mode : FitMode.Contain),
             { Info.Name: "fit", Args: [int w, int h, ..] } => new SizeSpec(w, false, h, false, false, false, false, false).Target(upright, FitMode.Contain),
             { Info.Name: "cover", Args: [int w, int h, ..] } => new SizeSpec(w, false, h, false, false, true, false, false).Target(upright, FitMode.Contain),
             { Info.Name: "resize", Args: [int w, int h, ..] } => new Size(w > 0 ? w : upright.Width * h / Math.Max(1, upright.Height), h > 0 ? h : upright.Height * w / Math.Max(1, upright.Width)),

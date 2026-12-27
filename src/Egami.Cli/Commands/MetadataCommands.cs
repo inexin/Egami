@@ -386,7 +386,7 @@ internal static class MetadataCommands
 
         SaveSpec save = options.Save(result);
         (_, _, FormatInfo format) = Runner.Resolve(session, input, save, output, input.Probe(session).Format);
-        bool lossless = save.Common.TryGetValue("lossless", out string? value) && value == "true";
+        bool lossless = ValueParsers.IsOn(save.Common, "lossless");
         if (format == JpegFormat.Info || (!lossless && WriterInfo.Normalize(format.Name) is "webp" or "avif" or "jpegxl"))
         {
             throw new UsageException($"{input.File.Display}: writing {format.Name} again loses quality; add --reencode to allow it, or write a lossless format.");

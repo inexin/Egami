@@ -229,7 +229,7 @@ internal static class EverydayCommands
         CliSession session, ParseResult result, ImageOptions options, Option<bool> reencode, JpegTransformOperation? operation)
     {
         SaveSpec save = options.Save(result);
-        bool arithmetic = save.Common.TryGetValue("arithmetic", out string? coding) && coding == "true";
+        bool arithmetic = ValueParsers.IsOn(save.Common, "arithmetic");
         if (operation is null || result.GetValue(reencode) || result.GetValue(options.AutoOrient) || result.GetValue(options.To) is not null
             || save.Settings.Count > 0 || save.Common.Keys.Any(k => k != "arithmetic"))
         {
