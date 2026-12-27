@@ -112,6 +112,26 @@ public sealed class CommandTests : IDisposable
         Assert.True(run.Code == 0, run.Error);
     }
 
+    [Fact]
+    public void AnIndexPastThePaletteIsConvertedAsItReads()
+    {
+        // A 4x1 8-bit bitmap with two palette entries, one pixel of which names a third.
+        byte[] bmp = new byte[66];
+        "BM"u8.CopyTo(bmp);
+        foreach ((int at, int value) in (ReadOnlySpan<(int, int)>)[(2, 66), (10, 62), (14, 40), (18, 4), (22, 1), (26, 1 | (8 << 16)), (46, 2), (58, 0x00FFFFFF)])
+        {
+            System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(bmp.AsSpan(at), value);
+        }
+
+        bmp[64] = 200;
+        File.WriteAllBytes(_tool.PathOf("in.bmp"), bmp);
+
+        ToolRun run = _tool.Run("convert", "in.bmp", "-o", "out.png");
+
+        Assert.True(run.Code == 0, run.Error);
+        Assert.True(File.Exists(_tool.PathOf("out.png")));
+    }
+
     // Two entries, the first at the top-left corner, with a profile and a title.
     private void SaveIndexed(string name, bool transparent)
     {
