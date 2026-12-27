@@ -405,7 +405,8 @@ internal static class JxlFeatures
             for (int i = 0; i < samples.Count; i++)
             {
                 (float px, float py, float length) = samples[i];
-                float t = 31 * MathF.Min(1, i / arclength);
+                // A spline of one control point has no length: its samples are at its end.
+                float t = arclength > 0 ? 31 * MathF.Min(1, i / arclength) : 31;
                 float sig = ContinuousIdct(sigma, t);
                 float v0 = ContinuousIdct(xyb[0], t) * length;
                 float v1 = ContinuousIdct(xyb[1], t) * length;

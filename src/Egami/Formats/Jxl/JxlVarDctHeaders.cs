@@ -194,6 +194,11 @@ internal sealed class JxlVarDctGlobal
                 qf[i] = 1 + (int)r.ReadU32(new JxlU32(0, 2, 4, 3, 12, 5, 44, 8));
             }
 
+            if (size > 64)
+            {
+                throw r.Corrupt($"The block context map has {size} combinations of LF and quantization thresholds; at most 64 are allowed.");
+            }
+
             map = JxlEntropyDecoder.ReadContextMap(r, size * 39, out clusters);
             if (clusters > 16)
             {
