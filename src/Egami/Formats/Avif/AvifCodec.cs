@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Numerics;
 
 using Egami.Formats.Av1;
 using Egami.Formats.Heif;
@@ -7,7 +8,7 @@ namespace Egami.Formats.Avif;
 
 /// <summary>
 /// AVIF's codec behind the HEIF image layer: an av01 item's AV1 frame, filtered and, unless turned off, with its film grain, as
-/// planes. A layered item (a1lx) decodes every layer and gives the one the options or lsel pick, else the best, at the item's
+/// planes. A layered item (with or without a1lx) decodes every layer and gives the one the options or lsel pick, else the best, at the item's
 /// full size (AVIF extras design, question 2). One instance serves one read and keeps the first frame's grain parameters.
 /// </summary>
 /// <param name="filmGrain">Whether grain is added (design question 6).</param>
@@ -40,24 +41,34 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
     public HeifPlanes Decode(HeifImage file, HeifItem item, EgamiInput input, int parallelism)
     {
         byte[] data = file.Heif.ItemData(item, input.Limits).ToArray();
-        return file.Heif.Property(item, AvifProperties.A1lx) is HeifProperty a1lx
-            ? DecodeLayered(file, item, a1lx, data, input, parallelism)
+        return IsLayered(file.Heif, item, data, input.FormatName)
+            ? DecodeLayered(file, item, data, input, parallelism)
             : Decode(data, input, parallelism);
     }
 
     public HeifPlanes DecodeCell(HeifImage file, HeifItem item, EgamiInput input, int parallelism, ref object? scratch)
     {
+        byte[] data = file.Heif.ItemData(item, input.Limits).ToArray();
+
         // A layered cell keeps a frame per layer, so it decodes as any item does.
-        if (file.Heif.Property(item, AvifProperties.A1lx) is not null)
+        if (IsLayered(file.Heif, item, data, input.FormatName))
         {
-            return Decode(file, item, input, parallelism);
+            return DecodeLayered(file, item, data, input, parallelism);
         }
 
-        byte[] data = file.Heif.ItemData(item, input.Limits).ToArray();
         Av1Frame frame = StillFrame(data, input, parallelism, scratch as Av1Frame);
         scratch = frame;
         return Planes(frame);
     }
+
+    /// <summary>
+    /// Gets whether an item holds several layers: it indexes them with a1lx, which is optional, or an operating point of its
+    /// sequence header has more than one spatial layer.
+    /// </summary>
+    private static bool IsLayered(HeifFile heif, HeifItem item, byte[] data, string formatName) =>
+        heif.Property(item, AvifProperties.A1lx) is not null
+        || (Av1SequenceHeader.Find(data, formatName) is Av1SequenceHeader sequence
+            && sequence.OperatingPoints.Any(p => BitOperations.PopCount((uint)p.Idc >> 8) > 1));
 
     /// <summary>Decodes an AV1 item's or sample's data.</summary>
     internal HeifPlanes Decode(byte[] data, EgamiInput input) => Decode(data, input, input.Context.MaxParallelism);
@@ -112,7 +123,7 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
     /// Decodes a layered item's layers in order: the shown frames of each a1lx range at operating point a1op's (else 0), every
     /// spatial layer output, stopping after <paramref name="ranges"/> ranges when given (the layers an incremental read has).
     /// </summary>
-    internal static List<Av1Frame> DecodeLayers(HeifFile heif, HeifItem item, HeifProperty a1lx, byte[] data, EgamiInput input, int parallelism, int? ranges)
+    internal static List<Av1Frame> DecodeLayers(HeifFile heif, HeifItem item, HeifProperty? a1lx, byte[] data, EgamiInput input, int parallelism, int? ranges)
     {
         int point = heif.Property(item, AvifProperties.A1op) is HeifProperty a1op && heif.Content(a1op) is [byte op, ..] ? op : 0;
         Av1Stream stream = new(input.FormatName)
@@ -125,7 +136,7 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
             MemorySource = input.Context.Memory,
         };
         List<Av1Frame> frames = [];
-        List<(int Offset, int Length)> parts = LayerRanges(heif, a1lx, data.Length);
+        List<(int Offset, int Length)> parts = a1lx is null ? [(0, data.Length)] : LayerRanges(heif, a1lx, data.Length);
         for (int i = 0; i < parts.Count && i < (ranges ?? int.MaxValue); i++)
         {
             input.CancellationToken.ThrowIfCancellationRequested();
@@ -220,10 +231,10 @@ internal sealed class AvifCodec(bool filmGrain, int? layer = null) : IHeifCodec
     /// Decodes every layer of a layered item and gives the layer <c>layer</c> picks by its index (past the last gives the last),
     /// else the one lsel picks by its spatial id, else the last and best; a layer of another size is scaled to the item's.
     /// </summary>
-    private HeifPlanes DecodeLayered(HeifImage file, HeifItem item, HeifProperty a1lx, byte[] data, EgamiInput input, int parallelism)
+    private HeifPlanes DecodeLayered(HeifImage file, HeifItem item, byte[] data, EgamiInput input, int parallelism)
     {
         HeifFile heif = file.Heif;
-        List<Av1Frame> frames = DecodeLayers(heif, item, a1lx, data, input, parallelism, null);
+        List<Av1Frame> frames = DecodeLayers(heif, item, heif.Property(item, AvifProperties.A1lx), data, input, parallelism, null);
         if (frames.Count == 0)
         {
             throw new CorruptDataException(input.FormatName, -1, "The layered AV1 item shows no frame.");

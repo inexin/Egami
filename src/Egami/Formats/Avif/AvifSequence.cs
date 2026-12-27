@@ -30,9 +30,15 @@ internal sealed class AvifSequence : IHeifSequence
             ?? (color.Samples.Count > 0 && Fits(heif, color.Samples[0])
                 ? Av1SequenceHeader.Find(heif.Bytes.Span.Slice((int)color.Samples[0].Offset, color.Samples[0].Size), heif.FormatName) : null)
             ?? throw new CorruptDataException(heif.FormatName, -1, "The AVIF sequence has no AV1 sequence header.");
-        if (Property(color, AvifProperties.Colr) is HeifProperty colr)
+        // A sample entry may hold both an nclx and an ICC colr box, in either order: the first of each counts, as for a still.
+        foreach (IsoBox box in color.EntryBoxes)
         {
-            (Nclx, Icc) = AvifProperties.ReadColor(heif, colr);
+            if (box.Type == AvifProperties.Colr)
+            {
+                (NclxColor? nclx, ReadOnlyMemory<byte> icc) = AvifProperties.ReadColor(heif, new HeifProperty(box.Type, box));
+                Nclx ??= nclx;
+                Icc = Icc.IsEmpty ? icc : Icc;
+            }
         }
 
         AlphaPremultiplied = alpha is not null && color.References.TryGetValue(Prem, out uint[]? prem) && Array.IndexOf(prem, alpha.Id) >= 0;
@@ -159,8 +165,14 @@ internal sealed class AvifSequence : IHeifSequence
         }
 
         HeifPlanes? alpha = null;
-        if (Alpha is HeifTrack track && index < track.Samples.Count)
+        if (Alpha is HeifTrack track)
         {
+            if (index >= track.Samples.Count)
+            {
+                // Every color frame needs its alpha, as the raster's layout has it.
+                throw input.Corrupt(-1, $"The AVIF sequence's alpha track has {track.Samples.Count} samples, so frame {index} has none.");
+            }
+
             Av1Config config = AvifProperties.ReadAv1Config(Heif, Property(track, AvifProperties.Av1C)
                 ?? throw new CorruptDataException(Heif.FormatName, -1, "The AVIF sequence's alpha track has no av1C box."));
             _alphaStream.Prefix ??= Prefix(Heif, track, config.ConfigObus);

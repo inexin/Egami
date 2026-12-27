@@ -42,6 +42,9 @@ public sealed class Av1StreamEncoder : IDisposable
     /// <summary>Starts a stream with the sequence <paramref name="sequence"/> describes.</summary>
     /// <param name="sequence">The frame size, bit depth, chroma format, color and level, or a sequence header to reproduce.</param>
     /// <param name="context">The threads and limits to use; <see cref="EgamiContext.Default"/> when null.</param>
+    /// <exception cref="ArgumentException">
+    /// The code points are sRGB's (1, 13, 0) with chroma subsampling or limited range (<see cref="Av1SequenceOptions.CodePoints"/>).
+    /// </exception>
     /// <exception cref="LimitExceededException">The frame size breaks the context's safety limits.</exception>
     /// <example>
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Av1.cs" region="av1-encode"/>
@@ -492,7 +495,11 @@ public sealed record Av1SequenceOptions
     /// <summary>Gets the chroma format: 4:2:0 (the default, Main profile), 4:4:4 (High), 4:2:2 (Professional) or 4:0:0.</summary>
     public ChromaFormat Chroma { get; init; } = ChromaFormat.Yuv420;
 
-    /// <summary>Gets the color the sequence header names (CICP and range). Defaults to unspecified, limited range.</summary>
+    /// <summary>
+    /// Gets the color the sequence header names (CICP and range). Defaults to unspecified, limited range. The sRGB code points
+    /// (primaries 1, transfer 13, matrix 0) mean full-range 4:4:4 RGB, for which AV1 codes no range and no subsampling: with them
+    /// <see cref="Av1StreamEncoder"/> refuses 4:2:0, 4:2:2 and limited range (4:0:0 takes either range).
+    /// </summary>
     public ColorCodePoints CodePoints { get; init; } = new(2, 2, 2, false);
 
     /// <summary>Gets where 4:2:0 chroma sits, which the sequence header names; null (the default) for unknown.</summary>
@@ -567,6 +574,13 @@ public sealed record Av1SequenceOptions
         }
 
         bool mono = Chroma == ChromaFormat.Yuv400;
+        if (!mono && CodePoints is { Primaries: 1, TransferCharacteristics: 13, MatrixCoefficients: 0 }
+            && (Chroma != ChromaFormat.Yuv444 || !CodePoints.FullRange))
+        {
+            throw new ArgumentException("The sRGB code points (1, 13, 0) are full-range 4:4:4 in AV1; use that chroma format and "
+                + "range, or other code points.", "sequence");
+        }
+
         (int ssx, int ssy) = Chroma switch
         {
             ChromaFormat.Yuv444 => (0, 0),

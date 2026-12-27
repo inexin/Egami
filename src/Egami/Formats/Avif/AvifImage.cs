@@ -82,6 +82,7 @@ public static class AvifImage
     /// <returns>The image. The caller must dispose it.</returns>
     /// <exception cref="ArgumentException">The file has no such item, or it is not an image item.</exception>
     /// <exception cref="CorruptDataException">The data breaks the format's rules, including data of another format.</exception>
+    /// <exception cref="UnsupportedFormatException">The item uses something Egami does not decode.</exception>
     /// <example>
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Avif.cs" region="items"/>
     /// </example>
@@ -100,6 +101,7 @@ public static class AvifImage
     /// <returns>The image. The caller must dispose it.</returns>
     /// <exception cref="ArgumentException">The file has no such item, or it is not an image item.</exception>
     /// <exception cref="CorruptDataException">The data breaks the format's rules, including data of another format.</exception>
+    /// <exception cref="UnsupportedFormatException">The item uses something Egami does not decode.</exception>
     /// <example>
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Avif.cs" region="items"/>
     /// </example>
