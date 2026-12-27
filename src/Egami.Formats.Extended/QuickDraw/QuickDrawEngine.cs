@@ -70,9 +70,12 @@ internal sealed class QuickDrawEngine
     /// <summary>How the port draws.</summary>
     public QuickDrawOptions Options { get; }
 
-    /// <summary>The port's rectangle in its own coordinates: the canvas, its top-left at the origin (<c>portRect</c>).</summary>
-    public MacRect PortRect => new((short)OriginV, (short)OriginH, (short)(OriginV + Math.Min(canvas.Height, short.MaxValue)),
-        (short)(OriginH + Math.Min(canvas.Width, short.MaxValue)));
+    /// <summary>
+    /// The port's rectangle in its own coordinates: the canvas, its top-left at the origin (<c>portRect</c>), its right and
+    /// bottom edges no further than 32,767, the last 16-bit coordinate.
+    /// </summary>
+    public MacRect PortRect => new((short)OriginV, (short)OriginH, (short)Math.Min((long)OriginV + canvas.Height, short.MaxValue),
+        (short)Math.Min((long)OriginH + canvas.Width, short.MaxValue));
 
     // The local coordinates of the canvas's top-left pixel (SetOrigin). The public routines take local coordinates;
     // the engine below works in canvas pixels.
@@ -934,8 +937,17 @@ internal sealed class QuickDrawEngine
                 return;
             }
         }
-        Shape(verb, () => RegionShapes.RoundRect(r, ow, oh),
-            () => RegionShapes.FrameRoundRectParts(r, ow, oh, PenWidth, PenHeight, macOS9), false);
+        // The window is asked for inside the lambdas: capturing its rows would allocate more for every shape.
+        Shape(verb, () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.RoundRect(r, ow, oh, top, bottom);
+            },
+            () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.FrameRoundRectParts(r, ow, oh, PenWidth, PenHeight, macOS9, top, bottom);
+            }, false);
     }
 
     internal void OvalShape(PictRect r, int verb)
@@ -945,7 +957,16 @@ internal sealed class QuickDrawEngine
             Done();
             return;
         }
-        Shape(verb, () => RegionShapes.Oval(r), () => RegionShapes.FrameOvalParts(r, PenWidth, PenHeight, macOS9), false);
+        Shape(verb, () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.Oval(r, top, bottom);
+            },
+            () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.FrameOvalParts(r, PenWidth, PenHeight, macOS9, top, bottom);
+            }, false);
     }
 
     internal void ArcShape(PictRect r, int startAngle, int arcAngle, int verb)
@@ -955,8 +976,16 @@ internal sealed class QuickDrawEngine
             Done();
             return;
         }
-        Shape(verb, () => RegionShapes.Arc(r, startAngle, arcAngle, macOS9),
-            () => RegionShapes.FrameArcParts(r, startAngle, arcAngle, PenWidth, PenHeight, macOS9), false);
+        Shape(verb, () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.Arc(r, startAngle, arcAngle, macOS9, top, bottom);
+            },
+            () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.FrameArcParts(r, startAngle, arcAngle, PenWidth, PenHeight, macOS9, top, bottom);
+            }, false);
     }
 
     // Framing draws each edge as a line and does not close the polygon.
@@ -981,7 +1010,7 @@ internal sealed class QuickDrawEngine
         Shape(verb, () => RegionShapes.Polygon(points, top, bottom), () => new[] { Region.Empty }, true);
     }
 
-    // The canvas rows the clip leaves: lines and polygons are scan-converted only over them, as nothing outside can be
+    // The canvas rows the clip leaves: shapes and lines are scan-converted only over them, as nothing outside can be
     // drawn (Painter.FillRegion draws the shape within the canvas and the clip) [ClassicMac: a speed-up].
     private (int Top, int Bottom) VisibleRows()
     {

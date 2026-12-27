@@ -83,7 +83,7 @@ internal sealed class KritaReader : IFormatReader
             {
                 try
                 {
-                    return Named(Raster.Load(merged, input.Context, PngOptions(options)), package, input.Context, options);
+                    return Named(FormatPipeline.Load(merged, input.Context, PngOptions(options), input.CancellationToken), package, input.Context, options);
                 }
                 catch (Exception e) when (Skippable(e, options))
                 {
@@ -99,12 +99,14 @@ internal sealed class KritaReader : IFormatReader
             throw new UnsupportedFormatException($"Egami does not flatten {document.ColorSpaceName} Krita documents, and this one has no mergedimage.png it can read.");
         }
 
+        // Read before the layers, so a profile that cannot be read fails the load before they are decoded.
+        RasterMetadata metadata = MetadataOf(package, document, options, warnings);
         Reading reading = new(package, document, input.Context, options, warnings, input.CancellationToken);
-        List<LayerNode> nodes = reading.Nodes(document.Layers);
         Raster flat;
         try
         {
-            flat = LayerStack.Flatten(document.Width, document.Height, space.OutputDepth, nodes, input.Context, warnings, space.IsGray, cancellationToken: input.CancellationToken);
+            List<LayerNode> nodes = reading.Nodes(document.Layers);
+            flat = LayerStack.Flatten(document.Width, document.Height, space.OutputDepth, nodes, input.Context, warnings, space.IsGray, held: reading.HeldBytes, cancellationToken: input.CancellationToken);
         }
         finally
         {
@@ -114,7 +116,7 @@ internal sealed class KritaReader : IFormatReader
             }
         }
 
-        flat.Metadata.ReplaceWith(MetadataOf(package, document));
+        flat.Metadata.ReplaceWith(metadata);
         flat.Metadata.WarningList.AddRange(warnings);
         return flat;
     }
@@ -125,6 +127,7 @@ internal sealed class KritaReader : IFormatReader
         using ZipPackage package = ZipPackage.Open(data, length, context, "Krita");
         KritaDocument document = Document(package, context);
         WarningList warnings = new();
+        RasterMetadata metadata = MetadataOf(package, document, options, warnings);
         Reading reading = new(package, document, context, options, warnings);
         List<LayeredLayer> layers = [];
         byte[]? merged = null;
@@ -155,7 +158,6 @@ internal sealed class KritaReader : IFormatReader
             throw;
         }
 
-        RasterMetadata metadata = MetadataOf(package, document);
         metadata.WarningList.AddRange(warnings);
         Func<Raster?>? readMerged = merged is null ? null : () =>
         {
@@ -221,12 +223,20 @@ internal sealed class KritaReader : IFormatReader
         ? new Resolution(document.XResolution, document.YResolution, ResolutionUnit.PerInch)
         : null;
 
-    private static RasterMetadata MetadataOf(ZipPackage package, KritaDocument document) => new()
+    private static RasterMetadata MetadataOf(ZipPackage package, KritaDocument document, ReaderOptions options, WarningList warnings)
     {
-        FormatName = KritaFormat.Info.Name,
-        Resolution = ResolutionOf(document),
-        IccProfile = package.Read($"{document.Name}/annotations/icc", MaxXmlBytes) ?? default(ReadOnlyMemory<byte>),
-    };
+        ReadOnlyMemory<byte> profile = default;
+        try
+        {
+            profile = package.Read($"{document.Name}/annotations/icc", MaxXmlBytes) ?? default(ReadOnlyMemory<byte>);
+        }
+        catch (Exception e) when (Skippable(e, options))
+        {
+            warnings.Add("Krita.ProfileSkipped", $"The image's color profile cannot be read. {e.Message}");
+        }
+
+        return new RasterMetadata { FormatName = KritaFormat.Info.Name, Resolution = ResolutionOf(document), IccProfile = profile };
+    }
 
     private static ReaderOptions PngOptions(ReaderOptions options) => new() { Format = PngFormat.Info, Recovery = options.Recovery };
 
@@ -244,6 +254,9 @@ internal sealed class KritaReader : IFormatReader
 
         /// <summary>Gets the masks and selections the stack of <see cref="Nodes"/> draws with, the caller's to dispose.</summary>
         public List<Raster> Held { get; } = [];
+
+        /// <summary>Gets the bytes of <see cref="Held"/>.</summary>
+        public long HeldBytes => Held.Sum(r => (long)r.Width * r.Height * r.Layout.BytesPerPixel);
 
         /// <summary>Returns a group's layers as a stack, bottom to top, each layer decoded when the flattening reaches it.</summary>
         public List<LayerNode> Nodes(List<KritaNode> elements)
@@ -278,10 +291,17 @@ internal sealed class KritaReader : IFormatReader
                 }
 
                 StackMask? mask = null;
-                if (element.IsVisible && (kind != LayeredLayerKind.Layer || filters.Count > 0) && Mask(element) is (Raster pixels, false))
+                if (element.IsVisible && (kind != LayeredLayerKind.Layer || filters.Count > 0) && Mask(element) is (Raster pixels, bool disabled))
                 {
-                    mask = new StackMask(pixels, new Rect(0, 0, document.Width, document.Height), 1);
-                    Held.Add(pixels);
+                    if (disabled)
+                    {
+                        pixels.Dispose();
+                    }
+                    else
+                    {
+                        mask = new StackMask(pixels, new Rect(0, 0, document.Width, document.Height), 1);
+                        Held.Add(pixels);
+                    }
                 }
 
                 bool maskFirst = MaskFirst(element);
@@ -308,7 +328,6 @@ internal sealed class KritaReader : IFormatReader
                 LayeredLayerKind kind = KindOf(element);
                 List<LayeredFilter> own = Filters(element);
                 Note(element, kind, own);
-                List<int> inside = kind == LayeredLayerKind.Group ? Layers(element.Children, layers) : [];
                 (var mode, var formula) = KritaModes.Of(element.CompositeOp, document.ColorSpace.OutputDepth == 32);
                 LayeredLayerInfo info = new(element.Name, element.Opacity, mode, element.CompositeOp, element.IsVisible, kind)
                 {
@@ -316,16 +335,21 @@ internal sealed class KritaReader : IFormatReader
                     IsPassThrough = element.IsPassThrough,
                 };
 
+                List<int> inside = [];
                 Raster? pixels = null;
                 int x = 0, y = 0;
-                if (kind == LayeredLayerKind.Layer && IsPixels(element))
-                {
-                    (pixels, x, y) = Own(element);
-                }
-
                 LayeredMask? mask = null;
                 try
                 {
+                    if (kind == LayeredLayerKind.Group)
+                    {
+                        inside = Layers(element.Children, layers);
+                    }
+                    if (kind == LayeredLayerKind.Layer && IsPixels(element))
+                    {
+                        (pixels, x, y) = Own(element);
+                    }
+
                     if (Mask(element) is (Raster coverage, bool disabled))
                     {
                         mask = new LayeredMask(coverage, new Rect(0, 0, document.Width, document.Height), 255, disabled);
@@ -334,6 +358,7 @@ internal sealed class KritaReader : IFormatReader
                 catch
                 {
                     pixels?.Dispose();
+                    DisposeRegions(own);
                     throw;
                 }
 
@@ -348,6 +373,14 @@ internal sealed class KritaReader : IFormatReader
             }
 
             return added;
+        }
+
+        private static void DisposeRegions(List<LayeredFilter> filters)
+        {
+            foreach (LayeredFilter filter in filters)
+            {
+                filter.Region?.Pixels.Dispose();
+            }
         }
 
         private static LayeredLayerKind KindOf(KritaNode element) => element.Type switch
@@ -400,17 +433,25 @@ internal sealed class KritaReader : IFormatReader
         private List<LayeredFilter> Filters(KritaNode element)
         {
             List<LayeredFilter> filters = [];
-            if (element.Type == "adjustmentlayer")
+            try
             {
-                filters.Add(Settings(element) with { IsBlended = !Replaces(element.CompositeOp) });
-            }
-
-            for (int i = element.Masks.Count - 1; i >= 0; i--)
-            {
-                if (element.Masks[i].Type == "filtermask")
+                if (element.Type == "adjustmentlayer")
                 {
-                    filters.Add(Settings(element.Masks[i]));
+                    filters.Add(Settings(element) with { IsBlended = !Replaces(element.CompositeOp) });
                 }
+
+                for (int i = element.Masks.Count - 1; i >= 0; i--)
+                {
+                    if (element.Masks[i].Type == "filtermask")
+                    {
+                        filters.Add(Settings(element.Masks[i]));
+                    }
+                }
+            }
+            catch
+            {
+                DisposeRegions(filters);
+                throw;
             }
 
             return filters;
@@ -528,6 +569,9 @@ internal sealed class KritaReader : IFormatReader
                             Apply((Raster<Gray8>)mask, pixels);
                         }
                     }
+
+                    // Freed with its layer, so it does not add up with the next one's.
+                    _bytes -= (long)document.Width * document.Height;
                 }
             }
             catch

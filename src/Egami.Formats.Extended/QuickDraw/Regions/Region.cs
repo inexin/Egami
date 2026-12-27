@@ -39,7 +39,7 @@ internal sealed class Region
         }
 
         var reader = new Egami.Formats.Extended.MacGraphics.BigEndianReader(data);
-        var size = reader.ReadUInt16At(0) & 0x7FFF;                                     // rgnSize
+        int size = RgnSize(reader, 0, reader.ReadUInt16At(0));
         if (size > data.Length)
         {
             throw new InvalidDataException($"The region says it is {size} bytes; there are {data.Length}.");
@@ -167,7 +167,8 @@ internal sealed class Region
         r.IsEmpty ? Empty : new Region(new[] { new Band(r.Top, r.Bottom, new[] { r.Left, r.Right }) });
 
     // QuickDraw region data after rgnSize and rgnBBox: rows of (y, x..., 0x7FFF) inversion points, ended by
-    // 0x7FFF. A region with no rows is its bounding rectangle.
+    // 0x7FFF. A region with no rows is its bounding rectangle. 0x7FFF is also the last coordinate: points there are not
+    // stored, as a span or a band left open ends at the rgnBBox edge.
     internal static Region FromQuickDrawData(PictRect bbox, ReadOnlySpan<short> data)
     {
         if (data.Length == 0 || data[0] == 0x7FFF)
@@ -189,16 +190,22 @@ internal sealed class Region
             i++;                                                    // row terminator
             rows.Add((y, xs));
         }
-        return FromInversionRows(rows, bbox.Right);
+        return FromInversionRows(rows, bbox.Right, bbox.Bottom == short.MaxValue ? bbox.Bottom : null);
     }
 
     // A Region operand in a picture: u16 rgnSize (bytes, including itself and the bounding box), Rect rgnBBox,
     // then (rgnSize - 10) / 2 words of inversion-point data. A 10-byte region is its bounding rectangle.
     internal static Region Read(Egami.Formats.Extended.MacGraphics.BigEndianReader b) => Read(b, out _);
 
+    // rgnSize, the word at offset `at`. Its top bit is a flag, except in a region of 32 KB or more, which the word ending the
+    // rows bears out.
+    private static int RgnSize(Egami.Formats.Extended.MacGraphics.BigEndianReader b, int at, int word) =>
+        (word & 0x8000) != 0 && b.TryReadUInt16At(at + word - 2, out ushort last) && last == 0x7FFF ? word : word & 0x7FFF;
+
     internal static Region Read(Egami.Formats.Extended.MacGraphics.BigEndianReader b, out PictRect bbox)
     {
-        int size = b.ReadUInt16() & 0x7FFF;
+        int at = b.Position;
+        int size = RgnSize(b, at, b.ReadUInt16());
         bbox = PictRect.Read(b);
         if (size <= 10)
         {
@@ -222,7 +229,7 @@ internal sealed class Region
     // Builds a region from inversion-point rows (any order; points toggle, so duplicates cancel). An unpaired point
     // (damaged data) flips everything right of it: its span runs to `right`, the rgnBBox edge QuickDraw scans to, and
     // without one, or from at or past it, adds nothing [ClassicMac].
-    internal static Region FromInversionRows(IEnumerable<(int y, List<int> xs)> rows, int? right = null)
+    internal static Region FromInversionRows(IEnumerable<(int y, List<int> xs)> rows, int? right = null, int? bottom = null)
     {
         int[] Spans(SortedSet<int> points)
         {
@@ -279,6 +286,12 @@ internal sealed class Region
 
             top = y;
         }
+
+        if (top is int last && bottom is int end && last < end && Spans(current) is { Length: > 0 } open)
+        {
+            Append(result, last, end, open);
+        }
+
         return new Region(result.ToArray());
     }
 
@@ -397,7 +410,9 @@ internal sealed class Region
             }
         }
 
-        if (toggles.Count == 0)
+        // 0x7FFF ends a row and the region: the edges there are left to the rgnBBox (see FromQuickDrawData).
+        toggles.Remove(short.MaxValue);
+        if (toggles.Count == 0 || y == short.MaxValue)
         {
             return;
         }

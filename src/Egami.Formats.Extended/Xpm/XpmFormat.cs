@@ -60,6 +60,12 @@ internal sealed class XpmReader : ExtendedReader
     /// <summary>The longest color key read: 8 characters fit a 64-bit lookup key.</summary>
     private const int MaxCharactersPerPixel = 8;
 
+    /// <summary>
+    /// The text read, for each pixel the limits allow: the characters that name it, and the color table line it may have to
+    /// itself, as in a picture of as many colors as pixels.
+    /// </summary>
+    private const int TextBytesPerPixel = MaxCharactersPerPixel + 32;
+
     public override RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
         // The values string comes first: a probe reads no further than the first window.
@@ -70,13 +76,22 @@ internal sealed class XpmReader : ExtendedReader
     public override RowReader Open(EgamiInput input, ReaderOptions options)
     {
         // Clamped first, so a limit of long.MaxValue cannot overflow.
-        long max = Math.Min((Math.Min(input.Limits.MaxPixels, Array.MaxLength) * MaxCharactersPerPixel) + (1 << 20), Array.MaxLength);
+        long max = Math.Min((Math.Min(input.Limits.MaxPixels, Array.MaxLength) * TextBytesPerPixel) + (1 << 20), Array.MaxLength);
         byte[] text = InputData.ReadToEnd(input, max, out int length);
         Values values = ReadValues(input, text.AsSpan(0, length), out int next);
         input.CheckFrameSize(values.Width, values.Height);
         input.CheckMemory((long)values.Colors * 16);
         Rows rows = new(input, options, values, text, length);
-        rows.ReadColors(next);
+        try
+        {
+            rows.ReadColors(next);
+        }
+        catch
+        {
+            rows.Dispose();
+            throw;
+        }
+
         return rows;
     }
 

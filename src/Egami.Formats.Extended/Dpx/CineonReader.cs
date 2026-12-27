@@ -58,7 +58,7 @@ internal sealed class CineonReader : ExtendedReader
             LinePadding = header.LinePadding,
             Details = header.Details,
             Linear = header.Plan.Linearize,
-            Orientation = header.Details.Orientation,
+            Orientation = Turn(header.Details.Orientation),
         };
         return FilmRows.Open(input, options, source);
     }
@@ -186,13 +186,16 @@ internal sealed class CineonReader : ExtendedReader
             Storage = s,
             Linearize = linearize,
             Rec601 = false,
-            BottomUp = (orientation & 1) != 0,
-            FlipX = (orientation & 2) != 0,
+            BottomUp = (Turn(orientation) & 1) != 0,
+            FlipX = (Turn(orientation) & 2) != 0,
         };
         return new Header(big, offset, (int)width, (int)height, bits, DpxHeader.U32(bytes, 684, big) is var pad && pad != 0xFFFFFFFF ? pad : 0, plan, details);
     }
 
     private static uint? Defined(uint value) => value == 0xFFFFFFFF ? null : value;
+
+    /// <summary>Returns the orientation the rows are read in: all ones is undefined, read as left to right, top to bottom.</summary>
+    private static int Turn(int orientation) => orientation == 0xFF ? 0 : orientation;
 
     private sealed record Header(bool BigEndian, long Offset, int Width, int Height, int Bits, uint LinePadding, DpxReader.Plan Plan, CineonDetails Details);
 }

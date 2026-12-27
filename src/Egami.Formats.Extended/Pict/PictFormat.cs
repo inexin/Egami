@@ -49,7 +49,14 @@ public static class PictFormat
         public void Write<TPixel>(Raster<TPixel> raster, Stream output, WriterOptions options)
             where TPixel : unmanaged, IPixelType<TPixel>
         {
-            PictWriter.Write(raster, output, options as PictWriterOptions ?? PictWriterOptions.Default);
+            // Options of the general kind keep what they say about metadata.
+            PictWriter.Write(raster, output, options as PictWriterOptions ?? new PictWriterOptions
+            {
+                ContentCredentials = options.ContentCredentials,
+                StripMetadata = options.StripMetadata,
+                OmitSrgbProfile = options.OmitSrgbProfile,
+                WriteWorldFile = options.WriteWorldFile,
+            });
         }
     }
 

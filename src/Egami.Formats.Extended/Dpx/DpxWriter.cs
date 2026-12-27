@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Formats.Extended.Dpx;
@@ -34,6 +35,12 @@ internal sealed class DpxWriter : ExtendedWriter
         PixelLayoutInfo layout = TPixel.Layout;
         int channels = layout.ChannelOrder == PixelChannelOrder.Gray ? 1 : layout.HasAlpha ? 4 : 3;
         DpxTransfer transfer = options.Transfer ?? dpx?.Transfer ?? (cineon is not null ? DpxTransfer.PrintingDensity : DpxTransfer.UserDefined);
+
+        // A raster of linear light, as loading a log file with Linearize gives, no longer holds the file's log code values.
+        if (options.Transfer is null && start.Metadata.ColorSpace == ColorSpaceHint.Linear && transfer is DpxTransfer.PrintingDensity or DpxTransfer.Logarithmic)
+        {
+            transfer = DpxTransfer.Linear;
+        }
         DpxStorage storage = bits switch
         {
             8 => DpxStorage.Bytes,
@@ -256,7 +263,44 @@ internal sealed class CineonWriter : ExtendedWriter
         DpxWriter.U32(s, 1072, details?.FrameRate is float rate ? BitConverter.SingleToUInt32Bits(rate) : 0xFFFFFFFF, Big);
         DpxWriter.Text(s, 1076, 32, details?.FrameId ?? "");
         DpxWriter.Text(s, 1108, 200, details?.SlateInfo ?? "");
-        return new FilmEncoder<TPixel, Rgb16>(output, h, start.Width, 10, DpxStorage.Filled10A, Big);
+
+        // A Cineon file only means printing density, so linear light is converted to it.
+        return start.Metadata.ColorSpace == ColorSpaceHint.Linear
+            ? new LogEncoder<TPixel>(new FilmEncoder<Rgb16, Rgb16>(output, h, start.Width, 10, DpxStorage.Filled10A, Big), start.Width)
+            : new FilmEncoder<TPixel, Rgb16>(output, h, start.Width, 10, DpxStorage.Filled10A, Big);
+    }
+}
+
+/// <summary>Turns rows of linear light into printing-density code values, scaled to 16 bits, for the Cineon encoder.</summary>
+internal sealed class LogEncoder<TPixel>(RowEncoder<Rgb16> film, int width) : RowEncoder<TPixel>
+    where TPixel : unmanaged, IPixelType<TPixel>
+{
+    private readonly RgbaF32[] _light = new RgbaF32[width];
+    private readonly Rgb16[] _codes = new Rgb16[width];
+
+    public override void WriteRow(ReadOnlySpan<TPixel> row)
+    {
+        PixelConvert.Convert<TPixel, RgbaF32>(row, _light);
+        ReadOnlySpan<float> light = MemoryMarshal.Cast<RgbaF32, float>(_light);
+        Span<ushort> codes = MemoryMarshal.Cast<Rgb16, ushort>(_codes.AsSpan());
+        for (int x = 0; x < _codes.Length; x++)
+        {
+            for (int c = 0; c < 3; c++)
+            {
+                // The 16-bit value the film encoder rounds back to this code.
+                codes[(x * 3) + c] = (ushort)(((DpxSamples.PrintingDensityCode(light[(x * 4) + c]) * 65535) + 511) / 1023);
+            }
+        }
+
+        film.WriteRow(_codes);
+    }
+
+    public override void Complete() => film.Complete();
+
+    protected override void Dispose(bool disposing)
+    {
+        film.Dispose();
+        base.Dispose(disposing);
     }
 }
 

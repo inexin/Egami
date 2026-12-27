@@ -124,6 +124,7 @@ internal static class GimpFilters
         })
         {
             Reach = (int)MathF.Ceiling((3 * sigma) + grow + Math.Max(MathF.Abs(dx), MathF.Abs(dy))) + 1,
+            ScratchPerPixel = grow > 0 ? 20 : 16, // The shadow, and the plane it grows from.
         };
     }
 
@@ -338,13 +339,22 @@ internal static class GimpFilters
             return table[i] + ((table[i + 1] - table[i]) * (at - i));
         }
 
+        // A curve that changes nothing is none: looking it up would stop values at 0 and 1.
+        for (int i = 0; i < curves.Length; i++)
+        {
+            if (curves[i] is float[] table && IsIdentity(table))
+            {
+                curves[i] = null;
+            }
+        }
+
         float[]? alpha = curves[4];
         return WithAlpha(
             Colors(linear, TrcIsLinear(filter, config), c => new Vector3(
                 Look(curves[0], Look(curves[1], c.X)),
                 Look(curves[0], Look(curves[2], c.Y)),
                 Look(curves[0], Look(curves[3], c.Z)))),
-            alpha is null || IsIdentity(alpha) ? null : a => Look(alpha, a));
+            alpha is null ? null : a => Look(alpha, a));
 
         static bool IsIdentity(float[] table) => table.Select((v, i) => MathF.Abs(v - (i / (float)(table.Length - 1)))).Max() < 1e-4f;
     }

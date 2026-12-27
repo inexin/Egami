@@ -70,7 +70,8 @@ codecs are Rice (`RICE_1`), gzip (`GZIP_1`, and `GZIP_2` with its byte shuffle),
 `NOCOMPRESS`. Floating-point images quantized to integers are restored from each tile's `ZSCALE` and `ZZERO`, with
 `SUBTRACTIVE_DITHER_1` and `SUBTRACTIVE_DITHER_2` undone, and tiles stored losslessly in `GZIP_COMPRESSED_DATA` or
 `UNCOMPRESSED_DATA` are read from there; gzip tiles of floats that were not quantized (no `ZSCALE`) hold the values
-themselves. HCOMPRESS (`HCOMPRESS_1`) is not read: a load throws `UnsupportedFormatException` that
+themselves. Tiles may point at the same bytes of the table's heap, but what all tiles read together is limited to four times the
+table and heap, or 64 MB when that is more; tiles past it count as damaged. HCOMPRESS (`HCOMPRESS_1`) is not read: a load throws `UnsupportedFormatException` that
 names it.
 
 ## Writing
@@ -83,7 +84,7 @@ pixels write a 2D image; colour pixels write a cube of three planes, red, green 
 A raster read from FITS keeps its header cards: everything but the cards the structure needs (such as `SIMPLE`, `BITPIX`,
 `NAXISn`, `BSCALE`, `BZERO`, `BLANK`, `EXTEND` and the extension and compression keywords), which the writer makes again. A raster loaded
 with a stretch no longer holds the physical values, so `DATAMIN`, `DATAMAX` and `BUNIT` are dropped from it.
-`FitsWriterOptions.Cards` adds more cards. Long strings are written as CONTINUE cards, keywords longer than eight characters
+`FitsWriterOptions.Cards` adds more cards; a value of any number type is written, a `DateTime`, `DateTimeOffset` or `DateOnly` as ISO 8601 text in UTC (a `DateTime` of unspecified kind as it is), and a value of another type makes the save throw `ArgumentException`. Long strings are written as CONTINUE cards, keywords longer than eight characters
 as HIERARCH, and characters outside printable ASCII are dropped, as the standard asks.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#fits-save)]
@@ -99,4 +100,5 @@ A FITS image is read whole: the stretch needs all the values before the first ro
 Warnings start `Fits.`. A lenient read of a file that ends early keeps the rows it has and leaves the rest black, with
 `RowsMissing`. A compressed tile that does not decode is left black, with `TilesDamaged`. A strict read throws
 `CorruptDataException` for each. A header without an `END` card, or with a BITPIX or NAXIS the standard does not allow, throws
-`CorruptDataException` either way. Data after the last HDU that is not an extension is ignored.
+`CorruptDataException`; in a lenient read, such a header after an image instead ends the images there, so the ones before it
+still load. Data after the last HDU that is not an extension is ignored.

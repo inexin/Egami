@@ -450,39 +450,61 @@ internal static class TextDrawer
     {
         if (masked)
         {
-            var mask = MaskRegion(canvas.Budget, bits, srcRect, dstRect, colors.MacOS9);
+            var shows = new PictRect(0, 0, canvas.Height, canvas.Width);
+            if (clip != null)
+            {
+                var c = clip.Bounds;
+                shows = new PictRect(Math.Max(shows.Top, c.Top), Math.Max(shows.Left, c.Left), Math.Min(shows.Bottom, c.Bottom),
+                    Math.Min(shows.Right, c.Right));
+            }
+
+            var mask = MaskRegion(canvas.Budget, bits, srcRect, dstRect, shows, colors.MacOS9);
             clip = clip == null ? mask : clip.Intersect(mask);
         }
         Bits.CopyBits(canvas, bits, srcRect, dstRect, mode, clip, hilitePending, colors, false);
     }
 
-    private static Region MaskRegion(DecodeBudget budget, PixMap bits, PictRect srcRect, PictRect dstRect, bool macOS9)
+    // The pixels of dstRect the bits set, within `shows`: the only ones that can be drawn, however large the text is scaled.
+    private static Region MaskRegion(DecodeBudget budget, PixMap bits, PictRect srcRect, PictRect dstRect, PictRect shows,
+        bool macOS9)
     {
-        if (dstRect.IsEmpty)
+        var window = new PictRect(Math.Max(dstRect.Top, shows.Top), Math.Max(dstRect.Left, shows.Left),
+            Math.Min(dstRect.Bottom, shows.Bottom), Math.Min(dstRect.Right, shows.Right));
+        if (window.IsEmpty)
         {
             return Region.Empty;
         }
 
-        var scratch = budget.CreateBitmap(dstRect.Width, dstRect.Height);
+        var scratch = budget.CreateBitmap(window.Width, window.Height);
         var black = new RgbaColor(0, 0, 0);
-        Bits.CopyBits(scratch, bits, srcRect, new PictRect(0, 0, dstRect.Height, dstRect.Width), TransferModes.SrcCopy,
-            null, false, new PortColors(black, new RgbaColor(255, 255, 255), default, default, macOS9), false);
+        var whole = new PictRect(dstRect.Top - window.Top, dstRect.Left - window.Left, dstRect.Bottom - window.Top,
+            dstRect.Right - window.Left);
+        Bits.CopyBits(scratch, bits, srcRect, whole, TransferModes.SrcCopy, null, false,
+            new PortColors(black, new RgbaColor(255, 255, 255), default, default, macOS9), false, clippedStart: false);
         var rows = new SortedDictionary<int, List<int>>();
         PictureWork.Current?.Spend((long)scratch.Width * scratch.Height);
         for (int y = 0; y < scratch.Height; y++)
         {
             for (int x = 0; x < scratch.Width; x++)
             {
-                if (scratch[x, y] == black)
+                if (scratch[x, y] != black)
                 {
-                    if (!rows.TryGetValue(y + dstRect.Top, out var runs))
-                    {
-                        rows[y + dstRect.Top] = runs = new List<int>();
-                    }
-
-                    runs.Add(x + dstRect.Left);
-                    runs.Add(x + dstRect.Left + 1);
+                    continue;
                 }
+
+                int start = x;
+                while (x + 1 < scratch.Width && scratch[x + 1, y] == black)
+                {
+                    x++;
+                }
+
+                if (!rows.TryGetValue(y + window.Top, out var runs))
+                {
+                    rows[y + window.Top] = runs = new List<int>();
+                }
+
+                runs.Add(start + window.Left);
+                runs.Add(x + 1 + window.Left);
             }
         }
 

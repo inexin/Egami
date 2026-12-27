@@ -133,9 +133,12 @@ internal sealed class FilmRows<TNatural> : ExtendedRows<TNatural, TNatural>
         {
             ReadWhole(_stride * (long)Height);
             long at = (long)fileRow * _stride;
-            int available = (int)Math.Clamp(_length - at, 0, _stride);
+
+            // The row's samples alone: the file's last row may leave out its padding.
+            int bytes = _stride - _padding;
+            int available = (int)Math.Clamp(_length - at, 0, bytes);
             _samples.Unpack(_data.AsSpan((int)Math.Min(at, _length), available));
-            complete = available == _stride;
+            complete = available == bytes;
         }
         else
         {

@@ -23,8 +23,9 @@ namespace Egami.Formats.Extended.QuickDraw;
 // colorizing through srcOr/srcBic (or any colorizing copy of a direct source) blends each channel linearly.
 internal static class Bits
 {
+    // With clippedStart false the canvas is a window onto a larger destination, which is sampled as if it were all there.
     public static void CopyBits(RgbaBitmap canvas, PixMap src, PictRect srcRect, PictRect dstRect, int mode,
-        Region? mask, bool hilitePending, in PortColors colors, bool preserveAlpha)
+        Region? mask, bool hilitePending, in PortColors colors, bool preserveAlpha, bool clippedStart = true)
     {
         if (srcRect.IsEmpty || dstRect.IsEmpty)
         {
@@ -49,7 +50,7 @@ internal static class Bits
         var rows = scaled ? (macOS9 ? RowGroupsMacOS9(srcTop, srcH, dstH, src.Height) : RowGroups(srcTop, srcH, dstH, src.Height)) : null;
         var cols = scaled ? (macOS9 ? ColumnGroupsMacOS9(srcW, dstW) : src.PixelSize == 1 ? ColumnGroups(srcW, dstW) : DeepColumnGroups(srcW, dstW)) : null;
         bool averagedRows = dstH < srcH;
-        if (macOS9 && scaled)
+        if (macOS9 && scaled && clippedStart)
         {
             // DDAInit jumps straight to the first visible row / column; where its error is exactly 0 there, that
             // row / column is off by one.
@@ -85,12 +86,10 @@ internal static class Bits
         if (device != null && ditherCopy && src.IsDirect &&
             TransferModes.Normalize(mode, hilitePending) == TransferModes.SrcCopy)
         {
-            var visible = area;
             var rowsCopy = rows;
             var colsCopy = cols;
             var copyColors = colors;
             var b = area.Bounds;
-            PictureWork.Current?.Spend((long)b.Width * b.Height);
             // The ROM converts the destination rect's full width; Mac OS 9 the visible bounds.
             int left = device.MacOS9 ? b.Left : dstRect.Left, right = device.MacOS9 ? b.Right : dstRect.Right;
             DeviceModes.Dither(canvas, device, b.Top, b.Bottom, left, right, (x, y) =>
@@ -126,7 +125,7 @@ internal static class Bits
 
                 return ApplyColorSource(TransferModes.SrcCopy, false, color, new RgbaColor(255, 255, 255), copyColors, true,
                     out var copied) ? copied : null;
-            }, (x, y) => visible.Contains(x, y));
+            }, area);
             return;
         }
 
@@ -148,8 +147,8 @@ internal static class Bits
                     var (first, end) = cols == null ? (dx, dx + 1) : cols[dx];
                     if (device != null)
                     {
-                        CopyPixelOnDevice(canvas, device, src, group, srcLeft, first, end, scaled, bitCap, bilevel, x, y,
-                            mode, hilitePending, colors);
+                        CopyPixelOnDevice(canvas, device, src, group, srcLeft, first, end, scaled, scaled ? bitCap : srcW,
+                            bilevel, x, y, mode, hilitePending, colors);
                         continue;
                     }
                     var dst = Painter.ReadPixel(canvas, x, y);
@@ -210,7 +209,7 @@ internal static class Bits
 
     // One destination pixel on an indexed or 16-bit screen.
     private static void CopyPixelOnDevice(RgbaBitmap canvas, ScreenDevice device, PixMap src, int[] group, int srcLeft,
-        int first, int end, bool scaled, int bitCap, bool bilevel, int x, int y, int mode, bool hilitePending,
+        int first, int end, bool scaled, int cap, bool bilevel, int x, int y, int mode, bool hilitePending,
         in PortColors colors)
     {
         int m = TransferModes.Normalize(mode, hilitePending);
@@ -218,7 +217,7 @@ internal static class Bits
         bool write;
         if (src.PixelSize == 1)
         {
-            if (!TryBit(src, group, srcLeft, first, end, scaled ? bitCap : src.Width, scaled, out bool bit))
+            if (!TryBit(src, group, srcLeft, first, end, cap, scaled, out bool bit))
             {
                 return;
             }

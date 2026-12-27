@@ -1,3 +1,4 @@
+using Egami.Formats.Extended.Textures;
 using Egami.Metadata;
 
 namespace Egami.Formats.Extended.Dds;
@@ -152,6 +153,15 @@ internal sealed class StoredMips
 
     /// <summary>Gets or sets the number of mips the bytes hold, after mip 0.</summary>
     public int Count { get; set; }
+
+    /// <summary>Gets or sets the pixel type mip 0 decoded as.</summary>
+    public TextureNatural Natural { get; set; }
+
+    /// <summary>
+    /// Gets or sets the CRC-32 of mip 0's decoded rows: a write to the pixels that no operation saw (a canvas, a row) shows
+    /// against it.
+    /// </summary>
+    public uint Checksum { get; set; }
 
     /// <summary>Gets or sets the bytes, or <see langword="null"/> until the load has read them.</summary>
     public byte[]? Bytes { get; set; }

@@ -619,9 +619,10 @@ internal sealed class Jb2Number
     /// <summary>Forgets every tree, as the reset record asks.</summary>
     public void Reset()
     {
+        // Only the nodes made since the last reset were written, so only they are cleared, whatever the arrays have grown to.
+        Array.Clear(_states, 0, _count);
+        Array.Clear(_children, 0, _count * 2);
         _count = 0;
-        Array.Clear(_states);
-        Array.Clear(_children);
         for (int i = 0; i < _roots.Length; i++)
         {
             _roots[i] = NewNode();

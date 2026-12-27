@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 using System.Globalization;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using System.Text;
 
@@ -83,10 +84,8 @@ internal sealed class FitsWriter : ExtendedWriter
         string text = value switch
         {
             bool b => (b ? "T" : "F").PadLeft(20),
-            long l => l.ToString(CultureInfo.InvariantCulture).PadLeft(20),
-            double d => Real(d).PadLeft(20),
             string s => ("'" + s.Replace("'", "''", StringComparison.Ordinal).PadRight(8) + "'").PadRight(20),
-            _ => "".PadLeft(20),
+            _ => (Number(value) ?? "").PadLeft(20),
         };
         string card = keyword.PadRight(8) + "= " + text + (comment is null ? "" : " / " + comment);
         return card.Length > 80 ? card[..80] : card;
@@ -113,7 +112,18 @@ internal sealed class FitsWriter : ExtendedWriter
             yield break;
         }
 
-        if (card.Value is double d && !double.IsFinite(d))
+        if (Date(card.Value) is string date)
+        {
+            card = card with { Value = date };
+        }
+        else if (card.Value is not (string or bool) && Number(card.Value) is null)
+        {
+            throw new ArgumentException(
+                $"FITS: the value of card {keyword} is of type {card.Value.GetType().Name}; a header holds strings, bools, numbers and dates.",
+                nameof(card));
+        }
+
+        if (card.Value is double d && !double.IsFinite(d) || card.Value is float f && !float.IsFinite(f) || card.Value is Half h && !Half.IsFinite(h))
         {
             yield break;
         }
@@ -158,15 +168,41 @@ internal sealed class FitsWriter : ExtendedWriter
     private static string Value(object? value) => value switch
     {
         bool b => b ? "T" : "F",
-        long l => l.ToString(CultureInfo.InvariantCulture),
-        double d => Real(d),
         string s => "'" + Ascii(s).Replace("'", "''", StringComparison.Ordinal) + "'",
-        _ => "",
+        _ => Number(value) ?? "",
     };
 
-    private static string Real(double d)
+    /// <summary>
+    /// Returns a date as FITS writes it, ISO 8601 in UTC without a zone, or <see langword="null"/> for a value that is not one. A
+    /// <see cref="DateTime"/> of unspecified kind is taken as it is.
+    /// </summary>
+    internal static string? Date(object? value) => value switch
     {
-        string r = d.ToString("R", CultureInfo.InvariantCulture).Replace('e', 'E');
+        DateTime t => (t.Kind == DateTimeKind.Local ? t.ToUniversalTime() : t).ToString(DateFormat, CultureInfo.InvariantCulture),
+        DateTimeOffset o => o.UtcDateTime.ToString(DateFormat, CultureInfo.InvariantCulture),
+        DateOnly day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        _ => null,
+    };
+
+    private const string DateFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF";
+
+    /// <summary>Returns a number of any type as FITS writes it, or <see langword="null"/> for a value that is not a number.</summary>
+    private static string? Number(object? value) => value switch
+    {
+        long or int or short or sbyte or ulong or uint or ushort or byte or nint or nuint or Int128 or UInt128 or BigInteger
+            => ((IFormattable)value).ToString(null, CultureInfo.InvariantCulture),
+        // Each type's shortest text, so 0.1f is written as 0.1.
+        double d => Real(d.ToString("R", CultureInfo.InvariantCulture)),
+        float f => Real(f.ToString("R", CultureInfo.InvariantCulture)),
+        Half h => Real(h.ToString(CultureInfo.InvariantCulture)),
+        decimal m => Real(m.ToString(CultureInfo.InvariantCulture)),
+        _ => null,
+    };
+
+    /// <summary>Gives a real number's text a decimal point or an exponent, so it does not read back as an integer.</summary>
+    private static string Real(string number)
+    {
+        string r = number.Replace('e', 'E');
         return r.Contains('.', StringComparison.Ordinal) || r.Contains('E', StringComparison.Ordinal) ? r : r + ".0";
     }
 
@@ -185,13 +221,20 @@ internal sealed class FitsWriter : ExtendedWriter
     private sealed class Encoder<TPixel> : RowEncoder<TPixel>
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        private const int BlockBytes = 16 << 20;
+
         private readonly Stream _output;
         private readonly int _width;
         private readonly int _height;
         private readonly int _planes;
         private readonly int _bitpix;
         private readonly List<string> _cards;
-        private readonly byte[] _data;
+        // The samples in file order, plane by plane and each plane's bottom row first, in blocks of whole rows made when first
+        // written: together they may be longer than one array can be.
+        private readonly byte[]?[] _blocks;
+        private readonly long _rows;
+        private readonly int _rowBytes;
+        private readonly int _blockRows;
         private readonly float[] _floats;
         private readonly ushort[] _words;
         private readonly byte[] _bytes;
@@ -205,7 +248,10 @@ internal sealed class FitsWriter : ExtendedWriter
             _planes = planes;
             _bitpix = bitpix;
             _cards = cards;
-            _data = new byte[checked((long)width * height * planes * (Math.Abs(bitpix) / 8))];
+            _rows = (long)height * planes;
+            _rowBytes = checked(width * (Math.Abs(bitpix) / 8));
+            _blockRows = Math.Max(1, BlockBytes / _rowBytes);
+            _blocks = new byte[checked((int)((_rows + _blockRows - 1) / _blockRows))][];
             _floats = bitpix == -32 ? new float[width * planes] : [];
             _words = bitpix == 16 ? new ushort[width * planes] : [];
             _bytes = bitpix == 8 ? new byte[width * planes] : [];
@@ -214,11 +260,10 @@ internal sealed class FitsWriter : ExtendedWriter
         public override void WriteRow(ReadOnlySpan<TPixel> row)
         {
             int fileRow = _height - 1 - _y++;
-            long pixels = (long)_width * _height;
-            int width = Math.Abs(_bitpix) / 8;
             for (int c = 0; c < _planes; c++)
             {
-                Span<byte> plane = _data.AsSpan((int)(((c * pixels) + ((long)fileRow * _width)) * width), _width * width);
+                long at = ((long)c * _height) + fileRow;
+                Span<byte> plane = Block((int)(at / _blockRows)).AsSpan((int)(at % _blockRows) * _rowBytes, _rowBytes);
                 if (c == 0)
                 {
                     Convert(row);
@@ -255,11 +300,17 @@ internal sealed class FitsWriter : ExtendedWriter
             }
 
             _output.Write(header);
-            _output.Write(_data);
-            int pad = (int)((2880 - (_data.LongLength % 2880)) % 2880);
+            for (int i = 0; i < _blocks.Length; i++)
+            {
+                _output.Write(Block(i));
+            }
+
+            int pad = (int)((2880 - (_rows * _rowBytes % 2880)) % 2880);
             _output.Write(new byte[pad]);
             _output.Flush();
         }
+
+        private byte[] Block(int index) => _blocks[index] ??= new byte[Math.Min(_blockRows, _rows - ((long)index * _blockRows)) * _rowBytes];
 
         private void Convert(ReadOnlySpan<TPixel> row)
         {

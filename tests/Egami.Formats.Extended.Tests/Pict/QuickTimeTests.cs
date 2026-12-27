@@ -202,6 +202,34 @@ public class QuickTimeTests
         Assert.Equal(new[] { Green, Green, Red, Blue }, new[] { bmp[0, 0], bmp[1, 0], bmp[0, 1], bmp[1, 1] });
     }
 
+    // An indexed WRLE has no palette in its pixel data: the description's color table is the palette.
+    [Theory]
+    [InlineData(1, 0b0100_0000, 0b1000_0000)]
+    [InlineData(4, 0x01, 0x10)]
+    [InlineData(8, 0, 1)]
+    public void EgamiImageCodec_colors_indexed_WRLE_from_the_description(int depth, int bottom, int top)
+    {
+        // Two 2-pixel rows, bottom up, each padded to 4 bytes: indices 0 1 below, 1 0 above.
+        byte[] rows = depth == 8 ? [0, 1, 0, 0, 1, 0, 0, 0] : [(byte)bottom, 0, 0, 0, (byte)top, 0, 0, 0];
+        var table = new RgbaColor[1 << depth];
+        (table[0], table[1]) = (Red, Green);
+        var description = new PictImageDescription("WRLE", 2, 2, depth, 0, 72, 72, "") { ColorTable = table };
+
+        var bmp = EgamiImageCodec.Instance.Decode(description, rows, DecodeBudget.Default)!;
+
+        Assert.Equal(new[] { Green, Red, Red, Green }, new[] { bmp[0, 0], bmp[1, 0], bmp[0, 1], bmp[1, 1] });
+    }
+
+    [Fact]
+    public void EgamiImageCodec_reads_gray_WRLE_depths()
+    {
+        byte[] rows = [0, 255, 0, 0];
+        var bmp = EgamiImageCodec.Instance.Decode(new PictImageDescription("WRLE", 2, 1, 40, -1, 72, 72, ""), rows, DecodeBudget.Default)!;
+
+        // Gray tables run from white at index 0 to black.
+        Assert.Equal(new[] { new RgbaColor(255, 255, 255), new RgbaColor(0, 0, 0) }, new[] { bmp[0, 0], bmp[1, 0] });
+    }
+
     [Fact]
     public void EgamiImageCodec_returns_null_for_other_codecs_and_damaged_data()
     {

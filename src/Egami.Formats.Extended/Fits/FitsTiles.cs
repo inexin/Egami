@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Globalization;
 using System.IO.Compression;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace Egami.Formats.Extended.Fits;
 
@@ -22,6 +23,9 @@ internal static class FitsTiles
     private const int ZeroValue = -2147483646;
 
     private static readonly double[] Random = MakeRandom();
+
+    /// <summary>The coded bytes all tiles may read together, at least; a larger file may read four times its table and heap.</summary>
+    private const long MinCodedBytes = 64 << 20;
 
     /// <summary>The supported compressions.</summary>
     internal static bool Supports(string? compression) => compression is "RICE_1" or "RICE_ONE" or "GZIP_1" or "GZIP_2" or "PLIO_1" or "NOCOMPRESS";
@@ -68,11 +72,15 @@ internal static class FitsTiles
     /// <summary>
     /// Decodes <paramref name="planeCount"/> planes of <paramref name="hdu"/> from <paramref name="firstPlane"/> into
     /// <paramref name="image"/>, the first axis fastest, reading only the tiles that hold them, from its table and heap,
-    /// <paramref name="data"/>. Returns the number of those tiles that were damaged and left NaN.
+    /// <paramref name="memory"/>. Returns the number of those tiles that were damaged and left NaN.
     /// </summary>
-    public static int Decode<T>(ReadOnlySpan<byte> data, FitsHdu hdu, Span<T> image, long firstPlane, long planeCount, CancellationToken cancellationToken)
+    public static int Decode<T>(ReadOnlyMemory<byte> memory, FitsHdu hdu, Span<T> image, long firstPlane, long planeCount, CancellationToken cancellationToken)
         where T : unmanaged, IFloatingPointIeee754<T>
     {
+        ReadOnlySpan<byte> data = memory.Span;
+
+        // Tiles may point at the same bytes of the heap, so what they read together is limited, not only each one.
+        long coded = Math.Max(MinCodedBytes, 4L * data.Length);
         FitsTable table = hdu.Table!;
         FitsHeader header = hdu.Header;
         int naxis = hdu.Axes.Count;
@@ -150,8 +158,8 @@ internal static class FitsTiles
 
             Span<long> v = values.AsSpan(0, n);
             bool ok = k < table.Rows;
-            bool floats = false;
-            ReadOnlySpan<byte> bytes = default;
+            bool raw = false;
+            ReadOnlyMemory<byte> bytes = default;
             char element = ' ';
             double scale = 1, zero = 0;
             long? blank = blankKey ?? (isFloat ? null : hdu.Blank);
@@ -165,20 +173,22 @@ internal static class FitsTiles
 
                 scale = scaleColumn is not null ? Scalar(data, table, scaleColumn, row) : scaleKey ?? 1;
                 zero = zeroColumn is not null ? Scalar(data, table, zeroColumn, row) : zeroKey ?? 0;
-                ok = Heap(data, table, compressed, row, out bytes, out element);
+                ok = Heap(memory, table, compressed, row, out bytes, out element);
                 if (ok && bytes.IsEmpty)
                 {
-                    // A tile that could not be compressed or quantized keeps its values in one of the other columns.
-                    if (gzipFloats is not null && Heap(data, table, gzipFloats, row, out bytes, out element) && !bytes.IsEmpty)
+                    // A tile that could not be compressed or quantized keeps its values, as they are, in one of the other columns.
+                    if (gzipFloats is not null && Heap(memory, table, gzipFloats, row, out bytes, out element) && !bytes.IsEmpty)
                     {
-                        floats = true;
-                        ok = Gunzip(bytes, (long)n * (isFloat ? Math.Abs(hdu.Bitpix) / 8 : intBytes), ref scratch);
+                        raw = true;
+                        ok = (coded -= bytes.Length) >= 0 && Gunzip(bytes, (long)n * (Math.Abs(hdu.Bitpix) / 8), ref scratch);
                         bytes = scratch;
-                        element = isFloat ? (hdu.Bitpix == -32 ? 'E' : 'D') : element;
+                        element = Element(hdu.Bitpix);
                     }
-                    else if (plain is not null && Heap(data, table, plain, row, out bytes, out element) && !bytes.IsEmpty)
+                    else if (plain is not null && Heap(memory, table, plain, row, out bytes, out element) && !bytes.IsEmpty)
                     {
-                        floats = element is 'E' or 'D';
+                        // A byte column holds them big endian at the image's width.
+                        raw = true;
+                        element = element == 'B' ? Element(hdu.Bitpix) : element;
                     }
                     else
                     {
@@ -187,9 +197,14 @@ internal static class FitsTiles
                 }
             }
 
-            if (ok && floats)
+            if (ok && !raw && compression != "NOCOMPRESS")
             {
-                ok = Raw(bytes, element, n, v, out bool real);
+                ok = (coded -= bytes.Length) >= 0;
+            }
+
+            if (ok && raw)
+            {
+                ok = Raw(bytes.Span, element, n, v, out bool real);
                 if (ok)
                 {
                     Place(image, axes, at, size, skipped, v, real, real ? 1 : hdu.Scale, real ? 0 : hdu.Zero, real ? null : blank);
@@ -202,15 +217,15 @@ internal static class FitsTiles
                 {
                     ok = compression switch
                     {
-                        "RICE_1" or "RICE_ONE" => Rice(bytes, v, bytePix, blockSize),
+                        "RICE_1" or "RICE_ONE" => Rice(bytes.Span, v, bytePix, blockSize),
                         "GZIP_1" => Gunzip(bytes, (long)n * intBytes, ref scratch) && Integers(scratch, intBytes, n, v, hdu.Bitpix == 8 && !quantized, false),
                         "GZIP_2" => Gunzip(bytes, (long)n * intBytes, ref scratch) && Integers(scratch, intBytes, n, v, hdu.Bitpix == 8 && !quantized, true),
-                        "PLIO_1" => Plio(bytes, v),
+                        "PLIO_1" => Plio(bytes.Span, v),
                         // Uncompressed tiles in a byte column (as cfitsio writes them) hold the values big endian at the
                         // image's width (4-byte integers when quantized); a typed column holds them as its own type.
                         "NOCOMPRESS" => element == 'B'
-                            ? bytes.Length >= (long)n * intBytes && Integers(bytes, intBytes, n, v, hdu.Bitpix == 8 && !quantized, false)
-                            : Raw(bytes, element, n, v, out real),
+                            ? bytes.Length >= (long)n * intBytes && Integers(bytes.Span, intBytes, n, v, hdu.Bitpix == 8 && !quantized, false)
+                            : Raw(bytes.Span, element, n, v, out real),
                         _ => false,
                     };
                 }
@@ -298,6 +313,17 @@ internal static class FitsTiles
         return seeds;
     }
 
+    /// <summary>Returns the column type that holds an image's own values.</summary>
+    private static char Element(int bitpix) => bitpix switch
+    {
+        8 => 'B',
+        16 => 'I',
+        32 => 'J',
+        64 => 'K',
+        -32 => 'E',
+        _ => 'D',
+    };
+
     private static FitsColumn? Column(FitsTable table, string name) => table.Columns.TryGetValue(name, out FitsColumn? c) ? c : null;
 
     /// <summary>Returns a <c>ZNAMEi</c> parameter's <c>ZVALi</c>, such as BLOCKSIZE or BYTEPIX.</summary>
@@ -345,8 +371,9 @@ internal static class FitsTiles
     }
 
     /// <summary>Returns a variable-length array column's bytes for a row from the heap; false when the descriptor points outside it.</summary>
-    private static bool Heap(ReadOnlySpan<byte> data, FitsTable table, FitsColumn? column, int row, out ReadOnlySpan<byte> bytes, out char element)
+    private static bool Heap(ReadOnlyMemory<byte> memory, FitsTable table, FitsColumn? column, int row, out ReadOnlyMemory<byte> bytes, out char element)
     {
+        ReadOnlySpan<byte> data = memory.Span;
         bytes = default;
         element = ' ';
         if (column is null || column.Type is not ('P' or 'Q'))
@@ -374,12 +401,12 @@ internal static class FitsTiles
             return false;
         }
 
-        bytes = data.Slice((int)(table.Heap + offset), (int)(count * size));
+        bytes = memory.Slice((int)(table.Heap + offset), (int)(count * size));
         return true;
     }
 
     /// <summary>Decompresses gzip (or zlib) data into at least <paramref name="length"/> bytes of <paramref name="buffer"/>.</summary>
-    internal static bool Gunzip(ReadOnlySpan<byte> bytes, long length, ref byte[] buffer)
+    internal static bool Gunzip(ReadOnlyMemory<byte> bytes, long length, ref byte[] buffer)
     {
         if (length > Array.MaxLength)
         {
@@ -393,8 +420,15 @@ internal static class FitsTiles
 
         try
         {
-            using MemoryStream input = new(bytes.ToArray());
-            using Stream inflate = bytes.Length >= 2 && bytes[0] == 0x1F && bytes[1] == 0x8B ? new GZipStream(input, CompressionMode.Decompress) : new ZLibStream(input, CompressionMode.Decompress);
+            // Read where they are: many tiles may point at the same long array, of which a tile needs little.
+            if (!MemoryMarshal.TryGetArray(bytes, out ArraySegment<byte> array))
+            {
+                array = bytes.ToArray();
+            }
+
+            using MemoryStream input = new(array.Array!, array.Offset, array.Count, writable: false);
+            bool gzip = bytes.Length >= 2 && bytes.Span[0] == 0x1F && bytes.Span[1] == 0x8B;
+            using Stream inflate = gzip ? new GZipStream(input, CompressionMode.Decompress) : new ZLibStream(input, CompressionMode.Decompress);
             int got = 0;
             while (got < length)
             {

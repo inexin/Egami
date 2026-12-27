@@ -45,7 +45,8 @@ public enum PictPixelFormat
 /// </summary>
 /// <remarks>
 /// A picture is written as version 2 with the extended header, at the raster's resolution (72 dpi when it has none) and with its
-/// ICC profile as picture comment 224. An image wider than one bitmap opcode holds is stored as vertical strips.
+/// ICC profile as picture comment 224; <see cref="WriterOptions.StripMetadata"/> writes 72 dpi and no profile, also when the
+/// options are plain <see cref="WriterOptions"/>. An image wider than one bitmap opcode holds is stored as vertical strips.
 /// </remarks>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="pict-save"/>

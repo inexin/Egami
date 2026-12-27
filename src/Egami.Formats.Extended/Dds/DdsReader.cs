@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 
+using Egami.Formats;
 using Egami.Formats.Extended.Textures;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -175,6 +176,7 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
         private readonly bool _reconstructZ;
         private readonly bool _unpremultiply;
         private readonly StoredMips? _mips;
+        private uint _checksum;
         private readonly IMemoryOwner<byte> _stored;
         private readonly IMemoryOwner<byte>? _strip;
         private readonly int _pixelBytes;
@@ -219,7 +221,9 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
                 IsSrgb = _format.Srgb,
                 Surface = source.Surface,
                 MipLevel = source.Mip,
-                Mips = _mips = KeepsMips(_header, source, options) ? new StoredMips { Dxgi = _format.Dxgi, Size = new Size(Width, Height), Count = _header.MipLevels - 1 } : null,
+                Mips = _mips = KeepsMips(_header, source, options)
+                    ? new StoredMips { Dxgi = _format.Dxgi, Natural = _format.Natural, Size = new Size(Width, Height), Count = _header.MipLevels - 1 }
+                    : null,
             };
             if (_format.Srgb)
             {
@@ -294,6 +298,11 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
                 TextureDecode.ReconstructZ(_format.Natural, pixels);
             }
 
+            if (_mips is not null)
+            {
+                _checksum = Crc32.Update(y == 0 ? 0 : _checksum, pixels);
+            }
+
             return true;
         }
 
@@ -320,6 +329,7 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
             byte[] mips = new byte[bytes];
             if (ReadFully(mips) == mips.Length)
             {
+                _mips.Checksum = _checksum;
                 _mips.Bytes = mips;
             }
         }
@@ -329,7 +339,8 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
         {
             TextureFormat f = header.Format;
             return options.ReadMetadata && source.Mip == 0 && header.MipLevels > 1 && header.Dimension != DdsDimension.Texture3D
-                && header.AlphaMode != DdsAlphaMode.Premultiplied && f.Dxgi != 0 && TextureFormat.FromDxgi(f.Dxgi)?.Name == f.Name;
+                && header.AlphaMode != DdsAlphaMode.Premultiplied && f.Dxgi != 0 && f.Codec != TextureCodec.Bc3Swizzled
+                && TextureFormat.FromDxgi(f.Dxgi)?.Name == f.Name;
         }
 
         protected override void Dispose(bool disposing)

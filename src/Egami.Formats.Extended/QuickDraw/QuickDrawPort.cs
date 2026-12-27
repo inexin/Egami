@@ -110,7 +110,10 @@ public sealed class QuickDrawPort
     /// <summary>Gets how the port draws.</summary>
     public QuickDrawOptions Options => engine.Options;
 
-    /// <summary>Gets the port's rectangle in its own coordinates: the canvas, its top-left at the origin (<see cref="SetOrigin"/>).</summary>
+    /// <summary>
+    /// Gets the port's rectangle in its own coordinates: the canvas, its top-left at the origin (<see cref="SetOrigin"/>), cut at
+    /// 32,767 where the origin would put the right or bottom edge past it.
+    /// </summary>
     public Rect PortRect => ToRect(engine.PortRect);
 
     /// <summary>Returns the canvas as a raster: a copy, so later drawing does not change it.</summary>

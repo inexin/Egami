@@ -52,10 +52,10 @@ internal static class Bc1To5Encoder
             ushort c1 = (ushort)((rs[1] << 11) | (gs[1] << 5) | bs[1]);
             if (four)
             {
-                best = Score(colors, clear, c0, c1, fourColors: true, fixedOrder: false);
+                best = Score(colors, clear, c0, c1, fourColors: true, fixedOrder: false, fourColorsOnly);
             }
 
-            Candidate exact = Score(colors, clear, Quantize(r, g, b), Quantize(r, g, b), fourColors: four, fixedOrder: false);
+            Candidate exact = Score(colors, clear, Quantize(r, g, b), Quantize(r, g, b), fourColors: four, fixedOrder: false, fourColorsOnly);
             best = Better(best, exact);
             if (!four)
             {
@@ -73,7 +73,7 @@ internal static class Bc1To5Encoder
         ushort e1 = Quantize(hi[0], hi[1], hi[2]);
         if (four)
         {
-            best = Score(colors, clear, e0, e1, fourColors: true, fixedOrder: false);
+            best = Score(colors, clear, e0, e1, fourColors: true, fixedOrder: false, fourColorsOnly);
         }
 
         if (!four || (effort >= 4 && !fourColorsOnly))
@@ -84,7 +84,7 @@ internal static class Bc1To5Encoder
         int passes = effort switch { <= 1 => 0, 2 => 1, 3 => 2, 4 => 3, 5 => 5, _ => 8 };
         for (int pass = 0; pass < passes; pass++)
         {
-            Candidate refined = Refine(colors, clear, best);
+            Candidate refined = Refine(colors, clear, best, fourColorsOnly);
             if (refined.Error >= best.Error)
             {
                 break;
@@ -95,7 +95,7 @@ internal static class Bc1To5Encoder
 
         if (effort >= 5)
         {
-            best = Perturb(colors, clear, best, effort >= 6 ? 2 : 1);
+            best = Perturb(colors, clear, best, effort >= 6 ? 2 : 1, fourColorsOnly);
         }
 
         Emit(block, best);
@@ -494,7 +494,7 @@ internal static class Bc1To5Encoder
     }
 
     /// <summary>Refits the endpoints by least squares to the indices <paramref name="current"/> chose.</summary>
-    private static Candidate Refine(ReadOnlySpan<int> colors, ReadOnlySpan<bool> clear, Candidate current)
+    private static Candidate Refine(ReadOnlySpan<int> colors, ReadOnlySpan<bool> clear, Candidate current, bool fourColorsOnly)
     {
         // Each pixel is (1 - w) e0 + w e1 for its index's weight w; solve the 2 × 2 normal equations per channel.
         float aa = 0, ab = 0, bb = 0;
@@ -534,11 +534,11 @@ internal static class Bc1To5Encoder
             e1[c] = Math.Clamp(((aa * bx[c]) - (ab * ax[c])) / det, 0, 255);
         }
 
-        return Better(current, Score(colors, clear, Quantize(e0[0], e0[1], e0[2]), Quantize(e1[0], e1[1], e1[2]), current.FourColors, fixedOrder: false));
+        return Better(current, Score(colors, clear, Quantize(e0[0], e0[1], e0[2]), Quantize(e1[0], e1[1], e1[2]), current.FourColors, fixedOrder: false, fourColorsOnly));
     }
 
     /// <summary>Tries moving each channel of each endpoint by up to <paramref name="reach"/> steps, keeping what helps.</summary>
-    private static Candidate Perturb(ReadOnlySpan<int> colors, ReadOnlySpan<bool> clear, Candidate best, int reach)
+    private static Candidate Perturb(ReadOnlySpan<int> colors, ReadOnlySpan<bool> clear, Candidate best, int reach, bool fourColorsOnly)
     {
         for (int pass = 0; pass < 2; pass++)
         {
@@ -566,8 +566,8 @@ internal static class Bc1To5Encoder
 
                         ushort changed = (ushort)((e & ~(top << shift)) | (moved << shift));
                         Candidate c = end == 0
-                            ? Score(colors, clear, changed, best.C1, best.FourColors, fixedOrder: false)
-                            : Score(colors, clear, best.C0, changed, best.FourColors, fixedOrder: false);
+                            ? Score(colors, clear, changed, best.C1, best.FourColors, fixedOrder: false, fourColorsOnly)
+                            : Score(colors, clear, best.C0, changed, best.FourColors, fixedOrder: false, fourColorsOnly);
                         best = Better(best, c);
                     }
                 }
@@ -586,7 +586,7 @@ internal static class Bc1To5Encoder
     /// Scores endpoints in a mode: orders them as the mode needs (endpoint 0 above endpoint 1 for four colours), picks each
     /// pixel's nearest palette entry and sums the squared error.
     /// </summary>
-    private static Candidate Score(ReadOnlySpan<int> colors, ReadOnlySpan<bool> clear, ushort c0, ushort c1, bool fourColors, bool fixedOrder)
+    private static Candidate Score(ReadOnlySpan<int> colors, ReadOnlySpan<bool> clear, ushort c0, ushort c1, bool fourColors, bool fixedOrder, bool fourColorsOnly = false)
     {
         if (!fixedOrder)
         {
@@ -600,9 +600,10 @@ internal static class Bc1To5Encoder
             }
         }
 
-        if (fourColors && c0 == c1)
+        if (fourColors && c0 == c1 && !fourColorsOnly)
         {
-            // Equal endpoints decode in the three-colour mode; index 0 is still endpoint 0.
+            // Equal endpoints decode in the three-colour mode in BC1; index 0 is still endpoint 0. BC2 and BC3 decode them
+            // as four equal colours.
             fourColors = false;
         }
 

@@ -181,8 +181,9 @@ public enum DdsTextureFormat
 /// <summary>Options for writing DDS.</summary>
 /// <remarks>
 /// Re-saving a raster loaded from DDS keeps its format and sRGB flag for every option left at <see langword="null"/>, and a
-/// raster loaded at mip 0 with its mips, and unchanged by operations since, writes the file's own mips 1 and on rather than new
-/// ones (mip 0 is always written from the pixels).
+/// raster loaded at mip 0 with its mips, whose pixels are still what it decoded, writes the file's own mips 1 and on rather
+/// than new ones (mip 0 is always written from the pixels). Any change to the pixels, an operation's or a write through a
+/// canvas or a row, makes new mips.
 /// </remarks>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="dds-save"/>

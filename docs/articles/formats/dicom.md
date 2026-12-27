@@ -55,7 +55,8 @@ transfer syntax from PS3.6's UID registry.
 Text in SH, LO, ST, LT, PN, UC and UT decodes by the dataset's Specific Character Set (0008,0005), which an item inherits
 unless it has its own: ISO-IR 6 (read as Latin-1 so that undeclared 8-bit text is kept), Latin-1 to Latin-5 and Latin-9,
 Cyrillic, Arabic, Greek, Hebrew, Thai, JIS X 0201, UTF-8 (ISO_IR 192), GB18030 and GBK, and with ISO 2022 code extension JIS X
-0208 and JIS X 0212, KS X 1001 and GB 2312 between escape sequences, reset at each delimiter as PS3.5 section 6.1.2.5.3 says.
+0208 and JIS X 0212, KS X 1001 and GB 2312 between escape sequences, reset at each delimiter as PS3.5 section 6.1.2.5.3 says
+(`^` and `=` delimit in PN only, and `\` not in LT, ST or UT).
 An unknown term reads as Latin-1 with the `Dicom.CharacterSet` warning.
 
 ## Compressed pixel data
@@ -101,7 +102,8 @@ the VOI LUT, or the numbers behind the picture.
 Colour: RGB is scaled to 8 or 16 bits (32-bit samples keep their top 16); YBR_FULL and YBR_FULL_422 convert by the full-range equations of PS3.3 C.7.6.3.1.2,
 YBR_PARTIAL_422 and YBR_PARTIAL_420 by the BT.601 studio-range ones; YBR_RCT and YBR_ICT are already RGB once the JPEG 2000
 decoder undoes its component transform, and JPEG XL decodes to RGB. PALETTE COLOR goes through the red, green and blue tables,
-segmented ones included, to `Rgb8` for 8-bit tables and `Rgb16` for 16-bit ones.
+segmented ones included, to `Rgb8` for 8-bit tables and `Rgb16` for 16-bit ones; without the tables the indices load as
+`GrayF32`, unchanged.
 
 ## Frames
 
@@ -116,7 +118,8 @@ Vector, and the recommended or cine frame rate) is in `DicomDetails`.
 ## Writing
 
 A raster saves as a Secondary Capture image (PS3.3 A.8.1) with `DicomFormat.Info`: gray pixel types as MONOCHROME2, any other
-as RGB, at 8 bits for 8-bit pixel types and 16 for wider and float ones; alpha is dropped. The writer makes new Study, Series and
+as RGB, at 8 bits for 8-bit pixel types and 16 for wider and float ones; alpha is dropped, and a raster more than 65535 pixels
+wide or high throws `ArgumentException`. The writer makes new Study, Series and
 SOP Instance UIDs and leaves the type 2 elements of the Patient, Study and Series modules empty; `DicomWriterOptions.Attributes`
 gives any element by PS3.6 keyword, its value as text (several separated by `\`), numbers and tags parsed by the element's VR.
 Text that is not ASCII is written in UTF-8 with Specific Character Set `ISO_IR 192`. The elements that describe the pixels (the
@@ -128,7 +131,9 @@ Image Pixel module, Pixel Data, SOP Class UID) are the writer's own; giving one 
 element, private ones and sequences included; only group lengths, which would no longer be right, are left out. Pixel data
 already in that transfer syntax, or native in a little-endian file written native, is copied as it is. Any other is decoded
 strictly (a damaged frame throws) and coded again; the Photometric Interpretation and Planar Configuration follow (YBR_FULL_422
-data decodes to YBR_FULL; JPEG 2000 YBR_RCT and YBR_ICT and JPEG XL to RGB).
+data decodes to YBR_FULL; JPEG 2000 YBR_RCT and YBR_ICT and JPEG XL to RGB). YBR_PARTIAL_422 and YBR_PARTIAL_420 data is not
+coded again (`NotSupportedException`). Compressed pixel data nested in a sequence, such as an Icon Image Sequence's, going into
+another transfer syntax is written uncompressed, which PS3.5 A.4 allows under any of them.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Dicom.cs#dicom-transcode)]
 
@@ -189,7 +194,7 @@ The options of PS3.15 E.3 change the actions of the rows they name; when two app
 | Retain Institution Identity | `RetainInstitutionIdentity` | 113112 |
 | Retain Patient Characteristics | `RetainPatientCharacteristics`; allergies, state, pre-medication and special needs cleaned | 113108 |
 | Retain Longitudinal Temporal Information, Full Dates | `Dates = DicomDateRetention.Full` | 113106 |
-| Retain Longitudinal Temporal Information, Modified Dates | `Dates = DicomDateRetention.Modified`: every DA date and the date of every DT moves back by the same 1 to 3650 days, made from the key and the original Patient ID; ranges move at both ends, times of day and UTC offsets stay | 113107 |
+| Retain Longitudinal Temporal Information, Modified Dates | `Dates = DicomDateRetention.Modified`: every DA date and the date of every DT moves back by the same 1 to 3650 days, made from the key and the original Patient ID; ranges move at both ends, times of day and UTC offsets stay; a time stamp held as bytes (Frame Origin Timestamp, Certified Timestamp) cannot move and gets the basic action | 113107 |
 | Clean Descriptors | `CleanDescriptors` | 113105 |
 | Clean Structured Content | `CleanStructuredContent` | 113104 |
 | Clean Graphics | `CleanGraphics` | 113103 |
@@ -217,7 +222,7 @@ keyword wherever they are. The result records itself as PS3.15 E.1.1 and E.2 ask
 De-identification Method and its code sequence (DCM codes of CID 7050, added to any earlier ones), and Longitudinal Temporal
 Information Modified (`REMOVED`, `UNMODIFIED` or `MODIFIED`). Text a caller gives that the dataset's character set cannot hold
 turns the whole dataset into UTF-8 (`ISO_IR 192`). Other warnings: `Dicom.CleanValue` (a cleaned value that does not fit its
-VR), `Dicom.BadDate` (a date to move that is not a full date; it gets the basic action) and `Dicom.NoPixelData`. The
+VR), `Dicom.BadDate` (a date to move that is not a full date, or a time stamp held as bytes; it gets the basic action) and `Dicom.NoPixelData`. The
 anonymizer does not write an Encrypted Attributes Sequence, look for text in the pixels, or clean Recognizable Visual Features.
 
 The `egami` command runs the anonymizer over files and folders, with the options as flags and the key from a file: see
