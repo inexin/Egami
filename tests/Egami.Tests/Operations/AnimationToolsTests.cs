@@ -222,6 +222,54 @@ public class AnimationToolsTests
         Assert.Equal([40, 60, 40, 60], Delays(twice));
     }
 
+    [Theory]
+    [InlineData(0, 0)]
+    [InlineData(2000, 2000)]
+    public void AStillOverlayStartingAfterAStillBaseIsStillDrawn(int overlayDelay, int shownFor)
+    {
+        using Raster<Rgba8> still = Raster.Create<Rgba8>(4, 4, Gray(50));
+        using Raster<Rgba8> sticker = Animation([overlayDelay], [new(255, 0, 0, 255)], 2, 2);
+        using Raster<Rgba8> result = still.Derive(o => o.DrawAnimation(sticker, new Point(0, 0), new AnimationOverlayOptions { Start = TimeSpan.FromSeconds(1) }), Ct);
+        Assert.Equal([1000, shownFor], Delays(result));
+        Assert.Equal(Gray(50), result.Frames[0].Row(0)[0]);
+        Assert.Equal(new Rgba8(255, 0, 0, 255), result.Frames[1].Row(0)[0]);
+    }
+
+    [Theory]
+    [InlineData(30, 3, 4)]
+    [InlineData(24, 4, 6)]
+    public void DrawAnimationKeepsEveryOverlayFrameWhenDelaysAreNotWholeMilliseconds(int rate, int frames, int repeat)
+    {
+        using Raster<Rgba8> still = Raster.Create<Rgba8>(4, 4, Gray(50));
+        Rgba8[] colors = [.. Enumerable.Range(0, frames).Select(i => Gray(100 + i))];
+        using Raster<Rgba8> sticker = Animation(new int[frames], colors, 2, 2);
+        for (int i = 0; i < frames; i++)
+        {
+            sticker.Frames[i].Metadata.Delay = TimeSpan.FromSeconds(1.0 / rate);
+        }
+
+        using Raster<Rgba8> result = still.Derive(o => o.DrawAnimation(sticker, new Point(0, 0), new AnimationOverlayOptions { Repeat = repeat }), Ct);
+        Assert.Equal(Enumerable.Range(0, frames * repeat).Select(i => colors[i % frames]), result.Frames.Select(f => f.Row(0)[0]));
+    }
+
+    [Fact]
+    public void ACutSnappedToTheOneBeforeItStillShowsWhatStartsThere()
+    {
+        using Raster<Rgba8> background = Animation([1000, 1000], [Gray(10), Gray(20)]);
+        using Raster<Rgba8> sticker = Animation([1005, 1995], [Gray(200), Gray(210)], 2, 2);
+        using Raster<Rgba8> result = background.Derive(o => o.DrawAnimation(sticker, new Point(0, 0)), Ct);
+        Assert.Equal([1000, 1000], Delays(result));
+        Assert.Equal(Gray(200), result.Frames[0].Row(0)[0]);
+        Assert.Equal(Gray(210), result.Frames[1].Row(0)[0]);
+        Assert.Equal(Gray(20), result.Frames[1].Row(4)[3]);
+
+        using Raster<Rgba8> still = Animation([1000], [Gray(10)]);
+        using Raster<Rgba8> mark = Animation([0], [Gray(200)], 2, 2);
+        using Raster<Rgba8> marked = still.Derive(o => o.DrawAnimation(mark, new Point(0, 0), new AnimationOverlayOptions { Start = TimeSpan.FromMilliseconds(5) }), Ct);
+        Assert.Equal([1000], Delays(marked));
+        Assert.Equal(Gray(200), marked.Frames[0].Row(0)[0]);
+    }
+
     [Fact]
     public void DrawAnimationChecksTheFrameCountBeforeDrawing()
     {

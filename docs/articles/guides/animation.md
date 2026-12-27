@@ -59,7 +59,7 @@ themselves, so it needs no Optimize.
 [!code-csharp[](../../../tests/Egami.DocSamples/AnimationTools.cs#sticker)]
 
 `DrawAnimation` cuts both timelines at every frame boundary of either (boundaries closer than 10 ms snap together, since GIF counts
-in hundredths), and each piece shows the base frame and the overlay frame of that moment, drawn as `DrawImage` draws with
+in hundredths; the piece then starts at the first of them and shows what starts at the last), and each piece shows the base frame and the overlay frame of that moment, drawn as `DrawImage` draws with
 `AnimationOverlayOptions.Blend` and `Opacity`, so an overlay at another speed keeps its speed. `Repeat` plays the overlay that many
 times (0 loops it for the base's whole length) from `Start`. A still base lasts as long as the overlay plays and takes its loop
 count. `AnimationTiming.ByIndex` pairs base frame i with overlay frame i instead, as ImageMagick's -layers Composite does. The
