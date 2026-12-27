@@ -29,6 +29,9 @@ internal enum SvgBaselineShiftKind : byte
 /// <summary>Where a text decoration (underline, overline, line-through) takes its paint: the element that declared it.</summary>
 internal sealed record SvgTextDecoration(SvgElement Element, SvgStyle Style);
 
+/// <summary>A textLength, the element that gives it and how deep that lies in the text.</summary>
+internal sealed record SvgTextLength(SvgElement Element, int Depth, float Target, bool SpacingAndGlyphs);
+
 /// <summary>A font with the metrics text layout reads, in pixels at its size, y down.</summary>
 internal sealed class SvgTextFont
 {
@@ -126,9 +129,12 @@ internal sealed class SvgTextSpan
 
     public float WordSpacing { get; init; }
 
-    public float? TextLength { get; init; }
+    /// <summary>Gets the textLength of the element and of those around it, innermost first.</summary>
+    public IReadOnlyList<SvgTextLength> Lengths { get; init; } = [];
 
-    public bool SpacingAndGlyphs { get; init; }
+    /// <summary>Gets a value indicating whether direction is rtl here.</summary>
+    public bool RightToLeft { get; init; }
+
 
     public SvgTextDecoration? Underline { get; init; }
 
@@ -151,8 +157,8 @@ internal sealed class SvgTextSpan
         BaselineShift = BaselineShift,
         LetterSpacing = LetterSpacing,
         WordSpacing = WordSpacing,
-        TextLength = TextLength,
-        SpacingAndGlyphs = SpacingAndGlyphs,
+        Lengths = Lengths,
+        RightToLeft = RightToLeft,
         Underline = Underline,
         Overline = Overline,
         LineThrough = LineThrough,

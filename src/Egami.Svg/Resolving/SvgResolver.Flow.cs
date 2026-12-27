@@ -58,10 +58,13 @@ internal sealed partial class SvgResolver
 
         string anchor = Keyword(style.Css, "text-anchor") ?? "start";
         string? align = Keyword(style.Css, "text-align");
+        bool rtl = Keyword(style.Css, "direction") == "rtl";
         TextAlign textAlign = (shapes.Count > 0 && align is not null and not "start" ? align : anchor) switch
         {
             "middle" or "center" => TextAlign.Center,
-            "end" or "right" => TextAlign.End,
+            "end" => TextAlign.End,
+            "left" => TextAlign.Left,
+            "right" => TextAlign.Right,
             "justify" => TextAlign.Justify,
             _ => TextAlign.Start,
         };
@@ -70,7 +73,7 @@ internal sealed partial class SvgResolver
             Align = textAlign,
             DefaultStyle = styleSpans[0].Style,
             Fallback = Fonts.Fallback,
-            Direction = Keyword(style.Css, "direction") == "rtl" ? Egami.Fonts.Unicode.TextDirection.RightToLeft : Egami.Fonts.Unicode.TextDirection.LeftToRight,
+            Direction = rtl ? Egami.Fonts.Unicode.TextDirection.RightToLeft : Egami.Fonts.Unicode.TextDirection.LeftToRight,
         });
 
         List<(GlyphRun Run, Vector2 Offset, SvgTextSpan Span)> runs = [];
@@ -82,7 +85,8 @@ internal sealed partial class SvgResolver
             (x, y) = (SvgLimits.Clamp(x), SvgLimits.Clamp(y));
             float size = SvgLimits.Clamp(inlineSize!.Value);
             TextLayout layout = paragraph.Layout(size);
-            float left = x - (anchor switch { "middle" => size / 2, "end" => size, _ => 0 });
+            // The anchor point is the line's start, middle or end; a right-to-left line starts at its right edge.
+            float left = x - (anchor switch { "middle" => size / 2, "end" => rtl ? 0 : size, _ => rtl ? size : 0 });
             Vector2 origin = new(left, y - layout.FirstBaseline);
             foreach (TextLine line in layout.Lines)
             {
@@ -102,7 +106,7 @@ internal sealed partial class SvgResolver
         }
         else
         {
-            FlowInShapes(paragraph, Owner, shapes, style, element, context, runs);
+            FlowInShapes(paragraph, Owner, shapes, style, element, context, runs, decorations);
         }
 
         if (runs.Count == 0)
@@ -229,7 +233,7 @@ internal sealed partial class SvgResolver
             }
             else if (SvgStyleValues.TryLength(lh, out SvgLength length))
             {
-                float value = length.IsPercent ? length.Value / 100 : length.ToPixels(new SvgLengthContext(_options.Dpi, span.Style.FontSize, 16, 0, 0, 0, 0), SvgAxis.Other);
+                float value = length.IsPercent ? length.Value / 100 : length.ToPixels(new SvgLengthContext(_options.Dpi, span.Style.FontSize, RootFontSize, 0, 0, 0, 0), SvgAxis.Other);
                 if (value >= 0 && SvgLimits.IsSane(value))
                 {
                     lineHeight = length.IsPercent ? LineHeight.Multiple(value) : LineHeight.Absolute(value);
@@ -258,7 +262,7 @@ internal sealed partial class SvgResolver
     /// </summary>
     private void FlowInShapes(
         Paragraph paragraph, Func<int, SvgTextSpan> owners, List<string> shapes, SvgStyle style, SvgElement element, in SvgContext context,
-        List<(GlyphRun Run, Vector2 Offset, SvgTextSpan Span)> runs)
+        List<(GlyphRun Run, Vector2 Offset, SvgTextSpan Span)> runs, List<(Path Path, SvgTextSpan Span, TextDecorationLines Line)> decorations)
     {
         // Each shape is filled in turn (SVG 2: the text continues in the next shape); shape-subtract and the padding apply to all.
         List<Path> areas = [];
@@ -311,9 +315,13 @@ internal sealed partial class SvgResolver
         float em = font.Font.Size;
         float baseline = ((lineHeight - em) / 2) + (em * font.Ascent / font.Height);
         TextAlign align = paragraph.Style.Align;
+        bool rtl = paragraph.Style.Direction == Egami.Fonts.Unicode.TextDirection.RightToLeft;
+        // Slack for rounding, and the flatness of the outline: fractions of the em, so small text in small shapes fits alike.
+        float slack = em * 0.0005f, flatness = em * 0.002f;
+        float tolerance = Math.Clamp(flatness, 1e-4f, 0.05f);
         foreach (Path shape in areas)
         {
-            Path area = cut is null ? shape : shape.Op(cut, PathOp.Difference);
+            Path area = cut is null ? shape : shape.Op(cut, PathOp.Difference, tolerance);
             if (padding > 0)
             {
                 // Padding of half the shape's longer side or more leaves nothing inside it.
@@ -323,7 +331,7 @@ internal sealed partial class SvgResolver
                     continue;
                 }
 
-                area = area.Op(new Stroke(padding * 2) { Join = LineJoin.Round }.ToPath(area), PathOp.Difference);
+                area = area.Op(new Stroke(padding * 2) { Join = LineJoin.Round }.ToPath(area), PathOp.Difference, tolerance);
             }
 
             if (area.IsEmpty)
@@ -331,10 +339,10 @@ internal sealed partial class SvgResolver
                 continue;
             }
 
-            List<Vector2[]> polygons = Polygons(area);
+            List<Vector2[]> polygons = Polygons(area, flatness);
             RectF box = area.TightBounds;
             long corners = polygons.Sum(p => (long)p.Length) + 1;
-            for (float y = box.Top; !flow.IsComplete && y + lineHeight <= box.Bottom + 0.01f;)
+            for (float y = box.Top; !flow.IsComplete && y + lineHeight <= box.Bottom + slack;)
             {
                 // Each band samples every corner; a line height of nothing or next to it would make bands without end.
                 if ((_bandWork += corners) > MaxBandWork || !(y + lineHeight > y))
@@ -345,18 +353,22 @@ internal sealed partial class SvgResolver
 
                 bool placed = false;
                 float advance = lineHeight;
-                foreach ((float left, float right) in Free(polygons, y + ((lineHeight - em) / 2), y + ((lineHeight + em) / 2)))
+                // A width the next word did not fit is not tried again until the text moves on.
+                int failed = -1;
+                float tooNarrow = 0;
+                foreach ((float left, float right) in Free(polygons, area.FillRule, y + ((lineHeight - em) / 2), y + ((lineHeight + em) / 2), slack))
                 {
                     float width = right - left;
                     int position = flow.Position;
-                    if (flow.IsComplete || !(width > 0) || flow.NextLine(width) is not TextLine line)
+                    if (flow.IsComplete || !(width > 0) || (position == failed && width <= tooNarrow) || flow.NextLine(width) is not TextLine line)
                     {
                         continue;
                     }
 
                     // A line whose first word does not fit the interval waits for a wider one.
-                    if (line.Width > width + 0.01f)
+                    if (line.Width > width + slack)
                     {
+                        (failed, tooNarrow) = (position, width);
                         flow.Rewind(position);
                         continue;
                     }
@@ -364,8 +376,10 @@ internal sealed partial class SvgResolver
                     float shift = align switch
                     {
                         TextAlign.Center => (width - line.Width) / 2,
-                        TextAlign.End or TextAlign.Right => width - line.Width,
-                        _ => 0,
+                        TextAlign.Left => 0,
+                        TextAlign.Right => width - line.Width,
+                        TextAlign.End => rtl ? 0 : width - line.Width,
+                        _ => rtl ? width - line.Width : 0,
                     };
                     // A line holding larger text is as high as its largest line height, its baseline as low as the lowest.
                     float lineBaseline = baseline, height = lineHeight;
@@ -388,11 +402,69 @@ internal sealed partial class SvgResolver
                             runs.Add((g, offset, owners(run.StyleIndex)));
                         }
                     }
+
+                    Decorate(decorations, line, offset, owners);
                 }
 
                 // Lines sit on a grid of whole line heights from the shape's top, as Inkscape steps them.
                 y += placed ? advance : lineHeight;
             }
+        }
+    }
+
+    /// <summary>The underline, overline and line-through of a line flowed into a shape, one rectangle across each span's runs.</summary>
+    private static void Decorate(
+        List<(Path Path, SvgTextSpan Span, TextDecorationLines Line)> decorations, TextLine line, Vector2 offset, Func<int, SvgTextSpan> owners)
+    {
+        foreach (TextDecorationLines kind in (ReadOnlySpan<TextDecorationLines>)[TextDecorationLines.Underline, TextDecorationLines.Overline, TextDecorationLines.LineThrough])
+        {
+            SvgTextSpan? open = null;
+            float from = 0, to = 0;
+            void Close()
+            {
+                if (open is not null && to > from)
+                {
+                    SvgTextFont f = open.Font;
+                    float centre = line.Baseline - (kind switch
+                    {
+                        TextDecorationLines.Underline => f.UnderlinePosition,
+                        TextDecorationLines.Overline => f.Ascent,
+                        _ => f.LineThroughPosition,
+                    });
+                    RectF rect = new(from + offset.X, centre - (f.UnderlineThickness / 2) + offset.Y, to - from, f.UnderlineThickness);
+                    decorations.Add((Path.Rect(rect), open, kind));
+                }
+
+                open = null;
+            }
+
+            // Runs are in visual order.
+            foreach (LayoutRun run in line.Runs)
+            {
+                SvgTextSpan span = owners(run.StyleIndex);
+                bool has = (kind switch
+                {
+                    TextDecorationLines.Underline => span.Underline,
+                    TextDecorationLines.Overline => span.Overline,
+                    _ => span.LineThrough,
+                }) is not null;
+                float left = Math.Max(run.X, line.Left), right = Math.Min(run.X + run.Advance, line.Left + line.Width);
+                if (!has || !(right > left))
+                {
+                    Close();
+                }
+                else if (ReferenceEquals(open, span) && left <= to + 0.01f)
+                {
+                    to = Math.Max(to, right);
+                }
+                else
+                {
+                    Close();
+                    (open, from, to) = (span, left, right);
+                }
+            }
+
+            Close();
         }
     }
 
@@ -430,35 +502,101 @@ internal sealed partial class SvgResolver
         }
 
         Matrix3x2 m = ElementTransform(target, targetStyle, path.TightBounds, context.Lengths);
-        return Placed(path, m);
+        return Placed(path.WithFillRule(targetStyle.FillRule), m);
     }
 
-    /// <summary>The area's outline as polygons, its curves cut into short lines.</summary>
-    private static List<Vector2[]> Polygons(Path area)
+    /// <summary>The most points flattening a shape's curves makes.</summary>
+    private const int MaxOutlinePoints = 1 << 20;
+
+    /// <summary>
+    /// The area's outline as closed polygons: straight edges kept as they are, curves cut into lines within the tolerance
+    /// (by Wang's bound on the segments a Bezier curve needs).
+    /// </summary>
+    private static List<Vector2[]> Polygons(Path area, float tolerance)
     {
-        List<Vector2[]> polygons = [];
-        foreach (ContourMeasure contour in new PathMeasure(area, forceClosed: true).Contours)
+        ReadOnlySpan<PathVerb> verbs = area.Verbs;
+        ReadOnlySpan<Vector2> points = area.Points;
+
+        int Steps(ReadOnlySpan<Vector2> p)
         {
-            int steps = Math.Clamp((int)MathF.Ceiling(contour.Length / 0.5f), 3, 4096);
-            Vector2[] points = new Vector2[steps];
-            for (int i = 0; i < steps; i++)
+            float bend = (p[0] - (2 * p[1]) + p[2]).Length();
+            float weight = 0.25f;
+            if (p.Length == 4)
             {
-                points[i] = contour.GetPosition(contour.Length * i / steps);
+                bend = Math.Max(bend, (p[1] - (2 * p[2]) + p[3]).Length());
+                weight = 0.75f;
             }
 
-            polygons.Add(points);
+            float n = MathF.Ceiling(MathF.Sqrt(weight * bend / tolerance));
+            return n >= 1 ? (int)Math.Min(n, 1024) : 1;
+        }
+
+        // Curves are cut coarser where the whole outline would take too many points.
+        long total = 0;
+        for (int v = 0, i = 0; v < verbs.Length; v++)
+        {
+            int taken = verbs[v] switch { PathVerb.Quad => 2, PathVerb.Cubic => 3, PathVerb.Close => 0, _ => 1 };
+            if (taken > 1)
+            {
+                total += Steps(points.Slice(i - 1, taken + 1));
+            }
+
+            i += taken;
+        }
+
+        double share = total > MaxOutlinePoints ? (double)MaxOutlinePoints / total : 1;
+        List<Vector2[]> polygons = [];
+        List<Vector2> polygon = [];
+        for (int v = 0, i = 0; v < verbs.Length; v++)
+        {
+            PathVerb verb = verbs[v];
+            int taken = verb switch { PathVerb.Quad => 2, PathVerb.Cubic => 3, PathVerb.Close => 0, _ => 1 };
+            if (verb == PathVerb.Move && polygon.Count > 0)
+            {
+                polygons.Add([.. polygon]);
+                polygon.Clear();
+            }
+
+            if (taken > 1)
+            {
+                ReadOnlySpan<Vector2> p = points.Slice(i - 1, taken + 1);
+                int steps = Math.Max(1, (int)(Steps(p) * share));
+                for (int s = 1; s <= steps; s++)
+                {
+                    float t = (float)s / steps;
+                    Vector2 a = Vector2.Lerp(p[0], p[1], t), b = Vector2.Lerp(p[1], p[2], t);
+                    Vector2 q = Vector2.Lerp(a, b, t);
+                    if (taken == 3)
+                    {
+                        q = Vector2.Lerp(q, Vector2.Lerp(b, Vector2.Lerp(p[2], p[3], t), t), t);
+                    }
+
+                    polygon.Add(q);
+                }
+            }
+            else if (taken == 1)
+            {
+                polygon.Add(points[i]);
+            }
+
+            i += taken;
+        }
+
+        if (polygon.Count > 0)
+        {
+            polygons.Add([.. polygon]);
         }
 
         return polygons;
     }
 
     /// <summary>The x intervals, left to right, where a band from y0 to y1 lies wholly inside the polygons (sampled at its top, middle and bottom).</summary>
-    private static List<(float Left, float Right)> Free(List<Vector2[]> polygons, float y0, float y1)
+    private static List<(float Left, float Right)> Free(List<Vector2[]> polygons, FillRule rule, float y0, float y1, float slack)
     {
         List<(float, float)>? result = null;
-        foreach (float y in (ReadOnlySpan<float>)[y0 + 0.01f, (y0 + y1) / 2, y1 - 0.01f])
+        foreach (float y in (ReadOnlySpan<float>)[y0 + slack, (y0 + y1) / 2, y1 - slack])
         {
-            List<float> xs = [];
+            List<(float X, int Turn)> xs = [];
             foreach (Vector2[] polygon in polygons)
             {
                 for (int i = 0; i < polygon.Length; i++)
@@ -466,16 +604,28 @@ internal sealed partial class SvgResolver
                     Vector2 a = polygon[i], b = polygon[(i + 1) % polygon.Length];
                     if ((a.Y <= y && b.Y > y) || (b.Y <= y && a.Y > y))
                     {
-                        xs.Add(a.X + ((y - a.Y) / (b.Y - a.Y) * (b.X - a.X)));
+                        xs.Add((a.X + ((y - a.Y) / (b.Y - a.Y) * (b.X - a.X)), b.Y > a.Y ? 1 : -1));
                     }
                 }
             }
 
             xs.Sort();
             List<(float, float)> line = [];
-            for (int i = 0; i + 1 < xs.Count; i += 2)
+            int winding = 0;
+            float from = 0;
+            foreach ((float x, int turn) in xs)
             {
-                line.Add((xs[i], xs[i + 1]));
+                bool was = rule == FillRule.EvenOdd ? (winding & 1) != 0 : winding != 0;
+                winding += turn;
+                bool inside = rule == FillRule.EvenOdd ? (winding & 1) != 0 : winding != 0;
+                if (inside && !was)
+                {
+                    from = x;
+                }
+                else if (was && !inside)
+                {
+                    line.Add((from, x));
+                }
             }
 
             result = result is null ? line : Intersect(result, line);
@@ -484,22 +634,28 @@ internal sealed partial class SvgResolver
         return result ?? [];
     }
 
+    /// <summary>The overlaps of two lists of intervals, each left to right without overlaps of its own.</summary>
     private static List<(float, float)> Intersect(List<(float L, float R)> a, List<(float L, float R)> b)
     {
         List<(float, float)> result = [];
-        foreach ((float l1, float r1) in a)
+        for (int i = 0, j = 0; i < a.Count && j < b.Count;)
         {
-            foreach ((float l2, float r2) in b)
+            float l = Math.Max(a[i].L, b[j].L), r = Math.Min(a[i].R, b[j].R);
+            if (r > l)
             {
-                float l = Math.Max(l1, l2), r = Math.Min(r1, r2);
-                if (r > l)
-                {
-                    result.Add((l, r));
-                }
+                result.Add((l, r));
+            }
+
+            if (a[i].R < b[j].R)
+            {
+                i++;
+            }
+            else
+            {
+                j++;
             }
         }
 
-        result.Sort();
         return result;
     }
 }
