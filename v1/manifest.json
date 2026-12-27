@@ -2541,6 +2541,20 @@
     },
     {
       "type": "ManagedReference",
+      "source_relative_path": "api/Egami.Css.CssCascadePass.yml",
+      "output": {
+        ".html": {
+          "relative_path": "api/Egami.Css.CssCascadePass.html"
+        }
+      },
+      "version": "",
+      "Uid": null,
+      "IsMRef": true,
+      "Title": "Egami.Css.CssCascadePass",
+      "Summary": "<p sourcefile=\"api/Egami.Css.CssCascadePass.yml\" sourcestartlinenumber=\"1\">One pass of a <xref href=\"Egami.Css.CssCascade\" data-throw-if-not-resolved=\"false\"></xref> over a tree, such as the styling of a whole document. It remembers where siblings\nstand, so sibling selectors such as <code>:nth-child(2n)</code>, <code>:last-of-type</code>, <code>a ~ b</code> and <code>:has(~ x)</code> do not\ncount the same siblings again for every element.</p>\n"
+    },
+    {
+      "type": "ManagedReference",
       "source_relative_path": "api/Egami.Css.CssCascadedStyle.yml",
       "output": {
         ".html": {

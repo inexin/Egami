@@ -270,7 +270,9 @@ gets at most 65,536.</p>
 <h2 id="the-cascade-and-computed-styles">The cascade and computed styles</h2>
 <p><code>CssCascade</code> takes the sheets in document order, each with a <code>CssOrigin</code>, and <code>CssCascadeOptions</code>: the media context, a
 callback for <code>@supports</code>, and a <code>CssPropertyRegistry</code>. It indexes the rules by ID, class and type, so each element tests
-few rules.</p>
+few rules. To style a whole tree, cascade its elements through one <code>CssCascadePass</code>: it remembers where siblings stand, so
+selectors such as <code>:nth-child(2n)</code>, <code>a ~ b</code> or <code>:has(~ x)</code> stay fast among many siblings. Make a new pass after the tree
+changes.</p>
 <p><code>CssCascade.Cascade</code> gives an element's <code>CssCascadedStyle</code>: the winning declaration of each property, by origin and
 importance, the style attribute, specificity and order. Presentation hints count as author declarations of specificity
 zero, before every author rule. Shorthands are expanded first, so <code>font</code> in a sheet and <code>font-size</code> in a hint compete per
@@ -330,7 +332,8 @@ or a property whose <code>var()</code> failed.</p>
 <li><code>TryResolveLength</code> gives CSS pixels for lengths, percentages and <code>calc()</code>, <code>min()</code>, <code>max()</code> and <code>clamp()</code>, with a
 <code>CssLengthContext</code>: the element's and the root's font size, the viewport, and the reference length for percentages. A
 percentage without that reference, and a unit the context cannot resolve, give false. Without font data <code>ex</code> and <code>ch</code> are
-half an <code>em</code>.</li>
+half an <code>em</code>. An inherited <code>em</code>, <code>ex</code>, <code>ch</code>, <code>ic</code> or <code>lh</code> length takes the font of the element that set it, as does a
+percentage <code>line-height</code>.</li>
 <li><code>TryGetColor</code> resolves <code>currentcolor</code> to the element's <code>color</code>; on <code>color</code> itself it takes the parent's.</li>
 <li><code>TryGetUrl</code> reads one <code>url()</code>, and <code>TryGetFontFamilies</code> the <code>font-family</code> list.</li>
 <li><code>GetFontWeight</code> resolves <code>bolder</code> and <code>lighter</code> against the parent with the CSS Fonts 4 table. <code>GetFontSize</code> resolves the

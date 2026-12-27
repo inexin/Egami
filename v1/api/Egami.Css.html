@@ -114,6 +114,13 @@ element (or, for <code>@page</code> rules, a page) and picks the winner for each
 </dd>
     </dl>
     <dl class="jumplist">
+      <dt><a class="xref" href="Egami.Css.CssCascadePass.html">CssCascadePass</a></dt>
+      <dd><p>One pass of a <a class="xref" href="Egami.Css.CssCascade.html">CssCascade</a> over a tree, such as the styling of a whole document. It remembers where siblings
+stand, so sibling selectors such as <code>:nth-child(2n)</code>, <code>:last-of-type</code>, <code>a ~ b</code> and <code>:has(~ x)</code> do not
+count the same siblings again for every element.</p>
+</dd>
+    </dl>
+    <dl class="jumplist">
       <dt><a class="xref" href="Egami.Css.CssCascadedStyle.html">CssCascadedStyle</a></dt>
       <dd><p>The cascaded style of an element: the winning declaration of each property, with its origin.</p>
 </dd>

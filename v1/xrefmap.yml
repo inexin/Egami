@@ -15045,6 +15045,47 @@ references:
   isSpec: "True"
   fullName: Egami.Css.CssCascadeOptions.Supports
   nameWithType: CssCascadeOptions.Supports
+- uid: Egami.Css.CssCascadePass
+  name: CssCascadePass
+  href: api/Egami.Css.CssCascadePass.html
+  commentId: T:Egami.Css.CssCascadePass
+  fullName: Egami.Css.CssCascadePass
+  nameWithType: CssCascadePass
+- uid: Egami.Css.CssCascadePass.#ctor(Egami.Css.CssCascade)
+  name: CssCascadePass(CssCascade)
+  href: api/Egami.Css.CssCascadePass.html#Egami_Css_CssCascadePass__ctor_Egami_Css_CssCascade_
+  commentId: M:Egami.Css.CssCascadePass.#ctor(Egami.Css.CssCascade)
+  name.vb: New(CssCascade)
+  fullName: Egami.Css.CssCascadePass.CssCascadePass(Egami.Css.CssCascade)
+  fullName.vb: Egami.Css.CssCascadePass.New(Egami.Css.CssCascade)
+  nameWithType: CssCascadePass.CssCascadePass(CssCascade)
+  nameWithType.vb: CssCascadePass.New(CssCascade)
+- uid: Egami.Css.CssCascadePass.#ctor*
+  name: CssCascadePass
+  href: api/Egami.Css.CssCascadePass.html#Egami_Css_CssCascadePass__ctor_
+  commentId: Overload:Egami.Css.CssCascadePass.#ctor
+  isSpec: "True"
+  name.vb: New
+  fullName: Egami.Css.CssCascadePass.CssCascadePass
+  fullName.vb: Egami.Css.CssCascadePass.New
+  nameWithType: CssCascadePass.CssCascadePass
+  nameWithType.vb: CssCascadePass.New
+- uid: Egami.Css.CssCascadePass.Cascade(Egami.Css.ICssElement,System.Collections.Generic.IReadOnlyList{Egami.Css.CssDeclaration},System.Collections.Generic.IReadOnlyList{Egami.Css.CssDeclaration},System.String)
+  name: Cascade(ICssElement, IReadOnlyList<CssDeclaration>?, IReadOnlyList<CssDeclaration>?, string?)
+  href: api/Egami.Css.CssCascadePass.html#Egami_Css_CssCascadePass_Cascade_Egami_Css_ICssElement_System_Collections_Generic_IReadOnlyList_Egami_Css_CssDeclaration__System_Collections_Generic_IReadOnlyList_Egami_Css_CssDeclaration__System_String_
+  commentId: M:Egami.Css.CssCascadePass.Cascade(Egami.Css.ICssElement,System.Collections.Generic.IReadOnlyList{Egami.Css.CssDeclaration},System.Collections.Generic.IReadOnlyList{Egami.Css.CssDeclaration},System.String)
+  name.vb: Cascade(ICssElement, IReadOnlyList(Of CssDeclaration), IReadOnlyList(Of CssDeclaration), String)
+  fullName: Egami.Css.CssCascadePass.Cascade(Egami.Css.ICssElement, System.Collections.Generic.IReadOnlyList<Egami.Css.CssDeclaration>?, System.Collections.Generic.IReadOnlyList<Egami.Css.CssDeclaration>?, string?)
+  fullName.vb: Egami.Css.CssCascadePass.Cascade(Egami.Css.ICssElement, System.Collections.Generic.IReadOnlyList(Of Egami.Css.CssDeclaration), System.Collections.Generic.IReadOnlyList(Of Egami.Css.CssDeclaration), String)
+  nameWithType: CssCascadePass.Cascade(ICssElement, IReadOnlyList<CssDeclaration>?, IReadOnlyList<CssDeclaration>?, string?)
+  nameWithType.vb: CssCascadePass.Cascade(ICssElement, IReadOnlyList(Of CssDeclaration), IReadOnlyList(Of CssDeclaration), String)
+- uid: Egami.Css.CssCascadePass.Cascade*
+  name: Cascade
+  href: api/Egami.Css.CssCascadePass.html#Egami_Css_CssCascadePass_Cascade_
+  commentId: Overload:Egami.Css.CssCascadePass.Cascade
+  isSpec: "True"
+  fullName: Egami.Css.CssCascadePass.Cascade
+  nameWithType: CssCascadePass.Cascade
 - uid: Egami.Css.CssCascadedStyle
   name: CssCascadedStyle
   href: api/Egami.Css.CssCascadedStyle.html

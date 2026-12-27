@@ -209,7 +209,7 @@ using Raster&lt;Rgba8&gt; raster = label.Rasterize&lt;Rgba8&gt;(new SvgRenderOpt
 <p>With system fonts off, the label looks the same on every machine.</p>
 <p>Color fonts with an OpenType SVG table, such as many emoji fonts, draw in color through <code>SvgGlyphRenderer</code>, an
 <code>IColorGlyphRenderer</code> that Egami.Drawing asks when <code>CanvasOptions.ColorGlyphRenderer</code> holds it: each glyph's document is read once
-per font. A glyph that also has a COLR version 1 form draws that instead; COLR version 0, sbix and CBDT come after SVG.
+per font, in an em-square viewport, and its <code>currentColor</code> and <code>context-fill</code> parts take the text's color. A glyph that also has a COLR version 1 form draws that instead; COLR version 0, sbix and CBDT come after SVG.
 <code>Rasterize</code> uses the renderer already; set it yourself on any other raster canvas.</p>
 <pre><code class="lang-csharp">// Emoji and other glyphs from an OpenType SVG table draw in color on a canvas given the renderer.
 using (RasterCanvas&lt;Rgba8&gt; canvas = raster.CreateCanvas(new CanvasOptions { ColorGlyphRenderer = SvgGlyphRenderer.Instance }))
@@ -385,7 +385,8 @@ differ between the copies (because they inherit from each <code>use</code>), the
 <p>An SVG file is untrusted input. A load honors the context's <code>SafetyLimits</code>: the file, after gzip, is bounded by
 <code>MaxTotalBytes</code> (a gzip bomb stops there), entity expansion by <code>MaxMetadataBytes</code> (so a billion-laughs DTD stops), the number
 of elements grows with <code>MaxTotalBytes</code>, and elements nest at most 256 deep. The attribute defaults a DTD adds count
-against the same number as elements. With what <code>use</code> references add, the drawn tree goes at most 512 levels deep (less on a
+against the same number as elements, and text items, comments and processing instructions may be four times that number.
+With what <code>use</code> references add, the drawn tree goes at most 512 levels deep (less on a
 thread with a small stack); what is deeper is left out with <code>Svg.BadReference</code>. A load keeps each warning once and at most
 1,000 of them, then <code>Svg.WarningsLeftOut</code>. A root width or height too large or too small to draw falls back to 100. Internal
 DTD entities are expanded, because Illustrator writes them; external entities and DTDs are never opened. Images, style sheets and fonts the file refers to open
@@ -423,17 +424,20 @@ using (SvgCanvas canvas = new(file, 200, 120, new SvgWriteOptions { Precision = 
 // Disposing writes the file; the stream stays open.
 </code></pre>
 <p><code>SvgWriteOptions</code> sets the number of decimals (<code>Precision</code>), <code>Compact</code> output, the <code>SvgImageFormat</code> drawn images are embedded
-in (PNG, or JPEG for opaque images) and the resolution of fallback images. What SVG cannot express is drawn by Egami into a
+in (PNG, or JPEG for opaque images) and the resolution of fallback images. Where rounding to <code>Precision</code> would show (small
+units on a scaled canvas, small scales, gradient stop offsets) more decimals are written. Drawn images are embedded with their
+color profile but without EXIF, XMP, IPTC or text metadata. What SVG cannot express is drawn by Egami into a
 PNG over the area it covers, at <code>FallbackScale</code> pixels per unit, and reported as <code>Svg.FallbackImage</code> to the options' context:
 sweep gradients, noise, blend and color matrix paints, custom paints, gradients mixed in Oklab or Oklch, clamped images
 drawn past their edges, two-point conical gradients whose start circle is not inside the end circle, inner and outer mask
-blurs, meshes and patches, and layers with a filter, a backdrop or a mask transfer function. Blend modes CSS lacks (the
+blurs and mask blurs of gradients, images and pictures, meshes and patches, and layers with a filter, a backdrop or a mask transfer function. Blend modes CSS lacks (the
 Porter-Duff modes other than source-over and plus) are drawn as source-over and reported as <code>Svg.Approximated</code>.</p>
 <p>Text is written as glyph outlines by default (<code>SvgTextMode.Outlines</code>): each glyph's outline is in <code>defs</code> once, in font units,
 and every use of it scales it, so the file looks the same everywhere. <code>SvgTextMode.Text</code> writes <code>text</code> elements with the font's
 family, size, weight and style and each cluster's position, so the text stays searchable and lines up with Egami's layout;
 with <code>EmbedSubset</code> each font's glyphs used are embedded as an OpenType subset in an <code>@font-face</code> rule (unless the font's license
-forbids it, reported as <code>Svg.FontNotEmbedded</code>). Synthetic bold and italic are drawn as Egami draws them, as a stroke and a slant.</p>
+forbids it, reported as <code>Svg.FontNotEmbedded</code>). A run whose characters would not say what it shows (a layout's ellipsis,
+hyphen or tatweels, or a right-to-left run of several lines) is written as outlines. Synthetic bold and italic are drawn as Egami draws them, as a stroke and a slant.</p>
 <pre><code class="lang-csharp">// By default text is glyph outlines, each written once and reused, so the file needs no fonts.
 // SvgTextMode.Text writes text elements instead, searchable and selectable; EmbedSubset adds the glyphs used as a font.
 SvgWriteOptions options = new() { Text = SvgTextMode.Text, EmbedSubset = true };

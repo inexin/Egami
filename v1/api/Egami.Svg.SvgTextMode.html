@@ -126,7 +126,8 @@ fonts installed. The default.</p>
   
   <dd><p><code>text</code> elements with the font's family, weight, style and size and each cluster's position, so the text stays
 selectable and searchable; the viewer draws it with its own copy of the font, or with the subset
-<a class="xref" href="Egami.Svg.SvgWriteOptions.html#Egami_Svg_SvgWriteOptions_EmbedSubset">EmbedSubset</a> embeds.</p>
+<a class="xref" href="Egami.Svg.SvgWriteOptions.html#Egami_Svg_SvgWriteOptions_EmbedSubset">EmbedSubset</a> embeds. A run whose characters would not say what it shows (one with a
+layout's ellipsis, hyphen or tatweels, or a right-to-left run of several lines) is written as outlines.</p>
 </dd>
   </dl>
 
