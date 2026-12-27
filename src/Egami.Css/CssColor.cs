@@ -710,10 +710,18 @@ public readonly struct CssColor : IEquatable<CssColor>
     private static bool TryChannel(CssComponentValue value, out Channel channel)
     {
         channel = default;
-        if (value is CssFunction function && CssCalc.TryParse(function, out CssCalc? calc) && calc.IsNumber)
+        if (value is CssFunction function && CssCalc.TryParse(function, out CssCalc? calc))
         {
-            channel = new Channel(calc.Resolve(static _ => double.NaN), false, false, false);
-            return true;
+            if (calc.IsNumber)
+            {
+                channel = new Channel(calc.Resolve(static _ => double.NaN), false, false, false);
+                return true;
+            }
+
+            if (calc.HasPercentage)
+            {
+                return TryPercentage(calc, out channel);
+            }
         }
 
         if (value is not CssTokenValue { Token: var token })
@@ -738,6 +746,19 @@ public readonly struct CssColor : IEquatable<CssColor>
             default:
                 return false;
         }
+    }
+
+    // A math function whose only unit is the percentage is a percentage channel.
+    private static bool TryPercentage(CssCalc calc, out Channel channel)
+    {
+        bool otherUnit = false;
+        double value = calc.Resolve(unit =>
+        {
+            otherUnit |= unit != CssUnit.Percent;
+            return 1;
+        });
+        channel = new Channel(value, true, false, false);
+        return !otherUnit;
     }
 
     private static double Hue(Channel c)

@@ -106,7 +106,8 @@ or a property whose `var()` failed.
 - `TryResolveLength` gives CSS pixels for lengths, percentages and `calc()`, `min()`, `max()` and `clamp()`, with a
   `CssLengthContext`: the element's and the root's font size, the viewport, and the reference length for percentages. A
   percentage without that reference, and a unit the context cannot resolve, give false. Without font data `ex` and `ch` are
-  half an `em`.
+  half an `em`. An inherited `em`, `ex`, `ch`, `ic` or `lh` length takes the font of the element that set it, as does a
+  percentage `line-height`.
 - `TryGetColor` resolves `currentcolor` to the element's `color`; on `color` itself it takes the parent's.
 - `TryGetUrl` reads one `url()`, and `TryGetFontFamilies` the `font-family` list.
 - `GetFontWeight` resolves `bolder` and `lighter` against the parent with the CSS Fonts 4 table. `GetFontSize` resolves the

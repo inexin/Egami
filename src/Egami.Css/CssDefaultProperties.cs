@@ -226,6 +226,11 @@ internal static class CssDefaultProperties
     private static List<CssDeclaration>? ExpandFontVariant(IReadOnlyList<CssComponentValue> value)
     {
         List<CssComponentValue> items = [.. value.Where(v => !v.IsWhitespace)];
+        if (items.Count == 0)
+        {
+            return null;
+        }
+
         if (items is [var only] && (only.IsIdent("normal") || only.IsIdent("none")))
         {
             return only.IsIdent("none") ? [new CssDeclaration("font-variant-ligatures", Ident("none"))] : [];

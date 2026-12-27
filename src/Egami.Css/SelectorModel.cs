@@ -586,7 +586,11 @@ internal sealed class NthSelector : SimpleSelector
 
             if (OfType ? StructuralSelector.SameType(sibling, element) : Of is null || SelectorMatcher.MatchesAny(Of, sibling, context))
             {
-                index++;
+                // With A at most 0 no index past B matches, so counting can stop there.
+                if (++index > B && A <= 0)
+                {
+                    return false;
+                }
             }
         }
 
