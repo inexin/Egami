@@ -262,12 +262,7 @@ internal static class MicroPdf417Decoder
             }
         }
 
-        if (erasures.Count > check)
-        {
-            return null;
-        }
-
-        int corrected = ReedSolomon.Decode(GaloisField.Pdf417, codewords, check, [.. erasures]);
+        int corrected = Pdf417Decoder.Correct(codewords, check, erasures);
         if (corrected < 0)
         {
             return null;

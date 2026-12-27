@@ -32,7 +32,12 @@ public sealed record class QrOptions
     /// Gets the error correction level, or <see langword="null"/>, the default, for level M raised to Q or H while the symbol
     /// stays the same size.
     /// </summary>
-    public QrErrorCorrection? ErrorCorrection { get; init; }
+    /// <exception cref="ArgumentOutOfRangeException">The value is not a <see cref="QrErrorCorrection"/> level.</exception>
+    public QrErrorCorrection? ErrorCorrection
+    {
+        get;
+        init => field = value is null || Enum.IsDefined(value.Value) ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The level must be L, M, Q or H.");
+    }
 
     /// <summary>Gets the version, 1 (21 x 21 modules) to 40 (177 x 177), or <see langword="null"/>, the default, for the smallest that fits.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not 1 to 40.</exception>

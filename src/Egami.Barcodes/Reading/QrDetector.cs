@@ -18,6 +18,81 @@ internal static class QrDetector
         public bool Used;
     }
 
+    /// <summary>The finder patterns found so far, looked up by place once there are too many to walk.</summary>
+    private sealed class FinderList : List<Finder>
+    {
+        private const int Cell = 64, Walked = 256;
+        private Dictionary<(int, int), List<int>>? _cells;
+
+        /// <summary>The first finder near a center with about the same module size, or null.</summary>
+        public Finder? Match(Vector2 center, float module)
+        {
+            if (Count <= Walked)
+            {
+                foreach (Finder f in this)
+                {
+                    if (Matches(f, center, module))
+                    {
+                        return f;
+                    }
+                }
+
+                return null;
+            }
+
+            if (_cells is null)
+            {
+                _cells = [];
+                for (int i = 0; i < Count; i++)
+                {
+                    Index(i);
+                }
+            }
+
+            // One cell more than the distance: a finder moves a little as rows are averaged into it.
+            int reach = (int)(module * 1.5f / Cell) + 1, x = (int)center.X / Cell, y = (int)center.Y / Cell, first = Count;
+            for (int cy = y - reach; cy <= y + reach; cy++)
+            {
+                for (int cx = x - reach; cx <= x + reach; cx++)
+                {
+                    foreach (int i in _cells.GetValueOrDefault((cx, cy)) ?? [])
+                    {
+                        if (i < first && Matches(this[i], center, module))
+                        {
+                            first = i;
+                        }
+                    }
+                }
+            }
+
+            return first < Count ? this[first] : null;
+        }
+
+        /// <summary>Adds a finder and notes its place.</summary>
+        public void AddFinder(Finder finder)
+        {
+            Add(finder);
+            if (_cells is not null)
+            {
+                Index(Count - 1);
+            }
+        }
+
+        private static bool Matches(Finder f, Vector2 center, float module) =>
+            Vector2.Distance(f.Center, center) <= module * 1.5f && MathF.Abs(f.Module - module) <= module * 0.5f;
+
+        private void Index(int i)
+        {
+            var key = ((int)this[i].Center.X / Cell, (int)this[i].Center.Y / Cell);
+            if (!_cells!.TryGetValue(key, out List<int>? cell))
+            {
+                _cells[key] = cell = [];
+            }
+
+            cell.Add(i);
+        }
+    }
+
     /// <summary>Finds and reads the QR Codes; <paramref name="finders"/> are the finder patterns when already found.</summary>
     public static List<Found> Detect(BitImage bits, int effort, Vector2 offset, List<Finder>? finders = null)
     {
@@ -57,6 +132,9 @@ internal static class QrDetector
             }
         }
 
+        // The pixels that searching for alignment patterns may look at, over all triples: many times the image's, which the
+        // symbols of a real picture stay far below.
+        long budget = (32L * bits.Width * bits.Height) + 8_000_000;
         foreach ((Finder a, Finder b, Finder c, _) in triples.OrderBy(t => t.Score))
         {
             if (a.Used || b.Used || c.Used)
@@ -64,7 +142,7 @@ internal static class QrDetector
                 continue;
             }
 
-            if (DecodeTriple(bits, a, b, c) is Found found)
+            if (DecodeTriple(bits, a, b, c, ref budget) is Found found)
             {
                 a.Used = b.Used = c.Used = true;
                 results.Add(found with { Corners = [.. found.Corners.Select(p => p + offset)] });
@@ -114,7 +192,7 @@ internal static class QrDetector
         return (u.X * v.Y) - (u.Y * v.X) > 0 ? (corner, p, q) : (corner, q, p);
     }
 
-    private static Found? DecodeTriple(BitImage bits, Finder a, Finder b, Finder c)
+    private static Found? DecodeTriple(BitImage bits, Finder a, Finder b, Finder c, ref long budget)
     {
         (Finder topLeft, Finder topRight, Finder bottomLeft) = Order(a, b, c);
         float module = ModuleSize(bits, topLeft, topRight, bottomLeft);
@@ -140,7 +218,7 @@ internal static class QrDetector
             {
                 Vector2 bottomRight = topRight.Center - topLeft.Center + bottomLeft.Center;
                 float correction = 1 - (3f / (dimension - 7));
-                List<Vector2> alignments = FindAlignments(bits, topLeft.Center + (correction * (bottomRight - topLeft.Center)), module);
+                List<Vector2> alignments = FindAlignments(bits, topLeft.Center + (correction * (bottomRight - topLeft.Center)), module, ref budget);
                 if (alignments.Count > 0)
                 {
                     // The patterns found, then around the nearest one a quarter module at a time: on a curled symbol its
@@ -234,7 +312,7 @@ internal static class QrDetector
     /// Searches around an estimate for alignment patterns: a dark module in a light ring in a dark ring (1:1:1 runs). Returns
     /// those of the smallest search square that has any, nearest first, one per pattern.
     /// </summary>
-    private static List<Vector2> FindAlignments(BitImage bits, Vector2 estimate, float module)
+    private static List<Vector2> FindAlignments(BitImage bits, Vector2 estimate, float module, ref long budget)
     {
         var found = new List<Vector2>();
         for (int radius = 4; radius <= 16 && found.Count == 0; radius *= 2)
@@ -242,6 +320,13 @@ internal static class QrDetector
             int allowance = (int)(radius * module);
             int left = Math.Max(0, (int)(estimate.X - allowance)), right = Math.Min(bits.Width - 1, (int)(estimate.X + allowance));
             int top = Math.Max(0, (int)(estimate.Y - allowance)), bottom = Math.Min(bits.Height - 1, (int)(estimate.Y + allowance));
+            long area = (long)Math.Max(0, right - left + 1) * Math.Max(0, bottom - top + 1);
+            if (area > budget)
+            {
+                break;
+            }
+
+            budget -= area;
             for (int y = top; y <= bottom; y++)
             {
                 int x = left;
@@ -376,7 +461,7 @@ internal static class QrDetector
     /// </summary>
     internal static List<Finder> FindFinders(BitImage bits, int effort, float slack = 0.5f, bool sparse = false)
     {
-        var finders = new List<Finder>();
+        var finders = new FinderList();
         int step = effort >= 7 ? 1 : sparse ? 3 : Math.Max(1, Math.Min(3, bits.Height / 200));
         int[] runs = new int[bits.Width + 2];
         int slackTenths = (int)MathF.Ceiling(slack * 10);
@@ -416,7 +501,7 @@ internal static class QrDetector
     /// Confirms each window of five runs on a row from <paramref name="left"/> to <paramref name="right"/>, starting at a dark
     /// run, that is 1:1:3:1:1 within slack.
     /// </summary>
-    private static void ScanRow(BitImage bits, int y, int[] runs, float slack, int slackTenths, List<Finder> finders, int left, int right)
+    private static void ScanRow(BitImage bits, int y, int[] runs, float slack, int slackTenths, FinderList finders, int left, int right)
     {
         // Runs start light; windows of five runs from each dark run.
         int count = Binarizer.IntRuns(bits.Row(y)[left..right], runs);
@@ -455,7 +540,7 @@ internal static class QrDetector
             && Math.Abs((7 * c3) - total) < tolerance && Math.Abs((7 * c4) - total) < tolerance;
     }
 
-    private static bool Confirm(BitImage bits, ReadOnlySpan<int> counts, int end, int y, List<Finder> finders, float slack)
+    private static bool Confirm(BitImage bits, ReadOnlySpan<int> counts, int end, int y, FinderList finders, float slack)
     {
         int total = counts[0] + counts[1] + counts[2] + counts[3] + counts[4];
         float cx = end - counts[4] - counts[3] - (counts[2] / 2f);
@@ -471,18 +556,15 @@ internal static class QrDetector
 
         float module = total / 7f;
         var center = new Vector2(refinedX, cy);
-        foreach (Finder f in finders)
+        if (finders.Match(center, module) is Finder f)
         {
-            if (Vector2.Distance(f.Center, center) <= module * 1.5f && MathF.Abs(f.Module - module) <= module * 0.5f)
-            {
-                f.Center = ((f.Center * f.Count) + center) / (f.Count + 1);
-                f.Module = ((f.Module * f.Count) + module) / (f.Count + 1);
-                f.Count++;
-                return true;
-            }
+            f.Center = ((f.Center * f.Count) + center) / (f.Count + 1);
+            f.Module = ((f.Module * f.Count) + module) / (f.Count + 1);
+            f.Count++;
+            return true;
         }
 
-        finders.Add(new Finder(center, module));
+        finders.AddFinder(new Finder(center, module));
         return true;
     }
 

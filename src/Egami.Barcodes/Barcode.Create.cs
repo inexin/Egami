@@ -22,6 +22,7 @@ public sealed partial class Barcode
         BarcodeFormat.DataMatrix => DataMatrix(text),
         BarcodeFormat.Pdf417 => Pdf417(text),
         BarcodeFormat.MicroPdf417 => MicroPdf417(text),
+        BarcodeFormat.MaxiCode => MaxiCode(text),
         BarcodeFormat.Aztec => Aztec(text),
         BarcodeFormat.Code128 => Code128(text),
         BarcodeFormat.Code39 => Code39(text),

@@ -24,6 +24,7 @@ public sealed partial class Barcode
     public static Barcode MaxiCode(string text, MaxiCodeOptions? options = null)
     {
         ArgumentNullException.ThrowIfNull(text);
+        CheckMaxiCodeLength(text.Length, nameof(text));
         return text.AsSpan().ContainsAnyExceptInRange('\0', '\xFF')
             ? FromMaxiCode(Encoding.UTF8.GetBytes(text), 26, options, nameof(text))
             : FromMaxiCode(Encoding.Latin1.GetBytes(text), 0, options, nameof(text));
@@ -37,8 +38,20 @@ public sealed partial class Barcode
     /// <example>
     /// <code language="csharp" source="../../tests/Egami.DocSamples/Barcodes.cs" region="barcode-maxicode"/>
     /// </example>
-    public static Barcode MaxiCode(ReadOnlySpan<byte> data, MaxiCodeOptions? options = null) =>
-        FromMaxiCode(data.ToArray(), 0, options, nameof(data));
+    public static Barcode MaxiCode(ReadOnlySpan<byte> data, MaxiCodeOptions? options = null)
+    {
+        CheckMaxiCodeLength(data.Length, nameof(data));
+        return FromMaxiCode(data.ToArray(), 0, options, nameof(data));
+    }
+
+    /// <summary>Refuses data no MaxiCode holds (138 digits at most) before it is converted and encoded.</summary>
+    private static void CheckMaxiCodeLength(int length, string parameter)
+    {
+        if (length > 200)
+        {
+            throw new ArgumentException("The data does not fit in a MaxiCode.", parameter);
+        }
+    }
 
     private static Barcode FromMaxiCode(byte[] data, int eci, MaxiCodeOptions? options, string parameter)
     {

@@ -76,11 +76,44 @@ internal static class Pdf417Decoder
 
             if (codewords.Count >= 2)
             {
-                return new Line(cluster, [.. codewords], y, positions[s], positions[Math.Min(at, positions.Length - 1)]);
+                return new Line(cluster, [.. codewords], y, positions[s], RightEdge(runs, at, positions, (positions[at - 1] - positions[s]) / (float)(at - 1 - s)));
             }
         }
 
         return ReadLineFromStop(runs, firstDark, y, positions);
+    }
+
+    /// <summary>
+    /// Where the symbol ends from run <paramref name="at"/>, after the last codeword: past the stop pattern or the compact
+    /// symbol's one bar when either is there, else at the run itself.
+    /// </summary>
+    private static float RightEdge(ReadOnlySpan<int> runs, int at, ReadOnlySpan<int> positions, float run)
+    {
+        if (at >= positions.Length)
+        {
+            return positions[^1];
+        }
+
+        if (at + 9 <= runs.Length && IsStop(runs.Slice(at, 9)))
+        {
+            // The stop pattern's last bar is one module of its 18.
+            return at + 9 < positions.Length ? positions[at + 9] : positions[at + 8] + ((positions[at + 8] - positions[at]) / 17f);
+        }
+
+        // A compact symbol ends in one narrow bar with the quiet zone after it.
+        return at + 1 < positions.Length && at >= 8 && runs[at] * 8 < Sum(runs.Slice(at - 8, 8)) * 1.6f / 2.125f
+            && (at + 1 == runs.Length - 1 || runs[at + 1] > runs[at] * 3) ? positions[at + 1] : positions[at];
+    }
+
+    private static int Sum(ReadOnlySpan<int> runs)
+    {
+        int total = 0;
+        foreach (int r in runs)
+        {
+            total += r;
+        }
+
+        return total;
     }
 
     /// <summary>Reads the codewords leftward from the first stop pattern, for a line whose start pattern is missing.</summary>
@@ -114,7 +147,7 @@ internal static class Pdf417Decoder
             if (codewords.Count >= 2)
             {
                 codewords.Reverse();
-                return new Line(cluster, [.. codewords], y, positions[at], positions[s], FromStop: true);
+                return new Line(cluster, [.. codewords], y, positions[at], RightEdge(runs, s, positions, 0), FromStop: true);
             }
         }
 
@@ -218,6 +251,33 @@ internal static class Pdf417Decoder
         }
 
         return pattern;
+    }
+
+    /// <summary>
+    /// Corrects the codewords of PDF417 or MicroPDF417: erasures and twice the errors may take all check codewords
+    /// but two, which are left to detect a wrong result. Returns the number of codewords changed, or -1.
+    /// </summary>
+    internal static int Correct(Span<int> codewords, int checkCount, List<int> erasures)
+    {
+        if (erasures.Count > checkCount - 2)
+        {
+            return -1;
+        }
+
+        int[] read = codewords.ToArray();
+        int corrected = ReedSolomon.Decode(GaloisField.Pdf417, codewords, checkCount, [.. erasures]);
+        if (corrected <= 0)
+        {
+            return corrected;
+        }
+
+        int errors = 0;
+        for (int i = 0; i < codewords.Length; i++)
+        {
+            errors += codewords[i] != read[i] && !erasures.Contains(i) ? 1 : 0;
+        }
+
+        return erasures.Count + (2 * errors) <= checkCount - 2 ? corrected : -1;
     }
 
     /// <summary>Puts lines together into a symbol and decodes it.</summary>
@@ -328,12 +388,12 @@ internal static class Pdf417Decoder
         }
 
         int checkCount = 2 << level;
-        if (checkCount >= codewords.Length || erasures.Count > checkCount)
+        if (checkCount >= codewords.Length)
         {
             return null;
         }
 
-        int corrected = ReedSolomon.Decode(GaloisField.Pdf417, codewords, checkCount, [.. erasures]);
+        int corrected = Correct(codewords, checkCount, erasures);
         if (corrected < 0)
         {
             return null;
@@ -345,7 +405,8 @@ internal static class Pdf417Decoder
             return null;
         }
 
-        corners = [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
+        // A line's Y is where its row of pixels begins, so the symbol ends one below the last.
+        corners = [new(left, top), new(right, top), new(right, bottom + 1), new(left, bottom + 1)];
         return Parse(codewords.AsSpan(1, dataCount - 1)) is DecodedData parsed
             ? parsed with { ErrorsCorrected = corrected, ErrorLevel = LevelNames[level], SymbolSize = new Size(columns, rows) }
             : null;
@@ -391,12 +452,7 @@ internal static class Pdf417Decoder
     {
         var text = new TextBuilder();
         StructuredAppend? append = null;
-        int mode = TextMode, i = 0, subMode = 0;
-        if (micro && codewords.Length > 0 && codewords[0] < 900)
-        {
-            i = Bytes(codewords, 0, false, text);
-            mode = ByteMode;
-        }
+        int mode = micro ? ByteMode : TextMode, i = 0, subMode = 0;
         while (i < codewords.Length)
         {
             int cw = codewords[i];
@@ -411,7 +467,7 @@ internal static class Pdf417Decoder
                         continue;
                     case ByteMode or ByteMode6:
                         i = Bytes(codewords, i, cw == ByteMode6, text);
-                        mode = ByteMode;
+                        mode = cw;
                         continue;
                     case NumericMode:
                         if (Numeric(codewords, ref i, text) is false)
@@ -459,9 +515,21 @@ internal static class Pdf417Decoder
                 }
             }
 
-            if (mode != TextMode)
+            // Byte and numeric compaction go on after an ECI, which changes no mode.
+            if (mode is ByteMode or ByteMode6)
             {
-                return null;
+                i = Bytes(codewords, i, mode == ByteMode6, text);
+                continue;
+            }
+
+            if (mode == NumericMode)
+            {
+                if (!Numeric(codewords, ref i, text))
+                {
+                    return null;
+                }
+
+                continue;
             }
 
             // Text compaction runs until the next mode codeword.

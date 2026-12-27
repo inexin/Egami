@@ -51,12 +51,10 @@ internal static class AztecDetector
                 starts[i] = at;
             }
 
-            // Find center runs with three equal runs on each side. (The parity follows the row's first pixel, as it always has:
-            // a row that starts dark offers its light runs, which the dark-center check below turns down.)
-            bool firstDark = bits[0, y];
-            for (int i = 3; i + 3 < count; i++)
+            // Find dark center runs (the odd ones) with three equal runs on each side.
+            for (int i = 3; i + 3 < count; i += 2)
             {
-                if (((i % 2 == 0) != firstDark) || !Equal(runs, i - 3, 7))
+                if (!Equal(runs, i - 3, 7))
                 {
                     continue;
                 }
@@ -206,9 +204,9 @@ internal static class AztecDetector
                 var transform = Perspective.QuadToQuad(Square(half, c), corners);
                 for (int pass = 0; pass < 3; pass++)
                 {
-                    if (transform.Sample(bits, size, size) is BarcodeModules grid && AztecDecoder.Decode(grid) is DecodedData data)
+                    if (transform.Sample(bits, size, size) is BarcodeModules grid && AztecDecoder.Decode(grid, out int orientation) is DecodedData data)
                     {
-                        return new Found(data, [transform.Map(0, 0), transform.Map(size, 0), transform.Map(size, size), transform.Map(0, size)]);
+                        return new Found(data, AztecDecoder.Upright([transform.Map(0, 0), transform.Map(size, 0), transform.Map(size, size), transform.Map(0, size)], orientation));
                     }
 
                     // Larger full-range symbols: the reference grid along the center row and column locates modules further out.

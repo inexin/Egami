@@ -35,7 +35,7 @@ internal static class Search
         int effort = options.Effort;
         int threads = (long)image.Width * image.Height < 256 * 1024 ? 1 : Math.Max(1, (options.Context ?? EgamiContext.Default).MaxParallelism);
         // The local threshold serves the 2D detectors and, from effort 6, the linear scan; the global one the pure reader.
-        bool matrix = (formats & (BarcodeFormat.Matrix | BarcodeFormat.MaxiCode)) != 0;
+        bool matrix = IsMatrix(formats);
         BitImage? local = matrix || effort >= 5 ? Binarizer.Local(image, threads) : null;
         BitImage global = local is not null && (image.Width < 40 || image.Height < 40) ? local : Binarizer.Global(image);
         List<Found> linearInverted = [];
@@ -161,7 +161,7 @@ internal static class Search
             }
 
             bool duplicate = kept.Any(k => k.Data.Format == found.Data.Format && k.Data.Text == found.Data.Text
-                && Vector2.Distance(Center(k.Corners), center) < Size(k.Corners) + Size(found.Corners));
+                && SamePlace(k.Corners, found.Corners, found.Data.Format));
             if (!duplicate)
             {
                 kept.Add(found);
@@ -172,7 +172,24 @@ internal static class Search
         return [.. kept.OrderBy(f => MathF.Round(Center(f.Corners).Y / 32)).ThenBy(f => Center(f.Corners).X)];
     }
 
-    private static bool IsMatrix(BarcodeFormat format) => (format & (BarcodeFormat.Matrix | BarcodeFormat.MaxiCode)) != 0;
+    /// <summary>
+    /// Whether two reads of one content are of one symbol: a 2D symbol's reads overlap, a linear symbol's line up along it.
+    /// A stacked DataBar is read from pieces, anywhere near.
+    /// </summary>
+    private static bool SamePlace(Vector2[] a, Vector2[] b, BarcodeFormat format)
+    {
+        Vector2 first = Center(a), second = Center(b);
+        if (IsMatrix(format))
+        {
+            return Inside(a, second) || Inside(b, first) || Vector2.Distance(first, second) < MathF.Min(Size(a), Size(b)) / 2;
+        }
+
+        Vector2 along = a[1] - a[0];
+        return Vector2.Distance(first, second) < Size(a) + Size(b)
+            && ((format & DataBarCollector.Formats) != 0 || MathF.Abs(Vector2.Dot(second - first, along)) <= along.LengthSquared() / 2);
+    }
+
+    private static bool IsMatrix(BarcodeFormat format) => (format & (BarcodeFormat.Matrix | BarcodeFormat.MaxiCode | BarcodeFormat.MicroPdf417)) != 0;
 
     /// <summary>Whether a point is inside a convex quadrilateral.</summary>
     internal static bool Inside(Vector2[] quad, Vector2 point)

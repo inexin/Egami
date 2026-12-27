@@ -48,7 +48,7 @@ The Y plane is read where it is, so a frame from a camera API needs no conversio
 Linear barcodes are found along scan lines: rows, columns from effort 3 and diagonals from effort 7, each read in both
 directions with its edges placed between pixels, so low-resolution and blurred photos read. From effort 5 rows are also read
 through the local threshold, which keeps bars under glare apart. A linear barcode counts once two scan lines agree on it.
-ITF, whose check is weakest, is read from 4 digits on.
+ITF, whose check is weakest, is read from 4 digits on; one with no light after its stop pattern, at the image's edge, must reach the edge before its start pattern too.
 
 Code 39 comes back as printed, with any check character. A symbol does not say whether it was written as Full ASCII, so set
 `BarcodeReaderOptions.Code39FullAscii` to read the pairs that start with `$ % / +` as one character each.

@@ -50,9 +50,9 @@ internal static class CenterlineTracer
         KeepSmallParts(ink, skeleton, toPaper, cancellationToken);
 
         Graph graph = Graph.Build(skeleton, width, height, cancellationToken);
-        graph.Prune(toPaper);
-        graph.MergeJunctions(toPaper);
-        List<Chain> chains = graph.Chains();
+        graph.Prune(toPaper, cancellationToken);
+        graph.MergeJunctions(toPaper, cancellationToken);
+        List<Chain> chains = graph.Chains(cancellationToken);
 
         // Each pixel's ink goes to the stroke whose skeleton is nearest.
         int[] owner = new int[n];
@@ -465,14 +465,15 @@ internal static class CenterlineTracer
 
         // How many points each point is from the nearest junction along the chain.
         int[] gap = new int[count];
-        int last = -100000;
+        const int None = int.MaxValue / 2;
+        int last = -None;
         for (int i = 0; i < count; i++)
         {
             last = chain.Junction[i] ? i : last;
             gap[i] = i - last;
         }
 
-        last = 100000;
+        last = None;
         for (int i = count - 1; i >= 0; i--)
         {
             last = chain.Junction[i] ? i : last;
@@ -623,6 +624,9 @@ internal static class CenterlineTracer
     /// <summary>The skeleton as a graph: nodes (ends and junctions, each a cluster of touching pixels) and the edges between them.</summary>
     internal sealed class Graph
     {
+        /// <summary>At a junction of more ends than this, each end is matched by angle instead of against every other end.</summary>
+        private const int EveryPairUpTo = 256;
+
         private readonly List<List<int>> _nodePixels = [];
         private readonly List<Edge> _edges = [];
         private readonly int _width;
@@ -801,10 +805,14 @@ internal static class CenterlineTracer
         /// Removes spurs: an edge from a junction to a free end no longer than the stroke is thick there, which thinning leaves at
         /// the corners of thick strokes. Repeats until none is left.
         /// </summary>
-        internal void Prune(double[] toPaper)
+        internal void Prune(double[] toPaper, CancellationToken cancellationToken)
         {
+            // A junction's pixels stay as they are here, so its radius is found once however many spurs it has.
+            double[] radii = new double[_nodePixels.Count];
+            Array.Fill(radii, -1);
             for (int round = 0; round < 8; round++)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 int[] degree = Degrees();
                 bool changed = false;
                 foreach (Edge edge in _edges)
@@ -821,7 +829,7 @@ internal static class CenterlineTracer
                         continue;
                     }
 
-                    double radius = Radius(junction, toPaper);
+                    double radius = radii[junction] >= 0 ? radii[junction] : radii[junction] = Radius(junction, toPaper);
                     if (edge.Pixels.Count + 1 <= radius + 1)
                     {
                         edge.Removed = true;
@@ -843,34 +851,69 @@ internal static class CenterlineTracer
         /// Merges two junctions joined by an edge no longer than the strokes there are thick into one: where thick strokes cross,
         /// thinning splits the crossing into two forks a short way apart.
         /// </summary>
-        internal void MergeJunctions(double[] toPaper)
+        internal void MergeJunctions(double[] toPaper, CancellationToken cancellationToken)
         {
             int[] degree = Degrees();
+            double[] radius = new double[_nodePixels.Count];
+            int[] into = new int[_nodePixels.Count];
+            for (int node = 0; node < into.Length; node++)
+            {
+                into[node] = node;
+                radius[node] = _nodePixels[node].Count > 0 ? Radius(node, toPaper) : 0;
+            }
+
+            int Root(int node)
+            {
+                while (node >= 0 && into[node] != node)
+                {
+                    node = into[node] = into[into[node]];
+                }
+
+                return node;
+            }
+
+            int seen = 0;
             foreach (Edge edge in _edges)
             {
-                if (edge.Removed || edge.Ring || edge.A < 0 || edge.B < 0 || edge.A == edge.B || degree[edge.A] < 3 || degree[edge.B] < 3)
+                if ((seen++ & 1023) == 0)
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                }
+
+                int keep = Root(edge.A), gone = Root(edge.B);
+                if (edge.Removed || edge.Ring || keep < 0 || gone < 0 || keep == gone || degree[keep] < 3 || degree[gone] < 3
+                    || edge.Pixels.Count + 1 > radius[keep] + radius[gone])
                 {
                     continue;
                 }
 
-                double reach = Radius(edge.A, toPaper) + Radius(edge.B, toPaper);
-                if (edge.Pixels.Count + 1 > reach)
+                // The smaller pixel list joins the larger one: their order within a junction does not matter.
+                List<int> pixels = _nodePixels[keep], other = _nodePixels[gone];
+                if (pixels.Count < other.Count)
                 {
-                    continue;
+                    (pixels, other) = (other, pixels);
                 }
 
-                int keep = edge.A, gone = edge.B;
-                _nodePixels[keep].AddRange(edge.Pixels);
-                _nodePixels[keep].AddRange(_nodePixels[gone]);
+                pixels.AddRange(edge.Pixels);
+                pixels.AddRange(other);
+                _nodePixels[keep] = pixels;
                 _nodePixels[gone] = [];
-                edge.Removed = true;
-                foreach (Edge other in _edges)
+                radius[keep] = Math.Max(radius[keep], radius[gone]);
+                foreach (int p in edge.Pixels)
                 {
-                    other.A = other.A == gone ? keep : other.A;
-                    other.B = other.B == gone ? keep : other.B;
+                    radius[keep] = Math.Max(radius[keep], Math.Sqrt(toPaper[p]));
                 }
 
-                degree = Degrees();
+                degree[keep] += degree[gone] - 2;
+                degree[gone] = 0;
+                into[gone] = keep;
+                edge.Removed = true;
+            }
+
+            foreach (Edge edge in _edges)
+            {
+                edge.A = Root(edge.A);
+                edge.B = Root(edge.B);
             }
         }
 
@@ -936,7 +979,7 @@ internal static class CenterlineTracer
         /// Joins the edges into strokes: at a node of two edges they always continue; at a junction the pairs that run most
         /// nearly straight through (within about 45 degrees) continue, the straightest first, and the rest end there.
         /// </summary>
-        internal List<Chain> Chains()
+        internal List<Chain> Chains(CancellationToken cancellationToken)
         {
             int[] degree = Degrees();
             List<Edge> edges = [.. _edges.Where(e => !e.Removed)];
@@ -968,8 +1011,15 @@ internal static class CenterlineTracer
                 }
                 else if (ends.Count >= 3)
                 {
+                    cancellationToken.ThrowIfCancellationRequested();
                     Vec centre = Centre(node);
                     Vec[] direction = [.. ends.Select(end => Leaving(edges[end / 2], end % 2, centre))];
+                    if (ends.Count > EveryPairUpTo)
+                    {
+                        PairByAngle(ends, direction, partner);
+                        continue;
+                    }
+
                     List<(double Score, int I, int J)> pairs = [];
                     for (int i = 0; i < ends.Count; i++)
                     {
@@ -1054,6 +1104,35 @@ internal static class CenterlineTracer
             }
 
             return chains;
+        }
+
+        /// <summary>
+        /// Pairs the ends of a very large junction in the order of their angles: each with the unpaired end nearest the opposite
+        /// direction, when they run nearly straight through.
+        /// </summary>
+        private static void PairByAngle(List<int> ends, Vec[] direction, Dictionary<int, int> partner)
+        {
+            SortedSet<(double Angle, int End)> open = [.. direction.Select((d, i) => (Math.Atan2(d.Y, d.X), i))];
+            foreach ((double angle, int i) in open.ToArray())
+            {
+                if (!open.Remove((angle, i)) || open.Count == 0)
+                {
+                    continue;
+                }
+
+                // The two neighbours of the opposite angle, going round at the ends of the range.
+                double opposite = angle > 0 ? angle - Math.PI : angle + Math.PI;
+                (double Angle, int End) target = (opposite, -1);
+                (double Angle, int End) next = open.Max.CompareTo(target) >= 0 ? open.GetViewBetween(target, open.Max).Min : open.Min;
+                (double Angle, int End) previous = open.Min.CompareTo(target) <= 0 ? open.GetViewBetween(open.Min, target).Max : open.Max;
+                (double Angle, int End) best = Vec.Dot(direction[i], direction[next.End]) <= Vec.Dot(direction[i], direction[previous.End]) ? next : previous;
+                if (Vec.Dot(direction[i], direction[best.End]) < Through)
+                {
+                    open.Remove(best);
+                    partner[ends[i]] = ends[best.End];
+                    partner[ends[best.End]] = ends[i];
+                }
+            }
         }
 
         private Chain Walk(List<Edge> edges, Dictionary<int, int> partner, bool[] used, int[] degree, int start, bool forward, bool closed)

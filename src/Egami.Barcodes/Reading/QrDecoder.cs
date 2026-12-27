@@ -316,12 +316,13 @@ internal static class QrDecoder
         int slack = length < 0 ? 0 : (data.Length * 8) - length;
         bool kanjiSeen = false;
         StructuredAppend? append = null;
+        bool fnc1Second = false;
         while (reader.Available - slack >= (rmqr ? 3 : micro > 0 ? (2 * micro) + 1 : 4))
         {
             int mode;
             if (rmqr)
             {
-                // 0 is the terminator; 6 is not a mode.
+                // 0 is the terminator; 6 is FNC1 in second position.
                 mode = reader.Read(3) switch
                 {
                     0 => 0,
@@ -330,6 +331,7 @@ internal static class QrDecoder
                     3 => 0b0100,
                     4 => 0b1000,
                     5 => 0b0101,
+                    6 => 0b1001,
                     7 => 0b0111,
                     _ => -1,
                 };
@@ -373,6 +375,7 @@ internal static class QrDecoder
                     break;
                 case 0b1001:
                     reader.Read(8);
+                    fnc1Second = true;
                     break;
                 case 0b0011:
                     // Structured append: the position, the count less one and the parity, before the data.
@@ -393,7 +396,7 @@ internal static class QrDecoder
 
                     break;
                 case 0b0010:
-                    if (!AlphanumericSegment(reader, reader.Read(QrEncoder.CountBits(1, range, micro)), text))
+                    if (!AlphanumericSegment(reader, reader.Read(QrEncoder.CountBits(1, range, micro)), text, text.Gs1 || fnc1Second))
                     {
                         return null;
                     }
@@ -499,7 +502,7 @@ internal static class QrDecoder
         return reader.Available >= 0;
     }
 
-    private static bool AlphanumericSegment(BitReader reader, int count, TextBuilder text)
+    private static bool AlphanumericSegment(BitReader reader, int count, TextBuilder text, bool fnc1)
     {
         var chars = new StringBuilder(count);
         while (count >= 2)
@@ -527,7 +530,8 @@ internal static class QrDecoder
 
         // In GS1 data, % stands for the separator GS and %% for %.
         string s = chars.ToString();
-        if (text.Gs1)
+        // With FNC1 in either position, % is the separator and %% a percent sign.
+        if (fnc1)
         {
             s = s.Replace("%%", "\0", StringComparison.Ordinal).Replace('%', '\x1D').Replace('\0', '%');
         }

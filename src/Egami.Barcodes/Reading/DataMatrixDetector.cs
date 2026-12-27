@@ -21,8 +21,7 @@ internal static class DataMatrixDetector
         var claimed = found is null ? [] : found.Select(q => q.Select(p => p - offset).ToArray()).ToList();
         foreach (Component component in components.Take(200))
         {
-            // Bars of linear and stacked symbols are far thinner than any Data Matrix shape (DMRE is 1 : 6 at most).
-            if (component.Count < 40 || Math.Min(component.Width, component.Height) < Math.Max(component.Width, component.Height) * 0.12f)
+            if (component.Count < 40 || IsBar(component))
             {
                 continue;
             }
@@ -41,6 +40,16 @@ internal static class DataMatrixDetector
         }
 
         return results;
+    }
+
+    /// <summary>
+    /// Whether a shape is too thin for a Data Matrix, so that the bars of linear and stacked symbols are not looked at. The
+    /// longest DMRE symbols are as thin as 8 : 144, but unlike a bar they are not solid.
+    /// </summary>
+    private static bool IsBar(Component component)
+    {
+        int shorter = Math.Min(component.Width, component.Height), longer = Math.Max(component.Width, component.Height);
+        return shorter < longer * 0.12f && (shorter < 8 || shorter < longer * 0.045f || component.Count > (long)shorter * longer * 0.85f);
     }
 
     private static Found? DetectOne(BitImage bits, Component component)

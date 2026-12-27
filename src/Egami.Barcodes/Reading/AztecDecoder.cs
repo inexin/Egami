@@ -1,3 +1,5 @@
+using System.Numerics;
+
 using Egami.Barcodes.ErrorCorrection;
 using Egami.Barcodes.Matrix;
 
@@ -14,15 +16,19 @@ internal static class AztecDecoder
 
     private static readonly string[] s_tables = BuildTables();
 
-    public static DecodedData? Decode(BarcodeModules grid)
+    public static DecodedData? Decode(BarcodeModules grid) => Decode(grid, out _);
+
+    /// <summary>Decodes a grid and tells the orientation (0 to 7) its symbol is in.</summary>
+    public static DecodedData? Decode(BarcodeModules grid, out int orientation)
     {
+        orientation = 0;
         int size = grid.Width;
         if (size != grid.Height || !IsSymbolSize(size))
         {
             return null;
         }
 
-        for (int orientation = 0; orientation < 8; orientation++)
+        for (; orientation < 8; orientation++)
         {
             // An orientation decodes only if its mode message corrects, compact or (from 19 modules) full-range; that is read
             // through the orientation before the grid is turned.
@@ -40,6 +46,23 @@ internal static class AztecDecoder
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The corners of a sampled grid (top left, top right, bottom right, bottom left of the grid) put in the order of the
+    /// symbol's own corners, for the orientation it decoded in.
+    /// </summary>
+    public static Vector2[] Upright(Vector2[] corners, int orientation)
+    {
+        var upright = new Vector2[4];
+        for (int i = 0; i < 4; i++)
+        {
+            // Mirroring swaps left and right; each quarter turn then moves a corner three places on.
+            int mirrored = orientation >= 4 ? i ^ 1 : i;
+            upright[i] = corners[(mirrored + (3 * (orientation % 4))) % 4];
+        }
+
+        return upright;
     }
 
     /// <summary>
@@ -298,7 +321,7 @@ internal static class AztecDecoder
     }
 
     /// <summary>Decodes the mode stream: latches and shifts between Upper, Lower, Mixed, Punctuation and Digit, Binary Shift, FLG(n).</summary>
-    private static DecodedData? Parse(BitBuffer stream)
+    internal static DecodedData? Parse(BitBuffer stream)
     {
         var text = new TextBuilder();
         int latch = Upper, shift = -1, at = 0, n = stream.Count;
@@ -313,7 +336,6 @@ internal static class AztecDecoder
             return value;
         }
 
-        bool first = true;
         while (true)
         {
             int mode = shift >= 0 ? shift : latch;
@@ -413,7 +435,7 @@ internal static class AztecDecoder
                         int digits = Read(3);
                         if (digits == 0)
                         {
-                            if (first)
+                            if (text.IsEmpty && !text.Gs1)
                             {
                                 text.Gs1 = true;
                             }
@@ -443,7 +465,6 @@ internal static class AztecDecoder
                             text.SetEci(eci);
                         }
 
-                        first = false;
                         continue;
                     }
 
@@ -479,11 +500,6 @@ internal static class AztecDecoder
                     }
 
                     break;
-            }
-
-            if (shift < 0)
-            {
-                first = false;
             }
         }
 

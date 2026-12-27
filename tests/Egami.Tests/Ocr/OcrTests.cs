@@ -315,6 +315,126 @@ public class OcrTests
         }
     }
 
+    [Theory]
+    [InlineData("iso-8859-1", "ISO-8859-1")]
+    [InlineData("windows-1252", "windows-1252")]
+    [InlineData("utf-16", "UTF-16")]
+    [InlineData("utf-16BE", "UTF-16")]
+    public void AltoReadsTheEncodingTheFileIsIn(string encoding, string declared)
+    {
+        string alto = $"<?xml version=\"1.0\" encoding='{declared}'?>"
+            + "<alto><Layout><Page WIDTH=\"10\" HEIGHT=\"10\"><TextLine><String HPOS=\"0\" VPOS=\"0\" WIDTH=\"1\" HEIGHT=\"1\" CONTENT=\"Bjørn\"/></TextLine></Page></Layout></alto>";
+        using MemoryStream stream = new(CodePagesEncodingProvider.Instance.GetEncoding(encoding)?.GetBytes(alto) ?? Encoding.GetEncoding(encoding).GetBytes(alto));
+
+        Assert.Equal("Bjørn", Assert.Single(Alto.Read(stream)).Text);
+    }
+
+    [Theory]
+    [InlineData("utf-16")]
+    [InlineData("no-such-encoding")]
+    [InlineData("utf-7")]
+    public void AltoReadsUtf8UnderADeclarationThatCannotBeRight(string declared)
+    {
+        string alto = $"<?xml version=\"1.0\" encoding=\"{declared}\"?><alto><Page><TextLine><String HPOS=\"0\" VPOS=\"0\" WIDTH=\"1\" HEIGHT=\"1\" CONTENT=\"Bjørn\"/></TextLine></Page></alto>";
+        using MemoryStream stream = new(Encoding.UTF8.GetBytes(alto));
+
+        Assert.Equal("Bjørn", Assert.Single(Alto.Read(stream)).Text);
+    }
+
+    [Fact]
+    public void AltoJoinsOneHyphenToAWord()
+    {
+        string alto = "<alto><Page><TextLine><String HPOS=\"0\" VPOS=\"0\" WIDTH=\"1\" HEIGHT=\"1\" CONTENT=\"word\"/>"
+            + string.Concat(Enumerable.Repeat("<HYP CONTENT=\"-\"/>", 2000)) + "</TextLine></Page></alto>";
+
+        Assert.Equal("word-", Assert.Single(Alto.Parse(alto)).Text);
+    }
+
+    [Theory]
+    [InlineData("<script src=\"hocr.js\"/>")]
+    [InlineData("<style type=\"text/css\"/>")]
+    public void AnEmptyScriptOrStyleElementHidesNothing(string element)
+    {
+        OcrResult page = Assert.Single(Hocr.Parse($"<html><head>{element}</head><body><div class=\"ocr_page\"><span class=\"ocrx_word\" title=\"bbox 0 0 1 1\">seen</span></div></body></html>"));
+
+        Assert.Equal("seen", page.Text);
+    }
+
+    [Theory]
+    [InlineData("<alto/>", true)]
+    [InlineData("<?xml version=\"1.0\"?><!-- <html> --><a:alto xmlns:a=\"x\">", true)]
+    [InlineData("<!DOCTYPE alto [<!ENTITY a \"<b>\">]><alto>", true)]
+    [InlineData("<?xml version=\"1.0\"?><!DOCTYPE html PUBLIC \"a\" \"b\"><html><title>C:Alto</title><span>Voice:Alto &lt;alto</span>", false)]
+    [InlineData("<div title=\"<alto\">", false)]
+    [InlineData("alto", false)]
+    public void TheFirstElementTellsAltoFromHocr(string text, bool alto)
+    {
+        Assert.Equal(alto, CommandOcrEngine.RootIsAlto(text));
+    }
+
+    [Fact]
+    public async Task CommandEngineTakesTheLongestTimeoutThereIs()
+    {
+        using StandIn program = new(HocrPage);
+        CommandOcrEngine engine = new(program.Print(), new CommandOcrOptions { Timeout = TimeSpan.MaxValue });
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(8, 8);
+
+        Assert.Equal("seen", (await engine.RecognizeAsync(new OcrRequest(image), Ct)).Text);
+    }
+
+    [Fact]
+    public async Task CommandEngineStopsAProgramThatWritesPastTheLimit()
+    {
+        using StandIn program = new(new string('x', 4_000_000));
+        CommandOcrEngine engine = new(program.Print(), new CommandOcrOptions { Timeout = TimeSpan.FromSeconds(20), Read = new OcrReadOptions { MaxBytes = 1000 } });
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(8, 8);
+
+        LimitExceededException exceeded = await Assert.ThrowsAsync<LimitExceededException>(() => engine.RecognizeAsync(new OcrRequest(image), Ct));
+
+        Assert.Equal("MaxBytes", exceeded.LimitName);
+    }
+
+    [Fact]
+    public async Task CommandEngineTimesOutWhileAHelperHoldsThePipes()
+    {
+        using StandIn program = new(HocrPage);
+        CommandOcrEngine engine = new(program.PrintWithHelper(), new CommandOcrOptions { Timeout = TimeSpan.FromSeconds(3) });
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(8, 8);
+
+        await Assert.ThrowsAsync<OcrEngineException>(() => engine.RecognizeAsync(new OcrRequest(image), Ct));
+    }
+
+    private const string HocrPage = "<div class=\"ocr_page\"><span class=\"ocrx_word\" title=\"bbox 0 0 1 1\">seen</span></div>";
+
+    /// <summary>A program that prints a file, through the platform's shell, so these tests also run on Windows.</summary>
+    private sealed class StandIn : IDisposable
+    {
+        private readonly string _folder = Directory.CreateTempSubdirectory("egami-ocr-test-").FullName;
+        private readonly string _file;
+
+        public StandIn(string text)
+        {
+            _file = Path.Combine(_folder, "page.hocr");
+            File.WriteAllText(_file, text);
+        }
+
+        public string Print()
+        {
+            return OperatingSystem.IsWindows() ? $"cmd /c type \"{_file}\"" : Shell($"cat '{_file}'");
+        }
+
+        // The helper lives about 15 seconds and ends on its own.
+        public string PrintWithHelper()
+        {
+            return OperatingSystem.IsWindows() ? $"cmd /c start /b ping -n 16 127.0.0.1 >NUL & type \"{_file}\"" : Shell($"sleep 15 & cat '{_file}'");
+        }
+
+        public void Dispose()
+        {
+            Directory.Delete(_folder, recursive: true);
+        }
+    }
+
     /// <summary>A command that runs a script through sh with the placeholders as its arguments, from $0; without {output} the engine reads standard output.</summary>
     private static string Shell(string script, string arguments = "{image}")
     {

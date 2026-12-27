@@ -14,6 +14,12 @@ namespace Egami.Drawing.Tracing;
 /// </summary>
 internal static class PixelArtTracer
 {
+    /// <summary>What one cell edge costs while it is traced: its vertex, piece, points and curve.</summary>
+    private const int BytesPerSegment = 384;
+
+    /// <summary>What one pixel costs besides: its color, region and corner.</summary>
+    private const int BytesPerPixel = 16;
+
     /// <summary>The most distinct opaque colors an image may have.</summary>
     internal const int MaxColors = 256;
 
@@ -55,7 +61,7 @@ internal static class PixelArtTracer
 
     /// <summary>Traces <paramref name="raster"/>; <paramref name="optimize"/> false skips the spline optimisation, for tests.</summary>
     internal static TraceResult Trace<TPixel>(
-        Raster<TPixel> raster, TraceOptions options, CancellationToken cancellationToken, bool optimize = true)
+        Raster<TPixel> raster, TraceOptions options, CancellationToken cancellationToken, bool optimize = true, long maxBytes = long.MaxValue)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         int w = raster.Width, h = raster.Height, n = w * h;
@@ -75,6 +81,17 @@ internal static class PixelArtTracer
             {
                 Connect(color, edges, w, h, palette, cancellationToken);
                 Resolve(edges, w, h, cancellationToken);
+            }
+
+            // What the outline holds grows with its cell edges, which a noisy or dithered image has one or two of at every pixel.
+            // Three edges at every pixel are the most there can be: they are counted only where that many would not fit.
+            if ((long)n * ((3 * BytesPerSegment) + BytesPerPixel) > maxBytes)
+            {
+                long bytes = (CountSegments(color, edges, w, h) * BytesPerSegment) + ((long)n * BytesPerPixel);
+                if (bytes > maxBytes)
+                {
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), maxBytes, bytes);
+                }
             }
 
             int regions = LabelRegions(color, edges, region, w, h);
@@ -652,6 +669,43 @@ internal static class PixelArtTracer
 
         int i = ((cy - 1) * w) + cx - 1;
         return (byte)((edges[i] & SouthEast) != 0 ? 1 : (edges[i + 1] & SouthWest) != 0 ? 2 : 0);
+    }
+
+    /// <summary>How many cell edges <see cref="BuildGraph"/> will add.</summary>
+    private static long CountSegments(int[] color, byte[] edges, int w, int h)
+    {
+        long count = 2L * (w + h);
+        for (int y = 0; y < h; y++)
+        {
+            for (int x = 0; x < w; x++)
+            {
+                int i = (y * w) + x, c = color[i];
+                if (x + 1 < w && color[i + 1] != c)
+                {
+                    count++;
+                }
+
+                if (y + 1 < h && color[i + w] != c)
+                {
+                    count++;
+                }
+            }
+        }
+
+        for (int cy = 1; cy < h; cy++)
+        {
+            for (int cx = 1; cx < w; cx++)
+            {
+                int tl = ((cy - 1) * w) + cx - 1;
+                byte diagonal = Diagonal(edges, w, h, cx, cy);
+                if ((diagonal == 1 && color[tl] != color[tl + w + 1]) || (diagonal == 2 && color[tl + 1] != color[tl + w]))
+                {
+                    count++;
+                }
+            }
+        }
+
+        return count;
     }
 
     /// <summary>
@@ -1907,7 +1961,7 @@ internal static class PixelArtTracer
         private static Pt? Near(Pt from, Pt to, bool both)
         {
             int dx = to.X - from.X, dy = to.Y - from.Y;
-            if ((dx * dx) + (dy * dy) <= (both ? 64 : 16))
+            if (((long)dx * dx) + ((long)dy * dy) <= (both ? 64 : 16))
             {
                 return null;
             }
@@ -1919,7 +1973,7 @@ internal static class PixelArtTracer
             }
 
             int sx = dx / g, sy = dy / g;
-            int steps = Math.Max(1, (int)(4 / MathF.Sqrt((sx * sx) + (sy * sy))));
+            int steps = Math.Max(1, (int)(4 / MathF.Sqrt(((float)sx * sx) + ((float)sy * sy))));
             return steps >= g ? null : new Pt(from.X + (steps * sx), from.Y + (steps * sy));
         }
 

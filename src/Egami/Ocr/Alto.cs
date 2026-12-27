@@ -10,7 +10,7 @@ namespace Egami.Ocr;
 /// </summary>
 /// <remarks>
 /// The reader takes ALTO 1 to 4 by element names, in any namespace. Positions in 1/10 mm or 1/1200 inch become pixels at
-/// <see cref="OcrReadOptions.Dpi"/>. A <c>HYP</c> hyphen joins the word before it. No DTD or schema is ever fetched. The
+/// <see cref="OcrReadOptions.Dpi"/>. A <c>HYP</c> hyphen joins the word before it, one per word. No DTD or schema is ever fetched. The
 /// writer writes ALTO 4 in pixels.
 /// </remarks>
 /// <example>
@@ -21,7 +21,7 @@ public static class Alto
     private const string FormatName = "ALTO";
     private const string Namespace = "http://www.loc.gov/standards/alto/ns-v4#";
 
-    /// <summary>Reads every page of an ALTO file.</summary>
+    /// <summary>Reads every page of an ALTO file, in the encoding its byte order mark or XML declaration names (else UTF-8).</summary>
     /// <param name="stream">The file, from its current position. It is left open.</param>
     /// <param name="options">The limits and the resolution for physical units, or <see langword="null"/> for <see cref="OcrReadOptions.Default"/>.</param>
     /// <returns>One result per <c>Page</c>, in file order.</returns>
@@ -34,7 +34,7 @@ public static class Alto
     public static IReadOnlyList<OcrResult> Read(Stream stream, OcrReadOptions? options = null)
     {
         options ??= OcrReadOptions.Default;
-        return Parse(OcrText.ReadAll(stream, options.MaxBytes), options);
+        return Parse(OcrText.ReadAll(stream, options.MaxBytes, xmlDeclaration: true), options);
     }
 
     /// <summary>Reads every page of ALTO text.</summary>
@@ -190,6 +190,7 @@ public static class Alto
         double scale = 1;
         string?[] languages = new string?[3]; // block, line, word
         int words = 0;
+        bool hyphenated = false; // The last word of the line has its hyphen.
 
         void EndLine()
         {
@@ -308,14 +309,16 @@ public static class Alto
                     else
                     {
                         line.Add(word);
+                        hyphenated = false;
                     }
 
                     break;
 
                 case "HYP":
                     string hyphen = reader.GetAttribute("CONTENT") ?? string.Empty;
-                    if (line is { Count: > 0 } && hyphen.Length > 0)
+                    if (!hyphenated && line is { Count: > 0 } && hyphen.Length > 0)
                     {
+                        hyphenated = true;
                         line[^1] = line[^1] with { Text = line[^1].Text + OcrText.Collapse(hyphen) };
                     }
 

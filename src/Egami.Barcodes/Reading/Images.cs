@@ -837,10 +837,12 @@ internal static class Binarizer
             }
         }
 
-        int second = 0, best = 0;
+        int second = 0;
+        long best = 0;
         for (int i = 0; i < histogram.Length; i++)
         {
-            int distance = i - first, score = histogram[i] * distance * distance;
+            int distance = i - first;
+            long score = (long)histogram[i] * distance * distance;
             if (score > best)
             {
                 (second, best) = (i, score);
@@ -857,11 +859,12 @@ internal static class Binarizer
             return 16;
         }
 
-        int valley = second - 1, bestValley = -1;
+        int valley = second - 1;
+        long bestValley = -1;
         for (int i = second - 1; i > first; i--)
         {
             int fromFirst = i - first;
-            int score = fromFirst * fromFirst * (second - i) * (max - histogram[i]);
+            long score = (long)(fromFirst * fromFirst * (second - i)) * (max - histogram[i]);
             if (score > bestValley)
             {
                 (valley, bestValley) = (i, score);
