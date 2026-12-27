@@ -149,6 +149,7 @@ internal class AdvanceTable
     private readonly double[]? _blocks;
 
     /// <summary>The advances and spacing of <c>[start, end)</c>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public float Width(int start, int end) => RunningSums.Between(Prefix, _blocks, start, end);
 
     /// <summary>The glyph advance of the cluster starting at each index (0 inside clusters).</summary>
@@ -481,24 +482,24 @@ internal sealed partial class LineBuilder
         TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
         bool first = start == 0 || IsHardBreakAt(start - 1);
         bool trims = (trim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst)) != 0 && !(first && (trim & TextSpacingTrim.SpaceFirst) != 0);
-        if (start >= contentEnd || InUnit(start))
-        {
-            return 0;
-        }
-
-        bool trimmed = TrimmedBefore(start);
-        if (!trims)
-        {
-            return trimmed ? -EastAsianSpacing.Half(TextSegmenter.CodePointAt(_text, start, out _), _m.Advance[start], SizeAt(start)) : 0;
-        }
-
-        if (trimmed || _m.LeadAt(start) < 0)
+        if (start >= contentEnd || (!trims && (trim & TextSpacingTrim.TrimAdjacent) == 0) || _text[start] < '\u00A0' || InUnit(start))
         {
             return 0;
         }
 
         int cp = TextSegmenter.CodePointAt(_text, start, out _);
-        return EastAsianSpacing.IsOpening(cp) ? EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start)) : 0;
+        if (!EastAsianSpacing.IsOpening(cp))
+        {
+            return 0;
+        }
+
+        float half = EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start));
+        if (TrimmedBefore(start))
+        {
+            return trims ? 0 : -half;
+        }
+
+        return !trims || _m.LeadAt(start) < 0 ? 0 : half;
     }
 
     /// <summary>Whether the mark at <paramref name="start"/> was trimmed against the character before it

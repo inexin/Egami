@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Egami.Fonts.Layout;
 
 /// <summary>
@@ -24,6 +26,7 @@ internal static class RunningSums
     }
 
     /// <summary>The sum of the values in <c>[start, end)</c>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static float Between(float[] sums, double[]? blocks, int start, int end) => blocks is null
         ? sums[end] - sums[start]
         : (float)(blocks[end >> Shift] - blocks[start >> Shift]) + (sums[end] - sums[start]);

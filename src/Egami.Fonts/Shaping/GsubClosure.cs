@@ -600,7 +600,7 @@ internal sealed class GsubClosure
 
         public Dictionary<int, bool>[] IntersectsCaches { get; } = [[], [], []];
 
-        public HashSet<int>?[] ListedClasses { get; } = new HashSet<int>?[3];
+        public HashSet<int>?[]? ListedClasses { get; set; }
 
         public Dictionary<int, GlyphBitSet> IntersectedCache { get; } = [];
     }
@@ -801,8 +801,9 @@ internal sealed class GsubClosure
                     Dictionary<int, bool> cache = context.IntersectsCaches[which];
                     if (!cache.TryGetValue(value, out intersects))
                     {
-                        cache[value] = intersects =
-                            ClassIntersects(d, data, _glyphs, value, cache.Count, ref context.ListedClasses[which]);
+                        cache[value] = intersects = cache.Count <= 64
+                            ? ClassIntersects(d, data, _glyphs, value)
+                            : ClassIntersects(d, data, _glyphs, value, cache.Count, ref (context.ListedClasses ??= new HashSet<int>?[3])[which]);
                     }
 
                     break;

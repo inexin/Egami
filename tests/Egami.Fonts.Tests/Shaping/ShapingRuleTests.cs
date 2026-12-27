@@ -83,6 +83,23 @@ public sealed class ShapingRuleTests
     }
 
     [Fact]
+    public void WordsAddedToALargeDictionaryJoinItsOwn()
+    {
+        WordDictionary thai = WordDictionaries.LoadBuiltIn("th");
+        string[] added = ["abc", "abd", "xyz", "\u0E01\u0E01\u0E01\u0E01\u0E01", thai.Graph.Words().First()];
+
+        WordDictionary more = thai.WithWords(added);
+
+        WordDictionary rebuilt = WordDictionary.FromWords(thai.Graph.Words().Concat(added));
+        Assert.Equal(rebuilt.Count, more.Count);
+        Assert.Equal(rebuilt.Graph.Words(), more.Graph.Words());
+        using var saved = new MemoryStream();
+        more.Save(saved);
+        saved.Position = 0;
+        Assert.Equal(more.Count, WordDictionary.Load(saved).Count);
+    }
+
+    [Fact]
     public void FallbackFindsAFaceThatMapsTheWholeCluster()
     {
         Typeface[] faces = [.. s_fallbackFonts

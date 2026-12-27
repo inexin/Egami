@@ -514,13 +514,13 @@ public sealed partial class TextLayout
 
             // Glyph clusters: their pen extents and first glyph, in visual order.
             ReadOnlySpan<int> clusters = glyphs.Clusters;
-            Dictionary<int, (float Left, float Right, ushort Glyph, int Count, float Origin)> extents = [];
+            Dictionary<int, (float Left, float Right, int First, int Count)> extents = [];
             float pen = run.X;
             for (int g = 0; g < glyphs.Count; g++)
             {
                 float advance = glyphs.AdvanceAt(g);
                 int c = clusters[g];
-                extents[c] = extents.TryGetValue(c, out var e) ? (Math.Min(e.Left, pen), Math.Max(e.Right, pen + advance), e.Glyph, e.Count + 1, e.Origin) : (pen, pen + advance, glyphs.Glyphs[g], 1, Vertical ? pen : glyphs.Positions[g].X);
+                extents[c] = extents.TryGetValue(c, out var e) ? (Math.Min(e.Left, pen), Math.Max(e.Right, pen + advance), e.First, e.Count + 1) : (pen, pen + advance, g, 1);
                 pen += advance;
             }
 
@@ -529,7 +529,7 @@ public sealed partial class TextLayout
             {
                 int cStart = starts[k];
                 int cEnd = k + 1 < starts.Length ? starts[k + 1] : run.Start + run.Length;
-                (float left, float right, ushort glyph, int count, float origin) = extents[cStart];
+                (float left, float right, int first, int count) = extents[cStart];
                 List<int> bounds = [cStart];
                 for (int i = TextSegmenter.NextGraphemeBoundary(text, cStart); i < cEnd; i = TextSegmenter.NextGraphemeBoundary(text, i))
                 {
@@ -538,7 +538,8 @@ public sealed partial class TextLayout
 
                 bounds.Add(cEnd);
                 int parts = bounds.Count - 1;
-                float[] edges = SplitCluster(glyphs.Font, glyph, count, parts, right - left, origin - left, rtl);
+                float[] edges = SplitCluster(
+                    glyphs.Font, glyphs.Glyphs[first], count, parts, right - left, Vertical ? 0 : glyphs.Positions[first].X - left, rtl);
                 for (int p = 0; p < parts; p++)
                 {
                     // Edges run in logical order: from the left in left-to-right runs, from the right in right-to-left ones.
