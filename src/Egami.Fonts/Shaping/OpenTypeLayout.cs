@@ -20,7 +20,8 @@ public sealed class OpenTypeLayout
     /// <summary>Gets whether the face has a usable GPOS table (positioning such as kerning and mark placement).</summary>
     public bool HasGpos => _tables.Gpos.HasData;
 
-    /// <summary>Gets whether the face has a usable GDEF table with glyph classes.</summary>
+    /// <summary>Gets whether the face has a usable GDEF table with glyph classes. The GDEF table of a font version known to
+    /// have a wrong one (as HarfBuzz lists them, such as some releases of Times New Roman Italic and Tahoma) is not used.</summary>
     public bool HasGlyphClasses => _tables.Gdef.HasGlyphClasses;
 
     /// <summary>Gets the script tags GSUB and GPOS list, such as <c>latn</c>, <c>arab</c> or <c>DFLT</c>, in tag order.</summary>

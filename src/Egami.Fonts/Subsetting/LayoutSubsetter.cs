@@ -25,7 +25,7 @@ internal static class LayoutSubsetter
         bool keep = options.KeepVariations && face.IsVariable;
         VariationBake? bake = options.Pins is { } pins ? VariationBake.ForPins(pins) : keep ? null : VariationBake.For(face);
         HashSet<uint> filter = [.. (options.LayoutFeatures ?? OpenTypeLayout.DefaultClosureFeatures).Select(t => t.Value)];
-        bool hasGdef = Read(face, Tags.Gdef, d => LayoutSanitizer.SanitizeGdef(d), out ReadOnlyMemory<byte> gdef, out long gdefOffset);
+        bool hasGdef = Read(face, Tags.Gdef, d => LayoutSanitizer.SanitizeGdef(d), out ReadOnlyMemory<byte> gdef, out long gdefOffset) && !GdefBlocklist.Holds(face);
 
         // A variable subset cuts GDEF's variation store to the rows the kept device tables name, so GDEF goes last.
         StoreCut? devices = keep && hasGdef ? GdefWriter.Store(gdef, gdefOffset, options.Pins) : null;

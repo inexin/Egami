@@ -266,4 +266,29 @@ public sealed class ShapingRuleTests
         bool written = subset.ToTypeface().TryGetTable(s_gpos, out ReadOnlyMemory<byte> table) && table.Span.IndexOf(parameters) >= 0;
         Assert.Equal(kept, written);
     }
+
+    [Theory]
+    [InlineData(442, true)] // the table lengths of a listed font
+    [InlineData(446, false)]
+    public void GdefTablesKnownToBeWrongAreNotUsed(int gdefLength, bool ignored)
+    {
+        byte[] font = File.ReadAllBytes(Path.Combine(TestFonts.Root, "tests", "fonts", "DejaVuSans.ttf"));
+        ushort quote = Typeface.FromMemory(font).GetGlyph('"');
+
+        // Glyph classes that call the quote a mark, and empty GSUB and GPOS tables.
+        byte[] gdef = new Be().U32(0x00010000).U16(12).U16(0).U16(0).U16(0).U16(2).U16(1).U16(quote).U16(quote).U16(3).ToArray();
+        byte[] gsub = new Be().U32(0x00010000).U16(0).U16(0).U16(0).ToArray();
+        byte[] gpos = [.. gsub];
+        Array.Resize(ref gdef, gdefLength);
+        Array.Resize(ref gsub, 2874);
+        Array.Resize(ref gpos, 42038);
+        font = LoadableFontTests.WithTable(LoadableFontTests.WithTable(LoadableFontTests.WithTable(font, "GDEF", gdef), "GSUB", gsub), "GPOS", gpos);
+
+        Typeface face = Typeface.FromMemory(font);
+        Assert.Equal(ignored, new Font(face, 16).Shape("\"a").Positions[1].X > 0);
+        Assert.Equal(!ignored, face.Layout.HasGlyphClasses);
+
+        FontSubset subset = FontSubsetter.Subset(face, [quote], new SubsetOptions { LayoutClosure = true });
+        Assert.Equal(!ignored, subset.ToTypeface().Layout.HasGlyphClasses);
+    }
 }
