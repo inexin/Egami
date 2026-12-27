@@ -22,6 +22,7 @@ both read only.
 it has none), the clip, the ICC profile as picture comments when the raster has one, and the pixels as `PackBitsRect` or
 `DirectBitsRect` opcodes, packed the way QuickDraw's reader expects. An image wider than one opcode holds is split into vertical
 strips. Rows are taken from the raster one at a time, so the writer needs a few buffers, not a copy of the image.
+`StripMetadata` writes 72 dpi and no profile.
 
 `PictWriterOptions.PixelFormat` picks what is stored. `Auto` (the default) follows the pixels: a white and black image is a plain
 1-bit BitMap, an image with up to 256 colours is indexed at the depth that holds them (2, 4 or 8 bits), and anything else is 24-bit

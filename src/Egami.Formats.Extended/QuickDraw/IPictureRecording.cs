@@ -26,7 +26,8 @@ internal interface IPictureRecording
 
     void Region(int verb, Region region);
 
-    void Text(ReadOnlySpan<byte> text);
+    // fontName names the port's font where the library has no family of its number (DrawPicture keeps a picture's own).
+    void Text(ReadOnlySpan<byte> text, string? fontName = null);
 
     void Bits(PixMap source, MacRect sourceRect, MacRect destinationRect, int mode, Region? mask);
 

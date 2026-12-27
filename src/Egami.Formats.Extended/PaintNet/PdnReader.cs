@@ -68,7 +68,7 @@ internal sealed class PdnReader : IFormatReader
             nodes.Add(new LayerNode(layer.Settings(), null, () => Pixels(input, file, document, layer, options, warnings), true, 0, 0));
         }
 
-        Raster flat = LayerStack.Flatten(document.Width, document.Height, 8, nodes, input.Context, warnings);
+        Raster flat = LayerStack.Flatten(document.Width, document.Height, 8, nodes, input.Context, warnings, cancellationToken: input.CancellationToken);
         flat.Metadata.WarningList.AddRange(warnings);
         return flat;
     }
@@ -120,7 +120,7 @@ internal sealed class PdnReader : IFormatReader
             Raster<Rgba8> raster = input.CreateRaster<Rgba8>(document.Width, document.Height);
             try
             {
-                PdnDocument.Decode(file, block, raster);
+                PdnDocument.Decode(file, block, raster, input.CancellationToken);
                 return raster;
             }
             catch (CorruptDataException e) when (lenient)

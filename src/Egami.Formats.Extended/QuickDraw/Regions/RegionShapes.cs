@@ -25,37 +25,55 @@ internal static class RegionShapes
 
     public static Region FrameRegion(Region region, int penH, int penV) => region.Xor(region.Inset(penH, penV));
 
-    public static Region Oval(PictRect r) => Curve(r, r.Width, r.Height, false, 0, 0, 0, 360);
+    // The curved shapes are scan-converted only over the rows from windowTop to windowBottom, the ones that can be seen.
+    public static Region Oval(PictRect r, int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        Curve(r, r.Width, r.Height, false, 0, 0, 0, 360, false, windowTop, windowBottom);
 
-    public static Region FrameOval(PictRect r, int penH, int penV) =>
-        Curve(r, r.Width, r.Height, true, penH, penV, 0, 360);
+    public static Region FrameOval(PictRect r, int penH, int penV, int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        Curve(r, r.Width, r.Height, true, penH, penV, 0, 360, false, windowTop, windowBottom);
 
     // Frames as Mac OS 9 paints them: one region, or two when the pen leaves the inner shape horizontally empty
     // (its left and right slabs, painted one after the other, so XOR cancels where they overlap).
-    public static Region[] FrameOvalParts(PictRect r, int penH, int penV, bool macOS9) =>
-        macOS9 ? CurveParts(r, r.Width, r.Height, true, penH, penV, 0, 360, true)
-               : new[] { FrameOval(r, penH, penV) };
+    public static Region[] FrameOvalParts(PictRect r, int penH, int penV, bool macOS9,
+        int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        macOS9 ? CurveParts(r, r.Width, r.Height, true, penH, penV, 0, 360, true, windowTop, windowBottom)
+               : new[] { FrameOval(r, penH, penV, windowTop, windowBottom) };
 
-    public static Region[] FrameRoundRectParts(PictRect r, int ovalWidth, int ovalHeight, int penH, int penV, bool macOS9) =>
-        macOS9 ? CurveParts(r, ovalWidth, ovalHeight, true, penH, penV, 0, 360, true)
-               : new[] { FrameRoundRect(r, ovalWidth, ovalHeight, penH, penV) };
+    public static Region[] FrameRoundRectParts(PictRect r, int ovalWidth, int ovalHeight, int penH, int penV, bool macOS9,
+        int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        macOS9 ? CurveParts(r, ovalWidth, ovalHeight, true, penH, penV, 0, 360, true, windowTop, windowBottom)
+               : new[] { FrameRoundRect(r, ovalWidth, ovalHeight, penH, penV, windowTop, windowBottom) };
 
-    public static Region[] FrameArcParts(PictRect r, int startAngle, int arcAngle, int penH, int penV, bool macOS9) =>
-        macOS9 ? CurveParts(r, r.Width, r.Height, true, penH, penV, startAngle, arcAngle, true)
-               : new[] { FrameArc(r, startAngle, arcAngle, penH, penV, false) };
+    public static Region[] FrameArcParts(PictRect r, int startAngle, int arcAngle, int penH, int penV, bool macOS9,
+        int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        macOS9 ? CurveParts(r, r.Width, r.Height, true, penH, penV, startAngle, arcAngle, true, windowTop, windowBottom)
+               : new[] { FrameArc(r, startAngle, arcAngle, penH, penV, false, windowTop, windowBottom) };
 
-    public static Region RoundRect(PictRect r, int ovalWidth, int ovalHeight) =>
-        Curve(r, ovalWidth, ovalHeight, false, 0, 0, 0, 360);
+    public static Region RoundRect(PictRect r, int ovalWidth, int ovalHeight,
+        int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        Curve(r, ovalWidth, ovalHeight, false, 0, 0, 0, 360, false, windowTop, windowBottom);
 
-    public static Region FrameRoundRect(PictRect r, int ovalWidth, int ovalHeight, int penH, int penV) =>
-        Curve(r, ovalWidth, ovalHeight, true, penH, penV, 0, 360);
+    public static Region FrameRoundRect(PictRect r, int ovalWidth, int ovalHeight, int penH, int penV,
+        int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        Curve(r, ovalWidth, ovalHeight, true, penH, penV, 0, 360, false, windowTop, windowBottom);
 
     // Mac OS 9 forms the arc slopes with a half-up fixed multiply (FixedMath.FixMulHalfUp).
-    public static Region Arc(PictRect r, int startAngle, int arcAngle, bool macOS9) =>
-        Curve(r, r.Width, r.Height, false, 0, 0, startAngle, arcAngle, macOS9);
+    public static Region Arc(PictRect r, int startAngle, int arcAngle, bool macOS9,
+        int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        Curve(r, r.Width, r.Height, false, 0, 0, startAngle, arcAngle, macOS9, windowTop, windowBottom);
 
-    public static Region FrameArc(PictRect r, int startAngle, int arcAngle, int penH, int penV, bool macOS9) =>
-        Curve(r, r.Width, r.Height, true, penH, penV, startAngle, arcAngle, macOS9);
+    public static Region FrameArc(PictRect r, int startAngle, int arcAngle, int penH, int penV, bool macOS9,
+        int windowTop = int.MinValue, int windowBottom = int.MaxValue) =>
+        Curve(r, r.Width, r.Height, true, penH, penV, startAngle, arcAngle, macOS9, windowTop, windowBottom);
+
+    // ---- 16-bit coordinates ----
+
+    // Scan conversion keeps edges in 16 bits, as QuickDraw does in local coordinates. A canvas is at other coordinates than
+    // its port (SetOrigin), so a shape past them is built about the origin and moved back: 0 when it fits where it is.
+    private static int Shift(long low, long high) =>
+        low >= short.MinValue && high <= short.MaxValue ? 0 : (int)-((low + high) >> 1);
+
+    private static int Shifted(int row, int by) => (int)Math.Clamp((long)row + by, int.MinValue, int.MaxValue);
 
     // ---- ellipse edges ----
 
@@ -145,9 +163,9 @@ internal static class RegionShapes
     // |arcAngle| < 360 clipped to the wedge between the rays at startAngle and startAngle + arcAngle (degrees,
     // 0 = 12 o'clock, clockwise).
     private static Region Curve(PictRect r, int ovalWidth, int ovalHeight, bool hollow, int penH, int penV,
-        int startAngle, int arcAngle, bool macOS9 = false)
+        int startAngle, int arcAngle, bool macOS9, int windowTop, int windowBottom)
     {
-        var parts = CurveParts(r, ovalWidth, ovalHeight, hollow, penH, penV, startAngle, arcAngle, macOS9);
+        var parts = CurveParts(r, ovalWidth, ovalHeight, hollow, penH, penV, startAngle, arcAngle, macOS9, windowTop, windowBottom);
         return parts.Length == 1 ? parts[0] : parts[0].Union(parts[1]);
     }
 
@@ -155,11 +173,25 @@ internal static class RegionShapes
     // of max(0, ovalWidth - 2 penH) x max(0, ovalHeight - 2 penV); at zero width its edges stay at left + penH and
     // right - penH (crossing when the pen is wider than half the shape), and the right slab is its own part.
     private static Region[] CurveParts(PictRect r, int ovalWidth, int ovalHeight, bool hollow, int penH, int penV,
-        int startAngle, int arcAngle, bool macOS9)
+        int startAngle, int arcAngle, bool macOS9, int windowTop, int windowBottom)
     {
-        if (r.IsEmpty || arcAngle == 0)
+        if (r.IsEmpty || arcAngle == 0 || Math.Max(r.Top, windowTop) >= Math.Min(r.Bottom, windowBottom))
         {
             return new[] { Region.Empty };
+        }
+
+        int dh = Shift(r.Left, r.Right), dv = Shift(r.Top, r.Bottom);
+        if ((dh, dv) != (0, 0))
+        {
+            var moved = CurveParts(new PictRect(r.Top + dv, r.Left + dh, r.Bottom + dv, r.Right + dh), ovalWidth, ovalHeight,
+                hollow, penH, penV, startAngle, arcAngle, macOS9, Shifted(windowTop, dv), Shifted(windowBottom, dv));
+            // A loop: a lambda over dh and dv would allocate for every shape, moved or not.
+            for (int i = 0; i < moved.Length; i++)
+            {
+                moved[i] = moved[i].Offset(-dh, -dv);
+            }
+
+            return moved;
         }
 
         var rows = new Scanlines(r.Left, r.Right);
@@ -219,7 +251,8 @@ internal static class RegionShapes
             int iTop = top + penV, iBottom = bottom - penV, iLeft = left + penH, iRight = right - penH;
             if (iTop < iBottom)
             {
-                if (iLeft >= iRight || ovalWidth - 2 * penH <= 0)
+                // An inner oval of no height, like one of no width, leaves straight sides a pen wide.
+                if (iLeft >= iRight || ovalWidth - 2 * penH <= 0 || ovalHeight - 2 * penV <= 0)
                 {
                     inner = EllipseEdges.Fixed(iTop, iLeft, iBottom, iRight);
                     if (iLeft > iRight)
@@ -235,8 +268,10 @@ internal static class RegionShapes
         }
         else if (hollow && left + penH < right - penH && top + penV < bottom - penV)
         {
-            inner = new EllipseEdges(top + penV, left + penH, bottom - penV, right - penH,
-                ovalWidth - 2 * penH, ovalHeight - 2 * penV);
+            inner = ovalHeight - 2 * penV <= 0
+                ? EllipseEdges.Fixed(top + penV, left + penH, bottom - penV, right - penH)
+                : new EllipseEdges(top + penV, left + penH, bottom - penV, right - penH,
+                    ovalWidth - 2 * penH, ovalHeight - 2 * penV);
         }
 
         var second = rightSlabs ?? rows;
@@ -245,7 +280,10 @@ internal static class RegionShapes
         int holdTop = (short)((short)ovalHeight >> 1) + top;
         int holdBottom = holdTop + bottom - top - ovalHeight;
 
-        for (int row = top; row < bottom; row++)
+        // The rows above the window are stepped through, as the edges move from one to the next, but add no runs.
+        int first = Math.Max(top, windowTop), last = Math.Min(bottom, windowBottom);
+        PictureWork.Current?.Spend((last - top) + (8L * (last - first)));
+        for (int row = top; row < last; row++)
         {
             if (row < holdTop || row >= holdBottom)
             {
@@ -274,7 +312,7 @@ internal static class RegionShapes
                 (slope1, slope2) = (slope2, slope1);
             }
 
-            if (!hidden)
+            if (!hidden && row >= first)
             {
                 bool innerRow = row >= inner.Top && row < inner.Bottom;
                 if (!isArc)
@@ -372,6 +410,13 @@ internal static class RegionShapes
             return Region.Empty;
         }
 
+        int dx = Shift(left, right), dy = Shift(top, bottom);
+        if ((dx, dy) != (0, 0))
+        {
+            return Line(h1 + dx, v1 + dy, h2 + dx, v2 + dy, penH, penV, Shifted(windowTop, dy), Shifted(windowBottom, dy))
+                .Offset(-dx, -dy);
+        }
+
         if (h1 == h2 || v1 == v2)
         {
             int shownTop = Math.Max(top, windowTop), shownBottom = Math.Min(bottom, windowBottom);
@@ -444,6 +489,25 @@ internal static class RegionShapes
         if (points.Count < 2 || windowTop >= windowBottom)
         {
             return Region.Empty;
+        }
+
+        int minH = points[0].h, maxH = minH, minV = points[0].v, maxV = minV;
+        for (int i = 1; i < points.Count; i++)
+        {
+            var (h, v) = points[i];
+            (minH, maxH, minV, maxV) = (Math.Min(minH, h), Math.Max(maxH, h), Math.Min(minV, v), Math.Max(maxV, v));
+        }
+
+        int dh = Shift(minH, maxH), dv = Shift(minV, maxV);
+        if ((dh, dv) != (0, 0))
+        {
+            var moved = new (int h, int v)[points.Count];
+            for (int i = 0; i < moved.Length; i++)
+            {
+                moved[i] = (points[i].h + dh, points[i].v + dv);
+            }
+
+            return Polygon(moved, Shifted(windowTop, dv), Shifted(windowBottom, dv)).Offset(-dh, -dv);
         }
 
         var inversions = new Dictionary<int, List<int>>();

@@ -78,21 +78,33 @@ internal sealed class EgamiImageCodec : IPictImageCodec
     }
 
     // QuickTime stores BMP pixel data without the file header and with only an OS/2 core header's worth of
-    // information in the image description: rebuild a BITMAPFILEHEADER + BITMAPCOREHEADER.
+    // information in the image description: rebuild a BITMAPFILEHEADER + BITMAPCOREHEADER and, for indexed pixels,
+    // the color table the description gives, as the core header's BGR palette.
     private static byte[] WithBmpHeaders(PictImageDescription d, byte[] data)
     {
+        // Depths 33 to 40 are 1 to 8 bit gray.
+        int bits = d.Depth > 32 ? d.Depth - 32 : d.Depth;
         const int fileHeader = 14, coreHeader = 12;
-        var result = new byte[fileHeader + coreHeader + data.Length];
+        var colors = bits is 1 or 4 or 8 ? d.ColorTable ?? Egami.QuickTime.StandardColorTables.ForDepth(d.Depth) : null;
+        int palette = bits is 1 or 4 or 8 ? 3 << bits : 0;
+        int offset = fileHeader + coreHeader + palette;
+        var result = new byte[offset + data.Length];
         result[0] = (byte)'B';
         result[1] = (byte)'M';
         BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(2), result.Length);
-        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(10), fileHeader + coreHeader);
+        BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(10), offset);
         BinaryPrimitives.WriteInt32LittleEndian(result.AsSpan(14), coreHeader);
         BinaryPrimitives.WriteInt16LittleEndian(result.AsSpan(18), (short)d.Width);
         BinaryPrimitives.WriteInt16LittleEndian(result.AsSpan(20), (short)d.Height);
         BinaryPrimitives.WriteInt16LittleEndian(result.AsSpan(22), 1);
-        BinaryPrimitives.WriteInt16LittleEndian(result.AsSpan(24), (short)d.Depth);
-        data.CopyTo(result, fileHeader + coreHeader);
+        BinaryPrimitives.WriteInt16LittleEndian(result.AsSpan(24), (short)bits);
+        for (int i = 0; colors is not null && i < colors.Length && i < palette / 3; i++)
+        {
+            int at = fileHeader + coreHeader + (3 * i);
+            (result[at], result[at + 1], result[at + 2]) = (colors[i].B, colors[i].G, colors[i].R);
+        }
+
+        data.CopyTo(result, offset);
         return result;
     }
 }

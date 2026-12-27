@@ -72,9 +72,13 @@ public static class LayeredImage
             return PdnReader.ReadLayers(input, data.AsMemory(0, length), read);
         }
 
-        return XcfFormat.Matches(header)
-            ? XcfReader.ReadLayers(input, XcfSource.Open(data, length, used), read)
-            : throw new UnsupportedFormatException("The data is not a PSD, PSB, OpenRaster, Krita, XCF or Paint.NET file.");
+        if (!XcfFormat.Matches(header))
+        {
+            throw new UnsupportedFormatException("The data is not a PSD, PSB, OpenRaster, Krita, XCF or Paint.NET file.");
+        }
+
+        using XcfSource source = XcfSource.Open(input, data, length);
+        return XcfReader.ReadLayers(input, source, read);
     }
 
     private static LayeredDocument ReadPsd(byte[] data, int length, ReaderOptions options, EgamiContext context)

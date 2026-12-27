@@ -287,6 +287,34 @@ public class TextTests
     }
 
     [Fact]
+    public void FontLibrary_ReadsAResourceForksNamesAsMacRoman()
+    {
+        var fork = ResourceFork(("FOND", 7, "CafX", Family(7, (9, 0, 5000))), ("NFNT", 5000, null, Font9));
+        fork[fork.AsSpan().LastIndexOf("CafX"u8) + 3] = 0x8E;   // e acute
+        var lib = new FontLibrary();
+        lib.AddResourceFork(fork);
+
+        Assert.True(lib.TryGetFamilyByName("Caf\u00E9", out int family));
+        Assert.Equal(7, family);
+    }
+
+    [Theory]
+    [InlineData(128, true)]
+    [InlineData(144, true)]
+    [InlineData(256, true)]
+    [InlineData(144, false)]
+    public void FontManager_DrawsAStrikeOfAFamilysOwnSizeUnscaled(int size, bool macOS9)
+    {
+        var lib = new FontLibrary();
+        lib.AddFamily(Family, null, Family(Family, (size, 0, 1)));
+        lib.AddNfnt(1, Font9);
+
+        var s = FontManager.Swap(lib, Family, size, 0, (1, 1), (1, 1), 0, false, false, macOS9)!;
+
+        Assert.Equal((0x100, 0x100), s.Numer);
+    }
+
+    [Fact]
     public void FontLibrary_RejectsDataThatIsNotAResourceFork()
     {
         Assert.Throws<ArgumentException>(() => new FontLibrary().AddResourceFork(new byte[8]));

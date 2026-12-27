@@ -10,6 +10,19 @@ public class QuickDrawPortTests
 {
     private static readonly Rgba8 Red = new(220, 20, 20, 255), Blue = new(10, 20, 230, 255), Black = new(0, 0, 0, 255);
 
+    [Theory]
+    [InlineData(32000, 0, 32000, 0, 767, 100)]
+    [InlineData(0, 32767, 0, 32767, 1000, 0)]
+    public void PortRectEndsAtTheLast16BitCoordinate(int originX, int originY, int x, int y, int width, int height)
+    {
+        var port = new QuickDrawPort(1000, 100);
+        port.SetOrigin(originX, originY);
+
+        Assert.Equal(new Rect(x, y, width, height), port.PortRect);
+        var picture = PictBuilder.V2(0, 0, 4, 4).U16(0x00FF).ToArray();
+        port.DrawPicture(picture);
+    }
+
     private static void Draw(QuickDrawPort p)
     {
         p.DrawRect(QuickDrawVerb.Erase, p.PortRect);

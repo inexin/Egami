@@ -85,7 +85,7 @@ internal sealed class XcfReader : IFormatReader
 
     public RasterInfo ReadInfo(EgamiInput input, ReaderOptions options)
     {
-        using XcfSource source = XcfSource.Open(input);
+        using XcfSource source = XcfSource.Open(input, probe: true);
         XcfDocument document = XcfDocument.Read(source, input.Context, options.Recovery == RecoveryMode.Lenient, layers: false);
         PixelLayoutInfo layout = Flattened(document);
         return new RasterInfo
@@ -128,7 +128,7 @@ internal sealed class XcfReader : IFormatReader
         try
         {
             List<LayerNode> nodes = Nodes(document.Layers);
-            Raster flat = LayerStack.Flatten(document.Width, document.Height, Depth(document), nodes, input.Context, warnings, document.BaseType == XcfBaseType.Gray, document.Precision.IsLinear, input.CancellationToken);
+            Raster flat = LayerStack.Flatten(document.Width, document.Height, Depth(document), nodes, input.Context, warnings, document.BaseType == XcfBaseType.Gray, document.Precision.IsLinear, held + source.Held, input.CancellationToken);
             flat.Metadata.ReplaceWith(MetadataOf(document));
             flat.Metadata.WarningList.AddRange(warnings);
             return flat;
@@ -207,7 +207,7 @@ internal sealed class XcfReader : IFormatReader
         WarningList warnings = new();
         Warn(document, warnings);
         List<LayeredLayer> layers = [];
-        long total = 0;
+        long total = source.Held;
         try
         {
             Add(document.Layers);

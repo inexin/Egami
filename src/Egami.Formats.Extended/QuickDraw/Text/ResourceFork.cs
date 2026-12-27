@@ -87,7 +87,8 @@ internal static class ResourceFork
                 {
                     int at = nameList + nameOffset;
                     int n = Math.Min(fork[at], fork.Length - at - 1);
-                    name = Encoding.Latin1.GetString(fork, at + 1, n);
+                    // Mac OS Roman, as the fork's system wrote it and as a picture's font names are read.
+                    name = MacRoman.Decode(fork.AsSpan(at + 1, n));
                 }
                 result.Add((type, id, name, s.Slice(dataAt + 4, length).ToArray()));
             }
