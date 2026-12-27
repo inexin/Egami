@@ -78,9 +78,16 @@ internal static class Surface
         }
 
         // Where reading a pixel and writing it again is not exact, only the pixels the call changed are written back.
-        using Raster<PremulBgra8>? before = frame.Format is PixelFormat.Format24bppRgb or PixelFormat.Format32bppRgb or PixelFormat.Format16bppRgb565 or PixelFormat.Format16bppRgb555
+        uint[]? before = frame.Format is PixelFormat.Format24bppRgb or PixelFormat.Format32bppRgb or PixelFormat.Format16bppRgb565 or PixelFormat.Format16bppRgb555
             ? null
-            : Copy(shadow);
+            : ArrayPool<uint>.Shared.Rent(shadow.Width * shadow.Height);
+        if (before is not null)
+        {
+            for (int y = 0; y < shadow.Height; y++)
+            {
+                MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y)).CopyTo(before.AsSpan(y * shadow.Width));
+            }
+        }
 
         using (RasterCanvas<PremulBgra8> canvas = new(shadow, options))
         {
@@ -88,20 +95,45 @@ internal static class Surface
             draw(canvas);
         }
 
-        for (int y = y0; y < y1; y++)
+        if (before is null)
         {
-            Span<byte> row = frame.Row(y);
-            ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y - y0));
-            ReadOnlySpan<uint> old = before is null ? default : MemoryMarshal.Cast<PremulBgra8, uint>(before.Row(y - y0));
-            for (int x = x0; x < x1; x++)
-            {
-                uint v = source[x - x0];
-                if (before is not null && v == old[x - x0])
-                {
-                    continue;
-                }
+            WriteBack(frame, shadow, x0, y0, alpha);
+        }
+        else
+        {
+            WriteChanges(frame, shadow, before, x0, y0, alpha);
+            ArrayPool<uint>.Shared.Return(before);
+        }
+    }
 
-                GdiPixels.Write(frame.Format, row, x, alpha ? Unpremultiply(v) : v | 0xFF000000);
+    private static void WriteBack(Frame frame, Raster<PremulBgra8> shadow, int x0, int y0, bool alpha)
+    {
+        for (int y = 0; y < shadow.Height; y++)
+        {
+            Span<byte> row = frame.Row(y0 + y);
+            ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y));
+            for (int x = 0; x < source.Length; x++)
+            {
+                uint v = source[x];
+                GdiPixels.Write(frame.Format, row, x0 + x, alpha ? Unpremultiply(v) : v | 0xFF000000);
+            }
+        }
+    }
+
+    private static void WriteChanges(Frame frame, Raster<PremulBgra8> shadow, uint[] before, int x0, int y0, bool alpha)
+    {
+        for (int y = 0; y < shadow.Height; y++)
+        {
+            Span<byte> row = frame.Row(y0 + y);
+            ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y));
+            ReadOnlySpan<uint> old = before.AsSpan(y * shadow.Width, source.Length);
+            for (int x = 0; x < source.Length; x++)
+            {
+                uint v = source[x];
+                if (v != old[x])
+                {
+                    GdiPixels.Write(frame.Format, row, x0 + x, alpha ? Unpremultiply(v) : v | 0xFF000000);
+                }
             }
         }
     }
@@ -144,7 +176,16 @@ internal static class Surface
         }
 
         // A 16-bit channel keeps more than the 8-bit copy holds, so there only the pixels the call changed are written back.
-        using Raster<Rgb8>? before = frame.Format is PixelFormat.Format48bppRgb or PixelFormat.Format64bppArgb or PixelFormat.Format64bppPArgb ? Copy(shadow) : null;
+        Rgb8[]? before = frame.Format is PixelFormat.Format48bppRgb or PixelFormat.Format64bppArgb or PixelFormat.Format64bppPArgb
+            ? ArrayPool<Rgb8>.Shared.Rent(shadow.Width * shadow.Height)
+            : null;
+        if (before is not null)
+        {
+            for (int y = 0; y < shadow.Height; y++)
+            {
+                shadow.Row(y).CopyTo(before.AsSpan(y * shadow.Width));
+            }
+        }
 
         using (RasterCanvas<Rgb8> canvas = new(shadow, options))
         {
@@ -156,32 +197,34 @@ internal static class Surface
         {
             Span<byte> row = frame.Row(y);
             ReadOnlySpan<Rgb8> source = shadow.Row(y - y0);
-            ReadOnlySpan<Rgb8> old = before is null ? default : before.Row(y - y0);
+            if (before is null)
+            {
+                for (int x = x0; x < x1; x++)
+                {
+                    Rgb8 c = source[x - x0];
+                    GdiPixels.Write(frame.Format, row, x, 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B);
+                }
+
+                continue;
+            }
+
+            ReadOnlySpan<Rgb8> old = before.AsSpan((y - y0) * shadow.Width, shadow.Width);
             for (int x = x0; x < x1; x++)
             {
                 Rgb8 c = source[x - x0];
-                if (before is not null && c == old[x - x0])
+                if (c != old[x - x0])
                 {
-                    continue;
+                    GdiPixels.Write(frame.Format, row, x, 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B);
                 }
-
-                GdiPixels.Write(frame.Format, row, x, 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B);
             }
         }
 
-        return true;
-    }
-
-    private static Raster<TPixel> Copy<TPixel>(Raster<TPixel> source)
-        where TPixel : unmanaged, IPixelType<TPixel>
-    {
-        Raster<TPixel> copy = Raster.Create<TPixel>(source.Width, source.Height);
-        for (int y = 0; y < source.Height; y++)
+        if (before is not null)
         {
-            source.Row(y).CopyTo(copy.Row(y));
+            ArrayPool<Rgb8>.Shared.Return(before);
         }
 
-        return copy;
+        return true;
     }
 
     private static uint Premultiply(uint argb)

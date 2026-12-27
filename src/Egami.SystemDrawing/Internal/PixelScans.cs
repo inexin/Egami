@@ -120,16 +120,10 @@ internal static class PixelScans
             return false;
         }
 
-        List<(Vector2 A, Vector2 B)> edges = Edges(shape);
-        foreach ((int start, int end) in Spans(edges, y, shape.FillRule == FillRule.NonZero, []))
-        {
-            if (x >= start && x < end)
-            {
-                return true;
-            }
-        }
-
-        return false;
+        // The winding of the edges crossing the pixel's row at or left of it: no list of them, as hit tests run in mouse handlers.
+        Winding winding = new(x, y);
+        Walk(shape, ref winding);
+        return shape.FillRule == FillRule.NonZero ? winding.Value != 0 : (winding.Value & 1) != 0;
     }
 
     /// <summary>The pixel rectangles as a path, or the shape itself when it is too tall to scan.</summary>
@@ -213,10 +207,46 @@ internal static class PixelScans
         return spans;
     }
 
-    /// <summary>The shape's outline as straight edges, curves flattened, every figure closed.</summary>
+    /// <summary>What <see cref="Walk"/> hands each edge to.</summary>
+    private interface IEdges
+    {
+        void Add(Vector2 a, Vector2 b);
+    }
+
+    private struct EdgeList(List<(Vector2 A, Vector2 B)> edges) : IEdges
+    {
+        public readonly void Add(Vector2 a, Vector2 b) => edges.Add((a, b));
+    }
+
+    private struct Winding(int x, int y) : IEdges
+    {
+        public int Value { get; private set; }
+
+        public void Add(Vector2 a, Vector2 b)
+        {
+            if ((a.Y <= y && y < b.Y) || (b.Y <= y && y < a.Y))
+            {
+                float t = (y - a.Y) / (b.Y - a.Y);
+                if (a.X + ((b.X - a.X) * t) <= x)
+                {
+                    Value += a.Y < b.Y ? 1 : -1;
+                }
+            }
+        }
+    }
+
     private static List<(Vector2 A, Vector2 B)> Edges(Path shape)
     {
         List<(Vector2, Vector2)> edges = [];
+        EdgeList sink = new(edges);
+        Walk(shape, ref sink);
+        return edges;
+    }
+
+    /// <summary>The shape's outline as straight edges, curves flattened, every figure closed.</summary>
+    private static void Walk<T>(Path shape, ref T edges)
+        where T : struct, IEdges
+    {
         ReadOnlySpan<Vector2> p = shape.Points;
         int at = 0;
         Vector2 start = default, current = default;
@@ -228,14 +258,14 @@ internal static class PixelScans
                 case PathVerb.Move:
                     if (open && current != start)
                     {
-                        edges.Add((current, start));
+                        edges.Add(current, start);
                     }
 
                     start = current = p[at++];
                     open = true;
                     break;
                 case PathVerb.Line:
-                    Add(edges, ref current, p[at++]);
+                    Add(ref edges, ref current, p[at++]);
                     break;
                 case PathVerb.Quad:
                     {
@@ -243,7 +273,7 @@ internal static class PixelScans
                         for (int i = 1; i <= 16; i++)
                         {
                             float t = i / 16f;
-                            Add(edges, ref current, ((1 - t) * (1 - t) * a) + (2 * (1 - t) * t * c) + (t * t * e));
+                            Add(ref edges, ref current, ((1 - t) * (1 - t) * a) + (2 * (1 - t) * t * c) + (t * t * e));
                         }
 
                         at += 2;
@@ -256,7 +286,7 @@ internal static class PixelScans
                         for (int i = 1; i <= 24; i++)
                         {
                             float t = i / 24f, u = 1 - t;
-                            Add(edges, ref current, (u * u * u * a) + (3 * u * u * t * c1) + (3 * u * t * t * c2) + (t * t * t * e));
+                            Add(ref edges, ref current, (u * u * u * a) + (3 * u * u * t * c1) + (3 * u * t * t * c2) + (t * t * t * e));
                         }
 
                         at += 3;
@@ -266,7 +296,7 @@ internal static class PixelScans
                 case PathVerb.Close:
                     if (open && current != start)
                     {
-                        edges.Add((current, start));
+                        edges.Add(current, start);
                     }
 
                     current = start;
@@ -276,17 +306,16 @@ internal static class PixelScans
 
         if (open && current != start)
         {
-            edges.Add((current, start));
+            edges.Add(current, start);
         }
-
-        return edges;
     }
 
-    private static void Add(List<(Vector2, Vector2)> edges, ref Vector2 current, Vector2 next)
+    private static void Add<T>(ref T edges, ref Vector2 current, Vector2 next)
+        where T : struct, IEdges
     {
         if (next != current)
         {
-            edges.Add((current, next));
+            edges.Add(current, next);
         }
 
         current = next;
