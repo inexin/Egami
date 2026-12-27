@@ -155,7 +155,9 @@ public sealed class ContourMeasure
     public void AddSegment(PathBuilder builder, float start, float end, bool startWithMove = true)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        AddSegment(builder, (double)start, end, startWithMove);
+
+        // Length is the exact length rounded to a float, so it can lie just short of it and still means the end.
+        AddSegment(builder, (double)start, end >= Length ? ExactLength : end, startWithMove);
     }
 
     internal void AddSegment(PathBuilder builder, double start, double end, bool startWithMove)

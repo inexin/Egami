@@ -264,7 +264,14 @@ public readonly record struct RoundRect
     public RoundRect Inflate(float delta)
     {
         CornerRadii r = Radii;
-        return new RoundRect(Bounds.Inflate(delta, delta), new CornerRadii(Grow(r.TopLeft, delta), Grow(r.TopRight, delta), Grow(r.BottomRight, delta), Grow(r.BottomLeft, delta)), Shapes);
+        RectF grown = Bounds.Inflate(delta, delta);
+        if (delta < 0 && grown.IsEmpty)
+        {
+            // Shrunk past its size. The constructor would turn a negative size around.
+            return new RoundRect(new RectF(Bounds.Center.X, Bounds.Center.Y, 0, 0), default(CornerRadii), Shapes);
+        }
+
+        return new RoundRect(grown, new CornerRadii(Grow(r.TopLeft, delta), Grow(r.TopRight, delta), Grow(r.BottomRight, delta), Grow(r.BottomLeft, delta)), Shapes);
     }
 
     /// <inheritdoc/>

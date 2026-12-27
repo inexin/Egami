@@ -38,6 +38,7 @@ internal static partial class Stroker
             smooth.RemoveAt(smooth.Count - 1);
         }
 
+        bool ring = closed;
         if (closed && points.Count > 1)
         {
             // Round to the start again. A closed contour of two points goes out and back: an open line with joins where caps
@@ -47,7 +48,7 @@ internal static partial class Stroker
             closed = points.Count > 3;
         }
 
-        WidthCurve curve = buffers.Fixed ?? Lay(points, closed, profile, buffers);
+        WidthCurve curve = buffers.Fixed ?? Lay(points, ring, profile, buffers);
         if (buffers.LayOnly)
         {
             return;
@@ -72,7 +73,8 @@ internal static partial class Stroker
 
         if (kept.Count < 2 || keptLeft.Count < 2)
         {
-            UnevenDot(kept[0].Point, stroke.Cap, keptLeft[0].Radius, kept[0].Radius, tolerance, builder);
+            // One disc covers the whole stroke. A contour with length has that disc for its outline, whatever the caps.
+            UnevenDot(kept[0].Point, points.Count > 1 ? LineCap.Round : stroke.Cap, keptLeft[0].Radius, kept[0].Radius, tolerance, builder);
             return;
         }
 

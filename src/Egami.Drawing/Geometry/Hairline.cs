@@ -139,11 +139,13 @@ internal static class Hairline
     private static void Diamonds(List<Vector2> points, PathBuilder builder)
     {
         Span<Vector2> corners = stackalloc Vector2[8];
-        Span<Vector2> hull = stackalloc Vector2[9];
+        // Room for every point of both chains: coordinates near the float range make the turn tests NaN, which removes none.
+        Span<Vector2> hull = stackalloc Vector2[16];
         for (int k = 0; k < points.Count - 1; k++)
         {
             Vector2 a = points[k], b = points[k + 1];
-            if (a == b)
+            // A transform can overflow a point to infinity, which has no place to draw.
+            if (a == b || !float.IsFinite(a.X + a.Y) || !float.IsFinite(b.X + b.Y))
             {
                 continue;
             }
