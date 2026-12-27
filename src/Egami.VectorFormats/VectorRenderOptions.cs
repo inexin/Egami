@@ -49,12 +49,16 @@ public sealed record class VectorRenderOptions
     /// <summary>Gets the colour the raster starts with, under the page's own background; white by default, as paper.</summary>
     public RgbaF32 Background { get; init; } = new(1, 1, 1, 1);
 
-    /// <summary>Gets the fonts text is laid out with, or <see langword="null"/>, the default, for <see cref="FontCollection.System"/>.</summary>
+    /// <summary>
+    /// Gets the fonts text is laid out with, text inside SVG pictures too, or <see langword="null"/>, the default, for
+    /// <see cref="FontCollection.System"/>.
+    /// </summary>
     public FontCollection? Fonts { get; init; }
 
     /// <summary>
     /// Gets faces to use for faces the fonts lack, by name (case-insensitive), tried after the built-in table of
-    /// metric-compatible open fonts (Arial to Liberation Sans, Calibri to Carlito and so on).
+    /// metric-compatible open fonts (Arial to Liberation Sans, Calibri to Carlito and so on). Text inside SVG pictures does not
+    /// use them.
     /// </summary>
     public IReadOnlyDictionary<string, string>? FontSubstitutions { get; init; }
 
