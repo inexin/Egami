@@ -1,5 +1,8 @@
+using Egami.Colors;
+using Egami.Formats;
 using Egami.Metadata;
 using Egami.Pixels;
+using Egami.Quantization;
 
 namespace Egami.Cli.Tests;
 
@@ -51,6 +54,77 @@ public sealed class CommandTests : IDisposable
         Assert.Equal(ExitCodes.Usage, run.Code);
         Assert.Contains("at least 16", run.Error, StringComparison.Ordinal);
         Assert.False(File.Exists(_tool.PathOf("out.dcm")));
+    }
+
+    [Fact]
+    public void MontageKeepsTheColorsOfAProfiledPicture()
+    {
+        using (Raster<Rgba8> image = Raster.Create<Rgba8>(16, 16, new Rgba8(200, 40, 40, 255)))
+        {
+            image.Metadata.IccProfile = ColorProfile.DisplayP3.ToIcc();
+            image.Save(_tool.PathOf("p3.png"));
+        }
+
+        ToolRun run = _tool.Run("montage", "p3.png", "--tile", "16x16", "-o", "sheet.png");
+
+        Assert.True(run.Code == 0, run.Error);
+        using Raster<Rgba8> sheet = Raster.Load<Rgba8>(_tool.PathOf("sheet.png"));
+        using Raster<Rgba8> expected = Raster.Load<Rgba8>(_tool.PathOf("p3.png"), options: new ReaderOptions { ConvertColorTo = ColorProfile.Srgb });
+        Assert.NotEqual(new Rgba8(200, 40, 40, 255), expected.GetPixel(0, 0));
+        Assert.Equal(expected.GetPixel(8, 8), sheet.GetPixel(sheet.Width / 2, sheet.Height / 2));
+    }
+
+    [Theory]
+    [InlineData("bmp")]
+    [InlineData("tif")]
+    public void APaletteWithTransparencyStaysTransparent(string extension)
+    {
+        SaveIndexed("in.png", transparent: true);
+
+        ToolRun run = _tool.Run("convert", "in.png", "-o", "out." + extension);
+
+        Assert.True(run.Code == 0, run.Error);
+        using Raster<Rgba8> image = Raster.Load<Rgba8>(_tool.PathOf("out." + extension));
+        Assert.Equal(0, image.GetPixel(0, 0).A);
+    }
+
+    [Fact]
+    public void StrippingAPalettePictureKeepsItsProfile()
+    {
+        SaveIndexed("in.png", transparent: false);
+
+        ToolRun run = _tool.Run("convert", "in.png", "-o", "out.png", "--strip");
+
+        Assert.True(run.Code == 0, run.Error);
+        using Raster image = Raster.Load(_tool.PathOf("out.png"));
+        Assert.False(image.Metadata.IccProfile.IsEmpty);
+        Assert.Empty(image.Metadata.Text);
+        Assert.Equal(3, File.ReadAllBytes(_tool.PathOf("out.png"))[25]);
+    }
+
+    [Fact]
+    public void APalettePictureConvertsInPlace()
+    {
+        SaveIndexed("in.png", transparent: false);
+
+        ToolRun run = _tool.Run("convert", "in.png", "-o", "in.png", "--in-place");
+
+        Assert.True(run.Code == 0, run.Error);
+    }
+
+    // Two entries, the first at the top-left corner, with a profile and a title.
+    private void SaveIndexed(string name, bool transparent)
+    {
+        using Raster<Rgba8> image = Raster.Create<Rgba8>(8, 8, new Rgba8(10, 200, 30, 255));
+        for (int i = 0; i < 16; i++)
+        {
+            image.SetPixel(i % 4, i / 4, new Rgba8(200, 40, 40, transparent ? (byte)0 : (byte)255));
+        }
+
+        using IndexedImage indexed = image.ToIndexed();
+        indexed.Metadata.IccProfile = ColorProfile.DisplayP3.ToIcc();
+        indexed.Metadata.Text.Add(new TextEntry("Title", "t"));
+        indexed.Save(_tool.PathOf(name));
     }
 
     // Frames of 8x8 pixels, each one gray level.
