@@ -65,7 +65,7 @@ internal sealed partial class LineBuilder
     /// <summary>
     /// The line ends <see cref="LineFill.Optimal"/> chooses from <paramref name="start"/> to the paragraph's end: the first line
     /// <paramref name="first"/> wide, the others <paramref name="following"/>, indents included. Each run of text between mandatory breaks is
-    /// broken on its own.
+    /// broken on its own. The plan stops after a piece too wide for any line: whatever breaks it plans again from there.
     /// </summary>
     public List<OptimalBreak> OptimalEnds(int start, float first, float following)
     {
@@ -77,8 +77,15 @@ internal sealed partial class LineBuilder
         while (segmentStart < _text.Length)
         {
             candidates.Clear();
-            Candidates(segmentStart, options, candidates);
-            BreakSegment(segmentStart, candidates, Room(firstLine ? first : following, segmentStart), Less(following, RestIndent), options, ends);
+            float room = Room(firstLine ? first : following, segmentStart);
+            float rest = Less(following, RestIndent);
+            Candidates(segmentStart, options, candidates, Math.Max(room, rest));
+            BreakSegment(segmentStart, candidates, room, rest, options, ends);
+            if (!candidates[^1].Forced)
+            {
+                break;
+            }
+
             segmentStart = candidates[^1].Index;
             firstLine = false;
         }
@@ -196,8 +203,10 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>Collects the candidates after <paramref name="start"/> up to and including the next mandatory break: the
-    /// paragraph's break opportunities and, with <see cref="Hyphens.Auto"/>, the hyphenation points between them.</summary>
-    private void Candidates(int start, OptimalLineOptions options, List<Candidate> candidates)
+    /// paragraph's break opportunities and, with <see cref="Hyphens.Auto"/>, the hyphenation points between them. With a
+    /// <paramref name="widest"/> line, they stop at the first whose piece since the one before is overfull on such a line,
+    /// which every breaking must end a line with.</summary>
+    private void Candidates(int start, OptimalLineOptions options, List<Candidate> candidates, float widest = float.PositiveInfinity)
     {
         LineBreak[] breaks = _paragraph.Breaks;
         HyphenationOptions? auto = _paragraph.Style.Hyphens == Hyphens.Auto ? _paragraph.Style.Hyphenation : null;
@@ -218,6 +227,10 @@ internal sealed partial class LineBuilder
                     if (point > start)
                     {
                         candidates.Add(new Candidate(point, options.HyphenPenalty, true, true, false, point, HyphenWidth(point)));
+                        if (TooWide(start, candidates, widest, options))
+                        {
+                            return;
+                        }
                     }
                 }
             }
@@ -242,8 +255,21 @@ internal sealed partial class LineBuilder
                 candidates.Add(new Candidate(b.Index, 0, false, false, false, contentEnd));
             }
 
+            if (TooWide(start, candidates, widest, options))
+            {
+                return;
+            }
+
             previous = b.Index;
         }
+    }
+
+    private bool TooWide(int start, List<Candidate> candidates, float widest, OptimalLineOptions options)
+    {
+        int from = candidates.Count > 1 ? candidates[^2].Index : start;
+        Candidate c = candidates[^1];
+        return float.IsFinite(widest) && _m.Width(from, Math.Max(from, c.ContentEnd)) + c.Hyphen > widest
+            && Ratio(from, c, widest, options, out _) < -1;
     }
 
     /// <summary>
@@ -322,7 +348,7 @@ internal sealed partial class LineBuilder
                             Total = best[k],
                             Previous = bestFrom[k],
                         });
-                        if (candidate.Forced)
+                        if (candidate.Forced || c == candidates.Count - 1)
                         {
                             if (last < 0 || best[k] < nodes[last].Total)
                             {
@@ -342,7 +368,11 @@ internal sealed partial class LineBuilder
                 // The tolerance passes trade a little cost for speed, as in TeX: a pass may settle for breaks that cost more
                 // than greedy filling's, which may have a line past the tolerance. Then the greedy breaks win.
                 List<int> greedy = [];
-                if (Greedy(start, candidates, first, following, options, maxHyphens, greedy) < nodes[last].Total)
+                double cost = Greedy(start, candidates, first, following, options, maxHyphens, greedy, out bool overfull, out bool unstretchable);
+                // Lines that cannot stretch all cost the same, so of equal totals the greedy one has the fuller lines first. An
+                // overfull line costs the greedy breaks nothing, so they never beat a result without one.
+                if ((cost < nodes[last].Total || (unstretchable && cost == nodes[last].Total))
+                    && (!overfull || HasOverfullLine(candidates, nodes, last, first, following, options)))
                 {
                     foreach (int c in greedy)
                     {
@@ -371,8 +401,10 @@ internal sealed partial class LineBuilder
     /// The breaks greedy filling would choose in the run (each line to the furthest candidate that fits, or the first when none
     /// does), added to <paramref name="picks"/>, and their total demerits, an overfull line costing nothing.
     /// </summary>
-    private double Greedy(int start, List<Candidate> candidates, float first, float following, OptimalLineOptions options, int maxHyphens, List<int> picks)
+    private double Greedy(int start, List<Candidate> candidates, float first, float following, OptimalLineOptions options, int maxHyphens, List<int> picks, out bool overfull, out bool unstretchable)
     {
+        overfull = false;
+        unstretchable = false;
         Node from = new() { Position = start, Candidate = -1, Fitness = Fitness.Decent };
         double total = 0;
         int c = 0;
@@ -380,6 +412,7 @@ internal sealed partial class LineBuilder
         {
             float width = from.Candidate < 0 ? first : following;
             int chosen = -1;
+            int allowed = -1;
             double chosenRatio = 0;
             bool chosenRagged = false;
             for (int k = c; k < candidates.Count; k++)
@@ -389,6 +422,7 @@ internal sealed partial class LineBuilder
                     continue;
                 }
 
+                allowed = allowed < 0 ? k : allowed;
                 double ratio = Ratio(from.Position, candidates[k], width, options, out bool ragged);
                 if (ratio < -1)
                 {
@@ -406,14 +440,17 @@ internal sealed partial class LineBuilder
             Fitness fitness = Fitness.Decent;
             if (chosen < 0)
             {
-                chosen = c;
-                candidate = candidates[c];
+                // Nothing fits: the first break that may be taken, never a hyphenation point past the limit of lines in a row.
+                chosen = allowed < 0 ? c : allowed;
+                candidate = candidates[chosen];
+                overfull = true;
             }
             else
             {
                 candidate = candidates[chosen];
                 fitness = FitnessOf(chosenRatio);
                 total += Demerits(from, candidate, Badness(chosenRatio, chosenRagged), fitness, options);
+                unstretchable |= double.IsPositiveInfinity(chosenRatio);
             }
 
             picks.Add(chosen);
@@ -423,6 +460,20 @@ internal sealed partial class LineBuilder
         }
 
         return total;
+    }
+
+    private bool HasOverfullLine(List<Candidate> candidates, List<Node> nodes, int last, float first, float following, OptimalLineOptions options)
+    {
+        for (int n = last; nodes[n].Candidate >= 0; n = nodes[n].Previous)
+        {
+            Node from = nodes[nodes[n].Previous];
+            if (Ratio(from.Position, candidates[nodes[n].Candidate], from.Candidate < 0 ? first : following, options, out _) < -1)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void Offer(Node from, int fromIndex, Candidate candidate, double demerits, Fitness fitness, int maxHyphens, double[] best, int[] bestFrom, double[] least, bool artificial = false)
@@ -454,11 +505,11 @@ internal sealed partial class LineBuilder
         natural -= EdgeTrim(start, end);
         if (candidate.Hyphen == 0)
         {
-            natural -= EndTrim(start, end, TextSpacingTrim.AllowEnd) + HangingEnd(start, end);
+            natural -= EndGiveUp(start, end);
         }
         bool justified = _paragraph.Style.Align == TextAlign.Justify && _paragraph.Style.Justify != TextJustify.None;
         float[]? stretch = justified ? Stretch() : null;
-        double spaces = stretch is null ? 0 : stretch[end] - stretch[AfterLastTab(start, end)];
+        double spaces = stretch is null ? 0 : RunningSums.Between(stretch, Breaks.StretchBlocks, AfterLastTab(start, end), end);
         bool last = candidate.Forced && AlignsLast(candidate.Index, true);
         if (natural > width + Epsilon)
         {
@@ -486,7 +537,7 @@ internal sealed partial class LineBuilder
         // A justified line without word spaces cannot stretch: infinitely bad unless full, as an underfull box in TeX.
         ragged = !justified;
         double room = ragged ? 2 * _paragraph.Styles[0].Size : spaces;
-        return room > 0 ? Math.Max(0, width - natural) / room : double.PositiveInfinity;
+        return room > 0 ? Math.Max(0, width - natural) / room : width - natural <= Epsilon ? 0 : double.PositiveInfinity;
     }
 
     /// <summary>How much <paramref name="draft"/>'s word spaces may shrink when <see cref="Finish"/> justifies it: the share
@@ -509,7 +560,7 @@ internal sealed partial class LineBuilder
         }
 
         float[] stretch = Stretch();
-        return (stretch[draft.ContentEnd] - stretch[AfterLastTab(draft.Start, draft.ContentEnd)]) * (2f / 3);
+        return RunningSums.Between(stretch, Breaks.StretchBlocks, AfterLastTab(draft.Start, draft.ContentEnd), draft.ContentEnd) * (2f / 3);
     }
 
     /// <summary>TeX's badness, 100 |r|^3, or for ragged lines 100 r^2 (the squared space left), capped at 10000 (infinitely
@@ -576,20 +627,16 @@ internal sealed partial class LineBuilder
         }
 
         float[] sums = new float[_text.Length + 1];
-        float sum = 0;
+        double[]? blocks = RunningSums.Blocks(_text.Length);
         bool noBreak = _paragraph.Style.StretchNoBreakSpaces;
         for (int i = 0; i < _text.Length; i++)
         {
-            if (Rune.DecodeFromUtf16(_text.AsSpan(i), out Rune rune, out _) == System.Buffers.OperationStatus.Done
-                && AdvanceTable.IsWordSeparator(rune.Value) && (noBreak || rune.Value != 0xA0))
-            {
-                sum += _m.Advance[i] / 2;
-            }
-
-            sums[i + 1] = sum;
+            bool separator = Rune.DecodeFromUtf16(_text.AsSpan(i), out Rune rune, out _) == System.Buffers.OperationStatus.Done
+                && AdvanceTable.IsWordSeparator(rune.Value) && (noBreak || rune.Value != 0xA0);
+            RunningSums.Add(sums, blocks, i, separator ? _m.Advance[i] / 2 : 0);
         }
 
-        state.Stretch = sums;
+        (state.Stretch, state.StretchBlocks) = (sums, blocks);
         return sums;
     }
 }

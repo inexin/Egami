@@ -140,7 +140,22 @@ public sealed record class RubyOptions
 }
 
 /// <summary>A piece of an annotation's ruby text shaped in one font and orientation.</summary>
-internal readonly record struct RubySegment(Font Font, GlyphBuffer Glyphs, bool Upright, float Advance);
+internal readonly record struct RubySegment(Font Font, GlyphBuffer Glyphs, bool Upright, float Advance)
+{
+    /// <summary>The first grapheme cluster of the ruby text the segment holds, its count of them, and how many stand before
+    /// the segment on the line.</summary>
+    public int First { get; init; }
+
+    public int Count { get; init; }
+
+    public int VisualFirst { get; init; }
+
+    /// <summary>The bidi level of the segment's text.</summary>
+    public byte Level { get; init; }
+
+    /// <summary>Where the ruby text's cluster <paramref name="cluster"/>, one of the segment's, stands on the line.</summary>
+    public int VisualCluster(int cluster) => VisualFirst + ((Level & 1) != 0 ? First + Count - 1 - cluster : cluster - First);
+}
 
 /// <summary>
 /// A ruby box on a line: annotations <see cref="First"/> to <see cref="Last"/> laid out as one group over the base
@@ -190,6 +205,7 @@ internal sealed class RubyTable
     private readonly (int First, int Last)[] _chains;
     private readonly float[] _full;
     private readonly float[] _extraBefore;
+    private readonly double[]? _extraBlocks;
 
     private RubyTable(string text, AdvanceTable measures, RubyOptions options, RubyAnnotation[] annotations, Entry[] entries, bool vertical)
     {
@@ -231,9 +247,10 @@ internal sealed class RubyTable
             _extraBefore[annotations[_chains[c].Last].End] += _full[c];
         }
 
+        _extraBlocks = RunningSums.Blocks(n);
         for (int i = 0; i < n; i++)
         {
-            _extraBefore[i + 1] += _extraBefore[i];
+            RunningSums.Add(_extraBefore, _extraBlocks, i, _extraBefore[i + 1]);
         }
     }
 
@@ -348,7 +365,8 @@ internal sealed class RubyTable
     }
 
     /// <summary>Shapes ruby text: clusters in the font CSS matching picks, upright or sideways in vertical lines (always upright
-    /// for an inter-character column), one segment per font and orientation. Also returns the grapheme starts and the end.</summary>
+    /// for an inter-character column), one segment per font, orientation and bidi level (UAX #9, the text's own first strong
+    /// character setting its direction), in visual order. Also returns the grapheme starts and the end.</summary>
     private static (RubySegment[] Segments, int[] Clusters) Shape(string text, ResolvedStyle style, ParagraphStyle paragraph, FontCache fonts, bool column)
     {
         List<RubySegment> segments = [];
@@ -358,37 +376,91 @@ internal sealed class RubyTable
             return ([], [0]);
         }
 
+        // Only text that may run right to left needs its levels resolved.
+        BidiResult? bidi = MayRunRightToLeft(text) ? Bidi.Resolve(text) : null;
         int segmentStart = 0;
+        int segmentFirst = 0;
         Font segmentFont = default;
         bool segmentUpright = false;
+        byte segmentLevel = 0;
         foreach (TextSegment cluster in TextSegmenter.Graphemes(text))
         {
             clusters.Add(cluster.Start);
             int cp = TextSegmenter.CodePointAt(text, cluster.Start, out _);
             Font font = Itemizer.ChooseFont(text.AsSpan(cluster.Start, cluster.Length), style, paragraph.Fallback, Script.Common, fonts);
             bool upright = column || Itemizer.IsUpright(paragraph, cp);
-            if (cluster.Start > 0 && (font != segmentFont || upright != segmentUpright))
+            // Upright characters read down the line in their order.
+            byte level = upright || bidi is null ? (byte)0 : bidi.Levels[cluster.Start];
+            if (cluster.Start > 0 && (font != segmentFont || upright != segmentUpright || level != segmentLevel))
             {
-                segments.Add(ShapeSegment(text, segmentStart, cluster.Start, segmentFont, segmentUpright, style));
-                segmentStart = cluster.Start;
+                int count = clusters.Count - 1 - segmentFirst;
+                segments.Add(ShapeSegment(text, segmentStart, cluster.Start, segmentFont, segmentUpright, segmentLevel, style) with { First = segmentFirst, Count = count });
+                (segmentStart, segmentFirst) = (cluster.Start, clusters.Count - 1);
             }
 
-            (segmentFont, segmentUpright) = (font, upright);
+            (segmentFont, segmentUpright, segmentLevel) = (font, upright, level);
         }
 
-        segments.Add(ShapeSegment(text, segmentStart, text.Length, segmentFont, segmentUpright, style));
+        segments.Add(ShapeSegment(text, segmentStart, text.Length, segmentFont, segmentUpright, segmentLevel, style) with { First = segmentFirst, Count = clusters.Count - segmentFirst });
+        bidi?.Dispose();
+        VisualOrder(segments);
         clusters.Add(text.Length);
         return ([.. segments], [.. clusters]);
     }
 
-    private static RubySegment ShapeSegment(string text, int start, int end, Font font, bool upright, ResolvedStyle style)
+    /// <summary>Whether a text holds a character that may be resolved right to left: from the Hebrew, Arabic and other
+    /// right-to-left blocks, a surrogate, or a bidi control.</summary>
+    private static bool MayRunRightToLeft(string text)
+    {
+        ReadOnlySpan<char> s = text;
+        return s.IndexOfAnyInRange('\u0590', '\u08FF') >= 0 || s.IndexOfAnyInRange('\uFB1D', '\uFEFF') >= 0
+            || s.IndexOfAnyInRange('\uD800', '\uDFFF') >= 0 || s.IndexOfAnyInRange('\u200F', '\u202E') >= 0 || s.IndexOfAnyInRange('\u2067', '\u2069') >= 0;
+    }
+
+    /// <summary>UAX #9 L2 over the segments, then where each one's clusters stand on the line.</summary>
+    private static void VisualOrder(List<RubySegment> segments)
+    {
+        int highest = 0, lowestOdd = int.MaxValue;
+        foreach (RubySegment s in segments)
+        {
+            highest = Math.Max(highest, s.Level);
+            lowestOdd = Math.Min(lowestOdd, s.Level | 1);
+        }
+
+        for (int level = highest; level >= lowestOdd; level--)
+        {
+            for (int a = 0; a < segments.Count; a++)
+            {
+                int b = a;
+                while (b < segments.Count && segments[b].Level >= level)
+                {
+                    b++;
+                }
+
+                if (b > a)
+                {
+                    segments.Reverse(a, b - a);
+                    a = b;
+                }
+            }
+        }
+
+        int before = 0;
+        for (int i = 0; i < segments.Count; i++)
+        {
+            segments[i] = segments[i] with { VisualFirst = before };
+            before += segments[i].Count;
+        }
+    }
+
+    private static RubySegment ShapeSegment(string text, int start, int end, Font font, bool upright, byte level, ResolvedStyle style)
     {
         GlyphBuffer glyphs = new();
         RunProperties properties = new()
         {
             Language = style.Language,
             Features = style.Features,
-            Direction = upright ? TextDirection.TopToBottom : TextDirection.LeftToRight,
+            Direction = upright ? TextDirection.TopToBottom : (level & 1) != 0 ? TextDirection.RightToLeft : TextDirection.LeftToRight,
         };
         TextShaper.ShapeRun(text, start, end - start, font, properties, glyphs);
         float advance = 0;
@@ -397,7 +469,7 @@ internal sealed class RubyTable
             advance += upright ? -p.YAdvance : p.XAdvance;
         }
 
-        return new RubySegment(font, glyphs, upright, advance);
+        return new RubySegment(font, glyphs, upright, advance) { Level = level };
     }
 
     /// <summary>The non-mandatory break opportunities a ruby base removes: inside an annotation, and with
@@ -432,7 +504,7 @@ internal sealed class RubyTable
             return 0;
         }
 
-        float extra = _extraBefore[end] - _extraBefore[start];
+        float extra = RunningSums.Between(_extraBefore, _extraBlocks, start, end);
         int a1 = _annotationAt[start];
         int a2 = _annotationAt[end - 1];
         int c1 = a1 < 0 ? -1 : _chainOf[a1];
@@ -560,7 +632,7 @@ internal sealed class RubyTable
         return false;
     }
 
-    private float BaseWidth(int start, int end) => _m.Prefix[end] - _m.Prefix[start];
+    private float BaseWidth(int start, int end) => _m.Width(start, end);
 
     /// <summary>The box of annotations <paramref name="p"/> to <paramref name="q"/> as one group on a line whose content is
     /// <c>[lineStart, lineEnd)</c>.</summary>
