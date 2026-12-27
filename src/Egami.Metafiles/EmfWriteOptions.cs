@@ -64,7 +64,8 @@ public sealed record class EmfWriteOptions
 
     /// <summary>
     /// Gets the resolution of fallback images (calls EMF cannot express, drawn by Egami and embedded as bitmaps), in image pixels
-    /// per device unit. Defaults to 2.
+    /// per device unit. Defaults to 2. An image that holds a layer with a filter or a backdrop filter is drawn at one pixel per
+    /// device unit whatever this is, so that the filter's sizes, which are in pixels, are those of a raster canvas.
     /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is not positive and finite.</exception>
     public float FallbackScale

@@ -75,7 +75,7 @@ public sealed partial class EmfCanvas
         Matrix3x2 m = Matrix;
         RectF local = path?.Bounds ?? rect;
         float scale = MathF.Sqrt(MathF.Abs(m.GetDeterminant()));
-        float outset = (stroke is null ? 1 : (MathF.Max(stroke.Width * scale, 1) * MathF.Max(stroke.MiterLimit, 1) / 2) + 1) + Reach(paint);
+        float outset = (stroke is null ? 1 : (MathF.Max(stroke.Width * MaxScale(m), 1) * MathF.Max(stroke.MiterLimit, 1) / 2) + 1) + Reach(paint);
         if (Recording() || _quiet == 0)
         {
             paint = Owned(paint);
@@ -137,7 +137,7 @@ public sealed partial class EmfCanvas
         RgbaF32? constant = Constant(paint);
         if (Unsupported(paint, constant) is string what)
         {
-            Fallback(local, outset, Draw, what, backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(local, outset, Draw, what, backdrop: paint.BlendMode != BlendMode.SourceOver, removes: RemovesAlpha(paint.BlendMode));
             return;
         }
 
@@ -231,6 +231,14 @@ public sealed partial class EmfCanvas
                 Fallback(local, outset, Draw, reason ?? $"a {paint.GetType().Name}", plus: false);
             }
         }
+    }
+
+    /// <summary>The most a transform stretches any direction (its larger singular value), which bounds how far a stroke reaches.</summary>
+    private static float MaxScale(Matrix3x2 m)
+    {
+        double squares = ((double)m.M11 * m.M11) + ((double)m.M12 * m.M12) + ((double)m.M21 * m.M21) + ((double)m.M22 * m.M22);
+        double det = ((double)m.M11 * m.M22) - ((double)m.M12 * m.M21);
+        return (float)Math.Sqrt((squares + Math.Sqrt(Math.Max(0, (squares * squares) - (4 * det * det)))) / 2);
     }
 
     /// <summary>A stroke's outline without overlaps, or with them when there are too many to resolve.</summary>
@@ -398,7 +406,7 @@ public sealed partial class EmfCanvas
             _file.Miter = miter;
         }
 
-        float outset = MathF.Max(stroke.Width * scale, 1) * MathF.Max(stroke.MiterLimit, 1) / 2;
+        float outset = MathF.Max(stroke.Width * MaxScale(m), 1) * MathF.Max(stroke.MiterLimit, 1) / 2;
         _w.Gdi(64, Bounds16(device.Inflate(outset, outset))); // EMR_STROKEPATH
     }
 
@@ -555,14 +563,17 @@ public sealed partial class EmfCanvas
         RecordBuffer b = new(64);
         b.U32(0).U32(0).U32(0).U32(0); // no bitmap
         float[]? dashes = Intervals(stroke);
-        if (stroke.IsHairline)
+        if (stroke.IsHairline && dashes is null)
         {
             b.U32(0).U32(1).U32(0).U32(ColorRef(color)).U32(0).U32(0); // PS_COSMETIC | PS_SOLID, width 1, BS_SOLID
             return _w.GdiObject(95, b.Span, SelectedCheck);
         }
 
+        // A dashed hairline is a pen one device pixel wide with flat ends: GDI's cosmetic pens have no dashes in these units.
+        float width = stroke.IsHairline ? 1 / MathF.Max(scale, 1e-6f) : stroke.Width;
+
         uint style = 0x00010000; // PS_GEOMETRIC
-        style |= stroke.Cap switch { LineCap.Butt => 0x200u, LineCap.Square => 0x100u, _ => 0u }; // PS_ENDCAP_FLAT, _SQUARE, _ROUND
+        style |= (stroke.IsHairline ? LineCap.Butt : stroke.Cap) switch { LineCap.Butt => 0x200u, LineCap.Square => 0x100u, _ => 0u }; // PS_ENDCAP_FLAT, _SQUARE, _ROUND
         style |= stroke.Join switch { LineJoin.Miter => 0x2000u, LineJoin.Bevel => 0x1000u, _ => 0u }; // PS_JOIN_MITER, _BEVEL, _ROUND
         List<uint>? entries = null;
         if (dashes is not null)
@@ -571,7 +582,7 @@ public sealed partial class EmfCanvas
             entries = [.. Rotate(dashes, stroke.Dash!.Phase).Select(v => (uint)Math.Clamp(MathF.Round(v * _file.Factor), 0, int.MaxValue))];
         }
 
-        b.U32(style).U32((uint)Math.Max(1, Fix(stroke.Width))).U32(0).U32(ColorRef(color)).U32(0).U32((uint)(entries?.Count ?? 0));
+        b.U32(style).U32((uint)Math.Max(1, Fix(width))).U32(0).U32(ColorRef(color)).U32(0).U32((uint)(entries?.Count ?? 0));
         foreach (uint e in entries ?? [])
         {
             b.U32(e);

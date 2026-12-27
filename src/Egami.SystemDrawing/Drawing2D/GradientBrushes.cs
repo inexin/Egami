@@ -520,14 +520,24 @@ public sealed partial class PathGradientBrush : Brush
         Rgba8[] surround = [.. _surround.Select(SolidBrush.Rgba)];
         GradientStop[]? stops = null;
         bool preset = _settings.Preset is not null;
-        bool plain = !preset && _settings.Factors is [1] && _settings.Positions is [0];
-        if (!plain)
+        (float, float)[]? blend = null;
+
+        // Positions run from the boundary (0) to the center (1); a factor mixes from the surround (0) to the center color (1).
+        if (preset)
         {
-            // Positions run from the boundary (0) to the center (1); a factor mixes from the surround (0) to the center color (1).
             stops = _settings.Stops(_surround[0], CenterColor, false);
         }
+        else if (_settings.Factors is [float only])
+        {
+            // One factor mixes the whole brush alike, but for the default, a factor of 1 at 0, which is the plain ramp.
+            blend = only == 1 && _settings.Positions is [0] ? null : [(0, only), (1, only)];
+        }
+        else
+        {
+            blend = [.. _settings.Positions.Zip(_settings.Factors)];
+        }
 
-        Mesh? mesh = GdiPlusBrushes.PathGradient(boundary, new Vector2(CenterPoint.X, CenterPoint.Y), SolidBrush.Rgba(CenterColor), surround, stops, Brushspace * graphics.ShapeTransform, preset);
+        Mesh? mesh = GdiPlusBrushes.PathGradient(boundary, new Vector2(CenterPoint.X, CenterPoint.Y), SolidBrush.Rgba(CenterColor), surround, stops, Brushspace * graphics.ShapeTransform, preset, blend);
         return new(null, mesh);
     }
 

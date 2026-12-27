@@ -40,8 +40,14 @@ internal sealed partial class GdiPlayer
                     int xSrc = I32(r, 44), ySrc = I32(r, 48);
                     Raster<Rgba8>? image = r.Length >= 100 && U32(r, 88) > 0 ? Dib(r, U32(r, 80), I32(r, 84), I32(r, 88), I32(r, 92), I32(r, 96)) : null;
                     int cxSrc = type == 77 && r.Length >= 108 ? I32(r, 100) : cx, cySrc = type == 77 && r.Length >= 108 ? I32(r, 104) : cy;
-                    Matrix3x2 xform = XForm(r, 52);
-                    RectF source = SourceRect(xform, xSrc, ySrc, cxSrc, cySrc);
+                    // A source given right to left or bottom to top mirrors against the destination, as GDI draws it.
+                    if (image is not null)
+                    {
+                        Unmirror(ref xSrc, ref cxSrc, ref x, ref cx);
+                        Unmirror(ref ySrc, ref cySrc, ref y, ref cy);
+                    }
+
+                    RectF source = SourceRect(XForm(r, 52), xSrc, ySrc, cxSrc, cySrc);
                     Blt(image, source, x, y, cx, cy, rop, offset);
                     break;
                 }
@@ -52,7 +58,11 @@ internal sealed partial class GdiPlayer
                     if (image is not null)
                     {
                         int xSrc = I32(r, 32), ySrc = I32(r, 36), cxSrc = I32(r, 40), cySrc = I32(r, 44);
-                        Blt(image, DibSource(image, xSrc, ySrc, cxSrc, cySrc, r, 48), I32(r, 24), I32(r, 28), I32(r, 72), I32(r, 76), U32(r, 68), offset);
+                        int x = I32(r, 24), y = I32(r, 28), cx = I32(r, 72), cy = I32(r, 76);
+                        Unmirror(ref xSrc, ref cxSrc, ref x, ref cx);
+                        int offBmi = I32(r, 48);
+                        bool topDown = offBmi >= 0 && offBmi <= r.Length - 12 && I32(r, offBmi + 8) < 0;
+                        Blt(image, DibSource(image, xSrc, ref ySrc, cxSrc, ref cySrc, ref y, ref cy, topDown), x, y, cx, cy, U32(r, 68), offset);
                     }
 
                     break;
@@ -64,7 +74,9 @@ internal sealed partial class GdiPlayer
                     if (image is not null)
                     {
                         int xSrc = I32(r, 32), ySrc = I32(r, 36), cxSrc = I32(r, 40), cySrc = I32(r, 44);
-                        RectF source = DibSource(image, xSrc, ySrc, cxSrc, cySrc, r, 48);
+                        int offBmi = I32(r, 48);
+                        bool topDown = offBmi >= 0 && offBmi <= r.Length - 12 && I32(r, offBmi + 8) < 0;
+                        RectF source = new(xSrc, topDown ? ySrc : image.Height - ySrc - cySrc, cxSrc, cySrc);
                         Vector2 at = new(I32(r, 24), I32(r, 28));
                         DrawPixels(image, source, at);
                     }
@@ -78,7 +90,14 @@ internal sealed partial class GdiPlayer
                     uint rop4 = U32(r, 40);
                     Raster<Rgba8>? image = Dib(r, U32(r, 80), I32(r, 84), I32(r, 88), I32(r, 92), I32(r, 96));
                     Raster<Rgba8>? mask = r.Length >= 128 ? Dib(r, U32(r, 108), I32(r, 112), I32(r, 116), I32(r, 120), I32(r, 124)) : null;
-                    RectF source = SourceRect(XForm(r, 52), I32(r, 44), I32(r, 48), cx, cy);
+                    int xSrc = I32(r, 44), ySrc = I32(r, 48), cxSrc = cx, cySrc = cy;
+                    if (image is not null)
+                    {
+                        Unmirror(ref xSrc, ref cxSrc, ref x, ref cx);
+                        Unmirror(ref ySrc, ref cySrc, ref y, ref cy);
+                    }
+
+                    RectF source = SourceRect(XForm(r, 52), xSrc, ySrc, cxSrc, cySrc);
                     MaskBlt(image, mask, source, new Vector2(I32(r, 100), I32(r, 104)), x, y, cx, cy, rop4, offset);
                     break;
                 }
@@ -138,14 +157,36 @@ internal sealed partial class GdiPlayer
     }
 
     /// <summary>
-    /// The source rectangle of StretchDIBits and SetDIBitsToDevice: their y counts from the bitmap's bottom for a bottom-up DIB.
+    /// Turns a negative source extent positive: the source then covers the pixels from the corner back, and the destination's
+    /// sign changes, which mirrors it (measured against StretchBlt).
     /// </summary>
-    private static RectF DibSource(Raster<Rgba8> image, int x, int y, int cx, int cy, ReadOnlySpan<byte> r, int offBmiAt)
+    private static void Unmirror(ref int source, ref int sourceExtent, ref int destination, ref int destinationExtent)
     {
-        int offBmi = I32(r, offBmiAt);
-        bool topDown = offBmi >= 0 && offBmi + 12 <= r.Length && I32(r, offBmi + 8) < 0;
-        float top = topDown ? y : image.Height - y - cy;
-        return new RectF(x, top, cx, cy);
+        if (sourceExtent < 0 && sourceExtent != int.MinValue)
+        {
+            source = unchecked(source + sourceExtent + 1);
+            sourceExtent = -sourceExtent;
+            destination = unchecked(destination + destinationExtent);
+            destinationExtent = unchecked(-destinationExtent);
+        }
+    }
+
+    /// <summary>
+    /// The source rectangle of StretchDIBits: its y counts from the bitmap's bottom for a bottom-up DIB. A negative height
+    /// takes the rows from one below the corner back and mirrors, whichever way the DIB runs (measured against StretchDIBits).
+    /// </summary>
+    private static RectF DibSource(Raster<Rgba8> image, int x, ref int y, int cx, ref int cy, ref int destination, ref int destinationExtent, bool topDown)
+    {
+        if (cy < 0 && cy != int.MinValue)
+        {
+            int top = unchecked(image.Height - y + 1);
+            cy = -cy;
+            destination = unchecked(destination + destinationExtent);
+            destinationExtent = unchecked(-destinationExtent);
+            return new RectF(x, top, cx, cy);
+        }
+
+        return new RectF(x, topDown ? y : image.Height - y - cy, cx, cy);
     }
 
     /// <summary>A DIB carried in an EMF record at the given offsets, or null.</summary>
@@ -261,6 +302,8 @@ internal sealed partial class GdiPlayer
             return;
         }
 
+        // A held PATINVERT fill comes before the bitmap.
+        FlushStipple(offset);
         Blit blit = new(image, source, dest, rop);
         if (_pending is Blit pending)
         {
@@ -270,7 +313,7 @@ internal sealed partial class GdiPlayer
                 return;
             }
 
-            Draw(pending);
+            DrawHeld(pending);
         }
 
         if (rop is SrcAnd or SrcInvert)
@@ -349,13 +392,19 @@ internal sealed partial class GdiPlayer
         if (_pending is Blit pending)
         {
             _pending = null;
-            if (pending.Previous is Blit previous)
-            {
-                Draw(previous);
-            }
-
-            Draw(pending);
+            DrawHeld(pending);
         }
+    }
+
+    /// <summary>Draws a blit that waited, after the one it was held with.</summary>
+    private void DrawHeld(Blit blit)
+    {
+        if (blit.Previous is Blit previous)
+        {
+            Draw(previous);
+        }
+
+        Draw(blit);
     }
 
     /// <summary>Draws a blit by its raster operation.</summary>
@@ -510,19 +559,20 @@ internal sealed partial class GdiPlayer
                 return true;
             }
 
-            if (pattern is not null && rop == PatInvert && _dc.Brush.Style == GdiBrush.Solid && _dc.Brush.Color.Equals(first.Color))
+            if (pattern is not null && rop == PatInvert && _dc.Brush.Style == GdiBrush.Solid && ColorOf(_dc.Brush).Equals(ColorOf(first)))
             {
                 _stipple = null;
                 if (pattern.Image is Raster<Rgba8> tile)
                 {
                     Raster<Rgba8> mask = tile.Copy();
+                    Rgba8 ink = ColorOf(first);
                     for (int y = 0; y < mask.Height; y++)
                     {
                         Span<Rgba8> row = mask.Row(y);
                         for (int x = 0; x < row.Length; x++)
                         {
                             bool zero = pattern.Bits is bool[] bits ? !bits[(y * mask.Width) + x] : row[x] is { R: < 128, G: < 128, B: < 128 };
-                            row[x] = zero ? first.Color : default;
+                            row[x] = zero ? ink : default;
                         }
                     }
 
@@ -530,7 +580,7 @@ internal sealed partial class GdiPlayer
                 }
                 else
                 {
-                    _canvas.FillRect(rect, new SolidPaint(first.Color) { Antialias = !_aliased });
+                    _canvas.FillRect(rect, new SolidPaint(ColorOf(first)) { Antialias = !_aliased });
                 }
 
                 return true;
@@ -633,6 +683,8 @@ internal sealed partial class GdiPlayer
                     Raster<Rgba8>? image = PackedDib(dib, 0);
                     if (image is not null)
                     {
+                        Unmirror(ref xSrc, ref cxSrc, ref xDest, ref cx);
+                        Unmirror(ref ySrc, ref cySrc, ref yDest, ref cy);
                         Blt(image, new RectF(xSrc, ySrc, cxSrc, cySrc), xDest, yDest, cx, cy, rop, offset);
                     }
 
@@ -648,8 +700,10 @@ internal sealed partial class GdiPlayer
                     {
                         int cySrc = S(p, 3), cxSrc = S(p, 4), ySrc = S(p, 5), xSrc = S(p, 6);
                         bool topDown = p.Length >= 22 + 12 && I32(p, 22 + 8) < 0;
-                        RectF source = new(xSrc, topDown ? ySrc : image.Height - ySrc - cySrc, cxSrc, cySrc);
-                        Blt(image, source, S(p, 10), S(p, 9), S(p, 8), S(p, 7), rop, offset);
+                        int x = S(p, 10), y = S(p, 9), cx = S(p, 8), cy = S(p, 7);
+                        Unmirror(ref xSrc, ref cxSrc, ref x, ref cx);
+                        RectF source = DibSource(image, xSrc, ref ySrc, cxSrc, ref cySrc, ref y, ref cy, topDown);
+                        Blt(image, source, x, y, cx, cy, rop, offset);
                     }
 
                     break;

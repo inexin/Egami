@@ -338,7 +338,8 @@ internal static class MetafileReader
                     }
                 }
 
-                if (type == PlusObject && (flags & 0x8000) != 0)
+                // [MS-EMFPLUS] 2.3.5.1: the continue flag is not set in the record that ends an object.
+                if (type == PlusObject && ((flags & 0x8000) != 0 || Ends(flags, dataSize)))
                 {
                     Continue(body.Span, flags, emfIndex, records, start + at);
                 }
@@ -357,6 +358,10 @@ internal static class MetafileReader
             }
         }
 
+        /// <summary>Whether an object record without the continue flag holds just what the pending object still lacks.</summary>
+        private bool Ends(ushort flags, long dataSize) =>
+            _pending is not null && (_pendingFlags & 0x7FFF) == flags && dataSize == _pending.Length - _pendingFilled;
+
         /// <summary>Adds one piece of a continued object: TotalObjectSize, then the piece's bytes.</summary>
         private void Continue(ReadOnlySpan<byte> body, ushort flags, int emfIndex, List<PlusRecord> records, long offset)
         {
@@ -366,8 +371,10 @@ internal static class MetafileReader
                 return;
             }
 
-            long total = U32(body, 0);
-            ReadOnlySpan<byte> piece = body[4..];
+            bool last = (flags & 0x8000) == 0;
+            long total = last ? _pending!.Length : U32(body, 0);
+            ReadOnlySpan<byte> piece = last ? body : body[4..];
+            flags |= 0x8000;
             if (_pending is null || (_pendingFlags & 0x7FFF) != (flags & 0x7FFF) || _pending.Length != total)
             {
                 if (_pending is not null && !_interrupted)
