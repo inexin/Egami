@@ -17,6 +17,18 @@ internal sealed class SvgGeometry(SvgReport report)
     /// <summary>Gets or sets the animated values that replace attribute values, or <see langword="null"/> for a static render.</summary>
     public SvgAnimationFrame? Frame { get; set; }
 
+    /// <summary>Gets or sets where the pixels of mixed calc() values are kept as they resolve, for Freeze; null keeps none.</summary>
+    public Dictionary<(SvgElement Element, string Name), float>? Mixed { get; set; }
+
+    /// <summary>Keeps what a length mixing a percentage and pixels came to.</summary>
+    public void Note(SvgElement element, string name, in SvgLength length, float pixels)
+    {
+        if (Mixed is not null && length.IsPercent && length.Offset != 0)
+        {
+            Mixed[(element, name)] = pixels;
+        }
+    }
+
     /// <summary>An attribute in no namespace as the resolver reads it: its animated value when there is one, else the element's.</summary>
     public string? Attribute(SvgElement element, string name) =>
         Frame is SvgAnimationFrame frame && frame.TryGet(element, name, out string? value) ? value : element.Attributes[name];
@@ -29,11 +41,20 @@ internal sealed class SvgGeometry(SvgReport report)
 
     /// <summary>Reads a length; a missing or unreadable one is <paramref name="fallback"/>.</summary>
     public float Length(SvgElement element, string name, in SvgLengthContext context, SvgAxis axis, float fallback) =>
-        Read(element, name, out SvgLength length) ? length.ToPixels(context, axis) : fallback;
+        Auto(element, name, context, axis) ?? fallback;
 
     /// <summary>Reads a length that may be <c>auto</c>; missing, <c>auto</c> or unreadable is <see langword="null"/>.</summary>
-    public float? Auto(SvgElement element, string name, in SvgLengthContext context, SvgAxis axis) =>
-        Read(element, name, out SvgLength length) ? length.ToPixels(context, axis) : null;
+    public float? Auto(SvgElement element, string name, in SvgLengthContext context, SvgAxis axis)
+    {
+        if (!Read(element, name, out SvgLength length))
+        {
+            return null;
+        }
+
+        float pixels = length.ToPixels(context, axis);
+        Note(element, name, length, pixels);
+        return pixels;
+    }
 
     /// <summary>Reads a length without resolving it; false when missing, auto or unreadable.</summary>
     public bool Read(SvgElement element, string name, out SvgLength length)

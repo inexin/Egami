@@ -124,7 +124,8 @@ public sealed partial class SvgDocument
 
         // The values of this moment, as a draw at this time resolves them.
         SvgReport report = new(strict: false);
-        SvgResolver resolver = new(this, report, _treeLanguages, frame) { MotionTransforms = new(IdentityComparer.Instance) };
+        Dictionary<(SvgElement, string), float> pixels = [];
+        SvgResolver resolver = new(this, report, _treeLanguages, frame) { MotionTransforms = new(IdentityComparer.Instance), GeometryPixels = pixels };
         resolver.Resolve();
 
         // Elements of other documents (SVG images) are left alone: only this document's are copied.
@@ -137,15 +138,7 @@ public sealed partial class SvgDocument
                     // An attributeName no XML attribute can have (a typo such as "fi~l", another prefix) animates nothing.
                     if (IsAttributeName(name))
                     {
-                        // An attribute as written cannot mix a percentage and a length; the property can.
-                        if (value.StartsWith("calc(", StringComparison.Ordinal) && SvgProperties.Geometry.ContainsKey(name))
-                        {
-                            AppendStyle(target, $"{name}: {value}; ");
-                        }
-                        else
-                        {
-                            target.Attributes[name] = value;
-                        }
+                        target.Attributes[name] = Pixels(pixels, element, name, value);
                     }
                 }
             }
@@ -165,7 +158,7 @@ public sealed partial class SvgDocument
                 {
                     if (SvgProperties.Geometry.TryGetValue(name, out string[]? owners) && owners.Contains(element.Name))
                     {
-                        target.Attributes[name] = name == "d" ? PathData(value) : value;
+                        target.Attributes[name] = name == "d" ? PathData(value) : Pixels(pixels, element, name, value);
                     }
                     else
                     {
@@ -242,6 +235,13 @@ public sealed partial class SvgDocument
 
         return true;
     }
+
+    // An attribute cannot mix a percentage and a length, so what the mix came to in pixels is written; where nothing was drawn
+    // with it, the attribute stays as it was.
+    private static string? Pixels(Dictionary<(SvgElement, string), float> pixels, SvgElement element, string name, string value) =>
+        !value.StartsWith("calc(", StringComparison.Ordinal) || !SvgProperties.Geometry.ContainsKey(name) ? value
+        : pixels.TryGetValue((element, name), out float result) ? result.ToString("R", CultureInfo.InvariantCulture)
+        : element.Attributes[name];
 
     private static void AppendStyle(SvgElement element, string declarations)
     {

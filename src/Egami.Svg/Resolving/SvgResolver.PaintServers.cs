@@ -207,7 +207,7 @@ internal sealed partial class SvgResolver
         }
 
         RectF box = new(0, 0, context.Lengths.ViewportWidth, context.Lengths.ViewportHeight);
-        return SvgCssTransforms.TryOrigin(origin, box, out Vector2 o) && o != Vector2.Zero
+        return SvgCssTransforms.TryOrigin(origin, box, context.Lengths with { FontSize = OriginalStyle(element).Style.FontSize }, out Vector2 o) && o != Vector2.Zero
             ? Matrix3x2.CreateTranslation(-o) * transform * Matrix3x2.CreateTranslation(o)
             : transform;
     }

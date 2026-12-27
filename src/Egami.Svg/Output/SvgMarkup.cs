@@ -72,6 +72,9 @@ internal sealed class SvgNumbers
     public static string Color(float r, float g, float b)
         => string.Create(CultureInfo.InvariantCulture, $"#{Byte(r):x2}{Byte(g):x2}{Byte(b):x2}");
 
+    /// <summary>A color's channels as 0xRRGGBB, clamped.</summary>
+    public static int ColorValue(float r, float g, float b) => (Byte(r) << 16) | (Byte(g) << 8) | Byte(b);
+
     private static int Byte(float v) => (int)MathF.Round(Math.Clamp(float.IsFinite(v) ? v : 0, 0, 1) * 255);
 
     private static string Format(double value, int precision, string format)

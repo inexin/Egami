@@ -87,7 +87,7 @@ With system fonts off, the label looks the same on every machine.
 
 Color fonts with an OpenType SVG table, such as many emoji fonts, draw in color through `SvgGlyphRenderer`, an
 `IColorGlyphRenderer` that Egami.Drawing asks when `CanvasOptions.ColorGlyphRenderer` holds it: each glyph's document is read once
-per font. A glyph that also has a COLR version 1 form draws that instead; COLR version 0, sbix and CBDT come after SVG.
+per font, in an em-square viewport, and its `currentColor` and `context-fill` parts take the text's color. A glyph that also has a COLR version 1 form draws that instead; COLR version 0, sbix and CBDT come after SVG.
 `Rasterize` uses the renderer already; set it yourself on any other raster canvas.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Svg.cs#svg-glyphs)]
@@ -229,7 +229,8 @@ the keyframes of CSS animations), so an animated frame costs about what a static
 An SVG file is untrusted input. A load honors the context's `SafetyLimits`: the file, after gzip, is bounded by
 `MaxTotalBytes` (a gzip bomb stops there), entity expansion by `MaxMetadataBytes` (so a billion-laughs DTD stops), the number
 of elements grows with `MaxTotalBytes`, and elements nest at most 256 deep. The attribute defaults a DTD adds count
-against the same number as elements. With what `use` references add, the drawn tree goes at most 512 levels deep (less on a
+against the same number as elements, and text items, comments and processing instructions may be four times that number.
+With what `use` references add, the drawn tree goes at most 512 levels deep (less on a
 thread with a small stack); what is deeper is left out with `Svg.BadReference`. A load keeps each warning once and at most
 1,000 of them, then `Svg.WarningsLeftOut`. A root width or height too large or too small to draw falls back to 100. Internal
 DTD entities are expanded, because Illustrator writes them; external entities and DTDs are never opened. Images, style sheets and fonts the file refers to open
