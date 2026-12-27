@@ -265,7 +265,7 @@ internal sealed class LayoutTableWriter
                 feature = substitute;
             }
 
-            if (feature != 0 && ParamsSize(Off16(d, feature, feature), tag) != 0)
+            if (ParamsAt(feature, tag) != 0)
             {
                 continue;
             }
@@ -411,7 +411,7 @@ internal sealed class LayoutTableWriter
     private bool HasParameters(int list, int index)
     {
         int feature = FeatureAt(list, index);
-        return feature != 0 && ParamsSize(Off16(D, feature, feature), _table.GetFeatureTag(index)) != 0;
+        return ParamsAt(feature, _table.GetFeatureTag(index)) != 0;
     }
 
     // A hash of what Alike compares: the tag and the lookups the feature is written with.
@@ -789,7 +789,7 @@ internal sealed class LayoutTableWriter
         }
 
         OtWriter w = OtGraph.Writer();
-        w.Offset16(feature == 0 ? null : FeatureParams(graph, Off16(d, feature, feature), tag));
+        w.Offset16(FeatureParams(graph, ParamsAt(feature, tag), tag));
         w.U16(lookups.Count);
         lookups.ForEach(w.U16);
         return graph.Add(w);
@@ -807,7 +807,28 @@ internal sealed class LayoutTableWriter
         return size == 0 ? null : LayoutCommon.Blob(graph, D, at, size);
     }
 
-    /// <summary>The size of the parameters at <paramref name="at"/> of a feature, or 0 when it has none the subset keeps.</summary>
+    /// <summary>
+    /// Where a feature's parameters are, or 0 when it has none that are sound. A 'size' offset that reads only from the start of
+    /// the feature list, as some fonts store it, is followed from there.
+    /// </summary>
+    private int ParamsAt(int feature, uint tag)
+    {
+        int offset = feature == 0 ? 0 : U16(D, feature);
+        if (offset == 0)
+        {
+            return 0;
+        }
+
+        if (ParamsSize(feature + offset, tag) != 0)
+        {
+            return feature + offset;
+        }
+
+        int list = Off16(D, 0, 6);
+        return tag == ShapeMapBuilder.Tag("size") && offset >= feature - list && ParamsSize(list + offset, tag) != 0 ? list + offset : 0;
+    }
+
+    /// <summary>The size of the parameters at <paramref name="at"/> of a feature, or 0 when the subset keeps none there.</summary>
     private int ParamsSize(int at, uint tag)
     {
         if (at == 0)
@@ -816,13 +837,33 @@ internal sealed class LayoutTableWriter
         }
 
         string name = new FontTag(tag).ToString();
-        return name switch
+        int size = name switch
         {
             "size" => 10,
             _ when name.StartsWith("ss", StringComparison.Ordinal) && int.TryParse(name.AsSpan(2), out int n) && n is >= 1 and <= 20 => 4,
-            _ when name.StartsWith("cv", StringComparison.Ordinal) && int.TryParse(name.AsSpan(2), out int n) && n is >= 1 and <= 99 => 14 + (3 * U16(D, at + 12)),
+            _ when name.StartsWith("cv", StringComparison.Ordinal) && int.TryParse(name.AsSpan(2), out int n) && n is >= 1 and <= 99 =>
+                at + 14 <= D.Length ? 14 + (3 * U16(D, at + 12)) : 0,
             _ => 0,
         };
+        if (size == 0 || at + (long)size > D.Length)
+        {
+            return 0;
+        }
+
+        return name != "size" || SizeParamsSound(at) ? size : 0;
+    }
+
+    // The 'size' rules of the feature registry: a design size, alone or inside its range with a name for the range.
+    private bool SizeParamsSound(int at)
+    {
+        int designSize = U16(D, at), subfamilyId = U16(D, at + 2), nameId = U16(D, at + 4), rangeStart = U16(D, at + 6), rangeEnd = U16(D, at + 8);
+        if (designSize == 0)
+        {
+            return false;
+        }
+
+        return (subfamilyId == 0 && nameId == 0 && rangeStart == 0 && rangeEnd == 0) ||
+            (designSize >= rangeStart && designSize <= rangeEnd && nameId >= 256 && nameId <= 32767);
     }
 
     /// <summary>

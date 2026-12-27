@@ -600,6 +600,8 @@ internal sealed class GsubClosure
 
         public Dictionary<int, bool>[] IntersectsCaches { get; } = [[], [], []];
 
+        public HashSet<int>?[] ListedClasses { get; } = new HashSet<int>?[3];
+
         public Dictionary<int, GlyphBitSet> IntersectedCache { get; } = [];
     }
 
@@ -639,11 +641,13 @@ internal sealed class GsubClosure
         int classDef = Off16(d, s, s + 4);
         RuleContext context = new(ContextFormat.ClassBased, classDef, classDef, classDef);
         int count = U16(d, s + 6);
+        HashSet<int>? listed = null;
         for (int i = 0; i < count; i++)
         {
-            if (ClassIntersects(d, classDef, active, i))
+            int set = Off16(d, s, s + 8 + (i * 2));
+            if (set != 0 && ClassIntersects(d, classDef, active, i, count, ref listed))
             {
-                RuleSet(Off16(d, s, s + 8 + (i * 2)), (uint)i, context, false);
+                RuleSet(set, (uint)i, context, false);
             }
         }
 
@@ -683,11 +687,13 @@ internal sealed class GsubClosure
         int input = Off16(d, s, s + 6);
         RuleContext context = new(ContextFormat.ClassBased, Off16(d, s, s + 4), input, Off16(d, s, s + 8));
         int count = U16(d, s + 10);
+        HashSet<int>? listed = null;
         for (int i = 0; i < count; i++)
         {
-            if (ClassIntersects(d, input, active, i))
+            int set = Off16(d, s, s + 12 + (i * 2));
+            if (set != 0 && ClassIntersects(d, input, active, i, count, ref listed))
             {
-                RuleSet(Off16(d, s, s + 12 + (i * 2)), (uint)i, context, true);
+                RuleSet(set, (uint)i, context, true);
             }
         }
 
@@ -795,7 +801,8 @@ internal sealed class GsubClosure
                     Dictionary<int, bool> cache = context.IntersectsCaches[which];
                     if (!cache.TryGetValue(value, out intersects))
                     {
-                        cache[value] = intersects = ClassIntersects(d, data, _glyphs, value);
+                        cache[value] = intersects =
+                            ClassIntersects(d, data, _glyphs, value, cache.Count, ref context.ListedClasses[which]);
                     }
 
                     break;
@@ -1051,6 +1058,58 @@ internal sealed class GsubClosure
         }
     }
 
+    /// <summary>
+    /// <see cref="ClassIntersects(ReadOnlySpan{byte}, int, GlyphBitSet, int)"/> for one of many classes: past a few, the classes
+    /// the table lists for the set's glyphs are collected once, so a table is not read through for every class asked about.
+    /// </summary>
+    private static bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass, int asked, ref HashSet<int>? listed)
+    {
+        if (klass == 0 || asked <= 64)
+        {
+            return ClassIntersects(d, t, glyphs, klass);
+        }
+
+        listed ??= ListedClasses(d, t, glyphs);
+        return listed.Contains(klass);
+    }
+
+    private static HashSet<int> ListedClasses(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs)
+    {
+        HashSet<int> classes = [];
+        if (t == 0)
+        {
+            return classes;
+        }
+
+        int format = U16(d, t);
+        if (format == 1)
+        {
+            uint start = U16(d, t + 2);
+            int count = U16(d, t + 4);
+            for (int i = 0; i < count; i++)
+            {
+                if (glyphs.Contains(start + (uint)i))
+                {
+                    classes.Add(U16(d, t + 6 + (i * 2)));
+                }
+            }
+        }
+        else if (format == 2)
+        {
+            int ranges = U16(d, t + 2);
+            for (int i = 0; i < ranges; i++)
+            {
+                int r = t + 4 + (i * 6);
+                if (glyphs.IntersectsRange(U16(d, r), U16(d, r + 2)))
+                {
+                    classes.Add(U16(d, r + 4));
+                }
+            }
+        }
+
+        return classes;
+    }
+
     /// <summary>ClassDef::intersects_class: whether a glyph of the set is in the class (class 0: any glyph the table leaves out).</summary>
     private static bool ClassIntersects(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass)
     {
@@ -1108,19 +1167,10 @@ internal sealed class GsubClosure
                 return glyphs.Count != 0;
             }
 
-            // A glyph before a range, or after the last, is unlisted; HarfBuzz's walk skips a range that starts right after the
-            // one its separate iterator stands on.
+            // A glyph before a range, or after the last, is unlisted.
             uint g = Invalid;
-            uint last = Invalid;
-            int it = 0;
             for (int i = 0; i < ranges; i++)
             {
-                if (U16(d, t + 4 + (it * 6)) == last + 1)
-                {
-                    it++;
-                    continue;
-                }
-
                 if (!glyphs.Next(ref g))
                 {
                     break;
@@ -1133,7 +1183,6 @@ internal sealed class GsubClosure
                 }
 
                 g = U16(d, r + 2);
-                last = g;
             }
 
             if (g != Invalid && glyphs.Next(ref g))
@@ -1179,7 +1228,7 @@ internal sealed class GsubClosure
                     result.Add(g);
                 }
 
-                return;
+                // The glyphs the table lists as class 0 are added below.
             }
 
             for (int i = 0; i < count; i++)
@@ -1226,8 +1275,6 @@ internal sealed class GsubClosure
             {
                 result.Add(g);
             }
-
-            return;
         }
 
         for (int i = 0; i < ranges; i++)
