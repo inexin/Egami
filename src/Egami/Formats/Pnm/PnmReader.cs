@@ -379,8 +379,9 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
 
         private string ReadLine()
         {
-            // Made here, not kept: only PAM headers have lines, and other headers should not pay for the list.
-            List<byte> line = new(16);
+            // On the stack while it is short, as header lines are; a long comment moves to an array.
+            Span<byte> line = stackalloc byte[256];
+            int length = 0;
             bool comment = false;
             bool blank = true;
             while (true)
@@ -388,7 +389,7 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
                 byte b = input.ReadByte();
                 if (b == '\n')
                 {
-                    return GifReader.DecodeText(CollectionsMarshal.AsSpan(line));
+                    return GifReader.DecodeText(line[..length]);
                 }
 
                 if (blank && !IsSpace(b))
@@ -400,14 +401,21 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
                 // A comment may be as long as the metadata limit allows; other header lines are short.
                 if (comment)
                 {
-                    input.Limits.CheckMetadataBytes(_commentBytes + line.Count);
+                    input.Limits.CheckMetadataBytes(_commentBytes + length);
                 }
-                else if (line.Count >= MaxHeaderLine)
+                else if (length >= MaxHeaderLine)
                 {
                     throw input.Corrupt(input.Position, "A PAM header line is too long.");
                 }
 
-                line.Add(b);
+                if (length == line.Length)
+                {
+                    byte[] longer = new byte[line.Length * 2];
+                    line.CopyTo(longer);
+                    line = longer;
+                }
+
+                line[length++] = b;
             }
         }
 
