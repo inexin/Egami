@@ -1228,7 +1228,7 @@ internal sealed class GsubClosure
                     result.Add(g);
                 }
 
-                // The glyphs the table lists as class 0 are added below.
+                return;
             }
 
             for (int i = 0; i < count; i++)
@@ -1275,6 +1275,8 @@ internal sealed class GsubClosure
             {
                 result.Add(g);
             }
+
+            return;
         }
 
         for (int i = 0; i < ranges; i++)
