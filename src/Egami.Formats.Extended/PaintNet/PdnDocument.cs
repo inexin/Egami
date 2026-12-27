@@ -160,7 +160,7 @@ internal sealed class PdnDocument
     }
 
     /// <summary>Writes a layer's pixels into <paramref name="raster"/>, which has the canvas's size.</summary>
-    public static void Decode(ReadOnlyMemory<byte> data, PdnBlock block, Raster<Rgba8> raster)
+    public static void Decode(ReadOnlyMemory<byte> data, PdnBlock block, Raster<Rgba8> raster, CancellationToken cancellationToken = default)
     {
         if (!MemoryMarshal.TryGetArray(data, out ArraySegment<byte> array))
         {
@@ -171,6 +171,7 @@ internal sealed class PdnDocument
         long length = (long)stride * raster.Height;
         for (int i = 0; i < block.Chunks.Length; i++)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             (int offset, int stored) = block.Chunks[i];
             long at = (long)i * block.ChunkSize;
             int expected = (int)Math.Min(block.ChunkSize, length - at);

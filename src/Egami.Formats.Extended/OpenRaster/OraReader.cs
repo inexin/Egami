@@ -78,7 +78,7 @@ internal sealed class OraReader : IFormatReader
             {
                 try
                 {
-                    return Named(Raster.Load(merged, input.Context, PngOptions(options)), package, input.Context, options);
+                    return Named(FormatPipeline.Load(merged, input.Context, PngOptions(options), input.CancellationToken), package, input.Context, options);
                 }
                 catch (Exception e) when (Skippable(e, options))
                 {
@@ -126,7 +126,7 @@ internal sealed class OraReader : IFormatReader
                 decoded.Add(DecodedPixels(package, element, input.Context, options));
             }
 
-            Raster? pixels = Pixels(package, element, input.Context, options, warnings);
+            Raster? pixels = Pixels(package, element, input.Context, options, warnings, input.CancellationToken);
             if (profile.IsEmpty && pixels is not null)
             {
                 profile = pixels.Metadata.IccProfile;
@@ -373,7 +373,7 @@ internal sealed class OraReader : IFormatReader
     }
 
     /// <summary>Decodes a layer's PNG; returns <see langword="null"/>, with a warning, for a layer without pixels Egami reads.</summary>
-    private static Raster? Pixels(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options, WarningList warnings)
+    private static Raster? Pixels(ZipPackage package, OraElement element, EgamiContext context, ReaderOptions options, WarningList warnings, CancellationToken cancellationToken = default)
     {
         if (element.Kind != LayeredLayerKind.Layer)
         {
@@ -385,7 +385,7 @@ internal sealed class OraReader : IFormatReader
         {
             using Stream stream = (element.Source is null ? null : package.Open(element.Source))
                 ?? throw new CorruptDataException("OpenRaster", -1, $"the layer \"{element.Name}\" names no file in the archive.");
-            return Raster.Load(stream, context, PngOptions(options));
+            return FormatPipeline.Load(stream, context, PngOptions(options), cancellationToken);
         }
         catch (Exception e) when (Skippable(e, options))
         {
