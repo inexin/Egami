@@ -82,7 +82,7 @@ internal static class FitsData
     }
 
     /// <summary>Returns the physical values a stretch puts at 0 and 1.</summary>
-    public static (double Low, double High) Limits(FitsStretch stretch, ReadOnlySpan<float> values, FitsHeader header)
+    public static (double Low, double High) Limits(FitsStretch stretch, ReadOnlySpan<float> values, FitsHeader header, int width = 0)
     {
         if (stretch == FitsStretch.None)
         {
@@ -91,7 +91,7 @@ internal static class FitsData
 
         if (stretch == FitsStretch.ZScale)
         {
-            return ZScale(values);
+            return ZScale(values, width);
         }
 
         double? dataMin = header.GetReal("DATAMIN");
@@ -197,14 +197,22 @@ internal static class FitsData
     /// <summary>
     /// IRAF's zscale: from a sorted sample of up to 1000 values taken evenly across the image, a line fitted with iterated
     /// rejection of values more than 2.5 sigma off (and their neighbours); its slope, divided by the contrast 0.25, gives the range
-    /// around the median, inside the sample's own range. When too few values survive, the sample's range.
+    /// around the median, inside the sample's own range. When too few values survive, the sample's range. With the rows'
+    /// <paramref name="width"/>, the sample takes its values from across the rows too.
     /// </summary>
-    internal static (double Low, double High) ZScale(ReadOnlySpan<float> values)
+    internal static (double Low, double High) ZScale(ReadOnlySpan<float> values, int width = 0)
     {
         const int Samples = 1000;
         const double Contrast = 0.25, MaxReject = 0.5, Krej = 2.5;
         const int MinPixels = 5, MaxIterations = 5;
         int stride = Math.Max(1, values.Length / Samples);
+
+        // A step that shares a large factor with the width, such as a whole number of rows, would sample only a few columns.
+        while (width > 1 && stride > 1 && width / BigInteger.GreatestCommonDivisor(stride, width) < Math.Min(width, 100))
+        {
+            stride++;
+        }
+
         List<double> sample = new(Samples);
         for (int i = 0; i < values.Length && sample.Count < Samples; i += stride)
         {

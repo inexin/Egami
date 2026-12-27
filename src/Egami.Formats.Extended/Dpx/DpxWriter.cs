@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 using System.Text;
 
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Formats.Extended.Dpx;
@@ -34,6 +35,12 @@ internal sealed class DpxWriter : ExtendedWriter
         PixelLayoutInfo layout = TPixel.Layout;
         int channels = layout.ChannelOrder == PixelChannelOrder.Gray ? 1 : layout.HasAlpha ? 4 : 3;
         DpxTransfer transfer = options.Transfer ?? dpx?.Transfer ?? (cineon is not null ? DpxTransfer.PrintingDensity : DpxTransfer.UserDefined);
+
+        // A raster of linear light, as loading a log file with Linearize gives, no longer holds the file's log code values.
+        if (options.Transfer is null && start.Metadata.ColorSpace == ColorSpaceHint.Linear && transfer is DpxTransfer.PrintingDensity or DpxTransfer.Logarithmic)
+        {
+            transfer = DpxTransfer.Linear;
+        }
         DpxStorage storage = bits switch
         {
             8 => DpxStorage.Bytes,

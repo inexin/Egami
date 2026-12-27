@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Reflection;
 using System.Text;
 
 using Egami.Formats.Extended.DjVu;
@@ -190,6 +191,28 @@ public sealed class DjVuLimitTests
         using CancellationTokenSource source = new();
         source.Cancel();
         Assert.ThrowsAny<OperationCanceledException>(() => book.ReadPage(0, source.Token));
+    }
+
+    [Fact]
+    public void ResetClearsOnlyTheNumberContextsInUse()
+    {
+        using EgamiInput input = new(new MemoryStream(), TestImages.Context, default);
+        Jb2Number numbers = new(new DjVuBudget(input));
+        ZpDecoder zp = new([0x35, 0x9A, 0x21, 0x77, 0x04, 0xC1, 0x5E, 0x08], 0, 8);
+        for (int i = 0; i < 20; i++)
+        {
+            numbers.Decode(zp, Jb2Context.SymbolWidth, 0, 262142);
+        }
+
+        byte[] states = (byte[])typeof(Jb2Number).GetField("_states", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(numbers)!;
+        Assert.Contains(states, s => s != 0);
+        states[^1] = 7;
+
+        numbers.Reset();
+
+        // The contexts the reset forgets are cleared; the grown part no tree has reached is not touched.
+        Assert.All(states[..^1], s => Assert.Equal(0, s));
+        Assert.Equal(7, states[^1]);
     }
 
     [Fact]

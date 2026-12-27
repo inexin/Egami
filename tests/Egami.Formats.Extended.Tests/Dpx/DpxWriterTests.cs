@@ -173,6 +173,47 @@ public sealed class DpxWriterTests
     }
 
     [Fact]
+    public void ReadsAnUndefinedCineonOrientationAsTopDown()
+    {
+        using Raster<Gray16> raster = Wide<Gray16>(5, 3);
+        byte[] file = TestImages.Save(raster, "Cineon");
+        using Raster expected = Raster.Load(file, TestImages.Context);
+        file[192] = 0xFF;
+
+        using Raster back = Raster.Load(file, TestImages.Context);
+
+        Assert.DoesNotContain(back.Metadata.Warnings, w => w.Id == "Cineon.OrientationIgnored");
+        using Raster<Rgb16> a = expected.As<Rgb16>();
+        using Raster<Rgb16> b = back.As<Rgb16>();
+        TestImages.AssertEqual(a, b);
+    }
+
+    [Theory]
+    [InlineData((int)DpxTransfer.PrintingDensity)]
+    [InlineData((int)DpxTransfer.Logarithmic)]
+    public void LabelsALinearizedFileSavedAgainAsLinear(int transfer)
+    {
+        uint[] samples = [95, 95, 95, 400, 400, 400, 685, 685, 685];
+        byte[] file = DpxFiles.Build(3, 1, true, 0, new DpxFiles.Element(50, 10, 1, samples, Transfer: transfer, Colorimetric: transfer));
+        DpxReaderOptions linearize = new() { Linearize = true };
+        using Raster<RgbF32> linear = Raster.Load<RgbF32>(file, TestImages.Context, linearize);
+
+        byte[] saved = TestImages.Save(linear, "DPX");
+
+        Assert.Equal((byte)DpxTransfer.Linear, saved[801]);
+        Assert.Equal((byte)DpxTransfer.Linear, saved[802]);
+
+        // Loading with Linearize again does not convert the samples a second time.
+        using Raster<RgbF32> again = Raster.Load<RgbF32>(saved, TestImages.Context, linearize);
+        Assert.Equal(linear.Row(0)[1].R, again.Row(0)[1].R, 2);
+        Assert.Equal(1, again.Row(0)[2].R, 2);
+
+        // A transfer the caller asks for is written as asked.
+        byte[] asked = TestImages.Save(linear, "DPX", new DpxWriterOptions { Transfer = DpxTransfer.PrintingDensity });
+        Assert.Equal((byte)DpxTransfer.PrintingDensity, asked[801]);
+    }
+
+    [Fact]
     public void ReportsWhatTheFormatsLose()
     {
         using Raster<Rgba16> raster = Wide<Rgba16>(3, 2);

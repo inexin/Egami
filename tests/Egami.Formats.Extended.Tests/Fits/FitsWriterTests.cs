@@ -2,6 +2,7 @@ using System.Text;
 
 using Egami.Formats.Extended.Fits;
 using Egami.Pixels;
+using Egami.Streaming;
 
 namespace Egami.Formats.Extended.Tests.Fits;
 
@@ -158,6 +159,70 @@ public sealed class FitsWriterTests
         Assert.False(stretched.Contains("DATAMIN"));
         Assert.False(stretched.Contains("BUNIT"));
         Assert.Throws<ArgumentOutOfRangeException>(() => TestImages.Save(raster, "FITS", new FitsWriterOptions { Bitpix = 32 }));
+    }
+
+    [Fact]
+    public void WritesTheValuesOfOtherNumberTypes()
+    {
+        using Raster<Gray8> raster = Raster.Create<Gray8>(2, 2);
+        FitsCard[] cards =
+        [
+            new("AINT", 30), new("ASHORT", (short)-4), new("ABYTE", (byte)7), new("AUINT", 4000000000u), new("AULONG", ulong.MaxValue),
+            new("AFLOAT", 0.1f), new("AHALF", (Half)1.5), new("ADECIMAL", 12.25m), new("AWHOLE", 30m), new("ESO INS EXPTIME", 30),
+        ];
+
+        byte[] file = TestImages.Save(raster, "FITS", new FitsWriterOptions { Cards = [.. cards, new FitsCard("ANAN", float.NaN)] });
+
+        FitsHeader header = FitsFile.Load(new MemoryStream(file)).Hdus[0].Header;
+        Assert.Equal(30, header.GetInteger("AINT"));
+        Assert.Equal(-4, header.GetInteger("ASHORT"));
+        Assert.Equal(7, header.GetInteger("ABYTE"));
+        Assert.Equal(4000000000L, header.GetInteger("AUINT"));
+        Assert.Equal((double)ulong.MaxValue, header.GetReal("AULONG"));
+        Assert.Equal(0.1, header.GetReal("AFLOAT"));
+        Assert.Equal(1.5, header.GetReal("AHALF"));
+        Assert.Equal(12.25, header.GetReal("ADECIMAL"));
+        Assert.Equal(30.0, header.Find("AWHOLE")!.Value);
+        Assert.Equal(30, header.GetInteger("ESO INS EXPTIME"));
+        Assert.Null(header.Find("ANAN"));
+    }
+
+    [Fact]
+    public void StartsAnImageOfMoreThanTwoGigabytesOfSamples()
+    {
+        // 3 GB of 32-bit samples: more than one array can hold. Only the first row is written.
+        using Raster<Rgb8> row = Raster.Create<Rgb8>(16384, 1);
+        long before = GC.GetAllocatedBytesForCurrentThread();
+
+        using RasterEncoder<Rgb8> encoder = RasterEncoder.Create<Rgb8>(Stream.Null, FitsFormat.Info, 16384, 16384, new FitsWriterOptions { Bitpix = -32 }, context: TestImages.Context);
+        encoder.WriteRows(row);
+
+        Assert.InRange(GC.GetAllocatedBytesForCurrentThread() - before, 0, 128 << 20);
+    }
+
+    [Fact]
+    public void WritesTheRowsOfALargeImageWhereTheyBelong()
+    {
+        // More samples than one block of the writer's buffer holds, in three planes.
+        const int Width = 1800, Height = 1800;
+        using Raster<Rgb16> raster = Raster.Create<Rgb16>(Width, Height);
+        for (int y = 0; y < Height; y++)
+        {
+            raster.Row(y).Fill(new Rgb16((ushort)(y * 7), (ushort)(y * 11), (ushort)(y * 13)));
+        }
+
+        byte[] file = TestImages.Save(raster, "FITS");
+
+        Assert.Equal(0, file.Length % 2880);
+        FitsFile fits = FitsFile.Load(new MemoryStream(file));
+        double[] values = fits.ReadValues(fits.Hdus[0]);
+        for (int y = 0; y < Height; y++)
+        {
+            int at = (Height - 1 - y) * Width;
+            Assert.Equal((ushort)(y * 7), values[at]);
+            Assert.Equal((ushort)(y * 11), values[(Width * Height) + at + 900]);
+            Assert.Equal((ushort)(y * 13), values[(2 * Width * Height) + at + Width - 1]);
+        }
     }
 
     [Fact]

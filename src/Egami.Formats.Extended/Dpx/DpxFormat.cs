@@ -317,8 +317,10 @@ public sealed class DpxWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets the transfer characteristic and colorimetric code to write, or <see langword="null"/> (the default) for those of a
-    /// raster read from DPX, printing density for one read from Cineon, and <see cref="DpxTransfer.UserDefined"/> otherwise.
-    /// They only label the samples, which are written as they are.
+    /// raster read from DPX, printing density for one read from Cineon, and <see cref="DpxTransfer.UserDefined"/> otherwise;
+    /// for a raster whose <c>ColorSpace</c> is linear, as one loaded with <see cref="DpxReaderOptions.Linearize"/>, printing
+    /// density and logarithmic become <see cref="DpxTransfer.Linear"/>. They only label the samples, which are written as
+    /// they are.
     /// </summary>
     public DpxTransfer? Transfer { get; init; }
 }
