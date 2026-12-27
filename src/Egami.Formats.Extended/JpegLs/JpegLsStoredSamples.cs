@@ -40,7 +40,7 @@ internal static class JpegLsStoredSamples
         Sink sink = new(samples, header.Width, count);
         try
         {
-            decoder.DecodeAll(sink, strict);
+            decoder.DecodeAll(sink, strict, input.CancellationToken);
         }
         catch (JpegLsDataException e)
         {

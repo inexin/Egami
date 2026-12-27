@@ -29,9 +29,25 @@ internal sealed class JpegLsMappingTable
 
     public int EntryBytes { get; init; }
 
-    public byte[] Entries { get; set; } = [];
+    private byte[] _entries = [];
+    private int _length;
 
-    public int Count => Entries.Length / EntryBytes;
+    /// <summary>Gets the entries of the segments so far, one after another.</summary>
+    public ReadOnlySpan<byte> Entries => _entries.AsSpan(0, _length);
+
+    public int Count => _length / EntryBytes;
+
+    /// <summary>Adds a segment's entries, growing the buffer by doubling so that many segments copy each byte only a few times.</summary>
+    public void Append(ReadOnlySpan<byte> entries)
+    {
+        if (_length + entries.Length > _entries.Length)
+        {
+            Array.Resize(ref _entries, Math.Max(_length + entries.Length, _entries.Length * 2));
+        }
+
+        entries.CopyTo(_entries.AsSpan(_length));
+        _length += entries.Length;
+    }
 }
 
 /// <summary>
@@ -340,11 +356,13 @@ internal static class JpegLsSegments
                             warn("TableContinued", $"Mapping table {id} is continued before it starts.");
                         }
 
-                        header.Tables[id] = new JpegLsMappingTable { Id = id, EntryBytes = entryBytes, Entries = entries.ToArray() };
+                        JpegLsMappingTable started = new() { Id = id, EntryBytes = entryBytes };
+                        started.Append(entries);
+                        header.Tables[id] = started;
                     }
                     else if (table.EntryBytes == entryBytes)
                     {
-                        table.Entries = [.. table.Entries, .. entries];
+                        table.Append(entries);
                     }
                     else
                     {
