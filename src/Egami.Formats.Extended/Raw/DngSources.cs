@@ -47,6 +47,11 @@ internal static class DngSources
                 Uncurve(frame, pixels, MakerDecoders.NikonCurve(meta, sensor.Bits));
             }
 
+            if (dngSource && frame.MetadataIfd?.Has(DngWriter.ExtraCameraProfiles) == true)
+            {
+                warnings.Add("DngExtraProfilesDropped", "The source's extra camera profiles are not carried into the new DNG; its main profile is.");
+            }
+
             if (frame.Profile.ColorMatrix1 is null)
             {
                 Unknown(frame, warnings);
@@ -217,6 +222,20 @@ internal static class DngSources
         return LinearRaw(raster, input);
     }
 
+    /// <summary>
+    /// Returns the orientation a raster says it has: its EXIF Orientation, or the one its RAW file gave where the EXIF has
+    /// none. Loads do not turn pixels, so the DNG must carry it.
+    /// </summary>
+    private static int Orientation(RasterMetadata metadata, int stored)
+    {
+        if (metadata.Exif is ExifData exif && exif.TryGet(ExifKey.Orientation, out _))
+        {
+            return (int)exif.Orientation;
+        }
+
+        return stored is >= 1 and <= 8 ? stored : 1;
+    }
+
     /// <summary>Gets whether an area is unset or lies in the image.</summary>
     private static bool Inside(Rect area, Rect image) =>
         area.Width <= 0 || (area.X >= 0 && area.Y >= 0 && area.Height > 0 && area.X <= image.Width - area.Width && area.Y <= image.Height - area.Height);
@@ -243,7 +262,10 @@ internal static class DngSources
     private static DngContent Mosaic<TPixel>(Raster<TPixel> raster, RawDetails details, string pattern, EgamiInput input, RawWarnings warnings)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        bool isFloat = typeof(TPixel) == typeof(GrayF32);
+        // A mosaic of integers loaded as floats holds them over 65535: they are written as the integers they were, so the
+        // levels and tables that go with them keep their meaning.
+        bool isFloat = typeof(TPixel) == typeof(GrayF32) && !details.IntegerData;
+        bool scaled = typeof(TPixel) == typeof(GrayF32) && details.IntegerData;
         int rows = details.CfaHeight, columns = details.CfaWidth;
         if (rows * columns != pattern.Length || rows < 1 || columns < 1)
         {
@@ -271,6 +293,11 @@ internal static class DngSources
         frame.AsShotNeutral = details.AsShotNeutral.Count == 3 ? [.. details.AsShotNeutral] : null;
         frame.BaselineExposure = details.BaselineExposure;
         frame.MakerNote = details.MakerNote.IsEmpty ? null : details.MakerNote.ToArray();
+        frame.Orientation = Orientation(raster.Metadata, details.StoredOrientation);
+        frame.Linearization = isFloat ? null : details.Linearization;
+        frame.BlackDeltaH = details.BlackDeltaH?.Length == active.Width ? details.BlackDeltaH : null;
+        frame.BlackDeltaV = details.BlackDeltaV?.Length == active.Height ? details.BlackDeltaV : null;
+        (frame.Opcodes1, frame.Opcodes2, frame.Opcodes3) = (details.Opcodes1, details.Opcodes2, details.Opcodes3);
         if (RawCameraTable.Find(details.Make, details.Model) is RawCameraEntry camera)
         {
             frame.Profile = camera.Profile;
@@ -294,7 +321,16 @@ internal static class DngSources
         for (int y = 0; y < raster.Height; y++)
         {
             ReadOnlySpan<byte> row = MemoryMarshal.AsBytes(raster.Row(y));
-            if (isFloat)
+            if (scaled)
+            {
+                ReadOnlySpan<float> values = MemoryMarshal.Cast<byte, float>(row);
+                Span<ushort> target = pixels.U16Row(y);
+                for (int x = 0; x < values.Length; x++)
+                {
+                    target[x] = (ushort)((Math.Clamp(values[x], 0f, 1f) * 65535f) + 0.5f);
+                }
+            }
+            else if (isFloat)
             {
                 MemoryMarshal.Cast<byte, float>(row).CopyTo(pixels.F32Row(y));
             }
@@ -334,6 +370,8 @@ internal static class DngSources
         frame.Profile.ColorMatrix1 = RawColor.Invert(toXyz);
         frame.Profile.Illuminant1 = 23;
         frame.UniqueCameraModel = "Egami LinearRaw";
+        RawDetails? raw = raster.Metadata.FormatDetails as RawDetails;
+        frame.Orientation = Orientation(raster.Metadata, raw is { Moved: false } ? raw.StoredOrientation : 0);
         if (raster.Metadata.Exif is ExifData exif)
         {
             frame.Make = exif.CameraMake ?? "";

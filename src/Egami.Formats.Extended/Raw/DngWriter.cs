@@ -68,6 +68,19 @@ internal static class DngWriter
     private const int JxlDistanceTag = 52553;
     private const int JxlEffortTag = 52554;
 
+    /// <summary>ExtraCameraProfiles: offsets to profile blocks elsewhere in the file.</summary>
+    internal const int ExtraCameraProfiles = 50933;
+
+    /// <summary>The first of DNG's own tags (DNGVersion).</summary>
+    private const int FirstDngTag = 50706;
+
+    /// <summary>
+    /// The DNG tags that say who or what made a file, rather than how to develop it: CameraSerialNumber, LensInfo,
+    /// DNGPrivateData, RawDataUniqueID, OriginalRawFileName and OriginalRawFileData, PreviewDateTime, TimeCodes, FrameRate,
+    /// ReelName, CameraLabel and ImageSequenceInfo.
+    /// </summary>
+    private static readonly HashSet<int> Identifying = [50735, 50736, 50740, 50781, 50827, 50828, 50971, 51043, 51044, 51081, 51105, 52552];
+
     /// <summary>The JPEG quality of the previews: about the size Adobe DNG Converter's are at the same pixel size.</summary>
     private const int PreviewQuality = 80;
 
@@ -80,6 +93,9 @@ internal static class DngWriter
         RawTags.SampleFormat, RawTags.JpegTables, RawTags.JpegInterchangeFormat, RawTags.JpegInterchangeFormatLength,
         RawTags.YCbCrSubSampling, RawTags.Xmp, RawTags.ExifIfd, RawTags.GpsIfd, RawTags.DngVersion, RawTags.DngBackwardVersion,
         RawTags.Software, 50966, 50967, 50968, 50969, PreviewColorSpace, 50971, 0x0201, 0x0202, 0x0212, 0x0213, 0x0214,
+
+        // Offsets into the source file, to data that is not copied.
+        ExtraCameraProfiles,
 
         // RawImageDigest and NewRawImageDigest: the raw data is coded anew, so a source's digests no longer match it.
         50972, 51111,
@@ -154,8 +170,11 @@ internal static class DngWriter
             }
         }
 
-        Camera(ifd0, content, compression, interleaved);
-        Metadata(ifd0, content);
+        Camera(ifd0, content, compression, interleaved, options.StripMetadata);
+        if (!options.StripMetadata)
+        {
+            Metadata(ifd0, content);
+        }
         DngTiff.Write(output, ifd0);
     }
 
@@ -167,7 +186,7 @@ internal static class DngWriter
         DngIfd ifd = new();
         if (content.SourceRaw is RawIfd sourceRaw)
         {
-            Copy(ifd, sourceRaw);
+            Copy(ifd, sourceRaw, strip: options.StripMetadata);
 
             // A raw IFD that was the source's IFD0 brings its Orientation, which belongs to IFD0 only.
             ifd.Remove(RawTags.Orientation);
@@ -273,12 +292,18 @@ internal static class DngWriter
             ifd.SRational(RawTags.BlackLevelDeltaV, dv);
         }
 
-        if (!pixels.IsFloat)
+        if (!pixels.IsFloat || frame.White.All(w => w >= 1 && w <= uint.MaxValue && w == Math.Round(w)) && frame.White.Any(w => w != 1))
         {
             ifd.Integer(RawTags.WhiteLevel, [.. frame.White.Select(w => (long)Math.Round(w))]);
         }
+        else if (frame.White.Any(w => w != 1))
+        {
+            // Floating-point data whose white is no whole number of 1 or more.
+            ifd.Rational(RawTags.WhiteLevel, frame.White);
+        }
         else
         {
+            // Floating-point data's default white.
             ifd.Remove(RawTags.WhiteLevel);
         }
 
@@ -966,12 +991,13 @@ internal static class DngWriter
     }
 
     /// <summary>The camera tags DNG keeps in IFD0: the source DNG's own, then the frame's version, names and colour profile.</summary>
-    private static void Camera(DngIfd ifd0, DngContent content, DngCompression compression, bool interleaved)
+    private static void Camera(DngIfd ifd0, DngContent content, DngCompression compression, bool interleaved, bool strip)
     {
         RawFrame frame = content.Frame;
         if (content.SourceIfd0 is RawIfd source)
         {
-            Copy(ifd0, source, raw: ifd0.SubIfds.Count == 0);
+            // The raw IFD's own tags are never taken from IFD0: where the raw data is IFD0, it has them already.
+            Copy(ifd0, source, raw: false, strip);
         }
 
         bool jxl = compression == DngCompression.JpegXl;
@@ -991,12 +1017,12 @@ internal static class DngWriter
         ifd0.Bytes(RawTags.DngVersion, version);
         ifd0.Bytes(RawTags.DngBackwardVersion, backward);
         ifd0.Ascii(RawTags.Software, "Egami");
-        if (frame.Make.Length > 0)
+        if (!strip && frame.Make.Length > 0)
         {
             ifd0.Ascii(RawTags.Make, frame.Make);
         }
 
-        if (frame.Model.Length > 0)
+        if (!strip && frame.Model.Length > 0)
         {
             ifd0.Ascii(RawTags.Model, frame.Model);
         }
@@ -1041,7 +1067,7 @@ internal static class DngWriter
 
         double baseline = frame.BaselineExposure != 0 ? frame.BaselineExposure : p.BaselineExposure;
         ifd0.SRational(RawTags.BaselineExposure, baseline);
-        if (!ifd0.Has(RawTags.DngPrivateData) && frame.MakerNote is { Length: > 0 } note)
+        if (!strip && !ifd0.Has(RawTags.DngPrivateData) && frame.MakerNote is { Length: > 0 } note)
         {
             ifd0.Bytes(RawTags.DngPrivateData, MakN(note, content.MakerNoteBigEndian, content.MakerNoteOffset));
         }
@@ -1197,14 +1223,21 @@ internal static class DngWriter
     }
 
     /// <summary>
+    /// Gets whether a tag is one a develop needs, which stripping metadata keeps: DNG's own, but for those that only identify
+    /// the camera, lens or file, and TIFF/EP's colour filter array pattern.
+    /// </summary>
+    private static bool Develops(int tag) => (tag >= FirstDngTag && !Identifying.Contains(tag)) || tag is RawTags.CfaRepeatPatternDim or RawTags.CfaPattern;
+
+    /// <summary>
     /// Copies a source IFD's tags that carry values, not layout or pointers, into <paramref name="to"/>, little-endian, kept as
     /// they are: the frame's values of the same tags, read from them, would only round them.
     /// </summary>
-    private static void Copy(DngIfd to, RawIfd from, bool raw = true)
+    private static void Copy(DngIfd to, RawIfd from, bool raw = true, bool strip = false)
     {
         foreach (RawEntry entry in from.Entries.Values)
         {
-            if (entry.ValueAt < 0 || entry.Type is < 1 or > 12 || Structural.Contains(entry.Tag) || entry.ByteCount > int.MaxValue || (!raw && RawOnly.Contains(entry.Tag)))
+            if (entry.ValueAt < 0 || entry.Type is < 1 or > 12 || Structural.Contains(entry.Tag) || entry.ByteCount > int.MaxValue || (!raw && RawOnly.Contains(entry.Tag))
+                || (strip && !Develops(entry.Tag)))
             {
                 continue;
             }
