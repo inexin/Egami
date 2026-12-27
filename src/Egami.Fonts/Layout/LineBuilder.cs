@@ -449,6 +449,7 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>Whether a line ending at a break shows a hyphen: a break at a soft hyphen that the text goes on after.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private bool ShowsHyphen(LineBreak b) => b.IsSoftHyphen && !b.IsMandatory && b.Index < _text.Length;
 
     /// <summary>What a line's last mark takes off its width beyond <see cref="EdgeTrim"/>: all of a hanging mark that the
@@ -479,10 +480,29 @@ internal sealed partial class LineBuilder
     /// give the half back, when it was trimmed only against the mark that now ends the line before.</summary>
     private float StartTrim(int start, int contentEnd)
     {
+        if (start >= contentEnd)
+        {
+            return 0;
+        }
+
+        // Asked for every break a line might end at, so worked out once a line.
+        if (start != _startTrimAt)
+        {
+            (_startTrimAt, _startTrim) = (start, TrimOfStart(start));
+        }
+
+        return _startTrim;
+    }
+
+    private int _startTrimAt = -1;
+    private float _startTrim;
+
+    private float TrimOfStart(int start)
+    {
         TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
         bool first = start == 0 || IsHardBreakAt(start - 1);
         bool trims = (trim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst)) != 0 && !(first && (trim & TextSpacingTrim.SpaceFirst) != 0);
-        if (start >= contentEnd || (!trims && (trim & TextSpacingTrim.TrimAdjacent) == 0) || _text[start] < '\u00A0' || InUnit(start))
+        if ((!trims && (trim & TextSpacingTrim.TrimAdjacent) == 0) || _text[start] < '\u00A0' || InUnit(start))
         {
             return 0;
         }
@@ -1319,33 +1339,7 @@ internal sealed partial class LineBuilder
         }
         else
         {
-            // A tab's stop is found from the pen as the line is drawn: with what ruby and shaping again added before it.
-            List<RubyBox>? boxes = null;
-            if (_ruby is not null)
-            {
-                _ruby.Boxes(start, end, boxes = []);
-            }
-
-            float pen = 0, added = startCorrection;
-            int box = 0;
-            float indent = IndentAt(start);
-            int cur = start;
-            for (int i = start; i < end; i++)
-            {
-                if (_text[i] == '\t')
-                {
-                    pen += _m.Width(cur, i);
-                    while (boxes is not null && box < boxes.Count && boxes[box].End <= i)
-                    {
-                        added += Math.Max(0, boxes[box++].Extra);
-                    }
-
-                    pen += TabAdvance(pen + added, i, end, indent);
-                    cur = i + 1;
-                }
-            }
-
-            width = pen + _m.Width(cur, end) + startCorrection;
+            width = MeasureTabbed(start, end, startCorrection);
         }
 
         width += endCorrection;
@@ -1355,6 +1349,38 @@ internal sealed partial class LineBuilder
         }
 
         return width;
+    }
+
+    // Measure's walk over the tabs: a tab's stop is found from the pen as the line is drawn, with what ruby and shaping again
+    // added before it. Its own method, so that lines without tabs do not pay for its locals.
+    private float MeasureTabbed(int start, int end, float startCorrection)
+    {
+        List<RubyBox>? boxes = null;
+        if (_ruby is not null)
+        {
+            _ruby.Boxes(start, end, boxes = []);
+        }
+
+        float pen = 0, added = startCorrection;
+        int box = 0;
+        float indent = IndentAt(start);
+        int cur = start;
+        for (int i = start; i < end; i++)
+        {
+            if (_text[i] == '\t')
+            {
+                pen += _m.Width(cur, i);
+                while (boxes is not null && box < boxes.Count && boxes[box].End <= i)
+                {
+                    added += Math.Max(0, boxes[box++].Extra);
+                }
+
+                pen += TabAdvance(pen + added, i, end, indent);
+                cur = i + 1;
+            }
+        }
+
+        return pen + _m.Width(cur, end) + startCorrection;
     }
 
     /// <summary>The first point after <paramref name="start"/>, and before <paramref name="limit"/>, where the paragraph's
@@ -1943,19 +1969,39 @@ internal sealed partial class LineBuilder
             return (0, clusters.Length);
         }
 
-        bool rising = clusters[0] <= clusters[^1];
-        int a = FirstPast(clusters, rising ? start : end - 1, rising);
-        int b = FirstPast(clusters, rising ? end : start - 1, rising);
-        return (a, b);
+        if (clusters[0] <= clusters[^1])
+        {
+            return (FirstAtLeast(clusters, start), FirstAtLeast(clusters, end));
+        }
 
-        // The first glyph whose cluster is at least the bound (rising), or at most it (falling).
-        static int FirstPast(ReadOnlySpan<int> clusters, int bound, bool rising)
+        return (FirstAtMost(clusters, end - 1), FirstAtMost(clusters, start - 1));
+
+        static int FirstAtLeast(ReadOnlySpan<int> clusters, int bound)
         {
             int lo = 0, hi = clusters.Length;
             while (lo < hi)
             {
                 int mid = (lo + hi) >>> 1;
-                if (rising ? clusters[mid] >= bound : clusters[mid] <= bound)
+                if (clusters[mid] >= bound)
+                {
+                    hi = mid;
+                }
+                else
+                {
+                    lo = mid + 1;
+                }
+            }
+
+            return lo;
+        }
+
+        static int FirstAtMost(ReadOnlySpan<int> clusters, int bound)
+        {
+            int lo = 0, hi = clusters.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) >>> 1;
+                if (clusters[mid] <= bound)
                 {
                     hi = mid;
                 }
