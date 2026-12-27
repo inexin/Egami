@@ -195,7 +195,15 @@ internal static class FormatPipeline
         bool owned = false;
         try
         {
-            if (format.Reader is Streaming.IRowSourceReader rows)
+            // The HDR rendition comes from a whole load: rows as they are stored would be the SDR base.
+            bool hdr = options.Hdr is not null
+                && format.Reader is Jpeg.JpegReader or Avif.AvifReader or Heic.HeicReader or Jxl.JxlReader;
+            if (hdr && Reshapes(options))
+            {
+                throw new NotSupportedException("ReaderOptions.Hdr cannot be combined with Region or MinimumSize; load the HDR image, then crop or resize it.");
+            }
+
+            if (format.Reader is Streaming.IRowSourceReader rows && !hdr)
             {
                 Streaming.RowSource source = rows.Open(input, options);
                 if (source is not Streaming.BufferedRowSource buffered)

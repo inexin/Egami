@@ -13,7 +13,9 @@ namespace Egami;
 /// </summary>
 /// <remarks>
 /// Spans returned by <see cref="Row"/> and <see cref="TryGetContiguous"/> point into the plane's memory. Do not keep them after the
-/// raster is disposed, or after an operation that changes its size, which gives the frame a new plane.
+/// raster is disposed, or after an operation that changes its size, which gives the frame a new plane. A span does not keep
+/// the raster alive: while you use one, keep the raster in scope, with a <c>using</c> or <see cref="GC.KeepAlive"/> after the
+/// last use, since the memory of a raster that nothing refers to can be freed.
 /// </remarks>
 /// <typeparam name="TPixel">The pixel type.</typeparam>
 /// <example>

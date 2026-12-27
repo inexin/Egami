@@ -193,7 +193,8 @@ and a hard binding (the C2PA data hash, or for HEIF files the BMFF hash) covers 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-after-edit)]
 
 - **Sidecars.** `C2paSigningOptions.Sidecar` writes the manifest to `<file>.c2pa` and leaves the file alone. It works for
-  every format and holds for exactly these bytes.
+  every format and holds for exactly these bytes. Signing a file again that has a sidecar and no store of its own keeps the
+  sidecar's manifests: they become the parent of the new one.
 
   [!code-csharp[](../../../tests/Egami.DocSamples/ContentCredentialsSigning.cs#sign-sidecar)]
 

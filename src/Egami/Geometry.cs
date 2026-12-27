@@ -46,7 +46,8 @@ public readonly record struct Rect(int X, int Y, int Width, int Height)
     /// <returns><see langword="true"/> if the rectangle contains it.</returns>
     public bool Contains(Point point)
     {
-        return point.X >= X && point.Y >= Y && point.X < Right && point.Y < Bottom;
+        // In long, as X + Width or Y + Height can be past int.
+        return point.X >= X && point.Y >= Y && point.X < (long)X + Width && point.Y < (long)Y + Height;
     }
 
     /// <summary>Returns whether <paramref name="other"/> lies entirely inside this rectangle.</summary>
@@ -54,7 +55,8 @@ public readonly record struct Rect(int X, int Y, int Width, int Height)
     /// <returns><see langword="true"/> if this rectangle contains all of it.</returns>
     public bool Contains(Rect other)
     {
-        return other.X >= X && other.Y >= Y && other.Right <= Right && other.Bottom <= Bottom;
+        return other.X >= X && other.Y >= Y && (long)other.X + other.Width <= (long)X + Width
+            && (long)other.Y + other.Height <= (long)Y + Height;
     }
 
     /// <summary>Returns the overlap of two rectangles, which is empty when they do not overlap.</summary>
@@ -64,8 +66,10 @@ public readonly record struct Rect(int X, int Y, int Width, int Height)
     {
         int left = Math.Max(X, other.X);
         int top = Math.Max(Y, other.Y);
-        int right = Math.Min(Right, other.Right);
-        int bottom = Math.Min(Bottom, other.Bottom);
-        return right > left && bottom > top ? new Rect(left, top, right - left, bottom - top) : new Rect(left, top, 0, 0);
+        long right = Math.Min((long)X + Width, (long)other.X + other.Width);
+        long bottom = Math.Min((long)Y + Height, (long)other.Y + other.Height);
+        return right > left && bottom > top
+            ? new Rect(left, top, (int)Math.Min(right - left, int.MaxValue), (int)Math.Min(bottom - top, int.MaxValue))
+            : new Rect(left, top, 0, 0);
     }
 }

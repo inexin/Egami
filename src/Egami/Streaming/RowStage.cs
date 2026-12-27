@@ -34,6 +34,12 @@ internal sealed class RowStage(RowSource source, ReadPlan plan)
     /// <summary>The float each byte value converts to, as <see cref="PixelConvert"/> gives it to an RgbaF32 row, held as a double.</summary>
     private static readonly double[] Scaled = ScaledBytes();
     private int _accumulated = -1;
+    private Array? _inkRows;
+    private float[]? _inkFloats;
+
+    private readonly PixelChannelType? _inks = source.Layout is { ChannelOrder: PixelChannelOrder.Cmyk, Alpha: AlphaKind.None, ChannelType: PixelChannelType.Unorm8 or PixelChannelType.Unorm16 } ink
+        ? ink.ChannelType
+        : null;
 
     /// <summary>Gets the next output row of the current frame.</summary>
     public int Row { get; private set; }
@@ -54,7 +60,13 @@ internal sealed class RowStage(RowSource source, ReadPlan plan)
     /// <summary>Moves past output rows without producing them, decoding only where the source must.</summary>
     public void Skip(int count)
     {
-        Row += Math.Min(count, Remaining);
+        int skipped = Math.Min(count, Remaining);
+        if (skipped > 0)
+        {
+            // The sums of a block that had only partly arrived belong to a row that is now passed.
+            Row += skipped;
+            _accumulated = -1;
+        }
     }
 
     /// <summary>
@@ -86,6 +98,21 @@ internal sealed class RowStage(RowSource source, ReadPlan plan)
         {
             source.ReadRow(region.Y + Row, region.X, destination);
             Row++;
+            return;
+        }
+
+        // CMYK averages its four inks as numbers, as a resize does, so black stays black.
+        if (_inks is PixelChannelType inks)
+        {
+            if (inks == PixelChannelType.Unorm8)
+            {
+                ReadInks<Cmyk8, TPixel>(destination);
+            }
+            else
+            {
+                ReadInks<Cmyk16, TPixel>(destination);
+            }
+
             return;
         }
 
@@ -189,6 +216,59 @@ internal sealed class RowStage(RowSource source, ReadPlan plan)
             }
         }
 
+        Row++;
+    }
+
+    private void ReadInks<TInk, TPixel>(Span<TPixel> destination)
+        where TInk : unmanaged, IPixelType<TInk>
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Rect region = plan.Region;
+        int factor = plan.Factor;
+        int width = plan.Output.Width;
+        double[] sums = _sums ??= new double[width * 4];
+        if (_inkRows is not TInk[] line)
+        {
+            _inkRows = line = new TInk[region.Width];
+            _inkFloats = new float[region.Width * 4];
+        }
+
+        if (_accumulated < 0)
+        {
+            Array.Clear(sums);
+            _accumulated = 0;
+        }
+
+        float[] floats = _inkFloats!;
+        int top = region.Y + (Row * factor);
+        int rows = Math.Min(factor, region.Bottom - top);
+        for (; _accumulated < rows; _accumulated++)
+        {
+            source.ReadRow(top + _accumulated, region.X, line.AsSpan());
+            CmykInk.Load<TInk>(line, floats);
+            for (int x = 0; x < region.Width; x++)
+            {
+                for (int c = 0; c < 4; c++)
+                {
+                    sums[(x / factor * 4) + c] += floats[(x * 4) + c];
+                }
+            }
+        }
+
+        _accumulated = -1;
+
+        // The averages go where the first pixels of the row were loaded: there are never more of them.
+        for (int x = 0; x < width; x++)
+        {
+            int count = Math.Min(factor, region.Width - (x * factor)) * rows;
+            for (int c = 0; c < 4; c++)
+            {
+                floats[(x * 4) + c] = (float)(sums[(x * 4) + c] / count);
+            }
+        }
+
+        CmykInk.Store<TInk>(floats.AsSpan(0, width * 4), line.AsSpan(0, width));
+        PixelConvert.Convert<TInk, TPixel>(line.AsSpan(0, width), destination);
         Row++;
     }
 

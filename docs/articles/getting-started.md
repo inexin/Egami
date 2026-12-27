@@ -51,7 +51,8 @@ multiplying first. `raster.As<TPixel>()` converts a whole raster;
 [!code-csharp[](../../tests/Egami.DocSamples/GettingStarted.cs#disposal)]
 
 Pixel memory comes from a pool, not the garbage-collected heap, so a raster you forget to dispose holds its memory until the next
-collection. Methods that return a new raster say so in their name: `Copy`, `As` and `Derive`.
+collection. A row span does not keep its raster alive: while you use one, hold the raster in a `using`, or call
+`GC.KeepAlive(raster)` after the last use. Methods that return a new raster say so in their name: `Copy`, `As` and `Derive`.
 
 ## Sync and async
 
