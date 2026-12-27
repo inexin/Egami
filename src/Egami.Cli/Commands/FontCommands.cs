@@ -5,6 +5,7 @@ using System.Text;
 using Egami.Cli.Host;
 using Egami.Cli.Pipeline;
 using Egami.Fonts;
+using Egami.Fonts.Woff;
 
 namespace Egami.Cli.Commands;
 
@@ -180,7 +181,10 @@ internal static class FontCommands
                         throw new UsageException($"{input.File.Display} is a collection of {probe.FaceCount} fonts; write .ttc or .woff2.");
                     }
 
-                    written = probe.Kind is FontFileKind.Woff or FontFileKind.Woff2 ? WebFontReader.ToSfnt(data, session.Context) : data.ToArray();
+                    // The public ToSfnt does not take EOT, which the decoder behind it reads.
+                    written = probe.Kind is FontFileKind.Woff or FontFileKind.Woff2 ? WebFontReader.ToSfnt(data, session.Context)
+                        : probe.Kind == FontFileKind.Eot ? WebFontDecoder.Decode(data, new FontLoadOptions { Context = session.Context }).Data
+                        : data.ToArray();
                 }
 
                 Output.Write(session, path, stream => stream.Write(written));
@@ -538,7 +542,7 @@ internal static class FontCommands
 
         string? extension = template is null ? input.File.Extension
             : template.IsStdout || template.IsFolder(session) ? null
-            : System.IO.Path.GetExtension(template.Text).TrimStart('.');
+            : System.IO.Path.GetExtension(template.Resolve(input.File, Extension(fallback))).TrimStart('.');
         return extension is not null && ParseFormat(extension, quiet: true) is { } fromName ? fromName : fallback;
     }
 
