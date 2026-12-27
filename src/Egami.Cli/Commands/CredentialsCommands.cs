@@ -376,7 +376,8 @@ internal static class CredentialsCommands
     private static string Time(DateTimeOffset time) => time.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
 
     // Text from the file goes to a terminal: controls, which could move the cursor or hide lines, and the characters that
-    // reorder or hide text (C2PA, B.3.2) become U+FFFD.
+    // reorder or hide text (C2PA, B.3.2) or take no space become U+FFFD. Marks and isolates stay, as right-to-left text
+    // uses them, and so do the joiners that scripts and emoji need.
     internal static string Safe(string? value)
     {
         if (string.IsNullOrEmpty(value))
@@ -388,7 +389,8 @@ internal static class CredentialsCommands
         foreach (Rune rune in value.EnumerateRunes())
         {
             bool bad = Rune.IsControl(rune)
-                || rune.Value is (>= 0x202A and <= 0x202E) or 0x2028 or 0x2029 or (>= 0xFFF9 and <= 0xFFFB) or (>= 0xE0000 and <= 0xE007F);
+                || rune.Value is (>= 0x202A and <= 0x202E) or 0x2028 or 0x2029 or (>= 0xFFF9 and <= 0xFFFB) or (>= 0xE0000 and <= 0xE007F)
+                || rune.Value is 0x200B or (>= 0x2060 and <= 0x2064) or (>= 0x206A and <= 0x206F) or 0xFEFF;
             safe.Append(bad ? "\uFFFD" : rune.ToString());
         }
 

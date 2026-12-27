@@ -184,6 +184,10 @@ internal static class DicomCommands
             }
 
             keyBytes = File.ReadAllBytes(path);
+            if (keyBytes.Length < 16)
+            {
+                throw new UsageException($"--key: '{keyFile}' holds {keyBytes.Length} bytes; a key needs at least 16.");
+            }
         }
         else if (result.GetValue(saveKey) is not null)
         {
