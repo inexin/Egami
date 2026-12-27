@@ -139,20 +139,23 @@ internal static class Jbig2Generic
         return bitmap;
     }
 
-    /// <summary>Decodes an MMR region (T.88 6.2.6) from <paramref name="data"/>; returns the bitmap and the bytes used.</summary>
-    internal static (Jbig2Bitmap Bitmap, int Consumed) DecodeMmr(int width, int height, ReadOnlySpan<byte> data)
+    /// <summary>
+    /// Decodes an MMR region (T.88 6.2.6) from <paramref name="data"/>; returns the bitmap, the bytes used and whether the data
+    /// ended or broke before the last row.
+    /// </summary>
+    internal static (Jbig2Bitmap Bitmap, int Consumed, bool Short) DecodeMmr(int width, int height, ReadOnlySpan<byte> data)
     {
         Jbig2Bitmap bitmap = new(width, height);
         if (width == 0 || height == 0)
         {
-            return (bitmap, 0);
+            return (bitmap, 0, false);
         }
 
         int rowBytes = (width + 7) / 8;
         byte[] rows = new byte[checked(rowBytes * height)];
-        Ccitt.CcittDecoder.DecodeMmr(data, rows, width, height, out int consumed);
+        int decoded = Ccitt.CcittDecoder.DecodeMmr(data, rows, width, height, out int consumed);
         FromBytes(bitmap, rows, rowBytes);
-        return (bitmap, consumed);
+        return (bitmap, consumed, decoded < height);
     }
 
     /// <summary>Fills a bitmap from rows of bytes, most significant bit first, each row padded to a byte.</summary>

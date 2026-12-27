@@ -19,9 +19,10 @@ internal static class TiffMetadataWriter
         {
             foreach (TiffTag tag in details.OtherTags)
             {
-                // Tags holding offsets (IFD types, unknown sub-IFDs) cannot be moved safely, so they are left out.
+                // Tags holding offsets (IFD types, unknown sub-IFDs) cannot be moved safely, so they are left out; a manifest store
+                // signs the old file, so it is left out too.
                 if (tag.Id is TiffTags.SubIfds or TiffTags.ExifIfd or TiffTags.GpsIfd or TiffTags.InteroperabilityIfd or TiffTags.FreeOffsets
-                    or TiffTags.FreeByteCounts || TiffTags.IsLayout(tag.Id) && tag.Id != TiffTags.Photoshop
+                    or TiffTags.FreeByteCounts or TiffRewrite.C2paTag || TiffTags.IsLayout(tag.Id) && tag.Id != TiffTags.Photoshop
                     || TiffGeo.IsGeoTag(tag.Id) && metadata.GeoReference is not null)
                 {
                     continue;

@@ -183,11 +183,32 @@ internal static class TiffCogCheck
         bool trailers = ghost is not null && ghost.TryGetValue("BLOCK_TRAILER", out string? trailer) && trailer == "LAST_4_BYTES_REPEATED";
         List<(ulong First, ulong Last)> spans = [];
         long tilesRead = 0;
-        foreach ((TiffIfd ifd, int index, _, _) in levels)
+        long arrayBytes = 0;
+        foreach ((TiffIfd ifd, int index, long width, long height) in levels)
         {
+            file.Input.CancellationToken.ThrowIfCancellationRequested();
             if (!ifd.TryGet(TiffTags.TileOffsets, out TiffEntry offsetsEntry) || !ifd.TryGet(TiffTags.TileByteCounts, out TiffEntry countsEntry))
             {
                 errors.Add($"The image in IFD {index} is not tiled.");
+                spans.Add((0, 0));
+                continue;
+            }
+
+            // A level is read for as many tiles as its size needs, whatever its arrays declare.
+            long expected = Tiles(file, ifd, width, height);
+            if (offsetsEntry.Count != expected || countsEntry.Count != expected)
+            {
+                errors.Add($"IFD {index} declares {offsetsEntry.Count} tile offsets and {countsEntry.Count} byte counts; its size needs {expected}.");
+            }
+
+            offsetsEntry = offsetsEntry with { Count = Math.Min(offsetsEntry.Count, expected) };
+            countsEntry = countsEntry with { Count = Math.Min(countsEntry.Count, expected) };
+
+            // Each level's arrays are its own, so together they are no longer than the file.
+            arrayBytes += (offsetsEntry.Count * offsetsEntry.ValueSize) + (countsEntry.Count * countsEntry.ValueSize);
+            if (arrayBytes > image.Source.Length)
+            {
+                errors.Add($"The tile offsets and byte counts up to IFD {index} are longer than the file, so levels share them.");
                 spans.Add((0, 0));
                 continue;
             }
@@ -196,8 +217,8 @@ internal static class TiffCogCheck
             ulong[] counts;
             try
             {
-                offsets = file.Integers(offsetsEntry, int.MaxValue);
-                counts = file.Integers(countsEntry, int.MaxValue);
+                offsets = file.Integers(offsetsEntry, expected);
+                counts = file.Integers(countsEntry, expected);
             }
             catch (CorruptDataException e)
             {
@@ -271,6 +292,24 @@ internal static class TiffCogCheck
         }
 
         return new CloudOptimizedCheck(errors, warnings, [.. levels.Skip(1).Select(l => new Size((int)Math.Min(l.Width, int.MaxValue), (int)Math.Min(l.Height, int.MaxValue)))]);
+    }
+
+    // The tiles a level of the given size holds, one set per plane.
+    private static long Tiles(TiffFile file, TiffIfd ifd, long width, long height)
+    {
+        long tileWidth = (long)Math.Min(file.Integer(ifd, TiffTags.TileWidth, 0), int.MaxValue);
+        long tileHeight = (long)Math.Min(file.Integer(ifd, TiffTags.TileLength, 0), int.MaxValue);
+        if (tileWidth <= 0 || tileHeight <= 0 || width <= 0 || height <= 0)
+        {
+            return 0;
+        }
+
+        long planes = file.Integer(ifd, TiffTags.PlanarConfiguration, 1) == 2
+            ? (long)Math.Min(file.Integer(ifd, TiffTags.SamplesPerPixel, 1), ushort.MaxValue)
+            : 1;
+        double tiles = (double)((Math.Min(width, uint.MaxValue) + tileWidth - 1) / tileWidth)
+            * ((Math.Min(height, uint.MaxValue) + tileHeight - 1) / tileHeight) * planes;
+        return (long)Math.Min(tiles, int.MaxValue);
     }
 
     private static bool LeaderMatches(TiffContainer image, ulong offset, ulong count)

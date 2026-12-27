@@ -46,6 +46,9 @@ internal sealed class Jbig2Decoder
     private readonly int _firstOwn;
     private readonly Jbig2Globals? _globals;
 
+    // The page being decoded, for warnings from the dictionaries it needs; null for globals.
+    private Jbig2DecodedPage? _page;
+
     internal Jbig2Decoder(Jbig2Stream stream, Jbig2Globals? globals, Jbig2Budget budget, bool strict)
     {
         Stream = stream;
@@ -203,6 +206,7 @@ internal sealed class Jbig2Decoder
     private bool Process(Jbig2PageSession session, int i)
     {
         Jbig2Segment segment = _segments[i];
+        _page = session.Page;
         if (segment.IsDictionary)
         {
             if (session.Needed[i] && !_results.ContainsKey(segment) && (_globals is null || i >= _firstOwn || !_globals.Results.ContainsKey(segment)))
@@ -298,7 +302,7 @@ internal sealed class Jbig2Decoder
                 reference = session.Crop(info);
             }
 
-            bitmap = RefinementRegion(segment, info, reference);
+            bitmap = RefinementRegion(segment, info, reference, page);
             if (segment.IsIntermediate)
             {
                 session.Auxiliary[index] = (bitmap, at);
@@ -359,7 +363,7 @@ internal sealed class Jbig2Decoder
             Width = width;
             Height = height;
             _striped = striped;
-            int rows = striped ? Math.Min(info.MaxStripeSize, height) : info.HeightUnknown ? 0 : height;
+            int rows = striped ? Math.Min(info.MaxStripeSize, height) : height;
             Window = decoder._budget.Bitmap(width, rows);
             if (info.DefaultPixel != 0)
             {
@@ -444,15 +448,8 @@ internal sealed class Jbig2Decoder
             return true;
         }
 
-        /// <summary>Notes an end of stripe; a page of unknown height kept whole grows to it.</summary>
-        internal void EndStripe(int endRow)
-        {
-            EndRow = Math.Max(EndRow, endRow);
-            if (!_striped && Info.HeightUnknown)
-            {
-                Grow(Math.Min(endRow + 1, Height));
-            }
-        }
+        /// <summary>Notes an end of stripe.</summary>
+        internal void EndStripe(int endRow) => EndRow = Math.Max(EndRow, endRow);
 
         /// <summary>Combines a region with the page buffer at page coordinates, growing the window to hold it if it must.</summary>
         internal void Compose(Jbig2Bitmap bitmap, int x, int y, Jbig2Combine op)
@@ -484,6 +481,7 @@ internal sealed class Jbig2Decoder
         /// <summary>Returns a copy of the page buffer under a region, for a refinement of the page.</summary>
         internal Jbig2Bitmap Crop(Jbig2RegionInfo info)
         {
+            EnsureRows(info.Y, info.Height);
             _decoder._budget.Reserve(info.Width, info.Height);
             return Window.Crop(info.X, info.Y - Top, info.Width, info.Height);
         }
@@ -575,7 +573,9 @@ internal sealed class Jbig2Decoder
         if (mmr)
         {
             _budget.Reserve(info.Width, height);
-            return Jbig2Generic.DecodeMmr(info.Width, height, _data.AsSpan(at, Math.Max(0, end - at))).Bitmap;
+            (Jbig2Bitmap decoded, _, bool cut) = Jbig2Generic.DecodeMmr(info.Width, height, _data.AsSpan(at, Math.Max(0, end - at)));
+            CheckMmr(cut, segment, page);
+            return decoded;
         }
 
         int atBytes = template == 0 ? (extended ? 32 : 8) : 2;
@@ -610,7 +610,7 @@ internal sealed class Jbig2Decoder
         return segment.DataStart >= 4 && BinaryPrimitives.ReadUInt32BigEndian(_data.AsSpan(segment.DataStart - 4)) == 0xFFFFFFFF;
     }
 
-    private Jbig2Bitmap RefinementRegion(Jbig2Segment segment, Jbig2RegionInfo info, Jbig2Bitmap reference)
+    private Jbig2Bitmap RefinementRegion(Jbig2Segment segment, Jbig2RegionInfo info, Jbig2Bitmap reference, Jbig2DecodedPage page)
     {
         int at = segment.DataStart + Jbig2RegionInfo.Length;
         Need(segment, at + 1);
@@ -641,7 +641,9 @@ internal sealed class Jbig2Decoder
             TypicalPrediction = tpgron,
             At = atPixels,
         };
-        return Jbig2Refinement.Decode(p, arith.Mq, arith.Gr);
+        Jbig2Bitmap bitmap = Jbig2Refinement.Decode(p, arith.Mq, arith.Gr);
+        CheckOverrun(arith, segment, page);
+        return bitmap;
     }
 
     /// <summary>Gets whether a text region's default pixel is 0 and its symbols combine with OR, so it can be drawn onto the page directly.</summary>
@@ -750,6 +752,8 @@ internal sealed class Jbig2Decoder
         if (huffman)
         {
             bits = new Jbig2BitReader(_data, at, end);
+            // The code lengths and the table built from them take about this much for each symbol.
+            _budget.Charge(total * 40);
             symbolCodes = Jbig2Text.ReadSymbolCodes(bits, (int)total);
             int user = 0;
             Jbig2HuffmanTable Pick(int selection, int a, int b, int c)
@@ -876,6 +880,8 @@ internal sealed class Jbig2Decoder
             CheckOverrun(arith, segment, page);
         }
 
+        CheckMmr(arith.MmrShort, segment, page);
+
         return bitmap;
     }
 
@@ -915,7 +921,9 @@ internal sealed class Jbig2Decoder
         uint grayMax = BinaryPrimitives.ReadUInt32BigEndian(_data.AsSpan(at + 3));
         int template = (flags >> 1) & 3;
         Jbig2ArithState arith = new() { Gb = new byte[Jbig2Generic.ContextCount(template)] };
-        return Jbig2Dictionaries.DecodePatterns((flags & 1) != 0, template, width, height, grayMax, _data, at + 7, segment.DataEnd, arith, _budget);
+        Jbig2Bitmap[] patterns = Jbig2Dictionaries.DecodePatterns((flags & 1) != 0, template, width, height, grayMax, _data, at + 7, segment.DataEnd, arith, _budget);
+        CheckMmr(arith.MmrShort, segment, _page);
+        return patterns;
     }
 
     private Jbig2SymbolDictionary SymbolDictionary(int index)
@@ -1044,12 +1052,8 @@ internal sealed class Jbig2Decoder
             };
             bmSize = (flags & 0x40) != 0 ? User() : Jbig2HuffmanTable.Standard(1);
             aggInst = (flags & 0x80) != 0 ? User() : Jbig2HuffmanTable.Standard(1);
+            // Refinements inside a Huffman dictionary still decode arithmetically (with arith.Gr), each from its own byte run.
             bits = new Jbig2BitReader(_data, at, end);
-            if (refAgg)
-            {
-                // Refinements inside a Huffman dictionary still decode arithmetically, each from its own byte run.
-                arith.Gr = new byte[Jbig2Refinement.ContextCount(refTemplate)];
-            }
         }
         else
         {
@@ -1078,6 +1082,7 @@ internal sealed class Jbig2Decoder
             throw new EndOfStreamException($"Symbol dictionary segment {segment.Number}'s data ends early.");
         }
 
+        CheckMmr(arith.MmrShort, segment, _page);
         return new Jbig2SymbolDictionary(
             symbols,
             contextRetained && !huffman ? (byte[])arith.Gb.Clone() : null,
@@ -1100,6 +1105,22 @@ internal sealed class Jbig2Decoder
         }
 
         page.Warnings.Add(("Jbig2.RegionDataShort", $"Region segment {segment.Number}'s data ends early; the rest of it is guessed."));
+    }
+
+    /// <summary>Refuses (strict) or warns of (lenient) MMR data that did not give every row.</summary>
+    private void CheckMmr(bool cut, Jbig2Segment segment, Jbig2DecodedPage? page)
+    {
+        if (!cut)
+        {
+            return;
+        }
+
+        if (_strict)
+        {
+            throw new EndOfStreamException($"Segment {segment.Number}'s MMR data ends early or is damaged.");
+        }
+
+        page?.Warnings.Add(("Jbig2.RegionDataShort", $"Segment {segment.Number}'s MMR data ends early or is damaged; the rows it does not give are white."));
     }
 
     /// <summary>Reads comments (7.4.15) and refuses unknown extensions marked necessary.</summary>
@@ -1147,7 +1168,7 @@ internal sealed class Jbig2Decoder
 
         if ((type & 0x80000000) != 0)
         {
-            throw new NotSupportedException($"The JBIG2 data needs extension 0x{type:X8}, which Egami does not support.");
+            throw new UnsupportedFormatException($"The JBIG2 data needs extension 0x{type:X8}, which Egami does not support.");
         }
     }
 
@@ -1181,12 +1202,12 @@ internal sealed class Jbig2Decoder
     {
         if (_byNumber.TryGetValue(number, out List<int>? list))
         {
-            for (int i = list.Count - 1; i >= 0; i--)
+            // The list is in ascending order.
+            int at = list.BinarySearch(index);
+            at = at < 0 ? ~at : at;
+            if (at > 0)
             {
-                if (list[i] < index)
-                {
-                    return list[i];
-                }
+                return list[at - 1];
             }
         }
 

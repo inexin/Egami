@@ -213,7 +213,12 @@ public static class CcittFax
 
                 if (done >= cap)
                 {
-                    // Rows 0 and the data goes on: the image would break MaxPixels or MaxHeight.
+                    // Rows 0 and the output is as large as it may be: only a further row breaks MaxPixels or MaxHeight.
+                    if (!decoder.NextRow(data, new byte[rowBytes]))
+                    {
+                        break;
+                    }
+
                     limits.CheckFrameSize(p.Columns, done + 1L);
                     throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), limits.MaxTotalBytes, (done + 1L) * rowBytes);
                 }

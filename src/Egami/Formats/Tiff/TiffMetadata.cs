@@ -20,7 +20,8 @@ internal static class TiffMetadata
         }
 
         long kept = 0;
-        ReadPackets(file, ifd, metadata, ref kept);
+        TiffMetadataShare? share = (options as TiffReaderOptions)?.Share;
+        ReadPackets(file, ifd, metadata, ref kept, share);
         if (!metadata.IccProfile.IsEmpty && !page.Float)
         {
             metadata.ColorSpace = ColorSpaceHint.EmbeddedIcc;
@@ -30,6 +31,7 @@ internal static class TiffMetadata
         metadata.GeoReference = (page.IsReduced && TiffGeo.OnlyNoData(ifd) ? FromMainPage(image, page) : null)
             ?? TiffGeo.Read(file, ifd, metadata.WarningList, image.Strict, ref kept) ?? FromMainPage(image, page);
         TiffExif.Read(file, ifd, metadata, ref kept);
+        share?.Count(file.Input, (TiffDetails)metadata.FormatDetails, kept);
     }
 
     /// <summary>
@@ -65,10 +67,10 @@ internal static class TiffMetadata
     }
 
     // ICC, XMP and IPTC: whole values of their own tags.
-    private static void ReadPackets(TiffFile file, TiffIfd ifd, RasterMetadata metadata, ref long kept)
+    private static void ReadPackets(TiffFile file, TiffIfd ifd, RasterMetadata metadata, ref long kept, TiffMetadataShare? share = null)
     {
         long held = kept;
-        byte[]? Blob(int tag)
+        ReadOnlyMemory<byte>? Blob(int tag)
         {
             if (!ifd.TryGet(tag, out TiffEntry entry) || entry.ValueAt < 0)
             {
@@ -77,21 +79,22 @@ internal static class TiffMetadata
 
             held += entry.ByteCount;
             file.Input.CheckMetadataBytes(held);
-            return file.Bytes(entry);
+            byte[] bytes = file.Bytes(entry);
+            return share?.Same(bytes) ?? bytes;
         }
 
-        if (Blob(TiffTags.IccProfile) is byte[] icc)
+        if (Blob(TiffTags.IccProfile) is ReadOnlyMemory<byte> icc)
         {
             metadata.IccProfile = icc;
         }
 
-        if (Blob(TiffTags.Xmp) is byte[] xmp)
+        if (Blob(TiffTags.Xmp) is ReadOnlyMemory<byte> xmp)
         {
             metadata.Xmp = xmp;
         }
 
         // IPTC is stored as BYTE, UNDEFINED or (by Photoshop) LONG; the bytes are the IIM records either way.
-        if (Blob(TiffTags.Iptc) is byte[] iim)
+        if (Blob(TiffTags.Iptc) is ReadOnlyMemory<byte> iim)
         {
             metadata.SetIptcSource(iim, file.Input.Limits.MaxMetadataBytes);
         }
@@ -183,5 +186,54 @@ internal static class TiffMetadata
             Palette = page.Photometric == 3 && page.Bits <= 8 && page.ColorMap is ushort[] map ? TiffPage.PaletteOf(map) : [],
         };
         return details;
+    }
+}
+
+/// <summary>
+/// The metadata the pages of one load of every page keep between them: a value that several pages hold is kept once, and what
+/// is kept counts against <see cref="SafetyLimits.MaxMetadataBytes"/> as one total.
+/// </summary>
+internal sealed class TiffMetadataShare
+{
+    private readonly Dictionary<ReadOnlyMemory<byte>, ReadOnlyMemory<byte>> _values = new(new Content());
+    private long _kept;
+    private long _repeated;
+
+    /// <summary>Returns the value an earlier page holds with the same bytes, or else <paramref name="value"/> itself.</summary>
+    public ReadOnlyMemory<byte> Same(ReadOnlyMemory<byte> value)
+    {
+        if (_values.TryGetValue(value, out ReadOnlyMemory<byte> first))
+        {
+            _repeated += value.Length;
+            return first;
+        }
+
+        _values.Add(value, value);
+        return value;
+    }
+
+    /// <summary>Adds a page's <paramref name="bytes"/> of metadata, less what it shares with earlier pages.</summary>
+    public void Count(EgamiInput input, TiffDetails details, long bytes)
+    {
+        for (int i = 0; i < details.OtherTags.Count; i++)
+        {
+            details.OtherTags[i] = details.OtherTags[i] with { Value = Same(details.OtherTags[i].Value) };
+        }
+
+        _kept += bytes - _repeated;
+        _repeated = 0;
+        input.CheckMetadataBytes(_kept);
+    }
+
+    private sealed class Content : IEqualityComparer<ReadOnlyMemory<byte>>
+    {
+        public bool Equals(ReadOnlyMemory<byte> x, ReadOnlyMemory<byte> y) => x.Span.SequenceEqual(y.Span);
+
+        public int GetHashCode(ReadOnlyMemory<byte> value)
+        {
+            HashCode hash = default;
+            hash.AddBytes(value.Span);
+            return hash.ToHashCode();
+        }
     }
 }
