@@ -544,11 +544,10 @@ internal sealed partial class GdiPlayer
         }
 
         Vector2 c = Center;
-        // The curves' ends are placed as lines' ends are, so that lines and curves of one figure meet.
-        PathBuilder builder = new PathBuilder().MoveTo(Dev(all[0]) + c);
+        PathBuilder builder = new PathBuilder().MoveTo(Vector2.Transform(all[0], Full) + c);
         for (int i = 1; i + 2 < all.Length; i += 3)
         {
-            builder.CubicTo(Vector2.Transform(all[i], Full) + c, Vector2.Transform(all[i + 1], Full) + c, Dev(all[i + 2]) + c);
+            builder.CubicTo(Vector2.Transform(all[i], Full) + c, Vector2.Transform(all[i + 1], Full) + c, Vector2.Transform(all[i + 2], Full) + c);
         }
 
         if (to)
@@ -563,7 +562,7 @@ internal sealed partial class GdiPlayer
     private void PolyDraw(ReadOnlySpan<Vector2> points, ReadOnlySpan<byte> types)
     {
         Vector2 c = Center;
-        PathBuilder builder = new PathBuilder().MoveTo(Dev(_dc.Position) + c);
+        PathBuilder builder = new PathBuilder().MoveTo(Vector2.Transform(_dc.Position, Full) + c);
         int n = Math.Min(points.Length, types.Length);
         for (int i = 0; i < n; i++)
         {
