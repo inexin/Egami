@@ -23,6 +23,11 @@ public sealed partial class Graphics
         float underlineH = extents.UnderlineThickness > 0 ? extents.UnderlineThickness : em / 14;
         float strikeY = extents.StrikeoutSize > 0 ? -extents.StrikeoutPosition : -em / 4;
         float strikeH = extents.StrikeoutSize > 0 ? extents.StrikeoutSize : em / 14;
+
+        // CFF outlines wind the other way round from TrueType ones: a line through a glyph must wind as the glyph does, or the
+        // nonzero fill would leave a hole where they cross.
+        PathDirection direction = layout.Font.Typeface.Outlines == EgamiFonts.FontOutlines.Cff ? PathDirection.CounterClockwise : PathDirection.Clockwise;
+        void Bar(float x, float y, float width, float height) => builder.AddPath(new PathBuilder().AddRect(new RectF(x, y, width, height), direction).ToPath(), place);
         foreach (GdiTextLayout.Line line in layout.Lines)
         {
             if (glyphs && layout.Run(line, top) is EgamiFonts.GlyphRun run)
@@ -33,19 +38,19 @@ public sealed partial class Graphics
             float baseline = top + line.Top + layout.Ascent;
             if (line.Width > 0 && font.Underline)
             {
-                builder.AddPath(Path.Rect(new RectF(line.X, baseline + underlineY, line.Width, underlineH)), place);
+                Bar(line.X, baseline + underlineY, line.Width, underlineH);
             }
 
             if (line.Width > 0 && font.Strikeout)
             {
-                builder.AddPath(Path.Rect(new RectF(line.X, baseline + strikeY, line.Width, strikeH)), place);
+                Bar(line.X, baseline + strikeY, line.Width, strikeH);
             }
         }
 
         foreach ((GdiTextLayout.Line line, float x0, float x1) in layout.Hotkeys())
         {
             float baseline = top + line.Top + layout.Ascent;
-            builder.AddPath(Path.Rect(new RectF(x0, baseline + underlineY, x1 - x0, underlineH)), place);
+            Bar(x0, baseline + underlineY, x1 - x0, underlineH);
         }
 
         return builder.ToPath(FillRule.NonZero);
@@ -258,10 +263,9 @@ public sealed partial class Graphics
             PathBuilder builder = new();
             foreach ((GdiTextLayout.Line line, float x0, float x1) in layout.Spans(range.First, range.Length))
             {
-                Vector2 a = Vector2.Transform(new Vector2(x0, top + line.Top), toDevice);
-                Vector2 b = Vector2.Transform(new Vector2(x1, top + line.Top + layout.LineSpacing), toDevice);
-                float l = MathF.Round(MathF.Min(a.X, b.X)), t = MathF.Round(MathF.Min(a.Y, b.Y));
-                float rr = MathF.Round(MathF.Max(a.X, b.X)), bb = MathF.Round(MathF.Max(a.Y, b.Y));
+                RectangleF device = Enclose(new RectF(x0, top + line.Top, x1 - x0, layout.LineSpacing), toDevice);
+                float l = MathF.Round(device.Left), t = MathF.Round(device.Top);
+                float rr = MathF.Round(device.Right), bb = MathF.Round(device.Bottom);
                 if (rr > l && bb > t)
                 {
                     builder.AddPath(Path.Rect(new RectF(l, t, rr - l, bb - t)), toWorld);

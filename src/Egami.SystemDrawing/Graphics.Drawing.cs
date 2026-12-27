@@ -227,7 +227,7 @@ public sealed partial class Graphics
 
         float scale = MathF.Sqrt(MathF.Abs(full.GetDeterminant()));
         float width = GdiPlusPens.DeviceWidth(geometry.Width, scale);
-        GdiPlusPenOutline outline = GdiPlusPens.Outline(world, geometry, width);
+        GdiPlusPenOutline outline = PenOutlines.Outline(world, geometry, width);
         Path body = outline.Outline.WithFillRule(FillRule.NonZero).Transform(full);
         Path? clip = outline.Clip?.Transform(full);
         Path[] caps = [.. outline.Caps.Select(c => c.Transform(full))];
@@ -358,6 +358,9 @@ public sealed partial class Graphics
         Matrix3x2 map = Matrix3x2.CreateTranslation(-src.X, -src.Y)
             * new Matrix3x2((p1.X - p0.X) / src.Width, (p1.Y - p0.Y) / src.Width, (p2.X - p0.X) / src.Height, (p2.Y - p0.Y) / src.Height, p0.X, p0.Y);
         Matrix3x2 full = map * ShapeTransform;
+
+        // A negative source width or height mirrors the image (the map keeps the sign); the part sampled is the same rectangle.
+        src = new RectF(MathF.Min(src.X, src.X + src.Width), MathF.Min(src.Y, src.Y + src.Height), MathF.Abs(src.Width), MathF.Abs(src.Height));
         RectF bounds = Path.Rect(src).Transform(full).Bounds;
         if (!Sane(bounds))
         {
@@ -507,8 +510,7 @@ public sealed partial class Graphics
 
         RectangleF src = source ?? WholeSource(image);
         float sx = SourceScale(unit, image.HorizontalResolution), sy = SourceScale(unit, image.VerticalResolution);
-        float page = PageFactor;
-        float w = src.Width * sx * DpiX / image.HorizontalResolution / page, h = src.Height * sy * DpiY / image.VerticalResolution / page;
+        float w = src.Width * sx * DpiX / image.HorizontalResolution / PageFactor(DpiX), h = src.Height * sy * DpiY / image.VerticalResolution / PageFactor(DpiY);
         DrawImageCore(image, new PointF(x, y), new PointF(x + w, y), new PointF(x, y + h), src, unit, null);
     }
 
@@ -581,8 +583,7 @@ public sealed partial class Graphics
         if (shape is null)
         {
             RectangleF i = Infinite;
-            Vector2 a = Vector2.Transform(new Vector2(i.X, i.Y), m), b = Vector2.Transform(new Vector2(i.Right, i.Bottom), m);
-            return RectangleF.FromLTRB(MathF.Min(a.X, b.X), MathF.Min(a.Y, b.Y), MathF.Max(a.X, b.X), MathF.Max(a.Y, b.Y));
+            return Enclose(new RectF(i.X, i.Y, i.Width, i.Height), m);
         }
 
         if (Empty(shape))
@@ -591,7 +592,12 @@ public sealed partial class Graphics
         }
 
         // As GDI+: the device bounds of the clip's pixels, as a rectangle mapped back to world coordinates.
-        RectF r = shape.Bounds;
+        return Enclose(shape.Bounds, m);
+    }
+
+    /// <summary>The bounds of a rectangle's four corners mapped by a transform.</summary>
+    private static RectangleF Enclose(RectF r, Matrix3x2 m)
+    {
         Vector2 p0 = Vector2.Transform(new Vector2(r.X, r.Y), m), p1 = Vector2.Transform(new Vector2(r.Right, r.Y), m);
         Vector2 p2 = Vector2.Transform(new Vector2(r.X, r.Bottom), m), p3 = Vector2.Transform(new Vector2(r.Right, r.Bottom), m);
         Vector2 min = Vector2.Min(Vector2.Min(p0, p1), Vector2.Min(p2, p3)), max = Vector2.Max(Vector2.Max(p0, p1), Vector2.Max(p2, p3));

@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Numerics;
 
 using Egami.Fonts.Shaping;
@@ -23,6 +24,8 @@ internal sealed class GdiTextLayout
     {
         Features = [new FontFeature(new EgamiFonts.FontTag("liga"), 0), new FontFeature(new EgamiFonts.FontTag("clig"), 0)],
     };
+
+    private static readonly SearchValues<char> s_separators = SearchValues.Create("\u0085\u2028\u2029");
 
     private static readonly ShapingOptions s_leftToRight = s_noLigatures with { Direction = TextDirection.LeftToRight };
 
@@ -96,6 +99,14 @@ internal sealed class GdiTextLayout
 
         Lines = [];
         Build();
+        if (LinesRunBackwards)
+        {
+            // The unturned layout runs bottom up, so that turned, the first line is on the left.
+            for (int i = 0; i < Lines.Count; i++)
+            {
+                Lines[i].Top = (Lines.Count - 1 - i) * LineSpacing;
+            }
+        }
     }
 
     /// <summary>Gets the layout box: the rectangle's size, zero along an axis it does not bound.</summary>
@@ -143,7 +154,7 @@ internal sealed class GdiTextLayout
         bool prefix = format.HotkeyPrefix != HotkeyPrefix.None;
         if (!prefix || !text.Contains('&'))
         {
-            return new GdiTextLayout(text.ToString(), null, font, em, box, format, gridScale, glyphs, sizeOnly);
+            return new GdiTextLayout(Joined(text.ToString()), null, font, em, box, format, gridScale, glyphs, sizeOnly);
         }
 
         // The hotkey prefix: an ampersand marks the next character (Show underlines it); two make one ampersand.
@@ -162,8 +173,13 @@ internal sealed class GdiTextLayout
             source.Add(mark ? ~i : i);
         }
 
-        return new GdiTextLayout(display.ToString(), [.. source], font, em, box, format, gridScale, glyphs, sizeOnly);
+        return new GdiTextLayout(Joined(display.ToString()), [.. source], font, em, box, format, gridScale, glyphs, sizeOnly);
     }
+
+    // GDI+ breaks a line at \n and \r only: the other separator characters take no room and do not break, like a word joiner.
+    private static string Joined(string text) => text.AsSpan().IndexOfAny(s_separators) < 0
+        ? text
+        : text.Replace('\u0085', '\u2060').Replace('\u2028', '\u2060').Replace('\u2029', '\u2060');
 
     /// <summary>Gets the size MeasureString reports: the widest line and the padding, the lines and an eighth em.</summary>
     public SizeF Measure()
@@ -197,7 +213,13 @@ internal sealed class GdiTextLayout
     {
         get
         {
-            if (Box.Height <= 0 && _format.LineAlignment == StringAlignment.Near)
+            StringAlignment alignment = _format.LineAlignment;
+            if (LinesRunBackwards)
+            {
+                alignment = alignment == StringAlignment.Near ? StringAlignment.Far : alignment == StringAlignment.Far ? StringAlignment.Near : alignment;
+            }
+
+            if (Box.Height <= 0 && alignment == StringAlignment.Near)
             {
                 return 0;
             }
@@ -206,7 +228,7 @@ internal sealed class GdiTextLayout
             // 1/8 em.
             float block = (Lines.Count == 1 ? Ascent + Descent : Lines.Count * LineSpacing) + (_format.Typographic ? 0 : _em / 8);
             float room = Box.Height > 0 ? Box.Height : 0;
-            return _format.LineAlignment switch
+            return alignment switch
             {
                 StringAlignment.Center => (room - block) / 2,
                 StringAlignment.Far => room - block,
@@ -284,7 +306,11 @@ internal sealed class GdiTextLayout
 
     private ShapingOptions Shaping => _levels is null ? s_noLigatures : RightToLeft ? s_rightToLeft : s_leftToRight;
 
-    private bool RightToLeft => (_format.FormatFlags & StringFormatFlags.DirectionRightToLeft) != 0;
+    // Vertical text runs down its lines either way; there DirectionRightToLeft only says which way the lines follow one another.
+    private bool RightToLeft => !Vertical && (_format.FormatFlags & StringFormatFlags.DirectionRightToLeft) != 0;
+
+    // As GDI+, vertical lines follow one another left to right, and right to left only with DirectionRightToLeft.
+    private bool LinesRunBackwards => Vertical && (_format.FormatFlags & StringFormatFlags.DirectionRightToLeft) == 0;
 
     // As GDI+, the paragraph runs left to right whatever its first letter, unless the format says right to left.
     private static byte[]? Levels(string text, bool rightToLeft)

@@ -77,6 +77,11 @@ internal static class Surface
             }
         }
 
+        // Where reading a pixel and writing it again is not exact, only the pixels the call changed are written back.
+        using Raster<PremulBgra8>? before = frame.Format is PixelFormat.Format24bppRgb or PixelFormat.Format32bppRgb or PixelFormat.Format16bppRgb565 or PixelFormat.Format16bppRgb555
+            ? null
+            : Copy(shadow);
+
         using (RasterCanvas<PremulBgra8> canvas = new(shadow, options))
         {
             canvas.Translate(-x0, -y0);
@@ -87,9 +92,15 @@ internal static class Surface
         {
             Span<byte> row = frame.Row(y);
             ReadOnlySpan<uint> source = MemoryMarshal.Cast<PremulBgra8, uint>(shadow.Row(y - y0));
+            ReadOnlySpan<uint> old = before is null ? default : MemoryMarshal.Cast<PremulBgra8, uint>(before.Row(y - y0));
             for (int x = x0; x < x1; x++)
             {
                 uint v = source[x - x0];
+                if (before is not null && v == old[x - x0])
+                {
+                    continue;
+                }
+
                 GdiPixels.Write(frame.Format, row, x, alpha ? Unpremultiply(v) : v | 0xFF000000);
             }
         }
@@ -132,6 +143,9 @@ internal static class Surface
             }
         }
 
+        // A 16-bit channel keeps more than the 8-bit copy holds, so there only the pixels the call changed are written back.
+        using Raster<Rgb8>? before = frame.Format is PixelFormat.Format48bppRgb or PixelFormat.Format64bppArgb or PixelFormat.Format64bppPArgb ? Copy(shadow) : null;
+
         using (RasterCanvas<Rgb8> canvas = new(shadow, options))
         {
             canvas.Translate(-x0, -y0);
@@ -142,14 +156,32 @@ internal static class Surface
         {
             Span<byte> row = frame.Row(y);
             ReadOnlySpan<Rgb8> source = shadow.Row(y - y0);
+            ReadOnlySpan<Rgb8> old = before is null ? default : before.Row(y - y0);
             for (int x = x0; x < x1; x++)
             {
                 Rgb8 c = source[x - x0];
+                if (before is not null && c == old[x - x0])
+                {
+                    continue;
+                }
+
                 GdiPixels.Write(frame.Format, row, x, 0xFF000000u | ((uint)c.R << 16) | ((uint)c.G << 8) | c.B);
             }
         }
 
         return true;
+    }
+
+    private static Raster<TPixel> Copy<TPixel>(Raster<TPixel> source)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> copy = Raster.Create<TPixel>(source.Width, source.Height);
+        for (int y = 0; y < source.Height; y++)
+        {
+            source.Row(y).CopyTo(copy.Row(y));
+        }
+
+        return copy;
     }
 
     private static uint Premultiply(uint argb)

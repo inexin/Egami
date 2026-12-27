@@ -41,9 +41,7 @@ public sealed partial class Graphics
         try
         {
             System.Numerics.Matrix3x2 m = ImageTransform;
-            ResetTransform();
-            PageUnit = GraphicsUnit.Pixel;
-            PageScale = 1;
+            DrawInDevicePixels();
             InterpolationMode = InterpolationMode.NearestNeighbor;
             PixelOffsetMode = PixelOffsetMode.Half;
             Bitmap bitmap = cachedBitmap.Bitmap;
