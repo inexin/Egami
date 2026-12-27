@@ -185,7 +185,13 @@ internal static class RegionShapes
         {
             var moved = CurveParts(new PictRect(r.Top + dv, r.Left + dh, r.Bottom + dv, r.Right + dh), ovalWidth, ovalHeight,
                 hollow, penH, penV, startAngle, arcAngle, macOS9, Shifted(windowTop, dv), Shifted(windowBottom, dv));
-            return Array.ConvertAll(moved, part => part.Offset(-dh, -dv));
+            // A loop: a lambda over dh and dv would allocate for every shape, moved or not.
+            for (int i = 0; i < moved.Length; i++)
+            {
+                moved[i] = moved[i].Offset(-dh, -dv);
+            }
+
+            return moved;
         }
 
         var rows = new Scanlines(r.Left, r.Right);

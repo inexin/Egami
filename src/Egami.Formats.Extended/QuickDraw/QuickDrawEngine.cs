@@ -937,9 +937,17 @@ internal sealed class QuickDrawEngine
                 return;
             }
         }
-        var (top, bottom) = VisibleRows();
-        Shape(verb, () => RegionShapes.RoundRect(r, ow, oh, top, bottom),
-            () => RegionShapes.FrameRoundRectParts(r, ow, oh, PenWidth, PenHeight, macOS9, top, bottom), false);
+        // The window is asked for inside the lambdas: capturing its rows would allocate more for every shape.
+        Shape(verb, () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.RoundRect(r, ow, oh, top, bottom);
+            },
+            () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.FrameRoundRectParts(r, ow, oh, PenWidth, PenHeight, macOS9, top, bottom);
+            }, false);
     }
 
     internal void OvalShape(PictRect r, int verb)
@@ -949,9 +957,16 @@ internal sealed class QuickDrawEngine
             Done();
             return;
         }
-        var (top, bottom) = VisibleRows();
-        Shape(verb, () => RegionShapes.Oval(r, top, bottom),
-            () => RegionShapes.FrameOvalParts(r, PenWidth, PenHeight, macOS9, top, bottom), false);
+        Shape(verb, () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.Oval(r, top, bottom);
+            },
+            () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.FrameOvalParts(r, PenWidth, PenHeight, macOS9, top, bottom);
+            }, false);
     }
 
     internal void ArcShape(PictRect r, int startAngle, int arcAngle, int verb)
@@ -961,9 +976,16 @@ internal sealed class QuickDrawEngine
             Done();
             return;
         }
-        var (top, bottom) = VisibleRows();
-        Shape(verb, () => RegionShapes.Arc(r, startAngle, arcAngle, macOS9, top, bottom),
-            () => RegionShapes.FrameArcParts(r, startAngle, arcAngle, PenWidth, PenHeight, macOS9, top, bottom), false);
+        Shape(verb, () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.Arc(r, startAngle, arcAngle, macOS9, top, bottom);
+            },
+            () =>
+            {
+                var (top, bottom) = VisibleRows();
+                return RegionShapes.FrameArcParts(r, startAngle, arcAngle, PenWidth, PenHeight, macOS9, top, bottom);
+            }, false);
     }
 
     // Framing draws each edge as a line and does not close the polygon.
