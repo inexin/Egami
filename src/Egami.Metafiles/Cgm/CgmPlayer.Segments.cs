@@ -44,7 +44,7 @@ internal sealed partial class CgmPlayer
 
     private readonly Dictionary<int, Segment> _segments = [];
     private readonly Dictionary<int, (int Segment, CgmPoint A, CgmPoint B)> _geometricPatterns = [];
-    private readonly Dictionary<int, Picture> _patternPictures = [];
+    private readonly Dictionary<int, (int Colours, Picture Picture)> _patternPictures = [];
     private readonly Dictionary<int, HashSet<(int, int)>> _patternSizes = [];
     private readonly List<Segment> _deferred = [];
     private long _patternPixels;
@@ -145,13 +145,13 @@ internal sealed partial class CgmPlayer
         {
             CgmAttributes now = _a;
             _a = segment.Attributes with { ClipOn = _a.ClipOn, ClipRectangle = _a.ClipRectangle, Protection = _a.Protection };
-            Replay(segment, segment.Transform, ignored: null, aspects: 0);
+            Replay(segment, segment.Transform, ignored: null, aspects: 0, segment.Modes);
             _a = now;
         }
     }
 
     /// <summary>Reads a segment's elements again, under a transformation.</summary>
-    private void Replay(Segment segment, CgmMatrix matrix, HashSet<int>? ignored, int aspects)
+    private void Replay(Segment segment, CgmMatrix matrix, HashSet<int>? ignored, int aspects, DrawingModes replayed)
     {
         if (_nesting >= MaximumNesting || segment.Active)
         {
@@ -169,7 +169,7 @@ internal sealed partial class CgmPlayer
         DrawingModes modes = Modes;
         (_figure, _compound, _pending, _tiles) = (null, null, null, null);
         (_ignored, _ignoredAspects) = (ignored, aspects);
-        Modes = segment.Modes;
+        Modes = replayed;
         _matrix = matrix;
         _reader = segment.Start.Fork();
         segment.Active = true;
@@ -240,6 +240,20 @@ internal sealed partial class CgmPlayer
             Inherit(code, bound, current);
         }
 
+        // A size that is inherited is read in the mode in force now, not the segment's.
+        DrawingModes replayed = segment.Modes;
+        foreach (int code in _inherited)
+        {
+            replayed = code switch
+            {
+                (5 << 7) | 3 => replayed with { Line = _lineMode },
+                (5 << 7) | 7 => replayed with { Marker = _markerMode },
+                (5 << 7) | 28 => replayed with { Edge = _edgeMode },
+                (5 << 7) | 33 => replayed with { Interior = _interiorMode },
+                _ => replayed,
+            };
+        }
+
         bound.Bundled = (bound.Bundled & ~_inheritedAspects) | (current.Bundled & _inheritedAspects);
         HashSet<int> ignored = [.. _inherited];
 
@@ -263,7 +277,7 @@ internal sealed partial class CgmPlayer
         _a = bound;
         try
         {
-            Replay(segment, drawn, ignored, _inheritedAspects);
+            Replay(segment, drawn, ignored, _inheritedAspects, replayed);
         }
         finally
         {
@@ -594,11 +608,15 @@ internal sealed partial class CgmPlayer
 
         // Taken before the segment is drawn: the area is in a path the segment's primitives would reuse.
         Drawing.Path outline = area.ToPath(FillRule.EvenOdd);
-        if (!_patternPictures.TryGetValue(index, out Picture? picture))
+        // Recorded again after a colour changes, while segments may still be copied.
+        bool made = _patternPictures.TryGetValue(index, out (int Colours, Picture Picture) cached);
+        if (!made || (cached.Colours != _colourChanges && _replayBudget > 0 && _replayBytes > 0))
         {
-            picture = RecordSegment(segment, tile);
-            _patternPictures[index] = picture;
+            cached = (_colourChanges, RecordSegment(segment, tile));
+            _patternPictures[index] = cached;
         }
+
+        Picture picture = cached.Picture;
 
         (CgmPoint origin, CgmPoint width, CgmPoint height) = PatternBox();
         Vector2 corner = Map(origin), across = Map(origin + width) - corner, up = Map(origin + height) - corner;
@@ -687,7 +705,7 @@ internal sealed partial class CgmPlayer
         _a = segment.Attributes with { ClipOn = false, Protection = [] };
         try
         {
-            Replay(segment, CgmMatrix.Identity, ignored: null, aspects: 0);
+            Replay(segment, CgmMatrix.Identity, ignored: null, aspects: 0, segment.Modes);
         }
         finally
         {

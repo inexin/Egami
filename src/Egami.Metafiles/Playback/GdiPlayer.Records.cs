@@ -502,6 +502,7 @@ internal sealed partial class GdiPlayer
         Geometric = geometric,
         Width = Math.Abs(width),
         Color = GdiPen.ColorRef(color),
+        PaletteReference = GdiPen.PaletteIndex(color),
         Dashes = dashes,
     };
 
@@ -528,6 +529,7 @@ internal sealed partial class GdiPlayer
     {
         Style = style switch { 0 => GdiBrush.Solid, 2 => GdiBrush.Hatched, 1 => GdiBrush.Null, _ => GdiBrush.Solid },
         Color = GdiPen.ColorRef(color),
+        PaletteReference = GdiPen.PaletteIndex(color),
         Hatch = (int)hatch,
     };
 

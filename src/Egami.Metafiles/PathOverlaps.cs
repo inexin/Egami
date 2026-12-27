@@ -355,10 +355,11 @@ internal static class PathOverlaps
 
         return Side(a.From, a.To, b.From) * Side(a.From, a.To, b.To) < 0 && Side(b.From, b.To, a.From) * Side(b.From, b.To, a.To) < 0 ? CrossingLines : 1;
 
+        // In double: the products of very large coordinates overflow a float.
         static int Side(Vector2 from, Vector2 to, Vector2 p)
         {
-            Vector2 d = to - from, e = p - from;
-            return MathF.Sign((d.X * e.Y) - (d.Y * e.X));
+            double dx = (double)to.X - from.X, dy = (double)to.Y - from.Y, ex = (double)p.X - from.X, ey = (double)p.Y - from.Y;
+            return Math.Sign((dx * ey) - (dy * ex));
         }
     }
 

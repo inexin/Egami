@@ -16,6 +16,12 @@ public sealed partial class EmfCanvas
 
     private readonly Dictionary<(Raster Image, float Opacity), byte[]> _textures = [];
 
+    /// <summary>Gets the number of image objects encoded for brushes and images, for tests.</summary>
+    internal int EncodedTextures => _textures.Count + _pictures.Count;
+
+    /// <summary>The image objects of picture paints' tiles, by what they were drawn from.</summary>
+    private readonly Dictionary<(Picture Picture, RectF Tile, int Width, int Height, float Opacity), byte[]> _pictures = [];
+
     /// <summary>The GDI+ hatch each 8 by 8 picture tile matched, or null when it is no hatch, found once per picture.</summary>
     private readonly Dictionary<Picture, (int Style, Rgba8 Fore, Rgba8 Back)?> _hatches = [];
 
@@ -320,8 +326,19 @@ public sealed partial class EmfCanvas
     private bool TryTexture(Raster image, TileMode x, TileMode y, Matrix3x2 transform, int interpolation, float opacity, out BrushPlan? plan, out string? reason)
     {
         plan = null;
-        reason = null;
-        int wrap = (x, y) switch
+        if (!TryWrap(x, y, out int wrap, out reason))
+        {
+            return false;
+        }
+
+        plan = Texture(BitmapObject(image, opacity), wrap, transform, interpolation);
+        return true;
+    }
+
+    /// <summary>GDI+'s wrap mode for an image paint's tile modes, or why it has none.</summary>
+    private static bool TryWrap(TileMode x, TileMode y, out int wrap, out string? reason)
+    {
+        wrap = (x, y) switch
         {
             (TileMode.Repeat, TileMode.Repeat) => GdiPlusBrushes.WrapTile,
             (TileMode.Mirror, TileMode.Repeat) => GdiPlusBrushes.WrapTileFlipX,
@@ -330,17 +347,15 @@ public sealed partial class EmfCanvas
             (TileMode.Decal, TileMode.Decal) => GdiPlusBrushes.WrapClamp,
             _ => -1,
         };
-        if (wrap < 0)
-        {
-            reason = "an image paint whose edges are clamped or mixed";
-            return false;
-        }
+        reason = wrap < 0 ? "an image paint whose edges are clamped or mixed" : null;
+        return wrap >= 0;
+    }
 
-        byte[] bitmap = BitmapObject(image, opacity);
+    private static BrushPlan Texture(byte[] bitmap, int wrap, Matrix3x2 transform, int interpolation)
+    {
         RecordBuffer b = new(bitmap.Length + 40);
         b.U32(GdiPlusData.Version).I32(2).U32(0x02).I32(wrap).Matrix(transform).Bytes(bitmap); // TextureBrush with a transform
-        plan = new BrushPlan(b.ToArray(), interpolation, null);
-        return true;
+        return new BrushPlan(b.ToArray(), interpolation, null);
     }
 
     /// <summary>
@@ -357,18 +372,32 @@ public sealed partial class EmfCanvas
         }
 
         RectF tile = paint.Tile;
+        if (!TryWrap(paint.TileX, paint.TileY, out int wrap, out reason))
+        {
+            return false;
+        }
+
         float sx = new Vector2(m.M11, m.M12).Length(), sy = new Vector2(m.M21, m.M22).Length();
         int w = (int)Math.Clamp(Math.Ceiling(tile.Width * (double)sx), 1, 4096), h = (int)Math.Clamp(Math.Ceiling(tile.Height * (double)sy), 1, 4096);
-        using Raster<Rgba8> image = Raster.Create<Rgba8>(w, h);
-        using (RasterCanvas<Rgba8> canvas = image.CreateCanvas())
+        // A tile is drawn and encoded once, however many shapes it fills.
+        (Picture, RectF, int, int, float) key = (paint.Picture, tile, w, h, opacity);
+        if (!_pictures.TryGetValue(key, out byte[]? bitmap))
         {
-            canvas.Scale(w / tile.Width, h / tile.Height);
-            canvas.Translate(-tile.X, -tile.Y);
-            paint.Picture.Playback(canvas);
+            using Raster<Rgba8> image = Raster.Create<Rgba8>(w, h);
+            using (RasterCanvas<Rgba8> canvas = image.CreateCanvas())
+            {
+                canvas.Scale(w / tile.Width, h / tile.Height);
+                canvas.Translate(-tile.X, -tile.Y);
+                paint.Picture.Playback(canvas);
+            }
+
+            bitmap = EncodeBitmap(image, opacity);
+            _pictures[key] = bitmap;
         }
 
         Matrix3x2 transform = Matrix3x2.CreateScale(tile.Width / w, tile.Height / h) * Matrix3x2.CreateTranslation(tile.X, tile.Y) * paint.LocalMatrix;
-        return TryTexture(image, paint.TileX, paint.TileY, transform, 3, opacity, out plan, out reason);
+        plan = Texture(bitmap, wrap, transform, 3);
+        return true;
     }
 
     /// <summary>
@@ -516,23 +545,29 @@ public sealed partial class EmfCanvas
     {
         if (!_textures.TryGetValue((image, opacity), out byte[]? bitmap))
         {
-            using Raster<Rgba8> rgba = image.As<Rgba8>();
-            if (opacity < 1)
-            {
-                for (int row = 0; row < rgba.Height; row++)
-                {
-                    foreach (ref Rgba8 p in rgba.Row(row))
-                    {
-                        p = new Rgba8(p.R, p.G, p.B, (byte)MathF.Round(p.A * opacity));
-                    }
-                }
-            }
-
-            bitmap = ImageObject(rgba);
+            bitmap = EncodeBitmap(image, opacity);
             _textures[(image, opacity)] = bitmap;
         }
 
         return bitmap;
+    }
+
+    /// <summary>An image object of a raster, its alpha times the opacity.</summary>
+    private static byte[] EncodeBitmap(Raster image, float opacity)
+    {
+        using Raster<Rgba8> rgba = image.As<Rgba8>();
+        if (opacity < 1)
+        {
+            for (int row = 0; row < rgba.Height; row++)
+            {
+                foreach (ref Rgba8 p in rgba.Row(row))
+                {
+                    p = new Rgba8(p.R, p.G, p.B, (byte)MathF.Round(p.A * opacity));
+                }
+            }
+        }
+
+        return ImageObject(rgba);
     }
 
     /// <summary>

@@ -164,7 +164,10 @@ internal sealed partial class CgmPlayer
     }
 
     /// <summary>What the parts of a string are drawn with.</summary>
-    private readonly record struct PartFont(int Source, Font Font, float Stretch, float Gap, float Ascent, float Descent, float Cap);
+    private readonly record struct PartFont(int Source, Font Font, float Stretch, float Gap, float Ascent, float Descent, float Cap)
+    {
+        public float Drop { get; init; }
+    }
 
     private void FlushText()
     {
@@ -260,7 +263,7 @@ internal sealed partial class CgmPlayer
                 g.X = -g.Advance / 2;
                 g.Y = y;
                 glyphs[i] = g;
-                float step = ascent + descent + (f.Gap * f.Stretch);
+                float step = ascent + descent + f.Drop;
                 y += path == 2 ? -step : step;
             }
 
@@ -412,7 +415,9 @@ internal sealed partial class CgmPlayer
         Font font = new(typeface, capHeight / capRatio) { Synthesis = resolved.Synthesis, Kerning = false };
         FontExtents extents = font.Extents;
         int index = fonts.Count;
-        fonts.Add(new PartFont(source, font, stretch, gap, extents.Ascent, -extents.Descent, capHeight));
+        // The spacing is a fraction of the character height: along the base it widens with the characters, down it does not.
+        float drop = (float)Math.Clamp(part.Spacing, -100, 100) * capHeight;
+        fonts.Add(new PartFont(source, font, stretch, gap, extents.Ascent, -extents.Descent, capHeight) { Drop = drop });
         foreach (Rune rune in part.Text.EnumerateRunes())
         {
             if (Rune.IsControl(rune))
