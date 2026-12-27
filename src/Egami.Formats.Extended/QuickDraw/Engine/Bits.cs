@@ -85,12 +85,10 @@ internal static class Bits
         if (device != null && ditherCopy && src.IsDirect &&
             TransferModes.Normalize(mode, hilitePending) == TransferModes.SrcCopy)
         {
-            var visible = area;
             var rowsCopy = rows;
             var colsCopy = cols;
             var copyColors = colors;
             var b = area.Bounds;
-            PictureWork.Current?.Spend((long)b.Width * b.Height);
             // The ROM converts the destination rect's full width; Mac OS 9 the visible bounds.
             int left = device.MacOS9 ? b.Left : dstRect.Left, right = device.MacOS9 ? b.Right : dstRect.Right;
             DeviceModes.Dither(canvas, device, b.Top, b.Bottom, left, right, (x, y) =>
@@ -126,7 +124,7 @@ internal static class Bits
 
                 return ApplyColorSource(TransferModes.SrcCopy, false, color, new RgbaColor(255, 255, 255), copyColors, true,
                     out var copied) ? copied : null;
-            }, (x, y) => visible.Contains(x, y));
+            }, area);
             return;
         }
 

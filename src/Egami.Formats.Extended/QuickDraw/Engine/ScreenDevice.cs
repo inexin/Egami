@@ -591,7 +591,7 @@ internal static class DeviceModes
     private static readonly int[,] Ordered = { { 0, 5, 1, 4 }, { 6, 3, 7, 2 }, { 1, 4, 0, 5 }, { 7, 2, 6, 3 } };
 
     public static void Dither(RgbaBitmap canvas, ScreenDevice d, int top, int bottom, int left, int right,
-        Func<int, int, RgbaColor?> source, Func<int, int, bool> visible)
+        Func<int, int, RgbaColor?> source, Region area)
     {
         int w = right - left;
         if (w <= 0)
@@ -602,13 +602,43 @@ internal static class DeviceModes
         bool rom = !d.MacOS9;
         var err = new int[w, 3];
         bool leftToRight = true;
+        var shownInRow = new bool[w];
+        var bands = area.Bands;
+        int band = 0, marked = -1;
         for (int y = top; y < bottom; y++, leftToRight = !leftToRight)
         {
+            // Every pixel of the row is looked at, drawn or not.
+            PictureWork.Current?.Spend(w);
+            while (band < bands.Count && bands[band].Bottom <= y)
+            {
+                band++;
+            }
+
+            int current = band < bands.Count && bands[band].Top <= y ? band : -1;
+            if (current != marked)
+            {
+                Array.Clear(shownInRow);
+                if (current >= 0)
+                {
+                    var spans = bands[current].Spans;
+                    for (int s = 0; s < spans.Length; s += 2)
+                    {
+                        int from = Math.Max(spans[s] - left, 0), to = Math.Min(spans[s + 1] - left, w);
+                        if (from < to)
+                        {
+                            shownInRow.AsSpan(from, to - from).Fill(true);
+                        }
+                    }
+                }
+
+                marked = current;
+            }
+
             int cr = 0, cg = 0, cb = 0;
             for (int k = 0; k < w; k++)
             {
                 int i = leftToRight ? k : w - 1 - k, x = left + i;
-                bool shown = visible(x, y);
+                bool shown = shownInRow[i];
                 if ((!shown && !rom) || source(x, y) is not RgbaColor c)
                 {
                     err[i, 0] = err[i, 1] = err[i, 2] = 0;
