@@ -19,7 +19,8 @@ Every kind of still decodes:
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#cookbook-load)]
 
 The natural pixel type follows the bit depth: `Rgb8`, `Rgba8` or `Gray8`, their 16-bit forms, `RgbaF16` for 16-bit float, and
-`RgbF32`, `RgbaF32` or `GrayF32` beyond. CMYK loads as `Cmyk8` or `Cmyk16`.
+`RgbF32`, `RgbaF32` or `GrayF32` beyond. Gray with alpha in float, over 16 bits or in linear light loads as `RgbaF16` or
+`RgbaF32`, so the alpha stays. CMYK loads as `Cmyk8` or `Cmyk16`.
 
 Color: lossy (XYB) files come out in the file's own color space, enumerated (as djxl gives it) or from its ICC profile through
 Egami's color pipeline, and that space goes on the raster. PQ and HLG files keep their curve, named by H.273 code points, with
@@ -78,7 +79,7 @@ JPEG XL can hold a JPEG losslessly, about a fifth smaller. `JxlImage.RecompressJ
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#recompress)]
 
 Baseline and progressive JPEGs with any Huffman tables, restart markers, ICC, Exif and XMP are taken; arithmetic-coded,
-lossless, hierarchical, 12-bit and CMYK JPEGs, and 4:1:1 sampling, are refused.
+lossless, hierarchical, 12-bit and CMYK JPEGs, JPEGs of more than 1,000 scans, and 4:1:1 sampling, are refused.
 
 Such files also load as pixels like any other:
 
@@ -200,7 +201,8 @@ streamed encode.
 `JxlImage.WriteLayers` writes `JxlLayer`s as one frame each, for an editor: each at its own place on the canvas (offsets can be
 negative or reach past it), with its `JxlLayerBlend` mode (replace, blend, add, multiply-add or multiply), duration and name,
 blended onto the layers below. `ReadLayers` gives every field back, and `Load` gives the image they make. All layers take the
-first one's pixel format, with alpha when any layer has it; the file is lossless unless the options ask for lossy, and
+first one's pixel format, with alpha when any layer has it, and a layer in another color space is converted to the first
+one's; the file is lossless unless the options ask for lossy, and
 animated when a layer has a duration.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Jxl.cs#write-layers)]

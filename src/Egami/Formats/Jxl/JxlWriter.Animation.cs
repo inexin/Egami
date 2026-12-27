@@ -153,7 +153,8 @@ internal sealed partial class JxlWriter
                 for (int i = 0; i < w; i++)
                 {
                     bool differs = !a.Slice(i * size, size).SequenceEqual(b.Slice(i * size, size));
-                    if (differs && alpha[(r * w) + i] != opaque)
+                    int a0 = alpha[(r * w) + i];
+                    if (differs ? a0 != opaque : !Blends(planes, (r * w) + i, a0, opaque))
                     {
                         return false;
                     }
@@ -176,6 +177,26 @@ internal sealed partial class JxlWriter
             }
 
             return true;
+        }
+
+        // Whether blending nothing over an unchanged pixel gives its samples back: not for color under no alpha, which
+        // blending zeroes, nor for a float's partial alpha, which premultiplying and back rounds.
+        private static bool Blends(Planes planes, int at, int alpha, int opaque)
+        {
+            if (alpha == 0)
+            {
+                foreach (int[] plane in planes.Color)
+                {
+                    if (plane[at] != 0)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
+            }
+
+            return alpha == opaque || planes.Kind is not (PixelChannelType.Float16 or PixelChannelType.Float32);
         }
 
         /// <summary>Returns the smallest rectangle holding every pixel that differs from the canvas (one pixel when none does).</summary>
