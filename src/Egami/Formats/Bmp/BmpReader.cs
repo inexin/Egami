@@ -608,6 +608,13 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
             int read;
             while (all.Length < most && (read = input.Read(chunk.AsSpan(0, (int)Math.Min(chunk.Length, most - all.Length)))) > 0)
             {
+                // Checked as the bytes arrive, so no more than the budget is ever kept.
+                input.CheckMemory(all.Length + read);
+                if (all.Length + read > Array.MaxLength)
+                {
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, all.Length + read);
+                }
+
                 all.Write(chunk, 0, read);
             }
         }
@@ -616,7 +623,6 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
             ArrayPool<byte>.Shared.Return(chunk);
         }
 
-        input.CheckMemory(all.Length);
         return all.ToArray();
     }
 
@@ -757,6 +763,11 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
                     || (typeof(TPixel) == typeof(Bgra4444) && header.Masks is (0x0F00, 0x00F0, 0x000F, 0xF000)));
             bool anyAlpha = false;
             bool pastPalette = false;
+
+            // Whether the alpha bytes count is not known until one is found that is not 0. A premultiplied pixel would lose its
+            // color at alpha 0, so such rows are written opaque, and cleared should a later row show that the alphas count.
+            bool undecided = header.Bits == 32 && header.AlphaUnlessAllZero && opaque is null;
+            bool keepColor = undecided && TPixel.Layout.Alpha == AlphaKind.Premultiplied;
             int fileRow = 0;
             try
             {
@@ -816,6 +827,17 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
                             else if (!anyAlpha)
                             {
                                 anyAlpha = MemoryMarshal.Cast<Bgra8, uint>(pixels).IndexOfAnyInRange(0x0100_0000u, uint.MaxValue) >= 0;
+                                if (keepColor && anyAlpha)
+                                {
+                                    for (int y = 0; y < fileRow; y++)
+                                    {
+                                        raster.Row(header.RowOf(y)).Clear();
+                                    }
+                                }
+                                else if (keepColor)
+                                {
+                                    SetOpaque(MemoryMarshal.Cast<Bgra8, uint>(pixels));
+                                }
                             }
 
                             break;
@@ -848,13 +870,19 @@ internal sealed partial class BmpReader : IFormatReader, IMetadataReader
                     raster.Metadata.WarningList.Add("Bmp.IndexOutOfRange", $"Some pixels use indices past the {header.Palette.Length}-color palette; they are drawn black.");
                 }
 
-                if (header.Bits == 32 && header.AlphaUnlessAllZero && opaque is null && !anyAlpha && TPixel.Layout.HasAlpha)
+                if (undecided && !keepColor && !anyAlpha && TPixel.Layout.HasAlpha)
                 {
                     MakeOpaque(natural);
                 }
             }
             catch (CorruptDataException e)
             {
+                // The rows that did arrive are opaque on the same terms as a whole file's.
+                if (!strict && undecided && !keepColor && !anyAlpha && TPixel.Layout.HasAlpha)
+                {
+                    MakeOpaque(natural);
+                }
+
                 Damaged(header, raster, fileRow, e, strict);
             }
             finally

@@ -405,7 +405,8 @@ internal static class JxlLz77
             int end = Math.Min(pos + _windowMask + 1, _size);
             if (previous > 0)
             {
-                return previous >= _windowMask && _data[end - 1] == 0 && end == pos + _windowMask + 1 ? previous : previous - 1;
+                // Above the mask means the whole window was zero; only then can the count stand.
+                return previous > _windowMask && _data[end - 1] == 0 && end == pos + _windowMask + 1 ? previous : previous - 1;
             }
 
             int n = 0;

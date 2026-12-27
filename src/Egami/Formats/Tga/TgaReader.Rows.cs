@@ -257,7 +257,14 @@ internal sealed partial class TgaReader : IRowSourceReader, IIncrementalFormatRe
             _ended = true;
             if (allRows)
             {
-                _decoder.FinishRows();
+                try
+                {
+                    _decoder.FinishRows();
+                }
+                catch (CorruptDataException e) when (!_strict)
+                {
+                    _decoder.Damaged(e, _header.Height);
+                }
             }
 
             _decoder.FinishBytes();

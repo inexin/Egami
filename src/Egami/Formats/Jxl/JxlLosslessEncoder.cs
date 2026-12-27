@@ -142,7 +142,7 @@ internal static class JxlLosslessEncoder
             .. input.Black is null ? [] : new[] { input.BlackBitDepth.BitsPerSample }, .. input.Extras.Select(e => e.Info.BitDepth.BitsPerSample)];
         List<byte[]> sections = fast
             ? JxlFastLossless.Encode(planes, input.Width, input.Height, bits, input.Parallelism)
-            : lossy ? JxlModularEncoder.EncodeLossy(channels, input.Color.Count, channelBits, input.LossyDistance, input.AlphaDistance, effort, input.Width, input.Height, groupShift, input.Parallelism)
+            : lossy ? JxlModularEncoder.EncodeLossy(channels, input.Color.Count, channelBits, input.LossyDistance, input.Alpha is not null, input.AlphaDistance, effort, input.Width, input.Height, groupShift, input.Parallelism)
             : JxlModularEncoder.Encode(channels, input.Color.Count, input.BitDepth.BitsPerSample, effort, input.Width, input.Height, groupShift, input.Parallelism, lfGlobalStart: patches?.Dictionary, inPlace: true);
         JxlStageTimes.Lap(fast ? JxlStage.FastLossless : JxlStage.Write);
 

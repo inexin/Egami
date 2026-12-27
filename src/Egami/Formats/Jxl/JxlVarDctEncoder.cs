@@ -769,7 +769,7 @@ internal sealed partial class JxlVarDctEncoder
         e._frameHeight = image.Height;
         e.PrepareExtraChannels(image, header);
         JxlStageTimes.Lap(JxlStage.Xyb);
-        e.ChooseParameters();
+        e.ChooseParameters(header.BitDepth.BitsPerSample);
         e.FindBestQuantization(header);
         JxlStageTimes.Lap(JxlStage.QuantSearch);
         report?.Advance(1);
@@ -994,7 +994,7 @@ internal sealed partial class JxlVarDctEncoder
     /// value for every block from the distance, the DC quantizer from InitialQuantDC, the X and B quantization matrix scales and
     /// the edge-preserving filter's iterations from the distance.
     /// </summary>
-    private void ChooseParameters()
+    private void ChooseParameters(int bitsPerSample)
     {
         float d = _settings.Distance;
         float quantDc = InitialQuantDc(d);
@@ -1017,7 +1017,7 @@ internal sealed partial class JxlVarDctEncoder
         if (Speed >= 7 && _frame is null && !_rgb)
         {
             // Patches need the whole image: libjxl looks for none in chunks.
-            FindPatches();
+            FindPatches(bitsPerSample);
         }
 
         JxlStageTimes.Lap(JxlStage.Patches);
@@ -1538,7 +1538,7 @@ internal sealed partial class JxlVarDctEncoder
     /// Modular frame (RoundtripPatchFrame: XYB quantized by factors from the distance, coded losslessly as Y, X and B − Y), whose
     /// reconstruction is then taken out of the image where each patch goes.
     /// </summary>
-    private void FindPatches()
+    private void FindPatches(int bitsPerSample)
     {
         float d = _settings.Distance;
         int stride = _blocksX * 8;
@@ -1600,7 +1600,7 @@ internal sealed partial class JxlVarDctEncoder
             channels.Add(new JxlChannel(Ceil(rw, 1 << s), Ceil(rh, 1 << s), s, s));
         }
 
-        List<byte[]> sections = JxlModularEncoder.Encode(channels, 3, 8, Speed, rw, rh, groupShift, _settings.Parallelism, stored);
+        List<byte[]> sections = JxlModularEncoder.Encode(channels, 3, bitsPerSample, Speed, rw, rh, groupShift, _settings.Parallelism, stored);
         JxlBitWriter w = new();
         w.WriteBool(false);
         w.Write(2, 2); // reference only
@@ -1952,7 +1952,11 @@ internal sealed partial class JxlVarDctEncoder
         for (int i = 0; i <= iterations; i++)
         {
             SetQuantField(quantDc, field);
-            float[] tiles = TileDistances(comparator.Diffmap(Roundtrip(header)));
+            // Under 8 pixels either way only the static map, which pads the image, scores anything.
+            float[][] decoded = Roundtrip(header);
+            float[] tiles = TileDistances(_frameWidth < 8 || _frameHeight < 8
+                ? Analysis.Butteraugli.Diffmap(_linear, decoded, _frameWidth, _frameHeight)
+                : comparator.Diffmap(decoded));
             if (i == iterations)
             {
                 break;

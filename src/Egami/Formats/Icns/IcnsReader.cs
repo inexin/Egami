@@ -62,6 +62,7 @@ internal sealed class IcnsReader : IFormatReader, IRowSourceReader, IMultiImageR
         return Run(input, options, (directory, _) =>
         {
             IcnsDirectory.Entry entry = directory.Candidates(options)[0];
+            input.Limits.CheckFrameSize(entry.Width, entry.Height);
             return new RasterInfo
             {
                 Format = IcnsFormat.Info,

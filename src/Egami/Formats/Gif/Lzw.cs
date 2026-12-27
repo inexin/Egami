@@ -395,7 +395,11 @@ internal static class GifSubBlocks
     /// Reads sub-blocks up to the terminator into <paramref name="buffer"/> (pooled, grown as needed) without their lengths.
     /// </summary>
     /// <returns>The number of data bytes, and whether the terminator was reached before the data ended.</returns>
-    internal static (int Length, bool Complete) ReadAll(EgamiInput input, ref byte[] buffer)
+    /// <remarks>
+    /// With <paramref name="metadata"/> set, the data is metadata to be kept: it and the <paramref name="kept"/> bytes already kept
+    /// are held to <see cref="SafetyLimits.MaxMetadataBytes"/> as the sub-blocks are read.
+    /// </remarks>
+    internal static (int Length, bool Complete) ReadAll(EgamiInput input, ref byte[] buffer, SafetyLimits? metadata = null, long kept = 0)
     {
         int length = 0;
         while (true)
@@ -415,6 +419,7 @@ internal static class GifSubBlocks
                 return (length, true);
             }
 
+            metadata?.CheckMetadataBytes(kept + length + size);
             if (length + size > buffer.Length)
             {
                 byte[] larger = ArrayPool<byte>.Shared.Rent(Math.Max(buffer.Length * 2, length + size));

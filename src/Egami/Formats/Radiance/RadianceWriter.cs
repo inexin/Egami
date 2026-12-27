@@ -18,8 +18,10 @@ namespace Egami.Formats.Radiance;
 /// Writes Radiance pictures: RGBE, top row first ("-Y height +X width"), each row in the per-channel run-length encoding
 /// when it is 8 to 32,767 pixels wide. A pixel's largest component v gives the shared exponent e = frexp(v) + 128, and each
 /// mantissa is the component × 256 / 2^(e − 128), truncated, as Greg Ward's float2rgbe does; negative and NaN components
-/// write as 0, and values below 2^-127 keep unnormalized mantissas under exponent byte 1 rather than flush to 0. The file holds
-/// linear light: integer pixels, and float pixels whose metadata names another encoding, are converted to linear Rec. 709 first.
+/// write as 0, and values below 2^-127 keep unnormalized mantissas under exponent byte 1 rather than flush to 0 (in flat rows,
+/// those that would read as a marker are written as 0). The file holds linear light: integer pixels, and float pixels whose
+/// metadata names another encoding, are converted to linear Rec. 709 first. Pixels that are already linear keep their
+/// primaries, which a PRIMARIES line names when they are not Rec. 709's.
 /// </summary>
 internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
 {
@@ -267,6 +269,14 @@ internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
                 header.Append(CultureInfo.InvariantCulture, $"EXPOSURE={exposure:R}\n");
             }
 
+            _linear = ToLinear(start);
+
+            // Pixels already linear keep their primaries; converted ones are in Rec. 709, which needs no line.
+            if (_linear is null && start.Metadata.GetColorProfile().Primaries is { IsValid: true } p && !p.IsCloseTo(ColorPrimaries.Rec709))
+            {
+                header.Append(CultureInfo.InvariantCulture, $"PRIMARIES= {p.Red.X:R} {p.Red.Y:R} {p.Green.X:R} {p.Green.Y:R} {p.Blue.X:R} {p.Blue.Y:R} {p.White.X:R} {p.White.Y:R}\n");
+            }
+
             header.Append("FORMAT=32-bit_rle_rgbe\n\n");
             header.Append(CultureInfo.InvariantCulture, $"-Y {start.Height} +X {start.Width}\n");
             string text = header.ToString();
@@ -274,7 +284,6 @@ internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
             _writer.Advance(text.Length);
             _floats = ArrayPool<RgbF32>.Shared.Rent(_width);
             _rgbe = ArrayPool<byte>.Shared.Rent(_width * 4);
-            _linear = ToLinear(start);
         }
 
         /// <summary>Returns the conversion to the linear light the file holds, or null when the pixels are already in it.</summary>
@@ -330,6 +339,12 @@ internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
                     flat[(i * 4) + 1] = rgbe[_width + i];
                     flat[(i * 4) + 2] = rgbe[(2 * _width) + i];
                     flat[(i * 4) + 3] = rgbe[(3 * _width) + i];
+
+                    // Only values below 2^-128, under exponent byte 1, can spell a marker; they are written as black.
+                    if (flat[(i * 4) + 3] == 1 && IsMarker(flat.Slice(i * 4, 4), i == 0 && _width is >= 8 and <= 0x7FFF))
+                    {
+                        flat.Slice(i * 4, 4).Clear();
+                    }
                 }
 
                 _writer.Advance(rgbe.Length);
@@ -349,6 +364,15 @@ internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
             }
 
             _writer.Advance(written);
+        }
+
+        /// <summary>
+        /// Returns whether a flat pixel would be read as something else: 1,1,1 repeats the pixel before, and 2,2 with a third byte
+        /// below 128 at the start of a scanline begins a run-length one.
+        /// </summary>
+        private static bool IsMarker(ReadOnlySpan<byte> pixel, bool first)
+        {
+            return (pixel[0] == 1 && pixel[1] == 1 && pixel[2] == 1) || (first && pixel[0] == 2 && pixel[1] == 2 && pixel[2] < 128);
         }
 
         public override void Complete()

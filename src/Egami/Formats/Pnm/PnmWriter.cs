@@ -115,7 +115,9 @@ internal sealed class PnmWriter : IFormatWriter, IRowFormatWriter
             {
                 if (entry.Key == "Comment")
                 {
-                    foreach (string line in entry.Value.Split('\n'))
+                    // A Netpbm comment ends at a carriage return as at a line feed; a PAM header line only at a line feed.
+                    string value = magic == 7 ? entry.Value : entry.Value.Replace("\r\n", "\n").Replace('\r', '\n');
+                    foreach (string line in value.Split('\n'))
                     {
                         text.Append("# ").Append(line.TrimEnd('\r')).Append('\n');
                     }
