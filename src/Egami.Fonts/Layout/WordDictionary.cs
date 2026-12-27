@@ -88,7 +88,7 @@ public sealed class WordDictionary
     public WordDictionary WithWords(IEnumerable<string> words)
     {
         ArgumentNullException.ThrowIfNull(words);
-        return FromWords(Graph.Words().Concat(words));
+        return new WordDictionary(Graph.With(words));
     }
 
     /// <summary>Finds every word that <paramref name="text"/> starts with and writes their lengths, shortest first.</summary>
