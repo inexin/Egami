@@ -358,6 +358,12 @@ internal static class GdiPlusPens
     private static List<Path> Caps(Path world, GdiPlusPen pen, float width)
     {
         List<Path> caps = [];
+        // Most pens have neither: their paths are not walked.
+        if (pen.StartCap <= GdiPlusPen.CapTriangle && pen.EndCap <= GdiPlusPen.CapTriangle)
+        {
+            return caps;
+        }
+
         foreach ((Vector2 first, Vector2 next, Vector2 last, Vector2 previous) in OpenEnds(world))
         {
             if (Cap(pen.StartCap, pen.CustomStartCap, first, next, width) is Path start)
