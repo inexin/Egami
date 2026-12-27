@@ -327,9 +327,9 @@ internal static partial class OdgPainter
     /// lines. When the weight came from the name of a face that is not installed, the stand-in for its regular weight gives the
     /// line height: a black stand-in (Arial Black) is far taller than the family the face belongs to.
     /// </summary>
-    private static float? LineRatio(OdgRunStyle run, OdgRenderContext render)
+    private static float? LineRatio(OdgRunStyle run, OdgRenderContext render, IReadOnlyList<FontFamily>? found = null)
     {
-        IReadOnlyList<FontFamily> metrics = render.Fonts.Families(run.Family, run.Weight, run.Italic);
+        IReadOnlyList<FontFamily> metrics = found ?? render.Fonts.Families(run.Family, run.Weight, run.Italic);
         FontStyle style = new(run.Weight, 5, run.Italic ? FontSlant.Italic : FontSlant.Upright);
         if (metrics.Count == 0 || metrics[0].Match(style).Typeface is not { UnitsPerEm: > 0 } face)
         {
@@ -380,7 +380,7 @@ internal static partial class OdgPainter
         IReadOnlyList<FontFamily> families = render.Fonts.Families(run.Family, weight, run.Italic);
         FontStyle fontStyle = new(weight, 5, run.Italic ? FontSlant.Italic : FontSlant.Upright);
 
-        if (lineHeight is null && LineRatio(run, render) is { } ratio)
+        if (lineHeight is null && LineRatio(run, render, weight == run.Weight ? families : null) is { } ratio)
         {
             lineHeight = AddsLineSpace(paragraph)
                 ? LineHeight.Absolute(SpacedLine(ratio * FormattingSize(run.Size), paragraph) * Units)
