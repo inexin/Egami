@@ -205,6 +205,38 @@ public class TiffLimitTests
         Assert.InRange(pixel.B, 28, 32);
     }
 
+    [Theory]
+    [InlineData(8, false, 2)]
+    [InlineData(8, true, 3)]
+    [InlineData(16, false, 3)]
+    [InlineData(16, true, 2)]
+    public void PlanarJpegWithInksThatAreNotCmykReadsTheFirstAsGray(int bits, bool tiled, int inks)
+    {
+        // Tiles of 16 leave a partial one at the right; every ink's plane has its own value.
+        int width = tiled ? 24 : 16;
+        List<byte[]> planes = [];
+        for (int ink = 0; ink < inks; ink++)
+        {
+            byte value = (byte)(40 + (60 * ink));
+            planes.AddRange(Enumerable.Repeat(bits == 8 ? GrayJpeg(16, 16, value) : GrayJpeg16(16, 16, (ushort)(value * 257)), tiled ? 2 : 1));
+        }
+
+        byte[] file = TiffJxlTests.Build(width, 16, tiled, 16, bits, inks, 5, fl: false, 7, planes, planar: true, tileWidth: 16, inkSet: 2);
+        foreach (RecoveryMode recovery in (RecoveryMode[])[RecoveryMode.Lenient, RecoveryMode.Strict])
+        {
+            using Raster<Gray8> loaded = Raster.Load<Gray8>(new MemoryStream(file), options: new ReaderOptions { Recovery = recovery });
+            Assert.Contains(loaded.Metadata.Warnings, w => w.Id == "Tiff.InksNotCmyk");
+            for (int y = 0; y < loaded.Height; y++)
+            {
+                foreach (Gray8 pixel in loaded.Row(y))
+                {
+                    // Separated samples are ink amounts: more ink is darker.
+                    Assert.InRange(pixel.L, 213, 217);
+                }
+            }
+        }
+    }
+
     [Fact]
     public void WhiteIsZeroJpegIsNoNegative()
     {
@@ -478,6 +510,14 @@ public class TiffLimitTests
         using Raster<Gray8> raster = Raster.Create<Gray8>(width, height, new Gray8(value));
         using MemoryStream file = new();
         raster.Save(file, Egami.Formats.Jpeg.JpegFormat.Info, new Egami.Formats.Jpeg.JpegWriterOptions { Quality = 100 });
+        return file.ToArray();
+    }
+
+    private static byte[] GrayJpeg16(int width, int height, ushort value)
+    {
+        using Raster<Gray16> raster = Raster.Create<Gray16>(width, height, new Gray16(value));
+        using MemoryStream file = new();
+        raster.Save(file, Egami.Formats.Jpeg.JpegFormat.Info, new Egami.Formats.Jpeg.JpegWriterOptions { Lossless = new Egami.Formats.Jpeg.JpegLosslessOptions() });
         return file.ToArray();
     }
 

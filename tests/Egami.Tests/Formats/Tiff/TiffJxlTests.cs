@@ -143,7 +143,7 @@ public class TiffJxlTests
     }
 
     /// <summary>Writes a little-endian TIFF with one page whose strips or tiles are <paramref name="units"/>.</summary>
-    internal static byte[] Build(int width, int height, bool tiled, int unitHeight, int bits, int samples, int photometric, bool fl, int compression, List<byte[]> units, bool planar = false, int tileWidth = Tile)
+    internal static byte[] Build(int width, int height, bool tiled, int unitHeight, int bits, int samples, int photometric, bool fl, int compression, List<byte[]> units, bool planar = false, int tileWidth = Tile, int inkSet = 0)
     {
         List<(int Tag, int Type, uint[] Values)> tags =
         [
@@ -163,6 +163,11 @@ public class TiffJxlTests
         if (samples is 2 or 4)
         {
             tags.Add((338, 3, [2]));
+        }
+
+        if (inkSet != 0)
+        {
+            tags.Add((332, 3, [(uint)inkSet]));
         }
 
         if (fl)

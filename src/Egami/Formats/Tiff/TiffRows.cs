@@ -545,7 +545,9 @@ internal sealed partial class TiffRows<TNatural> : RowSource
             throw new NotSupportedException("TIFF: planar JPEG compression of CMYK with alpha is not read.");
         }
 
-        for (int p = 0; p < page.ColorSamples; p++)
+        // Inks that are not CMYK are read as gray from the first alone, so the natural pixel has one channel, not one each.
+        int colors = page.Photometric == 5 && !page.Cmyk ? 1 : page.ColorSamples;
+        for (int p = 0; p < colors; p++)
         {
             DecodePlane(unit + (p * perPlane), p, page.Photometric is 0 or 5, rows, x0, columns, target);
         }
