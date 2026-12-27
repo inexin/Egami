@@ -97,6 +97,8 @@ internal sealed class GlyphHinter
     private const int HaveTwoByTwo = 0x0080;
     private const int HaveInstructions = 0x0100;
     private const int UseMyMetrics = 0x0200;
+    private const int ScaledComponentOffset = 0x0800;
+    private const int UnscaledComponentOffset = 0x1000;
 
     private readonly Typeface _face;
     private readonly GlyfTable _glyf;
@@ -281,6 +283,11 @@ internal sealed class GlyphHinter
                 // Offsets are unscaled unless SCALED_COMPONENT_OFFSET asks (Microsoft's default), then rounded to the grid on request.
                 dx = (int)TrueTypeInterpreter.MulFix(arg1, _interpreter.Scale);
                 dy = (int)TrueTypeInterpreter.MulFix(arg2, _interpreter.Scale);
+                if (transformed && (flags & ScaledComponentOffset) != 0 && (flags & UnscaledComponentOffset) == 0)
+                {
+                    (dx, dy) = ((int)MathF.Round((a * dx) + (c * dy)), (int)MathF.Round((b * dx) + (d * dy)));
+                }
+
                 if ((flags & RoundXYToGrid) != 0)
                 {
                     dx = (dx + 32) & ~63;
@@ -312,7 +319,8 @@ internal sealed class GlyphHinter
 
             if ((flags & UseMyMetrics) != 0)
             {
-                metrics = [part.X[n] + dx, part.X[n + 1] + dx];
+                // The component's own phantom points: its offset moves its outline within the composite, not the origin.
+                metrics = [part.X[n], part.X[n + 1]];
             }
         }
         while ((flags & MoreComponents) != 0);

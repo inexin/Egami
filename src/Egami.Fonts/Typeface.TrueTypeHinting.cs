@@ -10,9 +10,9 @@ public sealed partial class Typeface
     private readonly object _hintingLock = new();
     private HintingData? _hintingData;
     private GlyphHinter?[]? _hinters;
-    private Dictionary<(TrueTypeTarget Target, int Ppem, ushort Glyph), HintedGlyph?>? _hinted;
+    private Dictionary<(TrueTypeTarget Target, int Ppem, long Scale, ushort Glyph), HintedGlyph?>? _hinted;
     private GlyphHinter? _monochrome;
-    private Dictionary<(int Ppem, ushort Glyph), float?>? _compatible;
+    private Dictionary<(int Ppem, long Scale, ushort Glyph), float?>? _compatible;
 
     /// <summary>Gets the face's TrueType hinting tables, read once.</summary>
     internal HintingData HintingData
@@ -62,10 +62,12 @@ public sealed partial class Typeface
             return MathF.Round(pp1 + (GetAdvance(glyph) * scale)) - MathF.Round(pp1);
         }
 
+        // The scale is part of the key: with fractional sizes allowed, sizes that round to one ppem hint differently.
+        long fixedScale = (long)System.Math.Round(em * 64 * 65536 / UnitsPerEm);
         lock (_hintingLock)
         {
             _compatible ??= [];
-            if (_compatible.TryGetValue((ppem, glyph), out float? cached))
+            if (_compatible.TryGetValue((ppem, fixedScale, glyph), out float? cached))
             {
                 return cached;
             }
@@ -79,14 +81,14 @@ public sealed partial class Typeface
             float? advance;
             try
             {
-                advance = _monochrome.Hint(glyph, ppem, (long)System.Math.Round(em * 64 * 65536 / UnitsPerEm))?.Advance is float a ? MathF.Round(a) : null;
+                advance = _monochrome.Hint(glyph, ppem, fixedScale)?.Advance is float a ? MathF.Round(a) : null;
             }
             catch (CorruptDataException)
             {
                 advance = null;
             }
 
-            _compatible[(ppem, glyph)] = advance;
+            _compatible[(ppem, fixedScale, glyph)] = advance;
             return advance;
         }
     }
@@ -110,10 +112,12 @@ public sealed partial class Typeface
             return null;
         }
 
+        float em = data.IntegerPpem ? ppem : MathF.Abs(pixelsPerEm);
+        long fixedScale = (long)System.Math.Round(em * 64 * 65536 / UnitsPerEm);
         lock (_hintingLock)
         {
             _hinted ??= [];
-            if (_hinted.TryGetValue((target, ppem, glyph), out HintedGlyph? cached))
+            if (_hinted.TryGetValue((target, ppem, fixedScale, glyph), out HintedGlyph? cached))
             {
                 return cached;
             }
@@ -131,19 +135,17 @@ public sealed partial class Typeface
                 _ => InterpreterTarget.GdiPlus,
             });
 
-            float em = data.IntegerPpem ? ppem : MathF.Abs(pixelsPerEm);
-            long scale = (long)System.Math.Round(em * 64 * 65536 / UnitsPerEm);
             HintedGlyph? hinted;
             try
             {
-                hinted = hinter.Hint(glyph, ppem, scale);
+                hinted = hinter.Hint(glyph, ppem, fixedScale);
             }
             catch (CorruptDataException)
             {
                 hinted = null;
             }
 
-            _hinted[(target, ppem, glyph)] = hinted;
+            _hinted[(target, ppem, fixedScale, glyph)] = hinted;
             return hinted;
         }
     }
