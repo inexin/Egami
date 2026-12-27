@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 using Egami.Drawing;
 using Egami.Operations;
@@ -48,7 +49,7 @@ internal static class SvgRenderer
             }
 
             bool fold = node is SvgPath p && CanFoldOpacity(p);
-            if (node.NeedsLayer && !fold)
+            if ((node.NeedsLayer || (node.Clip is { Content: null } && BlendsInside(node))) && !fold)
             {
                 RectF? bounds = node.Filter is SvgFilter region ? region.Region : SvgVisualBounds.Of(node);
                 canvas.SaveLayer(new LayerOptions
@@ -76,6 +77,19 @@ internal static class SvgRenderer
             canvas.RestoreToCount(count);
         }
     }
+
+    private static readonly ConditionalWeakTable<SvgNode, object> s_blends = [];
+
+    /// <summary>
+    /// Whether something a node holds blends with what lies below it. A clip-path makes the clipped element a group of its own
+    /// (CSS Masking), so that content blends inside the group only; a mask layer does that already.
+    /// </summary>
+    private static bool BlendsInside(SvgNode node) => (bool)s_blends.GetValue(node, static n => n switch
+    {
+        SvgGroup group => group.Children.Any(c => c.BlendMode != BlendMode.SourceOver || (!c.NeedsLayer && BlendsInside(c))),
+        SvgPath { Markers: SvgGroup markers } => BlendsInside(markers),
+        _ => false,
+    });
 
     /// <summary>What a node itself draws, without its transform, clip, mask, opacity or filter.</summary>
     private static void Content(Canvas canvas, SvgNode node, float opacity, SvgRenderOptions options, int depth)

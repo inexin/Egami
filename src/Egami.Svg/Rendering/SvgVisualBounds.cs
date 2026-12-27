@@ -2,6 +2,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 
 using Egami.Drawing;
+using Egami.Fonts;
 
 namespace Egami.Svg.Rendering;
 
@@ -78,7 +79,11 @@ internal static class SvgVisualBounds
 
             case SvgTextRun text:
                 {
-                    RectF bounds = text.Bounds;
+                    if (WithColorGlyphs(text.Run, text.Bounds) is not RectF bounds)
+                    {
+                        return null;
+                    }
+
                     if (text.Stroke is Stroke stroke && text.StrokePaint is not null)
                     {
                         if (!(stroke.Width > 0))
@@ -98,6 +103,50 @@ internal static class SvgVisualBounds
             default:
                 return null;
         }
+    }
+
+    /// <summary>
+    /// A run's box with its color glyphs' own: a bitmap's extent or a COLR glyph's clip box, which the outlines' box need not
+    /// hold. <see langword="null"/> when a color glyph says neither.
+    /// </summary>
+    private static RectF? WithColorGlyphs(GlyphRun run, RectF bounds)
+    {
+        Font font = run.Font;
+        Typeface face = font.EffectiveTypeface;
+        if (!font.ColorGlyphs || face.ColorFormats == 0)
+        {
+            return bounds;
+        }
+
+        bool italic = (font.AppliedSynthesis & FontSynthesis.Italic) != 0;
+        for (int i = 0; i < run.Count; i++)
+        {
+            ushort glyph = run.Glyphs[i];
+            if (!face.HasColorGlyph(glyph))
+            {
+                continue;
+            }
+
+            GlyphExtents? box = !italic && face.TryGetColorGlyph(glyph, null, out ColorGlyph? color, font.Size)
+                ? color switch
+                {
+                    BitmapColorGlyph bitmap => bitmap.Bounds,
+                    PaintColorGlyph paint => paint.ClipBox,
+                    _ => null,
+                }
+                : null;
+            if (box is not GlyphExtents e || e.IsEmpty)
+            {
+                return null;
+            }
+
+            float scale = font.Scale;
+            RectF own = new(e.XMin * scale, -e.YMax * scale, (e.XMax - e.XMin) * scale, (e.YMax - e.YMin) * scale);
+            Matrix3x2 place = run.Transforms.Length > 0 ? run.Transforms[i].ToMatrix() : Matrix3x2.CreateTranslation(run.Positions[i]);
+            bounds = Union(bounds, Transform(own, place));
+        }
+
+        return bounds;
     }
 
     private static RectF Union(RectF a, RectF b) => a.Width <= 0 && a.Height <= 0 ? b : b.Width <= 0 && b.Height <= 0 ? a : a.Union(b);

@@ -101,11 +101,8 @@ internal sealed partial class SvgResolver
         CssMediaContext media = new() { Width = size.X, Height = size.Y };
         _styler = new SvgStyler(document, report, media, frame, cssAnimations: frame?.CssAnimations == true, frame is null ? null : document.FrameStyleSheets(media));
         _geometry = new SvgGeometry(report) { Frame = frame };
-        if (_styler.Animates)
-        {
-            // Geometry properties CSS animations set (x, r, d...) win over the attributes; the static cascade's are not read.
-            _geometry.StyleValue = _styler.AnimatedValue;
-        }
+        // Geometry properties CSS sets (x, r, d...) win over the attributes, those its animations set first.
+        _geometry.StyleValue = StyleValue;
         _frame = frame;
     }
 
@@ -149,6 +146,7 @@ internal sealed partial class SvgResolver
         }
 
         (SvgStyle style, CssComputedStyle css) = Style(root, SvgStyle.Initial, null);
+        _rootFontSize = style.FontSize;
         if (style.DisplayNone || !Conditions(root))
         {
             return new SvgGroup { ClipRect = new RectF(0, 0, size.X, size.Y) };
@@ -204,7 +202,7 @@ internal sealed partial class SvgResolver
     private SvgLengthContext RootLengths()
     {
         Vector2 size = _document.ViewBox?.Size ?? _document.Size;
-        return new SvgLengthContext(_options.Dpi, 16, 16, size.X, size.Y, size.X, size.Y);
+        return new SvgLengthContext(_options.Dpi, 16, RootFontSize, size.X, size.Y, size.X, size.Y);
     }
 
     /// <summary>Resolves the rendered children of an element, in order.</summary>
@@ -355,6 +353,7 @@ internal sealed partial class SvgResolver
     private SvgGroup? Viewport(SvgElement element, SvgElement content, SvgStyle style, in SvgContext context, SvgLength? useWidth, SvgLength? useHeight, bool isSymbol)
     {
         SvgLengthContext lengths = context.Lengths;
+        _geometryStyle = (content, style.Css);
         float x = isSymbol ? 0 : _geometry.Length(element, "x", lengths, SvgAxis.X, 0);
         float y = isSymbol ? 0 : _geometry.Length(element, "y", lengths, SvgAxis.Y, 0);
         SvgLength full = new(100, SvgUnit.Percent);
@@ -433,6 +432,7 @@ internal sealed partial class SvgResolver
 
         try
         {
+            _geometryStyle = (element, style.Css);
             float x = _geometry.Length(element, "x", context.Lengths, SvgAxis.X, 0);
             float y = _geometry.Length(element, "y", context.Lengths, SvgAxis.Y, 0);
             SvgLength? width = _geometry.Read(element, "width", out SvgLength w) ? w : null;
@@ -604,8 +604,14 @@ internal sealed partial class SvgResolver
     private (SvgStyle Style, CssComputedStyle Css) Style(SvgElement element, SvgStyle parent, CssComputedStyle? parentCss)
     {
         CssComputedStyle css = _styler.Computed(element, parentCss);
-        return (SvgStyle.Compute(css, parent, 16, _options.Dpi, element, _report), css);
+        float rem = ReferenceEquals(element, _document.Root) ? float.NaN : RootFontSize;
+        return (SvgStyle.Compute(css, parent, rem, _options.Dpi, element, _report), css);
     }
+
+    private float _rootFontSize = float.NaN;
+
+    /// <summary>The root element's font size, which rem refers to.</summary>
+    private float RootFontSize => float.IsNaN(_rootFontSize) ? _rootFontSize = OriginalStyle(_document.Root).Style.FontSize : _rootFontSize;
 
     /// <summary>An element's styles inheriting along its own ancestors, as paint servers, clip paths, masks and markers use them.</summary>
     private (SvgStyle Style, CssComputedStyle Css) OriginalStyle(SvgElement element)
@@ -689,24 +695,57 @@ internal sealed partial class SvgResolver
 
     private Matrix3x2 RootTransform(SvgElement root, SvgStyle style, RectF box, in SvgLengthContext lengths)
     {
-        if (Attr(root, "transform") is not string text)
+        SvgLengthContext own = lengths with { FontSize = style.FontSize };
+        Matrix3x2 transform = OwnTransform(root, style, "transform", box, own);
+        if (transform.IsIdentity && style.Rare is not { HasMotion: true })
         {
-            return Matrix3x2.Identity;
-        }
-
-        if (!SvgTransforms.TryParse(text, out Matrix3x2 transform))
-        {
-            _report.Warn("Svg.BadAttribute", $"The root's transform \"{SvgGeometry.Clip(text)}\" cannot be read; it is ignored.", root);
-            return Matrix3x2.Identity;
+            return transform;
         }
 
         Vector2 origin = box.Center;
-        if (style.TransformOrigin is IReadOnlyList<CssComponentValue> o && SvgCssTransforms.TryOrigin(o, box, lengths with { FontSize = style.FontSize }, out Vector2 set))
+        if (style.TransformOrigin is IReadOnlyList<CssComponentValue> o && SvgCssTransforms.TryOrigin(o, box, own, out Vector2 set))
         {
             origin = set;
         }
 
+        if (style.Rare is { HasMotion: true } motion)
+        {
+            transform *= SvgCssTransforms.Individual(motion, box, origin, own);
+        }
+
         return Matrix3x2.CreateTranslation(-origin) * transform * Matrix3x2.CreateTranslation(origin);
+    }
+
+    /// <summary>
+    /// The CSS transform property when a style sheet or style attribute sets it, <c>none</c> included, else the attribute.
+    /// </summary>
+    private Matrix3x2 OwnTransform(SvgElement element, SvgStyle style, string attribute, RectF box, in SvgLengthContext lengths)
+    {
+        if (style.Css?.IsSetOnElement("transform") == true)
+        {
+            if (style.Transform is not IReadOnlyList<CssComponentValue> css)
+            {
+                return Matrix3x2.Identity;
+            }
+
+            if (SvgCssTransforms.TryResolve(css, box, lengths, out Matrix3x2 m))
+            {
+                return m;
+            }
+        }
+
+        if (Attr(element, attribute) is not string text)
+        {
+            return Matrix3x2.Identity;
+        }
+
+        if (SvgTransforms.TryParse(text, out Matrix3x2 transform))
+        {
+            return transform;
+        }
+
+        _report.Warn("Svg.BadAttribute", $"The {element.Name}'s {attribute} \"{SvgGeometry.Clip(text)}\" cannot be read; it is ignored.", element);
+        return Matrix3x2.Identity;
     }
 
     /// <summary>
@@ -716,20 +755,8 @@ internal sealed partial class SvgResolver
     private Matrix3x2 ElementTransform(SvgElement element, SvgStyle style, RectF bounds, in SvgLengthContext lengths)
     {
         RectF box = style.TransformBox is "fill-box" or "content-box" or "stroke-box" or "border-box" ? bounds : new RectF(0, 0, lengths.ViewportWidth, lengths.ViewportHeight);
-        Matrix3x2 transform = Matrix3x2.Identity;
         string attribute = element.Name is "linearGradient" or "radialGradient" ? "gradientTransform" : element.Name == "pattern" ? "patternTransform" : "transform";
-        if (style.Transform is IReadOnlyList<CssComponentValue> css && style.Css?.IsSetOnElement("transform") == true && SvgCssTransforms.TryResolve(css, box, lengths with { FontSize = style.FontSize }, out Matrix3x2 m))
-        {
-            transform = m;
-        }
-        else if (Attr(element, attribute) is string text)
-        {
-            if (!SvgTransforms.TryParse(text, out transform))
-            {
-                _report.Warn("Svg.BadAttribute", $"The {element.Name}'s {attribute} \"{SvgGeometry.Clip(text)}\" cannot be read; it is ignored.", element);
-                transform = Matrix3x2.Identity;
-            }
-        }
+        Matrix3x2 transform = OwnTransform(element, style, attribute, box, lengths with { FontSize = style.FontSize });
 
         Vector2 o = Vector2.Zero;
         bool hasOrigin = (style.Rare is { HasMotion: true } || !transform.IsIdentity)
@@ -770,7 +797,7 @@ internal sealed partial class SvgResolver
         bool hidden = false;
         SvgClip? clip = style.ClipPath is string clipUrl && !context.InClip ? ClipPath(element, clipUrl, bounds, context, ref hidden) : null;
         SvgMask? mask = style.Mask is string maskUrl && !context.InClip ? Mask(element, maskUrl, bounds, context, ref hidden) : null;
-        SvgFilter? filter = style.Filter is IReadOnlyList<CssComponentValue> filterValue && !context.InClip ? Filter(element, filterValue, style, bounds, context, ref hidden) : null;
+        SvgFilter? filter = style.Filter is IReadOnlyList<CssComponentValue> filterValue && !context.InClip ? Filter(element, node, filterValue, style, bounds, context, ref hidden) : null;
         if (hidden)
         {
             return node with { Opacity = 0 };
@@ -873,10 +900,14 @@ internal sealed partial class SvgResolver
     /// <summary>The element whose computed style <see cref="GeometryFromStyle"/> reads, set while its shape is built.</summary>
     private (SvgElement? Element, CssComputedStyle? Css) _geometryStyle;
 
+    private string? StyleValue(SvgElement element, string name) =>
+        (_styler.Animates ? _styler.AnimatedValue(element, name) : null) ?? GeometryFromStyle(element, name);
+
     /// <summary>A geometry property set on the element by a style sheet or style attribute (presentation attributes are read as attributes).</summary>
     private string? GeometryFromStyle(SvgElement element, string name)
     {
-        if (!ReferenceEquals(element, _geometryStyle.Element) || _geometryStyle.Css is not CssComputedStyle css || !css.IsSetOnElement(name))
+        if (!ReferenceEquals(element, _geometryStyle.Element) || _geometryStyle.Css is not CssComputedStyle css || !css.IsSetOnElement(name) ||
+            !SvgProperties.Geometry.TryGetValue(name, out string[]? elements) || Array.IndexOf(elements, element.Name) < 0)
         {
             return null;
         }

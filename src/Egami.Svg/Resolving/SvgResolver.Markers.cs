@@ -22,19 +22,27 @@ internal sealed partial class SvgResolver
     /// </summary>
     private SvgGroup? Markers(SvgElement element, Path path, SvgStyle style, Paint? fill, Paint? stroke, in SvgContext context)
     {
-        if (context.InClip || (style.MarkerStart is null && style.MarkerMid is null && style.MarkerEnd is null))
+        // Markers go on these four elements only (SVG 2 section 13.7), and a shape that is not visible draws none.
+        if (context.InClip || !style.Visible || element.Name is not ("path" or "line" or "polyline" or "polygon") || (style.MarkerStart is null && style.MarkerMid is null && style.MarkerEnd is null))
         {
             return null;
         }
 
         List<SvgNode> groups = [];
-        AddMarkers(groups, element, path, style, style.MarkerStart, SvgMarkerKind.Start, fill, stroke, context);
-        AddMarkers(groups, element, path, style, style.MarkerMid, SvgMarkerKind.Middle, fill, stroke, context);
-        AddMarkers(groups, element, path, style, style.MarkerEnd, SvgMarkerKind.End, fill, stroke, context);
+        HashSet<int>? joints = null;
+        if (element.Name == "path" && style.MarkerMid is not null)
+        {
+            _geometryStyle = (element, style.Css);
+            joints = SvgMarkerVertices.ArcJoints(_geometry.PathData(element), path);
+        }
+
+        AddMarkers(groups, element, path, style, style.MarkerStart, SvgMarkerKind.Start, null, fill, stroke, context);
+        AddMarkers(groups, element, path, style, style.MarkerMid, SvgMarkerKind.Middle, joints, fill, stroke, context);
+        AddMarkers(groups, element, path, style, style.MarkerEnd, SvgMarkerKind.End, null, fill, stroke, context);
         return groups.Count == 0 ? null : new SvgGroup { Children = groups, Bounds = Bounds(groups) };
     }
 
-    private void AddMarkers(List<SvgNode> groups, SvgElement element, Path path, SvgStyle style, string? url, SvgMarkerKind kind, Paint? fill, Paint? stroke, in SvgContext context)
+    private void AddMarkers(List<SvgNode> groups, SvgElement element, Path path, SvgStyle style, string? url, SvgMarkerKind kind, HashSet<int>? joints, Paint? fill, Paint? stroke, in SvgContext context)
     {
         if (url is null)
         {
@@ -95,7 +103,7 @@ internal sealed partial class SvgResolver
         // so its content is resolved once per vertex; solid paints let one content serve every vertex.
         bool perVertex = (fill is not null and not SolidPaint) || (stroke is not null and not SolidPaint);
         List<SvgNode>? shared = null;
-        foreach ((Vector2 position, float auto) in SvgMarkerVertices.Vertices(path, kind))
+        foreach ((Vector2 position, float auto) in SvgMarkerVertices.Vertices(path, kind, joints))
         {
             float angle = orient.Kind switch
             {

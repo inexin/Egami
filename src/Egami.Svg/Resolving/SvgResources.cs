@@ -124,8 +124,34 @@ internal static class SvgResources
             return Convert.TryFromBase64String(text, result, out int written) ? result[..written] : null;
         }
 
-        return Encoding.UTF8.GetBytes(Uri.UnescapeDataString(body.ToString()));
+        return PercentDecode(body);
     }
+
+    /// <summary>
+    /// The bytes of percent-encoded text (RFC 3986 section 2.1): each %XX is that byte, whatever it is, and other characters are
+    /// their UTF-8 bytes. A % that starts no escape stays as it is.
+    /// </summary>
+    private static byte[] PercentDecode(ReadOnlySpan<char> body)
+    {
+        byte[] bytes = new byte[Encoding.UTF8.GetByteCount(body)];
+        int n = Encoding.UTF8.GetBytes(body, bytes);
+        int write = 0;
+        for (int read = 0; read < n; read++)
+        {
+            byte b = bytes[read];
+            if (b == '%' && read + 2 < n && char.IsAsciiHexDigit((char)bytes[read + 1]) && char.IsAsciiHexDigit((char)bytes[read + 2]))
+            {
+                b = (byte)((HexValue((char)bytes[read + 1]) << 4) | HexValue((char)bytes[read + 2]));
+                read += 2;
+            }
+
+            bytes[write++] = b;
+        }
+
+        return write == bytes.Length ? bytes : bytes[..write];
+    }
+
+    private static int HexValue(char c) => c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10;
 
     /// <summary>Whether bytes look like SVG (markup, or gzip, which raster formats never start with) rather than a raster.</summary>
     public static bool LooksLikeSvg(ReadOnlySpan<byte> data)
