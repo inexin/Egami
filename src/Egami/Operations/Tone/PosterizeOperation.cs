@@ -13,6 +13,9 @@ namespace Egami.Operations.Tone;
 /// </summary>
 internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRasterOperation
 {
+    // The side of the squares the Riemersma walk loads, a power of two.
+    private const int Tile = 64;
+
     public Size OutputSize(Size input) => input;
 
     public void Run<TPixel>(OperationInput<TPixel> input)
@@ -153,51 +156,73 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
             return;
         }
 
-        // The whole frame, so the Hilbert walk and kernels that reach rows below can update pixels before they are written.
-        RgbaF32[] pixels = ArrayPool<RgbaF32>.Shared.Rent(width * height);
+        if (dither == DitherMode.Riemersma)
+        {
+            RunRiemersma(input);
+        }
+        else
+        {
+            RunKernel(input);
+        }
+    }
+
+    /// <summary>
+    /// Riemersma's walk. The curve fills each aligned square of <see cref="Tile"/> pixels before leaving it, so one such square
+    /// of working pixels is all it holds.
+    /// </summary>
+    private void RunRiemersma<TPixel>(OperationInput<TPixel> input)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        int width = input.Source.Width, height = input.Source.Height;
+        float n = levels - 1;
+        const int History = 16;
+        float[] weights = new float[History];
+        float sum = 0;
+        for (int i = 0; i < History; i++)
+        {
+            weights[i] = MathF.Pow(History, (float)i / (History - 1));
+            sum += weights[i];
+        }
+
+        float[] errors = new float[History * 3];
+        int head = 0;
+        int side = 1;
+        while (side < Math.Max(width, height))
+        {
+            side *= 2;
+        }
+
+        int tile = Math.Min(side, Tile);
+        long points = (long)tile * tile, count = (long)side * side;
+        RgbaF32[] buffer = ArrayPool<RgbaF32>.Shared.Rent(tile * tile);
         try
         {
-            for (int y = 0; y < height; y++)
+            for (long first = 0; first < count; first += points)
             {
+                (int x0, int y0) = Quantization.GeneralMapper.HilbertPoint(side, first);
+                x0 &= -tile;
+                y0 &= -tile;
+                if (x0 >= width || y0 >= height)
+                {
+                    continue;
+                }
+
                 input.CancellationToken.ThrowIfCancellationRequested();
-                PixelConvert.Convert<TPixel, RgbaF32>(input.Source.Row(y), pixels.AsSpan(y * width, width));
-            }
-
-            if (dither == DitherMode.Riemersma)
-            {
-                const int History = 16;
-                float[] weights = new float[History];
-                float sum = 0;
-                for (int i = 0; i < History; i++)
+                int columns = Math.Min(tile, width - x0), rows = Math.Min(tile, height - y0);
+                for (int y = 0; y < rows; y++)
                 {
-                    weights[i] = MathF.Pow(History, (float)i / (History - 1));
-                    sum += weights[i];
+                    PixelConvert.Convert<TPixel, RgbaF32>(input.Source.Row(y0 + y).Slice(x0, columns), buffer.AsSpan(y * tile, columns));
                 }
 
-                float[] errors = new float[History * 3];
-                int head = 0;
-                int side = 1;
-                while (side < Math.Max(width, height))
-                {
-                    side *= 2;
-                }
-
-                long visited = 0;
-                for (long d = 0; d < (long)side * side; d++)
+                for (long d = first; d < first + points; d++)
                 {
                     (int x, int y) = Quantization.GeneralMapper.HilbertPoint(side, d);
                     if (x >= width || y >= height)
                     {
-                        d += Quantization.GeneralMapper.HilbertRunOutside(side, d, x, y, width, height) - 1;
                         continue;
                     }
 
-                    if ((visited++ & 4095) == 0)
-                    {
-                        input.CancellationToken.ThrowIfCancellationRequested();
-                    }
-
-                    ref RgbaF32 p = ref pixels[(y * width) + x];
+                    ref RgbaF32 p = ref buffer[((y - y0) * tile) + (x - x0)];
                     for (int c = 0; c < 3; c++)
                     {
                         float correction = 0;
@@ -208,50 +233,71 @@ internal sealed class PosterizeOperation(int levels, DitherMode dither) : IRaste
 
                         ref float v = ref c == 0 ? ref p.R : ref c == 1 ? ref p.G : ref p.B;
                         float wanted = Math.Clamp(v + correction, 0f, 1f);
-                        v = Level(wanted);
+                        v = Math.Clamp(MathF.Floor((wanted * n) + 0.5f), 0, n) / n;
                         errors[(head * 3) + c] = wanted - v;
                     }
 
                     head = (head + 1) % History;
                 }
-            }
-            else
-            {
-                (int Dx, int Dy, double Weight)[] taps = DitherKernels.Kernel(dither)!.Taps;
-                float[] pending = new float[width * height * 3];
-                for (int y = 0; y < height; y++)
+
+                for (int y = 0; y < rows; y++)
                 {
-                    input.CancellationToken.ThrowIfCancellationRequested();
-                    for (int x = 0; x < width; x++)
+                    PixelConvert.Convert<RgbaF32, TPixel>(buffer.AsSpan(y * tile, columns), input.Destination.Row(y0 + y).Slice(x0, columns));
+                }
+            }
+        }
+        finally
+        {
+            ArrayPool<RgbaF32>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>Error diffusion with a published kernel, holding one row of pixels and the error pending for the rows it reaches.</summary>
+    private void RunKernel<TPixel>(OperationInput<TPixel> input)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        int width = input.Source.Width, height = input.Source.Height;
+        float n = levels - 1;
+        (int Dx, int Dy, double Weight)[] taps = DitherKernels.Kernel(dither)!.Taps;
+        int depth = 1 + taps.Max(t => t.Dy), rowLength = width * 3;
+        RgbaF32[] pixels = ArrayPool<RgbaF32>.Shared.Rent(width);
+        float[] pending = ArrayPool<float>.Shared.Rent(depth * rowLength);
+        try
+        {
+            pending.AsSpan(0, depth * rowLength).Clear();
+            for (int y = 0; y < height; y++)
+            {
+                input.CancellationToken.ThrowIfCancellationRequested();
+                PixelConvert.Convert<TPixel, RgbaF32>(input.Source.Row(y), pixels.AsSpan(0, width));
+                int row = (y % depth) * rowLength;
+                for (int x = 0; x < width; x++)
+                {
+                    ref RgbaF32 p = ref pixels[x];
+                    for (int c = 0; c < 3; c++)
                     {
-                        ref RgbaF32 p = ref pixels[(y * width) + x];
-                        for (int c = 0; c < 3; c++)
+                        ref float v = ref c == 0 ? ref p.R : ref c == 1 ? ref p.G : ref p.B;
+                        float wanted = Math.Clamp(v + pending[row + (x * 3) + c], 0f, 1f);
+                        v = Math.Clamp(MathF.Floor((wanted * n) + 0.5f), 0, n) / n;
+                        float error = wanted - v;
+                        foreach ((int dx, int dy, double weight) in taps)
                         {
-                            ref float v = ref c == 0 ? ref p.R : ref c == 1 ? ref p.G : ref p.B;
-                            float wanted = Math.Clamp(v + pending[(((y * width) + x) * 3) + c], 0f, 1f);
-                            v = Level(wanted);
-                            float error = wanted - v;
-                            foreach ((int dx, int dy, double weight) in taps)
+                            int tx = x + dx, ty = y + dy;
+                            if (tx >= 0 && tx < width && ty < height)
                             {
-                                int tx = x + dx, ty = y + dy;
-                                if (tx >= 0 && tx < width && ty < height)
-                                {
-                                    pending[(((ty * width) + tx) * 3) + c] += error * (float)weight;
-                                }
+                                pending[((ty % depth) * rowLength) + (tx * 3) + c] += error * (float)weight;
                             }
                         }
                     }
                 }
-            }
 
-            for (int y = 0; y < height; y++)
-            {
-                PixelConvert.Convert<RgbaF32, TPixel>(pixels.AsSpan(y * width, width), input.Destination.Row(y));
+                PixelConvert.Convert<RgbaF32, TPixel>(pixels.AsSpan(0, width), input.Destination.Row(y));
+                pending.AsSpan(row, rowLength).Clear();
             }
         }
         finally
         {
             ArrayPool<RgbaF32>.Shared.Return(pixels);
+            ArrayPool<float>.Shared.Return(pending);
         }
     }
 }

@@ -9,8 +9,12 @@ using Egami.Pixels;
 namespace Egami.Operations.Compose;
 
 /// <summary>Sets alpha to a mask's coverage and keeps the straight color, as ImageMagick's CopyOpacity composite does.</summary>
-internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTranslatable
+internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTranslatable, IHoldsBuffers
 {
+    private SelfCopy _self;
+
+    public void ReleaseBuffers() => _self.Release();
+
     public Size OutputSize(Size input)
     {
         return input;
@@ -30,10 +34,10 @@ internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTra
             return;
         }
 
-        Raster? snapshot = mask.Source.HasPlane(input.Destination) ? mask.Source.Derive(_ => { }) : null;
+        Raster read = _self.Read(mask.Source, input);
         try
         {
-            MaskCoverage coverage = new(snapshot is null ? mask : mask with { Source = snapshot }, scan: false);
+            MaskCoverage coverage = new(ReferenceEquals(read, mask.Source) ? mask : mask with { Source = read }, scan: false);
             bool straight8 = typeof(TPixel) == typeof(Rgba8) || typeof(TPixel) == typeof(Bgra8);
             int width = input.Destination.Width;
             input.ForEachBand((start, end) =>
@@ -88,7 +92,7 @@ internal sealed class CopyAlphaOperation(Mask mask) : IRasterOperation, IAreaTra
         }
         finally
         {
-            snapshot?.Dispose();
+            _self.Done(input);
         }
     }
 }

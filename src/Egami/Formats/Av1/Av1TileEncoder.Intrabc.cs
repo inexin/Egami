@@ -42,18 +42,18 @@ internal sealed partial class Av1TileEncoder
         {
             Av1BlockHash hash = _source.Hash!;
             ulong key = hash.Hash(level, x0, y0);
-            ReadOnlySpan<(ulong Hash, int Position)> places = hash.Find(level, key);
+            ReadOnlySpan<ulong> places = hash.Find(level, key);
 
             // Only places a vector can reach: within its range, inside the tile and no lower than the superblock row.
             int reach = (VectorLimit / 8) - 1, sbSize = _sbMi * 4;
             int top = Math.Max(MiRowStart * 4, y0 - reach), bottom = ((((_miRow * 4) / sbSize) + 1) * sbSize) - bh;
             int left = Math.Max(MiColStart * 4, x0 - reach), right = Math.Min((MiColEnd * 4) - bw, x0 + reach);
             int checkedCount = 0;
-            int at = Av1BlockHash.LowerBound(places, (key, (top << 16) | left));
+            int at = Av1BlockHash.LowerBound(places, left, top);
             for (int looks = 0; looks < IntrabcLooks && at < places.Length && checkedCount < 16; looks++)
             {
-                int position = places[at].Position;
-                int x = position & 0xffff, y = position >> 16;
+                int position = (int)(uint)places[at];
+                int x = position & 0xffff, y = position >>> 16;
                 if (y > bottom)
                 {
                     break;
@@ -62,7 +62,7 @@ internal sealed partial class Av1TileEncoder
                 if (x < left || x > right)
                 {
                     // Jump to where the row's window starts, or the next row's.
-                    at = Av1BlockHash.LowerBound(places, (key, ((x < left ? y : y + 1) << 16) | left));
+                    at = Av1BlockHash.LowerBound(places, left, x < left ? y : y + 1);
                     continue;
                 }
 

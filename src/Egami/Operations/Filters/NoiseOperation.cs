@@ -14,6 +14,9 @@ namespace Egami.Operations.Filters;
 /// </summary>
 internal sealed class NoiseOperation : IRasterOperation, INeedsNewPlane, Scopes.IAreaStep
 {
+    /// <summary>The Poisson mean past which a normal draw stands in.</summary>
+    private const double NormalPoisson = 700;
+
     private readonly NoiseKind _kind;
     private readonly double _amount;
     private readonly bool _monochrome;
@@ -53,6 +56,9 @@ internal sealed class NoiseOperation : IRasterOperation, INeedsNewPlane, Scopes.
 
         bool alpha = TPixel.Layout.HasAlpha;
         int channels = alpha || TPixel.Layout.ChannelOrder != PixelChannelOrder.Cmyk ? 3 : 4;
+
+        // A gray value loads as three equal channels, which must get one draw, or storing would average three noises.
+        bool gray = TPixel.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha;
         ulong frame = Mix(_seed + (0x9E3779B97F4A7C15UL * (ulong)(input.FrameIndex + 1)));
         RowRunner.Run(area.Height, (long)area.Width * Unsafe.SizeOf<TPixel>(), input.Context.MaxParallelism, (start, end) =>
         {
@@ -68,6 +74,13 @@ internal sealed class NoiseOperation : IRasterOperation, INeedsNewPlane, Scopes.
                     for (int j = 0; j < area.Width; j++)
                     {
                         ulong pixel = Mix(row ^ (uint)(area.X + j));
+                        if (gray)
+                        {
+                            float noisy = (float)Noise(values[j * 4], Mix(pixel));
+                            values.Slice(j * 4, 3).Fill(noisy);
+                            continue;
+                        }
+
                         for (int c = 0; c < channels; c++)
                         {
                             ref float v = ref values[(j * 4) + c];
@@ -123,7 +136,14 @@ internal sealed class NoiseOperation : IRasterOperation, INeedsNewPlane, Scopes.
             default:
                 {
                     // Knuth's multiplication method: count uniforms until their product drops below e^−λ.
-                    double lambda = 12.5 * a * Math.Max(v, 0), limit = Math.Exp(-lambda), product = Uniform(key, 0);
+                    double lambda = 12.5 * a * Math.Max(v, 0);
+                    if (lambda > NormalPoisson)
+                    {
+                        // e^−λ underflows past about 745; up here the distribution is the normal of mean and variance λ.
+                        return double.IsPositiveInfinity(lambda) ? v : Math.Round(lambda + (Math.Sqrt(lambda) * Normals(key).Cos)) / (12.5 * a);
+                    }
+
+                    double limit = Math.Exp(-lambda), product = Uniform(key, 0);
                     int count = 0;
                     while (product > limit)
                     {

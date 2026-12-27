@@ -212,6 +212,12 @@ public sealed partial class IndexedImage : IDisposable
             table[i] = Palette.Colors[i];
         }
 
+        // As Save writes it.
+        if (Palette.TransparentIndex is int transparent)
+        {
+            table[transparent].A = 0;
+        }
+
         if (_display.ClearIndex >= 0)
         {
             table[_display.ClearIndex] = default;

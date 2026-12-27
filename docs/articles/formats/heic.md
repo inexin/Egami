@@ -45,8 +45,10 @@ With Egami.Heic registered, HEIC loads like any format, in its natural pixel typ
   aperture at half-sample offsets, which Egami crops at whole samples. The colors come from the `colr` property, or else from
   the HEVC stream's own color description. An ICC profile is kept in `RasterMetadata.IccProfile`.
 - **Geometry and alpha.** The clean aperture (`clap`) is cropped; rotation and mirroring (`irot` and `imir`) are kept as the
-  orientation, which `AutoOrient` applies. An alpha image loads as straight alpha. Overlays (`iovl`) are composed.
-- **Metadata.** Exif and XMP items are read into `RasterMetadata.Exif` and `RasterMetadata.Xmp`.
+  orientation, which `AutoOrient` applies. An alpha image loads as straight alpha. Overlays (`iovl`) are composed, each layer
+  with its own clean aperture, rotation, mirroring and alpha.
+- **Metadata.** Exif and XMP items are read into `RasterMetadata.Exif` and `RasterMetadata.Xmp`. XMP compressed with deflate,
+  gzip or br is inflated, up to `SafetyLimits.MaxMetadataBytes`.
 
 The decoded HEVC planes are available without the conversion to RGB, as for AVIF and JPEG (see
 [Planar YUV](../guides/planar-yuv.md)):
@@ -79,7 +81,8 @@ image item on its own, with its own color and crop, and its own rotation as the 
 ## Image sequences
 
 A HEIC image sequence (the hevc and hevx brands), such as a burst or an animation, loads every frame, as an animation: the
-track's pictures in output order, inter-coded ones too, equal to libheif's `heif-dec -S`.
+track's pictures in output order, inter-coded ones too, equal to libheif's `heif-dec -S`. Frame delays follow the composition
+times where the track reorders its pictures. An alpha track must have a sample for every frame.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Heic.cs#sequence)]
 
@@ -88,11 +91,13 @@ track's pictures in output order, inter-coded ones too, equal to libheif's `heif
 `HevcStreamDecoder` decodes an HEVC video stream an access unit at a time, as Egami.Video's HEVC support does: an Annex B byte
 stream, or an MP4 or Matroska track's samples after `SetConfiguration` with its hvcC record. Pictures come out in output order
 into a `YuvRaster`, cropped to the stream's conformance window, with their order count, NAL unit type and color in
-`HevcFrameInfo` (with its `HevcPictureKind`); `Flush` lets the last ones out at the end of the stream. Decoding starts at an IRAP picture; leading pictures of
-a CRA picture that starts the stream are left out, and only the base layer of a layered stream decodes. In `HevcDecoderOptions`,
-`ConcealErrors` keeps a
-picture with damaged slice data as far as it decoded, and `CheckPictureHashes` checks each picture against its decoded picture
-hash.
+`HevcFrameInfo` (with its `HevcPictureKind`); `Flush` lets the last ones out at the end of the stream. Decoding starts at an IRAP
+picture: pictures before the first one are left out, as are the leading pictures of a CRA picture that starts the stream that need
+them, and only the base layer of a layered stream decodes. Screen content coding tools are not decoded. Where luma and chroma are
+coded at different bit depths, the one of fewer bits is shifted up to the other's. In `HevcDecoderOptions`, `ConcealErrors` keeps
+a picture with damaged slice data as far as it decoded, and `CheckPictureHashes` checks each picture against its decoded picture
+hash, dropping one that does not match. To tell which access unit a frame is, send each with a tag (`Send(data, tag)`):
+`HevcFrameInfo.Tag` returns it with the unit's picture, in output order, and a picture that is never output takes its tag with it.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Heic.cs#stream)]
 
@@ -119,8 +124,8 @@ With Egami.Heic registered, `Save` writes HEIC for the `.heic` and `.heif` exten
   `AlphaQuality` below 100 codes it lossy.
 - **Size.** An image up to 8,912,896 samples (HEVC level 5.1, such as 4096 x 2176) is one picture; a larger one is a grid of 512 x
   512 cells, as iPhones write. `GridTileSize` asks for a grid of other cells. A
-  grid holds at most 256 columns and 256 rows, so the cells of an image that would need more are made only as much larger as
-  needed. Cells and the picture's CTB rows (wavefronts) code
+  grid holds at most 256 columns, 256 rows and 65,535 cells, so the cells of an image that would need more are made only as
+  much larger as needed. Cells and the picture's CTB rows (wavefronts) code
   in parallel; the file is the same on any number of threads.
 - **Metadata and extras.** Exif and XMP are kept as items, the orientation as `irot` and `imir` (the pixels are not rotated), a
   gain map as an ISO 21496-1 tone-map item, and `ThumbnailSize` adds a thumbnail. `TargetSize` searches the quality for the

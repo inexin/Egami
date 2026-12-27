@@ -114,7 +114,15 @@ public abstract class EveryPixelTypeTests<TPart> : IDisposable
         Action<RasterOps> chain = OperationCoverageTests.Chains[operation](new Size(61, 37), _logo);
         using Raster<T> typed = source.As<T>();
         using Raster<T> result = typed.Derive(chain, Ct);
-        using Raster<T> expected = T.Layout.HasAlpha ? ThroughFloats<T, RgbaF32>(typed, chain) : ThroughFloats<T, RgbF32>(typed, chain);
+
+        // A gray value gets one noise draw; on the three float channels that is what monochrome noise does.
+        Action<RasterOps> through = chain;
+        if (operation == "AddNoise-Gaussian" && T.Layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha)
+        {
+            through = ops => ops.AddNoise(NoiseKind.Gaussian, 2, monochrome: true, seed: 3);
+        }
+
+        using Raster<T> expected = T.Layout.HasAlpha ? ThroughFloats<T, RgbaF32>(typed, through) : ThroughFloats<T, RgbF32>(typed, through);
         Assert.Equal((expected.Width, expected.Height), (result.Width, result.Height));
 
         // Compared as premultiplied 8-bit color, so colors under no coverage do not count; one step of the type's own

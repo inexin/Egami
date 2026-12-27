@@ -48,7 +48,7 @@ internal sealed partial class HeicWriter
                 : !_extras.Icc.IsEmpty ? (2, 2) : (1, 13);
 
             // Lossless: 4:4:4 G, B, R with the identity matrix; else 4:2:0 unless asked (design questions 7 and 9).
-            _chroma = Lossless ? (options.Chroma == ChromaFormat.Yuv400 ? ChromaFormat.Yuv400 : ChromaFormat.Yuv444)
+            _chroma = Lossless ? (options.Chroma == ChromaFormat.Yuv400 && _gray ? ChromaFormat.Yuv400 : ChromaFormat.Yuv444)
                 : options.Chroma is ChromaFormat chosen and (ChromaFormat.Yuv420 or ChromaFormat.Yuv422 or ChromaFormat.Yuv444 or ChromaFormat.Yuv400) ? chosen
                 : ChromaFormat.Yuv420;
             bool hdr = _transfer is 16 or 18 || _primaries == 9;
