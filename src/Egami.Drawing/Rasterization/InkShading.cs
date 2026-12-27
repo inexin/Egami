@@ -81,6 +81,11 @@ internal sealed class InkGradientSink : RasterSink
                 continue;
             }
 
+            if (tiled == GradientTiling.BeforeStart)
+            {
+                tiled = -1;
+            }
+
             // The last stop at or before t, and the next; equal offsets make a hard edge.
             int k = 0;
             while (k + 1 < _offsets.Length && _offsets[k + 1] <= tiled)

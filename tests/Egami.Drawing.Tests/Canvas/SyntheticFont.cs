@@ -14,9 +14,10 @@ internal static class SyntheticFont
     /// <summary>
     /// A face whose glyph 1 draws <paramref name="contours"/> and is mapped from each of <paramref name="chars"/>. With
     /// <paramref name="transforms"/>, glyph 2, mapped from 'C', is a color glyph: that many nested scales by
-    /// <paramref name="scale"/> around glyph 1 filled red.
+    /// <paramref name="scale"/> around glyph 1 filled red, or filled with the COLR paint table <paramref name="fill"/>. The
+    /// palette is red, then blue.
     /// </summary>
-    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, int scale = 1)
+    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, int scale = 1, byte[]? fill = null)
     {
         byte[] glyph = Glyph(contours);
         int glyphs = transforms is null ? 2 : 3;
@@ -32,8 +33,8 @@ internal static class SyntheticFont
         };
         if (transforms is int n)
         {
-            tables["COLR"] = Colr(n, scale);
-            tables["CPAL"] = Join([], U16(0), U16(1), U16(1), U16(1), U32(14), U16(0), [0, 0, 255, 255]);
+            tables["COLR"] = Colr(n, scale, fill ?? Solid(0));
+            tables["CPAL"] = Join([], U16(0), U16(2), U16(1), U16(2), U32(14), U16(0), [0, 0, 255, 255, 255, 0, 0, 255]);
         }
 
         var font = new List<byte>(Join([0x00010000], U16(tables.Count), new byte[6]));
@@ -52,6 +53,22 @@ internal static class SyntheticFont
 
         return Typeface.FromMemory(font.ToArray());
     }
+
+    /// <summary>A PaintSolid of a palette entry; 0xFFFF is the text's color.</summary>
+    public static byte[] Solid(int entry) => [2, .. U16(entry), .. U16(0x4000)];
+
+    /// <summary>A PaintRadialGradient between two circles, its color line's extend and (offset, palette entry) stops.</summary>
+    public static byte[] Radial(int x0, int y0, int r0, int x1, int y1, int r1, int extend, params (float Offset, int Entry)[] stops)
+        => [6, 0, 0, 16, .. U16(x0), .. U16(y0), .. U16(r0), .. U16(x1), .. U16(y1), .. U16(r1), .. ColorLine(extend, stops)];
+
+    /// <summary>A PaintSweepGradient around a center between two angles in degrees, padded.</summary>
+    public static byte[] Sweep(int x, int y, float startAngle, float endAngle, params (float Offset, int Entry)[] stops)
+        => [8, 0, 0, 12, .. U16(x), .. U16(y), .. F2Dot14((startAngle / 180) - 1), .. F2Dot14((endAngle / 180) - 1), .. ColorLine(0, stops)];
+
+    private static byte[] ColorLine(int extend, (float Offset, int Entry)[] stops)
+        => [(byte)extend, .. U16(stops.Length), .. stops.SelectMany(s => (byte[])[.. F2Dot14(s.Offset), .. U16(s.Entry), .. U16(0x4000)])];
+
+    private static byte[] F2Dot14(float value) => U16((int)MathF.Round(value * 16384));
 
     private static byte[] Glyph((short X, short Y)[][] contours)
     {
@@ -117,7 +134,7 @@ internal static class SyntheticFont
         return Join([], U16(0), U16(1), U16(3), U16(1), U32(12), table);
     }
 
-    private static byte[] Colr(int transforms, int scale)
+    private static byte[] Colr(int transforms, int scale, byte[] fill)
     {
         // Header, then a base glyph list of one record whose paint follows it.
         var bytes = new List<byte>(Join([], U16(1), U16(0), U32(0), U32(0), U16(0), U32(34), U32(0), U32(0), U32(0), U32(0)));
@@ -129,7 +146,7 @@ internal static class SyntheticFont
         }
 
         bytes.AddRange([10, 0, 0, 6, .. U16(1)]);
-        bytes.AddRange([2, .. U16(0), .. U16(0x4000)]);
+        bytes.AddRange(fill);
         return [.. bytes];
     }
 

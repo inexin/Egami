@@ -205,14 +205,28 @@ public sealed record class SolidPaint : Paint
         }
     }
 
-    /// <summary>Gets the color.</summary>
+    /// <summary>
+    /// Gets the color. Setting another red, green or blue on a paint with inks drops them, so an ink canvas prints the new color
+    /// too; a change of alpha alone keeps them.
+    /// </summary>
     /// <exception cref="ArgumentException">A channel is not finite.</exception>
     public RgbaF32 Color
     {
         get => _color;
-        init => _color = float.IsFinite(value.R) && float.IsFinite(value.G) && float.IsFinite(value.B) && float.IsFinite(value.A)
-            ? value
-            : throw new ArgumentException("A paint's color must be finite.", nameof(value));
+        init
+        {
+            if (!(float.IsFinite(value.R) && float.IsFinite(value.G) && float.IsFinite(value.B) && float.IsFinite(value.A)))
+            {
+                throw new ArgumentException("A paint's color must be finite.", nameof(value));
+            }
+
+            if (_ink is not null && (value.R != _color.R || value.G != _color.G || value.B != _color.B))
+            {
+                _ink = null;
+            }
+
+            _color = value;
+        }
     }
 
     /// <inheritdoc/>

@@ -509,7 +509,8 @@ public sealed record class ConicalGradient : Gradient
 
 /// <summary>
 /// A gradient around a center, as Skia's sweep gradient and CSS's conic-gradient: t goes from 0 at <see cref="StartAngle"/> to 1
-/// at <see cref="EndAngle"/>, in degrees clockwise (on a y-down screen) from the positive x axis.
+/// at <see cref="EndAngle"/>, in degrees clockwise (on a y-down screen) from the positive x axis. The range may reach past 0 or
+/// 360, such as -90 to 270 for once around starting at the top; an angle outside it counts as it lies from 0 up to 360.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Paints.cs" region="gradients"/>

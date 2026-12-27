@@ -44,6 +44,12 @@ internal sealed class ImageShader : Shader
     // The high-quality modes' horizontal sums per thread, for an image mapped without rotation or skew (see ShadeBoxedRows).
     private ConcurrentDictionary<int, Dictionary<int, BoxedChunk>>? _boxedLines;
 
+    /// <summary>The most runs of columns a thread keeps sums for: a rectangle 16384 pixels wide has that many.</summary>
+    internal const int MaxBoxedChunks = 128;
+
+    /// <summary>Gets the most runs of columns any thread keeps sums for.</summary>
+    internal int BoxedChunkCount => _boxedLines is { IsEmpty: false } all ? all.Values.Max(chunks => chunks.Count) : 0;
+
     private ImageShader(PremulRgbaF32[] texels, TexelRows? rows, int width, int height, Matrix3x2 inverse, ImagePaint paint, int level)
     {
         _texels = texels;
@@ -466,6 +472,12 @@ internal sealed class ImageShader : Shader
         Dictionary<int, BoxedChunk> chunks = LazyInitializer.EnsureInitialized(ref _boxedLines).GetOrAdd(Environment.CurrentManagedThreadId, static _ => []);
         if (!chunks.TryGetValue(x, out BoxedChunk? chunk) || chunk.Length != row.Length || chunk.Px != p.X)
         {
+            // A curved shape starts a run at many columns; keeping them all would hold about 100 KB a column.
+            if (chunks.Count >= MaxBoxedChunks)
+            {
+                chunks.Clear();
+            }
+
             chunk = new BoxedChunk(this, p, step, row.Length);
             chunks[x] = chunk;
         }

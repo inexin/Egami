@@ -27,10 +27,10 @@ internal sealed class TurbulenceShader : Shader
     private readonly double _frequencyX;
     private readonly double _frequencyY;
     private readonly bool _stitch;
-    private readonly int _stitchWidth;
-    private readonly int _stitchHeight;
-    private readonly int _wrapX;
-    private readonly int _wrapY;
+    private readonly long _stitchWidth;
+    private readonly long _stitchHeight;
+    private readonly long _wrapX;
+    private readonly long _wrapY;
 
     internal TurbulenceShader(NoisePaint paint, Matrix3x2 inverse)
     {
@@ -47,10 +47,10 @@ internal sealed class TurbulenceShader : Shader
             fx = Fit(fx, width);
             fy = Fit(fy, height);
             _stitch = true;
-            _stitchWidth = (int)((width * fx) + 0.5);
-            _wrapX = (int)(PerlinN + _stitchWidth);
-            _stitchHeight = (int)((height * fy) + 0.5);
-            _wrapY = (int)(PerlinN + _stitchHeight);
+            _stitchWidth = (long)((width * fx) + 0.5);
+            _wrapX = PerlinN + _stitchWidth;
+            _stitchHeight = (long)((height * fy) + 0.5);
+            _wrapY = PerlinN + _stitchHeight;
         }
 
         _frequencyX = fx;
@@ -126,8 +126,12 @@ internal sealed class TurbulenceShader : Shader
 
                 double gx = _gradients[G(k, i, 0)], gy = _gradients[G(k, i, 1)];
                 double s = Math.Sqrt((gx * gx) + (gy * gy));
-                _gradients[G(k, i, 0)] = gx / s;
-                _gradients[G(k, i, 1)] = gy / s;
+                // About one seed in 270 has an entry with no direction; it stays zero.
+                if (s > 0)
+                {
+                    _gradients[G(k, i, 0)] = gx / s;
+                    _gradients[G(k, i, 1)] = gy / s;
+                }
             }
         }
 
@@ -156,7 +160,7 @@ internal sealed class TurbulenceShader : Shader
     private float Channel(int channel, Vector2 point)
     {
         double sum = 0, vx = point.X * _frequencyX, vy = point.Y * _frequencyY, ratio = 1;
-        int width = _stitchWidth, height = _stitchHeight, wrapX = _wrapX, wrapY = _wrapY;
+        long width = _stitchWidth, height = _stitchHeight, wrapX = _wrapX, wrapY = _wrapY;
         for (int octave = 0; octave < _octaves; octave++)
         {
             double n = Noise2(channel, vx, vy, width, height, wrapX, wrapY);
@@ -177,33 +181,47 @@ internal sealed class TurbulenceShader : Shader
         return (float)(Math.Clamp(value, 0, 255) / 255);
     }
 
-    private double Noise2(int channel, double vx, double vy, int width, int height, int wrapX, int wrapY)
+    private double Noise2(int channel, double vx, double vy, long width, long height, long wrapX, long wrapY)
     {
-        double t = vx + PerlinN;
-        int bx0 = (int)t;
-        double rx0 = t - (int)t, rx1 = rx0 - 1;
+        // The lattice cell is the floor, also below zero, and a long holds it in every octave.
+        double t = vx + PerlinN, cell = Math.Floor(t);
+        long x0 = (long)cell;
+        double rx0 = t - cell, rx1 = rx0 - 1;
         t = vy + PerlinN;
-        int by0 = (int)t;
-        double ry0 = t - (int)t, ry1 = ry0 - 1;
+        cell = Math.Floor(t);
+        long y0 = (long)cell;
+        double ry0 = t - cell, ry1 = ry0 - 1;
 
-        // Stitching wraps the lattice before it is masked, as Skia and browsers do: the specification's code masks first, so its
-        // wrap test can never pass.
+        // Stitching wraps the lattice before it is masked, as Skia and browsers do. A cell's far line is the one after its near
+        // line and wraps by itself, so the last cell of a tile ends on the tile's first line.
         if (_stitch)
         {
-            if (bx0 >= wrapX)
+            if (x0 >= wrapX)
             {
-                bx0 -= width;
+                x0 -= width;
             }
 
-            if (by0 >= wrapY)
+            if (y0 >= wrapY)
             {
-                by0 -= height;
+                y0 -= height;
             }
         }
 
-        int bx1 = (bx0 + 1) & BMask, by1 = (by0 + 1) & BMask;
-        bx0 &= BMask;
-        by0 &= BMask;
+        long x1 = x0 + 1, y1 = y0 + 1;
+        if (_stitch)
+        {
+            if (x1 >= wrapX)
+            {
+                x1 -= width;
+            }
+
+            if (y1 >= wrapY)
+            {
+                y1 -= height;
+            }
+        }
+
+        int bx0 = (int)(x0 & BMask), bx1 = (int)(x1 & BMask), by0 = (int)(y0 & BMask), by1 = (int)(y1 & BMask);
         int i = _lattice[bx0], j = _lattice[bx1];
         int b00 = _lattice[i + by0], b10 = _lattice[j + by0], b01 = _lattice[i + by1], b11 = _lattice[j + by1];
         double sx = SCurve(rx0), sy = SCurve(ry0);
