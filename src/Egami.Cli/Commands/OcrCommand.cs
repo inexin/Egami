@@ -85,14 +85,6 @@ internal static class OcrCommand
                 : template.IsFolder(session) ? Path.Combine(template.FolderFor(session, file, extension), $"{file.Name}.{extension}")
                 : session.ResolvePath(template.Resolve(file, extension));
 
-            foreach (InputFile file in inputs)
-            {
-                if (!template.IsStdout && file.Path is { } source && Batch.SamePath(Target(file), source))
-                {
-                    throw new UsageException($"{file.Display}: the text would replace the input; give another path.");
-                }
-            }
-
             Batch.CheckOutputs(session, inputs, file => [Target(file)]);
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
