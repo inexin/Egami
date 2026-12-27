@@ -323,7 +323,7 @@ public readonly record struct TextBounds(float Left, float Top, float Right, flo
 }
 
 /// <summary>The size of text as <see cref="Font.MeasureText(string, Shaping.ShapingOptions?)"/> lays it out, in canvas units.</summary>
-/// <param name="Advance">The widest line's advance: where the pen ends on that line.</param>
+/// <param name="Advance">The widest line's advance: where the pen ends on that line; for text set top to bottom, the longest column's length.</param>
 /// <param name="InkBounds">The exact box around the ink, relative to the first baseline's left end, y down.</param>
 /// <param name="LineCount">The number of lines.</param>
 /// <param name="Ascent">The font's ascent, positive.</param>
