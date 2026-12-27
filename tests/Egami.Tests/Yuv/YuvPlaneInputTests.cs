@@ -176,4 +176,18 @@ public class YuvPlaneInputTests
         AvifDetails details = SaveAvif(planes, new AvifWriterOptions { Effort = 0, BitDepth = 8, Chroma = ChromaFormat.Yuv420 }).Details;
         Assert.False(details.CodePoints.FullRange);
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AvifSavesFromGrayPlanesThroughPixelsStayGray(bool alpha)
+    {
+        using Raster<GrayAlpha8> source = Raster.Create(32, 32, new GrayAlpha8(120, (byte)(alpha ? 128 : 255)));
+        using YuvRaster<byte> planes = YuvRaster.FromRaster(source, ChromaFormat.Yuv400, YuvColor.Jpeg, alpha: alpha);
+        using MemoryStream file = new();
+        planes.Save(file, AvifFormat.Info, new AvifWriterOptions { Effort = 0, BitDepth = 10 });
+        using Raster loaded = Raster.Load(file.ToArray());
+        AvifDetails details = Assert.IsType<AvifDetails>(loaded.Metadata.FormatDetails);
+        Assert.Equal((ChromaFormat.Yuv400, 10, alpha), (details.Chroma, details.BitDepth, details.HasAlpha));
+    }
 }
