@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Security.Cryptography;
 using System.Text;
 
 using Egami.Formats.Extended.DjVu;
@@ -35,7 +36,7 @@ public sealed class DjVuReaderTests
         int size = 0;
         for (int i = 0; i < 24; i++)
         {
-            size = (size << 1) | zp.DecodePassThrough();
+            size = (size << 1) | zp.DecodeBlockHeaderBit();
         }
 
         Assert.Equal(9 + 3 + "text1.djvu\0duck.djvu\0text2.djvu\0".Length + 1, size);
@@ -64,6 +65,17 @@ public sealed class DjVuReaderTests
         Assert.Null(problem);
         Assert.NotNull(table);
         Assert.Equal("text1.djvu\0duck.djvu\0text2.djvu\0", Encoding.ASCII.GetString(table.AsSpan(12)));
+    }
+
+    [Fact]
+    public void BzzDecodesDataOfMoreThanOneBlock()
+    {
+        // 25000 bytes of made-up words, packed in blocks of 10 KB by DjVuLibre 3.5.28: bzz -e10 words.txt bzz-blocks.bzz
+        byte[] packed = File("bzz-blocks.bzz");
+        byte[]? bytes = Bzz.Decode(packed, 0, packed.Length, 1 << 20, null, out _, out string? problem);
+        Assert.Null(problem);
+        Assert.NotNull(bytes);
+        Assert.Equal("a8bcaaa8c6d774e3bad85fa46c7e6c0c1b6caf116978114361009dd8d02d9924", Convert.ToHexStringLower(SHA256.HashData(bytes)));
     }
 
     [Fact]

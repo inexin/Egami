@@ -246,7 +246,8 @@ internal static class DjVuWriter
 
         public void PassThrough(int bit)
         {
-            int z = 0x8000 + ((_a + _a + _a) >> 3);
+            // The split BZZ reads its block sizes and flags with.
+            int z = 0x8000 + (_a >> 1);
             if (bit == 0)
             {
                 Add(z - _a);
