@@ -20,7 +20,7 @@ internal sealed partial class CgmPlayer
 
     private readonly Dictionary<int, CgmHatch> _hatches = [];
     private readonly Dictionary<int, (int Columns, int Rows, CgmColour[] Cells)> _patterns = [];
-    private readonly Dictionary<int, (int Changes, Raster<Rgba8> Image)> _patternImages = [];
+    private readonly Dictionary<int, ((int Colours, float Alpha, CgmColour? Clear) Made, Raster<Rgba8> Image)> _patternImages = [];
     private readonly CgmPath _lines = new();
     private int _colourChanges;
     private int _patternCells;
@@ -216,8 +216,10 @@ internal sealed partial class CgmPlayer
             return false;
         }
 
-        bool made = _patternImages.TryGetValue(index, out (int Changes, Raster<Rgba8> Image) cached);
-        bool stale = !made || cached.Changes != _colourChanges;
+        // What the cells are made from: the colours, the alpha and the transparent cell colour.
+        (int, float, CgmColour?) now = (_colourChanges, _a.Alpha, _a.TransparentCell);
+        bool made = _patternImages.TryGetValue(index, out ((int Colours, float Alpha, CgmColour? Clear) Made, Raster<Rgba8> Image) cached);
+        bool stale = !made || cached.Made != now;
         if (made && stale)
         {
             int cost = Math.Max(table.Columns * table.Rows, SmallestRebuildCost);
@@ -246,7 +248,7 @@ internal sealed partial class CgmPlayer
                 }
             }
 
-            cached = (_colourChanges, image);
+            cached = (now, image);
             _patternImages[index] = cached;
         }
 
