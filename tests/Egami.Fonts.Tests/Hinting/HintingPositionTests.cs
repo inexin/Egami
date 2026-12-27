@@ -1,5 +1,6 @@
 using Egami.Fonts.Hinting;
 using Egami.Fonts.Variations;
+
 using static Egami.Fonts.Tests.SubsetTestFonts;
 
 namespace Egami.Fonts.Tests.Hinting;

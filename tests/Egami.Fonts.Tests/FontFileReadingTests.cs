@@ -1,12 +1,14 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
 using System.Text;
+
 using Egami.Fonts.Cff;
 using Egami.Fonts.Matching;
 using Egami.Fonts.Parsing;
 using Egami.Fonts.Shaping;
 using Egami.Fonts.Unicode;
 using Egami.Fonts.Variations;
+
 using static Egami.Fonts.Tests.SubsetTestFonts;
 
 namespace Egami.Fonts.Tests;

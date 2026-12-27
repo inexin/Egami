@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Diagnostics;
+
 using Egami.Fonts.Subsetting;
+
 using static Egami.Fonts.Tests.SubsetTestFonts;
 
 namespace Egami.Fonts.Tests;
