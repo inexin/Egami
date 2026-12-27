@@ -86,7 +86,7 @@ which surface and mip the raster is.
 `Ktx2WriterOptions` mirrors `DdsWriterOptions`. With no options a raster is written in the uncompressed format nearest its
 pixel type (`R8G8B8A8` for `Rgba8`, `R8` for `Gray8`, `R16G16B16A16_SFLOAT` for half floats and so on), with the full mip chain
 and no supercompression. A raster loaded from KTX, KTX 2 or DDS keeps its file's format when the writer has it, ETC1S and UASTC
-included; a block format is otherwise only chosen with `Ktx2WriterOptions.Format`, a `KtxTextureFormat`:
+included, unless a swizzle applied on load gave it alpha or colour that format cannot hold (then the pixel type picks); a block format is otherwise only chosen with `Ktx2WriterOptions.Format`, a `KtxTextureFormat`:
 
 | Family | Formats | Encoder |
 | --- | --- | --- |
@@ -97,7 +97,8 @@ included; a block format is otherwise only chosen with `Ktx2WriterOptions.Format
 
 `Effort` runs 0 (fastest) to 6 (best) and defaults to 4. `Srgb` picks a format's _SRGB form; left `null`, it follows the
 source file, or else the raster's tag: an untagged raster is sRGB, as Egami reads it, and a linear one is not. Formats with no
-sRGB form write UNORM. `MipLevels` is 0 for the full chain, made with `MipChain` (premultiplied, in linear light for sRGB), or
+sRGB form write UNORM; their descriptor still names the sRGB transfer function for sRGB values (not for integer or depth
+formats), with alpha marked linear, so they load tagged as they were. `MipLevels` is 0 for the full chain, made with `MipChain` (premultiplied, in linear light for sRGB), or
 that many; integer and depth formats write mip 0 alone unless a count is given. `Supercompression` is `Zstandard` or `Zlib` with an optional `CompressionLevel`; ETC1S is always BasisLZ. `Cube` makes
 SaveAll write cube maps (six faces a cube, a cube map array for more); without it SaveAll writes a texture array.
 `PremultipliedAlpha` premultiplies the colour and flags it so.
