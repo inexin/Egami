@@ -78,18 +78,55 @@ internal static class SvgRenderer
         }
     }
 
-    private static readonly ConditionalWeakTable<SvgNode, object> s_blends = [];
+    // Whether a larger group holds blending, looked for once: a group is drawn many times, and groups nest.
+    private static readonly ConditionalWeakTable<SvgGroup, object> s_blends = [];
+    private static readonly object s_true = true, s_false = false;
 
     /// <summary>
     /// Whether something a node holds blends with what lies below it. A clip-path makes the clipped element a group of its own
     /// (CSS Masking), so that content blends inside the group only; a mask layer does that already.
     /// </summary>
-    private static bool BlendsInside(SvgNode node) => (bool)s_blends.GetValue(node, static n => n switch
+    private static bool BlendsInside(SvgNode node) => node switch
     {
-        SvgGroup group => group.Children.Any(c => c.BlendMode != BlendMode.SourceOver || (!c.NeedsLayer && BlendsInside(c))),
+        SvgGroup group when Leaves(group) => AnyBlends(group),
+        SvgGroup group => (bool)s_blends.GetValue(group, static g => AnyBlends(g) ? s_true : s_false),
         SvgPath { Markers: SvgGroup markers } => BlendsInside(markers),
         _ => false,
-    });
+    };
+
+    // A few shapes without groups or markers among them are quicker to look through than to remember.
+    private static bool Leaves(SvgGroup group)
+    {
+        if (group.Children.Count > 8)
+        {
+            return false;
+        }
+
+        for (int i = 0; i < group.Children.Count; i++)
+        {
+            SvgNode child = group.Children[i];
+            if (child is SvgGroup || child is SvgPath { Markers: not null })
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool AnyBlends(SvgGroup group)
+    {
+        for (int i = 0; i < group.Children.Count; i++)
+        {
+            SvgNode child = group.Children[i];
+            if (child.BlendMode != BlendMode.SourceOver || (!child.NeedsLayer && BlendsInside(child)))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
 
     /// <summary>What a node itself draws, without its transform, clip, mask, opacity or filter.</summary>
     private static void Content(Canvas canvas, SvgNode node, float opacity, SvgRenderOptions options, int depth)

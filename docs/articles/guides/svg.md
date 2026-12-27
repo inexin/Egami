@@ -58,7 +58,7 @@ Rendering follows resvg, the closest static SVG renderer, where SVG leaves a cho
 test suite. Styles come from Egami.Css: style sheets in `style` elements (with media queries), the `style` attribute and
 presentation attributes, with selectors up to Selectors level 4. CSS sets the geometry properties (x, y, width, height, cx,
 cy, r, rx, ry and d) and `transform`, the root element's too; `pathLength` scales a shape's dash pattern and a textPath's
-`startOffset`; and markers are drawn on paths, lines, polylines and polygons.
+`startOffset`; and a hidden shape draws no markers.
 
 Paint servers are linear and radial gradients, patterns and the mesh gradients Inkscape writes (`meshgradient`, SVG 2's
 draft): each patch is a Coons patch with a color at each corner, blended bilinearly or, with `type="bicubic"`, smoothly

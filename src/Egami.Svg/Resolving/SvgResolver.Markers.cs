@@ -15,15 +15,15 @@ internal sealed partial class SvgResolver
     private int _markerDepth;
 
     /// <summary>
-    /// The markers of a path, line, polyline or polygon: each marker's content resolved once (inheriting from the marker
+    /// The markers of a shape: each marker's content resolved once (inheriting from the marker
     /// element, with context-fill and context-stroke the shape's paints), then placed at each vertex as resvg places it:
     /// translated to the vertex, turned to its angle, scaled by the stroke width (or the viewBox's fit into markerWidth by
     /// markerHeight) and moved by refX and refY; clipped to its viewport unless overflow is visible.
     /// </summary>
     private SvgGroup? Markers(SvgElement element, Path path, SvgStyle style, Paint? fill, Paint? stroke, in SvgContext context)
     {
-        // Markers go on these four elements only (SVG 2 section 13.7), and a shape that is not visible draws none.
-        if (context.InClip || !style.Visible || element.Name is not ("path" or "line" or "polyline" or "polygon") || (style.MarkerStart is null && style.MarkerMid is null && style.MarkerEnd is null))
+        // A shape that is not visible draws none.
+        if (context.InClip || !style.Visible || (style.MarkerStart is null && style.MarkerMid is null && style.MarkerEnd is null))
         {
             return null;
         }

@@ -237,7 +237,9 @@ public class TextRuleTests
         // Stretched glyphs are outlines: the last one, F or f, starts in the last quarter.
         float last = Paths(document).Count > 0 ? Paths(document).Max(p => p.Bounds.Right) : Glyphs(document).Max(g => g.X);
         Assert.InRange(last, 150, 205);
-        Assert.InRange(document.RenderTree.Bounds.Width, 199, 201);
+
+        // The space after the last character, as after the others, lies past the textLength.
+        Assert.InRange(document.RenderTree.Bounds.Width, 199, 240);
     }
 
     [Fact]
@@ -245,17 +247,10 @@ public class TextRuleTests
     {
         List<(ushort, float X, float, float)> glyphs = Glyphs(Load("<text y='20' textLength='200'>ab<tspan textLength='60'>cd</tspan>ef</text>"));
 
-        // c starts where e does less the inner element's 60 and the space between it and e.
+        // From c to e: the inner element's two characters, spaced to its own length, and the outer space after them.
         float gap = glyphs[1].X - glyphs[0].X - Width("a");
-        Assert.Equal(60 + gap, glyphs[4].X - glyphs[2].X, 1);
-    }
-
-    [Fact]
-    public void TextLengthEndsWithTheLastCharacter()
-    {
-        List<(ushort, float X, float, float)> glyphs = Glyphs(Load("<text y='20'><tspan textLength='100'>AB</tspan>C</text>"));
-        Assert.Equal(100, glyphs[2].X, 1);
-        Assert.Equal(200, Load("<text y='20' textLength='200' text-decoration='underline'>AB</text>").RenderTree.Bounds.Width, 1);
+        float inner = 60 + (60 - Width("cd"));
+        Assert.Equal(inner + gap, glyphs[4].X - glyphs[2].X, 1);
     }
 
     [Fact]

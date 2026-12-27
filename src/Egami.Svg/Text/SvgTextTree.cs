@@ -75,19 +75,26 @@ internal sealed class SvgTextTree
     /// </summary>
     public void Process(Func<SvgTextTree, bool> preserves)
     {
-        foreach (SvgTextTree node in Descendants())
+        Apply(this, preserves);
+        Trim(this);
+    }
+
+    private static void Apply(SvgTextTree element, Func<SvgTextTree, bool> preserves)
+    {
+        element.Preserve = preserves(element);
+        foreach (SvgTextTree node in element.Children)
         {
             if (!node.IsText)
             {
-                node.Preserve = preserves(node);
-                continue;
+                Apply(node, preserves);
             }
-
-            node.Preserve = node.Parent!.Preserve;
-            node.Text = Collapse(node.Source, node.Preserve);
+            else if (node.Preserve != element.Preserve)
+            {
+                // Only a node whose white space is now read another way is processed again.
+                node.Preserve = element.Preserve;
+                node.Text = Collapse(node.Source, node.Preserve);
+            }
         }
-
-        Trim(this);
     }
 
     /// <summary>White space of pre-line: line breaks kept, runs of spaces and tabs one space across all nodes, none beside a break.</summary>

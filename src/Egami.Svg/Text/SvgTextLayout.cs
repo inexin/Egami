@@ -213,7 +213,7 @@ internal static partial class SvgTextLayout
     private static List<Cluster> Shape(SvgTextChunk chunk, string text, FontFallback fallback, TextDirection direction)
     {
         SvgTextSpan first = chunk.Spans[0];
-        List<int> changes = FontChanges(chunk, text);
+        List<int> changes = FontChanges(chunk);
         Shaping whole = new(Split(ShapeWith(text, first, fallback, direction), text, text.Length, changes, first, fallback, direction));
         IEnumerable<Cluster> clusters = whole.Visual;
         if (chunk.Spans.Count > 1)
@@ -275,8 +275,8 @@ internal static partial class SvgTextLayout
 
     private static (Font, bool, bool) Key(SvgTextSpan span) => (span.Font.Font, span.SmallCaps, span.Kerning);
 
-    /// <summary>Where the font changes between two characters that may be drawn apart (the starts of grapheme clusters), in order.</summary>
-    private static List<int> FontChanges(SvgTextChunk chunk, string text)
+    /// <summary>Where the font changes, in order.</summary>
+    private static List<int> FontChanges(SvgTextChunk chunk)
     {
         List<int> changes = [];
         for (int s = 1; s < chunk.Spans.Count; s++)
@@ -285,12 +285,6 @@ internal static partial class SvgTextLayout
             {
                 changes.Add(chunk.Spans[s].Start);
             }
-        }
-
-        if (changes.Count > 0)
-        {
-            int[] starts = StringInfo.ParseCombiningCharacters(text);
-            changes.RemoveAll(c => Array.BinarySearch(starts, c) < 0);
         }
 
         return changes;
@@ -303,7 +297,8 @@ internal static partial class SvgTextLayout
     private static List<Cluster> Split(
         List<Cluster> clusters, string text, int end, List<int> changes, SvgTextSpan span, FontFallback fallback, TextDirection direction)
     {
-        if (changes.Count == 0 || clusters.Count == 0)
+        // Nearly always a cluster starts at every change, and there is nothing to split.
+        if (clusters.Count == 0 || (changes.Count <= 8 && AllStartClusters(changes, clusters, end)))
         {
             return clusters;
         }
@@ -327,10 +322,27 @@ internal static partial class SvgTextLayout
                 continue;
             }
 
+            // Only between grapheme clusters: a mark stays with its letter.
             List<Cluster> pieces = [];
             for (int from = cluster.Index; from < stop;)
             {
-                int to = change < changes.Count && changes[change] < stop ? changes[change++] : stop;
+                int to = from;
+                do
+                {
+                    to += StringInfo.GetNextTextElementLength(text.AsSpan(to, stop - to));
+                    while (change < changes.Count && changes[change] < to)
+                    {
+                        change++;
+                    }
+                }
+                while (to < stop && !(change < changes.Count && changes[change] == to));
+
+                if (from == cluster.Index && to >= stop)
+                {
+                    pieces.Add(cluster);
+                    break;
+                }
+
                 foreach (Cluster piece in ShapeWith(text[from..to], span, fallback, direction))
                 {
                     piece.Index += from;
@@ -351,6 +363,25 @@ internal static partial class SvgTextLayout
         }
 
         return result;
+    }
+
+    private static bool AllStartClusters(List<int> changes, List<Cluster> clusters, int end)
+    {
+        foreach (int change in changes)
+        {
+            bool found = change >= end;
+            for (int i = 0; i < clusters.Count && !found; i++)
+            {
+                found = clusters[i].Index == change;
+            }
+
+            if (!found)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /// <summary>A span's characters and those around them shaped in the span's font, the clusters' indexes in the chunk's text.</summary>
@@ -564,13 +595,12 @@ internal static partial class SvgTextLayout
 
             if (!length.SpacingAndGlyphs)
             {
-                // Space goes between the units, none after the last.
+                // Space goes between the units and, as resvg and Chromium place it, as much after the last.
                 float factor = units > 1 ? (length.Target - kept - free) / (units - 1) : 0;
                 for (int i = 0; i < own.Count; i++)
                 {
                     Cluster cluster = own[i];
-                    bool ends = i == own.Count - 1;
-                    float space = !ends && (cluster.Unit == 0 || own[i + 1].Unit != cluster.Unit) ? factor : 0;
+                    float space = cluster.Unit == 0 || i == own.Count - 1 || own[i + 1].Unit != cluster.Unit ? factor : 0;
                     if (cluster.Unit == 0)
                     {
                         cluster.Advance = cluster.Width + space;

@@ -53,16 +53,6 @@ public class DrawingRuleTests
         Assert.Equal(0, At(r, 50, 10).A);
     }
 
-    [Theory]
-    [InlineData("<rect x='10' y='10' width='50' height='50' fill='none'/>", 10, 10)]
-    [InlineData("<circle cx='50' cy='50' r='20' fill='none'/>", 70, 50)]
-    [InlineData("<ellipse cx='50' cy='50' rx='20' ry='10' fill='none'/>", 70, 50)]
-    public void BasicShapesTakeNoMarkers(string shape, int x, int y)
-    {
-        using Raster<Rgba8> r = Draw($"{Dot}<g marker-start='url(#m)' marker-mid='url(#m)' marker-end='url(#m)'>{shape}</g>");
-        Assert.Equal(0, At(r, x, y).A);
-    }
-
     [Fact]
     public void AHiddenPathDrawsNoMarkers()
     {

@@ -77,7 +77,7 @@ internal sealed partial class SvgResolver
         SvgTextTree tree = SvgTextTree.Build(element, _document, _referencedText ??= ReferencedText);
         Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles = new(ReferenceEqualityComparer.Instance) { [tree] = (style, context.Css!) };
         StyleTree(tree, styles);
-        tree.Process(node => node.IsText ? node.Parent!.Preserve : PreservesSpace(node.Element!, styles[node].Css));
+        tree.Process(node => PreservesSpace(node.Element!, styles[node].Css));
 
         int count = tree.CharCount();
         if (count == 0)
@@ -616,21 +616,23 @@ internal sealed partial class SvgResolver
     /// <summary>The most nested textLength attributes one character is fitted to, innermost first.</summary>
     private const int MaxTextLengths = 32;
 
+    private static readonly List<SvgTextLength> s_noLengths = [];
+
     /// <summary>The textLength of a node and of the elements around it, innermost first.</summary>
     private List<SvgTextLength> TextLengths(SvgTextTree node, Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles, in SvgContext context)
     {
-        List<SvgTextLength> result = [];
-        for (SvgTextTree? n = node; n is not null && result.Count < MaxTextLengths; n = n.Parent)
+        List<SvgTextLength>? result = null;
+        for (SvgTextTree? n = node; n is not null && !(result?.Count >= MaxTextLengths); n = n.Parent)
         {
             SvgElement element = n.Element!;
             if (Attr(element, "textLength") is string text && SvgLength.TryParse(text, out SvgLength length) && length.Value >= 0)
             {
                 float target = SvgLimits.Clamp(length.ToPixels(context.Lengths with { FontSize = styles[n].Style.FontSize }, SvgAxis.Other));
-                result.Add(new SvgTextLength(element, n.Depth, target, Attr(element, "lengthAdjust")?.Trim() == "spacingAndGlyphs"));
+                (result ??= []).Add(new SvgTextLength(element, n.Depth, target, Attr(element, "lengthAdjust")?.Trim() == "spacingAndGlyphs"));
             }
         }
 
-        return result;
+        return result ?? s_noLengths;
     }
 
     /// <summary>font-weight along the element's ancestors, bolder and lighter stepping as Chromium does (400 to 700, 400 to 200).</summary>
