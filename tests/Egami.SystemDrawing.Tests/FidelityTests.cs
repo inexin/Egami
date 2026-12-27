@@ -506,10 +506,11 @@ public class FidelityTests
     {
         ImageCodecInfo codec = ImageCodecInfo.GetImageEncoders().First(c => c.FormatID == ImageFormat.Tiff.Guid);
         using MemoryStream tiff = new();
-        using Bitmap first = White(8, 8, PixelFormat.Format24bppRgb), second = White(8, 8, PixelFormat.Format24bppRgb);
-        for (int i = 0; i < 64; i++)
+        using Bitmap first = White(8, 8, PixelFormat.Format24bppRgb), second = White(32, 32, PixelFormat.Format24bppRgb);
+        for (int i = 0; i < 1024; i++)
         {
-            second.SetPixel(i % 8, i / 8, Color.FromArgb((i & 3) * 85, ((i >> 2) & 3) * 85, ((i >> 4) & 3) * 85));
+            // More colors than a palette holds, so only the color depth setting can give an indexed page.
+            second.SetPixel(i % 32, i / 32, Color.FromArgb((i % 32) * 8, (i / 32) * 8, 128));
         }
 
         first.Save(tiff, codec, Flag(EncoderValue.MultiFrame, new EncoderParameter(Imaging.Encoder.ColorDepth, 8L)));
@@ -657,7 +658,7 @@ public class FidelityTests
         {
             for (int x = 0; x < 48; x++)
             {
-                Marshal.WriteInt16(data.Scan0 + (y * data.Stride) + (2 * x), 101);
+                Marshal.WriteInt16(data.Scan0 + (y * data.Stride) + (2 * x), 4999);
             }
         }
 
@@ -670,7 +671,7 @@ public class FidelityTests
         data = bitmap.LockBits(new Rectangle(0, 0, 16, 16), ImageLockMode.ReadOnly, PixelFormat.Format48bppRgb);
         short corner = Marshal.ReadInt16(data.Scan0 + (15 * 6));
         bitmap.UnlockBits(data);
-        Assert.Equal(101, corner);
+        Assert.Equal(4999, corner);
     }
 
     [Fact]
