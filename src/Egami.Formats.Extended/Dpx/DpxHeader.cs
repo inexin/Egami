@@ -56,6 +56,9 @@ internal sealed class DpxHeader
 
     public int Orientation { get; private init; }
 
+    /// <summary>Gets the orientation the rows are read in: all ones is undefined, read as left to right, top to bottom.</summary>
+    public int Turn => Orientation == 0xFFFF ? 0 : Orientation;
+
     public DpxElement[] Elements { get; private init; } = [];
 
     /// <summary>Gets the header bytes read: 1664 to 2048 of them.</summary>
