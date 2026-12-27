@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Pict_PictWriterOptions" data-uid="Egami.Formats.Extended.Pict.PictWriterOptions" class="text-break">
-Class PictWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L53"><i class="bi bi-code-slash"></i></a>
+Class PictWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L54"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -181,7 +181,8 @@ using Raster&lt;Rgba8&gt; back = Raster.Load&lt;Rgba8&gt;("duck.pict", context);
 
   <h2 id="Egami_Formats_Extended_Pict_PictWriterOptions_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>A picture is written as version 2 with the extended header, at the raster's resolution (72 dpi when it has none) and with its
-ICC profile as picture comment 224. An image wider than one bitmap opcode holds is stored as vertical strips.</p>
+ICC profile as picture comment 224; <a class="xref" href="Egami.Formats.WriterOptions.html#Egami_Formats_WriterOptions_StripMetadata">StripMetadata</a> writes 72 dpi and no profile, also when the
+options are plain <a class="xref" href="Egami.Formats.WriterOptions.html">WriterOptions</a>. An image wider than one bitmap opcode holds is stored as vertical strips.</p>
 </div>
 
 
@@ -193,7 +194,7 @@ ICC profile as picture comment 224. An image wider than one bitmap opcode holds 
 
   <h3 id="Egami_Formats_Extended_Pict_PictWriterOptions_Default" data-uid="Egami.Formats.Extended.Pict.PictWriterOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L56"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L57"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options: the pixel format chosen by the pixels, with the file header.</p>
@@ -225,7 +226,7 @@ ICC profile as picture comment 224. An image wider than one bitmap opcode holds 
 
   <h3 id="Egami_Formats_Extended_Pict_PictWriterOptions_FileHeader" data-uid="Egami.Formats.Extended.Pict.PictWriterOptions.FileHeader">
   FileHeader
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L80"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L81"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether the file starts with the 512 zero bytes of a <code>.pict</code> file (the default), or holds the bare picture a
@@ -258,7 +259,7 @@ ICC profile as picture comment 224. An image wider than one bitmap opcode holds 
 
   <h3 id="Egami_Formats_Extended_Pict_PictWriterOptions_FlattenOnto" data-uid="Egami.Formats.Extended.Pict.PictWriterOptions.FlattenOnto">
   FlattenOnto
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L74"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a color to composite pixels that are not opaque onto before they are written, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default)
@@ -293,7 +294,7 @@ of a transparent pixel unchanged.</p>
 
   <h3 id="Egami_Formats_Extended_Pict_PictWriterOptions_Palette" data-uid="Egami.Formats.Extended.Pict.PictWriterOptions.Palette">
   Palette
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L66"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L67"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the palette of an indexed <a class="xref" href="Egami.Formats.Extended.Pict.PictWriterOptions.html#Egami_Formats_Extended_Pict_PictWriterOptions_PixelFormat">PixelFormat</a>, at most 2, 4, 16 or 256 colors for 1, 2, 4 or 8 bits: each pixel
@@ -327,7 +328,7 @@ Ignored by the other formats. Alpha is ignored.</p>
 
   <h3 id="Egami_Formats_Extended_Pict_PictWriterOptions_PixelFormat" data-uid="Egami.Formats.Extended.Pict.PictWriterOptions.PixelFormat">
   PixelFormat
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L59"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the pixel format to store. Defaults to <a class="xref" href="Egami.Formats.Extended.Pict.PictPixelFormat.html#Egami_Formats_Extended_Pict_PictPixelFormat_Auto">Auto</a>.</p>
@@ -359,7 +360,7 @@ Ignored by the other formats. Alpha is ignored.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L53" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Pict/PictWriterOptions.cs/#L54" class="edit-link">Edit this page</a>
         </div>
 
 

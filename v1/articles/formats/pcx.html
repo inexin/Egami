@@ -108,7 +108,7 @@ coded. It reads and writes through the Egami.Formats.Extended package: register 
 </tr>
 <tr>
 <td>Natural pixel type</td>
-<td><code>Gray8</code> for 1-bit and for 8-bit images the header calls gray, <code>Rgba8</code> for four planes, <code>Rgb8</code> otherwise</td>
+<td><code>Gray8</code> for 1-bit images and for 8-bit images that the header calls gray and whose palette is all gray, <code>Rgba8</code> for four planes, <code>Rgb8</code> otherwise</td>
 </tr>
 <tr>
 <td><code>FormatInfo</code></td>
@@ -119,7 +119,12 @@ coded. It reads and writes through the Egami.Formats.Extended package: register 
 <p>Palettes come from the header (16 colors) or, for 8-bit images, from the 769 bytes after the pixels, so an 8-bit file is read
 to its end before its first row. A 1-bit image of one plane is black where a bit is clear and white where it is set, as its
 palette says; ImageMagick writes and reads such files the other way round, so its 1-bit PCX files load inverted. A file whose
-256-color palette is missing reads as gray levels with the warning <code>Pcx.PaletteMissing</code>.</p>
+256-color palette is missing reads as gray levels with the warning <code>Pcx.PaletteMissing</code>. Files of version 0 (PC Paintbrush 2.5)
+and 3 (2.8 without palette) store no palette: their 2 to 16 colors are the standard EGA colors.</p>
+<p>Many writers leave the header's gray field as it happens to be, so an 8-bit image is gray only when its palette agrees.
+<code>Raster.Probe</code> answers as Load does: for a file the header calls gray it looks at the palette at the end, or reads through a
+stream that cannot seek. <code>Raster.ProbeAsync</code> of a stream that cannot seek and is longer than 64 KB reports what the header
+says, <code>Gray8</code>, where Load may give <code>Rgb8</code>.</p>
 <p><code>PcxDetails</code> keeps the version, the bits per pixel, the plane count and the palette.</p>
 <pre><code class="lang-csharp">// What the header said that the pixels do not: PcxDetails, SgiDetails, SunRasterDetails, XbmDetails and XpmDetails.
 using Raster image = Raster.Load(&quot;arrow.xbm&quot;, context);

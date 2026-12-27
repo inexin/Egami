@@ -138,7 +138,7 @@ with their selections:</p>
 <tr>
 <td>Curves</td>
 <td><code>perchannel</code></td>
-<td>red, green, blue, alpha and all colors</td>
+<td>red, green, blue, alpha and all colors; a curve with a corner point is not applied</td>
 </tr>
 <tr>
 <td>Hue-saturation</td>
@@ -183,11 +183,12 @@ off (more at an alpha near 0). Dissolve's random pattern is Egami's own.</p>
 <li>Filters other than those <a href="#filters">above</a> are not applied.</li>
 <li>Layers in CMYK, Lab, XYZ or YCbCr have no pixels.</li>
 <li>A layer or mask whose data is missing or damaged is not drawn.</li>
+<li>A damaged ICC profile is left out.</li>
 </ul>
 <h2 id="untrusted-files">Untrusted files</h2>
 <p>Entries are read by name into memory and never written to disk. The image, each entry's size, tile headers, decompressed
 tiles, layers and the flattening canvases are checked against <code>SafetyLimits</code> before they are allocated. Layers nest at most
-64 deep. <code>maindoc.xml</code>'s DTD is ignored and nothing outside the file is fetched. The whole file is held in memory while it is
+64 deep. The buffers filters work in count against <code>MaxTotalBytes</code> with the canvases. <code>maindoc.xml</code>'s DTD is ignored and nothing outside the file is fetched. The whole file is held in memory while it is
 read.</p>
 
 </article>

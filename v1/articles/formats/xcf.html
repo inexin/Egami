@@ -120,7 +120,9 @@ model and always has alpha:</p>
 </tbody>
 </table>
 <p>A linear-light image keeps its values and has <code>ColorSpaceHint.Linear</code>. The ICC profile and resolution are kept. Probe reads
-the image's header and decodes no pixels; a compressed file is decompressed whole.</p>
+the image's header and decodes no pixels; a compressed file is decompressed only as far as that.</p>
+<p>Values of more than 8 bits in files before version 12 are read as little-endian, the byte order of the machines that wrote
+nearly all of them; from version 12 they are big-endian.</p>
 <pre><code class="lang-csharp">// A GIMP file loads as its flattened layers; the warnings say what was not drawn.
 EgamiContext context = EgamiContext.Default.WithXcf();
 using Raster image = Raster.Load(&quot;drawing.xcf&quot;, context);
@@ -223,7 +225,8 @@ better in the test files. Any other filter, and a filter given a blend mode, is 
 <p>bzip2-compressed files (<code>.xcf.bz2</code>) and fractal tile compression are not read.</p>
 <h2 id="untrusted-files">Untrusted files</h2>
 <p>Sizes, counts, offsets and decompressed lengths are checked against <code>SafetyLimits</code> and the file before anything is allocated.
-Groups nest at most 64 deep. The whole file is read into memory.</p>
+Groups nest at most 64 deep. The whole file is read into memory, and what a compressed file decompresses to counts against
+<code>MaxTotalBytes</code>, as do the canvases and the buffers filters work in.</p>
 
 </article>
 

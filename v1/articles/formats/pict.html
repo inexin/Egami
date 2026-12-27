@@ -133,7 +133,8 @@ picture.Save(&quot;shapes.png&quot;);
 <p><code>Save</code> to <code>.pict</code> or <code>.pct</code> writes a version 2 picture of the raster: an extended header with the raster's resolution (72 dpi when
 it has none), the clip, the ICC profile as picture comments when the raster has one, and the pixels as <code>PackBitsRect</code> or
 <code>DirectBitsRect</code> opcodes, packed the way QuickDraw's reader expects. An image wider than one opcode holds is split into vertical
-strips. Rows are taken from the raster one at a time, so the writer needs a few buffers, not a copy of the image.</p>
+strips. Rows are taken from the raster one at a time, so the writer needs a few buffers, not a copy of the image.
+<code>StripMetadata</code> writes 72 dpi and no profile.</p>
 <p><code>PictWriterOptions.PixelFormat</code> picks what is stored. <code>Auto</code> (the default) follows the pixels: a white and black image is a plain
 1-bit BitMap, an image with up to 256 colours is indexed at the depth that holds them (2, 4 or 8 bits), and anything else is 24-bit
 color, or 32-bit with an alpha plane when any pixel is not opaque. The other values force a format: <code>Rgb555</code> is lossy (5 bits per
