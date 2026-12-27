@@ -22,7 +22,7 @@ internal sealed partial class CdrReader
     {
         // Many records may point at the same bytes, so each body is counted by what it reads to.
         _budget.Charge(node.Data.Length);
-        (List<uint> frames, List<CdrTextParagraph> paragraphs) = CdrText.Read(node.Data.Span, _version, Font);
+        (List<uint> frames, List<CdrTextParagraph> paragraphs) = CdrText.Read(node.Data.Span, _version);
         if (frames.Count > 0 && paragraphs.Count > 0)
         {
             uint frame = frames[^1];
@@ -74,7 +74,7 @@ internal sealed partial class CdrReader
         if (own)
         {
             // CorelDRAW 4 keeps artistic text in the object itself (cdr-v3-v6-note.md, 8.1).
-            body = [CdrText.ReadV4Artistic(ref geometry, objectStyle, Font)];
+            body = [CdrText.ReadV4Artistic(ref geometry, objectStyle)];
         }
         else if (Own(obj, "spnd").FirstOrDefault() is not { Data.Length: >= 2 } spnd)
         {
@@ -105,6 +105,8 @@ internal sealed partial class CdrReader
         float opacity = Opacity(arguments, record);
         OdgText text = new();
         bool fitted = false;
+        List<CdrTextParagraph> decoded = new(body.Count);
+        List<int> skipped = new(body.Count);
         foreach (CdrTextParagraph paragraph in body)
         {
             fitted |= paragraph.Fitted is not null;
@@ -120,7 +122,9 @@ internal sealed partial class CdrReader
                 base1 = base1 with { Outline = own ? o : base1.Outline ?? o };
             }
 
-            AddParagraphs(text, paragraph, base1, opacity);
+            CdrTextParagraph ready = CdrText.Decoded(paragraph, base1, Font);
+            decoded.Add(ready);
+            skipped.Add(AddParagraphs(text, ready, base1, opacity));
         }
 
         if (text.Paragraphs.Count == 0)
@@ -130,7 +134,7 @@ internal sealed partial class CdrReader
 
         if (fitted)
         {
-            text.Places = Places(body, text);
+            text.Places = Places(decoded, skipped, text);
         }
 
         Matrix3x2 transform = Matrix3x2.CreateScale(1 / 72f, -1 / 72f) * full;
@@ -183,21 +187,25 @@ internal sealed partial class CdrReader
     /// The places of fitted text's characters (9.4): each character's shift (hundredths of its em, y up) and rotation, in the
     /// order the laid-out runs hold them; a character without a place keeps its straight one.
     /// </summary>
-    private static List<OdgCharacterPlace> Places(List<CdrTextParagraph> body, OdgText text)
+    private static List<OdgCharacterPlace> Places(List<CdrTextParagraph> body, List<int> skipped, OdgText text)
     {
         List<OdgCharacterPlace> places = [];
         List<float> sizes = [.. text.Paragraphs.SelectMany(p => p.Runs).SelectMany(r => Enumerable.Repeat(r.Style.Size, r.Text.Length))];
         int index = 0;
-        foreach (CdrTextParagraph paragraph in body)
+        for (int p = 0; p < body.Count; p++)
         {
-            string all = string.Concat(paragraph.Runs.Select(r => r.Text));
-            for (int i = 0; i < all.Length; i++)
+            CdrTextParagraph paragraph = body[p];
+            if (skipped[p] < 0)
             {
-                if (i == 0 && all[0] == '\r')
-                {
-                    continue;
-                }
+                // The space standing in for an empty paragraph is a character of the laid-out text, so it has a place too.
+                places.Add(default);
+                index++;
+                continue;
+            }
 
+            int length = paragraph.Runs.Sum(r => r.Text.Length);
+            for (int i = skipped[p]; i < length; i++)
+            {
                 float size = index < sizes.Count ? sizes[index] : 12;
                 CdrFittedChar place = paragraph.Fitted is { } list && i < list.Count ? list[i] : default;
                 places.Add(new OdgCharacterPlace(place.XShift / 100f * size, place.YShift / 100f * size, (float)place.Rotation));
@@ -210,14 +218,16 @@ internal sealed partial class CdrReader
 
     /// <summary>
     /// A paragraph of the body as Egami's paragraphs: each line break (0x0D) starts one, and a leading one makes none (9.2).
+    /// Returns how many leading characters were left out, or -1 when a space stands in for a paragraph with none.
     /// </summary>
-    private void AddParagraphs(OdgText text, CdrTextParagraph paragraph, CdrRunStyle baseStyle, float opacity)
+    private int AddParagraphs(OdgText text, CdrTextParagraph paragraph, CdrRunStyle baseStyle, float opacity)
     {
         OdgRunStyle paragraphStyle = RunStyle(baseStyle, opacity);
         CdrStyleLayout layout = LayoutOf(paragraph.StyleId, baseStyle);
         // A paragraph's line breaks (0x0D) break lines within it, as LibreOffice reads them; one at its very start makes none (9.2).
         List<OdgRun> runs = [];
         bool atStart = true;
+        int leftOut = 0;
         foreach (CdrTextRun run in paragraph.Runs)
         {
             CdrRunStyle style = baseStyle.Over(run.Style);
@@ -231,6 +241,7 @@ internal sealed partial class CdrReader
             if (atStart && value.StartsWith('\r'))
             {
                 value = value[1..];
+                leftOut++;
             }
 
             atStart &= value.Length == 0;
@@ -246,13 +257,14 @@ internal sealed partial class CdrReader
             // thumbnails and LibreOffice agree on that height, whatever the paragraph's own size.
             OdgRunStyle empty = paragraphStyle with { Size = EmptyParagraphSize };
             NewParagraph(text, empty, layout).Runs.Add(new OdgRun(" ", empty));
-            return;
+            return -1;
         }
 
         // Each line is as tall as its own characters: the smallest run's style is the strut, so a large paragraph style does
         // not stretch lines of smaller text (artistic text whose lines differ in size).
         OdgRunStyle strut = runs.MinBy(r => r.Style.Size)!.Style;
         NewParagraph(text, strut, layout).Runs.AddRange(runs);
+        return leftOut;
     }
 
     /// <summary>CorelDRAW's default tab stops, every half inch, in points; a style's own tab stops are not read (9.3).</summary>
@@ -353,8 +365,13 @@ internal sealed partial class CdrReader
         string family = style.FontName ?? (style.Font is ushort f && Font(f) is { } font ? font.Name : "");
         float size = Points(style);
         uint word = style.StyleWord ?? 0x40;
-        bool bold = word is 0x1000 or 0x2000, italic = word is 0x80 or 0x2000;
-        RgbaF32 color = style.Color is CdrColor c ? _colors.ToRgb(c) : TextColor(style.Fill);
+        bool bold = style.Bold ?? word is 0x1000 or 0x2000, italic = style.Italic ?? word is 0x80 or 0x2000;
+        if (style.OneColorFill)
+        {
+            _report.Warn("Cdr.TextFill", "Text filled with a fountain or pattern is drawn in one colour.");
+        }
+
+        RgbaF32 color = style.Color is not CdrColor c ? TextColor(style.Fill) : c == CdrColor.NoFill ? new RgbaF32(0, 0, 0, 0) : _colors.ToRgb(c);
         color = color with { A = color.A * opacity };
         float rise = style.YShift is int y ? y / 100f * size : 0;
         // A character outline shows when it is drawn and has a width (9.6); its line ends never apply to letters.

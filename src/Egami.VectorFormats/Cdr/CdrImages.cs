@@ -77,7 +77,17 @@ internal sealed class CdrImage
                 return (small, ReadBlock(ref data, colors, context, budget));
             }
 
-            Raster<Rgba8> bmp = Egami.Raster.Load<Rgba8>(data.Bytes(data.Remaining).ToArray(), context with { Diagnostics = null });
+            Raster<Rgba8> bmp;
+            try
+            {
+                bmp = Egami.Raster.Load<Rgba8>(data.Bytes(data.Remaining).ToArray(), context with { Diagnostics = null });
+            }
+            catch (EgamiException e) when (e is CorruptDataException or UnsupportedFormatException)
+            {
+                // One broken picture leaves the rest of the drawing: the record is left out, as a later version's would be.
+                throw new NotSupportedException("its picture could not be read: " + e.Message, e);
+            }
+
             budget.Charge(4L * bmp.Width * bmp.Height);
             return (small, new CdrImage(bmp.Width, bmp.Height) { Raster = bmp });
         }
@@ -266,7 +276,7 @@ internal sealed class CdrImage
             _ => 0x05,
         };
 
-        return colors.ToRgb(new CdrColor(as2, 0, value));
+        return colors.ToRgbOnce(new CdrColor(as2, 0, value));
     }
 
     /// <summary>

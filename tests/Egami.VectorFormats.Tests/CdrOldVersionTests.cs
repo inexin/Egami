@@ -79,6 +79,20 @@ public class CdrOldVersionTests
         CdrDrawTests.AssertRedSquare(raster);
     }
 
+    [Theory]
+    [InlineData(300)]
+    [InlineData(400)]
+    public void AnOldBitmapThatCannotBeReadIsLeftOutWithAWarning(int version)
+    {
+        OldCdr w = new(version);
+        byte[] image = Chunk("bmp ", [.. U16(7), 0, 0, 0, 0]);
+        byte[] square = OldCdr.Object(w.Square(fill: 1), w.Trfd(tx: -1, ty: -1));
+
+        VectorDrawing drawing = VectorDrawing.Load(w.Document(10, 5, [image, OldCdr.Uniform(1, w.Red)], [Layer([square, OldCdr.Object(w.Bitmap(7))])]));
+
+        Assert.Contains(drawing.Warnings, d => d.Id == "Cdr.RecordSkipped");
+    }
+
     /// <summary>A fuzz seed: a square, and in versions 3 and 4 a bitmap, and in version 4 artistic text.</summary>
     internal static byte[] Sample(int version)
     {
