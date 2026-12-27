@@ -148,10 +148,8 @@ public class GainMapEdgeTests
         source.Metadata.GainMap = Full(Info(new(1), ColorProfile.Create(ColorPrimaries.Rec2020, TransferFunction.Linear)));
         byte[] file = AvifWriterTests.Save(source, new AvifWriterOptions());
 
-        // The writer describes the alternate with the base's primaries (BT.709) and PQ: say BT.2020.
-        int at = file.AsSpan().IndexOf((ReadOnlySpan<byte>)[(byte)'n', (byte)'c', (byte)'l', (byte)'x', 0, 1, 0, 16]);
-        Assert.True(at > 0);
-        file[at + 5] = 9;
+        // The alternate is described with its own primaries (BT.2020) and PQ.
+        Assert.True(file.AsSpan().IndexOf((ReadOnlySpan<byte>)[(byte)'n', (byte)'c', (byte)'l', (byte)'x', 0, 9, 0, 16]) > 0);
 
         using Raster loaded = Raster.Load(file);
         GainMapInfo info = loaded.Metadata.GainMap!.Info;

@@ -300,6 +300,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Ani.SizeMissing` | Warning | A frame of an animated cursor has no image at the size loaded; its nearest image was resized, hotspot and all |
 | `Ani.StepCount` | Warning | An animated cursor's header gives a step count its `seq ` chunk or frames contradict; theirs was used |
 | `Ani.ZeroRate` | Warning | An animated cursor's default rate, or a step's rate, is 0; the step uses the default rate, or one jiffy (1/60 s) when that is 0 too |
+| `Avif.AlternateColorNotWritten` | Warning | A gain map's alternate color space has no H.273 primaries; the AVIF file names the base's for it |
 | `Avif.BitDepthReduced` | Warning | An AVIF animation asked for 16 bits a sample was written at 12, the most AV1 codes; only stills are written with a sample transform |
 | `Avif.ExifDamaged` | Warning | An AVIF Exif item's TIFF header offset points past its end; the item was skipped |
 | `Avif.FramesDropped` | Warning | A frame of an AVIF sequence after the first cannot be decoded; a lenient load keeps the frames before it |
