@@ -2379,6 +2379,13 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>The top of a placeholder's box on a line with the given top, baseline (moved by the style's shift) and bottom.</summary>
+    /// <summary>A placeholder's top, or in vertical lines its physical left.</summary>
+    private float PlaceholderBoxTop(Placeholder box, float top, float baseline, float thickness, float blockSize)
+    {
+        float boxTop = PlaceholderTop(box, top, baseline, top + thickness);
+        return Vertical ? ToPhysical(boxTop + box.Height, top, thickness, blockSize) : boxTop;
+    }
+
     private float PlaceholderTop(Placeholder box, float top, float baseline, float bottom) => box.Alignment switch
     {
         PlaceholderAlignment.Top => top,
@@ -2630,7 +2637,7 @@ internal sealed partial class LineBuilder
             };
             runs.Add(new LayoutRun(kind, piece.Start, piece.Length, piece.Level, piece.Style, x, pieceAdvance, glyphs, piece.Kind == RunKind.Placeholder ? piece.Placeholder : -1)
             {
-                BoxTop = piece.Kind == RunKind.Placeholder ? PlaceholderTop(_paragraph.RichText.Placeholders[piece.Placeholder], top, baseline + shift, top + lineAscent + lineDescent) : 0,
+                BoxTop = piece.Kind == RunKind.Placeholder ? PlaceholderBoxTop(_paragraph.RichText.Placeholders[piece.Placeholder], top, baseline + shift, lineAscent + lineDescent, blockSize) : 0,
             });
         }
 

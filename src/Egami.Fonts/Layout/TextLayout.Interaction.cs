@@ -192,9 +192,18 @@ public sealed partial class TextLayout
         if (HiddenRange is TextSegment hidden && index >= hidden.Start && (index < hidden.End || hidden.End == Paragraph.Text.Length))
         {
             // Positions inside the hidden text sit at the ellipsis.
-            Cell ellipsis = CellsOf(Lines.Count - 1).FirstOrDefault(c => c.Ellipsis);
-            float x = ellipsis.RightToLeft ? ellipsis.Right : ellipsis.Left;
-            return new Caret(new CaretLine(x, ellipsis.Top, ellipsis.Bottom), null);
+            foreach (Cell ellipsis in CellsOf(Lines.Count - 1))
+            {
+                if (ellipsis.Ellipsis)
+                {
+                    float x = ellipsis.RightToLeft ? ellipsis.Right : ellipsis.Left;
+                    return new Caret(new CaretLine(x, ellipsis.Top, ellipsis.Bottom), null);
+                }
+            }
+
+            // Cut without an ellipsis: after the last character shown.
+            index = Lines[^1].End;
+            position = new TextPosition(index, TextAffinity.Upstream);
         }
 
         int line = LineOf(position);
@@ -449,7 +458,9 @@ public sealed partial class TextLayout
     /// <summary>The line a position is on: at a wrap, the line before for an upstream position.</summary>
     private int LineOf(TextPosition position)
     {
-        int line = Math.Max(0, GetLineAt(position.Index));
+        // Text a line limit hides shows at the end of the last line.
+        int line = GetLineAt(position.Index);
+        line = line < 0 ? Math.Max(0, Lines.Count - 1) : line;
         if (position.Affinity == TextAffinity.Upstream && line > 0 && position.Index == Lines[line].Start)
         {
             line--;
@@ -503,13 +514,13 @@ public sealed partial class TextLayout
 
             // Glyph clusters: their pen extents and first glyph, in visual order.
             ReadOnlySpan<int> clusters = glyphs.Clusters;
-            Dictionary<int, (float Left, float Right, ushort Glyph, int Count)> extents = [];
+            Dictionary<int, (float Left, float Right, ushort Glyph, int Count, float Origin)> extents = [];
             float pen = run.X;
             for (int g = 0; g < glyphs.Count; g++)
             {
                 float advance = glyphs.AdvanceAt(g);
                 int c = clusters[g];
-                extents[c] = extents.TryGetValue(c, out var e) ? (Math.Min(e.Left, pen), Math.Max(e.Right, pen + advance), e.Glyph, e.Count + 1) : (pen, pen + advance, glyphs.Glyphs[g], 1);
+                extents[c] = extents.TryGetValue(c, out var e) ? (Math.Min(e.Left, pen), Math.Max(e.Right, pen + advance), e.Glyph, e.Count + 1, e.Origin) : (pen, pen + advance, glyphs.Glyphs[g], 1, Vertical ? pen : glyphs.Positions[g].X);
                 pen += advance;
             }
 
@@ -518,7 +529,7 @@ public sealed partial class TextLayout
             {
                 int cStart = starts[k];
                 int cEnd = k + 1 < starts.Length ? starts[k + 1] : run.Start + run.Length;
-                (float left, float right, ushort glyph, int count) = extents[cStart];
+                (float left, float right, ushort glyph, int count, float origin) = extents[cStart];
                 List<int> bounds = [cStart];
                 for (int i = TextSegmenter.NextGraphemeBoundary(text, cStart); i < cEnd; i = TextSegmenter.NextGraphemeBoundary(text, i))
                 {
@@ -527,7 +538,7 @@ public sealed partial class TextLayout
 
                 bounds.Add(cEnd);
                 int parts = bounds.Count - 1;
-                float[] edges = SplitCluster(glyphs.Font, glyph, count, parts, right - left);
+                float[] edges = SplitCluster(glyphs.Font, glyph, count, parts, right - left, origin - left, rtl);
                 for (int p = 0; p < parts; p++)
                 {
                     // Edges run in logical order: from the left in left-to-right runs, from the right in right-to-left ones.
@@ -543,7 +554,7 @@ public sealed partial class TextLayout
 
     /// <summary>Where the graphemes of a glyph cluster split it, from its logical start: a single ligature glyph's GDEF caret
     /// values when the font gives one per inner boundary, else equal shares.</summary>
-    private static float[] SplitCluster(Font font, ushort glyph, int glyphCount, int parts, float width)
+    private static float[] SplitCluster(Font font, ushort glyph, int glyphCount, int parts, float width, float origin, bool rtl)
     {
         float[] edges = new float[parts + 1];
         edges[parts] = width;
@@ -552,11 +563,16 @@ public sealed partial class TextLayout
             return edges;
         }
 
-        Span<short> carets = stackalloc short[parts - 1];
+        // A glyph cluster may hold any number of graphemes: only a ligature's few fit on the stack.
+        Span<short> carets = parts <= 64 ? stackalloc short[64] : new short[parts - 1];
+        carets = carets[..(parts - 1)];
         int found = glyphCount == 1 ? OpenTypeLayoutTables.For(font.Typeface).Gdef.GetLigatureCarets(glyph, carets) : 0;
         for (int p = 1; p < parts; p++)
         {
-            edges[p] = found == parts - 1 ? Math.Clamp(carets[p - 1] * font.Scale, 0, width) : width * p / parts;
+            // Carets are x coordinates from the glyph's origin, left to right; right to left the graphemes run from the right.
+            edges[p] = found != parts - 1 ? width * p / parts
+                : rtl ? width - Math.Clamp(origin + (carets[parts - 1 - p] * font.Scale), 0, width)
+                : Math.Clamp(origin + (carets[p - 1] * font.Scale), 0, width);
         }
 
         return edges;
