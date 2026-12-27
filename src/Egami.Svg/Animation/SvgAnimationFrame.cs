@@ -265,7 +265,7 @@ internal sealed class SvgAnimationFrame
 
         SvgInterval interval = intervals[found];
         double d = a.SimpleDuration;
-        if (time < interval.PlayEnd)
+        if (time < interval.PlayEnd - SvgTimeline.Tolerance)
         {
             double active = time - interval.Begin;
             if (!double.IsFinite(d))
@@ -274,7 +274,13 @@ internal sealed class SvgAnimationFrame
                 return true;
             }
 
-            double iteration = Math.Floor(active / d);
+            double repetitions = Snap(active / d);
+            double iteration = Math.Floor(repetitions);
+            if (repetitions == iteration)
+            {
+                active = iteration * d;
+            }
+
             layer = new Layer(a, interval.Begin, (active - (iteration * d)) / d, (long)Math.Min(iteration, long.MaxValue));
             return true;
         }
@@ -304,6 +310,15 @@ internal sealed class SvgAnimationFrame
         double floor = Math.Floor(repeats);
         layer = new Layer(a, interval.Begin, repeats - floor, (long)Math.Min(floor, long.MaxValue));
         return true;
+    }
+
+    /// <summary>
+    /// A number of repetitions, made whole when rounding in the division left it next to a whole number: 0.3 / 0.1 is 3.
+    /// </summary>
+    internal static double Snap(double repetitions)
+    {
+        double whole = Math.Round(repetitions);
+        return Math.Abs(repetitions - whole) <= Math.Max(1e-9, Math.Abs(repetitions) * 1e-15) ? whole : repetitions;
     }
 
     /// <summary>One animation's part in a sandwich: its priority (the begin of its interval) and where it is.</summary>

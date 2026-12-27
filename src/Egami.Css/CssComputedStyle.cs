@@ -1,4 +1,5 @@
 using System.Collections;
+using System.Runtime.CompilerServices;
 
 namespace Egami.Css;
 
@@ -22,6 +23,9 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
     private readonly Dictionary<string, IReadOnlyList<CssComponentValue>?> _own;
     private readonly CssComputedStyle? _parent;
     private readonly CssPropertyRegistry _registry;
+
+    // The properties each style took with an explicit 'inherit'; kept apart, as few styles have any.
+    private static readonly ConditionalWeakTable<CssComputedStyle, HashSet<string>> s_copied = new();
 
     private CssComputedStyle(Dictionary<string, IReadOnlyList<CssComponentValue>?> own, CssComputedStyle? parent, CssPropertyRegistry registry)
     {
@@ -169,21 +173,40 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
             }
         }
 
-        CssVariables variables = new(customRaw, own, parent);
+        CssVariables variables = new(customRaw, own, parent, cascaded);
         variables.ResolveAll();
 
-        foreach ((string name, CssDeclaration? declaration) in regular)
+        foreach ((string name, CssDeclaration? cascadedDeclaration) in regular)
         {
             bool inherited = registry.TryGetProperty(name, out CssPropertyDefinition? definition) && definition.Inherited;
-            IReadOnlyList<CssComponentValue>? value = declaration?.Value;
-            string? keyword = value is null ? "unset" : CssCascade.IsCssWideKeyword(value);
-            if (keyword is null && declaration is not null)
+            CssDeclaration? declaration = cascadedDeclaration;
+            CssOrigin? origin = null;
+            IReadOnlyList<CssComponentValue>? value;
+            string? keyword;
+            while (true)
             {
-                value = ComputeValue(name, declaration, definition, variables, registry);
-                if (value is null || CssCascade.IsCssWideKeyword(value) is not null)
+                value = declaration?.Value;
+                keyword = value is null ? "unset" : CssCascade.IsCssWideKeyword(value);
+                if (keyword is null && declaration is not null)
                 {
-                    keyword = "unset";
+                    value = ComputeValue(name, declaration, definition, variables, registry);
+                    keyword = value is null ? "unset" : CssCascade.SubstitutedKeyword(value);
                 }
+
+                // 'revert' that var() produced rolls back as a declared one does.
+                if (keyword is not ("revert" or "revert-layer"))
+                {
+                    break;
+                }
+
+                if (origin is not CssOrigin from)
+                {
+                    cascaded.TryGetDeclaration(name, out _, out from);
+                }
+
+                CssOrigin next = from;
+                declaration = from == CssOrigin.UserAgent ? null : cascaded.GetRolledBack(name, from, out next);
+                origin = next;
             }
 
             if (keyword == "unset")
@@ -197,6 +220,7 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
                     if (!inherited && parent is not null)
                     {
                         own[name] = parent.Lookup(name);
+                        s_copied.GetValue(style, static _ => new(StringComparer.Ordinal)).Add(name);
                     }
 
                     break;
@@ -228,9 +252,9 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
                 return null;
             }
 
-            if (CssCascade.IsCssWideKeyword(substituted) is not null)
+            if (CssCascade.SubstitutedKeyword(substituted) is not null)
             {
-                return null;
+                return substituted;
             }
 
             IReadOnlyList<CssDeclaration>? expanded = shorthand.Expand(substituted);
@@ -262,7 +286,12 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
         }
 
         value = variables.Substitute(declaration.Value);
-        if (value is null || (definition?.Validate is { } validate && !validate(value)))
+        if (value is null || CssCascade.SubstitutedKeyword(value) is not null)
+        {
+            return value;
+        }
+
+        if (CssCascade.IsEmpty(value) || (definition?.Validate is { } validate && !validate(value)))
         {
             return null;
         }

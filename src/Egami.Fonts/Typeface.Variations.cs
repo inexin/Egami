@@ -307,10 +307,16 @@ public sealed partial class Typeface
                 return GlyfVariations.Build(_glyf, instance.Data.Gvar, Root.Hmtx, instance.Coords, glyph);
             }
 
+            // A face may have axes and no outlines, such as one of bitmaps only.
+            if (_cff is null)
+            {
+                return VariedGlyph.Empty;
+            }
+
             OutlineRecorder recorder = OutlineRecorder.Take();
             try
             {
-                CharStringInterpreter interpreter = CharStringInterpreter.For(_cff!);
+                CharStringInterpreter interpreter = CharStringInterpreter.For(_cff);
                 interpreter.Draw(glyph, recorder, null, Cff2Scalars);
                 return new VariedGlyph(recorder.Verbs.ToArray(), recorder.Coordinates.ToArray(), recorder.ComputeBounds(), float.NaN, float.NaN);
             }

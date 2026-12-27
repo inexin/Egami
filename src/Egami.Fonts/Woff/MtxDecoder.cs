@@ -309,10 +309,16 @@ internal static class MtxDecoder
             }
         }
 
+        // Each ratio's offset names a group by where it starts: looked up, as ratios and groups may each number 65,535.
+        var startingAt = new Dictionary<int, int>(groups.Count);
+        for (int g = 0; g < groups.Count; g++)
+        {
+            startingAt.TryAdd(groups[g].Start, g);
+        }
+
         for (int i = 0; i < ratioCount; i++)
         {
-            int group = groups.FindIndex(g => g.Start == offsets[i]);
-            if (group < 0)
+            if (!startingAt.TryGetValue(offsets[i], out int group))
             {
                 group = Math.Min(i, groups.Count - 1);
             }
@@ -397,6 +403,11 @@ internal static class MtxDecoder
                 {
                     int value = Woff2Decoder.Read255UInt16(ref r);
                     end = i == 0 ? value : end + value;
+                    if (end > 0xFFFF)
+                    {
+                        throw FontErrors.Corrupt(r.Position, $"MicroType Express glyph {g} has more points than glyf can hold.");
+                    }
+
                     ends.Add(end);
                 }
 

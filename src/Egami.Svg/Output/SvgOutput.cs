@@ -1,3 +1,4 @@
+using System.Numerics;
 using System.Text;
 
 using Egami.Drawing;
@@ -21,7 +22,8 @@ internal sealed class SvgOutput
     private readonly Dictionary<string, string> _byContent = new(StringComparer.Ordinal);
     private readonly Dictionary<string, int> _counters = new(StringComparer.Ordinal);
     private readonly Dictionary<object, string> _byReference = new(ReferenceEqualityComparer.Instance);
-    private readonly Dictionary<(Typeface Face, ushort Glyph, FontSynthesis Synthesis, float Size), string?> _glyphs = [];
+    private readonly Dictionary<(Typeface Face, ushort Glyph, FontSynthesis Synthesis, float Size, float Embolden, int Precision), string?> _glyphs = [];
+    private readonly (SvgNumbers Numbers, SvgPathFormat Path)?[] _finer = new (SvgNumbers, SvgPathFormat)?[10];
     private readonly Dictionary<Typeface, EmbeddedFace> _faces = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Gets each clipPath written so far: the one it is clipped by, its area in device coordinates, and how many clipPaths its chain holds.</summary>
@@ -47,6 +49,24 @@ internal sealed class SvgOutput
     public IReadOnlyList<string> Definitions => _defs;
 
     public IEnumerable<EmbeddedFace> Faces => _faces.Values;
+
+    /// <summary>
+    /// The formats for coordinates and lengths in the units a transform scales: <see cref="SvgWriteOptions.Precision"/> decimals,
+    /// and one more for every power of ten the transform scales up by (9 at most), so that rounding stays as fine on the page.
+    /// </summary>
+    public (SvgNumbers Numbers, SvgPathFormat Path) At(Matrix3x2 transform, float detail)
+    {
+        float scale = detail * MathF.Sqrt(MathF.Max(
+            (transform.M11 * transform.M11) + (transform.M12 * transform.M12),
+            (transform.M21 * transform.M21) + (transform.M22 * transform.M22)));
+        int precision = scale >= 10 && float.IsFinite(scale) ? Math.Min(9, Options.Precision + (int)MathF.Log10(scale)) : Options.Precision;
+        if (precision == Options.Precision)
+        {
+            return (Numbers, PathFormat);
+        }
+
+        return _finer[precision] ??= (new SvgNumbers(precision), PathFormat with { Precision = precision });
+    }
 
     public string NewId(string prefix)
     {
@@ -87,16 +107,16 @@ internal sealed class SvgOutput
     }
 
     /// <summary>Returns the id of a glyph's outline in defs, or <see langword="null"/> for a glyph without ink.</summary>
-    public string? Glyph(Typeface face, ushort glyph, FontSynthesis synthesis, float size, Func<Path> outline)
+    public string? Glyph(Typeface face, ushort glyph, FontSynthesis synthesis, float size, float embolden, SvgPathFormat format, Func<Path> outline)
     {
-        var key = (face, glyph, synthesis, size);
+        var key = (face, glyph, synthesis, size, embolden, format.Precision);
         if (_glyphs.TryGetValue(key, out string? id))
         {
             return id;
         }
 
         Path path = outline();
-        id = path.IsEmpty ? null : Define("gl", "path", new SvgAttrs().Add("d", path.ToSvg(PathFormat)), null);
+        id = path.IsEmpty ? null : Define("gl", "path", new SvgAttrs().Add("d", path.ToSvg(format)), null);
         _glyphs[key] = id;
         return id;
     }
@@ -117,6 +137,15 @@ internal sealed class SvgOutput
     public string ImageUri(Raster raster, bool allowJpeg)
     {
         using Raster<Rgba8> rgba = raster.As<Rgba8>();
+
+        // The pixels are stored as Egami draws them, so what describes the source file stays behind (its EXIF orientation would
+        // turn the image in a browser); the color profile goes with the pixels.
+        rgba.Metadata.Exif = null;
+        rgba.Metadata.Iptc = null;
+        rgba.Metadata.Xmp = default;
+        rgba.Metadata.GeoReference = null;
+        rgba.Metadata.FormatDetails = null;
+        rgba.Metadata.Text.Clear();
         bool jpeg = allowJpeg && Options.ImageFormat == SvgImageFormat.Jpeg && IsOpaque(rgba);
         using MemoryStream stream = new();
         if (jpeg)

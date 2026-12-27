@@ -474,4 +474,48 @@ public class Type1FontTests
         Assert.Equal([.. clear, .. cipher, .. tail], Type1Font.JoinPfbSegments(builder.ToPfb()));
         Assert.Equal("%!"u8.ToArray(), Type1Font.JoinPfbSegments("%!"u8));
     }
+
+    [Fact]
+    public void NamesEndWhereCffsStringIdsDo()
+    {
+        // 65,534 names of their own, more than the string ids left after the standard strings.
+        byte[] charString = Type1Builder.CharString(0, 250, "hsbw", "endchar");
+        Type1CharString[] glyphs = [.. Enumerable.Range(0, 65534).Select(i => new Type1CharString($"g{i}", charString, []))];
+        Typeface face = Type1Font.FromCharStrings("Many", [0, 0, 1000, 1000], glyphs).CreateTypeface();
+        Assert.True(face.TryGetGlyphByName("g64000", out ushort named));
+        Assert.Equal("g64000", face.GetGlyphName(named));
+        Assert.False(face.TryGetGlyphByName("space", out _));
+        Assert.False(face.TryGetGlyphByName("exclam", out _));
+    }
+
+    [Fact]
+    public void AllTwoHundredAndFiftySixCodesKeepTheirGlyphs()
+    {
+        // Every code has a glyph, and the first glyph in the font has no code.
+        var builder = new Type1Builder().Glyph("extra", 0, 250, "hsbw", "endchar");
+        var encoding = new System.Text.StringBuilder("/Encoding 256 array");
+        for (int code = 0; code < 256; code++)
+        {
+            builder.Glyph($"g{code}", 0, 250, "hsbw", "endchar");
+            encoding.Append(FormattableString.Invariant($" dup {code} /g{code} put"));
+        }
+
+        builder.Encoding = encoding.Append(" readonly def").ToString();
+        Typeface face = Typeface.FromMemory(builder.ToPfb());
+        for (int code = 0; code < 256; code++)
+        {
+            Assert.Equal($"g{code}", face.GetGlyphName(face.BuiltInEncoding!.GetGlyph(code)));
+        }
+    }
+
+    [Fact]
+    public void AnEncodingInRadixNumbersIsRead()
+    {
+        var builder = new Type1Builder { Encoding = "/Encoding 256 array 0 1 255 {1 index exch /.notdef put} for dup 8#101 /a put dup 16#42 /b put readonly def" }
+            .Glyph("a", 0, 250, "hsbw", "endchar").Glyph("b", 0, 260, "hsbw", "endchar");
+        Type1Font font = Type1Font.Load(builder.ToPfb(), new FontLoadOptions { Strict = true });
+        Typeface face = font.CreateTypeface();
+        Assert.Equal("a", face.GetGlyphName(face.BuiltInEncoding!.GetGlyph(65)));
+        Assert.Equal("b", face.GetGlyphName(face.BuiltInEncoding!.GetGlyph(66)));
+    }
 }

@@ -82,6 +82,9 @@ public sealed class CssCascade
     // 'all' declares every longhand. The first rules that use it keep their own copies, with their line and column; later
     // ones share one expansion per keyword and importance, so memory does not grow with each rule.
     private const int MaxPositionedExpansions = 256;
+
+    // A class attribute longer than this is checked for repeated names with a set.
+    private const int LongClassList = 256;
     private int _positionedExpansions;
     private Dictionary<(string Keyword, bool Important), CssDeclaration[]>? _sharedAll;
 
@@ -144,13 +147,25 @@ public sealed class CssCascade
             return true;
         }
 
+        if (IsEmpty(declaration.Value))
+        {
+            return false;
+        }
+
+        bool keyword = IsCssWideKeyword(declaration.Value) is not null;
+        if (declaration.Name == "all")
+        {
+            return keyword || CssVariables.ContainsVar(declaration.Value);
+        }
+
+        // A value with var() is valid until it is substituted (CSS Variables 1).
         if (Registry.TryGetShorthand(declaration.Name, out CssShorthandDefinition? shorthand))
         {
-            return IsCssWideKeyword(declaration.Value) is not null || shorthand.Expand(declaration.Value) is not null;
+            return keyword || CssVariables.ContainsVar(declaration.Value) || shorthand.Expand(declaration.Value) is not null;
         }
 
         return Registry.TryGetProperty(declaration.Name, out CssPropertyDefinition? definition)
-            && (definition.Validate is null || IsCssWideKeyword(declaration.Value) is not null || definition.Validate(declaration.Value));
+            && (definition.Validate is null || keyword || CssVariables.ContainsVar(declaration.Value) || definition.Validate(declaration.Value));
     }
 
     private void AddStyleRule(CssStyleRule rule, CssOrigin origin)
@@ -298,6 +313,12 @@ public sealed class CssCascade
             return;
         }
 
+        // Only a custom property may be empty.
+        if (IsEmpty(declaration.Value))
+        {
+            return;
+        }
+
         string? keyword = IsCssWideKeyword(declaration.Value);
         if (Registry.TryGetShorthand(declaration.Name, out CssShorthandDefinition? shorthand))
         {
@@ -337,13 +358,49 @@ public sealed class CssCascade
             return;
         }
 
-        if (keyword is null && !CssVariables.ContainsVar(declaration.Value)
-            && Registry.TryGetProperty(declaration.Name, out CssPropertyDefinition? definition) && definition.Validate is { } validate && !validate(declaration.Value))
+        // A value the validator takes needs no search for var(), which most declarations do not use.
+        if (keyword is null
+            && Registry.TryGetProperty(declaration.Name, out CssPropertyDefinition? definition) && definition.Validate is { } validate && !validate(declaration.Value)
+            && !CssVariables.ContainsVar(declaration.Value))
         {
             return;
         }
 
         result.Add(declaration);
+    }
+
+    /// <summary>The CSS-wide keyword a substituted value consists of besides whitespace (lowercase), or null.</summary>
+    internal static string? SubstitutedKeyword(IReadOnlyList<CssComponentValue> value)
+    {
+        CssComponentValue? single = null;
+        for (int i = 0; i < value.Count; i++)
+        {
+            if (!value[i].IsWhitespace)
+            {
+                if (single is not null)
+                {
+                    return null;
+                }
+
+                single = value[i];
+            }
+        }
+
+        return single is CssTokenValue { Token: { Kind: CssTokenKind.Ident } token } ? Keyword(token) : null;
+    }
+
+    /// <summary>Whether a value is nothing but whitespace.</summary>
+    internal static bool IsEmpty(IReadOnlyList<CssComponentValue> value)
+    {
+        for (int i = 0; i < value.Count; i++)
+        {
+            if (!value[i].IsWhitespace)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static readonly IReadOnlyList<CssComponentValue> s_initial = [new CssTokenValue(new CssToken(CssTokenKind.Ident, "initial"))];
@@ -356,6 +413,11 @@ public sealed class CssCascade
             return null;
         }
 
+        return Keyword(token);
+    }
+
+    private static string? Keyword(CssToken token)
+    {
         string lower = CssText.ToAsciiLower(token.Value);
         return lower is "inherit" or "initial" or "unset" or "revert" or "revert-layer" ? lower : null;
     }
@@ -369,7 +431,10 @@ public sealed class CssCascade
     /// <param name="inlineStyle">The declarations of the element's <c>style</c> attribute (see <see cref="CssDeclaration.ParseList(string, CssParseOptions?)"/>).</param>
     /// <param name="pseudoElement">A pseudo-element such as <c>before</c>, or <see langword="null"/> for the element itself.</param>
     /// <returns>The winning declaration of each property.</returns>
-    public CssCascadedStyle Cascade(ICssElement element, IReadOnlyList<CssDeclaration>? presentationHints = null, IReadOnlyList<CssDeclaration>? inlineStyle = null, string? pseudoElement = null)
+    public CssCascadedStyle Cascade(ICssElement element, IReadOnlyList<CssDeclaration>? presentationHints = null, IReadOnlyList<CssDeclaration>? inlineStyle = null, string? pseudoElement = null) =>
+        CascadeIn(null, element, presentationHints, inlineStyle, pseudoElement);
+
+    internal CssCascadedStyle CascadeIn(CssCascadePass? pass, ICssElement element, IReadOnlyList<CssDeclaration>? presentationHints, IReadOnlyList<CssDeclaration>? inlineStyle, string? pseudoElement)
     {
         ArgumentNullException.ThrowIfNull(element);
         CssCascadedStyle style = new();
@@ -387,13 +452,16 @@ public sealed class CssCascade
 
         if (element.Id is { Length: > 0 } id && _byId.TryGetValue(id, out List<RuleEntry>? byId))
         {
-            Apply(byId, element, pseudoElement, style);
+            Apply(byId, element, pseudoElement, style, pass);
         }
 
         if (_byClass.Count > 0 && element.ClassName is { Length: > 0 } classNames)
         {
             Dictionary<string, List<RuleEntry>>.AlternateLookup<ReadOnlySpan<char>> lookup = _byClass.GetAlternateLookup<ReadOnlySpan<char>>();
             ReadOnlySpan<char> rest = classNames;
+
+            // A long list remembers the buckets it has applied; a short one is scanned again, which allocates nothing.
+            HashSet<List<RuleEntry>>? applied = classNames.Length > LongClassList ? [] : null;
             while (rest.Length > 0)
             {
                 int start = 0;
@@ -411,9 +479,10 @@ public sealed class CssCascade
 
                 ReadOnlySpan<char> name = rest[..end];
                 rest = rest[end..];
-                if (name.Length > 0 && !RepeatsEarlier(classNames, name, rest.Length) && lookup.TryGetValue(name, out List<RuleEntry>? byClass))
+                if (name.Length > 0 && lookup.TryGetValue(name, out List<RuleEntry>? byClass)
+                    && (applied?.Add(byClass) ?? !RepeatsEarlier(classNames, name, rest.Length)))
                 {
-                    Apply(byClass, element, pseudoElement, style);
+                    Apply(byClass, element, pseudoElement, style, pass);
                 }
             }
         }
@@ -429,11 +498,11 @@ public sealed class CssCascade
 
             if (_byType.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(lower, out List<RuleEntry>? byType))
             {
-                Apply(byType, element, pseudoElement, style);
+                Apply(byType, element, pseudoElement, style, pass);
             }
         }
 
-        Apply(_universal, element, pseudoElement, style);
+        Apply(_universal, element, pseudoElement, style, pass);
 
         if (pseudoElement is null && inlineStyle is { Count: > 0 })
         {
@@ -477,12 +546,12 @@ public sealed class CssCascade
         return false;
     }
 
-    private void Apply(List<RuleEntry> entries, ICssElement element, string? pseudoElement, CssCascadedStyle style)
+    private void Apply(List<RuleEntry> entries, ICssElement element, string? pseudoElement, CssCascadedStyle style, CssCascadePass? pass)
     {
         // One context for all the rules; only the steps left are set again for each.
         int limit = Volatile.Read(ref _sharedStepsSpent) < SharedSteps ? SelectorMatcher.MaxSteps : FreeSteps;
         int steps = limit;
-        MatchContext context = new(null, null, ref steps);
+        MatchContext context = new(null, null, ref steps, pass);
         foreach (RuleEntry entry in entries)
         {
             if (!string.Equals(entry.Selector.PseudoElement, pseudoElement, StringComparison.Ordinal))

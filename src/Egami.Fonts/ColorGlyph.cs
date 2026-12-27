@@ -69,7 +69,7 @@ public sealed record class FontPalette
 
     /// <summary>Initializes a new instance of the <see cref="FontPalette"/> class.</summary>
     /// <param name="index">The CPAL palette, 0 for the first.</param>
-    /// <param name="overrides">Entries to replace, or none.</param>
+    /// <param name="overrides">Entries to replace, or none; one whose index the palette does not have is ignored.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is negative.</exception>
     public FontPalette(int index = 0, params ReadOnlySpan<FontPaletteEntry> overrides)
     {

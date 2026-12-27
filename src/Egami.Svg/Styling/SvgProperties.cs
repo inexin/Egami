@@ -159,13 +159,62 @@ internal static class SvgProperties
         CssPropertyRegistry registry = CssPropertyRegistry.CreateDefault();
         foreach ((string name, bool inherited, string initial, Func<IReadOnlyList<CssComponentValue>, bool>? validate) in s_properties)
         {
-            registry.Register(new CssPropertyDefinition(name, inherited, initial) { Validate = validate });
+            registry.Register(new CssPropertyDefinition(name, inherited, initial) { Validate = validate ?? Validator(registry, name) });
         }
 
         SvgAnimationProperties.Register(registry);
         registry.RegisterShorthand(new CssShorthandDefinition("marker", ["marker-start", "marker-mid", "marker-end"], value =>
             Reference(value) ? [new CssDeclaration("marker-start", value), new CssDeclaration("marker-mid", value), new CssDeclaration("marker-end", value)] : null));
         return registry;
+    }
+
+    /// <summary>
+    /// The validator of a property the table gives none: CSS's own where SVG adds nothing to the value, CSS's or SVG's unitless
+    /// lengths, or the forms a clip or a filter takes. An invalid declaration is then dropped and the one before it applies.
+    /// </summary>
+    private static Func<IReadOnlyList<CssComponentValue>, bool>? Validator(CssPropertyRegistry css, string name)
+    {
+        Func<IReadOnlyList<CssComponentValue>, bool>? standard = css.TryGetProperty(name, out CssPropertyDefinition? known) ? known.Validate : null;
+        return name switch
+        {
+            "font-size" => v => standard!(v) || NonNegativeLength(v),
+            "letter-spacing" or "word-spacing" => v => standard!(v) || Length(v),
+            "font-weight" or "font-style" or "font-stretch" or "line-height" or "display" => standard,
+            "clip-path" => v => IsNoneOrReferences(v, s_boxes),
+            "filter" => v => IsNoneOrReferences(v, []),
+            _ => null,
+        };
+    }
+
+    private static readonly string[] s_boxes = ["border-box", "padding-box", "content-box", "margin-box", "fill-box", "stroke-box", "view-box"];
+
+    /// <summary>Whether a value is <c>none</c>, or only url()s, functions and the keywords given.</summary>
+    private static bool IsNoneOrReferences(IReadOnlyList<CssComponentValue> v, string[] keywords)
+    {
+        if (SvgStyleValues.IsKeyword(v, "none"))
+        {
+            return true;
+        }
+
+        bool any = false;
+        foreach (CssComponentValue item in v)
+        {
+            if (item is CssTokenValue { Token.Kind: CssTokenKind.Whitespace })
+            {
+                continue;
+            }
+
+            if (item is not CssFunction
+                && item is not CssTokenValue { Token.Kind: CssTokenKind.Url }
+                && !(item is CssTokenValue { Token.Kind: CssTokenKind.Ident } ident && keywords.Contains(ident.Token.Value, StringComparer.OrdinalIgnoreCase)))
+            {
+                return false;
+            }
+
+            any = true;
+        }
+
+        return any;
     }
 
     private static bool Color(IReadOnlyList<CssComponentValue> v) => CssColor.TryParse(v, out _);

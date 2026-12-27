@@ -115,6 +115,14 @@ internal sealed class CmapTable
     }
 
     /// <summary>
+    /// The code the subtable maps a code point by: the code point itself, or a symbol font's private use code for it.
+    /// </summary>
+    public int StoredCode(int codePoint) =>
+        Kind == CmapKind.Symbol && MapStored(codePoint) == 0 && _symbolRemap?.Invoke(codePoint) is int remapped and > 0 && MapStored(remapped) != 0
+            ? remapped
+            : codePoint;
+
+    /// <summary>
     /// Calls <paramref name="action"/> with every run of mapped code points in ascending order, translated to Unicode: start, end,
     /// glyph, and whether every code point maps to that glyph (else to consecutive glyphs from it). A run may stand for one code point.
     /// </summary>

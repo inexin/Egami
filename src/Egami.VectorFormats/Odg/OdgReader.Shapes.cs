@@ -339,6 +339,11 @@ internal sealed partial class OdgReader
         {
             Matrix3x2 mirror = Matrix3x2.CreateScale(mirrorX ? -1 : 1, mirrorY ? -1 : 1) * Matrix3x2.CreateTranslation(mirrorX ? w : 0, mirrorY ? h : 0);
             outlines = [.. outlines.Select(o => o with { Path = o.Path.Transform(mirror) })];
+            if (textArea is RectF area)
+            {
+                // The text's area mirrors with the outline; the text itself does not.
+                textArea = new RectF(mirrorX ? w - area.Right : area.X, mirrorY ? h - area.Bottom : area.Y, area.Width, area.Height);
+            }
         }
 
         bool anyFill = outlines.Exists(o => o.Fill);

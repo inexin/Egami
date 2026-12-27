@@ -20,7 +20,9 @@ public sealed partial class SvgCanvas
 
         RectF local = DrawnBounds(path, stroke);
         MaskBlur? blur = paint.Blur is MaskBlur b && b.Sigma > 0 ? b : null;
-        string? reason = blur is MaskBlur mb && mb.Style != BlurStyle.Normal ? $"a {mb.Style} mask blur" : null;
+        string? reason = blur is MaskBlur mb && mb.Style != BlurStyle.Normal ? $"a {mb.Style} mask blur"
+            : blur is not null && paint is not SolidPaint ? "a mask blur of a paint that is not one color" // An SVG filter would blur the paint too.
+            : null;
         string? value = null;
         float opacity = 1;
         if (reason is null && !TryPaint(paint, local, out value, out opacity, out reason))
@@ -51,7 +53,8 @@ public sealed partial class SvgCanvas
             return;
         }
 
-        SvgAttrs a = new SvgAttrs().Add("d", path.ToSvg(_out.PathFormat)).Add("transform", Num.Transform(Matrix));
+        (SvgNumbers local_, SvgPathFormat format) = At(Matrix);
+        SvgAttrs a = new SvgAttrs().Add("d", path.ToSvg(format)).Add("transform", Num.Transform(Matrix));
         if (stroke is null)
         {
             a.Add("fill", value).Add("fill-opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null)
@@ -60,7 +63,7 @@ public sealed partial class SvgCanvas
         else
         {
             a.Add("fill", "none").Add("stroke", value).Add("stroke-opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null);
-            AddStroke(a, stroke);
+            AddStroke(a, stroke, local_);
         }
 
         a.Add("shape-rendering", paint.Antialias ? null : "crispEdges");
@@ -77,13 +80,14 @@ public sealed partial class SvgCanvas
             return;
         }
 
-        a.Add("clip-path", Matrix.IsIdentity ? ClipRef : null).Add("style", Style(BlendDeclaration(blend)));
-        bool clipped = !Matrix.IsIdentity && OpenClip();
+        string? style = Style(BlendDeclaration(blend));
+        bool clipped = !Matrix.IsIdentity && OpenClip(style);
+        a.Add("clip-path", Matrix.IsIdentity ? ClipRef : null).Add("style", clipped ? null : style);
         _body.Empty("path", a);
         CloseClip(clipped);
     }
 
-    private void AddStroke(SvgAttrs a, Stroke stroke)
+    private void AddStroke(SvgAttrs a, Stroke stroke, SvgNumbers numbers)
     {
         if (stroke.IsHairline)
         {
@@ -91,7 +95,7 @@ public sealed partial class SvgCanvas
         }
         else
         {
-            a.Add("stroke-width", Num.F(stroke.Width));
+            a.Add("stroke-width", numbers.F(stroke.Width));
         }
 
         a.Add("stroke-linecap", stroke.Cap switch { LineCap.Round => "round", LineCap.Square => "square", _ => null })
@@ -99,8 +103,11 @@ public sealed partial class SvgCanvas
             .Add("stroke-miterlimit", stroke.Join == LineJoin.Miter && stroke.MiterLimit != 4 ? Num.F(stroke.MiterLimit) : null);
         if (stroke.Dash is DashPattern dash && dash.Intervals.Count > 0)
         {
-            a.Add("stroke-dasharray", string.Join(' ', dash.Intervals.Select(i => Num.F(i))))
-                .Add("stroke-dashoffset", dash.Phase != 0 ? Num.F(dash.Phase) : null);
+            // A hairline does not scale with its path, its dashes neither: they are written in device units.
+            float scale = stroke.IsHairline ? _detail * MathF.Sqrt(MathF.Abs(Matrix.GetDeterminant())) : 1;
+            SvgNumbers n = stroke.IsHairline ? Num : numbers;
+            a.Add("stroke-dasharray", string.Join(' ', dash.Intervals.Select(i => n.F(i * scale))))
+                .Add("stroke-dashoffset", dash.Phase != 0 ? n.F(dash.Phase * scale) : null);
         }
     }
 
@@ -180,6 +187,7 @@ public sealed partial class SvgCanvas
             return false;
         }
 
+        SvgNumbers n = At(g.LocalMatrix * Matrix).Numbers;
         SvgAttrs a = new SvgAttrs().Add("gradientUnits", "userSpaceOnUse");
         string name;
         bool degenerate;
@@ -188,12 +196,12 @@ public sealed partial class SvgCanvas
             case LinearGradient l:
                 name = "linearGradient";
                 degenerate = l.Start == l.End;
-                a.Add("x1", Num.F(l.Start.X)).Add("y1", Num.F(l.Start.Y)).Add("x2", Num.F(l.End.X)).Add("y2", Num.F(l.End.Y));
+                a.Add("x1", n.F(l.Start.X)).Add("y1", n.F(l.Start.Y)).Add("x2", n.F(l.End.X)).Add("y2", n.F(l.End.Y));
                 break;
             case RadialGradient r:
                 name = "radialGradient";
                 degenerate = r.Radius == 0;
-                a.Add("cx", Num.F(r.Center.X)).Add("cy", Num.F(r.Center.Y)).Add("r", Num.F(r.Radius));
+                a.Add("cx", n.F(r.Center.X)).Add("cy", n.F(r.Center.Y)).Add("r", n.F(r.Radius));
                 break;
             case ConicalGradient c:
                 name = "radialGradient";
@@ -206,15 +214,15 @@ public sealed partial class SvgCanvas
                     return false;
                 }
 
-                a.Add("cx", Num.F(c.End.X)).Add("cy", Num.F(c.End.Y)).Add("r", Num.F(c.EndRadius));
+                a.Add("cx", n.F(c.End.X)).Add("cy", n.F(c.End.Y)).Add("r", n.F(c.EndRadius));
                 if (c.Start != c.End)
                 {
-                    a.Add("fx", Num.F(c.Start.X)).Add("fy", Num.F(c.Start.Y));
+                    a.Add("fx", n.F(c.Start.X)).Add("fy", n.F(c.Start.Y));
                 }
 
                 if (c.StartRadius > 0)
                 {
-                    a.Add("fr", Num.F(c.StartRadius));
+                    a.Add("fr", n.F(c.StartRadius));
                 }
 
                 break;
@@ -240,13 +248,12 @@ public sealed partial class SvgCanvas
         }
 
         a.Add("spreadMethod", g.Tile switch { TileMode.Repeat => "repeat", TileMode.Mirror => "reflect", _ => null })
-            .Add("gradientTransform", Num.Transform(g.LocalMatrix));
+            .Add("gradientTransform", At(Matrix).Numbers.Transform(g.LocalMatrix));
         StringBuilder inner = new();
         foreach (GradientStop stop in Stops(stops, g.Interpolation.Space == InterpolationSpace.LinearSrgb, g.Premultiplied))
         {
-            float offset = stop.Offset;
             inner.Append(Child(SvgOutput.DefDepth + 1, "stop", new SvgAttrs()
-                .Add("offset", Num.F(offset))
+                .Add("offset", Num.Offset(stop.Offset))
                 .Add("stop-color", SvgNumbers.Color(stop.Color.R, stop.Color.G, stop.Color.B))
                 .Add("stop-opacity", stop.Color.A < 1 ? SvgNumbers.Unit(stop.Color.A) : null)));
         }
@@ -342,9 +349,11 @@ public sealed partial class SvgCanvas
             define = () =>
             {
                 // The picture's tile at the origin, clipped to the tile (a nested svg would clip too, but not in every viewer).
-                string pic = PictureDefinition(picture.Picture, MathF.Sqrt(MathF.Abs((picture.LocalMatrix * Matrix).GetDeterminant())));
-                string crop = _out.Define("c", "clipPath", new SvgAttrs().Add("clipPathUnits", "userSpaceOnUse"), Child(SvgOutput.DefDepth + 1, "path", new SvgAttrs().Add("d", Path.Rect(tile).ToSvg(_out.PathFormat))));
-                return _out.Define("t", "g", new SvgAttrs().Add("transform", Num.Transform(Matrix3x2.CreateTranslation(-tile.X, -tile.Y))), Child(SvgOutput.DefDepth + 1, "use", new SvgAttrs().Add("xlink:href", "#" + pic).Add("clip-path", $"url(#{crop})")));
+                Matrix3x2 placed = picture.LocalMatrix * Matrix;
+                string pic = PictureDefinition(picture.Picture, MathF.Sqrt(MathF.Abs(placed.GetDeterminant())));
+                (SvgNumbers numbers, SvgPathFormat format) = At(placed);
+                string crop = _out.Define("c", "clipPath", new SvgAttrs().Add("clipPathUnits", "userSpaceOnUse"), Child(SvgOutput.DefDepth + 1, "path", new SvgAttrs().Add("d", Path.Rect(tile).ToSvg(format))));
+                return _out.Define("t", "g", new SvgAttrs().Add("transform", numbers.Transform(Matrix3x2.CreateTranslation(-tile.X, -tile.Y))), Child(SvgOutput.DefDepth + 1, "use", new SvgAttrs().Add("xlink:href", "#" + pic).Add("clip-path", $"url(#{crop})")));
             };
             w = tile.Width;
             h = tile.Height;
@@ -373,7 +382,7 @@ public sealed partial class SvgCanvas
         SvgAttrs a = new SvgAttrs()
             .Add("patternUnits", "userSpaceOnUse")
             .Add("width", Num.F(tw)).Add("height", Num.F(th))
-            .Add("patternTransform", Num.Transform(Matrix3x2.CreateTranslation(x0, y0) * paint.LocalMatrix))
+            .Add("patternTransform", At(Matrix).Numbers.Transform(Matrix3x2.CreateTranslation(x0, y0) * paint.LocalMatrix))
             .Add("image-rendering", nearest ? "optimizeSpeed" : null)
             .Add("style", nearest ? "image-rendering:pixelated" : null);
         value = $"url(#{_out.Define("p", "pattern", a, inner.ToString())})";

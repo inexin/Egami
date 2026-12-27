@@ -116,8 +116,20 @@ public sealed class SvgAnimationInfo
         HashSet<List<SvgCssAnimation>> seen = [];
         foreach (SvgCssAnimation css in timeline.CssAnimations.Where(c => seen.Add(c.Animations)).SelectMany(c => c.Animations))
         {
-            if (css.Paused || css.Duration == 0)
+            if (css.Paused)
             {
+                continue;
+            }
+
+            if (css.Duration == 0)
+            {
+                // It takes no time, yet with a delay and a fill the drawing still changes when the delay is over.
+                if (css.Delay > 0 && css.Delay <= MaxEndSeconds && (css.FillForwards || css.FillBackwards))
+                {
+                    last = Math.Max(last, css.Delay);
+                    periodic = false;
+                }
+
                 continue;
             }
 

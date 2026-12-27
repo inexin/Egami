@@ -56,7 +56,7 @@ internal static class SvgCssValues
             "visibility" => Visibility(from, to, p),
             _ when s_colors.Contains(property) => Colors(from, to, context, (a, b) => Mix(a, b, p)),
             _ when s_opacities.Contains(property) => Lengths(Opacity(from), Opacity(to), context, false, (a, b) => a + ((b - a) * p)),
-            _ when s_lengths.Contains(property) => Lengths(Weight(property, from), Weight(property, to), context, property == "stroke-dasharray", (a, b) => a + ((b - a) * p)),
+            _ when s_lengths.Contains(property) => Lengths(Weight(property, from), Weight(property, to), context, property == "stroke-dasharray", (a, b) => a + ((b - a) * p), Range(property)),
             _ => null,
         };
         return result ?? (p < 0.5 ? from : to);
@@ -85,7 +85,7 @@ internal static class SvgCssValues
             "offset-rotate" => OffsetRotate(underlying, value, (a, b) => a + b),
             _ when s_colors.Contains(property) => Colors(underlying, value, context, Sum),
             _ when s_opacities.Contains(property) => Lengths(Opacity(underlying), Opacity(value), context, false, (a, b) => a + b),
-            _ when s_lengths.Contains(property) && property != "stroke-dasharray" => Lengths(Weight(property, underlying), Weight(property, value), context, false, (a, b) => a + b),
+            _ when s_lengths.Contains(property) && property != "stroke-dasharray" => Lengths(Weight(property, underlying), Weight(property, value), context, false, (a, b) => a + b, Range(property)),
             _ => null,
         };
         return result ?? value;
@@ -118,8 +118,20 @@ internal static class SvgCssValues
         };
     }
 
-    /// <summary>Lists of lengths or numbers item by item; null when an item is not one or units cannot meet.</summary>
-    private static string? Lengths(string a, string b, in SvgCssValueContext context, bool repeat, Func<double, double, double> f)
+    // The values a property takes: an easing that overshoots, or an addition, is clamped to them (CSS Values 4).
+    private static (double Min, double Max)? Range(string property) => property switch
+    {
+        "stroke-width" or "stroke-dasharray" or "r" or "rx" or "ry" or "width" or "height" or "font-size" => (0, double.PositiveInfinity),
+        "stroke-miterlimit" => (1, double.PositiveInfinity),
+        "font-weight" => (1, 1000),
+        _ => null,
+    };
+
+    /// <summary>
+    /// Lists of lengths or numbers item by item, each kept in <paramref name="range"/>; null when an item is not one or units
+    /// cannot meet.
+    /// </summary>
+    private static string? Lengths(string a, string b, in SvgCssValueContext context, bool repeat, Func<double, double, double> f, (double Min, double Max)? range = null)
     {
         List<LengthPercentage>? x = LengthList(a, context);
         List<LengthPercentage>? y = LengthList(b, context);
@@ -153,6 +165,11 @@ internal static class SvgCssValues
             if (Combine(x[i], y[i], context, f) is not LengthPercentage r)
             {
                 return null;
+            }
+
+            if (range is (double min, double max) && !r.Mixed)
+            {
+                r = LengthPercentage.Of(new CssLength(Math.Clamp(r.Plain.Value, min, max), r.Plain.Unit));
             }
 
             builder.Append(i == 0 ? "" : " ").Append(r.ToText(false));
@@ -664,8 +681,8 @@ internal static class SvgCssValues
 
     // CSS Transforms 1, "Decomposing a 2D matrix", on the rows of the linear part (row 0 is where the x axis goes, row 1 the y
     // axis): scale x is the length of row 0, which is then normalized; the skew is row 0 . row 1, taken out of row 1; scale y
-    // is the length of what is left, which is normalized and divides the skew; a negative determinant flips x; the angle is
-    // that of row 0.
+    // is the length of what is left, which is normalized and divides the skew; a negative determinant flips x when M11 is less
+    // than M22 and else y; the angle is that of row 0.
     private static Decomposed Decompose(Matrix3x2 m)
     {
         double r0x = m.M11, r0y = m.M12, r1x = m.M21, r1y = m.M22;
@@ -689,9 +706,18 @@ internal static class SvgCssValues
 
         if ((r0x * r1y) - (r0y * r1x) < 0)
         {
-            sx = -sx;
-            r0x = -r0x;
-            r0y = -r0y;
+            // The specification flips the axis that points further from its own direction.
+            if (m.M11 < m.M22)
+            {
+                sx = -sx;
+                r0x = -r0x;
+                r0y = -r0y;
+            }
+            else
+            {
+                sy = -sy;
+            }
+
             skew = -skew;
         }
 

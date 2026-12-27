@@ -227,11 +227,10 @@ public sealed partial class Typeface
             return colors;
         }
 
-        int size = System.Math.Max(colors.Length, palette.Overrides.Max(o => o.Index) + 1);
-        Array.Resize(ref colors, size);
+        // An entry the palette does not have is ignored, as CSS's override-colors ignores it.
         foreach (FontPaletteEntry entry in palette.Overrides)
         {
-            if (entry.Index >= 0)
+            if ((uint)entry.Index < (uint)colors.Length)
             {
                 colors[entry.Index] = entry.Color.ToRgba8();
             }

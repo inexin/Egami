@@ -44,7 +44,15 @@ internal sealed class SvgCssAnimator(SvgStyleSheets sheets, double time, double 
             {
                 values ??= new Dictionary<string, string>(StringComparer.Ordinal);
                 string underlying = values.TryGetValue(name, out string? below) ? below : Base(computed, name, attributeValue);
-                values[name] = Evaluate(name, frames, progress, underlying, animation, context);
+
+                // In font-size and color themselves, em and currentcolor are the parent's.
+                SvgCssValueContext own = name switch
+                {
+                    "font-size" => context with { FontSize = parent is null ? 16 : FontSize(parent) },
+                    "color" => context with { CurrentColor = parent is null ? new CssColor(0, 0, 0) : CurrentColor(parent) },
+                    _ => context,
+                };
+                values[name] = Evaluate(name, frames, progress, underlying, animation, own);
             }
         }
 
@@ -264,7 +272,14 @@ internal sealed class SvgCssAnimator(SvgStyleSheets sheets, double time, double 
 
         if (_cascade.Registry.TryGetShorthand(declaration.Name, out CssShorthandDefinition? shorthand))
         {
-            if (shorthand.Expand(declaration.Value) is IReadOnlyList<CssDeclaration> longhands)
+            if (IsCssWideKeyword(declaration.Value))
+            {
+                foreach (string longhand in shorthand.Longhands)
+                {
+                    Expand(CssDeclaration.Create(longhand, CssComponentValue.Serialize(declaration.Value)), into);
+                }
+            }
+            else if (shorthand.Expand(declaration.Value) is IReadOnlyList<CssDeclaration> longhands)
             {
                 foreach (CssDeclaration longhand in longhands)
                 {
@@ -275,7 +290,9 @@ internal sealed class SvgCssAnimator(SvgStyleSheets sheets, double time, double 
             return;
         }
 
-        if (_cascade.Registry.TryGetProperty(declaration.Name, out CssPropertyDefinition? definition) && definition.Validate?.Invoke(declaration.Value) != false)
+        // var() and the CSS-wide keywords are valid for every property; they are computed in the element's context.
+        if (_cascade.Registry.TryGetProperty(declaration.Name, out CssPropertyDefinition? definition)
+            && (IsCssWideKeyword(declaration.Value) || ContainsVar(declaration.Value) || definition.Validate?.Invoke(declaration.Value) != false))
         {
             into.Add(declaration);
         }

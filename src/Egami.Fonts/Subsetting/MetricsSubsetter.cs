@@ -283,10 +283,11 @@ internal static class MetricsSubsetter
 
         int[] rowValues = [.. rows], columnValues = [.. columns];
 
-        // Row i is at the array plus i rows, less the 2 that column 0's value adds; column j at 2 + 2j, so neither class is 0.
-        // Where the last row's offset would not fit, nothing is kept, so the values are not read either.
+        // The array starts with a row and a column of zeros, class 0's: a glyph without a class adds nothing to the offset, so it
+        // reads them. Row i + 1 is at the array plus i + 1 rows, column j at 2 + 2j. Where the last row's offset would not fit,
+        // nothing is kept, so the values are not read either.
         int leftAt = headerSize + 8, rightAt = leftAt + ClassTableSize(leftOf), arrayAt = rightAt + ClassTableSize(rightOf);
-        if (arrayAt - 2 + ((rowValues.Length - 1L) * columnValues.Length * 2) > 0xFFFF)
+        if (arrayAt + (rowValues.Length * (columnValues.Length + 1L) * 2) > 0xFFFF)
         {
             return null;
         }
@@ -309,8 +310,8 @@ internal static class MetricsSubsetter
             return null;
         }
 
-        int rowWidth = columnValues.Length * 2;
-        int length = arrayAt + (values.Length * 2);
+        int rowWidth = (columnValues.Length + 1) * 2;
+        int length = arrayAt + ((rowValues.Length + 1) * rowWidth);
         if (!apple && length > 0xFFFF)
         {
             return null;
@@ -333,11 +334,20 @@ internal static class MetricsSubsetter
         w.U16(leftAt);
         w.U16(rightAt);
         w.U16(arrayAt);
-        ClassTable(w, leftOf, l => arrayAt - 2 + (Array.BinarySearch(rowValues, l) * rowWidth));
+        ClassTable(w, leftOf, l => arrayAt + ((Array.BinarySearch(rowValues, l) + 1) * rowWidth));
         ClassTable(w, rightOf, r => 2 + (Array.BinarySearch(columnValues, r) * 2));
-        foreach (short value in values)
+        for (int k = 0; k <= columnValues.Length; k++)
         {
-            w.U16((ushort)value);
+            w.U16(0);
+        }
+
+        for (int i = 0; i < rowValues.Length; i++)
+        {
+            w.U16(0);
+            for (int j = 0; j < columnValues.Length; j++)
+            {
+                w.U16((ushort)values[(i * columnValues.Length) + j]);
+            }
         }
 
         return w.ToArray();

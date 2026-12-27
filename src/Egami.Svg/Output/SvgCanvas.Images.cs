@@ -104,25 +104,28 @@ public sealed partial class SvgCanvas
         string id = define();
         bool nearest = sampling.Filter == ResampleFilter.Nearest;
         float opacity = paint?.Opacity ?? 1;
-        string? style = Style(BlendDeclaration(blend), nearest ? "image-rendering:pixelated" : null);
         float sx = destination.Width / source.Width, sy = destination.Height / source.Height;
         Matrix3x2 place = Matrix3x2.CreateScale(sx, sy) * Matrix3x2.CreateTranslation(destination.X - (source.X * sx), destination.Y - (source.Y * sy));
-        bool clipped = OpenClip();
+        string? blending = Style(BlendDeclaration(blend));
+        bool clipped = OpenClip(blending);
+        bool whole = source == new RectF(0, 0, width, height);
+        string? style = Style(!clipped && whole ? BlendDeclaration(blend) : null, nearest ? "image-rendering:pixelated" : null);
+        (SvgNumbers numbers, SvgPathFormat format) = At(Matrix);
         SvgAttrs Use(Matrix3x2 transform) => new SvgAttrs()
             .Add("xlink:href", "#" + id)
-            .Add("transform", Num.Transform(transform))
+            .Add("transform", (whole ? Num : numbers).Transform(transform))
             .Add("opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null)
             .Add("image-rendering", nearest ? "optimizeSpeed" : null)
             .Add("style", style);
-        if (source == new RectF(0, 0, width, height))
+        if (whole)
         {
             _body.Empty("use", Use(place * Matrix));
         }
         else
         {
             // A part of the image: the whole of it placed so the part fills the destination, clipped to the destination.
-            string crop = _out.Define("c", "clipPath", new SvgAttrs().Add("clipPathUnits", "userSpaceOnUse"), Child(SvgOutput.DefDepth + 1, "path", new SvgAttrs().Add("d", Path.Rect(destination).ToSvg(_out.PathFormat))));
-            _body.Open("g", new SvgAttrs().Add("transform", Num.Transform(Matrix)).Add("clip-path", $"url(#{crop})"));
+            string crop = _out.Define("c", "clipPath", new SvgAttrs().Add("clipPathUnits", "userSpaceOnUse"), Child(SvgOutput.DefDepth + 1, "path", new SvgAttrs().Add("d", Path.Rect(destination).ToSvg(format))));
+            _body.Open("g", new SvgAttrs().Add("transform", Num.Transform(Matrix)).Add("clip-path", $"url(#{crop})").Add("style", clipped ? null : blending));
             _body.Empty("use", Use(place));
             _body.Close();
         }

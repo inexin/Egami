@@ -79,9 +79,13 @@ internal static class EffectFilters
     };
 
     /// <summary>Whether the effect gives pixels with nothing in them some opacity: Levels on the alpha channel can.</summary>
-    public static bool FillsEmptyPixels(Effect effect, double frame)
-        => effect.Kind == EffectKind.Levels && (int)MathF.Round(effect.Number(0, frame, 1)) == 5
-            && Curve(effect, frame, 2, effect.Number(7, frame, 1) == 1, effect.Number(8, frame, 1) == 1).Evaluate(0) > 0;
+    public static bool FillsEmptyPixels(Effect effect, double frame) => effect.Kind switch
+    {
+        EffectKind.Levels => (int)MathF.Round(effect.Number(0, frame, 1)) == 5
+            && Curve(effect, frame, 2, effect.Number(7, frame, 1) == 1, effect.Number(8, frame, 1) == 1).Evaluate(0) > 0,
+        EffectKind.ProLevels => Curve(effect, frame, 31, effect.Number(37, frame, 1) == 1, effect.Number(38, frame, 1) == 1).Evaluate(0) > 0,
+        _ => false,
+    };
 
     private static float Scale(Matrix3x2 space) => MathF.Sqrt(MathF.Abs(space.GetDeterminant()));
 
@@ -236,6 +240,27 @@ internal static class EffectFilters
         }
 
         sigma = Math.Min(sigma, MaxOneWaySigma);
+
+        // The blur runs along the layer's own axis, which space may have turned on the screen.
+        Vector2 axis = Vector2.TransformNormal(ways == 2 ? Vector2.UnitX : Vector2.UnitY, space);
+        float length = axis.Length();
+        if (float.IsFinite(length) && length > 0)
+        {
+            axis /= length;
+        }
+        else
+        {
+            axis = ways == 2 ? Vector2.UnitX : Vector2.UnitY;
+        }
+
+        bool across = MathF.Abs(axis.Y) < 1e-3f;
+        if (!across && MathF.Abs(axis.X) >= 1e-3f)
+        {
+            float degrees = MathF.Atan2(axis.Y, axis.X) * (180 / MathF.PI);
+            float reach = MathF.Min(MathF.Ceiling(3 * sigma), 127), spread = sigma;
+            return ops => ops.MotionBlur(reach, spread, degrees, centered: true);
+        }
+
         int radius = (int)MathF.Ceiling(3 * sigma);
         float[] weights = new float[(2 * radius) + 1];
         float sum = 0;
@@ -245,7 +270,7 @@ internal static class EffectFilters
             sum += weights[i] = MathF.Exp(-d * d / (2 * sigma * sigma));
         }
 
-        ConvolutionKernel kernel = new(ways == 2 ? weights.Length : 1, ways == 2 ? 1 : weights.Length, weights, sum);
+        ConvolutionKernel kernel = new(across ? weights.Length : 1, across ? 1 : weights.Length, weights, sum);
         return ops => ops.Convolve(kernel, EdgeMode.Transparent);
     }
 }

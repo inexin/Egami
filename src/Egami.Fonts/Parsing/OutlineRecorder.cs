@@ -10,6 +10,10 @@ internal sealed class OutlineRecorder : IGlyphOutlineSink
 
     private const int KeptCoordinates = 1 << 16;
 
+    // The most coordinates of one outline, 32 MB: more than a TrueType glyph of GlyfTable.MaxPoints points records, and over a
+    // million cubic curves, while the largest glyphs of real fonts have thousands.
+    private const int MaxCoordinates = 1 << 23;
+
     private OutlineVerb[] _verbs = new OutlineVerb[64];
     private float[] _coordinates = new float[256];
     private int _verbCount;
@@ -370,8 +374,18 @@ internal sealed class OutlineRecorder : IGlyphOutlineSink
     {
         if (_coordinateCount + count > _coordinates.Length)
         {
-            Array.Resize(ref _coordinates, Math.Max(_coordinates.Length * 2, _coordinateCount + count));
+            Grow(_coordinateCount + count);
         }
+    }
+
+    private void Grow(int needed)
+    {
+        if (needed > MaxCoordinates)
+        {
+            throw FontErrors.Corrupt(-1, "A glyph's outline is too large.");
+        }
+
+        Array.Resize(ref _coordinates, Math.Min(Math.Max(_coordinates.Length * 2, needed), MaxCoordinates));
     }
 }
 

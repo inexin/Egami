@@ -35,7 +35,9 @@ internal sealed partial class TexTypefaceBuilder
             return null;
         }
 
+        // A device may have other pixels down than across, as a 240 by 216 dpi printer has.
         float unit = (float)(UnitsPerEm / pixelsPerEm);
+        float unitY = (float)(UnitsPerEm / (VerticalPixelsPerPoint(bitmaps) * bitmaps.DesignSize.Value));
         int width = mask.Width, height = mask.Height, rowBytes = (width + 7) / 8;
 
         // The strike holds no glyph over 255 pixels either way, so a larger one needs its outline only.
@@ -74,8 +76,8 @@ internal sealed partial class TexTypefaceBuilder
                 if (!now.Contains(run))
                 {
                     Rectangle(
-                        outline, (run.Left - glyph.XOffset) * unit, (glyph.YOffset + 1 - y) * unit,
-                        (run.Right - glyph.XOffset) * unit, (glyph.YOffset + 1 - top) * unit);
+                        outline, (run.Left - glyph.XOffset) * unit, (glyph.YOffset + 1 - y) * unitY,
+                        (run.Right - glyph.XOffset) * unit, (glyph.YOffset + 1 - top) * unitY);
                     open.Remove(run);
                 }
             }
@@ -89,6 +91,9 @@ internal sealed partial class TexTypefaceBuilder
         return new EmbeddedBitmap(width, height, -glyph.XOffset, glyph.YOffset + 1, 0, bits);
     }
 
+    private static double VerticalPixelsPerPoint(TexBitmapFont bitmaps) =>
+        bitmaps.VerticalPixelsPerPoint > 0 ? bitmaps.VerticalPixelsPerPoint : bitmaps.HorizontalPixelsPerPoint;
+
     // One strike of 1-bit glyphs with small metrics (image format 1, index format 1), when its size and theirs fit its bytes.
     private void AddStrike(SortedDictionary<uint, byte[]> tables)
     {
@@ -99,7 +104,8 @@ internal sealed partial class TexTypefaceBuilder
 
         TexBitmapFont bitmaps = _font.BitmapFont!;
         double pixelsPerEm = Math.Round(bitmaps.HorizontalPixelsPerPoint * bitmaps.DesignSize.Value);
-        if (pixelsPerEm is not (>= 1 and <= 255))
+        double pixelsPerEmDown = Math.Round(VerticalPixelsPerPoint(bitmaps) * bitmaps.DesignSize.Value);
+        if (pixelsPerEm is not (>= 1 and <= 255) || pixelsPerEmDown is not (>= 1 and <= 255))
         {
             _limits |= TexTypefaceLimits.NoBitmapStrike;
             return;
@@ -165,7 +171,7 @@ internal sealed partial class TexTypefaceBuilder
         location.U16(1);
         location.U16(count - 1);
         location.U8((int)pixelsPerEm);
-        location.U8((int)pixelsPerEm);
+        location.U8((int)pixelsPerEmDown);
         location.U8(1); // Bit depth.
         location.U8(1); // Horizontal metrics.
         location.U16(1);

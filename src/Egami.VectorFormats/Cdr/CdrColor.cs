@@ -10,6 +10,9 @@ internal readonly record struct CdrColor(ushort Model, ushort Palette, uint Valu
     /// <summary>Black, what a colour that cannot be read becomes.</summary>
     public static CdrColor Black { get; } = new(9, 0, 0);
 
+    /// <summary>A text fill of no colour, as X6 and later name it in a run; no file colour has this model.</summary>
+    public static CdrColor NoFill { get; } = new(0xFFFF, 0xFFFF, 0);
+
     /// <summary>
     /// A colour string of X6 and later's text styles (7.6): <c>MODEL,PALETTE,values…,GUID</c>, then perhaps <c>,~,</c>, a name, a
     /// number and fallback colours, of which the first is taken. Null when the string is not one.
@@ -195,8 +198,17 @@ internal sealed class CdrColors
     /// <summary>Gets or sets the RGB profile the file embeds, or null for sRGB.</summary>
     public ColorProfile? RgbProfile { get; set; }
 
+    /// <summary>Gets the number of colours kept converted.</summary>
+    internal int CachedCount => _cache.Count;
+
     /// <summary>The colour in sRGB, opaque.</summary>
     public RgbaF32 ToRgb(CdrColor color) => ToRgb(color, 0);
+
+    /// <summary>
+    /// The colour of an image pixel in sRGB, without keeping it: an image may hold a different value in every pixel, and keeps
+    /// its own small cache.
+    /// </summary>
+    public RgbaF32 ToRgbOnce(CdrColor color) => Convert(color, 0);
 
     /// <summary>A CMYK colour, each ink 0 to 1, in sRGB.</summary>
     public RgbaF32 Cmyk(float c, float m, float y, float k)

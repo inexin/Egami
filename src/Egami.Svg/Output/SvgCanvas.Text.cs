@@ -1,3 +1,4 @@
+using System.Buffers;
 using System.Globalization;
 using System.Numerics;
 using System.Text;
@@ -100,18 +101,23 @@ public sealed partial class SvgCanvas
         Font outlineFont = new(face, size) { OpticalSizing = OpticalSizing.None, Synthesis = synthesis, Embolden = font.Embolden };
         bool transformed = !run.Transforms.IsEmpty;
         float opacity = Math.Clamp(solid.Color.A, 0, 1) * paint.Opacity;
-        bool clipped = OpenClip();
+        string? style = Style(BlendDeclaration(blend));
+        bool clipped = OpenClip(style);
+
+        // Outlines at the font's size and transformed glyphs' origins are in local units; outlines in font units are fine as is.
+        (SvgNumbers numbers, SvgPathFormat format) = At(Matrix);
+        SvgPathFormat outlineFormat = bold ? format : _out.PathFormat;
         _body.Open("g", new SvgAttrs()
             .Add("transform", Num.Transform(transformed ? Matrix : Matrix3x2.CreateScale(s) * Matrix))
             .Add("fill", SvgNumbers.Color(solid.Color.R, solid.Color.G, solid.Color.B))
             .Add("fill-opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null)
             .Add("shape-rendering", font.Edging == FontEdging.Alias || !paint.Antialias ? "crispEdges" : null)
-            .Add("style", Style(BlendDeclaration(blend))));
+            .Add("style", clipped ? null : style));
         ReadOnlySpan<ushort> glyphs = run.Glyphs;
         for (int i = 0; i < glyphs.Length; i++)
         {
             ushort glyph = glyphs[i];
-            string? id = _out.Glyph(face, glyph, synthesis, bold ? font.Size : 0, () => outlineFont.GetGlyphPath(glyph));
+            string? id = _out.Glyph(face, glyph, synthesis, bold ? font.Size : 0, font.Embolden, outlineFormat, () => outlineFont.GetGlyphPath(glyph));
             if (id is null)
             {
                 continue;
@@ -120,7 +126,7 @@ public sealed partial class SvgCanvas
             SvgAttrs a = new SvgAttrs().Add("xlink:href", "#" + id);
             if (transformed)
             {
-                a.Add("transform", Num.Transform(Matrix3x2.CreateScale(s) * run.Transforms[i].ToMatrix() * Matrix3x2.CreateTranslation(origin)));
+                a.Add("transform", numbers.Transform(Matrix3x2.CreateScale(s) * run.Transforms[i].ToMatrix() * Matrix3x2.CreateTranslation(origin)));
             }
             else
             {
@@ -149,6 +155,11 @@ public sealed partial class SvgCanvas
             return false;
         }
 
+        if (NeedsOutlines(run))
+        {
+            return WriteGlyphs(run, origin, paint);
+        }
+
         (bool skip, string? blend) = Blend(paint.BlendMode, paint);
         if (skip)
         {
@@ -173,12 +184,13 @@ public sealed partial class SvgCanvas
         StringBuilder inner = new();
         StringBuilder used = new();
         float? baseline = origin.Y;
+        SvgNumbers numbers = At(Matrix).Numbers;
         if ((run.BidiLevel & 1) == 1)
         {
             (int start, int end) = RunRange(run, text, face);
             string chars = text[start..end];
             used.Append(chars);
-            inner.Append("<tspan x=\"").Append(Num.F(origin.X + run.Advance)).Append("\" y=\"").Append(Num.F(origin.Y)).Append("\" direction=\"rtl\" unicode-bidi=\"bidi-override\">");
+            inner.Append("<tspan x=\"").Append(numbers.F(origin.X + run.Advance)).Append("\" y=\"").Append(numbers.F(origin.Y)).Append("\" direction=\"rtl\" unicode-bidi=\"bidi-override\">");
             SvgMarkup.Escape(inner, chars, attribute: false);
             inner.Append("</tspan>");
         }
@@ -190,7 +202,7 @@ public sealed partial class SvgCanvas
                 baseline = p.Y == baseline ? baseline : null;
                 string chars = text[start..end];
                 used.Append(chars);
-                inner.Append("<tspan x=\"").Append(Num.F(p.X)).Append("\" y=\"").Append(Num.F(p.Y)).Append("\">");
+                inner.Append("<tspan x=\"").Append(numbers.F(p.X)).Append("\" y=\"").Append(numbers.F(p.Y)).Append("\">");
                 SvgMarkup.Escape(inner, chars, attribute: false);
                 inner.Append("</tspan>");
             }
@@ -222,24 +234,89 @@ public sealed partial class SvgCanvas
             .Add("xml:space", "preserve")
             .Add("transform", Num.Transform(transform))
             .Add("font-family", family)
-            .Add("font-size", Num.F(font.Size))
+            .Add("font-size", numbers.F(font.Size))
             .Add("font-weight", style.Weight != 400 ? style.Weight.ToString(CultureInfo.InvariantCulture) : null)
             .Add("font-style", slant)
             .Add("fill", value)
             .Add("fill-opacity", outset is null && opacity < 1 ? SvgNumbers.Unit(opacity) : null)
             .Add("stroke", outset is null ? null : value)
-            .Add("stroke-width", outset is float o ? Num.F(2 * o) : null)
+            .Add("stroke-width", outset is float o ? numbers.F(2 * o) : null)
             .Add("stroke-linejoin", outset is null ? null : "round")
-            .Add("opacity", outset is not null && opacity < 1 ? SvgNumbers.Unit(opacity) : null) // Fill and stroke fade as one.
-            .Add("style", Style(BlendDeclaration(blend)));
+            .Add("opacity", outset is not null && opacity < 1 ? SvgNumbers.Unit(opacity) : null); // Fill and stroke fade as one.
+        string? mode = Style(BlendDeclaration(blend));
+        bool clipped = OpenClip(mode);
+        a.Add("style", clipped ? null : mode);
         StringBuilder sb = new("<text");
         a.WriteTo(sb);
         sb.Append('>').Append(inner).Append("</text>");
-        bool clipped = OpenClip();
         _body.Raw(sb.ToString());
         CloseClip(clipped);
         return true;
     }
+
+    /// <summary>
+    /// Whether a text element would say something else than the run shows: a right-to-left run of several lines (written as one
+    /// chunk), or glyphs a layout put in that their clusters' text does not have (an ellipsis, a hyphen, a tatweel).
+    /// </summary>
+    private static bool NeedsOutlines(GlyphRun run)
+    {
+        string text = run.Text!;
+        ReadOnlySpan<int> clusters = run.Clusters;
+        Typeface face = run.Font.EffectiveTypeface;
+        int first = int.MaxValue, last = -1;
+        foreach (int c in clusters)
+        {
+            if (c >= 0 && c < text.Length)
+            {
+                first = Math.Min(first, c);
+                last = Math.Max(last, c);
+            }
+        }
+
+        if (last < 0)
+        {
+            return false;
+        }
+
+        // A layout's ellipsis: a piece of the paragraph with no text of its own.
+        if (run.TextEnd <= first)
+        {
+            return true;
+        }
+
+        if ((run.BidiLevel & 1) == 1
+            && text.AsSpan(first, LastClusterEnd(run, text, last, face) - first).TrimEnd().IndexOfAny(s_lineBreaks) >= 0)
+        {
+            return true;
+        }
+
+        ushort tatweel = face.GetGlyph(0x640), hyphen = face.GetGlyph(0x2010), minus = face.GetGlyph('-');
+        ReadOnlySpan<ushort> glyphs = run.Glyphs;
+        int[]? starts = null;
+        for (int i = 0; i < glyphs.Length; i++)
+        {
+            ushort glyph = glyphs[i];
+            int c = clusters[i];
+            if (glyph == 0 || (glyph != tatweel && glyph != hyphen && glyph != minus) || c < 0 || c >= text.Length)
+            {
+                continue;
+            }
+
+            starts ??= [.. clusters.ToArray().Where(s => s >= 0 && s < text.Length).Distinct().Order()];
+            int next = Array.BinarySearch(starts, c) + 1;
+            ReadOnlySpan<char> cluster = next < starts.Length ? text.AsSpan(c, starts[next] - c) : text.AsSpan(c, StringInfo.GetNextTextElementLength(text, c));
+            if (glyph == tatweel ? !cluster.Contains('\u0640') : cluster.IndexOfAny(s_hyphens) < 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static readonly SearchValues<char> s_lineBreaks = SearchValues.Create("\n\v\f\r\u0085\u2028\u2029");
+
+    private static readonly SearchValues<char> s_hyphens = SearchValues.Create("-\u2010\u2011\u2212");
 
     /// <summary>The clusters of a left-to-right run in glyph order: the first glyph of each and its characters.</summary>
     private static List<(int Glyph, int Start, int End)> Chunks(GlyphRun run, string text, Typeface face)

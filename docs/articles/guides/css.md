@@ -73,7 +73,9 @@ gets at most 65,536.
 
 `CssCascade` takes the sheets in document order, each with a `CssOrigin`, and `CssCascadeOptions`: the media context, a
 callback for `@supports`, and a `CssPropertyRegistry`. It indexes the rules by ID, class and type, so each element tests
-few rules.
+few rules. To style a whole tree, cascade its elements through one `CssCascadePass`: it remembers where siblings stand, so
+selectors such as `:nth-child(2n)`, `a ~ b` or `:has(~ x)` stay fast among many siblings. Make a new pass after the tree
+changes.
 
 `CssCascade.Cascade` gives an element's `CssCascadedStyle`: the winning declaration of each property, by origin and
 importance, the style attribute, specificity and order. Presentation hints count as author declarations of specificity
@@ -106,7 +108,8 @@ or a property whose `var()` failed.
 - `TryResolveLength` gives CSS pixels for lengths, percentages and `calc()`, `min()`, `max()` and `clamp()`, with a
   `CssLengthContext`: the element's and the root's font size, the viewport, and the reference length for percentages. A
   percentage without that reference, and a unit the context cannot resolve, give false. Without font data `ex` and `ch` are
-  half an `em`.
+  half an `em`. An inherited `em`, `ex`, `ch`, `ic` or `lh` length takes the font of the element that set it, as does a
+  percentage `line-height`.
 - `TryGetColor` resolves `currentcolor` to the element's `color`; on `color` itself it takes the parent's.
 - `TryGetUrl` reads one `url()`, and `TryGetFontFamilies` the `font-family` list.
 - `GetFontWeight` resolves `bolder` and `lighter` against the parent with the CSS Fonts 4 table. `GetFontSize` resolves the

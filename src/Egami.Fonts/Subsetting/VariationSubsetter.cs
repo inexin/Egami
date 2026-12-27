@@ -502,7 +502,8 @@ internal sealed partial class StoreCut
 
         Pinning pin = _pin = new Pinning(pins, new float[regionCount], new int[regionCount], []);
         ReadOnlySpan<byte> d = table.Span;
-        Span<short> start = stackalloc short[axisCount], peak = stackalloc short[axisCount], end = stackalloc short[axisCount];
+        Span<short> scratch = axisCount <= 64 ? stackalloc short[3 * axisCount] : new short[3 * axisCount];
+        Span<short> start = scratch[..axisCount], peak = scratch.Slice(axisCount, axisCount), end = scratch[(2 * axisCount)..];
         var known = new Dictionary<string, int>();
         for (int r = 0; r < regionCount; r++)
         {
@@ -736,9 +737,9 @@ internal sealed partial class StoreCut
         if (!s.Index!.TryGetValue(inner, out int row))
         {
             row = s.Rows.Count;
-            if (row > 0xFFFF)
+            if (row >= MaxSetRows)
             {
-                throw new InvalidOperationException("A cut item variation data set has more than 65,536 rows.");
+                throw new InvalidOperationException("A cut item variation data set has more than 65,535 rows.");
             }
 
             s.Index[inner] = row;

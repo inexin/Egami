@@ -236,7 +236,9 @@ public sealed class ValueTests
 
         Assert.False(CssFont.TryParse("12px", out _));
         Assert.False(CssFont.TryParse("bold serif", out _));
-        Assert.False(CssFont.TryParse("bolder 12px serif", out _));
+        Assert.True(CssFont.TryParse("bolder 12px serif", out font));
+        Assert.Equal(CssFontWeightKind.Bolder, font.Weight.Kind);
+        Assert.Equal("bolder 12px serif", font.ToString());
         Assert.False(CssFont.TryParse("italic italic 12px serif", out _));
         Assert.False(CssFont.TryParse("12px/ serif", out _));
         Assert.False(CssFont.TryParse("12px inherit", out _));

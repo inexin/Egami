@@ -22,6 +22,12 @@ internal sealed record CdrRunStyle
 
     public uint? StyleWord { get; init; }
 
+    /// <summary>Gets the weight alone, where a run sets it and nothing below it gives a style word to change.</summary>
+    public bool? Bold { get; init; }
+
+    /// <summary>Gets the slant alone, as <see cref="Bold"/>.</summary>
+    public bool? Italic { get; init; }
+
     public double? Size { get; init; }
 
     public double? Rotation { get; init; }
@@ -34,6 +40,9 @@ internal sealed record CdrRunStyle
 
     /// <summary>Gets the text colour X6 and later give in the run itself.</summary>
     public CdrColor? Color { get; init; }
+
+    /// <summary>Gets a value indicating whether <see cref="Color"/> stands in for a fountain or pattern fill.</summary>
+    public bool OneColorFill { get; init; }
 
     public uint? Outline { get; init; }
 
@@ -50,12 +59,15 @@ internal sealed record CdrRunStyle
         FontName = other.FontName ?? (other.Font is null ? FontName : null),
         Charset = other.Charset ?? Charset,
         StyleWord = other.StyleWord ?? StyleWord,
+        Bold = other.StyleWord is not null ? other.Bold : other.Bold ?? Bold,
+        Italic = other.StyleWord is not null ? other.Italic : other.Italic ?? Italic,
         Size = other.Size ?? Size,
         Rotation = other.Rotation ?? Rotation,
         XShift = other.XShift ?? XShift,
         YShift = other.YShift ?? YShift,
         Fill = other.Fill ?? Fill,
         Color = other.Color ?? Color,
+        OneColorFill = other.Color is not null ? other.OneColorFill : OneColorFill,
         Outline = other.Outline ?? Outline,
         Align = other.Align ?? Align,
     };
@@ -64,8 +76,11 @@ internal sealed record CdrRunStyle
 /// <summary>One character of fitted text: its shift from where straight text would put it (hundredths of an em, y up) and rotation.</summary>
 internal readonly record struct CdrFittedChar(int XShift, int YShift, double Rotation);
 
-/// <summary>A run of a paragraph: its characters and the formatting its run style sets.</summary>
-internal sealed record CdrTextRun(string Text, CdrRunStyle Style);
+/// <summary>
+/// A run of a paragraph: its characters and the formatting its run style sets. A character <paramref name="OneByte"/> marks is
+/// still the file's byte; <see cref="CdrText.Decoded"/> turns it into text once the styles that name its charset are known.
+/// </summary>
+internal sealed record CdrTextRun(string Text, CdrRunStyle Style, bool[]? OneByte = null);
 
 /// <summary>A paragraph of a text body: its style (a <c>stlt</c> style id), runs and, for fitted text, its characters' places.</summary>
 internal sealed record CdrTextParagraph(uint StyleId, CdrRunStyle Default, List<CdrTextRun> Runs, List<CdrFittedChar>? Fitted);
@@ -139,17 +154,17 @@ internal static class CdrText
     }
 
     /// <summary>Reads a text body: its frame ids and paragraphs. Throws <see cref="CdrTruncatedException"/> when it ends early.</summary>
-    public static (List<uint> Frames, List<CdrTextParagraph> Paragraphs) Read(ReadOnlySpan<byte> bytes, int version, Func<ushort, CdrFont?> fonts)
+    public static (List<uint> Frames, List<CdrTextParagraph> Paragraphs) Read(ReadOnlySpan<byte> bytes, int version)
     {
         CdrData data = new(bytes, version);
-        return version >= 1600 ? ReadJson(ref data, fonts)
-            : version >= 700 ? ReadBinary(ref data, fonts)
-            : version >= 600 ? ReadV6(ref data, fonts)
-            : ReadV5(ref data, fonts);
+        return version >= 1600 ? ReadJson(ref data)
+            : version >= 700 ? ReadBinary(ref data)
+            : version >= 600 ? ReadV6(ref data)
+            : ReadV5(ref data);
     }
 
     /// <summary>A text body of CorelDRAW 5 (cdr-v3-v6-note.md, 8.3): 16-bit counts, 36-byte run styles, 8-byte characters.</summary>
-    private static (List<uint>, List<CdrTextParagraph>) ReadV5(ref CdrData data, Func<ushort, CdrFont?> fonts)
+    private static (List<uint>, List<CdrTextParagraph>) ReadV5(ref CdrData data)
     {
         data.Skip(2);
         List<uint> frames = [];
@@ -183,7 +198,7 @@ internal static class CdrText
                 runOf[i] = data.U16() >> 4;
             }
 
-            paragraphs.Add(OldParagraph(style, characters, runOf, runs, fonts));
+            paragraphs.Add(OldParagraph(style, characters, runOf, runs));
         }
 
         return (frames, paragraphs);
@@ -263,7 +278,7 @@ internal static class CdrText
     /// skip 2, then per character its flags, the character and a zero byte, and when flags bit 0 is set a 22-byte style that
     /// is not read. The text takes the object's style.
     /// </summary>
-    public static CdrTextParagraph ReadV4Artistic(ref CdrData data, uint style, Func<ushort, CdrFont?> fonts)
+    public static CdrTextParagraph ReadV4Artistic(ref CdrData data, uint style)
     {
         data.Skip(2);
         int count = Math.Min((int)data.U16(), data.Remaining / 3);
@@ -280,11 +295,11 @@ internal static class CdrText
             }
         }
 
-        return OldParagraph(style, [.. characters], new int[characters.Count], [CdrRunStyle.None], fonts);
+        return OldParagraph(style, [.. characters], new int[characters.Count], [CdrRunStyle.None]);
     }
 
     /// <summary>A text body of CorelDRAW 6 (cdr-v3-v6-note.md, 8.4): 32-bit counts and 12-byte characters.</summary>
-    private static (List<uint>, List<CdrTextParagraph>) ReadV6(ref CdrData data, Func<ushort, CdrFont?> fonts)
+    private static (List<uint>, List<CdrTextParagraph>) ReadV6(ref CdrData data)
     {
         uint frameFlag = data.U32();
         data.Skip(24);
@@ -354,20 +369,20 @@ internal static class CdrText
                 data.Skip(5);
             }
 
-            paragraphs.Add(OldParagraph(style, characters, runOf, runs, fonts));
+            paragraphs.Add(OldParagraph(style, characters, runOf, runs));
         }
 
         return (frames, paragraphs);
     }
 
     /// <summary>
-    /// A paragraph of CorelDRAW 4 to 6 text: one-byte characters split into runs by their run style index, each decoded in its
-    /// run's charset; a CR followed by LF is one line break (8.1, 8.3).
+    /// A paragraph of CorelDRAW 4 to 6 text: one-byte characters split into runs by their run style index; a CR followed by LF
+    /// is one line break (8.1, 8.3).
     /// </summary>
-    internal static CdrTextParagraph OldParagraph(uint style, ReadOnlySpan<byte> characters, ReadOnlySpan<int> runOf, List<CdrRunStyle> runs, Func<ushort, CdrFont?> fonts)
+    internal static CdrTextParagraph OldParagraph(uint style, ReadOnlySpan<byte> characters, ReadOnlySpan<int> runOf, List<CdrRunStyle> runs)
     {
         List<CdrTextRun> result = [];
-        StringBuilder current = new();
+        RunBuilder current = new();
         int currentRun = -1;
         for (int i = 0; i < characters.Length; i++)
         {
@@ -377,29 +392,166 @@ internal static class CdrText
             }
 
             int run = runOf[i];
-            CdrRunStyle runStyle = run < runs.Count ? runs[run] : CdrRunStyle.None;
-            ushort charset = runStyle.Charset ?? (runStyle.Font is ushort f && fonts(f) is { } font ? font.Charset : (ushort)0);
-            bool symbol = runStyle.Font is ushort sf && fonts(sf) is { Name: "Symbol" };
-            string character = symbol ? Symbol(characters[i]).ToString() : Decode(characters.Slice(i, 1), charset);
             if (run != currentRun && current.Length > 0)
             {
-                result.Add(new CdrTextRun(current.ToString(), currentRun >= 0 && currentRun < runs.Count ? runs[currentRun] : CdrRunStyle.None));
-                current.Clear();
+                current.Take(result, currentRun, runs);
             }
 
             currentRun = run;
-            current.Append(character);
+            current.OneByte(characters[i]);
         }
 
         if (current.Length > 0)
         {
-            result.Add(new CdrTextRun(current.ToString(), currentRun >= 0 && currentRun < runs.Count ? runs[currentRun] : CdrRunStyle.None));
+            current.Take(result, currentRun, runs);
         }
 
         return new CdrTextParagraph(style, CdrRunStyle.None, result, null);
     }
 
-    private static (List<uint>, List<CdrTextParagraph>) ReadBinary(ref CdrData data, Func<ushort, CdrFont?> fonts)
+    /// <summary>
+    /// A paragraph with its one-byte characters decoded (9.2): each run's in the charset the run sets, or its font's, else what
+    /// <paramref name="baseStyle"/> (the paragraph's and object's styles) gives. Consecutive bytes are decoded together, so
+    /// that a double-byte character is one character, which keeps the place of its first byte when the text is fitted.
+    /// </summary>
+    public static CdrTextParagraph Decoded(CdrTextParagraph paragraph, CdrRunStyle baseStyle, Func<ushort, CdrFont?> fonts)
+    {
+        if (paragraph.Runs.TrueForAll(r => r.OneByte is null))
+        {
+            return paragraph;
+        }
+
+        List<CdrFittedChar>? places = paragraph.Fitted is null ? null : [];
+        List<CdrTextRun> runs = [];
+        int position = 0;
+        foreach (CdrTextRun run in paragraph.Runs)
+        {
+            CdrFont? font = (run.Style.Font ?? baseStyle.Font) is ushort f ? fonts(f) : null;
+            ushort charset = run.Style.Charset ?? (run.Style.Font is not null ? font?.Charset ?? 0 : baseStyle.Charset ?? font?.Charset ?? 0);
+            bool symbol = font is { Name: "Symbol" };
+
+            // ASCII reads the same in every code page but the symbol ones, so such a run stands as it is.
+            if (!symbol && charset != 2 && Ascii.IsValid(run.Text))
+            {
+                for (int i = 0; places is not null && i < run.Text.Length; i++)
+                {
+                    places.Add(position + i < paragraph.Fitted!.Count ? paragraph.Fitted[position + i] : default);
+                }
+
+                runs.Add(run);
+                position += run.Text.Length;
+                continue;
+            }
+
+            StringBuilder text = new(run.Text.Length);
+            for (int i = 0; i < run.Text.Length;)
+            {
+                if (run.OneByte is null || !run.OneByte[i])
+                {
+                    Add(run.Text.AsSpan(i, 1), i);
+                    i++;
+                    continue;
+                }
+
+                int end = i;
+                while (end < run.Text.Length && run.OneByte[end])
+                {
+                    end++;
+                }
+
+                byte[] bytes = new byte[end - i];
+                for (int k = 0; k < bytes.Length; k++)
+                {
+                    bytes[k] = (byte)run.Text[i + k];
+                }
+
+                if (symbol)
+                {
+                    for (int k = 0; k < bytes.Length; k++)
+                    {
+                        char sign = Symbol(bytes[k]);
+                        Add(new ReadOnlySpan<char>(in sign), i + k);
+                    }
+                }
+                else if (places is null)
+                {
+                    text.Append(Decode(bytes, charset));
+                }
+                else
+                {
+                    for (int k = 0, length; k < bytes.Length; k += length)
+                    {
+                        length = k + 1 < bytes.Length && IsLeadByte(bytes[k], charset) ? 2 : 1;
+                        Add(Decode(bytes.AsSpan(k, length), charset), i + k);
+                    }
+                }
+
+                i = end;
+            }
+
+            runs.Add(new CdrTextRun(text.ToString(), run.Style));
+            position += run.Text.Length;
+
+            void Add(ReadOnlySpan<char> characters, int source)
+            {
+                text.Append(characters);
+                if (places is not null)
+                {
+                    CdrFittedChar place = position + source < paragraph.Fitted!.Count ? paragraph.Fitted[position + source] : default;
+                    for (int k = 0; k < characters.Length; k++)
+                    {
+                        places.Add(place);
+                    }
+                }
+            }
+        }
+
+        return paragraph with { Runs = runs, Fitted = places };
+    }
+
+    /// <summary>Whether a byte starts a two-byte character in the code page of a Japanese, Korean or Chinese charset.</summary>
+    private static bool IsLeadByte(byte b, ushort charset) => charset switch
+    {
+        0x80 => b is >= 0x81 and <= 0x9F or >= 0xE0 and <= 0xFC,
+        0x81 or 0x86 or 0x88 => b is >= 0x81 and <= 0xFE,
+        _ => false,
+    };
+
+    /// <summary>A run being read: its characters and which of them are still bytes.</summary>
+    private sealed class RunBuilder
+    {
+        private readonly StringBuilder _text = new();
+        private readonly List<bool> _oneByte = [];
+        private bool _anyByte;
+
+        public int Length => _text.Length;
+
+        public void OneByte(byte b)
+        {
+            _text.Append((char)b);
+            _oneByte.Add(true);
+            _anyByte = true;
+        }
+
+        public void Text(string characters)
+        {
+            _text.Append(characters);
+            for (int i = 0; i < characters.Length; i++)
+            {
+                _oneByte.Add(false);
+            }
+        }
+
+        public void Take(List<CdrTextRun> runs, int run, List<CdrRunStyle> styles)
+        {
+            runs.Add(new CdrTextRun(_text.ToString(), run >= 0 && run < styles.Count ? styles[run] : CdrRunStyle.None, _anyByte ? [.. _oneByte] : null));
+            _text.Clear();
+            _oneByte.Clear();
+            _anyByte = false;
+        }
+    }
+
+    private static (List<uint>, List<CdrTextParagraph>) ReadBinary(ref CdrData data)
     {
         int v = data.Version;
         uint frameFlag = data.U32();
@@ -453,7 +605,7 @@ internal static class CdrText
                 runs.Add(ReadRunStyle(ref data));
             }
 
-            paragraphs.Add(ReadCharacters(ref data, style, CdrRunStyle.None, runs, fitted, fonts));
+            paragraphs.Add(ReadCharacters(ref data, style, CdrRunStyle.None, runs, fitted));
         }
 
         return (frames, paragraphs);
@@ -533,7 +685,7 @@ internal static class CdrText
     /// A paragraph's characters (9.4, step 3d of 9.5): the descriptors, the bytes, a zero byte and, for fitted text, each
     /// character's place; split into runs by the descriptors' run index.
     /// </summary>
-    private static CdrTextParagraph ReadCharacters(ref CdrData data, uint style, CdrRunStyle paragraphDefault, List<CdrRunStyle> runs, bool fitted, Func<ushort, CdrFont?> fonts)
+    private static CdrTextParagraph ReadCharacters(ref CdrData data, uint style, CdrRunStyle paragraphDefault, List<CdrRunStyle> runs, bool fitted)
     {
         int v = data.Version;
         int descriptorSize = v >= 1200 ? 8 : 4;
@@ -570,46 +722,47 @@ internal static class CdrText
         }
 
         List<CdrTextRun> result = [];
-        StringBuilder current = new();
+        RunBuilder current = new();
         int currentRun = -1, position = 0;
         foreach (ulong descriptor in descriptors)
         {
             int run = (int)((descriptor >> 16) & 0xFE) / 2;
-            CdrRunStyle runStyle = run < runs.Count ? runs[run] : CdrRunStyle.None;
-            string character;
+            if (run != currentRun && current.Length > 0)
+            {
+                current.Take(result, currentRun, runs);
+            }
+
+            currentRun = run;
             if ((descriptor & 1) != 0)
             {
-                character = position + 2 <= text.Length ? ((char)BinaryPrimitives.ReadUInt16LittleEndian(text[position..])).ToString() : "";
+                if (position + 2 <= text.Length)
+                {
+                    current.Text(((char)BinaryPrimitives.ReadUInt16LittleEndian(text[position..])).ToString());
+                }
+
                 position += 2;
             }
             else
             {
-                ushort charset = runStyle.Charset ?? paragraphDefault.Charset ?? (runStyle.Font is ushort f && fonts(f) is { } font ? font.Charset : (ushort)0);
-                bool symbol = runStyle.Font is ushort sf && fonts(sf) is { Name: "Symbol" };
-                character = position < text.Length ? symbol ? Symbol(text[position]).ToString() : Decode(text.Slice(position, 1), charset) : "";
+                if (position < text.Length)
+                {
+                    current.OneByte(text[position]);
+                }
+
                 position += 1;
             }
-
-            if (run != currentRun && current.Length > 0)
-            {
-                result.Add(new CdrTextRun(current.ToString(), currentRun < runs.Count && currentRun >= 0 ? runs[currentRun] : CdrRunStyle.None));
-                current.Clear();
-            }
-
-            currentRun = run;
-            current.Append(character);
         }
 
         if (current.Length > 0)
         {
-            result.Add(new CdrTextRun(current.ToString(), currentRun < runs.Count && currentRun >= 0 ? runs[currentRun] : CdrRunStyle.None));
+            current.Take(result, currentRun, runs);
         }
 
         return new CdrTextParagraph(style, paragraphDefault, result, places);
     }
 
     /// <summary>A text body of X6 and later (9.5): the run styles are JSON strings.</summary>
-    private static (List<uint>, List<CdrTextParagraph>) ReadJson(ref CdrData data, Func<ushort, CdrFont?> fonts)
+    private static (List<uint>, List<CdrTextParagraph>) ReadJson(ref CdrData data)
     {
         int v = data.Version;
         uint frameFlag = data.U32();
@@ -660,7 +813,7 @@ internal static class CdrText
                 runs.Add(flag1 != 0 || (flag2 & 0x04) != 0 ? JsonStyle(JsonString(ref data), paragraphDefault) : paragraphDefault);
             }
 
-            paragraphs.Add(ReadCharacters(ref data, style, paragraphDefault, runs, fitted, fonts));
+            paragraphs.Add(ReadCharacters(ref data, style, paragraphDefault, runs, fitted));
         }
 
         return (frames, paragraphs);
@@ -699,6 +852,8 @@ internal static class CdrText
             uint? styleWord = null, align = null;
             int? x = null, y = null;
             CdrColor? color = null;
+            bool oneColorFill = false;
+            bool? onlyBold = null, onlyItalic = null;
             if (Child(root, "character") is { } character)
             {
                 if (Child(character, "latin") is { } latin)
@@ -708,19 +863,40 @@ internal static class CdrText
                     size = Number(latin, "size") is double s && s > 0 ? s / 254000 : null;
                     double? weight = Number(latin, "weight");
                     double? italic = Number(latin, "italic");
-                    if (weight is not null || italic is not null)
+                    bool? bold = weight is double w ? ((int)w & 0x1000) != 0 : null;
+                    bool? slanted = italic is double it ? it != 0 : null;
+                    if (bold is not null || slanted is not null)
                     {
-                        bool bold = weight is double w && ((int)w & 0x1000) != 0;
-                        bool slanted = italic is double it && it != 0;
-                        styleWord = bold ? slanted ? 0x2000u : 0x1000u : slanted ? 0x80u : 0x40u;
+                        // A run string changes only the fields it holds; where one is missing, the style word below gives it,
+                        // and without one below, the given field alone is carried to the paragraph's style.
+                        uint? below = baseStyle.StyleWord;
+                        bool? fullBold = bold ?? baseStyle.Bold ?? (below is null ? null : below is 0x1000 or 0x2000);
+                        bool? fullSlanted = slanted ?? baseStyle.Italic ?? (below is null ? null : below is 0x80 or 0x2000);
+                        if (fullBold is bool isBold && fullSlanted is bool isSlanted)
+                        {
+                            styleWord = isBold ? isSlanted ? 0x2000u : 0x1000u : isSlanted ? 0x80u : 0x40u;
+                        }
+                        else
+                        {
+                            (onlyBold, onlyItalic) = (bold, slanted);
+                        }
                     }
                 }
 
                 x = Number(character, "h_shift") is double h ? (int)h : null;
                 y = Number(character, "v_shift") is double vs ? (int)vs : null;
-                if (Child(character, "fill") is { } fill && Number(fill, "type") is double type && type == 1 && Text(fill, "primaryColor") is { } primary)
+                if (Child(character, "fill") is { } fill && Number(fill, "type") is double type)
                 {
-                    color = CdrColor.Parse(primary);
+                    // Fill types as in 5.1: 0 is none, 1 uniform; the others are drawn in their first colour.
+                    if (type == 0)
+                    {
+                        color = CdrColor.NoFill;
+                    }
+                    else if (Text(fill, "primaryColor") is { } primary)
+                    {
+                        color = CdrColor.Parse(primary);
+                        oneColorFill = type != 1;
+                    }
                 }
             }
 
@@ -735,7 +911,7 @@ internal static class CdrText
                 charset ??= set != 0 ? set : null;
             }
 
-            return baseStyle.Over(new CdrRunStyle { FontName = fontName, Charset = charset, Size = size, StyleWord = styleWord, XShift = x, YShift = y, Color = color, Align = align });
+            return baseStyle.Over(new CdrRunStyle { FontName = fontName, Charset = charset, Size = size, StyleWord = styleWord, Bold = onlyBold, Italic = onlyItalic, XShift = x, YShift = y, Color = color, OneColorFill = oneColorFill, Align = align });
         }
         catch (Exception e) when (e is JsonException or InvalidOperationException)
         {

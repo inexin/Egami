@@ -122,7 +122,7 @@ internal sealed class SvgContentCredentialsFile
                 Open open = stack[^1];
                 stack.RemoveAt(stack.Count - 1);
                 Span span = new(open.Name, open.Start, open.StartTagEnd, false, lt, gt + 1, -1);
-                Close(open.Depth, span, stack.Count > 0 ? stack[^1].Name : "");
+                Close(open.Depth, span, stack);
                 continue;
             }
 
@@ -181,7 +181,7 @@ internal sealed class SvgContentCredentialsFile
 
             if (selfClosing)
             {
-                Close(depth, new Span(name, lt, end + 1, true, end + 1, end + 1, slash), stack.Count > 0 ? stack[^1].Name : "");
+                Close(depth, new Span(name, lt, end + 1, true, end + 1, end + 1, slash), stack);
             }
             else
             {
@@ -200,20 +200,33 @@ internal sealed class SvgContentCredentialsFile
         }
     }
 
-    private void Close(int depth, Span span, string parent)
+    /// <summary>Whether a prefix ("" for none) on a tag means the C2PA namespace, by its own declarations or those around it.</summary>
+    private bool InC2pa(Span span, string prefix, List<Open> around)
+    {
+        for (int i = around.Count; i >= 0; i--)
+        {
+            (int start, int end) = i == around.Count ? (span.Start, span.StartTagEnd) : (around[i].Start, around[i].StartTagEnd);
+            (bool toC2pa, bool elsewhere) = Binds(Encoding.UTF8.GetString(_bytes, start, end - start), prefix);
+            if (toC2pa || elsewhere)
+            {
+                return toC2pa;
+            }
+        }
+
+        return false;
+    }
+
+    private void Close(int depth, Span span, List<Open> around)
     {
         string local = LocalName(span.Name);
         if (depth == 1 && local == "metadata" && Metadata is null)
         {
             Metadata = span;
         }
-        else if (depth == 2 && local == "manifest" && LocalName(parent) == "metadata")
+        else if (depth == 2 && local == "manifest" && around.Count > 0 && LocalName(around[^1].Name) == "metadata")
         {
-            string tag = Encoding.UTF8.GetString(_bytes, span.Start, span.StartTagEnd - span.Start);
             string prefix = span.Name.Contains(':', StringComparison.Ordinal) ? span.Name[..span.Name.IndexOf(':', StringComparison.Ordinal)] : "";
-            (bool onElement, _) = Binds(tag, prefix);
-            bool onRoot = prefix == "c2pa" && RootBindsPrefix;
-            if (onElement || onRoot || (prefix.Length == 0 && tag.Contains("xmlns=\"" + Namespace + "\"", StringComparison.Ordinal)))
+            if (InC2pa(span, prefix, around))
             {
                 Manifests.Add(span);
                 ManifestName = span.Name;
@@ -283,5 +296,5 @@ internal sealed class SvgContentCredentialsFile
     }
 
     private static readonly Regex Declaration = new(
-        """\sxmlns:([^\s=]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
+        """\sxmlns(?::([^\s=]+))?\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);
 }

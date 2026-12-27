@@ -104,6 +104,9 @@ public sealed partial class SvgDocument
     /// <summary>Gets a value indicating whether the root svg element has no namespace, so elements in none are read as SVG.</summary>
     internal bool NoNamespace => Root.Namespace is null;
 
+    /// <summary>Gets or sets what context-fill and context-stroke stand for outside any marker or use: a glyph's text paint.</summary>
+    internal Resolving.SvgContextPaint? OuterPaint { get; set; }
+
     /// <summary>Gets a number that changes whenever the tree is edited.</summary>
     internal int Version { get; private set; }
 

@@ -177,7 +177,11 @@ internal static partial class OdgPainter
     /// <summary>The shape's silhouette in the shadow colour, moved by the offset on the page and blurred.</summary>
     private static void DrawShadow(Canvas canvas, OdgShape shape, OdgShadow shadow, float pixelsPerPoint)
     {
-        Paint paint = new SolidPaint(shadow.Color)
+        // Parts that overlap make one silhouette: a translucent shadow is drawn opaque, then faded as a whole.
+        int parts = shape.Outlines.Sum(o => (o.Fill && shape.Fill is not null ? 1 : 0) + (o.Stroke && shape.Stroke is not null ? 1 : 0))
+            + (shape.Picture is not null && shape.Fill is null ? 1 : 0);
+        bool together = shadow.Color.A < 1 && parts > 1;
+        Paint paint = new SolidPaint(together ? Opaque(shadow.Color) : shadow.Color)
         {
             Blur = Softness(shadow.Blur, pixelsPerPoint),
         };
@@ -187,6 +191,11 @@ internal static partial class OdgPainter
         {
             canvas.Translate(shadow.Offset.X, shadow.Offset.Y);
             canvas.Concat(shape.Transform);
+            if (together)
+            {
+                SaveTranslucent(canvas, shape, shadow.Color.A, shadow.Blur, shape.Stroke?.Width ?? 0);
+            }
+
             foreach (OdgOutline outline in shape.Outlines)
             {
                 if (outline.Fill && shape.Fill is not null)
@@ -214,17 +223,52 @@ internal static partial class OdgPainter
     /// <summary>A glow: the outline widened by the radius in the glow colour, softened, behind the shape.</summary>
     private static void DrawGlow(Canvas canvas, OdgShape shape, OdgGlow glow, float pixelsPerPoint)
     {
-        Paint paint = new SolidPaint(glow.Color) { Blur = Softness(glow.Radius, pixelsPerPoint) };
+        int parts = shape.Outlines.Sum(o => o.Fill && shape.Fill is not null ? 2 : 1);
+        bool together = glow.Color.A < 1 && parts > 1;
+        Paint paint = new SolidPaint(together ? Opaque(glow.Color) : glow.Color) { Blur = Softness(glow.Radius, pixelsPerPoint) };
         Stroke wide = new(glow.Radius * 2) { Join = LineJoin.Round, Cap = LineCap.Round };
-        foreach (OdgOutline outline in shape.Outlines)
+        int count = canvas.Save();
+        try
         {
-            if (outline.Fill && shape.Fill is not null)
+            if (together)
             {
-                canvas.FillPath(outline.Path, paint);
+                SaveTranslucent(canvas, shape, glow.Color.A, glow.Radius, glow.Radius * 2);
             }
 
-            canvas.StrokePath(outline.Path, wide, paint);
+            foreach (OdgOutline outline in shape.Outlines)
+            {
+                if (outline.Fill && shape.Fill is not null)
+                {
+                    canvas.FillPath(outline.Path, paint);
+                }
+
+                canvas.StrokePath(outline.Path, wide, paint);
+            }
         }
+        finally
+        {
+            canvas.RestoreToCount(count);
+        }
+    }
+
+    private static RgbaF32 Opaque(RgbaF32 color) => new(color.R, color.G, color.B, 1);
+
+    /// <summary>A layer at an opacity, big enough for a shape's outlines stroked at a width and blurred by a radius.</summary>
+    private static void SaveTranslucent(Canvas canvas, OdgShape shape, float opacity, float blur, float width)
+    {
+        RectF bounds = shape.Box;
+        foreach (OdgOutline outline in shape.Outlines)
+        {
+            bounds = bounds.Union(outline.Path.Bounds);
+        }
+
+        if (shape.Picture is { } picture)
+        {
+            bounds = bounds.Union(picture.Destination);
+        }
+
+        float reach = (3 * Math.Max(0, blur)) + (4 * Math.Max(0, width)) + 2;
+        canvas.SaveLayer(new LayerOptions { Opacity = opacity, Bounds = bounds.Inflate(reach, reach) });
     }
 
     /// <summary>The blur of a shadow or glow radius in points, or null for none.</summary>
@@ -316,7 +360,9 @@ internal static partial class OdgPainter
             {
                 Opacity = look.Opacity,
                 Bounds = path.Bounds,
-                Mask = new SoftMask(m => FillGradient(m, Path.Rect(box), mask, box, 1), SoftMaskKind.Luminosity),
+
+                // A custom shape may reach outside its box, where the gradient carries on.
+                Mask = new SoftMask(m => FillGradient(m, Path.Rect(box.Union(path.Bounds).Inflate(1, 1)), mask, box, 1), SoftMaskKind.Luminosity),
             });
 
             try
@@ -492,20 +538,14 @@ internal static partial class OdgPainter
             opacity *= 0.35f;
         }
 
-        Paint? paint = null;
-        if (opacity < 1 || look.Mode is OdgColorMode.Greyscale or OdgColorMode.Mono or OdgColorMode.Watermark)
+        // The colour mode is applied to a layer, so that it reaches vector pictures as well as raster ones.
+        bool grey = look.Mode is OdgColorMode.Greyscale or OdgColorMode.Mono or OdgColorMode.Watermark;
+        if (look.Mode == OdgColorMode.Mono)
         {
-            paint = new SolidPaint(new RgbaF32(0, 0, 0, 1)) { Opacity = opacity };
-            if (look.Mode is OdgColorMode.Greyscale or OdgColorMode.Mono or OdgColorMode.Watermark)
-            {
-                paint = paint.WithColorMatrix(ColorMatrix.Grayscale());
-            }
-
-            if (look.Mode == OdgColorMode.Mono)
-            {
-                render.Report.Warn("Odg.MonoPicture", "Black and white pictures (draw:color-mode mono) are drawn in greys.");
-            }
+            render.Report.Warn("Odg.MonoPicture", "Black and white pictures (draw:color-mode mono) are drawn in greys.");
         }
+
+        Paint? paint = !grey && opacity < 1 ? new SolidPaint(new RgbaF32(0, 0, 0, 1)) { Opacity = opacity } : null;
 
         RectF destination = look.Destination;
         int count = canvas.Save();
@@ -515,6 +555,16 @@ internal static partial class OdgPainter
             {
                 Vector2 centre = destination.Center;
                 canvas.Concat(Matrix3x2.CreateScale(look.MirrorX ? -1 : 1, look.MirrorY ? -1 : 1, centre));
+            }
+
+            if (grey)
+            {
+                canvas.SaveLayer(new LayerOptions
+                {
+                    Opacity = opacity,
+                    Bounds = destination,
+                    Filter = ops => ops.ApplyFilter(ColorFilter.Matrix(ColorMatrix.Grayscale())),
+                });
             }
 
             look.Picture.Draw(canvas, destination, look.Crop, paint, render);

@@ -8,7 +8,8 @@ namespace Egami.Css;
 internal sealed class CssVariables(
     Dictionary<string, IReadOnlyList<CssComponentValue>> raw,
     Dictionary<string, IReadOnlyList<CssComponentValue>?> own,
-    CssComputedStyle? parent)
+    CssComputedStyle? parent,
+    CssCascadedStyle cascaded)
 {
     // Substitution results of more than this many component values, counted at every depth, are invalid, which stops
     // exponential growth.
@@ -26,9 +27,17 @@ internal sealed class CssVariables(
     private readonly Dictionary<string, IReadOnlyList<CssComponentValue>> _raw = raw;
     private readonly Dictionary<string, IReadOnlyList<CssComponentValue>?> _own = own;
     private readonly CssComputedStyle? _parent = parent;
-    private readonly Dictionary<string, int> _state = new(StringComparer.Ordinal);
-    private readonly List<string> _stack = [];
-    private readonly HashSet<string> _cyclic = new(StringComparer.Ordinal);
+    private readonly CssCascadedStyle _cascaded = cascaded;
+
+    // Tarjan's strongly connected components: the properties of one component are all in a cycle with each other. _open
+    // holds the lowest index each property on the stack reaches; a property in _done has its value.
+    // All three are made when the first custom property is resolved: most elements declare none.
+    private Dictionary<string, (int Index, int Low)>? _open;
+    private HashSet<string>? _done;
+    private List<string>? _stack;
+    private Dictionary<string, (CssDeclaration Declaration, CssOrigin Origin)>? _rolledBack;
+    private int _visited;
+    private int _depth;
     private int _remaining = MaxTotalLength;
 
     public static bool ContainsVar(IReadOnlyList<CssComponentValue> values)
@@ -67,46 +76,132 @@ internal sealed class CssVariables(
 
     private void Resolve(string name)
     {
-        _state.TryGetValue(name, out int state);
-        if (state == 2)
+        _open ??= new(StringComparer.Ordinal);
+        _done ??= new(StringComparer.Ordinal);
+        _stack ??= [];
+        if (_done.Contains(name) || _open.ContainsKey(name))
         {
             return;
         }
 
-        if (state == 1)
+        if (_depth >= MaxDepth)
         {
-            int index = _stack.LastIndexOf(name);
-            for (int i = index; i < _stack.Count; i++)
-            {
-                _cyclic.Add(_stack[i]);
-            }
-
-            return;
-        }
-
-        IReadOnlyList<CssComponentValue> value = _raw[name];
-        if (_stack.Count >= MaxDepth)
-        {
-            _state[name] = 2;
+            _done.Add(name);
             _own[name] = null;
             return;
         }
 
-        _state[name] = 1;
+        IReadOnlyList<CssComponentValue> value = _raw[name];
+        int index = _visited++;
+        int low = index;
+        bool refersToItself = false;
+        _open[name] = (index, low);
         _stack.Add(name);
         List<string> references = [];
         CollectReferences(value, references);
         foreach (string reference in references)
         {
-            if (_raw.ContainsKey(reference))
+            if (!_raw.ContainsKey(reference))
             {
-                Resolve(reference);
+                continue;
+            }
+
+            refersToItself |= reference == name;
+            _depth++;
+            Resolve(reference);
+            _depth--;
+            if (_open.TryGetValue(reference, out (int Index, int Low) open))
+            {
+                low = Math.Min(low, open.Low);
             }
         }
 
-        _stack.RemoveAt(_stack.Count - 1);
-        _state[name] = 2;
-        _own[name] = _cyclic.Contains(name) ? null : (ContainsVar(value) ? Substitute(value) : value);
+        if (low < index)
+        {
+            _open[name] = (index, low);
+            return;
+        }
+
+        // 'name' is the first of its component; the others are above it on the stack.
+        bool cyclic = refersToItself || _stack[^1] != name;
+        string member;
+        do
+        {
+            member = _stack[^1];
+            _stack.RemoveAt(_stack.Count - 1);
+            _open.Remove(member);
+            _done.Add(member);
+            if (cyclic)
+            {
+                _own[member] = null;
+            }
+        }
+        while (member != name);
+
+        if (!cyclic)
+        {
+            Assign(name, ContainsVar(value) ? Substitute(value) : value);
+        }
+    }
+
+    // A value that is only a CSS-wide keyword after substitution acts as the keyword (CSS Variables 1 section 3).
+    private void Assign(string name, IReadOnlyList<CssComponentValue>? value)
+    {
+        switch (value is null ? null : CssCascade.SubstitutedKeyword(value))
+        {
+            case null:
+                _own[name] = value;
+                break;
+            case "initial":
+                _own[name] = null;
+                break;
+            case "revert" or "revert-layer":
+                RollBack(name);
+                break;
+            default:
+                _own[name] = _parent?.Lookup(name);
+                break;
+        }
+    }
+
+    private void RollBack(string name)
+    {
+        CssDeclaration? declaration;
+        CssOrigin origin;
+        if (_rolledBack is not null && _rolledBack.TryGetValue(name, out (CssDeclaration Declaration, CssOrigin Origin) earlier))
+        {
+            (declaration, origin) = earlier;
+        }
+        else
+        {
+            _cascaded.TryGetDeclaration(name, out declaration, out origin);
+            while (declaration is not null && CssCascade.IsCssWideKeyword(declaration.Value) is "revert" or "revert-layer")
+            {
+                declaration = origin == CssOrigin.UserAgent ? null : _cascaded.GetRolledBack(name, origin, out origin);
+            }
+        }
+
+        do
+        {
+            declaration = origin == CssOrigin.UserAgent ? null : _cascaded.GetRolledBack(name, origin, out origin);
+        }
+        while (declaration is not null && CssCascade.IsCssWideKeyword(declaration.Value) is "revert" or "revert-layer");
+
+        switch (declaration is null ? "unset" : CssCascade.IsCssWideKeyword(declaration.Value))
+        {
+            case null:
+                (_rolledBack ??= new(StringComparer.Ordinal))[name] = (declaration!, origin);
+                _raw[name] = declaration!.Value;
+                _done!.Remove(name);
+                Resolve(name);
+                break;
+            case "initial":
+                _own[name] = null;
+                break;
+            default:
+                _own[name] = _parent?.Lookup(name);
+                break;
+        }
     }
 
     // Every custom property a value refers to, including inside var() fallbacks.

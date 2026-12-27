@@ -99,9 +99,11 @@ public sealed partial class Typeface
     {
         get
         {
-            if (Os2.XHeight > 0)
+            // An instance of a variable face takes the x-height MVAR gives it there, as its extents do.
+            float xHeight = Os2.XHeight + (_instance?.Mvar("xhgt") ?? 0);
+            if (Os2.XHeight > 0 && xHeight > 0)
             {
-                return Os2.XHeight;
+                return xHeight;
             }
 
             ushort x = GetGlyph('x');

@@ -65,6 +65,7 @@ internal static class SvgXmlReader
         Stack<SvgElement> open = new();
         long elements = 0;
         long defaults = 0;
+        long items = 0;
 
         // Adjacent text items of the same kind join (entity expansion can split them): the run is collected and added once.
         SvgTextContent? run = null;
@@ -78,6 +79,14 @@ internal static class SvgXmlReader
             if (run is not null && reader.NodeType is XmlNodeType.Element or XmlNodeType.EndElement)
             {
                 Flush();
+            }
+
+            // Text, comments and processing instructions are kept too: a few bytes each in the file, much more in memory.
+            if (reader.NodeType is XmlNodeType.Text or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace
+                    or XmlNodeType.CDATA or XmlNodeType.Comment or XmlNodeType.ProcessingInstruction
+                && ++items > limits.MaxElements * 4)
+            {
+                throw new SvgException(line, column, $"The file has more than {limits.MaxElements * 4:N0} text items, comments and processing instructions, the most a document may hold.");
             }
 
             switch (reader.NodeType)

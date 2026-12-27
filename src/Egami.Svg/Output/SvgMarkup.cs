@@ -9,6 +9,7 @@ internal sealed class SvgNumbers
 {
     private readonly string _format;
     private readonly string _fine;
+    private readonly string _offset;
     private readonly int _precision;
     private readonly int _finePrecision;
 
@@ -18,6 +19,7 @@ internal sealed class SvgNumbers
         _finePrecision = Math.Min(9, precision + 4);
         _format = precision == 0 ? "0" : "0." + new string('#', precision);
         _fine = "0." + new string('#', _finePrecision);
+        _offset = "0." + new string('#', Math.Max(4, precision));
     }
 
     /// <summary>A number at the chosen precision.</summary>
@@ -25,6 +27,9 @@ internal sealed class SvgNumbers
 
     /// <summary>A number with four more decimals, for a transform's scale and rotation, which multiply every coordinate.</summary>
     public string Fine(double value) => Format(value, _finePrecision, _fine);
+
+    /// <summary>A gradient stop's offset, a fraction rather than a coordinate: four decimals at least.</summary>
+    public string Offset(double value) => Format(value, Math.Max(4, _precision), _offset);
 
     /// <summary>A color channel or opacity, 0 to 1, with four decimals at most.</summary>
     public static string Unit(float value) => Format(Math.Clamp(value, 0, 1), 4, "0.####");
@@ -42,12 +47,33 @@ internal sealed class SvgNumbers
             return $"translate({F(m.M31)} {F(m.M32)})";
         }
 
-        return $"matrix({Fine(m.M11)} {Fine(m.M12)} {Fine(m.M21)} {Fine(m.M22)} {F(m.M31)} {F(m.M32)})";
+        float x = MathF.Max(MathF.Abs(m.M11), MathF.Abs(m.M12)), y = MathF.Max(MathF.Abs(m.M21), MathF.Abs(m.M22));
+        return $"matrix({Scale(m.M11, x)} {Scale(m.M12, x)} {Scale(m.M21, y)} {Scale(m.M22, y)} {F(m.M31)} {F(m.M32)})";
+    }
+
+    /// <summary>
+    /// A scale or rotation entry of an axis whose largest entry is <paramref name="largest"/>: as <see cref="Fine"/>, and with
+    /// more decimals for a small axis, so that it keeps at least seven significant digits whatever the precision.
+    /// </summary>
+    private string Scale(double value, double largest)
+    {
+        int decimals = largest is > 0 and < 1 ? 6 - (int)Math.Floor(Math.Log10(largest)) : 0;
+        if (decimals <= _finePrecision)
+        {
+            return Fine(value);
+        }
+
+        return decimals <= 15
+            ? Format(value, decimals, "0." + new string('#', decimals))
+            : value.ToString("G7", CultureInfo.InvariantCulture);
     }
 
     /// <summary>A color as #rrggbb, its channels clamped.</summary>
     public static string Color(float r, float g, float b)
         => string.Create(CultureInfo.InvariantCulture, $"#{Byte(r):x2}{Byte(g):x2}{Byte(b):x2}");
+
+    /// <summary>A color's channels as 0xRRGGBB, clamped.</summary>
+    public static int ColorValue(float r, float g, float b) => (Byte(r) << 16) | (Byte(g) << 8) | Byte(b);
 
     private static int Byte(float v) => (int)MathF.Round(Math.Clamp(float.IsFinite(v) ? v : 0, 0, 1) * 255);
 

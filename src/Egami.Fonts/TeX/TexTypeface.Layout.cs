@@ -365,7 +365,21 @@ internal sealed partial class TexTypefaceBuilder
     // PairPos format 1 subtables with x advances only.
     private void WriteKerns(SortedDictionary<uint, byte[]> tables)
     {
+        // Where the subtables do not pack together, each is packed on its own, reached by its wrapper's 32-bit offset.
+        if ((KernTable(separate: false, out bool any) ?? (any ? KernTable(separate: true, out _) : null)) is byte[] table)
+        {
+            tables[Tag("GPOS")] = table;
+        }
+        else if (any)
+        {
+            throw new UnsupportedFormatException("The TeX font's kern program does not fit OpenType's offsets.");
+        }
+    }
+
+    private byte[]? KernTable(bool separate, out bool any)
+    {
         var graph = new OtGraph();
+        int group = 0;
         var subtables = new List<OtObject>();
         var firsts = new List<int>();
         var sets = new List<OtObject>();
@@ -392,6 +406,12 @@ internal sealed partial class TexTypefaceBuilder
                 Flush();
             }
 
+            if (separate && firsts.Count == 0)
+            {
+                graph.PushScope();
+                graph.Group = ++group;
+            }
+
             OtWriter set = OtGraph.Writer();
             set.U16(pairs.Count);
             foreach ((int right, int value) in pairs)
@@ -410,10 +430,8 @@ internal sealed partial class TexTypefaceBuilder
             Flush();
         }
 
-        if (subtables.Count > 0)
-        {
-            tables[Tag("GPOS")] = Layout(graph, "kern", [0], [(2, subtables)], extension: 9);
-        }
+        any = subtables.Count > 0;
+        return any ? TryLayout(graph, "kern", [0], [(2, subtables)], extension: 9) : null;
 
         void Flush()
         {
@@ -429,6 +447,12 @@ internal sealed partial class TexTypefaceBuilder
             }
 
             subtables.Add(graph.Add(w));
+            if (separate)
+            {
+                graph.PopScope();
+                graph.Group = 0;
+            }
+
             firsts.Clear();
             sets.Clear();
             size = 0;
@@ -436,7 +460,11 @@ internal sealed partial class TexTypefaceBuilder
     }
 
     // A GSUB or GPOS table: the DFLT and latn scripts with one feature over the lookups given.
-    private static byte[] Layout(OtGraph graph, string tag, List<int> featureLookups, List<(int Type, List<OtObject> Subtables)> lookups, int extension)
+    private static byte[] Layout(OtGraph graph, string tag, List<int> featureLookups, List<(int Type, List<OtObject> Subtables)> lookups, int extension) =>
+        TryLayout(graph, tag, featureLookups, lookups, extension)
+            ?? throw new UnsupportedFormatException($"The TeX font's {tag} program does not fit OpenType's offsets.");
+
+    private static byte[]? TryLayout(OtGraph graph, string tag, List<int> featureLookups, List<(int Type, List<OtObject> Subtables)> lookups, int extension)
     {
         OtWriter language = OtGraph.Writer();
         language.U16(0);
@@ -502,7 +530,6 @@ internal sealed partial class TexTypefaceBuilder
         header.Offset16(graph.Add(features));
         header.Offset16(graph.Add(list));
         OtObject root = graph.Add(header);
-        return OtGraph.Pack(root, breadthFirst: true) ?? OtGraph.Pack(root, breadthFirst: false)
-            ?? throw new UnsupportedFormatException($"The TeX font's {tag} program does not fit OpenType's offsets.");
+        return OtGraph.Pack(root, breadthFirst: true) ?? OtGraph.Pack(root, breadthFirst: false);
     }
 }

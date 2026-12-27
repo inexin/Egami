@@ -26,6 +26,17 @@ internal sealed partial class OdgReader
     /// <summary>The colour of text in the automatic colour, in the shape being read.</summary>
     private Rgba8 _windowColor = new(0, 0, 0, 255);
 
+    private const int MaxKeptStylePairs = 256;
+    private readonly Dictionary<(IReadOnlyDictionary<XName, string>, IReadOnlyDictionary<XName, string>), Dictionary<XName, string>> _over = [];
+
+    // The number each list level last took, for labels that show the levels above; and what each list style's level ended
+    // with, for a list that goes on from the one before.
+    private readonly int[] _listNumbers = new int[MaxTextDepth + 2];
+    private readonly Dictionary<(XElement Style, int Level), int> _continued = [];
+
+    // Whether any text read holds a field that shows something of its page.
+    private bool _hasFields;
+
     // The run being read: its text grows in a builder, so that many short pieces cost their length and no more.
     private readonly StringBuilder _runText = new();
     private string? _runFirst;
@@ -45,11 +56,19 @@ internal sealed partial class OdgReader
         (string family, string? styleName) = StyleOf(owner ?? element);
         IReadOnlyDictionary<XName, string> graphic = _styles.Properties(scope, family, styleName, StyleNs + "graphic-properties");
         _windowColor = WindowColor(graphic);
-        TextScope text = new(
-            scope,
-            _styles.Properties(scope, family, styleName, StyleNs + "text-properties"),
-            _styles.Properties(scope, family, styleName, StyleNs + "paragraph-properties"),
-            _styles.StyleElement(scope, family, styleName, TextNs + "list-style"));
+        IReadOnlyDictionary<XName, string> shapeText = _styles.Properties(scope, family, styleName, StyleNs + "text-properties");
+        IReadOnlyDictionary<XName, string> shapeParagraph = _styles.Properties(scope, family, styleName, StyleNs + "paragraph-properties");
+        // Most shapes hold one empty paragraph, which draws nothing: their paragraph style is not looked up.
+        if ((owner ?? element).Attr(DrawNs, "text-style-name") is { } textStyle && element.Elements().Any(e => e.Name.Namespace == TextNs && !e.IsEmpty))
+        {
+            // The shape's own paragraph style stands over its graphic style, and under each paragraph's.
+            shapeText = Over(shapeText, _styles.Own(scope, "paragraph", textStyle, StyleNs + "text-properties"));
+            shapeParagraph = Over(shapeParagraph, _styles.Own(scope, "paragraph", textStyle, StyleNs + "paragraph-properties"));
+        }
+
+        TextScope text = new(scope, shapeText, shapeParagraph, _styles.StyleElement(scope, family, styleName, TextNs + "list-style"));
+        Array.Clear(_listNumbers);
+        _continued.Clear();
 
         OdgText result = new();
         Walk(element, text, result.Paragraphs, level: -1, listStyle: null, depth: 0);
@@ -68,6 +87,30 @@ internal sealed partial class OdgReader
         if (graphic.Get(StyleNs, "writing-mode") is "tb-rl" or "tb-lr" or "tb")
         {
             _report.Warn("Odg.VerticalText", "Vertical text (style:writing-mode tb-rl) is laid out horizontally.");
+        }
+
+        return result;
+    }
+
+    /// <summary>
+    /// <paramref name="under"/> with <paramref name="over"/>'s properties over it. Shapes mostly share their styles, so the
+    /// results of the first pairs are kept.
+    /// </summary>
+    private IReadOnlyDictionary<XName, string> Over(IReadOnlyDictionary<XName, string> under, IReadOnlyDictionary<XName, string> over)
+    {
+        if (over.Count == 0)
+        {
+            return under;
+        }
+
+        if (!_over.TryGetValue((under, over), out Dictionary<XName, string>? result))
+        {
+            result = new(under);
+            OdgStyles.Overlay(result, over);
+            if (_over.Count < MaxKeptStylePairs)
+            {
+                _over[(under, over)] = result;
+            }
         }
 
         return result;
@@ -124,7 +167,11 @@ internal sealed partial class OdgReader
 
         XElement? style = _styles.ListStyle(shape.Scope, list.Attr(TextNs, "style-name")) ?? listStyle ?? shape.ListStyle;
         int itemLevel = level + 1;
-        int number = 0;
+        int number = StartValue(style, itemLevel) - 1;
+        if (list.Attr(TextNs, "continue-numbering") == "true" && style is not null && _continued.TryGetValue((style, itemLevel), out int last))
+        {
+            number = last;
+        }
         foreach (XElement item in list.Elements())
         {
             bool header = item.Name == TextNs + "list-header";
@@ -135,7 +182,12 @@ internal sealed partial class OdgReader
 
             if (!header)
             {
-                number = OdfUnits.Int(item.Attr(TextNs, "start-value")) is { } start ? start : number + 1;
+                number = OdfUnits.Int(item.Attr(TextNs, "start-value")) is { } start ? start : (int)Math.Min(number + 1L, int.MaxValue);
+                _listNumbers[itemLevel] = number;
+                if (style is not null)
+                {
+                    _continued[(style, itemLevel)] = number;
+                }
             }
 
             bool first = true;
@@ -156,6 +208,34 @@ internal sealed partial class OdgReader
         }
     }
 
+    /// <summary>The number a list level starts at (text:start-value of its level style), 1 by default.</summary>
+    private int StartValue(XElement? listStyle, int level) =>
+        OdfUnits.Int(_styles.Level(listStyle, level + 1)?.Attr(TextNs, "start-value")) ?? 1;
+
+    /// <summary>A list item's number, after the numbers of the levels above that its level shows (text:display-levels).</summary>
+    private string NumberText(XElement listStyle, XElement levelStyle, int level, int number, string format)
+    {
+        int shown = Math.Clamp(OdfUnits.Int(levelStyle.Attr(TextNs, "display-levels")) ?? 1, 1, level + 1);
+        if (shown == 1)
+        {
+            return Numeral(number, format);
+        }
+
+        List<string> parts = [];
+        for (int above = level - shown + 1; above < level; above++)
+        {
+            XElement? style = _styles.Level(listStyle, above + 1);
+            if (style?.Attr(StyleNs, "num-format") is not "" && style?.Name.LocalName == "list-level-style-number")
+            {
+                int value = _listNumbers[above] != 0 ? _listNumbers[above] : StartValue(listStyle, above);
+                parts.Add(Numeral(value, style.Attr(StyleNs, "num-format") ?? "1"));
+            }
+        }
+
+        parts.Add(Numeral(number, format));
+        return string.Join('.', parts);
+    }
+
     private OdgParagraph Paragraph(XElement p, TextScope shape, int level, XElement? listStyle, int? number)
     {
         string? styleName = p.Attr(TextNs, "style-name");
@@ -165,6 +245,16 @@ internal sealed partial class OdgReader
 
         Dictionary<XName, string> textProps = new(shape.Text);
         OdgStyles.Overlay(textProps, _styles.Own(shape.Scope, "paragraph", styleName, StyleNs + "text-properties"));
+
+        // The size is settled in points here, so that a percentage below, or a raised or lowered position, takes it once.
+        float size = DefaultFontSize;
+        if (textProps.Get(FoNs, "font-size") is { } sizeText)
+        {
+            size = sizeText.EndsWith('%') ? (float)(size * (OdfUnits.Percent(sizeText) ?? 100) / 100) : (float)(OdfUnits.Length(sizeText) ?? size);
+        }
+
+        size = size > 0 && float.IsFinite(size) ? size : DefaultFontSize;
+        textProps[FoNs + "font-size"] = size.ToString("R", CultureInfo.InvariantCulture) + "pt";
 
         OdgRunStyle style = RunStyle(textProps, DefaultFontSize);
         OdgParagraph paragraph = new()
@@ -203,16 +293,16 @@ internal sealed partial class OdgReader
 
         if (level >= 0)
         {
-            ListLabel(paragraph, listStyle, level, number, textProps, ownParagraph.ContainsKey(FoNs + "margin-left"));
+            ListLabel(paragraph, listStyle, level, number, textProps, size, ownParagraph.ContainsKey(FoNs + "margin-left"));
         }
 
-        Runs(p, shape.Scope, textProps, style.Size, paragraph.Runs, 0);
+        Runs(p, shape.Scope, textProps, size, paragraph.Runs, 0);
         EndRun(paragraph.Runs);
         return paragraph;
     }
 
     /// <summary>A list item's bullet or number, its style and where it goes, from the list style's level.</summary>
-    private void ListLabel(OdgParagraph paragraph, XElement? listStyle, int level, int? number, Dictionary<XName, string> textProps, bool ownMargin)
+    private void ListLabel(OdgParagraph paragraph, XElement? listStyle, int level, int? number, Dictionary<XName, string> textProps, float size, bool ownMargin)
     {
         XElement? levelStyle = _styles.Level(listStyle, level + 1);
         if (levelStyle is null)
@@ -259,7 +349,6 @@ internal sealed partial class OdgReader
 
         Dictionary<XName, string> labelProps = new(textProps);
         OdgStyles.Merge(labelProps, _styles.Child(levelStyle, StyleNs + "text-properties"));
-        float size = RunStyle(textProps, DefaultFontSize).Size;
         if (levelStyle.Name.LocalName == "list-level-style-bullet")
         {
             string bullet = levelStyle.Attr(TextNs, "bullet-char") ?? "\u2022";
@@ -287,7 +376,9 @@ internal sealed partial class OdgReader
 
             string? prefix = levelStyle.Attr(StyleNs, "num-prefix"), suffix = levelStyle.Attr(StyleNs, "num-suffix");
             TakeText((long)(prefix?.Length ?? 0) + (suffix?.Length ?? 0));
-            paragraph.Label = prefix + Numeral(number.Value, format) + suffix;
+            string digits = NumberText(listStyle!, levelStyle, level, number.Value, format);
+            TakeText(digits.Length);
+            paragraph.Label = prefix + digits + suffix;
         }
         else
         {
@@ -407,7 +498,7 @@ internal sealed partial class OdgReader
                             OdgStyles.Overlay(spanProps, _styles.Own(scope, "text", spanStyle, StyleNs + "text-properties"));
                         }
 
-                        Runs(child, scope, spanProps, style.Size, runs, depth + 1);
+                        Runs(child, scope, spanProps, parentSize, runs, depth + 1);
                         break;
                     }
 
@@ -425,8 +516,21 @@ internal sealed partial class OdgReader
                 case "change-start":
                 case "change-end":
                     break;
+                case "page-number":
+                case "page-count":
+                case "page-name":
+                    {
+                        OdgField field = child.Name.LocalName switch { "page-number" => OdgField.PageNumber, "page-count" => OdgField.PageCount, _ => OdgField.PageName };
+                        EndRun(runs);
+                        string saved = Collapse(child.Value);
+                        TakeText(saved.Length);
+                        runs.Add(new OdgRun(saved, style, field, child.Attr(StyleNs, "num-format")));
+                        _hasFields = true;
+                        break;
+                    }
+
                 default:
-                    // A field (page number, date, author and the like) shows the text it was saved with.
+                    // A field (date, author and the like) shows the text it was saved with.
                     Add(Collapse(child.Value), style);
                     break;
             }
