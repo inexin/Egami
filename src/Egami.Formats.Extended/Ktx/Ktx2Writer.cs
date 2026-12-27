@@ -122,8 +122,11 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
         Target target = Choose(ktx, first);
         bool srgb = ktx.Srgb ?? ktxSource?.IsSrgb ?? ddsSource?.IsSrgb ?? TaggedSrgb(first.Metadata);
 
-        // A format without an sRGB form still says that its values are sRGB encoded; integer and depth data are numbers.
-        bool srgbValues = srgb && !target.IsData;
+        // A format without an sRGB form still says that its values are sRGB encoded; integer and depth data are numbers, and
+        // the BC4, BC5 and EAC blocks mostly hold heights, normals and masks, so only an sRGB tag says otherwise for them.
+        bool srgbValues = srgb && !target.IsData
+            && (first.Metadata.ColorSpace == ColorSpaceHint.Srgb || target.Format is not (KtxTextureFormat.Bc4 or KtxTextureFormat.Bc5
+                or KtxTextureFormat.EacR11 or KtxTextureFormat.EacR11Signed or KtxTextureFormat.EacRg11 or KtxTextureFormat.EacRg11Signed));
         if (srgb && !target.HasSrgb)
         {
             if (ktx.Srgb == true)

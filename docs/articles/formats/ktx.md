@@ -100,7 +100,7 @@ included, unless a swizzle applied on load gave it alpha or colour that format c
 `Effort` runs 0 (fastest) to 6 (best) and defaults to 4. `Srgb` picks a format's _SRGB form; left `null`, it follows the
 source file, or else the raster's tag: an untagged raster is sRGB, as Egami reads it, and a linear one is not. Formats with no
 sRGB form write UNORM; their descriptor still names the sRGB transfer function for sRGB values (not for integer or depth
-formats), with alpha marked linear, so they load tagged as they were. `MipLevels` is 0 for the full chain, made with `MipChain` (premultiplied, in linear light for sRGB), or
+formats, nor for untagged pictures in BC4, BC5 or EAC, which mostly hold heights, normals and masks), with alpha marked linear, so they load tagged as they were. `MipLevels` is 0 for the full chain, made with `MipChain` (premultiplied, in linear light for sRGB), or
 that many; integer and depth formats write mip 0 alone unless a count is given. `Supercompression` is `Zstandard` or `Zlib` with an optional `CompressionLevel`; ETC1S is always BasisLZ. `Cube` makes
 SaveAll write cube maps (six faces a cube, a cube map array for more); without it SaveAll writes a texture array.
 `PremultipliedAlpha` premultiplies the colour and flags it so.

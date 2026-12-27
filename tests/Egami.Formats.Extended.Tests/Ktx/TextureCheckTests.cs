@@ -43,6 +43,19 @@ public class TextureCheckTests
         }
     }
 
+    [Theory]
+    [InlineData(KtxTextureFormat.Bc4)]
+    [InlineData(KtxTextureFormat.Bc5)]
+    [InlineData(KtxTextureFormat.EacRg11)]
+    public void LeavesUntaggedBlocksOfDataLinear(KtxTextureFormat format)
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(4, 4, new Rgba8(128, 128, 255, 255));
+        using MemoryStream saved = new();
+        raster.Save(saved, Ktx2Format.Info, new Ktx2WriterOptions { Format = format });
+        byte[] file = saved.ToArray();
+        Assert.Equal(1, file[BinaryPrimitives.ReadInt32LittleEndian(file.AsSpan(48)) + 14]);
+    }
+
     [Fact]
     public void KeepsALinearRasterLinear()
     {
