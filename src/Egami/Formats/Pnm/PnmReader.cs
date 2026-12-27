@@ -237,7 +237,6 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
     /// <summary>Reads header tokens: whitespace, # comments to the end of the line, decimal numbers and PAM lines.</summary>
     private sealed class HeaderScanner(EgamiInput input)
     {
-        private readonly List<byte> _line = [];
         private long _commentBytes;
 
         public List<string> Comments { get; } = [];
@@ -380,7 +379,8 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
 
         private string ReadLine()
         {
-            _line.Clear();
+            // Made here, not kept: only PAM headers have lines, and other headers should not pay for the list.
+            List<byte> line = new(16);
             bool comment = false;
             bool blank = true;
             while (true)
@@ -388,7 +388,7 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
                 byte b = input.ReadByte();
                 if (b == '\n')
                 {
-                    return GifReader.DecodeText(CollectionsMarshal.AsSpan(_line));
+                    return GifReader.DecodeText(CollectionsMarshal.AsSpan(line));
                 }
 
                 if (blank && !IsSpace(b))
@@ -400,14 +400,14 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
                 // A comment may be as long as the metadata limit allows; other header lines are short.
                 if (comment)
                 {
-                    input.Limits.CheckMetadataBytes(_commentBytes + _line.Count);
+                    input.Limits.CheckMetadataBytes(_commentBytes + line.Count);
                 }
-                else if (_line.Count >= MaxHeaderLine)
+                else if (line.Count >= MaxHeaderLine)
                 {
                     throw input.Corrupt(input.Position, "A PAM header line is too long.");
                 }
 
-                _line.Add(b);
+                line.Add(b);
             }
         }
 
