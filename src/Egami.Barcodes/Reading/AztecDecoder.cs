@@ -1,7 +1,7 @@
+using System.Numerics;
+
 using Egami.Barcodes.ErrorCorrection;
 using Egami.Barcodes.Matrix;
-
-using System.Numerics;
 
 namespace Egami.Barcodes.Reading;
 
