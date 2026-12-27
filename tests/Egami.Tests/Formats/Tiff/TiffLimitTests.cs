@@ -174,6 +174,25 @@ public class TiffLimitTests
         Assert.Equal(16, whole.Width);
     }
 
+    [Theory]
+    [InlineData(32768, TiffLayout.Classic)]
+    [InlineData(40000 * 16, TiffLayout.Big)]
+    [InlineData(int.MaxValue - 15, TiffLayout.Auto)]
+    public void ATileTooLargeToBufferIsAnArgumentError(int size, TiffLayout layout)
+    {
+        using Raster<Rgb8> raster = Raster.Create<Rgb8>(100, 100);
+        TiffWriterOptions options = new() { TileSize = size, Layout = layout };
+        Assert.Throws<ArgumentException>(() => raster.Save(new MemoryStream(), TiffFormat.Info, options));
+        Assert.Throws<ArgumentException>(() => raster.Save(new MemoryStream(), TiffFormat.Info, new TiffWriterOptions { TileSize = size, Layout = layout, CloudOptimized = true }));
+        Assert.Throws<ArgumentException>(() => Raster.SaveAll([raster, raster], new MemoryStream(), TiffFormat.Info, options));
+        Assert.Throws<ArgumentException>(() =>
+        {
+            using RasterEncoder<Rgb8> encoder = RasterEncoder.Create<Rgb8>(new MemoryStream(), TiffFormat.Info, 100, 100, options);
+        });
+        using Raster<GrayF32> band = Raster.Create<GrayF32>(100, 100);
+        Assert.Throws<ArgumentException>(() => TiffImage.WriteBands(new MemoryStream(), [band, band], options: options));
+    }
+
     [Fact]
     public void PlanarJpegKeepsItsColors()
     {

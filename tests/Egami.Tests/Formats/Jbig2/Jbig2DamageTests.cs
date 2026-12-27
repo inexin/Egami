@@ -19,6 +19,19 @@ public class Jbig2DamageTests
     private const int Extension = 62;
 
     [Fact]
+    public void ANecessaryUnknownExtensionIsAnUnsupportedFormat()
+    {
+        byte[] file = Build(Page(8, 8), Segment(1, Extension, BigEndian(0x80000001)));
+
+        Assert.Throws<UnsupportedFormatException>(() => Raster.Load(file));
+        Assert.Throws<UnsupportedFormatException>(() =>
+        {
+            using RasterDecoder decoder = RasterDecoder.Open(file);
+            using Raster rows = decoder.ReadAll();
+        });
+    }
+
+    [Fact]
     public void APageOfUnknownHeightIsAllocatedOnce()
     {
         byte[][] stripes = [.. Enumerable.Range(0, 1000).Select(i => Segment(i + 1, EndOfStripe, BigEndian(i)))];

@@ -269,6 +269,7 @@ internal static class TiffBands
         int samples = bands.Count;
         int size = bits / 8;
         TiffPlan plan = new(TiffStore.Bands, 1, samples, bits, format, -1, compression, predictor, tile, AssociatedFromStraight: false);
+        plan.CheckTileBuffers(width);
         if (options.CloudOptimized)
         {
             EncodeStart<GrayF32> cogStart = new(width, height, first.Metadata, options, context, first, seekable: false);

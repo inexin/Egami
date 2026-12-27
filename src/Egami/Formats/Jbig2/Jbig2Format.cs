@@ -68,6 +68,7 @@ public sealed class Jbig2Globals
     /// <param name="context">The context whose safety limits apply, or <see langword="null"/> for <see cref="EgamiContext.Default"/>.</param>
     /// <returns>The parsed globals.</returns>
     /// <exception cref="CorruptDataException">The data breaks T.88's rules.</exception>
+    /// <exception cref="UnsupportedFormatException">The data needs an extension that Egami does not support.</exception>
     /// <exception cref="LimitExceededException">The dictionaries break a safety limit.</exception>
     /// <example>
     /// <code language="csharp" source="../../../../tests/Egami.DocSamples/Jbig2.cs" region="jbig2-embedded"/>

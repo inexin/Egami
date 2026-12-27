@@ -80,6 +80,7 @@ internal sealed class TiffPageEncoder<TPixel> : RowEncoder<TPixel>, ITiffStoredR
             SaveLosses.Report(start, "TIFF", depth | pages | SaveKeeps.Alpha | SaveKeeps.Cmyk | SaveKeeps.Exif | SaveKeeps.Xmp | SaveKeeps.Iptc | SaveKeeps.Icc | SaveKeeps.Resolution | SaveKeeps.GeoReference);
         }
 
+        _plan.CheckTileBuffers(_width);
         _rowBytes = _plan.RowBytes(_width);
         int tile = _plan.TileSize;
         if (tile > 0)

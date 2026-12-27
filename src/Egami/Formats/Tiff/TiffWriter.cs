@@ -41,6 +41,7 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
             }
 
             TiffPlan plan = TiffPlan.ForIndexed(start.Metadata, start.Options, indexed);
+            plan.CheckTileBuffers(start.Width);
             Quantization.IndexedImage.ReportAlphaDropped(start.Context, "TIFF", indexed);
             TiffOutput indexedFile = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor<TPixel>(start.Options, start.Width, start.Height, indexed: true));
             return new TiffPageEncoder<TPixel>(indexedFile, start, pageIndex: 0, pageCount: 1, ownsFile: true, plan);
@@ -51,6 +52,7 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
             return new TiffCogEncoder<TPixel>(output, start);
         }
 
+        TiffPlan.CheckExplicitTiles(start.Metadata, start.Options, start.Width, start.Whole);
         TiffOutput file = new(output, TiffPlan.BigEndianFor(start.Metadata, start.Options), TiffPlan.LayoutFor<TPixel>(start.Options, start.Width, start.Height));
         return new TiffPageEncoder<TPixel>(file, start, pageIndex: 0, pageCount: 1, ownsFile: true);
     }
@@ -91,7 +93,11 @@ internal sealed class TiffWriter : IFormatWriter, IRowFormatWriter, IMultiImageW
     private sealed class SizeVisitor(WriterOptions options) : IRasterVisitor<long>
     {
         public long Visit<TPixel>(Raster<TPixel> raster)
-            where TPixel : unmanaged, IPixelType<TPixel> => TiffPlan.PixelBytesFor<TPixel>(options, raster.Width, raster.Height);
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            TiffPlan.CheckExplicitTiles(raster.Metadata, options, raster.Width, raster);
+            return TiffPlan.PixelBytesFor<TPixel>(options, raster.Width, raster.Height);
+        }
     }
 
     private sealed class CogVisitor(TiffWriter writer, Stream output, WriterOptions options) : IRasterVisitor<bool>
@@ -368,6 +374,44 @@ internal sealed record TiffPlan(TiffStore Store, int Photometric, int Samples, i
 
     /// <summary>Returns the bytes of a stored row of <paramref name="width"/> pixels.</summary>
     public int RowBytes(int width) => (int)((((long)width * Samples * Bits) + 7) / 8);
+
+    /// <summary>
+    /// Refuses tiles whose buffers, one tile and one row of tiles across <paramref name="width"/> pixels, pass what an array holds.
+    /// </summary>
+    /// <exception cref="ArgumentException">A buffer would.</exception>
+    [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "CA2208", Justification = "The tile size is in the caller's options.")]
+    public void CheckTileBuffers(int width)
+    {
+        if (TileSize == 0)
+        {
+            return;
+        }
+
+        // A tile leaves room for what a compressor may add to it.
+        long rowBytes = (((long)TileSize * Samples * Bits) + 7) / 8;
+        double unit = (double)rowBytes * TileSize;
+        double band = unit * (((long)width + TileSize - 1) / TileSize);
+        if (unit > Array.MaxLength - (Array.MaxLength / 64) || band > Array.MaxLength)
+        {
+            throw new ArgumentException($"TIFF: tiles of {TileSize} pixels square are too large to buffer for this image; use a smaller TileSize, or 0 for strips.", "options");
+        }
+    }
+
+    /// <summary>The largest tile that needs no look at its plan before the file's layout is chosen.</summary>
+    private const int SmallTile = 4096;
+
+    /// <summary>
+    /// Refuses a large explicit tile before the file's layout is chosen from the pixels' size, which such a tile's padding
+    /// could push past what classic TIFF holds.
+    /// </summary>
+    public static void CheckExplicitTiles<TPixel>(RasterMetadata metadata, WriterOptions options, int width, Raster<TPixel>? whole)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        if (options is TiffWriterOptions { TileSize: > SmallTile })
+        {
+            For(metadata, options, whole).CheckTileBuffers(width);
+        }
+    }
 
     /// <summary>
     /// Chooses how <typeparamref name="TPixel"/> is stored, from the design's table (or the smallest exact form, with Reduce), and
