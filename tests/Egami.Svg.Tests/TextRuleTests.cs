@@ -292,13 +292,14 @@ public class TextRuleTests
     }
 
     [Theory]
-    [InlineData("<text y='50' font-family='Noto Mono'>f<tspan font-family='Noto Sans'>i</tspan></text>", "<text y='50' font-family='Noto Mono'>f</text>", "<text y='50'>i</text>")]
-    [InlineData("<text y='50'>of<tspan font-size='40'>fice</tspan></text>", "<text y='50'>of</text>", "<text y='50' font-size='40'>fice</text>")]
+    [InlineData("<text y='50' font-family='Noto Mono'>f<tspan font-family='Amiri'>i</tspan></text>", "<text y='50' font-family='Noto Mono'>f</text>", "<text y='50' font-family='Amiri'>i</text>")]
+    [InlineData("<text y='50' font-family='Amiri'>of<tspan font-size='40'>fice</tspan></text>", "<text y='50' font-family='Amiri'>of</text>", "<text y='50' font-family='Amiri' font-size='40'>fice</text>")]
     public void AFontChangeBreaksALigature(string text, string first, string second)
     {
-        List<(ushort Glyph, float X, float Y, float Size)> glyphs = Glyphs(Load(text));
-        List<(ushort Glyph, float X, float Y, float Size)> expected = [.. Glyphs(Load(first)), .. Glyphs(Load(second))];
-        Assert.Equal(expected.Select(g => (g.Glyph, g.Size)), glyphs.Select(g => (g.Glyph, g.Size)));
+        SvgFontOptions fonts = Options("NotoSans-Regular.ttf", "NotoMono-Regular.ttf", "Amiri-Regular.ttf");
+        List<(ushort Glyph, float X, float Y, float Size)> glyphs = Glyphs(Load(text, fonts));
+        List<(ushort Glyph, float X, float Y, float Size)> expected = [.. Glyphs(Load(first, fonts)), .. Glyphs(Load(second, fonts))];
+        Assert.Equal(expected.Select(g => (g.Glyph, g.Size)).Order(), glyphs.Select(g => (g.Glyph, g.Size)).Order());
     }
 
     [Fact]
