@@ -193,7 +193,9 @@ public sealed partial class TextLayout
     public IReadOnlyList<DecorationShape> Decorations => _decorations ??= ComputeDecorations();
 
     /// <summary>
-    /// Writes the whole layout as outlines: every glyph (color glyphs as their outlines) at its place, then the decorations.
+    /// Writes the whole layout as outlines: every glyph, ruby and emphasis marks included (color glyphs as their outlines), at
+    /// its place, then the decorations. Synthetic italic is applied; synthetic bold and <c>Font.Embolden</c> do not grow the
+    /// outlines.
     /// </summary>
     /// <param name="sink">Where the outlines go, in layout coordinates with y down.</param>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is null.</exception>
