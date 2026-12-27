@@ -96,9 +96,11 @@ public sealed class RegionData
             return false;
         }
 
-        foreach (System.Numerics.Vector2 v in p)
+        for (int i = 0; i < 4; i++)
         {
-            if ((v.X != rect.X && v.X != rect.Right) || (v.Y != rect.Y && v.Y != rect.Bottom))
+            // Every corner of the bounds, and each side along one axis: a triangle or a bow tie has corners only too.
+            System.Numerics.Vector2 v = p[i], next = p[(i + 1) % 4];
+            if ((v.X != rect.X && v.X != rect.Right) || (v.Y != rect.Y && v.Y != rect.Bottom) || (v.X == next.X) == (v.Y == next.Y))
             {
                 return false;
             }

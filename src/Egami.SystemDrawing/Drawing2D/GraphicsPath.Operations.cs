@@ -312,10 +312,20 @@ public sealed partial class GraphicsPath
     internal Path Outline(Pen pen)
     {
         GdiPlusPen geometry = pen.Geometry();
-        float width = Math.Max(geometry.Width * MathF.Sqrt(MathF.Abs(geometry.Transform.GetDeterminant())), 1e-3f);
-        GdiPlusPenOutline outline = GdiPlusPens.Outline(ToPath(), geometry, width);
+        Path path = ToPath();
+
+        // The pen's own transform shapes its nib, as when drawing: outlined in pen space and mapped back.
+        Matrix3x2 nib = geometry.Transform with { M31 = 0, M32 = 0 };
+        bool shaped = Matrix3x2.Invert(nib, out Matrix3x2 toPen) && !nib.IsIdentity;
+        if (shaped)
+        {
+            path = path.Transform(toPen);
+        }
+
+        GdiPlusPenOutline outline = PenOutlines.Outline(path, geometry, Math.Max(geometry.Width, 1e-3f));
         Path body = outline.Clip is Path clip ? outline.Outline.WithFillRule(FillRule.NonZero).Intersect(clip) : outline.Outline.WithFillRule(FillRule.NonZero);
-        return outline.Caps.Count == 0 ? body : Path.Combine([body, .. outline.Caps], PathOp.Union);
+        Path result = outline.Caps.Count == 0 ? body : Path.Combine([body, .. outline.Caps], PathOp.Union);
+        return shaped ? result.Transform(nib) : result;
     }
 
     /// <summary>Whether the pixel a point rounds to is one of the shape's.</summary>
