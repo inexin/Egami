@@ -195,6 +195,22 @@ internal sealed class GrafPort
     public void GlyphState(bool fractionalWidths, bool scalingDisabled) =>
         (port.FractEnable, port.FScaleDisable) = (fractionalWidths, scalingDisabled);
 
+    // ---- recording ----
+
+    // Where the port is recording a picture (PictureRecorder), what is played into it is recorded as the port's own calls
+    // are: in local coordinates, before it is drawn.
+
+    private static short Local(int canvas, int origin) => (short)Math.Clamp((long)canvas + origin, short.MinValue, short.MaxValue);
+
+    private MacRect Local(PictRect r) => new(Local(r.Top, port.OriginV), Local(r.Left, port.OriginH),
+        Local(r.Bottom, port.OriginV), Local(r.Right, port.OriginH));
+
+    private void Record(PictureNoun noun, int verb, PictRect rect, int ovalW = 0, int ovalH = 0, int startAngle = 0, int arcAngle = 0) =>
+        port.Picture?.Shape(noun, verb, Local(rect), ovalW, ovalH, startAngle, arcAngle);
+
+    private void Record(PixMap source, PictRect srcRect, PictRect canvasRect, int mode, Region? canvasMask) =>
+        port.Picture?.Bits(source, srcRect.ToMacRect(), Local(canvasRect), mode, canvasMask?.Offset(port.OriginH, port.OriginV));
+
     // ---- shapes (mapped to the canvas, drawn by the port) ----
 
     public void Rect(PictRect? pictureRect, int verb)
@@ -204,7 +220,9 @@ internal sealed class GrafPort
             lastRect = pr;
         }
 
-        port.RectShape(MapRect(lastRect), verb);
+        var mapped = MapRect(lastRect);
+        Record(PictureNoun.Rect, verb, mapped);
+        port.RectShape(mapped, verb);
     }
 
     public void RoundRect(PictRect? pictureRect, int verb)
@@ -214,7 +232,9 @@ internal sealed class GrafPort
             lastRect = pr;
         }
 
-        port.RoundRectShape(MapRect(lastRect), ovalWidth, ovalHeight, verb);
+        var mapped = MapRect(lastRect);
+        Record(PictureNoun.RoundRect, verb, mapped, ovalWidth, ovalHeight);
+        port.RoundRectShape(mapped, ovalWidth, ovalHeight, verb);
     }
 
     public void Oval(PictRect? pictureRect, int verb)
@@ -224,7 +244,9 @@ internal sealed class GrafPort
             lastRect = pr;
         }
 
-        port.OvalShape(MapRect(lastRect), verb);
+        var mapped = MapRect(lastRect);
+        Record(PictureNoun.Oval, verb, mapped);
+        port.OvalShape(mapped, verb);
     }
 
     public void Arc(PictRect? pictureRect, int startAngle, int arcAngle, int verb)
@@ -234,7 +256,9 @@ internal sealed class GrafPort
             lastRect = pr;
         }
 
-        port.ArcShape(MapRect(lastRect), startAngle, arcAngle, verb);
+        var mapped = MapRect(lastRect);
+        Record(PictureNoun.Arc, verb, mapped, startAngle: startAngle, arcAngle: arcAngle);
+        port.ArcShape(mapped, startAngle, arcAngle, verb);
     }
 
     // Polygons (picture-space points).
@@ -256,6 +280,11 @@ internal sealed class GrafPort
             pts[i] = MapPoint(lastPoly[i].h, lastPoly[i].v);
         }
 
+        if (port.Picture is { } recording)
+        {
+            recording.Polygon(verb, Array.ConvertAll(pts, p => new MacPoint(Local(p.v, port.OriginV), Local(p.h, port.OriginH))));
+        }
+
         port.PolyShape(pts, verb);
     }
 
@@ -266,7 +295,9 @@ internal sealed class GrafPort
             lastRegion = pictureRegion;
         }
 
-        port.RgnShape(MapRegion(lastRegion), verb);
+        var mapped = MapRegion(lastRegion);
+        port.Picture?.Region(verb, mapped.Offset(port.OriginH, port.OriginV));
+        port.RgnShape(mapped, verb);
     }
 
     // ---- lines ----
@@ -282,6 +313,7 @@ internal sealed class GrafPort
     {
         var (x1, y1) = MapPoint(penH, penV);
         var (x2, y2) = MapPoint(h, v);
+        port.Picture?.Line(Local(x1, port.OriginH), Local(y1, port.OriginV), Local(x2, port.OriginH), Local(y2, port.OriginV));
         port.PaintLine(x1, y1, x2, y2);
         penH = h;
         penV = v;
@@ -294,8 +326,13 @@ internal sealed class GrafPort
 
     // BitsRect / BitsRgn / PackBitsRect / PackBitsRgn / DirectBitsRect / DirectBitsRgn: the destination rect and
     // mask region are mapped like any other picture coordinates.
-    public void CopyBits(PixMap source, PictRect srcRect, PictRect pictureDstRect, int mode, Region? pictureMask) =>
-        port.CopyBits(source, srcRect, MapRect(pictureDstRect), mode, pictureMask == null ? null : MapRegion(pictureMask));
+    public void CopyBits(PixMap source, PictRect srcRect, PictRect pictureDstRect, int mode, Region? pictureMask)
+    {
+        var destination = MapRect(pictureDstRect);
+        var mask = pictureMask == null ? null : MapRegion(pictureMask);
+        Record(source, srcRect, destination, mode, mask);
+        port.CopyBits(source, srcRect, destination, mode, mask);
+    }
 
     // ---- QuickTime ----
 
@@ -319,7 +356,11 @@ internal sealed class GrafPort
 
         var source = q.SourceRect.IsEmpty ? new PictRect(0, 0, image.Height, image.Width) : q.SourceRect;
         var destination = q.DestinationRect();
-        port.CopyBits(QuickTimeImage.ToPixMap(image), source, MapRect(destination), q.Mode, q.Mask == null ? null : MapRegion(q.Mask));
+        var pixels = QuickTimeImage.ToPixMap(image);
+        var onCanvas = MapRect(destination);
+        var mask = q.Mask == null ? null : MapRegion(q.Mask);
+        Record(pixels, source, onCanvas, q.Mode, mask);
+        port.CopyBits(pixels, source, onCanvas, q.Mode, mask);
         return destination;
     }
 
@@ -373,6 +414,17 @@ internal sealed class GrafPort
             (x, y, port.PenFrac) = (fh >> 16, fv >> 16, fh & 0xFFFF);
         }
         fontNames.TryGetValue(pictureFontId, out var name);
+        if (port.Picture is { } recording && text.Length > 0)
+        {
+            // The recorder takes the font and the pen from the port.
+            port.FontId = textFontId;
+            (port.PenH, port.PenV) = (Local(x, port.OriginH), Local(y, port.OriginV));
+            for (int start = 0; start < text.Length; start += 255)
+            {
+                recording.Text(text.AsSpan(start, Math.Min(255, text.Length - start)), name);
+            }
+        }
+
         port.DrawTextAt(text, x, y, textFontId, pictureFontId, name, movePen: false);
     }
 

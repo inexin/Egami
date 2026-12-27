@@ -421,14 +421,14 @@ internal sealed class PictureRecording : IPictureRecording
         w.WriteBytes(region.ToRgnData());
     }
 
-    void IPictureRecording.Text(ReadOnlySpan<byte> text)
+    void IPictureRecording.Text(ReadOnlySpan<byte> text, string? fontName)
     {
         if (!CheckPic())
         {
             return;
         }
 
-        TextState();
+        TextState(fontName);
         int h = port.PenLocation.H, v = port.PenLocation.V, dh = h - txLoc.h, dv = v - txLoc.v;
         if (dh is >= 0 and <= 255 && dv is >= 0 and <= 255)
         {
@@ -461,12 +461,12 @@ internal sealed class PictureRecording : IPictureRecording
     }
 
     // The text state, in StdText's order.
-    private void TextState()
+    private void TextState(string? fontName)
     {
         if (port.FontId != txFont)
         {
             txFont = port.FontId;
-            if (fonts.Add(txFont) && port.Options.Fonts?.FamilyName(txFont) is { Length: > 0 } name)
+            if (fonts.Add(txFont) && (port.Options.Fonts?.FamilyName(txFont) ?? fontName) is { Length: > 0 } name)
             {
                 var bytes = MacRoman.TryEncode(name, out var encoded) ? encoded : [];
                 if (bytes.Length > 250)
