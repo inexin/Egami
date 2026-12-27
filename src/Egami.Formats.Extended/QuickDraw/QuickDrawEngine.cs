@@ -937,8 +937,9 @@ internal sealed class QuickDrawEngine
                 return;
             }
         }
-        Shape(verb, () => RegionShapes.RoundRect(r, ow, oh),
-            () => RegionShapes.FrameRoundRectParts(r, ow, oh, PenWidth, PenHeight, macOS9), false);
+        var (top, bottom) = VisibleRows();
+        Shape(verb, () => RegionShapes.RoundRect(r, ow, oh, top, bottom),
+            () => RegionShapes.FrameRoundRectParts(r, ow, oh, PenWidth, PenHeight, macOS9, top, bottom), false);
     }
 
     internal void OvalShape(PictRect r, int verb)
@@ -948,7 +949,9 @@ internal sealed class QuickDrawEngine
             Done();
             return;
         }
-        Shape(verb, () => RegionShapes.Oval(r), () => RegionShapes.FrameOvalParts(r, PenWidth, PenHeight, macOS9), false);
+        var (top, bottom) = VisibleRows();
+        Shape(verb, () => RegionShapes.Oval(r, top, bottom),
+            () => RegionShapes.FrameOvalParts(r, PenWidth, PenHeight, macOS9, top, bottom), false);
     }
 
     internal void ArcShape(PictRect r, int startAngle, int arcAngle, int verb)
@@ -958,8 +961,9 @@ internal sealed class QuickDrawEngine
             Done();
             return;
         }
-        Shape(verb, () => RegionShapes.Arc(r, startAngle, arcAngle, macOS9),
-            () => RegionShapes.FrameArcParts(r, startAngle, arcAngle, PenWidth, PenHeight, macOS9), false);
+        var (top, bottom) = VisibleRows();
+        Shape(verb, () => RegionShapes.Arc(r, startAngle, arcAngle, macOS9, top, bottom),
+            () => RegionShapes.FrameArcParts(r, startAngle, arcAngle, PenWidth, PenHeight, macOS9, top, bottom), false);
     }
 
     // Framing draws each edge as a line and does not close the polygon.
@@ -984,7 +988,7 @@ internal sealed class QuickDrawEngine
         Shape(verb, () => RegionShapes.Polygon(points, top, bottom), () => new[] { Region.Empty }, true);
     }
 
-    // The canvas rows the clip leaves: lines and polygons are scan-converted only over them, as nothing outside can be
+    // The canvas rows the clip leaves: shapes and lines are scan-converted only over them, as nothing outside can be
     // drawn (Painter.FillRegion draws the shape within the canvas and the clip) [ClassicMac: a speed-up].
     private (int Top, int Bottom) VisibleRows()
     {
