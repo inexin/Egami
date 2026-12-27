@@ -31,9 +31,10 @@ internal sealed class CssVariables(
 
     // Tarjan's strongly connected components: the properties of one component are all in a cycle with each other. _open
     // holds the lowest index each property on the stack reaches; a property in _done has its value.
-    private readonly Dictionary<string, (int Index, int Low)> _open = new(StringComparer.Ordinal);
-    private readonly HashSet<string> _done = new(StringComparer.Ordinal);
-    private readonly List<string> _stack = [];
+    // All three are made when the first custom property is resolved: most elements declare none.
+    private Dictionary<string, (int Index, int Low)>? _open;
+    private HashSet<string>? _done;
+    private List<string>? _stack;
     private Dictionary<string, (CssDeclaration Declaration, CssOrigin Origin)>? _rolledBack;
     private int _visited;
     private int _depth;
@@ -75,6 +76,9 @@ internal sealed class CssVariables(
 
     private void Resolve(string name)
     {
+        _open ??= new(StringComparer.Ordinal);
+        _done ??= new(StringComparer.Ordinal);
+        _stack ??= [];
         if (_done.Contains(name) || _open.ContainsKey(name))
         {
             return;
@@ -188,7 +192,7 @@ internal sealed class CssVariables(
             case null:
                 (_rolledBack ??= new(StringComparer.Ordinal))[name] = (declaration!, origin);
                 _raw[name] = declaration!.Value;
-                _done.Remove(name);
+                _done!.Remove(name);
                 Resolve(name);
                 break;
             case "initial":

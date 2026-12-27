@@ -140,7 +140,7 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
 
         // Resolve 'revert' by rolling back origins, then split custom properties from the others.
         Dictionary<string, IReadOnlyList<CssComponentValue>> customRaw = new(StringComparer.Ordinal);
-        List<(string Name, CssDeclaration? Declaration, CssOrigin Origin)> regular = [];
+        List<(string Name, CssDeclaration? Declaration)> regular = [];
         foreach (string name in cascaded.Properties)
         {
             if (!cascaded.TryGetDeclaration(name, out CssDeclaration? declaration, out CssOrigin origin))
@@ -169,18 +169,18 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
             }
             else
             {
-                regular.Add((name, declaration, origin));
+                regular.Add((name, declaration));
             }
         }
 
         CssVariables variables = new(customRaw, own, parent, cascaded);
         variables.ResolveAll();
 
-        foreach ((string name, CssDeclaration? cascadedDeclaration, CssOrigin cascadedOrigin) in regular)
+        foreach ((string name, CssDeclaration? cascadedDeclaration) in regular)
         {
             bool inherited = registry.TryGetProperty(name, out CssPropertyDefinition? definition) && definition.Inherited;
             CssDeclaration? declaration = cascadedDeclaration;
-            CssOrigin origin = cascadedOrigin;
+            CssOrigin? origin = null;
             IReadOnlyList<CssComponentValue>? value;
             string? keyword;
             while (true)
@@ -199,7 +199,14 @@ public sealed partial class CssComputedStyle : IEnumerable<KeyValuePair<string, 
                     break;
                 }
 
-                declaration = origin == CssOrigin.UserAgent ? null : cascaded.GetRolledBack(name, origin, out origin);
+                if (origin is not CssOrigin from)
+                {
+                    cascaded.TryGetDeclaration(name, out _, out from);
+                }
+
+                CssOrigin next = from;
+                declaration = from == CssOrigin.UserAgent ? null : cascaded.GetRolledBack(name, from, out next);
+                origin = next;
             }
 
             if (keyword == "unset")
