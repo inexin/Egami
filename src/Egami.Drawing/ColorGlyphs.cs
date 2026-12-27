@@ -22,6 +22,25 @@ internal static class ColorGlyphDrawing
     public static bool IsColor(Font font, Typeface face, ushort glyph)
         => font.ColorGlyphs && (face.ColorFormats & ~ColorGlyphFormats.Svg) != 0 && face.HasColorGlyph(glyph);
 
+    /// <summary>Draws a blurred color glyph into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
+    private static void DrawAsImage(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, float sigma, Matrix3x2? glyphTransform)
+    {
+        // Room for a glyph that overhangs its em, and for the blur around it.
+        float size = font.Size, reach = 3 * sigma;
+        RectF area = RectF.FromEdges(origin.X - (0.5f * size) - reach, origin.Y - (1.5f * size) - reach, origin.X + (2 * size) + reach, origin.Y + (0.75f * size) + reach);
+        float scale = MathF.Min(2, 1024 / MathF.Max(area.Width, area.Height));
+        // Not disposed: the recorded call holds it.
+        Raster<PremulBgra8> image = Raster.Create<PremulBgra8>((int)MathF.Ceiling(area.Width * scale), (int)MathF.Ceiling(area.Height * scale));
+        using (RasterCanvas<PremulBgra8> pixels = image.CreateCanvas())
+        {
+            pixels.Scale(scale, scale);
+            pixels.Translate(-area.X, -area.Y);
+            Draw(pixels, font, face, glyph, origin, paint with { Blur = new MaskBlur(MathF.Min(sigma * scale, MaskBlur.MaxSigma)), BlendMode = BlendMode.SourceOver }, glyphTransform);
+        }
+
+        canvas.DrawImage(image, new RectF(area.X, area.Y, image.Width / scale, image.Height / scale), paint: new SolidPaint(Rgba8.Black) { BlendMode = paint.BlendMode });
+    }
+
     /// <summary>Draws a color glyph with its origin at a local point, at the font's size.</summary>
     public static void Draw(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, Matrix3x2? glyphTransform = null)
     {
@@ -36,6 +55,14 @@ internal static class ColorGlyphDrawing
         // A blurred paint blurs the finished glyph, and a text shadow is its shape in the shadow's color.
         float sigma = paint.Blur is MaskBlur blur ? blur.Sigma : 0;
         bool silhouette = paint is SolidPaint { Silhouette: true };
+
+        // A file holds no layer filter, so a picture being saved takes a blurred glyph as an image of it.
+        if (sigma > 0 && canvas is PictureRecorder { ExpandText: true })
+        {
+            DrawAsImage(canvas, font, face, glyph, origin, paint, sigma, glyphTransform);
+            return;
+        }
+
         int count = canvas.Save();
         if (alpha < 1 || paint.BlendMode != BlendMode.SourceOver || sigma > 0 || silhouette)
         {
@@ -76,11 +103,14 @@ internal static class ColorGlyphDrawing
             case BitmapColorGlyph bitmap:
                 if (Decode(bitmap) is Raster<Rgba8> image)
                 {
-                    using (image)
+                    GlyphExtents b = bitmap.Bounds;
+                    var target = RectF.FromEdges(b.XMin * scale, -b.YMax * scale, b.XMax * scale, -b.YMin * scale);
+                    canvas.DrawImage(image, target, target.Width < image.Width ? s_shrinkSampling : s_growSampling);
+
+                    // A recording keeps the image it was given.
+                    if (canvas is not PictureRecorder)
                     {
-                        GlyphExtents b = bitmap.Bounds;
-                        var target = RectF.FromEdges(b.XMin * scale, -b.YMax * scale, b.XMax * scale, -b.YMin * scale);
-                        canvas.DrawImage(image, target, target.Width < image.Width ? s_shrinkSampling : s_growSampling);
+                        image.Dispose();
                     }
                 }
 

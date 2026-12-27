@@ -171,6 +171,36 @@ public class TextEdgeCaseTests
         }
     }
 
+    [Theory]
+    [InlineData("colr1", 4)]
+    [InlineData("cbdt", 4)]
+    [InlineData("cbdt", 0)]
+    public void AColorGlyphAndItsShadowAreSavedInAPicture(string kind, float blur)
+    {
+        var style = Style(ColorFace(kind), 40) with { Shadows = [new TextShadow(new Vector2(60, 0), blur, new Rgba8(0, 0, 255, 255))] };
+        PictureRecorder recorder = new(new RectF(0, 0, 200, 80));
+        recorder.DrawTextLayout(Paragraph.Create("\U0001F600", Paragraphs(style)).Layout(100), Vector2.Zero);
+        Picture picture = recorder.Finish();
+        using MemoryStream file = new();
+        picture.Save(file);
+        file.Position = 0;
+        using Raster<Rgba8> expected = picture.ToRaster<Rgba8>(), actual = Picture.Load(file).ToRaster<Rgba8>();
+
+        // The file holds the shadow as an image, so it matches closely rather than exactly.
+        long difference = 0, shadow = 0;
+        for (int y = 0; y < 80; y++)
+        {
+            for (int x = 60; x < 200; x++)
+            {
+                difference += Math.Abs(expected.Row(y)[x].A - actual.Row(y)[x].A);
+                shadow += expected.Row(y)[x].A;
+            }
+        }
+
+        Assert.True(shadow > 0);
+        Assert.True(difference < shadow / 10, $"{difference} of {shadow}");
+    }
+
     private static TextStyle Style(Typeface face, float size)
     {
         FontCollection fonts = new();
