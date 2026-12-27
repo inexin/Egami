@@ -103,6 +103,10 @@ public sealed class Texture : IDisposable
     /// level, region, minimum size and frames is ignored: a texture holds every image.
     /// </param>
     /// <returns>The texture.</returns>
+    /// <remarks>
+    /// A DDS cube map that does not hold all six faces loads as an array of the faces it holds, in the order +X, −X, +Y, −Y,
+    /// +Z, −Z, and <see cref="IsCube"/> is <see langword="false"/>.
+    /// </remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="texture"/>
     /// </example>
@@ -123,6 +127,10 @@ public sealed class Texture : IDisposable
     /// level, region, minimum size and frames is ignored: a texture holds every image.
     /// </param>
     /// <returns>The texture.</returns>
+    /// <remarks>
+    /// A DDS cube map that does not hold all six faces loads as an array of the faces it holds, in the order +X, −X, +Y, −Y,
+    /// +Z, −Z, and <see cref="IsCube"/> is <see langword="false"/>.
+    /// </remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="texture"/>
     /// </example>
@@ -145,6 +153,10 @@ public sealed class Texture : IDisposable
     /// level, region, minimum size and frames is ignored: a texture holds every image.
     /// </param>
     /// <returns>The texture.</returns>
+    /// <remarks>
+    /// A DDS cube map that does not hold all six faces loads as an array of the faces it holds, in the order +X, −X, +Y, −Y,
+    /// +Z, −Z, and <see cref="IsCube"/> is <see langword="false"/>.
+    /// </remarks>
     /// <example>
     /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="texture"/>
     /// </example>
@@ -158,9 +170,23 @@ public sealed class Texture : IDisposable
             using RasterList all = Raster.LoadAll(data, DdsFormat.Info, context, ForTexture(options as DdsReaderOptions ?? Copy<DdsReaderOptions>(options)));
             DdsDetails details = (DdsDetails)all[0].Metadata.FormatDetails!;
             bool volume = details.Dimension == DdsDimension.Texture3D;
-            int faces = details.IsCube ? 6 : 1;
-            return Gather(all, volume ? details.Depth : 1, volume ? 1 : details.ArraySize, details.IsCube, details.MipLevels,
-                r => ((DdsDetails)r.Metadata.FormatDetails!).Surface, r => ((DdsDetails)r.Metadata.FormatDetails!).MipLevel);
+            bool cube = details.IsCube;
+            int layers = volume ? 1 : details.ArraySize;
+            if (cube)
+            {
+                // A cube map may hold fewer than its six faces: those it holds load as the layers of a texture array.
+                int held = all.Count(r => ((DdsDetails)r.Metadata.FormatDetails!).MipLevel == 0);
+                if (held < 6L * layers)
+                {
+                    cube = false;
+                    layers = held;
+                }
+            }
+
+            // A volume's details number a slice within its mip level; Gather takes the slice of mip 0 it starts at.
+            return Gather(all, volume ? details.Depth : 1, layers, cube, details.MipLevels,
+                r => r.Metadata.FormatDetails is DdsDetails d ? (volume ? d.Surface << d.MipLevel : d.Surface) : 0,
+                r => ((DdsDetails)r.Metadata.FormatDetails!).MipLevel);
         }
 
         foreach (FormatInfo format in (FormatInfo[])[KtxFormat.Info, Ktx2Format.Info])
@@ -400,21 +426,36 @@ public sealed class Texture : IDisposable
             slots[m] = new Raster?[layers * faces * Math.Max(1, depth >> m)];
         }
 
-        for (int i = 0; i < all.Count; i++)
+        try
         {
-            Raster raster = all[i];
-            int surface = surfaceOf(raster);
-            int mip = mipOf(raster);
-            int index = depth > 1 ? ((surface / depth) * Math.Max(1, depth >> mip)) + ((surface % depth) >> mip) : surface;
-            slots[mip][index] = all.Detach(i);
-        }
+            for (int i = 0; i < all.Count; i++)
+            {
+                Raster raster = all[i];
+                int surface = surfaceOf(raster);
+                int mip = mipOf(raster);
+                int index = depth > 1 ? ((surface / depth) * Math.Max(1, depth >> mip)) + ((surface % depth) >> mip) : surface;
+                slots[mip][index] = all.Detach(i);
+            }
 
-        for (int m = 0; m < mips; m++)
+            for (int m = 0; m < mips; m++)
+            {
+                levels[m] = [.. slots[m].Select(r => r ?? throw new CorruptDataException("Texture", 0, $"mip {m} is missing an image"))];
+            }
+
+            return new Texture(levels[0][0].Width, levels[0][0].Height, depth, layers, cube, levels);
+        }
+        catch
         {
-            levels[m] = [.. slots[m].Select(r => r ?? throw new CorruptDataException("Texture", 0, $"mip {m} is missing an image"))];
-        }
+            foreach (Raster?[] level in slots)
+            {
+                foreach (Raster? raster in level)
+                {
+                    raster?.Dispose();
+                }
+            }
 
-        return new Texture(levels[0][0].Width, levels[0][0].Height, depth, layers, cube, levels);
+            throw;
+        }
     }
 
     private int Index(int mip, int layer, int face, int slice)

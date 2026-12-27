@@ -323,7 +323,8 @@ internal sealed class DdsHeader
     {
         if ((flags & PfFourCC) != 0)
         {
-            return FromFourCC(fourCC);
+            // NVTT and Compressonator give a swizzle code as the FourCC, or keep "DXT5" and put the code in the bit count.
+            return FourCCText(fourCC) == "DXT5" && Swizzled(FourCCText(U32(h, 88))) is { } swizzled ? swizzled : FromFourCC(fourCC);
         }
 
         int bits = (int)U32(h, 88);
@@ -414,16 +415,40 @@ internal sealed class DdsHeader
         };
     }
 
+    // The DXT5 codes that move channels. Each is read as RGB: the stored channel red, green and blue come from.
+    private static TextureFormat? Swizzled(string code)
+    {
+        string? swizzle = code switch
+        {
+            "xGBR" => "agb",
+            "RxBG" => "rab",
+            "RBxG" => "rag",
+            "xRBG" => "gab",
+            "RGxB" => "rga",
+            "xGxR" or "A2D5" => "ag0",
+            _ => null,
+        };
+        return swizzle is null ? null : TextureFormat.FromDxgi(77)! with { Codec = TextureCodec.Bc3Swizzled, Natural = TextureNatural.Rgb8, Swizzle = swizzle };
+    }
+
     private static TextureFormat? FromFourCC(uint fourCC)
     {
         static TextureFormat? Dxgi(int value) => TextureFormat.FromDxgi(value);
-        return FourCCText(fourCC) switch
+        string text = FourCCText(fourCC);
+
+        // RXGB, the normal maps of some games, is the same move as xGBR.
+        if (Swizzled(text == "RXGB" ? "xGBR" : text) is { } swizzled)
+        {
+            return swizzled;
+        }
+
+        return text switch
         {
             "DXT1" => Dxgi(71),
             "DXT2" => Dxgi(74)! with { Premultiplied = true },
             "DXT3" => Dxgi(74),
             "DXT4" => Dxgi(77)! with { Premultiplied = true },
-            "DXT5" or "A2D5" or "xGBR" or "RxBG" or "RBxG" or "xRBG" or "RGxB" or "xGxR" or "GXRB" or "GRXB" or "RXGB" or "BRGX" => Dxgi(77),
+            "DXT5" or "GXRB" or "GRXB" or "BRGX" => Dxgi(77),
             "ATI1" or "BC4U" => Dxgi(80),
             "BC4S" => Dxgi(81),
             "ATI2" or "BC5U" or "A2XY" => Dxgi(83),

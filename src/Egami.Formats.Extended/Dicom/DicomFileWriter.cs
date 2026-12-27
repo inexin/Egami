@@ -68,9 +68,81 @@ internal static class DicomFileWriter
         }
 
         elements.AddRange(changed.Values);
+        UncompressNested(file, elements, target, context);
         string sopClass = Uid(changed.GetValueOrDefault(SopClassUid.Value) ?? dataset[SopClassUid]);
         string sopInstance = Uid(changed.GetValueOrDefault(SopInstanceUid.Value) ?? dataset[SopInstanceUid]);
         DicomStreamWriter.WriteFile(output, Meta(sopClass, sopInstance, target, file.FileMetaInformation), elements, target);
+    }
+
+    /// <summary>
+    /// Makes native every compressed Pixel Data nested in a sequence of <paramref name="elements"/> (such as an Icon Image
+    /// Sequence's), which PS3.5 A.4 allows under any transfer syntax, when <paramref name="file"/>'s compressed data goes into
+    /// another transfer syntax.
+    /// </summary>
+    internal static void UncompressNested(DicomFile file, List<DicomElement> elements, DicomTransferSyntax target, EgamiContext context)
+    {
+        if (target.Uid == file.TransferSyntax.Uid || DicomPixelDecoder.CodecFor(file.TransferSyntax.Uid) == DicomPixelDecoder.DicomCodec.Native)
+        {
+            return;
+        }
+
+        using EgamiInput input = new(Stream.Null, context, default);
+        long held = 0;
+        for (int i = 0; i < elements.Count; i++)
+        {
+            elements[i] = Uncompressed(file, elements[i], input, ref held);
+        }
+    }
+
+    /// <summary>
+    /// Returns a sequence with the compressed Pixel Data of its items, at any depth, made native; any other element, and a
+    /// sequence that holds none, as it is. <paramref name="held"/> counts the native bytes of all of them together.
+    /// </summary>
+    private static DicomElement Uncompressed(DicomFile file, DicomElement element, EgamiInput input, ref long held)
+    {
+        if (element.VR != DicomVR.SQ)
+        {
+            return element;
+        }
+
+        DicomDataset[] items = [.. element.Items];
+        bool changed = false;
+        for (int i = 0; i < items.Length; i++)
+        {
+            input.CancellationToken.ThrowIfCancellationRequested();
+            List<DicomElement> nested = [.. items[i]];
+            bool rewritten = false;
+            for (int j = 0; j < nested.Count; j++)
+            {
+                DicomElement inner = Uncompressed(file, nested[j], input, ref held);
+                rewritten |= !ReferenceEquals(inner, nested[j]);
+                nested[j] = inner;
+            }
+
+            if (items[i][DicomTag.PixelData]?.Fragments is not null)
+            {
+                DicomFile image = new(file.FileMetaInformation, new DicomDataset(nested), file.TransferSyntax, []);
+                DicomTransferSyntax native = DicomTransferSyntax.ExplicitVRLittleEndian;
+                DicomEncodedPixels pixels = Reencode(image, native, new DicomWriterOptions { TransferSyntax = native }, input.Context, null);
+                held += pixels.Elements.Sum(e => (long)e.RawValue.Length);
+                input.CheckMemory(held);
+                HashSet<uint> replaced = [0x7FE00001, 0x7FE00002, .. pixels.Elements.Select(e => e.Tag.Value)];
+                nested.RemoveAll(e => replaced.Contains(e.Tag.Value));
+                nested.AddRange(pixels.Elements);
+                nested = [.. DicomStreamWriter.Sorted(nested)];
+                rewritten = true;
+            }
+
+            if (rewritten)
+            {
+                items[i] = new DicomDataset(nested);
+                changed = true;
+            }
+        }
+
+        return changed
+            ? new DicomElement(element.Tag, DicomVR.SQ, ReadOnlyMemory<byte>.Empty, element.IsBigEndian, element.Characters, -1, items)
+            : element;
     }
 
     /// <summary>
@@ -270,6 +342,11 @@ internal sealed class DicomWriter : ExtendedWriter
 
     public override RowEncoder<TPixel> Start<TPixel>(Stream output, EncodeStart<TPixel> start)
     {
+        if (start.Width > ushort.MaxValue || start.Height > ushort.MaxValue)
+        {
+            throw new ArgumentException($"DICOM Rows and Columns are 16-bit, at most 65535×65535 pixels; the image is {start.Width}×{start.Height}.");
+        }
+
         DicomWriterOptions options = start.Options as DicomWriterOptions ?? DicomWriterOptions.Default;
         PixelLayoutInfo layout = TPixel.Layout;
         bool wide = layout.BitsPerChannel > 8 || layout.ChannelType is PixelChannelType.Float16 or PixelChannelType.Float32;

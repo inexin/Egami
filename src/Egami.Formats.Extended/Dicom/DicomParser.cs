@@ -67,7 +67,7 @@ internal sealed class DicomParser
         int pos = 0;
         try
         {
-            return parser.ReadItems(value, ref pos, value.Length, false, new Mode(false, false), characters, depth);
+            return parser.ReadItems(value, ref pos, value.Length, false, new Mode(false, false), characters, depth, 0);
         }
         catch (CorruptDataException)
         {
@@ -110,7 +110,7 @@ internal sealed class DicomParser
                 Note("Dicom.ImplicitMeta", "The file meta information is in implicit VR, against PS3.10; it was read as written.", pos);
             }
 
-            meta = ReadDataset(data, ref pos, data.Length, new Mode(explicitMeta, false), DicomCharacterSet.Default, 0, item: false, metaOnly: true);
+            meta = ReadDataset(data, ref pos, data.Length, new Mode(explicitMeta, false), DicomCharacterSet.Default, 0, 0, item: false, metaOnly: true);
         }
         else if (preamble)
         {
@@ -148,7 +148,7 @@ internal sealed class DicomParser
         }
 
         int at = 0;
-        DicomDataset dataset = ReadDataset(body, ref at, body.Length, mode, DicomCharacterSet.Default, 0, item: false, metaOnly: false);
+        DicomDataset dataset = ReadDataset(body, ref at, body.Length, mode, DicomCharacterSet.Default, 0, 0, item: false, metaOnly: false);
         return new Result(preamble, meta, dataset, syntax, _warnings);
     }
 
@@ -171,12 +171,15 @@ internal sealed class DicomParser
         return mode;
     }
 
-    /// <summary>Reads elements until the end, an item delimiter (in an item), or the end of group 0002 (for the file meta information).</summary>
+    /// <summary>
+    /// Reads elements until the end, an item delimiter (in an item), or the end of group 0002 (for the file meta information).
+    /// <paramref name="pixelRepresentation"/> is that of the datasets around an item, until the item gives its own: implicit VR
+    /// takes US or SS by it.
+    /// </summary>
     private DicomDataset ReadDataset(ReadOnlyMemory<byte> data, ref int pos, int end, Mode mode, DicomCharacterSet characters, int depth,
-        bool item, bool metaOnly)
+        int pixelRepresentation, bool item, bool metaOnly)
     {
         List<DicomElement> elements = [];
-        int pixelRepresentation = 0;
         uint previous = 0;
         while (pos < end && !_stopped)
         {
@@ -307,7 +310,7 @@ internal sealed class DicomParser
                     sequenceEnd = Bound(pos, length, end, dicomTag, start);
                 }
 
-                List<DicomDataset> items = ReadItems(data, ref pos, sequenceEnd, length == Undefined, itemMode, characters, depth + 1);
+                List<DicomDataset> items = ReadItems(data, ref pos, sequenceEnd, length == Undefined, itemMode, characters, depth + 1, pixelRepresentation);
                 if (length != Undefined)
                 {
                     pos = sequenceEnd;
@@ -365,7 +368,8 @@ internal sealed class DicomParser
     }
 
     /// <summary>Reads a sequence's items, to its end (defined length) or its delimiter.</summary>
-    private List<DicomDataset> ReadItems(ReadOnlyMemory<byte> data, ref int pos, int end, bool undefined, Mode mode, DicomCharacterSet characters, int depth)
+    private List<DicomDataset> ReadItems(ReadOnlyMemory<byte> data, ref int pos, int end, bool undefined, Mode mode, DicomCharacterSet characters, int depth,
+        int pixelRepresentation)
     {
         List<DicomDataset> items = [];
         while (!_stopped)
@@ -420,12 +424,12 @@ internal sealed class DicomParser
             Count(start);
             if (length == Undefined)
             {
-                items.Add(ReadDataset(data, ref pos, end, mode, characters, depth, item: true, metaOnly: false));
+                items.Add(ReadDataset(data, ref pos, end, mode, characters, depth, pixelRepresentation, item: true, metaOnly: false));
             }
             else
             {
                 int itemEnd = Bound(pos, length, end, new DicomTag(0xFFFE, 0xE000), start);
-                items.Add(ReadDataset(data, ref pos, itemEnd, mode, characters, depth, item: false, metaOnly: false));
+                items.Add(ReadDataset(data, ref pos, itemEnd, mode, characters, depth, pixelRepresentation, item: false, metaOnly: false));
                 pos = itemEnd;
             }
         }

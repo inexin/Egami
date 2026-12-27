@@ -219,6 +219,38 @@ public sealed class DpxReaderTests
     }
 
     [Fact]
+    public void ReadsAnUndefinedOrientationAsTopDown()
+    {
+        uint[] samples = [.. Enumerable.Range(0, W * H).Select(i => (uint)(i * 11))];
+        byte[] file = DpxFiles.Build(W, H, true, 0xFFFF, new DpxFiles.Element(6, 8, 1, samples));
+
+        using Raster raster = Raster.Load(file, TestImages.Context);
+
+        Assert.DoesNotContain(raster.Metadata.Warnings, w => w.Id == "Dpx.OrientationIgnored");
+        Assert.Equal(samples.Select(s => (ushort)s), Samples(file));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(3)]
+    public void TheLastRowOfABottomUpFileNeedsNoPadding(int orientation)
+    {
+        // Two rows, stored bottom up, padding after the first row only.
+        uint[] samples = [.. Enumerable.Range(0, 8 * 2).Select(i => (uint)((i * 13) + 1))];
+        byte[] plain = DpxFiles.Build(8, 2, true, orientation, new DpxFiles.Element(6, 8, 1, samples));
+        int offset = (int)BinaryPrimitives.ReadUInt32BigEndian(plain.AsSpan(4));
+        byte[] file = [.. plain[..(offset + 8)], 0xEE, 0xEE, 0xEE, 0xEE, .. plain.AsSpan(offset + 8, 8)];
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(16), (uint)file.Length);
+        BinaryPrimitives.WriteUInt32BigEndian(file.AsSpan(780 + 32), 4);
+
+        using Raster<Gray8> raster = Raster.Load<Gray8>(file, TestImages.Context, new ReaderOptions { Recovery = RecoveryMode.Strict });
+
+        using Raster<Gray8> expected = Raster.Load<Gray8>(plain, TestImages.Context);
+        TestImages.AssertEqual(expected, raster);
+        Assert.Empty(raster.Metadata.Warnings);
+    }
+
+    [Fact]
     public void SkipsTheEndOfLinePadding()
     {
         uint[] samples = [.. Enumerable.Range(0, 40 * 6 * 3).Select(i => (uint)((i * 7) % 1024))];

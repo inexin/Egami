@@ -30,7 +30,7 @@ public static class DpxFormat
 /// <summary>
 /// Cineon, Kodak's film-scan format (version 4.5), from which DPX grew: a 1024-byte header and a 1024-byte film header, then
 /// 10-bit printing-density samples, three to a 32-bit word. Load gives the stored code values; <see cref="DpxReaderOptions"/>
-/// turns them into linear light. Registered with <see cref="ExtendedContextExtensions.WithCineon"/>.
+/// turns them into linear light. Saving a raster whose <c>ColorSpace</c> is linear converts it back to printing density. Registered with <see cref="ExtendedContextExtensions.WithCineon"/>.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/FormatsExtended.cs" region="cineon"/>
@@ -317,8 +317,10 @@ public sealed class DpxWriterOptions : WriterOptions
 
     /// <summary>
     /// Gets the transfer characteristic and colorimetric code to write, or <see langword="null"/> (the default) for those of a
-    /// raster read from DPX, printing density for one read from Cineon, and <see cref="DpxTransfer.UserDefined"/> otherwise.
-    /// They only label the samples, which are written as they are.
+    /// raster read from DPX, printing density for one read from Cineon, and <see cref="DpxTransfer.UserDefined"/> otherwise;
+    /// for a raster whose <c>ColorSpace</c> is linear, as one loaded with <see cref="DpxReaderOptions.Linearize"/>, printing
+    /// density and logarithmic become <see cref="DpxTransfer.Linear"/>. They only label the samples, which are written as
+    /// they are.
     /// </summary>
     public DpxTransfer? Transfer { get; init; }
 }

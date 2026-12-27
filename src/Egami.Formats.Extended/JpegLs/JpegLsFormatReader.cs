@@ -324,6 +324,8 @@ internal sealed class JpegLsFormatReader : ExtendedReader
         private readonly JpegLsHeader _header;
         private readonly Plan _plan;
         private readonly Store _store;
+        private readonly List<(string Name, string Message)> _warnings;
+        private int _warned;
         private readonly ushort[] _scale;
         private readonly int[][] _columns;
         private readonly int _shift;
@@ -380,8 +382,16 @@ internal sealed class JpegLsFormatReader : ExtendedReader
                 Components = _header.Components.Length,
                 Palettized = plan.Palette is not null,
             };
-            foreach ((string name, string message) in warnings)
+            _warnings = warnings;
+            PassOnWarnings();
+        }
+
+        /// <summary>Gives the raster the warnings the decoder has added since the last call, as rows decode.</summary>
+        private void PassOnWarnings()
+        {
+            while (_warned < _warnings.Count)
             {
+                (string name, string message) = _warnings[_warned++];
                 Warn(name, message);
             }
         }
@@ -392,7 +402,8 @@ internal sealed class JpegLsFormatReader : ExtendedReader
 
         protected override bool DecodeRow(int y, Span<TNatural> row)
         {
-            if (_failed)
+            // A file decoded whole keeps what its planes hold: only rows that stream stop at the damage.
+            if (_failed && _decoder.Streams)
             {
                 return false;
             }
@@ -406,8 +417,10 @@ internal sealed class JpegLsFormatReader : ExtendedReader
                 else if (!_decoded)
                 {
                     _decoded = true;
-                    _decoder.DecodeAll(_store, Strict);
+                    _decoder.DecodeAll(_store, Strict, Input.CancellationToken);
                 }
+
+                PassOnWarnings();
             }
             catch (JpegLsDataException e)
             {
@@ -417,7 +430,10 @@ internal sealed class JpegLsFormatReader : ExtendedReader
                 }
 
                 _failed = true;
-                Warn("Damaged", $"{e.Message} The rows from {y} on are left transparent black.");
+                PassOnWarnings();
+                Warn("Damaged", _decoder.Streams
+                    ? $"{e.Message} The rows from {y} on are left transparent black."
+                    : $"{e.Message} What did not decode before it is left black.");
                 if (_decoder.Streams)
                 {
                     row.Clear();
@@ -566,7 +582,7 @@ internal sealed class JpegLsFormatReader : ExtendedReader
                     continue;
                 }
 
-                ReadOnlySpan<byte> entry = palette.Entries.AsSpan(index * size, size);
+                ReadOnlySpan<byte> entry = palette.Entries.Slice(index * size, size);
                 if (!wide)
                 {
                     entry.CopyTo(target[(x * size)..]);

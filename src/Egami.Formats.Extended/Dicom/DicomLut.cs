@@ -109,9 +109,6 @@ internal sealed class DicomLut(int first, int bits, int[] entries)
         /// </summary>
         private int _copies = 2 * 65536;
 
-        /// <summary>Where each segment starts, found on the first indirect segment.</summary>
-        private List<int>? _starts;
-
         /// <summary>Runs the segments of words[start..end) into the table, at most <c>count</c> entries.</summary>
         public void Expand(int start, int end, int depth)
         {
@@ -151,18 +148,19 @@ internal sealed class DicomLut(int first, int bits, int[] entries)
                             return;
                         }
 
-                        // The offset is the word index of a segment in the data, its low word first.
-                        int offset = Math.Max(0, words[at + 2] | (words[at + 3] << 16));
-                        List<int> starts = _starts ??= Starts();
-                        for (int i = 0; i < length && offset < starts.Count - i && table.Count < count; i++)
+                        // The first segment to copy, as a byte offset from the start of the data, its low word first
+                        // (PS3.3 C.7.9.2.3).
+                        uint offset = (uint)(words[at + 2] | (words[at + 3] << 16));
+                        int position = (offset & 1) == 0 && offset / 2 < (uint)words.Length ? (int)(offset / 2) : words.Length;
+                        for (int i = 0; i < length && position < words.Length && table.Count < count; i++)
                         {
                             if (_copies-- <= 0)
                             {
                                 return;
                             }
 
-                            int position = starts[offset + i];
                             Expand(position, Math.Min(Next(position), words.Length), depth + 1);
+                            position = Next(position);
                         }
 
                         at += 4;
@@ -171,17 +169,6 @@ internal sealed class DicomLut(int first, int bits, int[] entries)
                         return;
                 }
             }
-        }
-
-        private List<int> Starts()
-        {
-            List<int> starts = [];
-            for (int at = 0; at < words.Length; at = Next(at))
-            {
-                starts.Add(at);
-            }
-
-            return starts;
         }
 
         /// <summary>Returns where the segment after the one at <paramref name="at"/> starts.</summary>

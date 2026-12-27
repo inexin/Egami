@@ -140,12 +140,16 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
         return (surface, mip);
     }
 
+    // What a supercompressed level may hold beyond its images before its stated sizes are not believed.
+    private const int Slack = 1 << 16;
+
     private static long WorkingBytes(KtxTexture texture, Plan plan, int width)
     {
         long natural = (long)width * TextureDecode.NaturalBytes(texture.Format.Natural);
         long work = (long)width * TextureDecode.NaturalBytes(plan.Work);
         long rows = texture.Format.IsBlock ? natural * texture.Format.BlockHeight : natural;
-        long whole = plan.Supercompressed ? plan.LevelLength + plan.LevelUncompressed : plan.Buffered ? plan.ImageBytes : 0;
+        long whole = plan.LevelImages > 0 ? Math.Min(plan.LevelLength, (2 * plan.LevelImages) + Slack) + Math.Min(plan.LevelUncompressed, plan.LevelImages + Slack)
+            : plan.Supercompressed ? plan.LevelLength + plan.LevelUncompressed : plan.Buffered ? plan.ImageBytes : 0;
         return texture.RowPitch(plan.Mip) + rows + work + whole;
     }
 
@@ -217,6 +221,9 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
 
         public long LevelUncompressed { get; init; }
 
+        /// <summary>Gets the bytes the images of a Zstandard or zlib level take, or 0 for other levels.</summary>
+        public long LevelImages { get; init; }
+
         public static Plan For(KtxTexture texture, int surface, int mip, ReaderOptions options)
         {
             bool keep = options is KtxReaderOptions { KeepStoredLayout: true };
@@ -227,6 +234,7 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
             long levelOffset = 0;
             long levelLength = 0;
             long levelUncompressed = 0;
+            long levelImages = 0;
             long imageSizeAt = -1;
             try
             {
@@ -243,6 +251,7 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
                     long inLevel = checked(index * imageBytes);
                     levelOffset = level.Offset;
                     levelLength = level.Length;
+                    levelImages = texture.Supercompression is KtxSupercompression.Zstandard or KtxSupercompression.Zlib ? texture.LevelImageBytes(mip) : 0;
                     levelUncompressed = texture.Supercompression switch
                     {
                         KtxSupercompression.None => level.Length,
@@ -282,6 +291,7 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
                 LevelOffset = levelOffset,
                 LevelLength = levelLength,
                 LevelUncompressed = levelUncompressed,
+                LevelImages = levelImages,
             };
         }
 
@@ -388,6 +398,11 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
             if (!_plan.Buffered)
             {
                 SkipTo(_plan.ImageOffset);
+            }
+
+            if (_plan.LevelImages > 0 && _plan.LevelUncompressed != _plan.LevelImages)
+            {
+                Damaged("LevelSizeWrong", $"The level states {_plan.LevelUncompressed} bytes uncompressed; its images take {_plan.LevelImages}.", _plan.LevelOffset);
             }
 
             if (_plan.Available < _plan.ImageBytes)
@@ -568,26 +583,38 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
             }
         }
 
+        // Of a level's stated bytes, those the file can hold.
+        private long Held(long packed) => Input.Length is long length ? Math.Clamp(length - _plan.LevelOffset, 0, packed) : packed;
+
         /// <summary>Inflates the level that holds the image with Zstandard or zlib into a pooled buffer.</summary>
         private void Inflate()
         {
+            // The buffers follow what the images take, with room for a writer's padding, not only what the level states.
             long packed = _plan.LevelLength;
-            long size = _plan.LevelUncompressed;
-            if (packed > Array.MaxLength || size > Array.MaxLength)
+            long size = Math.Min(_plan.LevelUncompressed, _plan.LevelImages + Slack);
+            bool oversized = (packed - Slack) / 2 > _plan.LevelImages;
+            long held = oversized ? 0 : Held(packed);
+            if (held > Array.MaxLength || size > Array.MaxLength)
             {
-                throw new LimitExceededException("MaxMemoryBytes", Array.MaxLength, Math.Max(packed, size));
+                throw new LimitExceededException("MaxMemoryBytes", Array.MaxLength, Math.Max(held, size));
             }
 
-            Input.CheckMemory(packed + size);
+            Input.CheckMemory(held + size);
             SkipTo(_plan.LevelOffset);
-            using IMemoryOwner<byte> source = Input.RentScratch((int)packed);
-            Span<byte> compressed = source.Memory.Span[..(int)packed];
+            using IMemoryOwner<byte> source = Input.RentScratch((int)held);
+            Span<byte> compressed = source.Memory.Span[..(int)held];
             int read = ReadFully(compressed);
             _whole = Input.RentScratch((int)size, ClearMode.Zero);
             Span<byte> level = _whole.Memory.Span[..(int)size];
             int inflated;
+            bool failed = false;
             try
             {
+                if (oversized)
+                {
+                    throw Input.Corrupt(_plan.LevelOffset, "The supercompressed mip level is far larger than its images.");
+                }
+
                 if (read < packed)
                 {
                     throw Input.Corrupt(Input.Position, "The file ends inside the supercompressed mip level.");
@@ -595,7 +622,7 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
 
                 inflated = _texture.Supercompression == KtxSupercompression.Zstandard
                     ? Zstandard.Decompress(compressed, level)
-                    : Zlib(source.Memory[..(int)packed], level);
+                    : Zlib(source.Memory[..(int)held], level);
             }
             catch (CorruptDataException e)
             {
@@ -606,11 +633,13 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
 
                 Warn("LevelDamaged", $"The supercompressed mip level does not inflate ({e.Message}); the image reads as black.", _plan.LevelOffset);
                 inflated = 0;
+                failed = true;
             }
 
-            if (inflated < size && inflated > 0)
+            long expected = Math.Min(_plan.LevelUncompressed, _plan.LevelImages);
+            if (!failed && inflated < expected)
             {
-                Damaged("LevelShort", $"The mip level inflates to {inflated} of the {size} bytes it states; what is missing reads as black.");
+                Damaged("LevelShort", $"The mip level inflates to {inflated} of {expected} bytes; what is missing reads as black.");
             }
 
             _wholeStart = (int)Math.Min(_plan.ImageOffset, size);
@@ -643,10 +672,11 @@ internal sealed class KtxReader(KtxContainer container) : ExtendedReader, IMulti
             int blocksX = (Width + 3) / 4;
             int blocksY = (Height + 3) / 4;
             int stride = _format.UnitBytes;
-            Input.CheckMemory(packed + size + (blocksX * blocksY * 8L));
+            long held = Held(packed);
+            Input.CheckMemory(held + size + (blocksX * blocksY * 8L));
             SkipTo(_plan.LevelOffset);
-            using IMemoryOwner<byte> source = Input.RentScratch((int)packed);
-            Span<byte> level = source.Memory.Span[..(int)packed];
+            using IMemoryOwner<byte> source = Input.RentScratch((int)held);
+            Span<byte> level = source.Memory.Span[..(int)held];
             int read = ReadFully(level);
             _whole = Input.RentScratch((int)size);
             Span<byte> blocks = _whole.Memory.Span[..(int)size];

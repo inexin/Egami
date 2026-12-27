@@ -32,6 +32,9 @@ to black (BC7 transparent black).
 
 - Two-channel formats (BC5, R8G8, R16G16 and their float forms) load with blue 0; `DdsReaderOptions.ReconstructNormalZ`
   rebuilds blue as a normal map's Z, sqrt(1 − x² − y²).
+- The DXT5 codes NVTT and Compressonator write for normal maps with their channels moved (A2D5, xGBR, RXGB, RxBG, RBxG,
+  xRBG, RGxB and xGxR) load as `Rgb8` with each channel back in its place; A2D5 and xGxR hold two channels. The other
+  swizzle codes (GXRB, GRXB and BRGX) load as plain DXT5.
 - SNORM formats map −1 to 1 onto 0 to the type's maximum; SINT formats are offset by half the range, so their order is kept.
   UINT formats keep their values; 32-bit integers load as floats holding the integer.
 - BC6H signed keeps negative values in `RgbaF16`. R11G11B10 and R9G9B9E5 floats convert to half floats exactly.
@@ -63,7 +66,8 @@ Save writes one texture with its full mip chain; `DdsWriterOptions` picks the re
   gray, `RgbaF16` for half floats and so on. Block formats are never picked on their own.
 - `MipLevels`: 0 (the default) writes the full chain down to 1 × 1, 1 mip 0 alone, any other number that many. Mips average
   2 × 2 blocks of premultiplied pixels (`MipChain`), in linear light when the format is sRGB; an odd size takes a box resize to
-  the size DDS gives that mip. A raster loaded at mip 0 and unchanged by operations since writes the file's own mips 1 and on.
+  the size DDS gives that mip. A raster loaded at mip 0 whose pixels are still what it decoded writes the file's own mips 1 and on;
+  any change to the pixels, through an operation, a canvas or a row, makes new mips.
 - `Effort` (0 to 6, default 4, WebP's scale) is how hard the block encoders search: endpoints along the colours' principal
   axis, then least-squares refits and neighbouring endpoints as the effort rises; BC7 tries modes 6 and 1 at the lowest efforts
   and every mode, more partitions and rotations above, and BC6H adds its two-region modes from effort 3. The bytes are the

@@ -56,7 +56,7 @@ internal sealed class FitsReader : ExtendedReader, IMultiImageReader
         if (hdu.Kind == FitsHduKind.CompressedImage)
         {
             byte[] data = InputData.ReadToEnd(input, hdu.DataLength, out int length);
-            damagedTiles = FitsTiles.Decode<float>(data.AsSpan(0, length), hdu, values, page.Plane, planes, input.CancellationToken);
+            damagedTiles = FitsTiles.Decode<float>(data.AsMemory(0, length), hdu, values, page.Plane, planes, input.CancellationToken);
             rowsRead = hdu.Height;
         }
         else
@@ -70,7 +70,7 @@ internal sealed class FitsReader : ExtendedReader, IMultiImageReader
         }
 
         FitsStretch stretch = (options as FitsReaderOptions)?.Stretch ?? FitsStretch.MinMax;
-        (double low, double high) = FitsData.Limits(stretch, values, hdu.Header);
+        (double low, double high) = FitsData.Limits(stretch, values, hdu.Header, hdu.Width);
         FitsDetails details = new()
         {
             Header = hdu.Header,
@@ -115,7 +115,17 @@ internal sealed class FitsReader : ExtendedReader, IMultiImageReader
         List<Page> pages = [];
         for (int index = 0; ; index++)
         {
-            FitsHdu? hdu = FitsHeaderReader.Read(input, index);
+            FitsHdu? hdu;
+            try
+            {
+                hdu = FitsHeaderReader.Read(input, index);
+            }
+            catch (CorruptDataException) when (pages.Count > 0 && options.Recovery == RecoveryMode.Lenient)
+            {
+                // A damaged or cut header after an image ends the images, as in FitsFile.
+                return pages;
+            }
+
             if (hdu is null)
             {
                 return pages;

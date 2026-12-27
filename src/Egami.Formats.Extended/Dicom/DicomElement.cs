@@ -336,7 +336,7 @@ public sealed class DicomElement
             throw new InvalidOperationException($"{Tag} holds items, not text.");
         }
 
-        return UsesCharacterSet(VR) ? _characters.Decode(RawValue.Span) : Encoding.Latin1.GetString(RawValue.Span);
+        return UsesCharacterSet(VR) ? _characters.Decode(RawValue.Span, VR) : Encoding.Latin1.GetString(RawValue.Span);
     }
 
     private string? First(DicomVR vr)

@@ -78,10 +78,18 @@ internal sealed class ZpDecoder
     }
 
 
-    /// <summary>Decodes one bit without a context, the pass-through mode of figure 2.</summary>
-    public int DecodePassThrough()
+    /// <summary>Decodes one bit without a context, the pass-through mode of figure 2, as IW44 codes it.</summary>
+    public int DecodePassThrough() => DecodeSplit(0x8000 + ((_a + _a + _a) >> 3));
+
+    /// <summary>
+    /// Decodes one bit without a context as BZZ codes it (block sizes and flags): the interval splits in halves, not at the
+    /// 3A/8 of <see cref="DecodePassThrough"/>.
+    /// </summary>
+    public int DecodeBlockHeaderBit() => DecodeSplit(0x8000 + (_a >> 1));
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private int DecodeSplit(int z)
     {
-        int z = 0x8000 + ((_a + _a + _a) >> 3);
         int bit;
         if (_c >= z)
         {
