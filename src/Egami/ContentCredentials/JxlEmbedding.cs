@@ -49,7 +49,9 @@ internal sealed class JxlEmbedding : StoreEmbedding
 
     internal static new JxlEmbedding Plan(Stream stream, long start, long length, ContentCredentialsLocator.Found? old)
     {
-        List<(long Offset, long Length)> removed = old is { Ranges.Count: > 0 } found ? [.. found.Ranges] : [];
+        // Every store box goes, a second one too: beside the new one they would leave a file with no readable store.
+        List<(long Offset, long Length)> removed = [];
+        Span<byte> description = stackalloc byte[24];
         Span<byte> head = stackalloc byte[2];
         if (ReadAt(stream, start, length, 0, head) == 2 && head[0] == 0xFF && head[1] == 0x0A)
         {
@@ -86,14 +88,25 @@ internal sealed class JxlEmbedding : StoreEmbedding
 
             if (size < header || size > length - position)
             {
+                // What follows the image is kept as it is.
+                if (insertAt >= 0)
+                {
+                    break;
+                }
+
                 throw new CorruptDataException("JPEG XL", position, "A box of the file runs past its end.");
             }
 
             ReadOnlySpan<byte> type = box[4..8];
-            if (type.SequenceEqual("jxlc"u8) || type.SequenceEqual("jxlp"u8))
+            if (insertAt < 0 && (type.SequenceEqual("jxlc"u8) || type.SequenceEqual("jxlp"u8)))
             {
                 insertAt = position;
-                break;
+            }
+            else if (type.SequenceEqual("jumb"u8) && size >= header + description.Length
+                && ReadAt(stream, start, length, position + header, description) == description.Length
+                && ContentCredentialsLocator.IsStoreDescription(description))
+            {
+                removed.Add((position, size));
             }
 
             position += size;

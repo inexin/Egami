@@ -11,10 +11,16 @@ internal sealed class LinearCurve
 {
     private const int EncodeSize = 4096;
     private const int Kept = 64;
+
+    // Near black a power curve with no linear toe is too steep to interpolate between the first entries: below FineSteps of
+    // them a second table, spaced 1/FineSize as finely again, takes over, and below FineSteps of its own entries the curve.
+    private const int FineSteps = 16;
+    private const int FineSize = FineSteps * 256;
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<TransferFunction, LinearCurve> Curves = new();
 
     private readonly TransferFunction? _curve;
     private readonly float[]? _encode;   // encoded × 255 at linear i / 4095, and a guard entry; null to compute
+    private readonly float[]? _fine;     // encoded × 255 over the first FineSteps entries of _encode, and a guard entry
     private byte[]? _encode16;
     private float[]? _linear255;
 
@@ -42,6 +48,11 @@ internal sealed class LinearCurve
             }
 
             _encode[EncodeSize] = _encode[EncodeSize - 1];
+            _fine = new float[FineSize + 1];
+            for (int i = 0; i <= FineSize; i++)
+            {
+                _fine[i] = (float)(Math.Clamp(curve.FromLinear(i * (FineSteps / (double)(EncodeSize - 1)) / FineSize), 0, 1) * 255.0);
+            }
         }
     }
 
@@ -112,9 +123,22 @@ internal sealed class LinearCurve
         }
 
         float x = linear * (EncodeSize - 1);
+        float[] table = _encode;
+        if (x < FineSteps)
+        {
+            x *= FineSize / FineSteps;
+            if (x < FineSteps)
+            {
+                double v = _curve.FromLinear(linear);
+                return v > 0 ? v < 1 ? (byte)((v * 255) + 0.5) : (byte)255 : (byte)0;
+            }
+
+            table = _fine!;
+        }
+
         int i = (int)x;
-        float a = _encode[i];
-        return (byte)(a + ((x - i) * (_encode[i + 1] - a)) + 0.5f);
+        float a = table[i];
+        return (byte)(a + ((x - i) * (table[i + 1] - a)) + 0.5f);
     }
 
     private byte[] BuildEncodeFrom16()

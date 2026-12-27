@@ -176,8 +176,8 @@ internal sealed class IccCurve
             case 4:
                 {
                     double start = (_a * _d) + _b;
-                    // Little CMS puts the knee at the power segment's start plus f (not e); they differ only for curves that jump.
-                    double knee = (start < 0 ? 0 : Math.Pow(start, _g)) + _f;
+                    // The knee is the power segment's value at d, where a continuous curve's segments meet.
+                    double knee = (start < 0 ? 0 : Math.Pow(start, _g)) + _e;
                     if (y >= knee)
                     {
                         double t = y - _e;

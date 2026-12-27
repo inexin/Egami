@@ -300,7 +300,7 @@ internal sealed class RadianceWriter : IFormatWriter, IRowFormatWriter
             }
 
             ColorProfile profile = metadata.GetColorProfile();
-            if (profile.Transfer is { IsLinear: true })
+            if (profile.Transfer is { IsLinear: true } && !profile.IsNarrowRange)
             {
                 return null;
             }

@@ -629,6 +629,16 @@ public class SignatureValidationTests
     }
 
     [Fact]
+    public void AResponseProducedAtTheEndOfTimeIsRead()
+    {
+        TestCertificate leaf = Revocable();
+        DateTimeOffset last = new(9999, 12, 31, 12, 0, 0, TimeSpan.Zero);
+        byte[] response = Pki.Ocsp(leaf, Authority, Authority, 0, Stamped.AddDays(-1), producedAt: last);
+        C2paManifestStore store = C2paManifestStore.Parse(Stapled(leaf, Stamped, response));
+        Assert.NotEmpty(Codes(Assert.Single(store.VerifySignatures(Options()))));
+    }
+
+    [Fact]
     public async Task WithoutAnAnswerTheResponderIsInaccessible()
     {
         TestCertificate leaf = Revocable();

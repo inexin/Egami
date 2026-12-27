@@ -46,10 +46,10 @@ public sealed class ColorTransform
     public ColorTransformOptions Options { get; }
 
     /// <summary>Gets a value indicating whether the two encodings mean the same colors, so applying the transform changes nothing.</summary>
-    public bool IsIdentity => _compiled is IdentityTransform;
+    public bool IsIdentity => _compiled is IdentityTransform && Source.IsNarrowRange == Target.IsNarrowRange;
 
     /// <summary>Gets whether <see cref="ApplyRgb8"/> works: a matrix transform between three-channel encodings.</summary>
-    internal bool HasRgb8Planes => _compiled is MatrixTransform { InputChannels: 3, OutputChannels: 3 };
+    internal bool HasRgb8Planes => _compiled is MatrixTransform { InputChannels: 3, OutputChannels: 3 } && !Source.IsNarrowRange && !Target.IsNarrowRange;
 
     /// <summary>
     /// Converts 8-bit RGB into three float planes, the same values <see cref="Apply{TFrom, TTo}"/> gives as <see cref="RgbF32"/>,
@@ -84,8 +84,10 @@ public sealed class ColorTransform
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(target);
         options = (options ?? ColorTransformOptions.Default).For(hdr);
-        CompiledTransform compiled = TransformCache.Get(context ?? EgamiContext.Default, source, target, options, options.PeakFor(hdr),
-            HeadroomPlan.For(hdr?.AdaptiveToneMap, source, target, options));
+        // The compiled transform is between full-range encodings; narrow ranges are expanded before it and compressed after it.
+        ColorProfile from = source.FullRange, to = target.FullRange;
+        CompiledTransform compiled = TransformCache.Get(context ?? EgamiContext.Default, from, to, options, options.PeakFor(hdr),
+            HeadroomPlan.For(hdr?.AdaptiveToneMap, from, to, options));
         return new ColorTransform(source, target, options, compiled);
     }
 
@@ -118,13 +120,15 @@ public sealed class ColorTransform
             throw new InvalidOperationException($"No pixel type holds the {Math.Max(InputChannels, OutputChannels)} inks of an n-colour profile; convert with Apply(ReadOnlySpan<float>, Span<float>).");
         }
 
-        if (Bytes<TFrom>(_compiled.InputChannels) is ByteLayout inLayout && Bytes<TTo>(_compiled.OutputChannels) is ByteLayout outLayout)
+        // Between two narrow encodings of the same colors and depth nothing changes; at different depths the codes are rescaled.
+        bool ranged = (Source.IsNarrowRange || Target.IsNarrowRange) && !(IsIdentity && Depth<TFrom>() == Depth<TTo>());
+        if (!ranged && Bytes<TFrom>(_compiled.InputChannels) is ByteLayout inLayout && Bytes<TTo>(_compiled.OutputChannels) is ByteLayout outLayout)
         {
             ApplyBytes(source, inLayout, destination[..source.Length], outLayout);
             return;
         }
 
-        ApplyFloats(source, destination[..source.Length]);
+        ApplyFloats(source, destination[..source.Length], ranged);
     }
 
     /// <summary>
@@ -163,7 +167,16 @@ public sealed class ColorTransform
                 chunk[i] = v > 0f ? v < 1f ? v : 1f : 0f;
             }
 
+            if (Source.IsNarrowRange)
+            {
+                Expand(chunk[..(n * ins)], 16, true);
+            }
+
             _compiled.Apply(chunk[..(n * ins)], destination.Slice(start * outs, n * outs), n);
+            if (Target.IsNarrowRange)
+            {
+                Compress(destination.Slice(start * outs, n * outs), 16, false);
+            }
         }
     }
 
@@ -233,7 +246,46 @@ public sealed class ColorTransform
         _compiled.Apply(src, inLayout, dst, outLayout, count);
     }
 
-    private void ApplyFloats<TFrom, TTo>(ReadOnlySpan<TFrom> source, Span<TTo> destination)
+    // The bits of a pixel type's channels for the narrow-range levels: floats count as 16, the few under 8 as 8.
+    private static int Depth<TPixel>()
+        where TPixel : unmanaged, IPixelType<TPixel> => TPixel.Layout.ChannelType switch
+        {
+            PixelChannelType.Unorm8 => 8,
+            PixelChannelType.Packed => Math.Max(8, TPixel.Layout.MaxChannelBits),
+            _ => 16,
+        };
+
+    private static bool IsInteger<TPixel>()
+        where TPixel : unmanaged, IPixelType<TPixel> => TPixel.Layout.ChannelType is not (PixelChannelType.Float16 or PixelChannelType.Float32);
+
+    // H.273's narrow range at n bits: black is 16 × 2^(n−8) and white 235 × 2^(n−8), here as fractions of 2^n − 1.
+    private static (float Black, float Span) Levels(int depth)
+    {
+        float unit = (1 << (depth - 8)) / (float)((1 << depth) - 1);
+        return (16 * unit, 219 * unit);
+    }
+
+    private static void Expand(Span<float> values, int depth, bool clamp)
+    {
+        (float black, float span) = Levels(depth);
+        for (int i = 0; i < values.Length; i++)
+        {
+            float v = (values[i] - black) / span;
+            values[i] = clamp ? Math.Clamp(v, 0f, 1f) : v;
+        }
+    }
+
+    private static void Compress(Span<float> values, int depth, bool clamp)
+    {
+        (float black, float span) = Levels(depth);
+        for (int i = 0; i < values.Length; i++)
+        {
+            float v = clamp ? Math.Clamp(values[i], 0f, 1f) : values[i];
+            values[i] = black + (v * span);
+        }
+    }
+
+    private void ApplyFloats<TFrom, TTo>(ReadOnlySpan<TFrom> source, Span<TTo> destination, bool ranged)
         where TFrom : unmanaged, IPixelType<TFrom>
         where TTo : unmanaged, IPixelType<TTo>
     {
@@ -243,6 +295,7 @@ public sealed class ColorTransform
         Span<float> alpha = stackalloc float[Chunk];
         bool inksIn = ins == 4 && CmykInk.Is<TFrom>(), inksOut = outs == 4 && CmykInk.Is<TTo>();
         bool grayIn = ModelOf<TFrom>() == ColorModel.Gray;
+        bool expand = ranged && Source.IsNarrowRange, compress = ranged && Target.IsNarrowRange;
         for (int start = 0; start < source.Length; start += Chunk)
         {
             int n = Math.Min(Chunk, source.Length - start);
@@ -274,7 +327,18 @@ public sealed class ColorTransform
                 }
             }
 
+            if (expand)
+            {
+                // Between narrow encodings of the same colors, codes outside the range are kept: nothing else changes them.
+                Expand(a[..(n * ins)], Depth<TFrom>(), IsInteger<TFrom>() && !IsIdentity);
+            }
+
             _compiled.Apply(a, b, n);
+            if (compress)
+            {
+                Compress(b[..(n * outs)], Depth<TTo>(), IsInteger<TTo>() && !IsIdentity);
+            }
+
             Span<TTo> to = destination.Slice(start, n);
             if (inksOut)
             {

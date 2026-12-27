@@ -24,7 +24,8 @@ internal sealed class ContentCredentialsParser
 
     private ContentCredentialsParser(long maxBytes)
     {
-        _maxBytes = maxBytes;
+        // No array is longer, and the arithmetic on the limit must not overflow.
+        _maxBytes = Math.Min(maxBytes, Array.MaxLength);
         _budget = new DecodeBudget(maxBytes);
     }
 
@@ -235,7 +236,13 @@ internal sealed class ContentCredentialsParser
                     System.Array.Resize(ref output, written);
                     return output;
                 case System.Buffers.OperationStatus.DestinationTooSmall:
-                    System.Array.Resize(ref output, (int)Math.Min(Math.Min(output.Length * 2L, _maxBytes + 1), Array.MaxLength));
+                    int larger = (int)Math.Min(Math.Min(output.Length * 2L, _maxBytes + 1), Array.MaxLength);
+                    if (larger <= output.Length)
+                    {
+                        throw new LimitExceededException(nameof(SafetyLimits.MaxMetadataBytes), _maxBytes, _decompressed + written + 1);
+                    }
+
+                    System.Array.Resize(ref output, larger);
                     break;
                 default:
                     // What a broken stream gave up to here was still decompressed.

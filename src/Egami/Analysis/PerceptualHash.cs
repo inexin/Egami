@@ -1,6 +1,8 @@
 using System.Buffers;
 using System.Numerics;
 
+using Egami.Pixels;
+
 namespace Egami.Analysis;
 
 /// <summary>
@@ -130,19 +132,41 @@ public static class PerceptualHash
         RgbaD[] buffer = ArrayPool<RgbaD>.Shared.Rent(width);
         int[] row = ArrayPool<int>.Shared.Rent(width);
         using RowReader reader = new(image, 0, width);
+        bool unit = image.Layout.ChannelType is PixelChannelType.Unorm8 or PixelChannelType.Unorm16;
         try
         {
             for (int y = 0; y < height; y++)
             {
                 reader.Read(y, 0, buffer.AsSpan(0, width));
-                for (int x = 0; x < width; x++)
+                if (unit)
                 {
-                    RgbaD p = buffer[x];
-                    double white = 1 - p.A;
-                    int r = (int)Math.Round(255 * ((p.R * p.A) + white));
-                    int g = (int)Math.Round(255 * ((p.G * p.A) + white));
-                    int b = (int)Math.Round(255 * ((p.B * p.A) + white));
-                    row[x] = ((r * 19595) + (g * 38470) + (b * 7471) + 0x8000) >> 16;
+                    for (int x = 0; x < width; x++)
+                    {
+                        RgbaD p = buffer[x];
+                        double white = 1 - p.A;
+                        int r = (int)Math.Round(255 * ((p.R * p.A) + white));
+                        int g = (int)Math.Round(255 * ((p.G * p.A) + white));
+                        int b = (int)Math.Round(255 * ((p.B * p.A) + white));
+                        row[x] = Luma601(r, g, b);
+                    }
+                }
+                else
+                {
+                    // Float pixels reach above 1 and below 0; NaN converts to 0.
+                    for (int x = 0; x < width; x++)
+                    {
+                        RgbaD p = buffer[x];
+                        double white = 1 - p.A;
+                        int r = (int)Math.Round(255 * ((p.R * p.A) + white));
+                        int g = (int)Math.Round(255 * ((p.G * p.A) + white));
+                        int b = (int)Math.Round(255 * ((p.B * p.A) + white));
+                        if ((uint)(r | g | b) > 255)
+                        {
+                            (r, g, b) = (Math.Clamp(r, 0, 255), Math.Clamp(g, 0, 255), Math.Clamp(b, 0, 255));
+                        }
+
+                        row[x] = Luma601(r, g, b);
+                    }
                 }
 
                 for (int i = 0; i < columns; i++)
@@ -182,6 +206,8 @@ public static class PerceptualHash
 
         return result;
     }
+
+    private static int Luma601(int r, int g, int b) => ((r * 19595) + (g * 38470) + (b * 7471) + 0x8000) >> 16;
 
     private static double Level(double value) => Math.Clamp(Math.Round(value, MidpointRounding.AwayFromZero), 0, 255);
 

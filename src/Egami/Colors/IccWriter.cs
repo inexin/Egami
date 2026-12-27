@@ -43,12 +43,13 @@ internal static class IccWriter
             tags.Add(("bTRC", trc));
         }
 
-        if (hdr && profile.ToCodePoints() is ColorCodePoints codes)
+        // Narrow range can only be said by a cicp tag, which HDR profiles get too.
+        if ((hdr || profile.IsNarrowRange) && profile.ToCodePoints() is ColorCodePoints codes)
         {
             tags.Add(("cicp", [.. "cicp"u8, 0, 0, 0, 0, codes.Primaries, codes.TransferCharacteristics, codes.MatrixCoefficients, (byte)(codes.FullRange ? 1 : 0)]));
         }
 
-        return Assemble(hdr ? 0x04400000u : 0x04300000u, profile.Model == ColorModel.Gray ? "GRAY" : "RGB ", tags);
+        return Assemble(hdr || profile.IsNarrowRange ? 0x04400000u : 0x04300000u, profile.Model == ColorModel.Gray ? "GRAY" : "RGB ", tags);
     }
 
     /// <summary>Writes a version 2.4 matrix-shaper (or gray curve) profile.</summary>

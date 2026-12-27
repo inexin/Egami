@@ -98,6 +98,8 @@ internal sealed class Certificate
 
     internal ReadOnlyMemory<byte> SubjectKeyIdentifier { get; private set; }
 
+    private const int MaxSerialBytes = 64;
+
     internal bool HasAuthorityKeyIdentifier { get; private set; }
 
     internal NameConstraints? Constraints { get; private set; }
@@ -155,8 +157,13 @@ internal sealed class Certificate
         }
     }
 
+    // A value's case and spacing do not count. The characters that separate attributes and relative names are escaped, so that
+    // no value reads as more than one.
     private static string Fold(string value) =>
-        string.Join(' ', value.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant();
+        string.Join(' ', value.Split(' ', StringSplitOptions.RemoveEmptyEntries)).ToUpperInvariant()
+            .Replace("\\", "\\\\", StringComparison.Ordinal)
+            .Replace("+", "\\+", StringComparison.Ordinal)
+            .Replace("\n", "\\n", StringComparison.Ordinal);
 
     private static List<List<(string Oid, string Value)>> Relatives(ReadOnlyMemory<byte> name)
     {
@@ -185,10 +192,18 @@ internal sealed class Certificate
         return relatives;
     }
 
-    private static string ReadText(AsnReader reader, UniversalTagNumber type) =>
-        type == UniversalTagNumber.T61String
-            ? Encoding.Latin1.GetString(reader.ReadOctetString(new Asn1Tag(UniversalTagNumber.T61String)))
-            : reader.ReadCharacterString(type);
+    // AsnReader decodes no TeletexString: its bytes are taken as Latin-1, as other libraries take them.
+    private static string ReadText(AsnReader reader, UniversalTagNumber type)
+    {
+        if (type != UniversalTagNumber.T61String)
+        {
+            return reader.ReadCharacterString(type);
+        }
+
+        ReadOnlySpan<byte> encoded = reader.ReadEncodedValue().Span;
+        AsnDecoder.ReadEncodedValue(encoded, AsnEncodingRules.DER, out int offset, out int length, out _);
+        return Encoding.Latin1.GetString(encoded.Slice(offset, length));
+    }
 
     // The attributes people know a name by, the most specific first, as in RFC 4514.
     private static string Display(ReadOnlyMemory<byte> name)
@@ -230,7 +245,14 @@ internal sealed class Certificate
             result.Version = (int)tbs.ReadSequence(versionTag).ReadInteger() + 1;
         }
 
-        result.SerialNumber = tbs.ReadInteger();
+        // RFC 5280 allows 20 bytes. Some issuers write more; past this a number is only work to print.
+        ReadOnlyMemory<byte> serial = tbs.ReadIntegerBytes();
+        if (serial.Length > MaxSerialBytes)
+        {
+            throw new AsnContentException("The serial number is too long.");
+        }
+
+        result.SerialNumber = new BigInteger(serial.Span, isUnsigned: false, isBigEndian: true);
         AlgorithmId inner = AlgorithmId.Read(tbs);
         if (inner.Oid != result.SignatureAlgorithm.Oid || !inner.Parameters.Span.SequenceEqual(result.SignatureAlgorithm.Parameters.Span))
         {
