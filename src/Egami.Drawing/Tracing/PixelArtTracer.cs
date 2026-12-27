@@ -84,10 +84,14 @@ internal static class PixelArtTracer
             }
 
             // What the outline holds grows with its cell edges, which a noisy or dithered image has one or two of at every pixel.
-            long bytes = (CountSegments(color, edges, w, h) * BytesPerSegment) + ((long)n * BytesPerPixel);
-            if (bytes > maxBytes)
+            // Three edges at every pixel are the most there can be: they are counted only where that many would not fit.
+            if ((long)n * ((3 * BytesPerSegment) + BytesPerPixel) > maxBytes)
             {
-                throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), maxBytes, bytes);
+                long bytes = (CountSegments(color, edges, w, h) * BytesPerSegment) + ((long)n * BytesPerPixel);
+                if (bytes > maxBytes)
+                {
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), maxBytes, bytes);
+                }
             }
 
             int regions = LabelRegions(color, edges, region, w, h);
@@ -667,13 +671,6 @@ internal static class PixelArtTracer
         return (byte)((edges[i] & SouthEast) != 0 ? 1 : (edges[i + 1] & SouthWest) != 0 ? 2 : 0);
     }
 
-    /// <summary>
-    /// The reshaped cells' edges between colors: the simplified Voronoi diagram of the paper, whose nodes lie on quarter pixels.
-    /// Where a kept diagonal crosses a pixel corner, the two pixels it joins share an edge across the corner, from a quarter pixel
-    /// towards one pixel it leaves out to a quarter pixel towards the other, and the pixel edges that met at the corner end at
-    /// those points instead, cutting off the corners of the pixels left out. Each edge runs straight from one corner's point to
-    /// the next, and records the regions on its left and right as it runs (-1 off the image).
-    /// </summary>
     /// <summary>How many cell edges <see cref="BuildGraph"/> will add.</summary>
     private static long CountSegments(int[] color, byte[] edges, int w, int h)
     {
@@ -711,6 +708,13 @@ internal static class PixelArtTracer
         return count;
     }
 
+    /// <summary>
+    /// The reshaped cells' edges between colors: the simplified Voronoi diagram of the paper, whose nodes lie on quarter pixels.
+    /// Where a kept diagonal crosses a pixel corner, the two pixels it joins share an edge across the corner, from a quarter pixel
+    /// towards one pixel it leaves out to a quarter pixel towards the other, and the pixel edges that met at the corner end at
+    /// those points instead, cutting off the corners of the pixels left out. Each edge runs straight from one corner's point to
+    /// the next, and records the regions on its left and right as it runs (-1 off the image).
+    /// </summary>
     private static void BuildGraph(Graph graph, int[] color, byte[] edges, int[] region, int w, int h, CancellationToken cancellationToken)
     {
         int ColorOf(int pixel) => pixel < 0 ? -1 : color[pixel];
