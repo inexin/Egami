@@ -16,7 +16,8 @@ internal sealed partial class Ktx2Writer
     /// <summary>
     /// Builds the data format descriptor: one basic block whose colour model, texel block size, plane bytes and samples are the
     /// ones the Khronos Data Format Specification gives the format, as libktx writes them; the primaries and transfer function
-    /// come from the raster's colour tag (an _SRGB format always takes the sRGB transfer function).
+    /// come from the raster's colour tag. <paramref name="srgb"/> is set for an _SRGB format, and for sRGB values in a format
+    /// that has no such form.
     /// </summary>
     internal static byte[] Dfd(Target target, bool srgb, bool alpha, bool premultiplied, RasterMetadata metadata)
     {
@@ -50,6 +51,12 @@ internal sealed partial class Ktx2Writer
         {
             Span<byte> s = d[(28 + (16 * i))..];
             Sample sample = samples[i];
+
+            // Alpha (channel 15) stays linear under the sRGB transfer function, and says so (qualifier 0x10).
+            if (srgb && (sample.Channel & 0xF) == 0xF && target.Format != KtxTextureFormat.Etc1s)
+            {
+                sample = sample with { Channel = (byte)(sample.Channel | 0x10) };
+            }
             BinaryPrimitives.WriteUInt16LittleEndian(s, (ushort)sample.Offset);
             s[2] = (byte)(sample.Bits - 1);
             s[3] = sample.Channel;

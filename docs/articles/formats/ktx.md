@@ -51,6 +51,8 @@ astcenc does, bit for bit: LDR blocks to 8 bits per channel (sRGB files interpol
 says), HDR blocks to half floats, an illegal block to magenta (LDR) or NaN (HDR), and blocks of any of the 14 2D footprints. Two-channel formats load with blue 0;
 `KtxReaderOptions.ReconstructNormalZ` rebuilds blue as a normal map's Z. SNORM, SINT and UINT formats map as DDS's do. A KTX 1
 file written big-endian is swapped by its `glTypeSize`, and the 4-byte row padding of KTX 1 uncompressed data is skipped.
+KTX 1 pixels in BGR order (`GL_BGR`, `GL_BGRA`) are read as 8-bit, 4444, 5551 or 2:10:10:10 (`_REV`) pixels; other types
+in that order are unsupported.
 
 ## Basis Universal
 
@@ -86,18 +88,19 @@ which surface and mip the raster is.
 `Ktx2WriterOptions` mirrors `DdsWriterOptions`. With no options a raster is written in the uncompressed format nearest its
 pixel type (`R8G8B8A8` for `Rgba8`, `R8` for `Gray8`, `R16G16B16A16_SFLOAT` for half floats and so on), with the full mip chain
 and no supercompression. A raster loaded from KTX, KTX 2 or DDS keeps its file's format when the writer has it, ETC1S and UASTC
-included; a block format is otherwise only chosen with `Ktx2WriterOptions.Format`, a `KtxTextureFormat`:
+included, unless a swizzle applied on load gave it alpha or colour that format cannot hold (then the pixel type picks); a block format is otherwise only chosen with `Ktx2WriterOptions.Format`, a `KtxTextureFormat`:
 
 | Family | Formats | Encoder |
 | --- | --- | --- |
 | BC | `Bc1` to `Bc5`, `Bc6h`, `Bc6hSigned`, `Bc7` | The DDS writer's encoders |
 | ETC | `Etc1`, `Etc2Rgb`, `Etc2RgbA1`, `Etc2Rgba`, `EacR11`, `EacRg11` and their signed forms | Mode search for ETC1, plus T, H and planar for ETC2 from effort 3 up; EAC is a table search. Effort 0 is a fast tier (about 30 megapixels a second on one thread); effort 4 matches etc2comp's quality at its effort 40 |
 | ASTC | `Astc4x4` to `Astc12x12`, LDR | Direct, base+offset, base+scale and mixed endpoint modes, dual planes and 2 to 4 partitions, with least-squares weight fits. Efforts 1 to 5 stop after one quick encode when a block already scores well, so smooth and noisy pictures go fast; effort 4 is within about 0.2 dB of astcenc `-medium`. ASTC HDR is not encoded |
-| Basis Universal | `Etc1s`, `Uastc` | ETC1S codebooks (`BasisQuality`, 1 to 255) with BasisLZ; UASTC's 19 modes with BC1 and ETC1 transcoder hints and optional RDO (`UastcRdo`) |
+| Basis Universal | `Etc1s`, `Uastc` | ETC1S codebooks (`BasisQuality`, 1 to 255) with BasisLZ, for at most about 44 million blocks a texture, alpha blocks included; UASTC's 19 modes with BC1 and ETC1 transcoder hints and optional RDO (`UastcRdo`) |
 
 `Effort` runs 0 (fastest) to 6 (best) and defaults to 4. `Srgb` picks a format's _SRGB form; left `null`, it follows the
 source file, or else the raster's tag: an untagged raster is sRGB, as Egami reads it, and a linear one is not. Formats with no
-sRGB form write UNORM. `MipLevels` is 0 for the full chain, made with `MipChain` (premultiplied, in linear light for sRGB), or
+sRGB form write UNORM; their descriptor still names the sRGB transfer function for sRGB values (not for integer or depth
+formats), with alpha marked linear, so they load tagged as they were. `MipLevels` is 0 for the full chain, made with `MipChain` (premultiplied, in linear light for sRGB), or
 that many; integer and depth formats write mip 0 alone unless a count is given. `Supercompression` is `Zstandard` or `Zlib` with an optional `CompressionLevel`; ETC1S is always BasisLZ. `Cube` makes
 SaveAll write cube maps (six faces a cube, a cube map array for more); without it SaveAll writes a texture array.
 `PremultipliedAlpha` premultiplies the colour and flags it so.
@@ -128,7 +131,8 @@ the shortcut it allows stays close to a full BC1 encode, so a transcoder never t
 `Texture` (namespace `Egami.Formats.Extended.Textures`) holds a whole texture: every layer, cube face and depth slice at every
 mip, loaded with `Texture.Load` from DDS, KTX or KTX 2 whether or not the formats are registered. Reader options apply as for
 a raster (`DdsReaderOptions` or `KtxReaderOptions` too, such as `ReconstructNormalZ`), but those that pick one surface, mip or
-region are ignored: the texture holds every image. `GetImage` and `SetImage` reach
+region are ignored: the texture holds every image. A DDS cube map with faces missing loads as an array of the faces it holds.
+`GetImage` and `SetImage` reach
 one image by mip, layer, face and slice; `GenerateMips` makes the mips again from mip 0 (2D textures and cube maps) and
 `TrimMips` drops the smallest. `Save` writes DDS or KTX 2 with exactly the mips the texture holds, so a texture with hand-made
 mips, or a volume, survives a round trip; the writer options choose the format as for a raster. A volume saves to either
@@ -140,7 +144,8 @@ format, an array of volumes only to KTX 2. `Texture.FromSurfaces` and `Texture.F
 
 Warnings start `Ktx.` for a KTX 1 file and `Ktx2.` for a KTX 2 file. A lenient read of a file that ends early keeps the rows
 it has and leaves the rest black with `LevelShort` or `DataMissing`; a supercompressed level that does not inflate reads as
-black with `LevelDamaged`; a header that claims more mips than its size allows is read with the mips it can have and
+black with `LevelDamaged`; a Zstandard or zlib level whose stated uncompressed size is not the size of its images gets
+`LevelSizeWrong`, and no more than the images is inflated; a header that claims more mips than its size allows is read with the mips it can have and
 `MipCountRepaired`; a KTX 1 `imageSize` word that disagrees with the format gets `ImageSizeWrong`, and the format's size is
 used; damaged key/value data or descriptor is skipped with `KeyValueDamaged` or `DescriptorDamaged`. A strict read throws
 `CorruptDataException` for each. Probe reads the headers, the level index, the descriptor and the key/value data, never the
