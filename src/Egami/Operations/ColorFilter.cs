@@ -233,7 +233,7 @@ public sealed partial class ColorFilter
             {
                 stages[^1] = new MatrixStage(a.Matrix.Then(b.Matrix));
             }
-            else if (last is CurveStage e && !e.ChangesAlpha && stage is LutStage lut)
+            else if (last is CurveStage e && !e.ChangesAlpha && stage is LutStage lut && e.FitsShaper)
             {
                 // A curve before a 3D table folds into the table's shaper, as .cube's 1D-plus-3D files hold it.
                 ReadOnlySpan<ToneCurve> curves = e.Curves;

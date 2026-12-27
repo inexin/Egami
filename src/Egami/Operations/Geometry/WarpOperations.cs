@@ -181,6 +181,9 @@ internal sealed class OffsetOperation(int dx, int dy, EdgeMode edges, Rgba8 back
     /// <summary>Gets how far pixels move, across and down.</summary>
     internal (int X, int Y) Shift => (dx, dy);
 
+    /// <summary>Gets how the uncovered edge is filled.</summary>
+    internal EdgeMode Edges => edges;
+
     public Size OutputSize(Size input) => input;
 
     public bool NeedsNewPlane(Size input) => true;

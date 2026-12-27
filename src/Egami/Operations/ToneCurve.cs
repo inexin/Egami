@@ -150,6 +150,24 @@ public sealed class ToneCurve
         return new ToneCurve(v => next.Map(first.Map(v)), smooth: IsSmooth && next.IsSmooth);
     }
 
+    /// <summary>
+    /// Returns whether straight lines between <paramref name="table"/>'s evenly spaced entries stay within 1/1000 of the curve from
+    /// cell <paramref name="first"/> on. Only cells that change by more than 2/1000 are evaluated again, at their middle.
+    /// </summary>
+    internal bool FitsTable(ReadOnlySpan<float> table, int first)
+    {
+        for (int i = first; i < table.Length - 1; i++)
+        {
+            float a = table[i], b = table[i + 1];
+            if (Math.Abs(b - a) > 0.002f && Math.Abs(Map((i + 0.5) / (table.Length - 1)) - ((a + b) / 2.0)) > 0.001)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>Wraps an exact formula; its results are clamped to 0..1 when read. A formula with jumps is not smooth.</summary>
     internal static ToneCurve FromFormula(Func<double, double> formula, bool smooth = true) => new(formula, smooth: smooth);
 

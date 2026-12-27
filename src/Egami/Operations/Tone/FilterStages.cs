@@ -14,6 +14,7 @@ namespace Egami.Operations.Tone;
 internal sealed class FilterContext : IDisposable
 {
     private readonly Dictionary<object, float[]> _tables = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<object, bool> _fits = new(ReferenceEqualityComparer.Instance);
 
     /// <summary>Returns <paramref name="curve"/>'s 4,096-entry table plus a guard entry, building it the first time.</summary>
     internal float[] Table(ToneCurve curve)
@@ -33,6 +34,22 @@ internal sealed class FilterContext : IDisposable
             }
 
             return table;
+        }
+    }
+
+    /// <summary>Returns whether <paramref name="curve"/>'s table holds it past the cells next to 0, checking once per context.</summary>
+    internal bool Fits(ToneCurve curve)
+    {
+        float[] table = Table(curve);
+        lock (_tables)
+        {
+            if (!_fits.TryGetValue(curve, out bool fits))
+            {
+                fits = curve.FitsTable(table.AsSpan(0, CurveStage.TableSize), CurveStage.ExactCells);
+                _fits.Add(curve, fits);
+            }
+
+            return fits;
         }
     }
 
@@ -160,7 +177,7 @@ internal sealed class CurveStage : FilterStage
 
     // Curves such as gamma's are too steep next to 0 for straight lines between entries, so inputs below this entry are mapped
     // exactly.
-    private const int ExactCells = 16;
+    internal const int ExactCells = 16;
 
     private readonly ToneCurve[] _curves;
     private readonly bool _stepped;
@@ -174,6 +191,9 @@ internal sealed class CurveStage : FilterStage
     internal ReadOnlySpan<ToneCurve> Curves => _curves;
 
     internal override bool IsPerChannel => true;
+
+    /// <summary>Gets whether a uniform 4,096-entry table holds red, green and blue, so they can become a 3D table's shaper.</summary>
+    internal bool FitsShaper => !_stepped && Fits(_curves[0]) && Fits(_curves[1]) && Fits(_curves[2]);
 
     internal override bool ChangesAlpha => !_curves[3].IsIdentity;
 
@@ -193,7 +213,7 @@ internal sealed class CurveStage : FilterStage
 
     internal override void Apply(Span<Vector4> pixels, FilterContext context)
     {
-        if (_stepped)
+        if (_stepped || !TablesFit(context))
         {
             // Stepped curves are read exactly: a table would blur their jumps.
             foreach (ref Vector4 v in pixels)
@@ -213,6 +233,31 @@ internal sealed class CurveStage : FilterStage
                 ? ReadNearZero(r, g, b, a, v)
                 : new Vector4(Read(r, v.X), Read(g, v.Y), Read(b, v.Z), Read(a, v.W));
         }
+    }
+
+    private static bool Fits(ToneCurve curve)
+    {
+        if (curve.IsIdentity)
+        {
+            return true;
+        }
+
+        using FilterContext context = new();
+        return curve.FitsTable(context.Table(curve).AsSpan(0, TableSize), 0);
+    }
+
+    // A curve with a jump or a corner too sharp for straight lines between entries is read exactly; the cells next to 0 are anyway.
+    private bool TablesFit(FilterContext context)
+    {
+        foreach (ToneCurve curve in _curves)
+        {
+            if (!curve.IsIdentity && !context.Fits(curve))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     [MethodImpl(MethodImplOptions.NoInlining)]
