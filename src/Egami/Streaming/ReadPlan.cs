@@ -15,7 +15,10 @@ internal sealed record ReadPlan(int NativeScale, Size ScaledSize, Rect Region, i
     public Size Output => new(Ceiling(Region.Width, Factor), Ceiling(Region.Height, Factor));
 
     /// <summary>Gets whether the output differs from the reader's whole image, so metadata about the stored layout no longer holds.</summary>
-    public bool ChangesGeometry => Factor > 1 || Region != new Rect(0, 0, ScaledSize.Width, ScaledSize.Height);
+    public bool ChangesGeometry => NativeScale > 1 || ResamplesRows;
+
+    /// <summary>Gets whether the output differs from the image the reader produces, which the row stage then crops or averages.</summary>
+    public bool ResamplesRows => Factor > 1 || Region != new Rect(0, 0, ScaledSize.Width, ScaledSize.Height);
 
     /// <summary>Plans a decode of a <paramref name="width"/> by <paramref name="height"/> image.</summary>
     /// <param name="width">The stored width.</param>

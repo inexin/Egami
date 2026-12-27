@@ -800,6 +800,12 @@ public sealed unsafe partial class DeflateCompressor
             LoadHistoryBt(c, mf, ref inCurBase, ref inNextSlide, ref inNext, inEnd, c._historyLength, ref maxLen, ref niceLen,
                 nextHashes);
             inBlockBegin = inNext;
+
+            // The first block takes the default costs, not ones adjusted from what the compressor saw before.
+            if (c._independent)
+            {
+                chunkStart = inNext;
+            }
         }
 
         do

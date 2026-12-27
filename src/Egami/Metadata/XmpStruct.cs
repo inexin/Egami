@@ -108,6 +108,7 @@ public class XmpStruct
     /// <summary>Sets a field to a simple value, replacing what was there.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The text.</param>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
     public void Set(XmpName name, string value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -117,6 +118,7 @@ public class XmpStruct
     /// <summary>Sets a field to an array, replacing what was there. An array that already belongs elsewhere is copied.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The array.</param>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
     public void Set(XmpName name, XmpArray value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -126,6 +128,7 @@ public class XmpStruct
     /// <summary>Sets a field to a structure, replacing what was there. A structure that already belongs elsewhere is copied.</summary>
     /// <param name="name">The field.</param>
     /// <param name="value">The structure.</param>
+    /// <exception cref="ArgumentException"><paramref name="name"/> is not an XMP property name: a namespace URI and an XML name.</exception>
     public void Set(XmpName name, XmpStruct value)
     {
         ArgumentNullException.ThrowIfNull(value);
@@ -176,7 +179,7 @@ public class XmpStruct
 
     private void Put(XmpName name, object value)
     {
-        if (string.IsNullOrEmpty(name.Namespace) || string.IsNullOrEmpty(name.Name) || !System.Xml.XmlConvert.IsStartNCNameChar(name.Name[0]) || name.Namespace == XmpNamespaces.Rdf)
+        if (string.IsNullOrEmpty(name.Namespace) || !IsName(name.Name) || !IsText(name.Namespace) || name.Namespace == XmpNamespaces.Rdf)
         {
             throw new ArgumentException($"{name} is not an XMP property name.", nameof(name));
         }
@@ -185,6 +188,38 @@ public class XmpStruct
         _fields.Put(new XmpField(name, value, null));
 
         Touch();
+    }
+
+    // An XML name without a colon.
+    private static bool IsName(string name)
+    {
+        if (string.IsNullOrEmpty(name) || !System.Xml.XmlConvert.IsStartNCNameChar(name[0]))
+        {
+            return false;
+        }
+
+        foreach (char c in name)
+        {
+            if (!System.Xml.XmlConvert.IsNCNameChar(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool IsText(string text)
+    {
+        foreach (char c in text)
+        {
+            if (!System.Xml.XmlConvert.IsXmlChar(c))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 }
 
@@ -201,7 +236,7 @@ internal sealed record XmpField(XmpName Name, object Value, XmpQualifiers? Quali
 /// What XMP says about a value besides the value: xml:lang, other qualifiers (kept and written back, with no typed access), and
 /// whether a simple value was an rdf:resource URI.
 /// </summary>
-internal sealed record XmpQualifiers(string? Language, IReadOnlyList<KeyValuePair<XmpName, string>> Others, bool IsUri)
+internal sealed record XmpQualifiers(string? Language, IReadOnlyList<KeyValuePair<XmpName, object>> Others, bool IsUri)
 {
     public static readonly XmpQualifiers None = new(null, [], false);
 

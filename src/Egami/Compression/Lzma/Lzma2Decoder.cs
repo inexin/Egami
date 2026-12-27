@@ -1,4 +1,4 @@
-using System.Runtime.CompilerServices;
+﻿using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
 namespace Egami.Compression.Lzma;
@@ -46,17 +46,23 @@ internal sealed class Lzma2Decoder
     private uint _rep2;
     private uint _rep3;
 
+    /// <summary>Gets how far into the output the last <see cref="Decode"/> got, also when it threw.</summary>
+    public int Reached { get; private set; }
+
     /// <summary>
     /// Decodes the LZMA2 data at the start of <paramref name="input"/> into <paramref name="output"/> from
     /// <paramref name="start"/>; returns the input bytes it took, and the new end of the output in <paramref name="end"/>.
+    /// With <paramref name="partial"/>, data that holds more than the output fills it and returns -1, and a chunk cut short is
+    /// decoded as far as it goes before the exception.
     /// </summary>
-    public int Decode(ReadOnlySpan<byte> input, Span<byte> output, int start, out int end)
+    public int Decode(ReadOnlySpan<byte> input, Span<byte> output, int start, out int end, bool partial = false)
     {
         int at = 0;
         int written = start;
         int dictionaryStart = start;
         bool needDictionaryReset = true;
         _hasProperties = false;
+        Reached = start;
         while (true)
         {
             if (at >= input.Length)
@@ -98,12 +104,26 @@ internal sealed class Lzma2Decoder
 
                 if (input.Length - at < size || output.Length - written < size)
                 {
+                    if (partial)
+                    {
+                        int some = Math.Min(Math.Min(size, input.Length - at), output.Length - written);
+                        input.Slice(at, some).CopyTo(output[written..]);
+                        written += some;
+                        Reached = written;
+                        if (written == output.Length)
+                        {
+                            end = written;
+                            return -1;
+                        }
+                    }
+
                     throw XzDecoder.Corrupt(input.Length - at < size ? "An uncompressed LZMA2 chunk is cut short." : "The data holds more than the output has room for.");
                 }
 
                 input.Slice(at, size).CopyTo(output[written..]);
                 at += size;
                 written += size;
+                Reached = written;
                 continue;
             }
 
@@ -145,19 +165,29 @@ internal sealed class Lzma2Decoder
                 ResetState();
             }
 
-            if (input.Length - at < packed)
+            bool cutData = input.Length - at < packed;
+            bool noRoom = output.Length - written < unpacked;
+            if (cutData || noRoom)
             {
-                throw XzDecoder.Corrupt("An LZMA2 chunk runs past the end of the data.");
+                if (partial)
+                {
+                    int stop = Math.Min(written + unpacked, output.Length);
+                    int got = DecodeChunk<Cut>(input.Slice(at, Math.Min(packed, input.Length - at)), output, written, stop, dictionaryStart);
+                    Reached = got;
+                    if (got == output.Length)
+                    {
+                        end = got;
+                        return -1;
+                    }
+                }
+
+                throw XzDecoder.Corrupt(cutData ? "An LZMA2 chunk runs past the end of the data." : "The data holds more than the output has room for.");
             }
 
-            if (output.Length - written < unpacked)
-            {
-                throw XzDecoder.Corrupt("The data holds more than the output has room for.");
-            }
-
-            DecodeChunk(input.Slice(at, packed), output, written, written + unpacked, dictionaryStart);
+            DecodeChunk<Whole>(input.Slice(at, packed), output, written, written + unpacked, dictionaryStart);
             at += packed;
             written += unpacked;
+            Reached = written;
         }
     }
 
@@ -191,7 +221,7 @@ internal sealed class Lzma2Decoder
         ResetState();
         try
         {
-            DecodeChunk(input[6..], output, 0, Math.Min(unpacked, output.Length), 0);
+            DecodeChunk<Whole>(input[6..], output, 0, Math.Min(unpacked, output.Length), 0);
         }
         catch (CorruptDataException)
         {
@@ -225,8 +255,29 @@ internal sealed class Lzma2Decoder
         _rep0 = _rep1 = _rep2 = _rep3 = 0;
     }
 
-    /// <summary>Decodes one LZMA chunk from <paramref name="written"/> to <paramref name="stop"/>.</summary>
-    private void DecodeChunk(ReadOnlySpan<byte> chunk, Span<byte> output, int written, int stop, int dictionaryStart)
+    // Whether a chunk is decoded whole, or as far as cut data or a short output lets it: a type each, so decoding a whole chunk
+    // pays nothing for the other.
+    private interface IExtent
+    {
+        static abstract bool IsCut { get; }
+    }
+
+    private struct Whole : IExtent
+    {
+        public static bool IsCut => false;
+    }
+
+    private struct Cut : IExtent
+    {
+        public static bool IsCut => true;
+    }
+
+    /// <summary>
+    /// Decodes one LZMA chunk from <paramref name="written"/> to <paramref name="stop"/>; returns where it stopped, which is
+    /// earlier only for a <see cref="Cut"/> chunk.
+    /// </summary>
+    private int DecodeChunk<TExtent>(ReadOnlySpan<byte> chunk, Span<byte> output, int written, int stop, int dictionaryStart)
+        where TExtent : struct, IExtent
     {
         if (chunk.Length < 5 || chunk[0] != 0)
         {
@@ -252,6 +303,11 @@ internal sealed class Lzma2Decoder
         int outputLength = output.Length;
         while (pos < stop)
         {
+            if (TExtent.IsCut && inAt > inputEnd)
+            {
+                break;
+            }
+
             int relative = pos - dictionaryStart;
             int positionState = relative & positionMask;
             if (Bit(ref Unsafe.Add(ref p, IsMatch + (int)(state << PositionBitsMax) + positionState), ref range, ref code, ref input, ref inAt, inputEnd) == 0)
@@ -264,7 +320,7 @@ internal sealed class Lzma2Decoder
                 {
                     if (rep0 >= (uint)relative)
                     {
-                        throw XzDecoder.Corrupt("An LZMA match reaches back before the dictionary.");
+                        throw Stopped(pos, "An LZMA match reaches back before the dictionary.");
                     }
 
                     uint matchByte = Unsafe.Add(ref o, pos - (int)rep0 - 1);
@@ -297,7 +353,7 @@ internal sealed class Lzma2Decoder
             {
                 if (relative == 0)
                 {
-                    throw XzDecoder.Corrupt("An LZMA repeat match comes before any data.");
+                    throw Stopped(pos, "An LZMA repeat match comes before any data.");
                 }
 
                 if (Bit(ref Unsafe.Add(ref p, IsRepG0 + (int)state), ref range, ref code, ref input, ref inAt, inputEnd) == 0)
@@ -307,7 +363,7 @@ internal sealed class Lzma2Decoder
                         // A short repeat: one byte at the last distance.
                         if (rep0 >= (uint)relative)
                         {
-                            throw XzDecoder.Corrupt("An LZMA match reaches back before the dictionary.");
+                            throw Stopped(pos, "An LZMA match reaches back before the dictionary.");
                         }
 
                         state = state < 7 ? 9u : 11u;
@@ -355,23 +411,33 @@ internal sealed class Lzma2Decoder
                 rep0 = Distance(ref p, length, ref range, ref code, ref input, ref inAt, inputEnd);
                 if (rep0 == uint.MaxValue)
                 {
-                    throw XzDecoder.Corrupt("An LZMA2 chunk holds an end marker.");
+                    throw Stopped(pos, "An LZMA2 chunk holds an end marker.");
                 }
             }
 
             length += 2;
             if (rep0 >= (uint)relative)
             {
-                throw XzDecoder.Corrupt("An LZMA match reaches back before the dictionary.");
+                throw Stopped(pos, "An LZMA match reaches back before the dictionary.");
             }
 
             if (length > stop - pos)
             {
-                throw XzDecoder.Corrupt("An LZMA match runs past the end of its chunk.");
+                if (!TExtent.IsCut)
+                {
+                    throw Stopped(pos, "An LZMA match runs past the end of its chunk.");
+                }
+
+                length = stop - pos;
             }
 
             Copy(ref Unsafe.Add(ref o, pos), (int)rep0 + 1, length, outputLength - pos - length >= 8);
             pos += length;
+        }
+
+        if (TExtent.IsCut)
+        {
+            return pos;
         }
 
         if (inAt > inputEnd)
@@ -389,6 +455,13 @@ internal sealed class Lzma2Decoder
         _rep1 = rep1;
         _rep2 = rep2;
         _rep3 = rep3;
+        return pos;
+    }
+
+    private CorruptDataException Stopped(int position, string problem)
+    {
+        Reached = position;
+        return XzDecoder.Corrupt(problem);
     }
 
     /// <summary>

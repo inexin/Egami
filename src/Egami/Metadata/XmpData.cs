@@ -4,7 +4,7 @@ namespace Egami.Metadata;
 /// A parsed XMP packet: its properties by namespace URI and local name, each a simple value, an <see cref="XmpArray"/> or an
 /// <see cref="XmpStruct"/>, with typed getters and setters for what apps ask for most (Dublin Core, XMP Basic, Photoshop and
 /// TIFF properties). An unedited packet writes back byte for byte; an edited one is written as canonical RDF/XML with padding,
-/// keeping every property it does not know, qualifiers included.
+/// keeping every property it does not know, qualifiers included. A character XML cannot hold is written as U+FFFD.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../../tests/Egami.DocSamples/ApiExamples.cs" region="xmp-values"/>
