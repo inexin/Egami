@@ -156,7 +156,10 @@ public class StandardPrintController : PrintController
     {
     }
 
-    /// <summary>Starts the job on the printer the settings name, or on the printer registered for the file they print to.</summary>
+    /// <summary>
+    /// Starts the job on the printer the settings name; printing to a file with an extension that printer does not write, on the
+    /// printer registered for it.
+    /// </summary>
     /// <param name="document">The document.</param>
     /// <param name="e">The event's data.</param>
     /// <exception cref="InvalidPrinterException">The printer is not valid.</exception>

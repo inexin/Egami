@@ -68,13 +68,16 @@ public class CustomLineCap : MarshalByRefObject, ICloneable, IDisposable
         set => field = value is LineCap.Flat or LineCap.Square or LineCap.Round or LineCap.Triangle ? value : throw GdiErrors.InvalidParameter();
     }
 
-    /// <summary>Gets or sets how far the line stops short of its end, in pen widths.</summary>
+    /// <summary>
+    /// Gets or sets how far a line stops short of its end under a stroke path cap, in pen widths; as in GDI+, an
+    /// <see cref="AdjustableArrowCap"/> ignores it.
+    /// </summary>
     public float BaseInset { get; set; }
 
     /// <summary>Gets or sets how a stroke path's corners join.</summary>
     public LineJoin StrokeJoin { get; set; }
 
-    /// <summary>Gets or sets how much the pen width scales the cap; 1 by default.</summary>
+    /// <summary>Gets or sets how much the cap is scaled on top of the pen width; 1 by default.</summary>
     public float WidthScale { get; set; } = 1;
 
     /// <summary>Sets the caps of a stroke path's ends.</summary>
