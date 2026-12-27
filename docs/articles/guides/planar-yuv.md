@@ -76,7 +76,8 @@ sampling (other samplings are replicated to 4:4:4), gray as 4:0:0, also at reduc
 without planes, throw `NotSupportedException`: load those with `Raster.Load`. Saving 8-bit BT.601 full-range planes as JPEG
 encodes them straight, with the same bytes as libjpeg-turbo's encoder from planes; 4:1:1 is written as 4:2:2 and 4:1:0 as 4:2:0.
 Saving planes as AVIF encodes them straight too, at 8, 10 or 12 bits with any matrix, range and siting (see the
-[AVIF guide](../formats/avif.md)); AV1 has no 4:1:1 or 4:1:0, so those are saved from RGB.
+[AVIF guide](../formats/avif.md)); AV1 has no 4:1:1 or 4:1:0, and codes the identity matrix at 4:4:4 only, so those are saved from
+RGB.
 
 Loading planes skips chroma upsampling and color conversion, so it is faster than `Raster.Load` on one thread. On several
 threads both are limited by the same Huffman decoding and take about the same time.

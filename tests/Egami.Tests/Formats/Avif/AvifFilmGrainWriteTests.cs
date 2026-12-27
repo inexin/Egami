@@ -1,3 +1,4 @@
+using Egami.Formats.Av1;
 using Egami.Formats.Avif;
 using Egami.Pixels;
 
@@ -59,6 +60,31 @@ public class AvifFilmGrainWriteTests
         byte[] plain = AvifWriterTests.Save(clean, new AvifWriterOptions { Quality = 70 });
         byte[] denoised = AvifWriterTests.Save(clean, new AvifWriterOptions { Quality = 70, FilmGrainDenoise = 25 });
         Assert.Equal(plain, denoised);
+    }
+
+    [Fact]
+    public void ChromaNoiseThatFollowsLumaKeepsItsShare()
+    {
+        // Cb noise is 0.3 of the luma noise plus its own, and much weaker than the luma noise.
+        const int Size = 256;
+        Random random = new(11);
+        double Normal() => Math.Sqrt(-2 * Math.Log(1 - random.NextDouble())) * Math.Cos(2 * Math.PI * random.NextDouble());
+        ushort[] luma = new ushort[Size * Size], cb = new ushort[Size * Size], cr = new ushort[Size * Size];
+        for (int i = 0; i < luma.Length; i++)
+        {
+            double n = 6 * Normal();
+            luma[i] = (ushort)Math.Clamp(Math.Round(128 + n), 0, 255);
+            cb[i] = (ushort)Math.Clamp(Math.Round(128 + (0.3 * n) + Normal()), 0, 255);
+            cr[i] = (ushort)Math.Clamp(Math.Round(128 + (2 * Normal())), 0, 255);
+        }
+
+        Av1EncoderInput input = new() { Width = Size, Height = Size, BitDepth = 8, Chroma = ChromaFormat.Yuv444, Planes = [luma, cb, cr], FullRange = true };
+        Av1FilmGrain grain = Av1FilmGrainModel.Run(input, 25)!.Value.Grain;
+
+        // The decoder adds the coefficient times the luma grain, then scales the sum by the chroma strength.
+        double coefficient = (grain.ArCoeffsCbPlus128[^1] - 128) / (double)(1 << (grain.ArCoeffShiftMinus6 + 6));
+        double share = coefficient * grain.PointsCb.Average(p => p.Scaling) / grain.PointsY.Average(p => p.Scaling);
+        Assert.InRange(share, 0.2, 0.4);
     }
 
     private static void AssertSame(AvifFilmGrain expected, AvifFilmGrain actual)

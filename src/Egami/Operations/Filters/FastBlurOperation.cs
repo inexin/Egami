@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Numerics;
 using System.Runtime.InteropServices;
 
 using Egami.Operations.Geometry;
@@ -196,6 +197,11 @@ internal sealed class FastBlurOperation : IRasterOperation, INeedsNewPlane, ILin
                 _lastTranslucent = Math.Max(_lastTranslucent, v);
             }
 
+            if (RowConverter<TPixel>.Floating)
+            {
+                FastBlur.Bound(line.Slice(offset * 4, (last - first) * 4));
+            }
+
             Span<float> left = line.Slice(offset * 4, 4);
             for (int i = 0; i < offset; i++)
             {
@@ -223,6 +229,48 @@ internal static class FastBlur
     /// row of a strip loads twice the reach on top of the strip; wider strips spend less of the time on that.
     /// </summary>
     internal const int BoxStrip = 512;
+
+    /// <summary>The largest magnitude a running sum takes in: a half float's, far past any displayed light.</summary>
+    internal const float SumLimit = 65504;
+
+    /// <summary>
+    /// Replaces NaN by 0 and limits values to ±<see cref="SumLimit"/> in rows about to enter running sums, so that whatever a
+    /// sum takes in it can take out again, and one float sample never reaches past the kernel.
+    /// </summary>
+    internal static void Bound(Span<float> values)
+    {
+        // Nearly every row has nothing to change, so it is first only read, four vectors at a time.
+        Span<Vector<float>> vectors = MemoryMarshal.Cast<float, Vector<float>>(values);
+        Vector<float> high = new(SumLimit), low = new(-SumLimit);
+        Vector<int> within = Vector<int>.AllBitsSet;
+        int i = 0;
+        for (; i <= vectors.Length - 4; i += 4)
+        {
+            // NaN is never less than or equal, so it counts as outside.
+            within &= Vector.LessThanOrEqual(Vector.Abs(vectors[i]), high) & Vector.LessThanOrEqual(Vector.Abs(vectors[i + 1]), high)
+                & Vector.LessThanOrEqual(Vector.Abs(vectors[i + 2]), high) & Vector.LessThanOrEqual(Vector.Abs(vectors[i + 3]), high);
+        }
+
+        for (; i < vectors.Length; i++)
+        {
+            within &= Vector.LessThanOrEqual(Vector.Abs(vectors[i]), high);
+        }
+
+        if (within != Vector<int>.AllBitsSet)
+        {
+            foreach (ref Vector<float> v in vectors)
+            {
+                // NaN is masked to 0 first, so the processor's own minimum and maximum are enough.
+                Vector<float> number = v & Vector.AsVectorSingle(Vector.Equals(v, v));
+                v = Vector.MinNative(Vector.MaxNative(number, low), high);
+            }
+        }
+
+        for (int j = vectors.Length * Vector<float>.Count; j < values.Length; j++)
+        {
+            values[j] = float.IsNaN(values[j]) ? 0 : Math.Clamp(values[j], -SumLimit, SumLimit);
+        }
+    }
 
     /// <summary>Copies a row of <paramref name="width"/> pixels into the middle of <paramref name="padded"/> and repeats its end pixels into the <paramref name="pad"/> on each side.</summary>
     internal static void LoadPadded(ReadOnlySpan<float> row, Span<float> padded, int width, int channels, int pad)

@@ -30,6 +30,7 @@ not grow with sigma.
 (Gwosdek et al., 2011): its cost does not grow with sigma, and it stays within 50 dB PSNR of the exact blur from sigma 3 up. On
 8-bit straight pixel types it runs the passes on a copy scaled down by 2, 4 or 8 from sigma 8, 16 and 32 (24, 48 and 72 in
 linear light), which stays within a level of the passes at full size. The glow effects and Egami.Drawing's mask blurs use it too.
+In float rasters it counts a NaN sample as 0, and others no further from 0 than 65,504, as `BoxBlur` does.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#fast-blur)]
 
@@ -49,7 +50,8 @@ For heavy salt-and-pepper noise use `Median(1)` or `Median(2)` instead; both kee
 
 `LensBlur` convolves with an aperture: a disc, or a polygon of 5 to 12 blades turned by `Rotation`. It works in linear light,
 since a lens adds light, and `HighlightGain` brightens light above `HighlightThreshold` before the blur, so small lights bloom into
-bright discs. It runs by FFT on tiles, so its cost does not grow with the radius.
+bright discs; on CMYK the gain applies to the light each ink leaves. It runs by FFT on tiles, so its cost does not grow with the
+radius.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#lens-blur)]
 
@@ -58,7 +60,8 @@ edge between the sharp subject and the blurred background.
 
 `BilateralBlur` weighs each neighbour by its distance and by how different its color is, so noise flattens and edges stay. The
 color difference is the root-mean-square difference of red, green and blue on 0..1; on gray images the sigmas mean what
-ImageMagick's `-bilateral-blur` means, with its intensity sigma 255 times `rangeSigma`.
+ImageMagick's `-bilateral-blur` means, with its intensity sigma 255 times `rangeSigma`. On CMYK black's squared difference
+counts too.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#bilateral)]
 
@@ -138,7 +141,7 @@ save out.jpg`, or `--method patch --patch-size 9` for the patch method.
 
 `AddNoise` adds ImageMagick's `+noise` kinds to red, green and blue, never alpha, with `amount` as ImageMagick's `-attenuate`.
 Each value's noise is a hash of the seed, frame and position, so the same seed gives the same pixels at any thread count, and
-inside `Within` an area gets the noise the whole image would get there.
+inside `Within` an area gets the noise the whole image would get there. A gray value gets one noise, as with `monochrome`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Filters.cs#noise)]
 

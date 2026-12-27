@@ -220,6 +220,16 @@ internal sealed class DirectionalBlurOperation : IRasterOperation, INeedsNewPlan
             farthest = Math.Max(farthest, Math.Sqrt(((x - cx) * (x - cx)) + ((y - cy) * (y - cy))));
         }
 
+        // Polar rows run from the center out, so for a center far from the picture nearly all of them miss it, and there the arc
+        // through each pixel is cheaper to read directly.
+        double nearestX = cx - Math.Clamp(cx, 0, width - 1), nearestY = cy - Math.Clamp(cy, 0, height - 1);
+        double nearest = Math.Sqrt((nearestX * nearestX) + (nearestY * nearestY)), sweep = Math.Min(Math.Abs(_amount), 2 * Math.PI);
+        if (nearest > Math.Max(width, height) && Math.PI * farthest * farthest > 4.0 * width * height * Math.Min((sweep * farthest) + 2, MaxTaps))
+        {
+            RunArcs(input, center, sweep);
+            return;
+        }
+
         int radii = (int)Math.Ceiling(farthest) + 2;
         int bands = (radii + PolarBand - 1) / PolarBand;
         SamplerSettings settings = new(ResampleFilter.Bilinear, EdgeMode.Clamp, default, null);
@@ -264,6 +274,52 @@ internal sealed class DirectionalBlurOperation : IRasterOperation, INeedsNewPlan
                 ArrayPool<float>.Shared.Return(pixel);
             }
         }, input.CancellationToken);
+    }
+
+    /// <summary>
+    /// The rotational blur pixel by pixel: the mean of at most <see cref="MaxTaps"/> samples spaced evenly over the arc of
+    /// <paramref name="sweep"/> radians centered on the pixel.
+    /// </summary>
+    private static void RunArcs<TPixel>(OperationInput<TPixel> input, Vector2 center, double sweep)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        SamplerSettings settings = new(ResampleFilter.Bilinear, EdgeMode.Clamp, default, null);
+        RowConverter<TPixel> converter = new(null);
+        PixelPlane<TPixel> source = input.Source, destination = input.Destination;
+        int width = source.Width;
+        input.ForEachBand((start, end) =>
+        {
+            float[] sums = ArrayPool<float>.Shared.Rent(width * 4);
+            try
+            {
+                FootprintSampler<TPixel> sampler = new(source, settings);
+                Span<float> row = sums.AsSpan(0, width * 4);
+                for (int y = start; y < end; y++)
+                {
+                    input.CancellationToken.ThrowIfCancellationRequested();
+                    for (int x = 0; x < width; x++)
+                    {
+                        double dx = x - (double)center.X, dy = y - (double)center.Y;
+                        int count = (int)Math.Clamp(Math.Ceiling(sweep * Math.Sqrt((dx * dx) + (dy * dy))) + 1, 2, MaxTaps);
+                        Vector4 sum = Vector4.Zero;
+                        for (int i = 0; i < count; i++)
+                        {
+                            // Relative to the pixel, so that a huge radius does not swallow its coordinates.
+                            (double sin, double cos) = Math.SinCos(sweep * (((double)i / (count - 1)) - 0.5));
+                            sum += sampler.Kernel(x + (dx * (cos - 1)) - (dy * sin), y + (dx * sin) + (dy * (cos - 1)));
+                        }
+
+                        (sum / count).CopyTo(row[(x * 4)..]);
+                    }
+
+                    converter.Store(row, destination.Row(y), opaque: false);
+                }
+            }
+            finally
+            {
+                ArrayPool<float>.Shared.Return(sums);
+            }
+        });
     }
 
     /// <summary>The samples around the circle of radius <paramref name="r"/>: about one per pixel of arc, at least 8.</summary>
