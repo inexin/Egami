@@ -75,7 +75,8 @@ internal static class McpCall
         arguments ??= new Dictionary<string, JsonElement>();
         bool preview = false;
         List<string> options = [];
-        List<string> positional = [];
+        // Positional words by their parameter's place in the command, whatever order the arguments came in.
+        SortedDictionary<int, List<string>> positional = [];
         List<string>? inputs = null;
         JsonElement? workflow = null;
         foreach ((string name, JsonElement value) in arguments)
@@ -107,6 +108,7 @@ internal static class McpCall
                 continue;
             }
 
+            List<string> At() => positional.TryGetValue(IndexOf(tool, parameter), out List<string>? words) ? words : positional[IndexOf(tool, parameter)] = [];
             switch (parameter.Kind)
             {
                 case ParameterKind.Flag:
@@ -125,7 +127,7 @@ internal static class McpCall
                     {
                         if (parameter.Token is null)
                         {
-                            positional.Add(item);
+                            At().Add(item);
                         }
                         else
                         {
@@ -139,7 +141,7 @@ internal static class McpCall
                     string text = Scalar(name, value, parameter.Kind);
                     if (parameter.Token is null)
                     {
-                        positional.Add(text);
+                        At().Add(text);
                     }
                     else
                     {
@@ -185,7 +187,18 @@ internal static class McpCall
         }
 
         // Every positional value comes after --, so a file named -x.png is never taken for an option.
-        return ([.. tool.Words, .. options, "--", .. positional], null, preview);
+        return ([.. tool.Words, .. options, "--", .. positional.Values.SelectMany(words => words)], null, preview);
+    }
+
+    private static int IndexOf(ToolInfo tool, ToolParameter parameter)
+    {
+        int i = 0;
+        while (!ReferenceEquals(tool.Parameters[i], parameter))
+        {
+            i++;
+        }
+
+        return i;
     }
 
     private static CallOutcome Run(McpToolSet set, ToolInfo tool, string[] words, object? run, CallScope scope, CancellationToken cancellationToken)
