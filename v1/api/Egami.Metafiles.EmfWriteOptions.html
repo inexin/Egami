@@ -180,7 +180,7 @@ Metafile written = Metafile.Load(output);</code></pre>
 
   <h3 id="Egami_Metafiles_EmfWriteOptions_Compress" data-uid="Egami.Metafiles.EmfWriteOptions.Compress">
   Compress
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/EmfWriteOptions.cs/#L83"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/EmfWriteOptions.cs/#L84"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets a value indicating whether the file is gzip-compressed (EMZ). Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
@@ -244,7 +244,7 @@ Metafile written = Metafile.Load(output);</code></pre>
 
   <h3 id="Egami_Metafiles_EmfWriteOptions_Description" data-uid="Egami.Metafiles.EmfWriteOptions.Description">
   Description
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/EmfWriteOptions.cs/#L80"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/EmfWriteOptions.cs/#L81"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the picture's name, written to the header's description after the application name &quot;Egami&quot;, or
@@ -316,11 +316,12 @@ Metafile written = Metafile.Load(output);</code></pre>
 
   <h3 id="Egami_Metafiles_EmfWriteOptions_FallbackScale" data-uid="Egami.Metafiles.EmfWriteOptions.FallbackScale">
   FallbackScale
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/EmfWriteOptions.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Metafiles/EmfWriteOptions.cs/#L71"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the resolution of fallback images (calls EMF cannot express, drawn by Egami and embedded as bitmaps), in image pixels
-per device unit. Defaults to 2.</p>
+per device unit. Defaults to 2. An image that holds a layer with a filter or a backdrop filter is drawn at one pixel per
+device unit whatever this is, so that the filter's sizes, which are in pixels, are those of a raster canvas.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
