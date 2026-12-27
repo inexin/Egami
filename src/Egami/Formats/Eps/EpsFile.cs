@@ -325,7 +325,7 @@ public sealed class EpsFile
             if (imageKeyword is not null && Photoshop!.DataStart < 0 && line.TrimEnd(" \t"u8).SequenceEqual(imageKeyword))
             {
                 // Photoshop's image data follows this line; it is binary or long hex, so the comments end here.
-                Photoshop = Photoshop with { DataStart = next };
+                Photoshop = Photoshop with { DataStart = BinaryStart(ps, next) };
                 break;
             }
 
@@ -528,9 +528,10 @@ public sealed class EpsFile
                 return ps.Length;
             }
 
+            start = BinaryStart(ps, start);
             if (IccProfile.IsEmpty)
             {
-                IccProfile = PostScript.Slice(start, (int)count);
+                IccProfile = PostScript.Slice(start, (int)Math.Min(count, ps.Length - start));
             }
 
             return start + (int)count;
@@ -720,6 +721,17 @@ public sealed class EpsFile
     private static string Truncate(string value) => value.Length > 80 ? value[..80] + "…" : value;
 
     private static string Latin1(ReadOnlySpan<byte> bytes) => Encoding.Latin1.GetString(bytes[..Math.Min(bytes.Length, 4 * MaxTextLength)]);
+
+    /// <summary>
+    /// Returns where binary data starts after the line that ends before <paramref name="next"/>. In a file whose lines end in a
+    /// carriage return alone, a line feed after that return is the data's first byte, not part of the line end.
+    /// </summary>
+    private static int BinaryStart(ReadOnlySpan<byte> ps, int next)
+    {
+        int first = LineEnd(ps, 0);
+        bool returnOnly = first < ps.Length && ps[first] == (byte)'\r' && (first + 1 >= ps.Length || ps[first + 1] != (byte)'\n');
+        return returnOnly && next >= 2 && ps[next - 2] == (byte)'\r' && ps[next - 1] == (byte)'\n' ? next - 1 : next;
+    }
 
     /// <summary>Returns where the line starting at <paramref name="start"/> ends: its CR or LF, or the end of the data.</summary>
     internal static int LineEnd(ReadOnlySpan<byte> text, int start)

@@ -30,6 +30,9 @@ with `TryGet` and written with `Set`. A block you do not edit is saved back byte
 tag order. A damaged block keeps its raw bytes and sets `IsDamaged`, and the pixels still load. `ExifData.Parse` reads a block on
 its own, capped by `SafetyLimits.MaxMetadataBytes`.
 
+EXIF 3.0 UTF-8 text (`ExifType.Utf8`) reads through `ExifEntry.AsString` and keeps its type. A value of a type Egami does not
+know is not read; an edited block is written without it, and `ExifData.Warnings` says so.
+
 ## What operations do to metadata
 
 - Rotating, flipping and `AutoOrient` set the EXIF orientation to `Normal` and drop the embedded thumbnail, which would
@@ -53,7 +56,8 @@ its own, capped by `SafetyLimits.MaxMetadataBytes`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ApiExamples.cs#exif-values)]
 
-The IFD1 thumbnail decodes as a raster, and a new one is made from any raster. Crops, resizes, flips and turns drop the
+The IFD1 thumbnail decodes as a raster, and a new one is made from any raster. An uncompressed thumbnail does not decode;
+`ExifData.Thumbnail` holds its bytes, and an edit keeps them. Crops, resizes, flips and turns drop the
 thumbnail, since it no longer shows the image:
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ApiExamples.cs#exif-thumbnail)]
@@ -71,7 +75,8 @@ EXIF stored somewhere else, such as a database, parses on its own:
 `IptcData` holds IPTC-IIM datasets, as news agencies, stock libraries and Lightroom write them. Each `IptcEntry` has an
 `IptcKey` (record and dataset, such as 2:25 for keywords), and typed getters cover the common ones. Values longer than the
 IIM specification allows are refused on `Set` and `Add`; long text belongs in XMP. Text that is not ASCII switches the block
-to UTF-8.
+to UTF-8; the rasterized caption (2:125) is a bitmap and stays as it is. A block of more than 65,536 datasets is read up to
+there and marked damaged.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ApiExamples.cs#iptc-values)]
 
@@ -84,7 +89,9 @@ IPTC stored somewhere else parses on its own:
 `XmpData` is a parsed XMP packet. Properties are addressed by `XmpName` (a namespace URI from `XmpNamespaces` and a local
 name), never by prefix. A property is a simple value, an `XmpArray` (bag, sequence or language alternatives, an
 `XmpArrayKind`) or an `XmpStruct`; typed properties cover the Dublin Core, XMP Basic, Photoshop and TIFF values apps use most.
-An edited packet is written as canonical RDF/XML with padding; properties Egami does not know are kept.
+An edited packet is written as canonical RDF/XML with padding; properties Egami does not know are kept, qualified values
+included. A character XML cannot hold, such as a vertical tab or an unpaired surrogate, is written as U+FFFD. A property name
+that is not an XML name is refused with `ArgumentException`.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ApiExamples.cs#xmp-values)]
 

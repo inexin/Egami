@@ -66,7 +66,9 @@ internal static class JxlIccEncoder
         List<uint> tagSizes = [];
         Dictionary<long, int> tagMap = [];
         int pos = HeaderSize;
-        if (pos + 4 <= size)
+        // A tag table the decoder would refuse (too many tags, or one past the end) is not described as tags: the bytes are
+        // carried as they are, under a tag count of none.
+        if (pos + 4 <= size && TagTableFits(icc))
         {
             ulong numTags = Uint32(icc, pos);
             pos += 4;
@@ -342,6 +344,25 @@ internal static class JxlIccEncoder
     private static uint Uint32(byte[] icc, long pos) => pos + 4 > icc.Length ? 0 : BinaryPrimitives.ReadUInt32BigEndian(icc.AsSpan((int)pos, 4));
 
     private static string Keyword(byte[] icc, long pos) => pos + 4 > icc.Length ? string.Empty : System.Text.Encoding.Latin1.GetString(icc, (int)pos, 4);
+
+    private static bool TagTableFits(byte[] icc)
+    {
+        uint tags = Uint32(icc, HeaderSize);
+        if (tags > (icc.Length - HeaderSize) / 12)
+        {
+            return false;
+        }
+
+        for (long pos = HeaderSize + 4, i = 0; i < tags && pos + 12 <= icc.Length; i++, pos += 12)
+        {
+            if ((ulong)Uint32(icc, pos + 4) + Uint32(icc, pos + 8) > (ulong)icc.Length)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Transposes width interleaved streams into one after the other (libjxl's Unshuffle).</summary>
     private static void Unshuffle(List<byte> data, int start, int size, int width)

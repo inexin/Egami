@@ -74,7 +74,7 @@ internal static class FormatPipeline
                 throw new NotSupportedException("ReaderOptions.Hdr cannot be combined with Region or MinimumSize; load the HDR image, then crop or resize it.");
             }
 
-            using RasterDecoder decoder = RasterDecoder.Open(stream, context, options, owned: null);
+            using RasterDecoder decoder = RasterDecoder.Open(stream, context, options, owned: null, cancellationToken: cancellationToken);
             return Named(decoder.ReadAll(), decoder.Info.Format);
         }
 
@@ -127,7 +127,7 @@ internal static class FormatPipeline
                 throw new NotSupportedException("ReaderOptions.Hdr cannot be combined with Region or MinimumSize; load the HDR image, then crop or resize it.");
             }
 
-            using RasterDecoder decoder = RasterDecoder.Open(stream, context, options, owned: null);
+            using RasterDecoder decoder = RasterDecoder.Open(stream, context, options, owned: null, cancellationToken: cancellationToken);
             return Named(decoder.ReadAll<TPixel>(), decoder.Info.Format);
         }
 
@@ -195,7 +195,15 @@ internal static class FormatPipeline
         bool owned = false;
         try
         {
-            if (format.Reader is Streaming.IRowSourceReader rows)
+            // The HDR rendition comes from a whole load: rows as they are stored would be the SDR base.
+            bool hdr = options.Hdr is not null
+                && format.Reader is Jpeg.JpegReader or Avif.AvifReader or Heic.HeicReader or Jxl.JxlReader;
+            if (hdr && Reshapes(options))
+            {
+                throw new NotSupportedException("ReaderOptions.Hdr cannot be combined with Region or MinimumSize; load the HDR image, then crop or resize it.");
+            }
+
+            if (format.Reader is Streaming.IRowSourceReader rows && !hdr)
             {
                 Streaming.RowSource source = rows.Open(input, options);
                 if (source is not Streaming.BufferedRowSource buffered)
@@ -397,13 +405,19 @@ internal static class FormatPipeline
             while (true)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (length == buffer.Length)
+                // At the limit, one byte more tells an input that ends there from a longer one.
+                if (length >= max)
                 {
-                    if (length >= max)
+                    if (stream.Read(new byte[1], 0, 1) == 0)
                     {
-                        throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, length + 1L);
+                        return (buffer, length);
                     }
 
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, length + 1L);
+                }
+
+                if (length == buffer.Length)
+                {
                     byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(max, (long)buffer.Length * 2));
                     buffer.AsSpan(0, length).CopyTo(larger);
                     ArrayPool<byte>.Shared.Return(buffer);
@@ -760,13 +774,19 @@ internal static class FormatPipeline
 
             while (true)
             {
-                if (length == buffer.Length)
+                // At the limit, one byte more tells an input that ends there from a longer one.
+                if (length >= max)
                 {
-                    if (length >= max)
+                    if (await stream.ReadAsync(new byte[1], cancellationToken).ConfigureAwait(false) == 0)
                     {
-                        throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, length + 1L);
+                        return (buffer, length);
                     }
 
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, length + 1L);
+                }
+
+                if (length == buffer.Length)
+                {
                     byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(max, (long)buffer.Length * 2));
                     buffer.AsSpan(0, length).CopyTo(larger);
                     ArrayPool<byte>.Shared.Return(buffer);

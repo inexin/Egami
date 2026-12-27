@@ -372,7 +372,8 @@ public abstract partial class Raster
             using (FileStream destination = new(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920))
             {
                 (result, _) = await SignFileAsync(
-                    source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, null, format, cancellationToken)
+                    source, null, Path.GetFileName(sourcePath), destination, signer, manifest, options, context, sync, null, format, cancellationToken,
+                    sidecarOf: sourcePath)
                     .ConfigureAwait(false);
             }
 
@@ -422,7 +423,7 @@ public abstract partial class Raster
     internal static async Task<(C2paSigningResult Result, long Written)> SignFileAsync(
         Stream stream, Stream? parent, string? name, Stream destination, C2paSigner? signer, C2paManifestBuilder? manifest,
         C2paSigningOptions? options, EgamiContext? context, bool sync, Raster? pixels, SigningFormat? format, CancellationToken cancellationToken,
-        bool update = false)
+        bool update = false, string? sidecarOf = null)
     {
         ArgumentNullException.ThrowIfNull(signer);
         EgamiContext used = context ?? EgamiContext.Default;
@@ -493,11 +494,22 @@ public abstract partial class Raster
             throw new InvalidOperationException("The file holds no Content Credentials to add an update manifest to.");
         }
 
+        // A file whose credentials are in the sidecar beside it: signing it again keeps them as its parent's.
+        if (sidecarOf is not null && found is null && options.Sidecar && parent is null && OrSidecar(sidecarOf, null, used) is { } beside)
+        {
+            parentStream.Position = parentStart;
+            IReadOnlyList<C2paSignatureVerification> signatures = sync
+                ? beside.VerifySignatures(validation)
+                : await beside.VerifySignaturesAsync(validation, cancellationToken).ConfigureAwait(false);
+            parentCheck = Verified(beside, signatures, null, parentStream, sidecarOf, validation, used);
+        }
+
         parentStream.Position = parentStart;
         string? parentFormat = format?.MediaType ?? MediaTypeOf(parentStream, used);
 
         // 9.3: the identifiers the XMP of a file without Content Credentials gives it.
         string? parentXmpId = format is null && parentCheck is not { Store.Manifests.Count: > 0 } ? XmpIdOf(parentStream, used) : null;
+        source.Position = start;
         string? sourceXmpId = format is null && parentCheck is not { Store.Manifests.Count: > 0 } ? XmpIdOf(source, used) : null;
         parentStream.Position = parentStart;
         source.Position = start;

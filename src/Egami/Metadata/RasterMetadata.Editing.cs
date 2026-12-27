@@ -58,27 +58,40 @@ public sealed partial class RasterMetadata
     public void RemoveGps()
     {
         Exif?.Remove(ExifKey.GpsInfo);
-        bool extended = FormatDetails is JpegDetails details && ExtendedXmp.Contains(details.ExtendedXmp.Span, "GPS");
-        if (!extended && !ExtendedXmp.Contains(Xmp.Span, "GPS"))
-        {
-            return;
-        }
-
-        if (extended)
+        JpegDetails? details = FormatDetails as JpegDetails;
+        if (details is not null && NamesGps(details.ExtendedXmp.Span))
         {
             JoinExtendedXmp();
         }
 
-        if (XmpData is not { } xmp)
+        // The parsed packet says what it holds whatever its encoding; the bytes are searched only when it cannot be read.
+        if (XmpData is { } xmp)
+        {
+            if (RemoveGps(xmp))
+            {
+                ((IXmpOwner)xmp).Touch();
+            }
+        }
+        else if (NamesGps(Xmp.Span))
         {
             Xmp = default;
             WarningList.Add("Metadata.XmpRemoved", "The XMP packet could not be read and may hold a position, so it was removed whole.");
         }
-        else if (RemoveGps(xmp))
+
+        // An extended part that could not be joined to the packet goes whole.
+        if (details is not null && NamesGps(details.ExtendedXmp.Span))
         {
-            ((IXmpOwner)xmp).Touch();
+            details.ExtendedXmp = default;
+            XmpData?.Remove(new XmpName(ExtendedXmp.NoteNamespace, ExtendedXmp.LinkName));
+            WarningList.Add("Metadata.XmpRemoved", "The extended XMP packet could not be read and may hold a position, so it was removed whole.");
         }
     }
+
+    // "GPS" in UTF-8, or in UTF-16 or UTF-32 of either byte order, as XMP packets may be encoded.
+    private static bool NamesGps(ReadOnlySpan<byte> packet) =>
+        packet.IndexOf("GPS"u8) >= 0
+        || packet.IndexOf("G\0P\0S"u8) >= 0
+        || packet.IndexOf("G\0\0\0P\0\0\0S"u8) >= 0;
 
     /// <summary>
     /// Sets the copyright notice in EXIF, XMP (dc:rights) and, when the file has it, IPTC. <see langword="null"/> or an empty
@@ -417,6 +430,10 @@ public sealed partial class RasterMetadata
         foreach (XmpField field in structure.Fields)
         {
             removed |= RemoveGps(field.Value);
+            foreach ((_, object qualifier) in field.Qualifiers?.Others ?? [])
+            {
+                removed |= RemoveGps(qualifier);
+            }
         }
 
         return removed;
