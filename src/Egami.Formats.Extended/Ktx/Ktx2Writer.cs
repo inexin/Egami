@@ -153,6 +153,17 @@ internal sealed partial class Ktx2Writer : IFormatWriter, IMultiImageWriter, ITe
         bool premultiplied = ktx.PremultipliedAlpha;
         int maxParallelism = Math.Max(1, first.Context.MaxParallelism);
         bool alpha = target.Format is KtxTextureFormat.Etc1s or KtxTextureFormat.Uastc && surfaces.Any(HasTransparency);
+        if (target.Format == KtxTextureFormat.Etc1s)
+        {
+            long blocks = 0;
+            for (int m = 0; m < mips; m++)
+            {
+                blocks += (Math.Max(1, width >> m) + 3L) / 4 * ((Math.Max(1, height >> m) + 3L) / 4) * count(m) * (alpha ? 2 : 1);
+            }
+
+            Etc1sEncoder.CheckBlocks(blocks);
+        }
+
         byte[][][] encoded = new byte[mips][][];
         for (int m = 0; m < mips; m++)
         {

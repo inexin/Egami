@@ -162,7 +162,8 @@ public enum KtxTextureFormat
     /// <summary>
     /// Basis Universal ETC1S with BasisLZ supercompression: shared endpoint and selector codebooks
     /// (<see cref="Ktx2WriterOptions.BasisQuality"/> sets their size), the smallest files, transcodable to any GPU format. An
-    /// alpha channel gets its own slices when the raster has transparent pixels.
+    /// alpha channel gets its own slices when the raster has transparent pixels. One texture's images together hold at most
+    /// about 44 million 4 × 4 blocks, alpha blocks included; more throws <see cref="ArgumentException"/>.
     /// </summary>
     Etc1s,
 
