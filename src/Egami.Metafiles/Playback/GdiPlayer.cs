@@ -408,6 +408,7 @@ internal sealed partial class GdiPlayer
         Path? clip = _dc.Clip;
         Path[] stacked = _dc.Stacked;
         _dc = _saved[index];
+        _figureOpen = false;
         _saved.RemoveRange(index, _saved.Count - index);
         Changed();
         if (!ReferenceEquals(clip, _dc.Clip) || !ReferenceEquals(stacked, _dc.Stacked))
@@ -496,6 +497,11 @@ internal sealed partial class GdiPlayer
             _objects[index] = null;
         }
     }
+
+    /// <summary>A pen's or brush's color in the palette selected now.</summary>
+    private Rgba8 ColorOf(GdiPen pen) => pen.PaletteReference is uint value ? Color(value) : pen.Color;
+
+    private Rgba8 ColorOf(GdiBrush brush) => brush.PaletteReference is uint value ? Color(value) : brush.Color;
 
     /// <summary>A COLORREF in the current palette: palette indices (0x01 in the high byte) take that entry.</summary>
     private Rgba8 Color(uint value)

@@ -58,7 +58,7 @@ internal sealed partial class GdiPlayer
                         tile.FillRect(new RectF(0, 0, 8, 8), new SolidPaint(_dc.BkColor) { Antialias = false });
                     }
 
-                    SolidPaint ink = new(brush.Color) { Antialias = false };
+                    SolidPaint ink = new(ColorOf(brush)) { Antialias = false };
                     for (int y = 0; y < 8; y++)
                     {
                         for (int x = 0; x < 8; x++)
@@ -94,7 +94,7 @@ internal sealed partial class GdiPlayer
                 }
 
             default:
-                return RopPaint(brush.Color);
+                return RopPaint(ColorOf(brush));
         }
     }
 
@@ -139,23 +139,43 @@ internal sealed partial class GdiPlayer
         }
 
         bool[]? set = null;
-        if (mono && info.Length >= 48)
+        if (mono)
         {
-            // Remember which pixels are the second palette color, to paint the text and background colors at draw time.
-            Rgba8 second = new(info[46], info[45], info[44], 255);
-            set = new bool[image.Width * image.Height];
-            for (int y = 0; y < image.Height; y++)
+            // Remember which pixels are 1 bits, to paint the text and background colors at draw time. The ramp of a header
+            // without a color table has 0 black and 1 white; with a table, the second color is the 1 bits'.
+            Rgba8? second = info.Length >= 48 && BinaryPrimitives.ReadUInt32LittleEndian(info) >= 40 ? new Rgba8(info[46], info[45], info[44], 255) : null;
+            if (BitCount(info) == 1 && DecodeDib(info[..(int)Math.Min((uint)info.Length, BinaryPrimitives.ReadUInt32LittleEndian(info))], bits, 2) is { } ramp)
             {
-                ReadOnlySpan<Rgba8> row = image.Row(y);
-                for (int x = 0; x < row.Length; x++)
+                set = new bool[ramp.Width * ramp.Height];
+                for (int y = 0; y < ramp.Height; y++)
                 {
-                    set[(y * image.Width) + x] = row[x].Equals(second);
+                    ReadOnlySpan<Rgba8> row = ramp.Row(y);
+                    for (int x = 0; x < row.Length; x++)
+                    {
+                        set[(y * ramp.Width) + x] = row[x].R > 127;
+                    }
+                }
+            }
+            else if (second is Rgba8 color)
+            {
+                set = new bool[image.Width * image.Height];
+                for (int y = 0; y < image.Height; y++)
+                {
+                    ReadOnlySpan<Rgba8> row = image.Row(y);
+                    for (int x = 0; x < row.Length; x++)
+                    {
+                        set[(y * image.Width) + x] = row[x].Equals(color);
+                    }
                 }
             }
         }
 
         return new GdiBrush { Style = GdiBrush.DibPatternPt, Image = image, Monochrome = set is not null, Bits = set };
     }
+
+    /// <summary>A BITMAPINFO's bits per pixel, or 0 when it is too short to say.</summary>
+    private static int BitCount(ReadOnlySpan<byte> info) =>
+        info.Length >= 40 && BinaryPrimitives.ReadUInt32LittleEndian(info) >= 40 ? BinaryPrimitives.ReadUInt16LittleEndian(info[14..]) : 0;
 
     /// <summary>The size of a packed DIB's BITMAPINFO: the header, any bit-field masks and the color table.</summary>
     private static int PackedInfoSize(ReadOnlySpan<byte> dib, int usage)

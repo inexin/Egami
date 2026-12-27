@@ -152,10 +152,11 @@ internal static class GdiPlusBrushes
     /// <param name="center">The center point in world units.</param>
     /// <param name="centerColor">The center color.</param>
     /// <param name="surround">The surrounding colors, one per boundary point; the last repeats, and none means the center color.</param>
-    /// <param name="stops">The stops from the boundary (0) to the center (1), from blend factors or preset colors, or null.</param>
+    /// <param name="stops">The preset colors from the boundary (0) to the center (1), or null.</param>
     /// <param name="local">The brush transform times the world-to-device transform.</param>
-    /// <param name="presetColors">Whether the stops' own colors are the rings' colors (preset colors), rather than mixes from the surround to the center.</param>
-    public static Mesh? PathGradient(Vector2[] boundary, Vector2 center, Rgba8 centerColor, Rgba8[] surround, GradientStop[]? stops, Matrix3x2 local, bool presetColors = false)
+    /// <param name="presetColors">Whether the stops' colors are the rings' colors (preset colors).</param>
+    /// <param name="blend">The blend factors: positions from the boundary (0) to the center (1), each with how far it is from the surround color (0) to the center color (1), or null.</param>
+    public static Mesh? PathGradient(Vector2[] boundary, Vector2 center, Rgba8 centerColor, Rgba8[] surround, GradientStop[]? stops, Matrix3x2 local, bool presetColors = false, (float Position, float Factor)[]? blend = null)
     {
         if (boundary.Length > MaxMeshBoundary)
         {
@@ -192,8 +193,8 @@ internal static class GdiPlusBrushes
         Rgba8 Surround(int i) => surround.Length == 0 ? centerColor : surround[Math.Min(i, surround.Length - 1)];
 
         // The rings' positions and how far each is from the surround color (0) to the center color (1).
-        (float Position, float Mix)[] rings = stops is { Length: > 1 }
-            ? [.. stops.Select(s => (s.Offset, Mix(s.Color.ToRgba8(), Surround(0), centerColor))).OrderBy(r => r.Offset)]
+        (float Position, float Mix)[] rings = blend is { Length: > 1 }
+            ? [.. blend.Select(b => (Math.Clamp(b.Position, 0, 1), Math.Clamp(b.Factor, 0, 1))).OrderBy(r => r.Item1)]
             : [(0f, 0f), (1f, 1f)];
         rings = Thin(rings, MaxRings(boundary.Length));
         if (rings[0].Position > 0)
@@ -286,22 +287,6 @@ internal static class GdiPlusBrushes
         }
 
         return new Mesh(MeshMode.Triangles, positions.ToArray(), colors.ToArray(), indices: indices.ToArray());
-    }
-
-    /// <summary>How far a color lies from one color to another, by its largest channel difference.</summary>
-    private static float Mix(Rgba8 c, Rgba8 from, Rgba8 to)
-    {
-        float best = 0, span = 0;
-        foreach ((int a, int b, int x) in new[] { (from.R, to.R, c.R), (from.G, to.G, c.G), (from.B, to.B, c.B), (from.A, to.A, c.A) })
-        {
-            if (Math.Abs(b - a) > span)
-            {
-                span = Math.Abs(b - a);
-                best = (x - a) / (float)(b - a);
-            }
-        }
-
-        return span == 0 ? 1 : Math.Clamp(best, 0, 1);
     }
 
     /// <summary>A path's outline as points (quadratic curves in 8 steps, cubic curves in 12), for a path gradient's boundary.</summary>

@@ -30,6 +30,9 @@ internal sealed class GdiPen : GdiObject
     /// <summary>Gets the color.</summary>
     public Rgba8 Color { get; init; }
 
+    /// <summary>Gets the COLORREF when it names a palette entry, which the palette selected when the pen draws decides.</summary>
+    public uint? PaletteReference { get; init; }
+
     /// <summary>Gets the PS_USERSTYLE dash lengths, in logical units for geometric pens and device pixels for cosmetic ones.</summary>
     public float[]? Dashes { get; init; }
 
@@ -41,6 +44,9 @@ internal sealed class GdiPen : GdiObject
 
     /// <summary>Gets the stock null pen.</summary>
     public static GdiPen None { get; } = new() { Style = Null };
+
+    /// <summary>The COLORREF when it is a palette index (0x01 in the high byte), otherwise null.</summary>
+    public static uint? PaletteIndex(uint value) => (value >> 24) == 1 ? value : null;
 
     /// <summary>Reads a COLORREF; palette indices and palette-relative colors take their low bytes as RGB.</summary>
     public static Rgba8 ColorRef(uint value) => new((byte)value, (byte)(value >> 8), (byte)(value >> 16), 255);
@@ -56,6 +62,9 @@ internal sealed class GdiBrush : GdiObject
 
     /// <summary>Gets the color of a solid or hatched brush.</summary>
     public Rgba8 Color { get; init; }
+
+    /// <summary>Gets the COLORREF when it names a palette entry, which the palette selected when the brush draws decides.</summary>
+    public uint? PaletteReference { get; init; }
 
     /// <summary>Gets the hatch style (HS_HORIZONTAL to HS_DIAGCROSS).</summary>
     public int Hatch { get; init; }

@@ -16,6 +16,15 @@ public sealed partial class EmfCanvas
     private string? _recordReason;
     private bool _recordBackdrop;
 
+    // Whether a layer with a filter or a backdrop filter is in the recording: a filter's sizes are in pixels, so the image is
+    // then drawn at one pixel per device unit.
+    private bool _recordFiltered;
+
+    // Whether the layer being recorded is not isolated, so that what blends in it blends with what is beneath the call, and
+    // whether its image may leave less there than there was.
+    private bool _recordNonIsolated;
+    private bool _recordRemoves;
+
     // Folding a layer's opacity into its shapes: whether the layer being recorded still may be, its opacity, the device boxes of
     // its shapes so far, the opacity applied while it is played back, and whether the next SaveLayer is the folded layer's own.
     private readonly List<RectF> _foldBoxes = [];
@@ -67,6 +76,7 @@ public sealed partial class EmfCanvas
             _foldable = false;
             bool blends = options.BlendMode != BlendMode.SourceOver || options.Backdrop is not null;
             Note(blends);
+            _recordFiltered |= options.Filter is not null || options.Backdrop is not null;
             if (_containedAt == 0 && !blends && options.Isolated)
             {
                 _containedAt = _recordDepth;
@@ -123,9 +133,12 @@ public sealed partial class EmfCanvas
         _recorder.SaveLayer(options);
         _recordDepth = 1;
         _plain = reason is null;
+        _recordFiltered = options.Filter is not null || options.Backdrop is not null;
         (_blends, _anyBlends, _containedAt) = (false, false, 0);
         _recordReason = reason ?? "an isolated layer with a blend mode inside";
         _recordBackdrop = options.BlendMode != BlendMode.SourceOver || options.Backdrop is not null;
+        _recordNonIsolated = !options.Isolated;
+        _recordRemoves = RemovesAlpha(options.BlendMode) || !options.Isolated || options.Backdrop is not null;
     }
 
     /// <inheritdoc/>
@@ -148,7 +161,7 @@ public sealed partial class EmfCanvas
         else
         {
             Remember(c => c.DrawImageMask(kept, destination, paint, sampling));
-            Fallback(destination, 1, c => c.DrawImageMask(kept, destination, paint, sampling), "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(destination, 1, c => c.DrawImageMask(kept, destination, paint, sampling), "an image mask", backdrop: paint.BlendMode != BlendMode.SourceOver, removes: RemovesAlpha(paint.BlendMode));
         }
     }
 
@@ -167,7 +180,7 @@ public sealed partial class EmfCanvas
         {
             paint = Owned(paint);
             Remember(c => c.DrawMesh(mesh, paint, colorBlend, stops));
-            Fallback(mesh.Bounds, 1, c => c.DrawMesh(mesh, paint, colorBlend, stops), "a mesh", backdrop: paint.BlendMode != BlendMode.SourceOver);
+            Fallback(mesh.Bounds, 1, c => c.DrawMesh(mesh, paint, colorBlend, stops), "a mesh", backdrop: paint.BlendMode != BlendMode.SourceOver, removes: RemovesAlpha(paint.BlendMode));
         }
     }
 
@@ -188,6 +201,7 @@ public sealed partial class EmfCanvas
         Picture picture = _recorder!.Finish();
         _recorder = null;
         bool plain = _plain, clean = !_anyBlends;
+        bool backdrop = _recordBackdrop || (_recordNonIsolated && _anyBlends);
         _plain = false;
         if (plain ? _blends : !_foldable)
         {
@@ -196,7 +210,7 @@ public sealed partial class EmfCanvas
                 c.SetMatrix(under);
                 picture.Playback(c);
             });
-            Fallback(null, 0, picture.Playback, _recordReason!, backdrop: _recordBackdrop);
+            Fallback(null, 0, picture.Playback, _recordReason!, backdrop: backdrop, removes: _recordRemoves, filtered: _recordFiltered);
             return;
         }
 
@@ -263,9 +277,10 @@ public sealed partial class EmfCanvas
     /// writes it in device coordinates: over the local bounds given (grown by an outset in device units), or over the whole clip.
     /// With bounds, <paramref name="draw"/> draws in local coordinates; without, in device coordinates. A call whose result depends
     /// on what is beneath it (a blend mode other than source-over, a backdrop filter) is drawn over everything drawn before it,
-    /// replayed, and the image replaces those pixels (EMF+ CompositingModeSourceCopy).
+    /// replayed, and the image replaces those pixels (EMF+ CompositingModeSourceCopy). A <paramref name="filtered"/> call is a
+    /// layer whose picture was remembered last: it is drawn at one pixel per device unit, and its image is remembered instead.
     /// </summary>
-    private void Fallback(RectF? localBounds, float outset, Action<Canvas> draw, string what, bool plus = true, bool backdrop = false, bool gdi = true)
+    private void Fallback(RectF? localBounds, float outset, Action<Canvas> draw, string what, bool plus = true, bool backdrop = false, bool gdi = true, bool removes = false, bool filtered = false)
     {
         if (!plus && !_gdi)
         {
@@ -284,7 +299,7 @@ public sealed partial class EmfCanvas
             return;
         }
 
-        FallbackImage? image;
+        FallbackImage? image, beneath = null;
         _quiet++;
         int count = Save();
         try
@@ -301,13 +316,20 @@ public sealed partial class EmfCanvas
                 draw(c);
             };
             int before = _history.Count - 1; // the call itself is the last one remembered
+            float scale = filtered ? 1 : Options.FallbackScale;
             image = RasterizeFallback(
                 !backdrop ? call : c =>
                 {
                     DrawBackdrop(c, before);
                     call(c);
                 },
-                Options.FallbackScale);
+                scale);
+
+            // What the call may take away from the backdrop, GDI's records can only cover: that needs to know where it was.
+            if (backdrop && removes && gdi && _gdi)
+            {
+                beneath = RasterizeFallback(c => DrawBackdrop(c, before), scale);
+            }
         }
         finally
         {
@@ -321,8 +343,13 @@ public sealed partial class EmfCanvas
         }
 
         using (image.Image)
+        using (beneath?.Image)
         {
-            WriteImage(image.Image, image.DeviceBounds, plus && _plus, gdi && _gdi, backdrop);
+            WriteImage(image.Image, image.DeviceBounds, plus && _plus, gdi && _gdi, backdrop, beneath?.Image);
+            if (filtered)
+            {
+                RememberImage(image.Image, image.DeviceBounds, backdrop);
+            }
         }
 
         // A warning when a reader of the file gets the image: always but when only the GDI copy of an exact EMF+ drawing is one.
@@ -335,7 +362,7 @@ public sealed partial class EmfCanvas
     /// <summary>
     /// Writes an image at a device rectangle: an EMF+ image object (PNG) drawn by DrawImage, and a GDI AlphaBlend of a 32-bit DIB.
     /// </summary>
-    private void WriteImage(Raster<RgbaF32> image, RectF device, bool plus, bool gdi, bool replace = false)
+    private void WriteImage(Raster<RgbaF32> image, RectF device, bool plus, bool gdi, bool replace = false, Raster<RgbaF32>? beneath = null)
     {
         using Raster<Rgba8> rgba = image.As<Rgba8>();
         if (plus)
@@ -359,6 +386,13 @@ public sealed partial class EmfCanvas
 
         if (gdi)
         {
+            if (replace)
+            {
+                // AlphaBlend draws over what is there, which the image already holds: it covers it, on the white page GDI's
+                // records draw on.
+                CoverOverWhite(rgba, beneath);
+            }
+
             WriteAlphaBlend(rgba, new RectF(0, 0, rgba.Width, rgba.Height), device, Matrix3x2.Identity, 1);
         }
 
@@ -366,6 +400,32 @@ public sealed partial class EmfCanvas
         if (!clipped.IsEmpty)
         {
             _drawn = _drawn.IsEmpty ? clipped : RectF.FromEdges(MathF.Min(_drawn.Left, clipped.Left), MathF.Min(_drawn.Top, clipped.Top), MathF.Max(_drawn.Right, clipped.Right), MathF.Max(_drawn.Bottom, clipped.Bottom));
+        }
+    }
+
+    private static bool RemovesAlpha(BlendMode mode) => mode is BlendMode.Clear or BlendMode.Source or BlendMode.SourceIn
+        or BlendMode.DestinationIn or BlendMode.SourceOut or BlendMode.DestinationOut or BlendMode.DestinationAtop or BlendMode.Xor;
+
+    /// <summary>
+    /// Makes opaque over white the pixels an image covers, and those where the backdrop given was: what an image drawn over
+    /// them needs to replace them.
+    /// </summary>
+    private static void CoverOverWhite(Raster<Rgba8> image, Raster<RgbaF32>? beneath)
+    {
+        for (int y = 0; y < image.Height; y++)
+        {
+            Span<Rgba8> row = image.Row(y);
+            for (int x = 0; x < row.Length; x++)
+            {
+                Rgba8 p = row[x];
+                if (p.A == 255 || (p.A == 0 && !(beneath is not null && x < beneath.Width && y < beneath.Height && beneath.Row(y)[x].A > 0)))
+                {
+                    continue;
+                }
+
+                byte Over(byte c) => (byte)(((c * p.A) + (255 * (255 - p.A)) + 127) / 255);
+                row[x] = new Rgba8(Over(p.R), Over(p.G), Over(p.B), 255);
+            }
         }
     }
 }

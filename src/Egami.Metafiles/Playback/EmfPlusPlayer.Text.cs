@@ -64,7 +64,21 @@ internal sealed partial class EmfPlusPlayer
         }
 
         float em = EmWorld(font);
-        bool noWrap = (format.Flags & GdiPlusStringFormat.NoWrap) != 0, noClip = (format.Flags & GdiPlusStringFormat.NoClip) != 0, vertical = (format.Flags & GdiPlusStringFormat.DirectionVertical) != 0;
+
+        // Vertical text is laid out in the box with its sides swapped and turned a quarter clockwise. Its lines run from left to
+        // right, and from right to left with the right-to-left flag, as GDI+ draws them.
+        bool vertical = (format.Flags & GdiPlusStringFormat.DirectionVertical) != 0;
+        bool rightToLeft = (format.Flags & GdiPlusStringFormat.DirectionRightToLeft) != 0;
+        Matrix3x2 turn = Matrix3x2.Identity;
+        if (vertical)
+        {
+            turn = new Matrix3x2(0, 1, -1, 0, layout.X + layout.Width, layout.Y);
+            layout = new RectF(0, 0, layout.Height, layout.Width);
+        }
+
+        bool reverseLines = vertical && !rightToLeft;
+        rightToLeft &= !vertical;
+        bool noWrap = (format.Flags & GdiPlusStringFormat.NoWrap) != 0, noClip = (format.Flags & GdiPlusStringFormat.NoClip) != 0;
         TextDecoration? decoration = (font.Style & 12) switch
         {
             4 => new TextDecoration { Lines = TextDecorationLines.Underline },
@@ -83,8 +97,8 @@ internal sealed partial class EmfPlusPlayer
                 Decoration = decoration,
             },
             Align = format.Alignment switch { GdiPlusStringFormat.AlignCenter => TextAlign.Center, GdiPlusStringFormat.AlignFar => TextAlign.End, _ => TextAlign.Start },
-            Direction = (format.Flags & GdiPlusStringFormat.DirectionRightToLeft) != 0 ? Egami.Fonts.Unicode.TextDirection.RightToLeft : Egami.Fonts.Unicode.TextDirection.LeftToRight,
-            MaxLines = noWrap ? 1 : null,
+            Direction = rightToLeft ? Egami.Fonts.Unicode.TextDirection.RightToLeft : Egami.Fonts.Unicode.TextDirection.LeftToRight,
+            MaxLines = reverseLines ? MaxTurnedLines : null,
             MaxHeight = layout.Height > 0 && !noClip ? layout.Height : null,
             Ellipsis = format.Ellipsis ? "…" : null,
             TabStops = Tabs(format, em),
@@ -101,7 +115,7 @@ internal sealed partial class EmfPlusPlayer
             float stops = format.TabStops.Length == 0 ? 0 : format.TabPositions().LastOrDefault();
             width = MathF.Min(MathF.Max(MathF.Max(layout.Width, (text.Length * em * 4) + stops), 1), 1e6f);
             int side = format.Alignment switch { GdiPlusStringFormat.AlignCenter => 1, GdiPlusStringFormat.AlignFar => 2, _ => 0 };
-            side = (format.Flags & GdiPlusStringFormat.DirectionRightToLeft) != 0 ? 2 - side : side;
+            side = rightToLeft ? 2 - side : side;
             left = side switch
             {
                 0 => layout.X + margin,
@@ -121,6 +135,7 @@ internal sealed partial class EmfPlusPlayer
         try
         {
             _canvas.Concat(Full);
+            _canvas.Concat(turn);
             if (layout.Width > 0 && layout.Height > 0 && !noClip)
             {
                 _canvas.ClipRect(layout, ClipOp.Intersect, antialias: Smooth);
@@ -134,12 +149,46 @@ internal sealed partial class EmfPlusPlayer
                 box = box with { Y = layout.Y - above, Height = height };
             }
 
-            _ = vertical;
-            _canvas.DrawText(text, box, style, align);
+            if (reverseLines)
+            {
+                DrawReversed(text, box, style, align, layout.Top + layout.Bottom);
+            }
+            else
+            {
+                _canvas.DrawText(text, box, style, align);
+            }
         }
         finally
         {
             _canvas.RestoreToCount(count);
+        }
+    }
+
+    /// <summary>The most lines of vertical text set out from left to right, as each is drawn on its own.</summary>
+    private const int MaxTurnedLines = 1024;
+
+    /// <summary>Draws the lines <see cref="Canvas.DrawText(string, RectF, ParagraphStyle, VerticalAlign)"/> would, each mirrored to
+    /// the other side of the line <c>y = sum / 2</c>.</summary>
+    private void DrawReversed(string text, RectF box, ParagraphStyle style, VerticalAlign align, float sum)
+    {
+        TextLayout laid = Paragraph.Create(new RichText(text), style).Layout(box.Width);
+        float factor = align switch { VerticalAlign.Center => 0.5f, VerticalAlign.Bottom => 1, _ => 0 };
+        Vector2 origin = new(box.X, box.Y + ((box.Height - laid.Height) * factor));
+        foreach (TextLine line in laid.Lines)
+        {
+            float top = origin.Y + line.Top;
+            RectF band = new(-1e6f, top, 2e6f, line.Height);
+            int count = _canvas.Save();
+            try
+            {
+                _canvas.Concat(Matrix3x2.CreateTranslation(0, sum - (2 * top) - line.Height));
+                _canvas.ClipRect(band, ClipOp.Intersect, antialias: Smooth);
+                _canvas.DrawTextLayout(laid, origin, band);
+            }
+            finally
+            {
+                _canvas.RestoreToCount(count);
+            }
         }
     }
 

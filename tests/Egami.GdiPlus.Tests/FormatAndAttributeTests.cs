@@ -40,7 +40,7 @@ public class FormatAndAttributeTests
         int at = 0;
         Vector2[] points = GdiPlusData.ReadPoints(relative, ref at, 2, compressed: false, relative: true);
         Assert.Equal([new Vector2(3, -2), new Vector2(303, -1)], points);
-        Assert.Equal(8, at);
+        Assert.Equal(5, at); // no padding between the points and what follows them
 
         byte[] compressed = [.. Short(-5), .. Short(7)];
         at = 0;

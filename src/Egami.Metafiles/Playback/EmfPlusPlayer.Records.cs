@@ -104,7 +104,7 @@ internal sealed partial class EmfPlusPlayer
             case 0x4013: // FillRegion
                 if (_objects[flags & 0xFF] is PlusRegion region)
                 {
-                    Fill(region.Path ?? Path.Rect(new RectF(-1e6f, -1e6f, 2e6f, 2e6f)), BrushPaint(flags, U32(d, 0)));
+                    Fill(region.Path ?? Visible(), BrushPaint(flags, U32(d, 0)));
                 }
 
                 break;
@@ -357,6 +357,11 @@ internal sealed partial class EmfPlusPlayer
     }
 
     // ---- Fill and stroke ----
+
+    /// <summary>The canvas's clip bounds in world units: what an infinite region covers of what can be seen.</summary>
+    private Path Visible() => Matrix3x2.Invert(Full, out Matrix3x2 inverse)
+        ? Path.Rect(_canvas.DeviceClipBounds).Transform(inverse)
+        : Path.Empty;
 
     private void Fill(Path world, PlusFill fill)
     {
