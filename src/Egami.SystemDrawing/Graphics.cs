@@ -596,7 +596,7 @@ public sealed partial class Graphics : MarshalByRefObject, IDisposable, IDeviceC
     {
         if (margins is not null)
         {
-            TranslateTransform(margins.Left - page.HardX, margins.Top - page.HardY);
+            TranslateTransform(margins.Left - page.OffsetX, margins.Top - page.OffsetY);
         }
     }
 

@@ -166,7 +166,9 @@ public class StandardPrintController : PrintController
         PrinterSettings settings = document.PrinterSettings;
         PrinterRegistry.Entry printer = settings.Valid();
         string? file = settings.PrintToFile && settings.PrintFileName.Length > 0 ? settings.PrintFileName : null;
-        if (file is not null && SystemDrawingOptions.Printers.ForFile(file) is { } byExtension)
+        // The printer named keeps a file of a type it writes; else the file's extension picks one.
+        if (file is not null && !printer.Extensions.Contains(System.IO.Path.GetExtension(file), StringComparer.OrdinalIgnoreCase)
+            && SystemDrawingOptions.Printers.ForFile(file) is { } byExtension)
         {
             printer = byExtension;
         }
@@ -257,7 +259,7 @@ public class StandardPrintController : PrintController
         Canvas canvas = _writer.BeginPage(page.PaperWidthInches * 72, page.PaperHeightInches * 72, page.DpiX);
 
         // The page's device pixels start at the hard margins; a resolution taller than wide maps onto the canvas's square units.
-        canvas.Concat(Matrix3x2.CreateScale(1, page.DpiX / page.DpiY) * Matrix3x2.CreateTranslation(page.HardX * page.DpiX / 100, page.HardY * page.DpiX / 100));
+        canvas.Concat(Matrix3x2.CreateScale(1, page.DpiX / page.DpiY) * Matrix3x2.CreateTranslation(page.OffsetX * page.DpiX / 100, page.OffsetY * page.DpiX / 100));
         picture.Playback(canvas);
         _writer.EndPage();
     }

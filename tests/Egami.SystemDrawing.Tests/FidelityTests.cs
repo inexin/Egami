@@ -223,7 +223,12 @@ public class FidelityTests
     public void RegionDataKeepsAShapeThatIsNotARectangle(float[] corners)
     {
         using GraphicsPath path = new();
-        path.AddPolygon(Enumerable.Range(0, 4).Select(i => new PointF(corners[2 * i], corners[(2 * i) + 1])).ToArray());
+        for (int i = 0; i < 6; i += 2)
+        {
+            path.AddLine(corners[i], corners[i + 1], corners[i + 2], corners[i + 3]);
+        }
+
+        path.CloseFigure();
         using Region region = new(path);
         using Region back = new(region.GetRegionData());
         using Graphics g = Graphics.FromImage(new Bitmap(1, 1));
