@@ -1,7 +1,7 @@
 # The .egdr format
 
 An Egami drawing file holds a recorded `Picture`: the calls a `PictureRecorder` kept, and the images, paths and nested drawings
-they use. `Picture.Save` writes it and `Picture.Load` reads it; this page is the format's specification, version 1.2, for
+they use. `Picture.Save` writes it and `Picture.Load` reads it; this page is the format's specification, version 1.3, for
 anyone writing a reader or writer of their own. See [Drawing](drawing.md#recorded-drawings) for the API.
 
 ## Layout
@@ -15,14 +15,14 @@ A file is a 12-byte header followed by chunks:
 | --- | --- | --- |
 | 0 to 7 | Signature | `89 45 47 44 52 0D 0A 1A` (`\x89EGDR\r\n\x1A`, after PNG's: it catches text-mode transfers and stops `type`) |
 | 8 to 9 | Major version | `u16`, 1. A reader rejects a major version it does not know. |
-| 10 to 11 | Minor version | `u16`, 2. A reader accepts any minor version of its major version. |
+| 10 to 11 | Minor version | `u16`, 2, or 3 when the file holds a CMYK image. A reader accepts any minor version of its major version. |
 
 Each chunk is a 4-byte ASCII type, a `u32` payload length, and the payload. A reader skips the payload of a chunk type it does
-not know, which is how later minor versions add to the format. The chunk types of version 1.2:
+not know, which is how later minor versions add to the format. The chunk types of version 1.3:
 
 | Type | Payload | Defines |
 | --- | --- | --- |
-| `IMAG` | A PNG file | The next image, numbered from 0 |
+| `IMAG` | A PNG file, or for a CMYK image a TIFF file (since 1.3) | The next image, numbered from 0 |
 | `PATH` | A path, below | The next path, numbered from 0 |
 | `DRAW` | A drawing, below | The next drawing, numbered from 0 |
 | `ENCI` | An encoded image file (a JPEG, a PNG, any format Egami reads), its bytes as they were given | The next encoded image, numbered from 0 |
@@ -163,6 +163,11 @@ an ink count `u32`, and per ink: its name as a string, ColorantKind `u8` (0 proc
 (0 none, 1 CMYK, 2 sRGB, 3 Lab D50) with four `f32` when there is one (RGB and Lab leave the fourth 0), and its tint `f32`. A
 mesh's or patch's vertices have inks all or none.
 
+## CMYK images
+
+A CMYK image is in its `IMAG` chunk as a Deflate TIFF, which keeps its ink values and its profile. Egami.Drawing 1.7 and older
+read only PNG there, so they cannot open a file that holds one. A file without a CMYK image is written as version 1.2, as before.
+
 ## Width profiles
 
 A stroke with a width profile (`Stroke.Widths`) is in its `DRAW` chunk as a `DrawPath` call without a stroke that fills the
@@ -185,7 +190,7 @@ The call takes the paint of the fill. A distance counted from the end is negativ
 ## Reading untrusted files
 
 Egami's reader checks every count against the bytes left before it allocates, puts every value through the constructors that
-check it, reads images with the PNG reader under the context's `SafetyLimits`, counts what it decodes toward
+check it, reads images with the PNG or TIFF reader under the context's `SafetyLimits`, counts what it decodes toward
 `MaxTotalBytes`, and limits drawings to 64 levels of nesting and 50 million calls with nested drawings expanded, so a small file
 cannot ask for an exponential replay. An image in the file is decoded to its first frame, its pixels count toward
 `MaxTotalBytes`, and a drawing may only restore states it saved. Any failure is an `EgamiException`. The reader has a fuzz target, `egdr`.

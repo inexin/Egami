@@ -6,9 +6,9 @@ public sealed partial class Picture
 {
     /// <summary>
     /// Writes the picture as an Egami picture file (.egdr), Egami's own documented binary format: a signature and version, then
-    /// chunks that a reader skips when it does not know them. Images are kept as PNG (so a float image is kept at 16 bits), paths
+    /// chunks that a reader skips when it does not know them. Images are kept as PNG (so a float image is kept at 16 bits), a CMYK image as TIFF with its inks and profile, paths
     /// and numbers as 32-bit floats, nested pictures once however often they are used, and text as its outlines, since a file holds
-    /// no fonts. A picture that loads back replays the same calls and draws the same pixels, except that text comes back as
+    /// no fonts. Egami.Drawing 1.7 and older cannot open a file that holds a CMYK image. A picture that loads back replays the same calls and draws the same pixels, except that text comes back as
     /// outline fills, which the raster backend draws as paths rather than from its glyph cache.
     /// </summary>
     /// <param name="stream">The stream to write to.</param>
@@ -29,7 +29,7 @@ public sealed partial class Picture
     }
 
     /// <summary>
-    /// Reads an Egami picture file. The file is untrusted input: its images go through the PNG reader with the context's
+    /// Reads an Egami picture file. The file is untrusted input: its images go through the PNG or TIFF reader with the context's
     /// <see cref="SafetyLimits"/>, what it decodes counts toward <see cref="SafetyLimits.MaxTotalBytes"/>, and pictures may nest 64
     /// deep and replay at most 50 million calls with nested pictures expanded.
     /// </summary>
