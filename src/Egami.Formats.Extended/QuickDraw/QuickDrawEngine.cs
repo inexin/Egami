@@ -70,9 +70,12 @@ internal sealed class QuickDrawEngine
     /// <summary>How the port draws.</summary>
     public QuickDrawOptions Options { get; }
 
-    /// <summary>The port's rectangle in its own coordinates: the canvas, its top-left at the origin (<c>portRect</c>).</summary>
-    public MacRect PortRect => new((short)OriginV, (short)OriginH, (short)(OriginV + Math.Min(canvas.Height, short.MaxValue)),
-        (short)(OriginH + Math.Min(canvas.Width, short.MaxValue)));
+    /// <summary>
+    /// The port's rectangle in its own coordinates: the canvas, its top-left at the origin (<c>portRect</c>), its right and
+    /// bottom edges no further than 32,767, the last 16-bit coordinate.
+    /// </summary>
+    public MacRect PortRect => new((short)OriginV, (short)OriginH, (short)Math.Min((long)OriginV + canvas.Height, short.MaxValue),
+        (short)Math.Min((long)OriginH + canvas.Width, short.MaxValue));
 
     // The local coordinates of the canvas's top-left pixel (SetOrigin). The public routines take local coordinates;
     // the engine below works in canvas pixels.
