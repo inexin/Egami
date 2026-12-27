@@ -14,6 +14,9 @@ namespace Egami.Drawing.Rasterization;
 /// </summary>
 internal sealed record class InkImagePaint : Paint
 {
+    /// <summary>The most pixels an ink sink works on at once, as a row can be longer than the stack holds.</summary>
+    internal const int RowChunk = 1024;
+
     internal InkImagePaint(InkRaster image, SamplingOptions sampling)
     {
         Image = image;
@@ -68,10 +71,10 @@ internal sealed class InkGradientSink : RasterSink
     protected override void Write(int y, int x, ReadOnlySpan<byte> coverage)
     {
         // A chunk at a time: a row can be longer than the stack holds.
-        float[] tints = new float[Math.Min(coverage.Length, Shader.Chunk) * _target.Inks];
-        for (int at = 0; at < coverage.Length; at += Shader.Chunk)
+        float[] tints = new float[Math.Min(coverage.Length, InkImagePaint.RowChunk) * _target.Inks];
+        for (int at = 0; at < coverage.Length; at += InkImagePaint.RowChunk)
         {
-            Write(y, x + at, coverage.Slice(at, Math.Min(Shader.Chunk, coverage.Length - at)), tints);
+            Write(y, x + at, coverage.Slice(at, Math.Min(InkImagePaint.RowChunk, coverage.Length - at)), tints);
         }
     }
 
@@ -144,10 +147,10 @@ internal sealed class InkMeshSink : RasterSink
 
     protected override void Write(int y, int x, ReadOnlySpan<byte> coverage)
     {
-        float[] tints = new float[Math.Min(coverage.Length, Shader.Chunk) * _target.Inks];
-        for (int at = 0; at < coverage.Length; at += Shader.Chunk)
+        float[] tints = new float[Math.Min(coverage.Length, InkImagePaint.RowChunk) * _target.Inks];
+        for (int at = 0; at < coverage.Length; at += InkImagePaint.RowChunk)
         {
-            Write(y, x + at, coverage.Slice(at, Math.Min(Shader.Chunk, coverage.Length - at)), tints);
+            Write(y, x + at, coverage.Slice(at, Math.Min(InkImagePaint.RowChunk, coverage.Length - at)), tints);
         }
     }
 
@@ -237,11 +240,11 @@ internal sealed class InkImageSink : RasterSink
             return;
         }
 
-        float[] tints = new float[Math.Min(coverage.Length, Shader.Chunk) * _target.Inks];
+        float[] tints = new float[Math.Min(coverage.Length, InkImagePaint.RowChunk) * _target.Inks];
         float[] own = _group is null ? [] : new float[_names.Planes];
-        for (int at = 0; at < coverage.Length; at += Shader.Chunk)
+        for (int at = 0; at < coverage.Length; at += InkImagePaint.RowChunk)
         {
-            Write(y, x + at, coverage.Slice(at, Math.Min(Shader.Chunk, coverage.Length - at)), tints, own);
+            Write(y, x + at, coverage.Slice(at, Math.Min(InkImagePaint.RowChunk, coverage.Length - at)), tints, own);
         }
     }
 

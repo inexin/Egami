@@ -432,17 +432,33 @@ internal sealed class SweepGeometry(Matrix3x2 inverse, Vector2 center, float sta
                 degrees += 360;
             }
 
-            // A range that reaches past 0 or 360 takes the angles that are a whole turn away from it.
-            if (_turns && (degrees < startAngle || degrees > endAngle))
+            t[i] = (degrees - startAngle) * _scale;
+        }
+
+        // Apart from the loop above, so that a range within one turn pays nothing for it.
+        if (_turns)
+        {
+            Turn(t);
+        }
+    }
+
+    // A range that reaches past 0 or 360 takes the angles that are a whole turn away from it.
+    private void Turn(Span<float> t)
+    {
+        float span = endAngle - startAngle;
+        for (int i = 0; i < t.Length; i++)
+        {
+            float degrees = startAngle + (t[i] * span);
+            if (degrees >= startAngle && degrees <= endAngle)
             {
-                float turned = degrees < startAngle ? degrees + 360 : degrees - 360;
-                if (turned >= startAngle && turned <= endAngle)
-                {
-                    degrees = turned;
-                }
+                continue;
             }
 
-            t[i] = (degrees - startAngle) * _scale;
+            float turned = degrees < startAngle ? degrees + 360 : degrees - 360;
+            if (turned >= startAngle && turned <= endAngle)
+            {
+                t[i] = (turned - startAngle) * _scale;
+            }
         }
     }
 }
