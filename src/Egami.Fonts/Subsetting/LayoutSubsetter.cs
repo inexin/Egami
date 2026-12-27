@@ -307,47 +307,15 @@ internal sealed class LayoutTableWriter
             return;
         }
 
-        // Each feature is looked up by its tag and kept lookups, not compared with every one before it. What the features list
-        // is counted, as many may name the same bytes: past the count, far above what a font needs, the rest stay as they are.
+        // Compared in place, so nothing is allocated unless two features are alike.
         int list = Off16(d, 0, 6);
-        var first = new Dictionary<int[], int>(FeatureKeyComparer.Instance);
-        var same = new Dictionary<int, int>(_features.Count);
-        long listed = 0, most = Math.Max(1 << 22, (long)d.Length);
         bool any = false;
-        List<int> key = [];
         foreach (int index in _features)
         {
-            same[index] = index;
-            int feature = FeatureAt(list, index);
-            uint tag = _table.GetFeatureTag(index);
-            if (listed > most || (feature != 0 && ParamsSize(Off16(D, feature, feature), tag) != 0))
+            if (Representative(list, index) != index)
             {
-                continue;
-            }
-
-            // The lookups the feature is written with: those the subset drops are left out.
-            int count = feature == 0 ? 0 : U16(D, feature + 2);
-            listed += count + 1;
-            key.Clear();
-            key.Add((int)tag);
-            for (int i = 0; i < count; i++)
-            {
-                int now = MapLookup(U16(D, feature + 4 + (i * 2)));
-                if (now >= 0)
-                {
-                    key.Add(now);
-                }
-            }
-
-            int[] lookups = [.. key];
-            if (first.TryGetValue(lookups, out int other))
-            {
-                same[index] = other;
                 any = true;
-            }
-            else
-            {
-                first.Add(lookups, index);
+                break;
             }
         }
 
@@ -357,20 +325,81 @@ internal sealed class LayoutTableWriter
         }
 
         var written = new List<int>(_features.Count);
-        var writtenAt = new Dictionary<int, int>(_features.Count);
+        var now = new Dictionary<int, int>(_features.Count);
         foreach (int index in _features)
         {
-            int kept = same[index];
-            if (kept == index)
+            int same = Representative(list, index);
+            if (same == index)
             {
-                writtenAt[index] = written.Count;
+                now[index] = written.Count;
                 written.Add(index);
             }
 
-            _featureMap[index] = writtenAt[kept];
+            _featureMap[index] = now[same];
         }
 
         _written = written;
+    }
+
+    // The first feature written alike to the one at index (itself when none is): the same tag, no parameters and the same kept
+    // lookups in order.
+    private int Representative(int list, int index)
+    {
+        foreach (int other in _features)
+        {
+            if (other == index)
+            {
+                return index;
+            }
+
+            if (Alike(list, other, index))
+            {
+                return other;
+            }
+        }
+
+        return index;
+    }
+
+    private bool Alike(int list, int a, int b)
+    {
+        if (_table.GetFeatureTag(a) != _table.GetFeatureTag(b))
+        {
+            return false;
+        }
+
+        ReadOnlySpan<byte> d = D;
+        int fa = FeatureAt(list, a), fb = FeatureAt(list, b);
+        uint tag = _table.GetFeatureTag(a);
+        if ((fa != 0 && ParamsSize(Off16(d, fa, fa), tag) != 0) || (fb != 0 && ParamsSize(Off16(d, fb, fb), tag) != 0))
+        {
+            return false;
+        }
+
+        // The lookups each is written with: those the subset drops are left out.
+        int ca = fa == 0 ? 0 : U16(d, fa + 2), cb = fb == 0 ? 0 : U16(d, fb + 2);
+        int i = 0, j = 0;
+        while (true)
+        {
+            int la = -1, lb = -1;
+            while (i < ca && (la = MapLookup(U16(d, fa + 4 + (i++ * 2)))) < 0)
+            {
+            }
+
+            while (j < cb && (lb = MapLookup(U16(d, fb + 4 + (j++ * 2)))) < 0)
+            {
+            }
+
+            if (la != lb)
+            {
+                return false;
+            }
+
+            if (la < 0)
+            {
+                return true;
+            }
+        }
     }
 
     private int FeatureAt(int list, int index)
@@ -926,21 +955,6 @@ internal sealed class LayoutTableWriter
         }
 
         return graph.Add(w);
-    }
-}
-
-/// <summary>Compares the keys <c>MergeFeatures</c> groups features by: a tag followed by lookup indexes.</summary>
-internal sealed class FeatureKeyComparer : IEqualityComparer<int[]>
-{
-    public static readonly FeatureKeyComparer Instance = new();
-
-    public bool Equals(int[]? x, int[]? y) => x.AsSpan().SequenceEqual(y);
-
-    public int GetHashCode(int[] key)
-    {
-        HashCode hash = default;
-        hash.AddBytes(System.Runtime.InteropServices.MemoryMarshal.AsBytes(key.AsSpan()));
-        return hash.ToHashCode();
     }
 }
 

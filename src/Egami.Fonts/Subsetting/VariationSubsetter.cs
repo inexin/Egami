@@ -737,9 +737,9 @@ internal sealed partial class StoreCut
         if (!s.Index!.TryGetValue(inner, out int row))
         {
             row = s.Rows.Count;
-            if (row > 0xFFFF)
+            if (row >= MaxSetRows)
             {
-                throw new InvalidOperationException("A cut item variation data set has more than 65,536 rows.");
+                throw new InvalidOperationException("A cut item variation data set has more than 65,535 rows.");
             }
 
             s.Index[inner] = row;
