@@ -358,8 +358,10 @@ public sealed class CssCascade
             return;
         }
 
-        if (keyword is null && !CssVariables.ContainsVar(declaration.Value)
-            && Registry.TryGetProperty(declaration.Name, out CssPropertyDefinition? definition) && definition.Validate is { } validate && !validate(declaration.Value))
+        // A value the validator takes needs no search for var(), which most declarations do not use.
+        if (keyword is null
+            && Registry.TryGetProperty(declaration.Name, out CssPropertyDefinition? definition) && definition.Validate is { } validate && !validate(declaration.Value)
+            && !CssVariables.ContainsVar(declaration.Value))
         {
             return;
         }
