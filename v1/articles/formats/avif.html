@@ -99,7 +99,9 @@ long bytes = info.EstimatedBytes;                       // what a full load woul
 </code></pre><h2 id="reading">Reading</h2>
 <p>AV1 intra frames decode with every coding tool, in-loop filter and film grain, equal to dav1d's decode, and are converted to RGB
 as libavif converts them, so <code>Raster.Load</code> equals avifdec's output. Alpha (straight or premultiplied), grids, overlays, the
-clean aperture (cropped), <code>irot</code> and <code>imir</code> (as the orientation), ICC, CICP, HDR metadata, Exif and XMP are all read.</p>
+clean aperture (cropped), <code>irot</code> and <code>imir</code> (as the orientation), ICC, CICP, HDR metadata, Exif and XMP are all read. An
+overlay's layers are drawn with their own clean aperture, rotation, mirroring and alpha, and a gain map is cropped and turned by
+its own. XMP compressed with deflate, gzip or br is inflated, up to <code>SafetyLimits.MaxMetadataBytes</code>.</p>
 <pre><code class="lang-csharp">// AVIF loads like any format, in its natural pixel type: Rgb8 or Rgba8 for 8-bit files, Rgb16 or Rgba16 for 10 and 12 bits.
 using Raster duck = Raster.Load(&quot;duck.avif&quot;);
 duck.Save(&quot;duck.png&quot;);
@@ -151,7 +153,9 @@ logo.Save(&quot;logo.avif&quot;, new AvifWriterOptions { Quality = 80, AlphaQual
 </code></pre>
 <p>From effort 5, 8-bit 4:2:0 images are converted with sharp RGB to YUV, as libavif does: luma and chroma are refined together so
 sharp colored edges keep their color. A <code>YuvRaster</code> is written as its planes are, at 8, 10 or 12 bits, with no conversion or
-chroma resampling; its matrix, range and chroma siting go into the file, and <code>Lossless</code> keeps every sample of the planes.</p>
+chroma resampling; its matrix, range and chroma siting go into the file, and <code>Lossless</code> keeps every sample of the planes.
+AV1 codes the identity matrix at 4:4:4 only, so 4:2:0 and 4:2:2 planes with it are saved from RGB. Planes wider or taller than
+65536, the most one AV1 frame holds, are written as a grid.</p>
 <pre><code class="lang-csharp">// YUV planes are written as they are: no conversion or resampling, their matrix, range and siting in the file.
 using YuvRaster planes = YuvRaster.Load(&quot;duck.avif&quot;);
 planes.Save(&quot;duck-planes.avif&quot;, new AvifWriterOptions { Lossless = true });
@@ -162,8 +166,8 @@ profile is written only when the colors have no code points and it is not plain 
 <code>StripMetadata</code> leaves EXIF, XMP, the profile and the gain map out.</p>
 <p>An image up to 8192 x 4352 is one AV1 frame, split into tiles every 4096 samples across that are coded in parallel; a larger
 image is written as a grid of equal cells, or of the <code>GridTileSize</code> you choose, coded in parallel too. The file is the same
-whatever the number of threads. A grid holds at most 256 columns and 256 rows, so the cells of an
-image that would need more are made only as much larger as needed. A subsampled grid must have even sides, so an image with an odd
+whatever the number of threads. A grid holds at most 256 columns, 256 rows and 65,535 cells, so
+the cells of an image that would need more are made only as much larger as needed. A subsampled grid must have even sides, so an image with an odd
 side is written one sample larger there and cropped back by a <code>clap</code> box, which <code>Load</code> applies.</p>
 <p>Every file Egami writes decodes in dav1d and libavif to the same pixels as in Egami; <code>tools/check-avif-interop.py</code> checks this.</p>
 <p><code>BitDepth = 16</code> writes 16 bits a sample through a sample transform: lossless images as an 8-bit image of the high bytes and a
@@ -239,7 +243,9 @@ preview?.Dispose();
 a key frame and inter frames in a track, each with its delay, and the loop count in the edit list. When any frame has transparency
 the alpha goes into a second, monochrome track; it is exact unless <code>AlphaQuality</code> is below 100. The first frame is also the file's
 primary image, so readers of stills show it. <code>Quality</code>, <code>Effort</code>, <code>Lossless</code>, <code>Chroma</code> and <code>BitDepth</code> apply to every frame; gain
-maps and grids are for stills only. avifdec decodes every frame exactly as Egami does.</p>
+maps and grids are for stills only. So is 16-bit: an animation asked for <code>BitDepth = 16</code>, or a lossless one that would take 16
+from the file it was read from, is written at 12 bits and reports <code>Avif.BitDepthReduced</code>. avifdec decodes every frame exactly as
+Egami does.</p>
 <pre><code class="lang-csharp">// A raster with several frames saves as an animated AVIF: one AV1 stream of a key frame and inter frames, each frame's
 // delay, the loop count (0 plays forever) and, when any frame is transparent, an alpha track.
 using Raster&lt;Rgba8&gt; pan = Raster.Load&lt;Rgba8&gt;(&quot;pan.gif&quot;);
@@ -278,7 +284,7 @@ foreach (AvifItem item in details.Items.Where(i =&gt; i.IsImage &amp;&amp; i.Rol
 }
 </code></pre><h2 id="sequences-and-layers">Sequences and layers</h2>
 <p>Image sequences (avis) load every frame, inter frames included, each with its duration from the sample table, and the loop
-count from the edit list; an alpha track gives each frame its alpha. Every frame equals avifdec's. A range of frames
+count from the edit list; an alpha track gives each frame its alpha, and a color frame without an alpha sample is corrupt data. Every frame equals avifdec's. A range of frames
 (<code>ReaderOptions.Frames</code>) decodes from the key frame before its first. Layered images load their best layer (see
 <a href="#progressive-avif">Progressive AVIF</a>).</p>
 <pre><code class="lang-csharp">// An image sequence whose frames are all key frames loads as an animation; save it as an animated WebP.

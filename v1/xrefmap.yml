@@ -84916,6 +84916,19 @@ references:
   isSpec: "True"
   fullName: Egami.Heic.HevcFrameInfo.Poc
   nameWithType: HevcFrameInfo.Poc
+- uid: Egami.Heic.HevcFrameInfo.Tag
+  name: Tag
+  href: api/Egami.Heic.HevcFrameInfo.html#Egami_Heic_HevcFrameInfo_Tag
+  commentId: P:Egami.Heic.HevcFrameInfo.Tag
+  fullName: Egami.Heic.HevcFrameInfo.Tag
+  nameWithType: HevcFrameInfo.Tag
+- uid: Egami.Heic.HevcFrameInfo.Tag*
+  name: Tag
+  href: api/Egami.Heic.HevcFrameInfo.html#Egami_Heic_HevcFrameInfo_Tag_
+  commentId: Overload:Egami.Heic.HevcFrameInfo.Tag
+  isSpec: "True"
+  fullName: Egami.Heic.HevcFrameInfo.Tag
+  nameWithType: HevcFrameInfo.Tag
 - uid: Egami.Heic.HevcFrameInfo.TemporalId
   name: TemporalId
   href: api/Egami.Heic.HevcFrameInfo.html#Egami_Heic_HevcFrameInfo_TemporalId
@@ -85070,6 +85083,15 @@ references:
   fullName.vb: Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan(Of Byte))
   nameWithType: HevcStreamDecoder.Send(ReadOnlySpan<byte>)
   nameWithType.vb: HevcStreamDecoder.Send(ReadOnlySpan(Of Byte))
+- uid: Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan{System.Byte},System.Int64)
+  name: Send(ReadOnlySpan<byte>, long)
+  href: api/Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_Send_System_ReadOnlySpan_System_Byte__System_Int64_
+  commentId: M:Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan{System.Byte},System.Int64)
+  name.vb: Send(ReadOnlySpan(Of Byte), Long)
+  fullName: Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan<byte>, long)
+  fullName.vb: Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan(Of Byte), Long)
+  nameWithType: HevcStreamDecoder.Send(ReadOnlySpan<byte>, long)
+  nameWithType.vb: HevcStreamDecoder.Send(ReadOnlySpan(Of Byte), Long)
 - uid: Egami.Heic.HevcStreamDecoder.Send*
   name: Send
   href: api/Egami.Heic.HevcStreamDecoder.html#Egami_Heic_HevcStreamDecoder_Send_

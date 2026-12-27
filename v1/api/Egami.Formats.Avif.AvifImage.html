@@ -166,7 +166,7 @@ using Raster item = AvifImage.ReadItem("duck.avif", primary.Id);</code></pre>
 
   <h3 id="Egami_Formats_Avif_AvifImage_ReadItem_System_IO_Stream_System_UInt32_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Avif.AvifImage.ReadItem(System.IO.Stream,System.UInt32,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
   ReadItem(Stream, uint, ReaderOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifImage.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifImage.cs/#L108"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads image item <code class="paramref">itemId</code> from a stream; see <a class="xref" href="Egami.Formats.Avif.AvifImage.html#Egami_Formats_Avif_AvifImage_ReadItem_System_String_System_UInt32_Egami_Formats_ReaderOptions_Egami_EgamiContext_">ReadItem(string, uint, ReaderOptions?, EgamiContext?)</a>.</p>
@@ -224,6 +224,9 @@ using Raster item = AvifImage.ReadItem("duck.avif", primary.Id);</code></pre>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>The data breaks the format's rules, including data of another format.</p>
 </dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The item uses something Egami does not decode.</p>
+</dd>
   </dl>
 
 
@@ -232,7 +235,7 @@ using Raster item = AvifImage.ReadItem("duck.avif", primary.Id);</code></pre>
 
   <h3 id="Egami_Formats_Avif_AvifImage_ReadItem_System_String_System_UInt32_Egami_Formats_ReaderOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Avif.AvifImage.ReadItem(System.String,System.UInt32,Egami.Formats.ReaderOptions,Egami.EgamiContext)">
   ReadItem(string, uint, ReaderOptions?, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifImage.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifImage.cs/#L89"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads image item <code class="paramref">itemId</code> (see <a class="xref" href="Egami.Formats.Avif.AvifDetails.html#Egami_Formats_Avif_AvifDetails_Items">Items</a>): an av01 item or a grid, converted with its
@@ -291,6 +294,9 @@ using Raster item = AvifImage.ReadItem("duck.avif", primary.Id);</code></pre>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>The data breaks the format's rules, including data of another format.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The item uses something Egami does not decode.</p>
 </dd>
   </dl>
 

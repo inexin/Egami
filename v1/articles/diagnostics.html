@@ -1016,6 +1016,11 @@ are one activity each.</p>
 <td>An animated cursor's default rate, or a step's rate, is 0; the step uses the default rate, or one jiffy (1/60 s) when that is 0 too</td>
 </tr>
 <tr>
+<td><code>Avif.BitDepthReduced</code></td>
+<td>Warning</td>
+<td>An AVIF animation asked for 16 bits a sample was written at 12, the most AV1 codes; only stills are written with a sample transform</td>
+</tr>
+<tr>
 <td><code>Avif.ExifDamaged</code></td>
 <td>Warning</td>
 <td>An AVIF Exif item's TIFF header offset points past its end; the item was skipped</td>
@@ -1054,6 +1059,11 @@ are one activity each.</p>
 <td><code>Avif.TargetSizeExceeded</code></td>
 <td>Warning</td>
 <td>An AVIF image is larger than AvifWriterOptions.TargetSize even at quality 0; it was written at quality 0</td>
+</tr>
+<tr>
+<td><code>Avif.XmpDamaged</code></td>
+<td>Warning</td>
+<td>An AVIF XMP item has a content encoding other than deflate, gzip or br, or compressed data that is damaged; the item was skipped</td>
 </tr>
 <tr>
 <td><code>Bmp.DataOffsetInHeaders</code></td>
@@ -1519,6 +1529,11 @@ are one activity each.</p>
 <td><code>Heic.SequenceFirstFrame</code></td>
 <td>Warning</td>
 <td>A HEIC image sequence has inter frames, which Egami.Heic does not decode; its first frame was loaded</td>
+</tr>
+<tr>
+<td><code>Heic.XmpDamaged</code></td>
+<td>Warning</td>
+<td>A HEIC XMP item has a content encoding other than deflate, gzip or br, or compressed data that is damaged; the item was skipped</td>
 </tr>
 <tr>
 <td><code>Heif.ItemCount</code></td>

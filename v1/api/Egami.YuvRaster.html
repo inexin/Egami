@@ -1969,14 +1969,15 @@ using YuvRaster&lt;byte&gt; mirrored = frame.FlipHorizontal();</code></pre>
 
   <h3 id="Egami_YuvRaster_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_" data-uid="Egami.YuvRaster.Save(System.IO.Stream,Egami.Formats.FormatInfo,Egami.Formats.WriterOptions)">
   Save(Stream, FormatInfo, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L157"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L158"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes the picture in <code class="paramref">format</code>. JPEG encodes the planes straight, with no color conversion or chroma
 downsampling, when they are 8-bit BT.601 at full range (4:2:0, 4:2:2 and 4:4:4 keep their sampling, 4:0:0 is gray); other
 planes are converted to that first, 4:1:1 to 4:2:2 and 4:1:0 to 4:2:0. AVIF encodes planes of 8, 10 or 12 bits straight,
-their matrix, range and chroma siting written into the file, and alpha as an alpha item; AV1 has no 4:1:1 or 4:1:0, so those
-are saved from RGB. Other formats are saved from
+their matrix, range and chroma siting written into the file, and alpha as an alpha item; AV1 has no 4:1:1 or 4:1:0, and codes
+the identity matrix at 4:4:4 only, so those (and 4:2:0 or 4:2:2 planes with the identity matrix) are saved from RGB. Planes
+wider or taller than 65536, the most one AV1 frame holds, are written as a grid. Other formats are saved from
 <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_ToRaster_Egami_YuvConvertOptions_">ToRaster(YuvConvertOptions?)</a>.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -2034,7 +2035,7 @@ planes.Save("copy.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_YuvRaster_Save_System_IO_Stream_System_String_Egami_Formats_WriterOptions_" data-uid="Egami.YuvRaster.Save(System.IO.Stream,System.String,Egami.Formats.WriterOptions)">
   Save(Stream, string, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L227"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L230"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes the picture in the registered format with this name or file extension. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_">Save(Stream, FormatInfo, WriterOptions?)</a>.</p>
@@ -2091,7 +2092,7 @@ planes.Save("copy.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_YuvRaster_Save_System_String_Egami_Formats_WriterOptions_" data-uid="Egami.YuvRaster.Save(System.String,Egami.Formats.WriterOptions)">
   Save(string, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L245"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L248"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes the picture to a file, choosing the format from the extension. An existing file is replaced; if encoding fails,

@@ -142,8 +142,10 @@ The phone photos and HEVC-coded files of Egami's test corpus equal heif-dec's ou
 aperture at half-sample offsets, which Egami crops at whole samples. The colors come from the <code>colr</code> property, or else from
 the HEVC stream's own color description. An ICC profile is kept in <code>RasterMetadata.IccProfile</code>.</li>
 <li><strong>Geometry and alpha.</strong> The clean aperture (<code>clap</code>) is cropped; rotation and mirroring (<code>irot</code> and <code>imir</code>) are kept as the
-orientation, which <code>AutoOrient</code> applies. An alpha image loads as straight alpha. Overlays (<code>iovl</code>) are composed.</li>
-<li><strong>Metadata.</strong> Exif and XMP items are read into <code>RasterMetadata.Exif</code> and <code>RasterMetadata.Xmp</code>.</li>
+orientation, which <code>AutoOrient</code> applies. An alpha image loads as straight alpha. Overlays (<code>iovl</code>) are composed, each layer
+with its own clean aperture, rotation, mirroring and alpha.</li>
+<li><strong>Metadata.</strong> Exif and XMP items are read into <code>RasterMetadata.Exif</code> and <code>RasterMetadata.Xmp</code>. XMP compressed with deflate,
+gzip or br is inflated, up to <code>SafetyLimits.MaxMetadataBytes</code>.</li>
 </ul>
 <p>The decoded HEVC planes are available without the conversion to RGB, as for AVIF and JPEG (see
 <a href="../guides/planar-yuv.html">Planar YUV</a>):</p>
@@ -179,7 +181,8 @@ matte.Apply(ops =&gt; ops.AutoOrient());
 matte.Save(&quot;sky-matte.png&quot;);
 </code></pre><h2 id="image-sequences">Image sequences</h2>
 <p>A HEIC image sequence (the hevc and hevx brands), such as a burst or an animation, loads every frame, as an animation: the
-track's pictures in output order, inter-coded ones too, equal to libheif's <code>heif-dec -S</code>.</p>
+track's pictures in output order, inter-coded ones too, equal to libheif's <code>heif-dec -S</code>. Frame delays follow the composition
+times where the track reorders its pictures. An alpha track must have a sample for every frame.</p>
 <pre><code class="lang-csharp">// A burst or animated HEIC file: every frame, inter-coded ones too, in output order.
 using Raster burst = Raster.Load(&quot;burst.heic&quot;, heic);
 int frames = burst.FrameCount;
@@ -187,11 +190,13 @@ int frames = burst.FrameCount;
 <p><code>HevcStreamDecoder</code> decodes an HEVC video stream an access unit at a time, as Egami.Video's HEVC support does: an Annex B byte
 stream, or an MP4 or Matroska track's samples after <code>SetConfiguration</code> with its hvcC record. Pictures come out in output order
 into a <code>YuvRaster</code>, cropped to the stream's conformance window, with their order count, NAL unit type and color in
-<code>HevcFrameInfo</code> (with its <code>HevcPictureKind</code>); <code>Flush</code> lets the last ones out at the end of the stream. Decoding starts at an IRAP picture; leading pictures of
-a CRA picture that starts the stream are left out, and only the base layer of a layered stream decodes. In <code>HevcDecoderOptions</code>,
-<code>ConcealErrors</code> keeps a
-picture with damaged slice data as far as it decoded, and <code>CheckPictureHashes</code> checks each picture against its decoded picture
-hash.</p>
+<code>HevcFrameInfo</code> (with its <code>HevcPictureKind</code>); <code>Flush</code> lets the last ones out at the end of the stream. Decoding starts at an IRAP
+picture: pictures before the first one are left out, as are the leading pictures of a CRA picture that starts the stream that need
+them, and only the base layer of a layered stream decodes. Screen content coding tools are not decoded. Where luma and chroma are
+coded at different bit depths, the one of fewer bits is shifted up to the other's. In <code>HevcDecoderOptions</code>, <code>ConcealErrors</code> keeps
+a picture with damaged slice data as far as it decoded, and <code>CheckPictureHashes</code> checks each picture against its decoded picture
+hash, dropping one that does not match. To tell which access unit a frame is, send each with a tag (<code>Send(data, tag)</code>):
+<code>HevcFrameInfo.Tag</code> returns it with the unit's picture, in output order, and a picture that is never output takes its tag with it.</p>
 <pre><code class="lang-csharp">// An HEVC stream from any source: Annex B here, or SetConfiguration with an MP4 track's hvcC and its samples.
 using HevcStreamDecoder decoder = new(context: heic);
 decoder.Send(File.ReadAllBytes(&quot;clip.h265&quot;));
@@ -230,8 +235,8 @@ describe is written too. PQ and HLG images get <code>clli</code> and <code>mdcv<
 <code>AlphaQuality</code> below 100 codes it lossy.</li>
 <li><strong>Size.</strong> An image up to 8,912,896 samples (HEVC level 5.1, such as 4096 x 2176) is one picture; a larger one is a grid of 512 x
 512 cells, as iPhones write. <code>GridTileSize</code> asks for a grid of other cells. A
-grid holds at most 256 columns and 256 rows, so the cells of an image that would need more are made only as much larger as
-needed. Cells and the picture's CTB rows (wavefronts) code
+grid holds at most 256 columns, 256 rows and 65,535 cells, so the cells of an image that would need more are made only as
+much larger as needed. Cells and the picture's CTB rows (wavefronts) code
 in parallel; the file is the same on any number of threads.</li>
 <li><strong>Metadata and extras.</strong> Exif and XMP are kept as items, the orientation as <code>irot</code> and <code>imir</code> (the pixels are not rotated), a
 gain map as an ISO 21496-1 tone-map item, and <code>ThumbnailSize</code> adds a thumbnail. <code>TargetSize</code> searches the quality for the

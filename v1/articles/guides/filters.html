@@ -173,7 +173,8 @@ not grow with sigma.
 <code>BlurMethod.Fast</code> runs three box passes per axis whose widths and fractional end weights give exactly the Gaussian's variance
 (Gwosdek et al., 2011): its cost does not grow with sigma, and it stays within 50 dB PSNR of the exact blur from sigma 3 up. On
 8-bit straight pixel types it runs the passes on a copy scaled down by 2, 4 or 8 from sigma 8, 16 and 32 (24, 48 and 72 in
-linear light), which stays within a level of the passes at full size. The glow effects and Egami.Drawing's mask blurs use it too.</p>
+linear light), which stays within a level of the passes at full size. The glow effects and Egami.Drawing's mask blurs use it too.
+In float rasters it counts a NaN sample as 0, and others no further from 0 than 65,504, as <code>BoxBlur</code> does.</p>
 <pre><code class="lang-csharp">// A large, soft background blur: Fast costs the same at any sigma and is within 50 dB of the exact Gaussian from sigma 3.
 using Raster soft = photo.Derive(ops =&gt; ops.Blur(40, ColorSpace.Linear, BlurMethod.Fast), Ct);
 </code></pre><h2 id="median-and-despeckle">Median and despeckle</h2>
@@ -189,7 +190,8 @@ scan.Apply(ops =&gt; ops.Despeckle(), Ct);
 <h2 id="lens-and-bilateral-blur">Lens and bilateral blur</h2>
 <p><code>LensBlur</code> convolves with an aperture: a disc, or a polygon of 5 to 12 blades turned by <code>Rotation</code>. It works in linear light,
 since a lens adds light, and <code>HighlightGain</code> brightens light above <code>HighlightThreshold</code> before the blur, so small lights bloom into
-bright discs. It runs by FFT on tiles, so its cost does not grow with the radius.</p>
+bright discs; on CMYK the gain applies to the light each ink leaves. It runs by FFT on tiles, so its cost does not grow with the
+radius.</p>
 <pre><code class="lang-csharp">// Blur the background like a wide-open lens with a six-blade aperture: bright points become hexagons.
 LensBlurOptions lens = new() { Blades = 6, Rotation = 15, HighlightGain = 4, HighlightThreshold = 0.8f };
 photo.Apply(ops =&gt; ops.Within(new Rect(0, 0, photo.Width, photo.Height / 3), o =&gt; o.LensBlur(12, lens)), Ct);
@@ -198,7 +200,8 @@ photo.Apply(ops =&gt; ops.Within(new Rect(0, 0, photo.Width, photo.Height / 3), 
 edge between the sharp subject and the blurred background.</p>
 <p><code>BilateralBlur</code> weighs each neighbour by its distance and by how different its color is, so noise flattens and edges stay. The
 color difference is the root-mean-square difference of red, green and blue on 0..1; on gray images the sigmas mean what
-ImageMagick's <code>-bilateral-blur</code> means, with its intensity sigma 255 times <code>rangeSigma</code>.</p>
+ImageMagick's <code>-bilateral-blur</code> means, with its intensity sigma 255 times <code>rangeSigma</code>. On CMYK black's squared difference
+counts too.</p>
 <pre><code class="lang-csharp">// Smooth skin or sky while keeping edges: neighbours count less the more their color differs (0.1 on the 0..1 scale).
 using Raster smooth = photo.Derive(ops =&gt; ops.BilateralBlur(spatialSigma: 4, rangeSigma: 0.1f), Ct);
 </code></pre><h2 id="deblurring">Deblurring</h2>
@@ -274,7 +277,7 @@ using Raster zooming = photo.Derive(ops =&gt; ops.ZoomBlur(0.2f, new System.Nume
 </code></pre><h2 id="noise">Noise</h2>
 <p><code>AddNoise</code> adds ImageMagick's <code>+noise</code> kinds to red, green and blue, never alpha, with <code>amount</code> as ImageMagick's <code>-attenuate</code>.
 Each value's noise is a hash of the seed, frame and position, so the same seed gives the same pixels at any thread count, and
-inside <code>Within</code> an area gets the noise the whole image would get there.</p>
+inside <code>Within</code> an area gets the noise the whole image would get there. A gray value gets one noise, as with <code>monochrome</code>.</p>
 <pre><code class="lang-csharp">// Film grain: gray Gaussian noise at a third of ImageMagick's default strength; the same seed gives the same grain.
 photo.Apply(ops =&gt; ops.AddNoise(NoiseKind.Gaussian, 0.3f, monochrome: true, seed: 42), Ct);
 </code></pre>

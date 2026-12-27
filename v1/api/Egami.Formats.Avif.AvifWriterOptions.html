@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Avif_AvifWriterOptions" data-uid="Egami.Formats.Avif.AvifWriterOptions" class="text-break">
-Class AvifWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L335"><i class="bi bi-code-slash"></i></a>
+Class AvifWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L339"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -176,7 +176,7 @@ duck.Save("duck-lossless.avif", new AvifWriterOptions { Lossless = true });</cod
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_AlphaQuality" data-uid="Egami.Formats.Avif.AvifWriterOptions.AlphaQuality">
   AlphaQuality
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L407"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L412"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the quality of the alpha plane, 0 to 100 on the same scale as <a class="xref" href="Egami.Formats.Avif.AvifWriterOptions.html#Egami_Formats_Avif_AvifWriterOptions_Quality">Quality</a>: 100 (the default) keeps alpha
@@ -215,14 +215,15 @@ exactly. Alpha is written straight, not premultiplied.</p>
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_BitDepth" data-uid="Egami.Formats.Avif.AvifWriterOptions.BitDepth">
   BitDepth
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L396"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L401"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the bits a sample has, 8, 10, 12 or 16, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for 8 with 8-bit pixels and 10 with
 deeper ones; a lossless file of deeper pixels takes the depth of the AVIF file they were read from, else 12. 16 bits, which
 AV1 cannot code, are written as a sample transform (AVIF 1.2.0): lossless as an 8-bit image of the high bytes and a hidden
 8-bit image of the low bytes, lossy as a 12-bit image and a hidden 8-bit residual that overlaps it by 4 bits. Readers without
-sample transforms show the 8- or 12-bit image.</p>
+sample transforms show the 8- or 12-bit image. Animations have no sample transform: 16 bits are written at 12, and
+<code>Avif.BitDepthReduced</code> is reported.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -266,7 +267,7 @@ using Raster fallback = Raster.Load("duck-16bit.avif", options: new AvifReaderOp
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_Chroma" data-uid="Egami.Formats.Avif.AvifWriterOptions.Chroma">
   Chroma
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L383"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L387"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the chroma format of lossy color, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to choose: 4:0:0 for gray images, 4:4:4 from
@@ -300,7 +301,7 @@ choose as <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_Default" data-uid="Egami.Formats.Avif.AvifWriterOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L348"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L352"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options.</p>
@@ -332,7 +333,7 @@ choose as <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_Effort" data-uid="Egami.Formats.Avif.AvifWriterOptions.Effort">
   Effort
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L365"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L369"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how hard the encoder works, 0 (fastest) to 10 (smallest files): 10 minus avifenc's speed, so the default 4 matches
@@ -371,7 +372,7 @@ avifenc's default speed 6.</p>
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_FilmGrainDenoise" data-uid="Egami.Formats.Avif.AvifWriterOptions.FilmGrainDenoise">
   FilmGrainDenoise
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L495"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L500"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how strongly to take film grain out before coding and put it back on decoding, 0 (the default, off) to 50, as libaom's
@@ -420,7 +421,7 @@ plain.Save("duck-grain-again.avif");</code></pre>
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_GainMapQuality" data-uid="Egami.Formats.Avif.AvifWriterOptions.GainMapQuality">
   GainMapQuality
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L479"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L484"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the quality of a gain map, 0 to 100 on the same scale as <a class="xref" href="Egami.Formats.Avif.AvifWriterOptions.html#Egami_Formats_Avif_AvifWriterOptions_Quality">Quality</a>, as avifenc --qgain-map sets it, or
@@ -467,12 +468,12 @@ duck.Save("duck-lossless.avif", new AvifWriterOptions { Lossless = true });</cod
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_GridTileSize" data-uid="Egami.Formats.Avif.AvifWriterOptions.GridTileSize">
   GridTileSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L419"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L424"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the size of the cells of a grid image, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to write one frame up to 8192 x 4352
-and a grid of equal cells only for larger images. A grid holds at most 256 columns and 256 rows: the cells of an image
-that would need more are made only as much larger as needed.</p>
+and a grid of equal cells only for larger images. A grid holds at most 256 columns, 256 rows and 65,535 cells: the
+cells of an image that would need more are made only as much larger as needed.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -507,7 +508,7 @@ that would need more are made only as much larger as needed.</p>
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_Layers" data-uid="Egami.Formats.Avif.AvifWriterOptions.Layers">
   Layers
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L446"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L451"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the layers of a progressive image, 1 to 4, from the first and smallest to the last, each with its own quality and scale;
@@ -563,7 +564,7 @@ using Raster first = Raster.Load("duck-layers.avif", options: new AvifReaderOpti
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_Lossless" data-uid="Egami.Formats.Avif.AvifWriterOptions.Lossless">
   Lossless
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L376"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L380"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to write lossless (every sample of the RGB or gray image exact, 4:4:4 with the identity matrix) or lossy
@@ -597,7 +598,7 @@ otherwise.</p>
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_Progressive" data-uid="Egami.Formats.Avif.AvifWriterOptions.Progressive">
   Progressive
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L434"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L439"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to write a progressive image of two layers, as avifenc --progressive does: a small first layer at quality 2,
@@ -646,7 +647,7 @@ using Raster first = Raster.Load("duck-layers.avif", options: new AvifReaderOpti
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_Quality" data-uid="Egami.Formats.Avif.AvifWriterOptions.Quality">
   Quality
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L354"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L358"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the lossy quality, 0 (smallest) to 100 (best), on avifenc's -q scale. Defaults to 60. Ignored for lossless images.</p>
@@ -684,7 +685,7 @@ using Raster first = Raster.Load("duck-layers.avif", options: new AvifReaderOpti
 
   <h3 id="Egami_Formats_Avif_AvifWriterOptions_TargetSize" data-uid="Egami.Formats.Avif.AvifWriterOptions.TargetSize">
   TargetSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L465"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L470"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the largest size the file may have, in bytes, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to code at <a class="xref" href="Egami.Formats.Avif.AvifWriterOptions.html#Egami_Formats_Avif_AvifWriterOptions_Quality">Quality</a>:
@@ -729,7 +730,7 @@ duck.Save("duck-8k.avif", new AvifWriterOptions { TargetSize = 8000 });</code></
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L335" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Avif/AvifFormat.cs/#L339" class="edit-link">Edit this page</a>
         </div>
 
 

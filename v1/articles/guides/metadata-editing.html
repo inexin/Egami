@@ -371,8 +371,10 @@ layout back.</li>
 <ul>
 <li>Coded images and samples are copied byte for byte. The <code>meta</code> box is built again, new EXIF and XMP go in an <code>mdat</code> box at
 the end of the file, what the old ones held is zeroed, and offsets past the <code>meta</code> box move as much as it grew.</li>
+<li>Compressed XMP that cannot be inflated (<code>Avif.XmpDamaged</code>, <code>Heic.XmpDamaged</code>) shows in an edit as the item's stored bytes:
+removing or setting XMP removes or replaces the item, and leaving it alone keeps the item as it was.</li>
 <li>Orientation is kept in the items' <code>irot</code> and <code>imir</code> properties, which readers go by. An orientation you set in EXIF is
-written there for the image and its thumbnail, alpha and gain map. Removing the EXIF block leaves it.</li>
+written there for the image and its thumbnail, alpha, gain map and sample transform inputs. Removing the EXIF block leaves it.</li>
 <li>A new ICC profile replaces the old <code>colr</code> profile. An <code>nclx</code> color description is kept, and an image that only shares the
 old profile with the primary image keeps it.</li>
 <li>An image sequence takes EXIF and XMP on its primary image; its color profile is in its track (<code>Metadata.IccNotStored</code>).</li>

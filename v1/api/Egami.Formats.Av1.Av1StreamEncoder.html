@@ -194,7 +194,7 @@ The encoder keeps the eight reference slots as a decoder does, decides each fram
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder__ctor_Egami_Formats_Av1_Av1SequenceOptions_Egami_EgamiContext_" data-uid="Egami.Formats.Av1.Av1StreamEncoder.#ctor(Egami.Formats.Av1.Av1SequenceOptions,Egami.EgamiContext)">
   Av1StreamEncoder(Av1SequenceOptions, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L49"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L52"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Starts a stream with the sequence <code class="paramref">sequence</code> describes.</p>
@@ -242,6 +242,9 @@ units.Add(encoder.ShowExisting(1).Data.ToArray());</code></pre>
 
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p>The code points are sRGB's (1, 13, 0) with chroma subsampling or limited range (<a class="xref" href="Egami.Formats.Av1.Av1SequenceOptions.html#Egami_Formats_Av1_Av1SequenceOptions_CodePoints">CodePoints</a>).</p>
+</dd>
     <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
     <dd><p>The frame size breaks the context's safety limits.</p>
 </dd>
@@ -257,7 +260,7 @@ units.Add(encoder.ShowExisting(1).Data.ToArray());</code></pre>
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder_Height" data-uid="Egami.Formats.Av1.Av1StreamEncoder.Height">
   Height
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L71"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L74"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the frame height.</p>
@@ -289,7 +292,7 @@ units.Add(encoder.ShowExisting(1).Data.ToArray());</code></pre>
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder_SequenceHeader" data-uid="Egami.Formats.Av1.Av1StreamEncoder.SequenceHeader">
   SequenceHeader
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L62"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L65"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the sequence header OBU, with its size field, as an av1C box's configOBUs and a key frame's temporal unit hold it.</p>
@@ -321,7 +324,7 @@ units.Add(encoder.ShowExisting(1).Data.ToArray());</code></pre>
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder_Width" data-uid="Egami.Formats.Av1.Av1StreamEncoder.Width">
   Width
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L65"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L68"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the frame width.</p>
@@ -357,7 +360,7 @@ units.Add(encoder.ShowExisting(1).Data.ToArray());</code></pre>
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder_Analyze_System_Collections_Generic_IReadOnlyList_Egami_Formats_Av1_Av1AnalysisFrame__" data-uid="Egami.Formats.Av1.Av1StreamEncoder.Analyze(System.Collections.Generic.IReadOnlyList{Egami.Formats.Av1.Av1AnalysisFrame})">
   Analyze(IReadOnlyList&lt;Av1AnalysisFrame&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L246"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L249"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs the temporal model over frames ahead, in the order they will be coded (<a class="xref" href="Egami.Formats.Av1.Av1AnalysisFrame.html#Egami_Formats_Av1_Av1AnalysisFrame_References">References</a> says
@@ -429,7 +432,7 @@ encoder.ShowExisting(1);</code></pre>
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder_Dispose" data-uid="Egami.Formats.Av1.Av1StreamEncoder.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L303"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L306"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Drops the reference slots and the frames held for the next temporal unit.</p>
@@ -456,7 +459,7 @@ encoder.ShowExisting(1);</code></pre>
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder_Encode_Egami_YuvRaster_Egami_Formats_Av1_Av1FramePlan_" data-uid="Egami.Formats.Av1.Av1StreamEncoder.Encode(Egami.YuvRaster,Egami.Formats.Av1.Av1FramePlan)">
   Encode(YuvRaster, Av1FramePlan)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L88"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes one frame as <code class="paramref">plan</code> says and updates the reference slots. The first frame is always a key frame.</p>
@@ -505,7 +508,7 @@ taken as the sequence's.</p>
 
   <h3 id="Egami_Formats_Av1_Av1StreamEncoder_ShowExisting_System_Int32_" data-uid="Egami.Formats.Av1.Av1StreamEncoder.ShowExisting(System.Int32)">
   ShowExisting(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L276"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Av1/Av1StreamEncoder.cs/#L279"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Shows the frame in a slot again (show_existing_frame), as a hidden alternate reference is shown when its time comes: a
