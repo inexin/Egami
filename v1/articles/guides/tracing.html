@@ -118,7 +118,8 @@ after it. <code>Palette</code> lists the shapes' colors, each once, back to fron
 <li><code>Trace</code> (in <code>RasterTraceExtensions</code>) works on any pixel type; <code>Trace&lt;TPixel&gt;</code> is the same for a typed raster. <code>TraceAsync</code>, for either, traces on a worker thread and
 takes a <code>CancellationToken</code>, checked between rows and between outlines.</li>
 <li>The raster's <code>EgamiContext</code> (or one you pass) limits the size: a raster larger than <code>SafetyLimits.MaxPixels</code> throws
-<code>LimitExceededException</code>.</li>
+<code>LimitExceededException</code>. So does pixel art of a picture so noisy or dithered that its outline would pass
+<code>SafetyLimits.MaxTotalBytes</code> (2 GB holds about five million edges between colors).</li>
 </ul>
 <pre><code class="lang-csharp">// Trace on a worker thread; the token is checked between rows and between outlines.
 TraceResult result = await scan.TraceAsync(TraceOptions.BlackAndWhite, cancellationToken: cancellationToken);

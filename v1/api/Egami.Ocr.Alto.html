@@ -162,7 +162,7 @@ Alto.Write(alto, pages);</code></pre>
 
   <h2 id="Egami_Ocr_Alto_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>The reader takes ALTO 1 to 4 by element names, in any namespace. Positions in 1/10 mm or 1/1200 inch become pixels at
-<a class="xref" href="Egami.Ocr.OcrReadOptions.html#Egami_Ocr_OcrReadOptions_Dpi">Dpi</a>. A <code>HYP</code> hyphen joins the word before it. No DTD or schema is ever fetched. The
+<a class="xref" href="Egami.Ocr.OcrReadOptions.html#Egami_Ocr_OcrReadOptions_Dpi">Dpi</a>. A <code>HYP</code> hyphen joins the word before it, one per word. No DTD or schema is ever fetched. The
 writer writes ALTO 4 in pixels.</p>
 </div>
 
@@ -243,7 +243,7 @@ Alto.Write(alto, pages);</code></pre>
   <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Ocr/Alto.cs/#L34"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Reads every page of an ALTO file.</p>
+  <div class="markdown level1 summary"><p>Reads every page of an ALTO file, in the encoding its byte order mark or XML declaration names (else UTF-8).</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

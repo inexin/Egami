@@ -223,8 +223,8 @@ Hocr.Write(hocr, pages);
 using FileStream alto = File.Create(&quot;page-v4.xml&quot;);
 Alto.Write(alto, pages);
 </code></pre>
-<p><code>Alto</code> reads ALTO 1 to 4, the XML of library digitization that ABBYY, Tesseract and Transkribus write: <code>Page</code>, <code>TextLine</code> and
-<code>String</code> with <code>HPOS</code>, <code>VPOS</code>, <code>WIDTH</code>, <code>HEIGHT</code>, <code>WC</code> and <code>LANG</code>, a <code>HYP</code> hyphen joined to the word before it. Positions in 1/10 mm
+<p><code>Alto</code> reads ALTO 1 to 4, in the encoding the file declares: the XML of library digitization that ABBYY, Tesseract and Transkribus write: <code>Page</code>, <code>TextLine</code> and
+<code>String</code> with <code>HPOS</code>, <code>VPOS</code>, <code>WIDTH</code>, <code>HEIGHT</code>, <code>WC</code> and <code>LANG</code>, a <code>HYP</code> hyphen joined to the word before it (one per word). Positions in 1/10 mm
 (<code>mm10</code>) or 1/1200 inch (<code>inch1200</code>) become pixels at <code>OcrReadOptions.Dpi</code>. It writes ALTO 4 in pixels.</p>
 <p>Both readers take untrusted files: <code>OcrReadOptions</code> limits the size (<code>MaxBytes</code>, 256 MB) and the words (<code>MaxWords</code>, 4 million),
 breaking either throws <code>LimitExceededException</code>, and no DTD, schema or other file is ever fetched. Both writers replace
