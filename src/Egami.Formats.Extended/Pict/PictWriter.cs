@@ -33,8 +33,9 @@ internal static class PictWriter
 
         RowSource rows = new RowSource<TPixel>(raster, options.FlattenOnto);
         Plan plan = Plan.Choose(rows, width, height, options);
-        (double hRes, double vRes) = DotsPerInch(raster.Metadata);
-        new Job(output, rows, width, height, plan, options.FileHeader, hRes, vRes, options.StripMetadata ? default : raster.Metadata.IccProfile).Run();
+        (double hRes, double vRes) = options.StripMetadata ? (72, 72) : DotsPerInch(raster.Metadata);
+        ReadOnlyMemory<byte> icc = options.StripMetadata ? default : options.ProfileToWrite(raster.Metadata);
+        new Job(output, rows, width, height, plan, options.FileHeader, hRes, vRes, icc).Run();
     }
 
     // The raster's resolution in dots per inch, 72 when it has none; a value QuickDraw's 16.16 Fixed cannot hold is brought into range.

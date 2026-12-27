@@ -78,8 +78,7 @@ internal sealed class PictureRecording : IPictureRecording
         // The ROM scales only when both resolutions are set, else keeps srcRect; Mac OS 9 always scales (by zero not
         // traced: ClassicMac keeps srcRect then). The scale truncates.
         var frame = hRes != 0 && vRes != 0
-            ? new MacRect(0, 0, (short)((long)(sourceRect.Bottom - sourceRect.Top) * 72 * 65536 / vRes),
-                (short)((long)(sourceRect.Right - sourceRect.Left) * 72 * 65536 / hRes))
+            ? new MacRect(0, 0, Points(sourceRect.Bottom - sourceRect.Top, vRes), Points(sourceRect.Right - sourceRect.Left, hRes))
             : sourceRect;
         var recorder = Start(port, frame);
         recorder.Op(0x0C00);
@@ -91,6 +90,10 @@ internal sealed class PictureRecording : IPictureRecording
         recorder.w.WriteUInt32(0);
         return recorder.Begin();
     }
+
+    // A length in pixels at a 16.16 resolution, in points, held to 16 bits.
+    private static short Points(int pixels, uint resolution) =>
+        (short)Math.Clamp((long)pixels * 72 * 65536 / resolution, short.MinValue, short.MaxValue);
 
     private static PictureRecording Start(QuickDrawEngine port, MacRect frame)
     {
