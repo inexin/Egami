@@ -25,6 +25,9 @@ public sealed class SvgGlyphRenderer : IColorGlyphRenderer
     /// <summary>The most resolved glyph documents kept per face; past it (many text colors) they are read again.</summary>
     private const int MaxKept = 1024;
 
+    /// <summary>The key of a document read with no text color; a color is never negative.</summary>
+    private const int Uncolored = -1;
+
     private readonly ConditionalWeakTable<Typeface, ConcurrentDictionary<(ushort First, int Color), Glyphs?>> _documents = [];
 
     private SvgGlyphRenderer()
@@ -50,9 +53,9 @@ public sealed class SvgGlyphRenderer : IColorGlyphRenderer
         // currentColor and context-fill are the text's color (OpenType, the SVG table); its alpha fades the whole glyph.
         RgbaF32 color = paint is SolidPaint solid ? solid.Color : new RgbaF32(0, 0, 0, 1);
         ConcurrentDictionary<(ushort First, int Color), Glyphs?> kept = _documents.GetValue(face, _ => new());
-        Glyphs? document = Kept(kept, (first, 0), data, face.UnitsPerEm, null);
+        Glyphs? document = Kept(kept, (first, Uncolored), data, face.UnitsPerEm, null);
         int argb = Output.SvgNumbers.ColorValue(color.R, color.G, color.B);
-        if (document is { Foreground: true } && argb != 0)
+        if (document is { Foreground: true })
         {
             document = Kept(kept, (first, argb), data, face.UnitsPerEm, argb);
         }

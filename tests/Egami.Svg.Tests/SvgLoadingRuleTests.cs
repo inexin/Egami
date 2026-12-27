@@ -238,23 +238,24 @@ public class SvgLoadingRuleTests
     }
 
     [Theory]
-    [InlineData("<rect id=\"glyph5\" x=\"0\" y=\"-1000\" width=\"1000\" height=\"1000\" fill=\"currentColor\"/>", "viewBox=\"0 0 1000 1000\"")]
-    [InlineData("<rect id=\"glyph5\" x=\"0\" y=\"-2048\" width=\"2048\" height=\"2048\" fill=\"context-fill\"/>", "")]
-    public void AGlyphDocumentFillsTheEmWithTheTextsColor(string body, string viewBox)
+    [InlineData("<rect id=\"glyph5\" x=\"0\" y=\"-1000\" width=\"1000\" height=\"1000\" fill=\"currentColor\"/>", "viewBox=\"0 0 1000 1000\"", 1f)]
+    [InlineData("<rect id=\"glyph5\" x=\"0\" y=\"-2048\" width=\"2048\" height=\"2048\" fill=\"context-fill\"/>", "", 1f)]
+    [InlineData("<rect id=\"glyph5\" x=\"0\" y=\"-2048\" width=\"2048\" height=\"2048\" fill=\"context-fill\"/>", "", 0f)]
+    public void AGlyphDocumentFillsTheEmWithTheTextsColor(string body, string viewBox, float red)
     {
         Typeface face = Typeface.FromMemory(WithSvgTable(File.ReadAllBytes(SvgCanvasTests.FontPath("NotoSans-Regular.ttf")), 5, $"<svg {Ns} {viewBox}>{body}</svg>"));
         float em = face.UnitsPerEm;
         using Raster<Rgba8> raster = Raster.Create(20, 20, new Rgba8(255, 255, 255, 255));
         using (RasterCanvas<Rgba8> canvas = raster.CreateCanvas())
         {
-            Assert.True(SvgGlyphRenderer.Instance.TryDraw(canvas, new Font(face, 20), 5, Matrix3x2.CreateTranslation(0, 20), new SolidPaint(new RgbaF32(1, 0, 0, 0.5f))));
+            Assert.True(SvgGlyphRenderer.Instance.TryDraw(canvas, new Font(face, 20), 5, Matrix3x2.CreateTranslation(0, 20), new SolidPaint(new RgbaF32(red, 0, 0, 0.5f))));
         }
 
         Assert.Equal(em, face.UnitsPerEm);
         foreach ((int x, int y) in new[] { (1, 1), (18, 18) })
         {
             Rgba8 pixel = raster.Row(y)[x];
-            Assert.Equal(255, pixel.R);
+            Assert.InRange(pixel.R, red == 1 ? 255 : 126, red == 1 ? 255 : 129);
             Assert.InRange(pixel.G, 126, 129);
         }
     }
