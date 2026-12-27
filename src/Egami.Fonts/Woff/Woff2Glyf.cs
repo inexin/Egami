@@ -466,6 +466,12 @@ internal static class Woff2Glyf
                 throw FontErrors.Corrupt(glyphAt, $"Glyph {g}'s contour ends go backwards.");
             }
 
+            // The transform counts points in 16 bits: with end point 65535 there are 65,536, and the tables stay as they are.
+            if (last == ushort.MaxValue)
+            {
+                throw FontErrors.Corrupt(glyphAt, $"Glyph {g} has more points than the WOFF2 transform can hold.");
+            }
+
             Write255UInt16(nPoints, last - previous);
             previous = last;
         }
