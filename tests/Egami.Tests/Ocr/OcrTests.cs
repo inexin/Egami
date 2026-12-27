@@ -332,6 +332,7 @@ public class OcrTests
     [Theory]
     [InlineData("utf-16")]
     [InlineData("no-such-encoding")]
+    [InlineData("utf-7")]
     public void AltoReadsUtf8UnderADeclarationThatCannotBeRight(string declared)
     {
         string alto = $"<?xml version=\"1.0\" encoding=\"{declared}\"?><alto><Page><TextLine><String HPOS=\"0\" VPOS=\"0\" WIDTH=\"1\" HEIGHT=\"1\" CONTENT=\"Bjørn\"/></TextLine></Page></alto>";

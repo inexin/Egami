@@ -82,7 +82,7 @@ internal static class OcrText
             {
                 named = Encoding.GetEncoding(name);
             }
-            catch (ArgumentException)
+            catch (Exception e) when (e is ArgumentException or NotSupportedException)
             {
                 return Encoding.UTF8;
             }
