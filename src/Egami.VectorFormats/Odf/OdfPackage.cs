@@ -268,8 +268,7 @@ internal sealed class OdfPackage
     }
 
     /// <summary>
-    /// Refuses a package whose entries' headers claim more than <paramref name="room"/> bytes together: room is made for each
-    /// entry by its claim before it is read, so the claims count, not only what the entries turn out to hold.
+    /// Refuses a package whose entries' headers give more than <paramref name="room"/> bytes together, before any entry is read.
     /// </summary>
     internal static void CheckClaimedLengths(ZipArchive zip, long room)
     {
