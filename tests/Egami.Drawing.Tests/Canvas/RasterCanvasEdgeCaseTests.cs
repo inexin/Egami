@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Numerics;
+using System.Text;
 
 using Egami.Fonts;
 using Egami.Operations;
@@ -74,7 +76,10 @@ public class RasterCanvasEdgeCaseTests
     public void AColorGlyphMovesOnceWithoutAPixelOffset()
     {
         var font = new Font(ColorFace.Value, 32) { Hinting = FontHinting.None };
+        // Each from an empty cache, so that neither draws the other's mask.
+        GlyphCache.Clear();
         using Raster<Rgba8> none = Draw(font, "\U0001F600", new CanvasOptions { PixelOffset = PixelOffset.None }, new Vector2(20, 60));
+        GlyphCache.Clear();
         using Raster<Rgba8> half = Draw(font, "\U0001F600", new CanvasOptions(), new Vector2(20.5f, 60.5f));
         Equal(half, none);
     }
@@ -95,8 +100,7 @@ public class RasterCanvasEdgeCaseTests
     [Fact]
     public void ARunThatFailsLeavesTheNextOneWhole()
     {
-        Typeface broken = SyntheticFont.Build(1000, [SyntheticFont.Box(0, 0, 500, 500)], "A", broken: true);
-        var bad = new Font(broken, 20);
+        var bad = new Font(WithABrokenGlyph('B'), 20);
         var good = new Font(TextTests.Noto.Value, 20);
         using Raster<PremulBgra8> expected = Raster.Create<PremulBgra8>(100, 40), actual = Raster.Create<PremulBgra8>(100, 40);
         using (RasterCanvas<PremulBgra8> canvas = expected.CreateCanvas())
@@ -128,6 +132,35 @@ public class RasterCanvasEdgeCaseTests
         }
 
         Assert.Equal(20, image.Height);
+    }
+
+    // Noto Sans with one glyph's first contour said to end past the glyph's data, loaded so that drawing it throws.
+    private static Typeface WithABrokenGlyph(char c)
+    {
+        byte[] font = File.ReadAllBytes(TextTests.FontPath("NotoSans-Regular.ttf"));
+        ushort glyph = Typeface.FromMemory(font.ToArray()).GetGlyph(c);
+        int glyf = Table(font, "glyf"), loca = Table(font, "loca"), head = Table(font, "head");
+        bool wide = BinaryPrimitives.ReadInt16BigEndian(font.AsSpan(head + 50)) != 0;
+        int at = glyf + (wide
+            ? (int)BinaryPrimitives.ReadUInt32BigEndian(font.AsSpan(loca + (4 * glyph)))
+            : 2 * BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(loca + (2 * glyph))));
+        BinaryPrimitives.WriteUInt16BigEndian(font.AsSpan(at + 10), 0x7FFF);
+        return Typeface.FromMemory(font, options: new FontLoadOptions { Strict = true });
+
+        static int Table(byte[] font, string tag)
+        {
+            int count = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
+            for (int i = 0; i < count; i++)
+            {
+                ReadOnlySpan<byte> record = font.AsSpan(12 + (16 * i), 16);
+                if (record[..4].SequenceEqual(Encoding.ASCII.GetBytes(tag)))
+                {
+                    return (int)BinaryPrimitives.ReadUInt32BigEndian(record[8..]);
+                }
+            }
+
+            throw new InvalidOperationException(tag);
+        }
     }
 
     // Drawing on a canvas with other options first must not change what the second canvas draws.
