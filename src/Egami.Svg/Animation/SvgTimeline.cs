@@ -17,6 +17,9 @@ internal sealed class SvgTimeline
     /// <summary>The most seconds a timeline built for <see cref="SvgDocument.Animation"/> covers.</summary>
     public const double MaxInfoHorizon = 600;
 
+    /// <summary>Times this close, in seconds, are one: sums such as 2.2 + 1.1 are not exact in binary.</summary>
+    internal const double Tolerance = 1e-9;
+
     /// <summary>The most intervals one animation gets.</summary>
     internal const int MaxIntervals = 100_000;
 
@@ -314,7 +317,10 @@ internal sealed class SvgTimeline
         return order;
     }
 
-    /// <summary>Whether a loop of animations has a link that can move time forward: an end value, or a positive offset.</summary>
+    /// <summary>
+    /// Whether a loop of animations has a link that can move time forward: an end value, a positive offset, or a repetition
+    /// that comes after the source begins.
+    /// </summary>
     private bool MovesForward(List<SvgAnimation> component, HashSet<SvgAnimation> members)
     {
         foreach (SvgAnimation a in component)
@@ -322,7 +328,7 @@ internal sealed class SvgTimeline
             foreach (SvgTimingValue v in a.Begin)
             {
                 if (v.Id is string id && _byId.TryGetValue(id, out SvgAnimation? source) && members.Contains(source) &&
-                    (v.Kind == SvgTimingKind.SyncEnd || v.Offset > 0))
+                    (v.Kind == SvgTimingKind.SyncEnd || v.Offset > 0 || (v.Kind == SvgTimingKind.Repeat && RepeatsLater(source, v))))
                 {
                     return true;
                 }
@@ -338,6 +344,12 @@ internal sealed class SvgTimeline
         }
 
         return false;
+    }
+
+    private static bool RepeatsLater(SvgAnimation source, SvgTimingValue v)
+    {
+        double d = source.SimpleDuration;
+        return v.Iteration >= 1 && double.IsFinite(d) && d > 0 && (v.Iteration * d) + v.Offset > Tolerance;
     }
 
     /// <summary>The instance times a begin or end list gives now, sorted, and whether any of its values may never resolve.</summary>
@@ -394,14 +406,18 @@ internal sealed class SvgTimeline
         }
 
         times.Sort();
-        for (int i = times.Count - 1; i > 0; i--)
+
+        // One pass writes each distinct time over the duplicates before it.
+        int kept = Math.Min(times.Count, 1);
+        for (int i = 1; i < times.Count; i++)
         {
-            if (times[i] == times[i - 1])
+            if (times[i] != times[kept - 1])
             {
-                times.RemoveAt(i);
+                times[kept++] = times[i];
             }
         }
 
+        times.RemoveRange(kept, times.Count - kept);
         return times;
     }
 
@@ -456,7 +472,7 @@ internal sealed class SvgTimeline
 
             // The first begin at or after beginAfter, later than the last interval's begin (so a zero-length interval cannot
             // repeat at one moment).
-            while (b < begins.Count && (begins[b] < beginAfter || begins[b] <= previousBegin))
+            while (b < begins.Count && (begins[b] < beginAfter - Tolerance || begins[b] <= previousBegin))
             {
                 b++;
             }
@@ -516,10 +532,6 @@ internal sealed class SvgTimeline
                 {
                     break;
                 }
-            }
-            else if (a.Restart == SvgRestart.Never)
-            {
-                break;
             }
 
             beginAfter = end;
