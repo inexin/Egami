@@ -1149,13 +1149,14 @@ public sealed class RasterDecoder : IDisposable
     }
 
     // Opens a decoder over the stream, disposing `owned` with it. Calls inside Egami use this one, which starts no session.
-    internal static RasterDecoder Open(Stream stream, EgamiContext? context, ReaderOptions? options, IDisposable? owned, TraceSession? trace = null)
+    internal static RasterDecoder Open(
+        Stream stream, EgamiContext? context, ReaderOptions? options, IDisposable? owned, TraceSession? trace = null, CancellationToken cancellationToken = default)
     {
         try
         {
             context ??= EgamiContext.Default;
             options ??= ReaderOptions.Default;
-            (RowSource source, FormatInfo format) = FormatPipeline.OpenSource(stream, context, options, CancellationToken.None);
+            (RowSource source, FormatInfo format) = FormatPipeline.OpenSource(stream, context, options, cancellationToken);
             try
             {
                 return new RasterDecoder(source, format, context, options, owned, trace);
