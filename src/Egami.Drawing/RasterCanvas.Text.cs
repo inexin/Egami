@@ -117,7 +117,7 @@ public sealed partial class RasterCanvas<TPixel>
 
         Typeface face = font.EffectiveTypeface;
         bool color = font.ColorGlyphs && (face.ColorFormats & ~ColorGlyphFormats.Svg) != 0;
-        ColorKey? colorKey = color && paint is SolidPaint solid ? new ColorKey(font.Palette, solid.Color with { A = 1 }) : null;
+        ColorKey? colorKey = color && paint is SolidPaint { Silhouette: false } solid ? new ColorKey(font.Palette, solid.Color with { A = 1 }) : null;
         List<int>? asPaths = null;
         bool lcdEdging = edging == FontEdging.Lcd;
         bool full = font.Hinting == FontHinting.Full && MathF.Abs(emX) == MathF.Abs(emY) && face.CanRunInstructions;

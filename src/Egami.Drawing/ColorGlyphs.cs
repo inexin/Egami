@@ -33,11 +33,21 @@ internal static class ColorGlyphDrawing
 
         // The text's local coordinates, in which a paint that is not one color is given.
         Matrix3x2 text = canvas.Matrix;
+        // A blurred paint blurs the finished glyph, and a text shadow is its shape in the shadow's color.
+        float sigma = paint.Blur is MaskBlur blur ? blur.Sigma : 0;
+        bool silhouette = paint is SolidPaint { Silhouette: true };
         int count = canvas.Save();
-        if (alpha < 1 || paint.BlendMode != BlendMode.SourceOver)
+        if (alpha < 1 || paint.BlendMode != BlendMode.SourceOver || sigma > 0 || silhouette)
         {
-            canvas.SaveLayer(new LayerOptions { Opacity = alpha, BlendMode = paint.BlendMode });
+            canvas.SaveLayer(new LayerOptions
+            {
+                Opacity = alpha,
+                BlendMode = paint.BlendMode,
+                Filter = sigma > 0 ? new Canvas.ShadowBlur(sigma).Apply : null,
+            });
         }
+
+        int layered = canvas.Save();
 
         Apply(canvas, Matrix3x2.CreateTranslation(origin));
         if (glyphTransform is Matrix3x2 transform)
@@ -75,6 +85,12 @@ internal static class ColorGlyphDrawing
                 }
 
                 break;
+        }
+
+        if (silhouette)
+        {
+            canvas.RestoreToCount(layered);
+            canvas.DrawPaint(new SolidPaint(foreground) { BlendMode = BlendMode.SourceIn });
         }
 
         canvas.RestoreToCount(count);

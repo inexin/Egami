@@ -229,6 +229,12 @@ public sealed record class SolidPaint : Paint
         }
     }
 
+    /// <summary>
+    /// Gets a value indicating whether a color glyph drawn with this paint is filled with it too, as a text shadow is, where it
+    /// otherwise keeps its own colors.
+    /// </summary>
+    internal bool Silhouette { get; init; }
+
     /// <inheritdoc/>
     internal override Shader? CreateShader(Matrix3x2 toDevice, ColorSpace colorSpace) => new SolidShader(Color);
 }

@@ -28,6 +28,8 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     where TPixel : unmanaged, IPixelType<TPixel>
 {
     private readonly EgamiContext _context;
+
+    private protected override EgamiContext Context => _context;
     private readonly CoverageRasterizer _rasterizer;
     private readonly EdgeList _edges = new();
     private readonly DrawTools _tools;

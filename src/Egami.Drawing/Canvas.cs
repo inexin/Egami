@@ -883,7 +883,8 @@ public abstract partial class Canvas : IDisposable
     /// <summary>The pen that draws a point as a dot: a butt cap gives a square, and a dot has the pen's own width.</summary>
     private static Stroke Dots(Stroke stroke)
     {
-        Stroke dot = stroke.Widths is null ? stroke : stroke with { Widths = null };
+        // A dot is not dashed: it is a point's own mark.
+        Stroke dot = stroke.Widths is null && stroke.Dash is null ? stroke : stroke with { Widths = null, Dash = null };
         return dot.Cap == LineCap.Butt ? dot with { Cap = LineCap.Square } : dot;
     }
 
