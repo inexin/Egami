@@ -51,6 +51,8 @@ astcenc does, bit for bit: LDR blocks to 8 bits per channel (sRGB files interpol
 says), HDR blocks to half floats, an illegal block to magenta (LDR) or NaN (HDR), and blocks of any of the 14 2D footprints. Two-channel formats load with blue 0;
 `KtxReaderOptions.ReconstructNormalZ` rebuilds blue as a normal map's Z. SNORM, SINT and UINT formats map as DDS's do. A KTX 1
 file written big-endian is swapped by its `glTypeSize`, and the 4-byte row padding of KTX 1 uncompressed data is skipped.
+KTX 1 pixels in BGR order (`GL_BGR`, `GL_BGRA`) are read as 8-bit, 4444, 5551 or 2:10:10:10 (`_REV`) pixels; other types
+in that order are unsupported.
 
 ## Basis Universal
 

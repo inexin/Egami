@@ -537,6 +537,8 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
     {
         const int Bgr = 0x80E0;
         const int Bgra = 0x80E1;
+        const int BgrInteger = 0x8D9A;
+        const int BgraInteger = 0x8D9B;
         int vk = internalFormat switch
         {
             0x83F0 => 131, // COMPRESSED_RGB_S3TC_DXT1
@@ -580,15 +582,16 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
             0x8FBE => 22, // SRG8_EXT
             0x8051 => format == Bgr ? 30 : 23, // RGB8
             0x8F96 => 24,
-            0x8D7D => format == Bgr ? 34 : 27,
+            0x8D7D => format is Bgr or BgrInteger ? 34 : 27,
             0x8D8F => 28,
             0x8C41 => format == Bgr ? 36 : 29, // SRGB8
             0x8058 => format == Bgra ? 44 : 37, // RGBA8
             0x8F97 => 38,
-            0x8D7C => format == Bgra ? 48 : 41,
+            0x8D7C => format is Bgra or BgraInteger ? 48 : 41,
             0x8D8E => 42,
             0x8C43 => format == Bgra ? 50 : 43, // SRGB8_ALPHA8
-            0x8059 => 64, // RGB10_A2
+            // RGB10_A2, whose pixels are UNSIGNED_INT_2_10_10_10_REV: alpha, then blue or (with BGRA) red on top.
+            0x8059 => type == 0x8368 ? (format == Bgra ? 58 : format == 0x1908 ? 64 : -1) : -1,
             0x906F => 68,
             0x822A => 70, // R16
             0x8F98 => 71,
@@ -632,6 +635,12 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
             0x8D48 => 127, // STENCIL_INDEX8
             _ => Unsized(format, type),
         };
+        // Pixels named blue first need a format, and a type, that store them that way; anything else would swap red and blue.
+        if (format is Bgr or Bgra or BgrInteger or BgraInteger && !BlueFirst(vk, type))
+        {
+            return null;
+        }
+
         if (vk > 0)
         {
             return FromVk(vk);
@@ -653,6 +662,18 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
         };
 
         // An unsized internal format (RED, RG, RGB, RGBA, BGR, BGRA) takes its size from the type.
+        static bool BlueFirst(int vk, int type) => vk switch
+        {
+            30 or 34 or 36 => type == 0x1401, // UNSIGNED_BYTE
+            44 or 48 or 50 => type is 0x1401 or 0x8367, // and UNSIGNED_INT_8_8_8_8_REV
+            3 => type == 0x8033, // UNSIGNED_SHORT_4_4_4_4
+            1000340000 => type == 0x8365,
+            7 => type == 0x8034, // UNSIGNED_SHORT_5_5_5_1
+            8 => type == 0x8366,
+            58 => true,
+            _ => false,
+        };
+
         static int Unsized(int format, int type)
         {
             int channels = format switch
