@@ -107,7 +107,8 @@ using Raster duck = Raster.Load(&quot;duck.jxl&quot;);
 duck.Save(&quot;duck.png&quot;);
 </code></pre>
 <p>The natural pixel type follows the bit depth: <code>Rgb8</code>, <code>Rgba8</code> or <code>Gray8</code>, their 16-bit forms, <code>RgbaF16</code> for 16-bit float, and
-<code>RgbF32</code>, <code>RgbaF32</code> or <code>GrayF32</code> beyond. CMYK loads as <code>Cmyk8</code> or <code>Cmyk16</code>.</p>
+<code>RgbF32</code>, <code>RgbaF32</code> or <code>GrayF32</code> beyond. Gray with alpha in float, over 16 bits or in linear light loads as <code>RgbaF16</code> or
+<code>RgbaF32</code>, so the alpha stays. CMYK loads as <code>Cmyk8</code> or <code>Cmyk16</code>.</p>
 <p>Color: lossy (XYB) files come out in the file's own color space, enumerated (as djxl gives it) or from its ICC profile through
 Egami's color pipeline, and that space goes on the raster. PQ and HLG files keep their curve, named by H.273 code points, with
 intensity_target as <code>HdrMetadata.MaxContentLightLevel</code>; converting to sRGB as they load tone maps them:</p>
@@ -220,7 +221,7 @@ JxlImage.RecompressJpeg(&quot;duck.jpg&quot;, &quot;duck.jxl&quot;);
 JxlImage.ReconstructJpeg(&quot;duck.jxl&quot;, &quot;duck-again.jpg&quot;);
 </code></pre>
 <p>Baseline and progressive JPEGs with any Huffman tables, restart markers, ICC, Exif and XMP are taken; arithmetic-coded,
-lossless, hierarchical, 12-bit and CMYK JPEGs, and 4:1:1 sampling, are refused.</p>
+lossless, hierarchical, 12-bit and CMYK JPEGs, JPEGs of more than 1,000 scans, and 4:1:1 sampling, are refused.</p>
 <p>Such files also load as pixels like any other:</p>
 <pre><code class="lang-csharp">// A JPEG recompressed into JPEG XL loads as pixels like any other file, and gives its JPEG back byte for byte.
 using Raster image = Raster.Load(&quot;recompressed.jxl&quot;);
@@ -410,7 +411,8 @@ animation.Save(&quot;first.jxl&quot;, new JxlWriterOptions { Lossless = true, Fi
 <p><code>JxlImage.WriteLayers</code> writes <code>JxlLayer</code>s as one frame each, for an editor: each at its own place on the canvas (offsets can be
 negative or reach past it), with its <code>JxlLayerBlend</code> mode (replace, blend, add, multiply-add or multiply), duration and name,
 blended onto the layers below. <code>ReadLayers</code> gives every field back, and <code>Load</code> gives the image they make. All layers take the
-first one's pixel format, with alpha when any layer has it; the file is lossless unless the options ask for lossy, and
+first one's pixel format, with alpha when any layer has it, and a layer in another color space is converted to the first
+one's; the file is lossless unless the options ask for lossy, and
 animated when a layer has a duration.</p>
 <pre><code class="lang-csharp">// Layers for an editor: each at its own place, blended onto the ones below, and named. ReadLayers gives them back.
 using Raster&lt;Rgba8&gt; photo = Raster.Load&lt;Rgba8&gt;(&quot;duck.png&quot;);
