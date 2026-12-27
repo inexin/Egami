@@ -25,7 +25,8 @@ traced image's `Width` and `Height`.
 - `Trace` (in `RasterTraceExtensions`) works on any pixel type; `Trace<TPixel>` is the same for a typed raster. `TraceAsync`, for either, traces on a worker thread and
   takes a `CancellationToken`, checked between rows and between outlines.
 - The raster's `EgamiContext` (or one you pass) limits the size: a raster larger than `SafetyLimits.MaxPixels` throws
-  `LimitExceededException`.
+  `LimitExceededException`. So does pixel art of a picture so noisy or dithered that its outline would pass
+  `SafetyLimits.MaxTotalBytes` (2 GB holds about five million edges between colors).
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Tracing.cs#async)]
 

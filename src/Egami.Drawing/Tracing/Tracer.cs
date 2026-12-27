@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 using Egami.Pixels;
 using Egami.Tracing;
 
@@ -51,7 +53,7 @@ internal static class Tracer
         cancellationToken.ThrowIfCancellationRequested();
         if (options.Mode == TraceMode.PixelArt)
         {
-            return PixelArtTracer.Trace(raster, options, cancellationToken);
+            return PixelArtTracer.Trace(raster, options, cancellationToken, maxBytes: context.Limits.MaxTotalBytes);
         }
 
         if (options.Mode == TraceMode.Logo)
@@ -64,7 +66,7 @@ internal static class Tracer
             return ColorTracer.Trace(LabelImage.FromRaster(raster, options, cancellationToken), options, cancellationToken);
         }
 
-        float level = options.Threshold ?? AutomaticThreshold(raster);
+        float level = options.Threshold ?? AutomaticThreshold(raster, cancellationToken);
         byte[] intensities = new byte[checked(width * height)];
         InkMap ink = InkMap.FromRaster(raster, level, intensities, cancellationToken);
         int[]? regions = ink.RemoveNoise(options.Noise, cancellationToken);
@@ -78,9 +80,32 @@ internal static class Tracer
 
     /// <summary>
     /// The level <see cref="Raster.FindThreshold"/> finds, raised to the top of its histogram bin: a bin holds the intensities
-    /// that round to it, and all of them are on the ink's side of the split. An image with one value keeps the level 0.5.
+    /// that round to it, and all of them are on the ink's side of the split. An image with one value keeps the level 0.5. With
+    /// transparency, the level is found in the first frame's intensities over white.
     /// </summary>
-    internal static float AutomaticThreshold(Raster raster)
+    internal static float AutomaticThreshold<TPixel>(Raster<TPixel> raster, CancellationToken cancellationToken)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        if (raster.IsOpaque(0))
+        {
+            return OpaqueThreshold(raster);
+        }
+
+        // Transparent pixels are paper: measure what the ink map compares, the first frame's intensities over white.
+        int width = raster.Width;
+        byte[] intensities = new byte[checked(width * raster.Height)];
+        _ = InkMap.FromRaster(raster, 0, intensities, cancellationToken);
+        using Raster<Gray8> over = Raster.Create<Gray8>(width, raster.Height, raster.Context);
+        for (int y = 0; y < raster.Height; y++)
+        {
+            MemoryMarshal.Cast<byte, Gray8>(intensities.AsSpan(y * width, width)).CopyTo(over.Row(y));
+        }
+
+        return OpaqueThreshold(over);
+    }
+
+    /// <summary><see cref="AutomaticThreshold"/> of an image without transparency.</summary>
+    internal static float OpaqueThreshold(Raster raster)
     {
         float level = raster.FindThreshold();
         return level == 0.5f ? level : level + (0.5f / 255);

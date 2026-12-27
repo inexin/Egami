@@ -18,7 +18,8 @@ public static class RasterTraceExtensions
     /// <returns>The shapes.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="raster"/> is <see langword="null"/>.</exception>
     /// <exception cref="ObjectDisposedException">The raster has been disposed.</exception>
-    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>.</exception>
+    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>, or in
+    /// <see cref="TraceMode.PixelArt"/> its outline would not fit in <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <exception cref="ArgumentException">In <see cref="TraceMode.Logo"/>, the image is not flat-color art (a photo or a
     /// gradient), or it has transparency and <see cref="TraceOptions.Palette"/> has more than 254 colors.</exception>
     /// <example>
@@ -40,7 +41,8 @@ public static class RasterTraceExtensions
     /// <returns>The shapes.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="raster"/> is <see langword="null"/>.</exception>
     /// <exception cref="ObjectDisposedException">The raster has been disposed.</exception>
-    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>.</exception>
+    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>, or in
+    /// <see cref="TraceMode.PixelArt"/> its outline would not fit in <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <exception cref="ArgumentException">In <see cref="TraceMode.Logo"/>, the image is not flat-color art (a photo or a
     /// gradient), or it has transparency and <see cref="TraceOptions.Palette"/> has more than 254 colors.</exception>
     /// <example>
@@ -61,7 +63,8 @@ public static class RasterTraceExtensions
     /// <returns>The shapes.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="raster"/> is <see langword="null"/>.</exception>
     /// <exception cref="OperationCanceledException">The trace was cancelled.</exception>
-    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>.</exception>
+    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>, or in
+    /// <see cref="TraceMode.PixelArt"/> its outline would not fit in <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <exception cref="ArgumentException">In <see cref="TraceMode.Logo"/>, the image is not flat-color art (a photo or a
     /// gradient), or it has transparency and <see cref="TraceOptions.Palette"/> has more than 254 colors.</exception>
     /// <example>
@@ -85,7 +88,8 @@ public static class RasterTraceExtensions
     /// <returns>The shapes.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="raster"/> is <see langword="null"/>.</exception>
     /// <exception cref="OperationCanceledException">The trace was cancelled.</exception>
-    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>.</exception>
+    /// <exception cref="LimitExceededException">The raster is larger than the context's <see cref="SafetyLimits.MaxPixels"/>, or in
+    /// <see cref="TraceMode.PixelArt"/> its outline would not fit in <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
     /// <exception cref="ArgumentException">In <see cref="TraceMode.Logo"/>, the image is not flat-color art (a photo or a
     /// gradient), or it has transparency and <see cref="TraceOptions.Palette"/> has more than 254 colors.</exception>
     /// <example>
@@ -121,9 +125,10 @@ public static class RasterTraceExtensions
             default:
                 {
                     // Other pixel types are read through a 16-bit copy, which keeps their precision for the threshold.
-                    if (options.Mode is TraceMode.BlackAndWhite or TraceMode.Centerline)
+                    // With transparency the tracer finds the level itself, over white, from the copy.
+                    if (options.Mode is TraceMode.BlackAndWhite or TraceMode.Centerline && raster.IsOpaque(0))
                     {
-                        options = options with { Threshold = options.Threshold ?? Tracer.AutomaticThreshold(raster) };
+                        options = options with { Threshold = options.Threshold ?? Tracer.OpaqueThreshold(raster) };
                     }
 
                     using Raster<Rgba16> rgba16 = raster.As<Rgba16>();

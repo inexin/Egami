@@ -69,8 +69,8 @@ attributes are fine. A line with `textangle` 90, 180 or 270 gives turned quads. 
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Ocr.cs#alto)]
 
-`Alto` reads ALTO 1 to 4, the XML of library digitization that ABBYY, Tesseract and Transkribus write: `Page`, `TextLine` and
-`String` with `HPOS`, `VPOS`, `WIDTH`, `HEIGHT`, `WC` and `LANG`, a `HYP` hyphen joined to the word before it. Positions in 1/10 mm
+`Alto` reads ALTO 1 to 4, in the encoding the file declares: the XML of library digitization that ABBYY, Tesseract and Transkribus write: `Page`, `TextLine` and
+`String` with `HPOS`, `VPOS`, `WIDTH`, `HEIGHT`, `WC` and `LANG`, a `HYP` hyphen joined to the word before it (one per word). Positions in 1/10 mm
 (`mm10`) or 1/1200 inch (`inch1200`) become pixels at `OcrReadOptions.Dpi`. It writes ALTO 4 in pixels.
 
 Both readers take untrusted files: `OcrReadOptions` limits the size (`MaxBytes`, 256 MB) and the words (`MaxWords`, 4 million),
