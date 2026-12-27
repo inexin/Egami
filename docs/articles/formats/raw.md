@@ -43,7 +43,8 @@ develop if that does, else the full develop. LoadAll gives the developed image, 
 A maker file goes through the same develop as a DNG. What a DNG carries in its tags comes from elsewhere:
 
 - The sensor data is decoded by each maker's codec: Canon's sliced lossless JPEG and sRAW and mRAW, Nikon's Huffman coding and
-  curve, packed uncompressed NEFs (12 and 14 bit, stored LSB-first, and the Z series' rows padded to 16 bytes) and small raws (sNEF), Pentax's Huffman coding, Sony's ARW2, ARW1, lossless JPEG tiles and ARW6 (the Compressed and Compressed
+  curve, packed uncompressed NEFs (12 and 14 bit, stored LSB-first, the Z series' rows padded to 16 bytes, and the D100's ten MSB-first
+  12-bit samples in 16 bytes) and small raws (sNEF), Pentax's Huffman coding, Sony's ARW2, ARW1, lossless JPEG tiles and ARW6 (the Compressed and Compressed
   HQ raw of the ILCE-7RM6 and ILCE-7M5), Olympus's and Panasonic's own codings (Panasonic
   RawFormat 4 to 8, and the 12-bit packed and 16-bit data of older files without a RawFormat tag, such as the DMC-FZ8, FZ50
   and LX1 and the Leica Digilux 3), Fujifilm's compressed codec (lossless and lossy, X-Trans and Bayer), Samsung's three
@@ -54,7 +55,8 @@ A maker file goes through the same develop as a DNG. What a DNG carries in its t
   develop has the pixels around the crop to work with.
 - Colour matrices, and levels and crops a file does not give, come from Egami's camera table: for each camera, what Adobe DNG
   Converter writes in a DNG of a sample file, measured as a black box. A camera that is not in the table develops with a
-  generic matrix and a `CameraUnknown` warning.
+  generic matrix and a `CameraUnknown` warning. The older Olympus bodies' maker note (`OLYMP`, the E-1's generation) gives their
+  white balance and black levels too.
 - Canon sRAW and mRAW files and Nikon's small raws (sNEF, of the D810 and D4S) are LinearRaw (three samples a pixel), so `RawOutput.Mosaic` gives `Rgb16`. Fujifilm X-Trans
   sensors (6 × 6 pattern) are demosaiced by Egami's own gradient-weighted method whatever `Demosaic` says. A RAF's
   dynamic-range setting moves the baseline exposure as it does in Adobe's DNGs.
@@ -232,6 +234,12 @@ cameras write it) corrects vignetting, distortion and lateral chromatic aberrati
 shot's focal length and aperture, at the calibrated focus distance nearest the shot's; `RawDetails.LensProfile` says which one
 did. The corrections measure from the output image (the default crop), the image the profiles were made for.
 
+Names match by their words, in any case and order, with "EF24" read as "EF" and "24", and the lens maker's name needed on
+neither side. Among profiles that match as well, one calibrated on a sensor no smaller than the camera's (by the crop factor
+the file's 35 mm focal length gives) comes first, then the nearest in size, then one for the same maker and camera. An Adobe
+profile made on a larger or smaller sensor than the camera's is scaled to it. Where a correction reaches past the image's
+edge, the picture is enlarged about the optical centre just enough to fill the frame.
+
 Adobe's folder holds thousands of profiles, so Egami reads only those whose file name has the lens's focal length, the first
 time a lens is developed (about two seconds for a common zoom), and keeps them for the process.
 
@@ -257,9 +265,13 @@ EXIF (with GPS) and XMP come through as for TIFF.
 ## Limits
 
 - The maker formats above.
+- A full develop holds three floats a pixel in one .NET array, so an image past about 178 megapixels throws
+  `NotSupportedException`; its previews and mosaic load. `MaxPixels`, `MaxWidth` and `MaxHeight` hold the sensor's size, not
+  only the cropped picture's.
 - Fujifilm GFX 100 files (100 MP) need `MaxTotalBytes` above its 2 GB default for a full develop; their previews, half-size
   develop and mosaic fit.
-- Three-colour data only: monochrome DNGs and four-colour (CMYG) sensors are not developed (their mosaic loads).
+- Three-colour data only: monochrome DNGs, four-colour (CMYG) sensors and colour filter arrays with more than one sample a
+  pixel are not developed (their mosaic loads).
 - Non-square pixels (DefaultScale other than 1) are developed square. The third calibration illuminant of DNG 1.6, profile gain
   table maps, semantic masks and extra camera profiles are not read; opcode TrimBounds and WarpRectilinear2 are skipped with a
   warning, as are the opcodes past the first 256 of a list.
@@ -291,7 +303,9 @@ table and opcode lists, a colour profile from the file or the camera table (both
 and ForwardMatrix, and the baseline exposure), EXIF, XMP and the maker note, which goes into DNGPrivateData in Adobe's form. A
 lossy Nikon NEF is stored as Adobe stores it: the codes before the camera's curve, with the curve as the LinearizationTable,
 when the curve rises over the codes the file uses (the codes span a few hundred values, so they compress much better). A
-DNG source keeps every tag it had, its values exactly. A camera with colour data in neither the file nor the table gets the
+DNG source keeps every tag it had, its values exactly, but for extra camera profiles, which are left out with a
+`Raw.DngExtraProfilesDropped` warning. With `StripMetadata`, the EXIF, XMP, maker note, camera make and model and the tags
+that identify a photographer or camera are left out, and the file develops as before. A camera with colour data in neither the file nor the table gets the
 profile Egami develops it with (the camera treated as sRGB) and a `Raw.DngCameraUnknown` warning through
 `EgamiContext.Diagnostics`.
 
@@ -302,13 +316,14 @@ developed image is saved instead, as LinearRaw.
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#raw-dng-rasters)]
 
 `Save` with `RawFormat.Info` writes a `Gray16` or `GrayF32` raster whose `FormatDetails` is a RAW mosaic's `RawDetails` as a
-colour filter array DNG, with the details' pattern, levels and areas and the camera table's profile (or, for a camera not in
+colour filter array DNG, with the details' pattern, levels and areas, the file's linearization table, black level deltas,
+opcode lists and orientation, and the camera table's profile (or, for a camera not in
 it, one worked out from `CameraToXyz`). Any other raster becomes LinearRaw: linear RGB in its own primaries (sRGB when it has
 no RGB profile), 16-bit or float, black 0, with a ColorMatrix and ForwardMatrix for D50 worked out from the primaries. Its
 previews show the raster itself.
 
 A mosaic that an operation has cropped, resized, rotated or flipped no longer matches its pattern, so it too is written as
-LinearRaw.
+LinearRaw. A `GrayF32` mosaic of integer data is written as integers again.
 
 | `DngWriterOptions` | Default | Does |
 | --- | --- | --- |
