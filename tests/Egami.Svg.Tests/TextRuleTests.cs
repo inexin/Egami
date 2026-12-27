@@ -238,8 +238,7 @@ public class TextRuleTests
         float last = Paths(document).Count > 0 ? Paths(document).Max(p => p.Bounds.Right) : Glyphs(document).Max(g => g.X);
         Assert.InRange(last, 150, 205);
 
-        // The space after the last character, as after the others, lies past the textLength.
-        Assert.InRange(document.RenderTree.Bounds.Width, 199, 240);
+        Assert.InRange(document.RenderTree.Bounds.Width, 199, 205);
     }
 
     [Fact]
@@ -251,6 +250,26 @@ public class TextRuleTests
         float gap = glyphs[1].X - glyphs[0].X - Width("a");
         float inner = 60 + (60 - Width("cd"));
         Assert.Equal(inner + gap, glyphs[4].X - glyphs[2].X, 1);
+    }
+
+    [Theory]
+    [InlineData("<text y='20' textLength='200' text-decoration='underline'>AB</text>")]
+    [InlineData("<text y='20'><tspan textLength='200' text-decoration='underline'>AB</tspan></text>")]
+    public void TextLengthEndsItsBoxAndLinesAtTheLastCharacter(string text)
+    {
+        SvgDocument document = Load(text);
+        Assert.Equal(200, document.RenderTree.Bounds.Width, 1);
+        Assert.Equal(200, Assert.Single(Paths(document)).Bounds.Right, 1);
+    }
+
+    [Fact]
+    public void TextAfterATextLengthKeepsItsPlace()
+    {
+        SvgDocument document = Load("<text y='20'><tspan textLength='100' text-decoration='underline'>AB</tspan>C</text>");
+        Assert.Equal(100, Assert.Single(Paths(document)).Bounds.Right, 1);
+
+        // As resvg and Chromium place it: one more space, as between A and B, then C.
+        Assert.Equal(100 + (100 - Width("AB")), Glyphs(document)[2].X, 1);
     }
 
     [Fact]

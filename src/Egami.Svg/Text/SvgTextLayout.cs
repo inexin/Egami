@@ -38,6 +38,9 @@ internal static partial class SvgTextLayout
         public float Width;
         public float Advance;
         public float TextLengthSpacing;
+
+        /// <summary>The spacing after a textLength element's last character: part of the advance, not of its box or lines.</summary>
+        public float Trailing;
         public float Ascent;
         public float Descent;
         public bool HasRelativeShift;
@@ -109,7 +112,8 @@ internal static partial class SvgTextLayout
                     continue;
                 }
 
-                float advance = cluster.Advance > 0 ? cluster.Advance : 1;
+                float advance = cluster.Advance - cluster.Trailing;
+                advance = advance > 0 ? advance : 1;
                 RectF box = Transform(new RectF(0, -cluster.Ascent, advance / cluster.Stretch, cluster.Height), cluster.Full * Matrix3x2.CreateTranslation(x, y) * textTransform);
                 if (SvgLimits.IsSane(box))
                 {
@@ -635,6 +639,8 @@ internal static partial class SvgTextLayout
             {
                 cluster.Unit = unit;
             }
+
+            own[^1].Trailing = own[^1].TextLengthSpacing;
         }
     }
 
@@ -837,7 +843,7 @@ internal static partial class SvgTextLayout
             if (started && (at != previous + 1 || cluster.HasRelativeShift))
             {
                 started = false;
-                result.Add((width, transform));
+                result.Add((width - clusters[previous].Trailing, transform));
             }
 
             if (!started)
@@ -856,7 +862,7 @@ internal static partial class SvgTextLayout
 
         if (started)
         {
-            result.Add((width, transform));
+            result.Add((width - clusters[previous].Trailing, transform));
         }
 
         return result;
