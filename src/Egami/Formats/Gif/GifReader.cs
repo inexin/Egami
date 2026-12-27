@@ -113,6 +113,9 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
         private readonly Rgba8[] _colors = new Rgba8[256];
         private byte[] _data = ArrayPool<byte>.Shared.Rent(4096);
         private byte[] _indices = [];
+
+        // The comment, extension, profile and XMP bytes kept so far, which MaxMetadataBytes bounds together.
+        private long _metadataBytes;
         private LzwDecoder? _lzw;
         private AnimationCanvas<Rgba8>? _canvas;
         private Rgb8[] _global = [];
@@ -673,9 +676,10 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
                     break;
                 case 0xFE:
                     {
-                        (int length, bool complete) = GifSubBlocks.ReadAll(_input, ref _data);
+                        (int length, bool complete) = GifSubBlocks.ReadAll(_input, ref _data, _options.ReadMetadata ? _input.Limits : null, _metadataBytes);
                         if (_options.ReadMetadata)
                         {
+                            _metadataBytes += length;
                             Metadata.Text.Add(new TextEntry("Comment", DecodeText(_data.AsSpan(0, length))));
                         }
 
@@ -733,10 +737,12 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
                 return;
             }
 
-            (int length, bool complete) = GifSubBlocks.ReadAll(_input, ref _data);
+            bool loop = name is "NETSCAPE2.0" or "ANIMEXTS1.0";
+            bool keep = !loop && _options.ReadMetadata;
+            (int length, bool complete) = GifSubBlocks.ReadAll(_input, ref _data, keep ? _input.Limits : null, _metadataBytes);
             CheckComplete(at, complete);
             ReadOnlySpan<byte> data = _data.AsSpan(0, length);
-            if (name is "NETSCAPE2.0" or "ANIMEXTS1.0")
+            if (loop)
             {
                 if (length >= 3 && data[0] == 1)
                 {
@@ -753,14 +759,13 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
                 return;
             }
 
+            _metadataBytes += length;
             if (name == "ICCRGBG1012")
             {
-                CheckMetadataBytes(length);
                 Metadata.IccProfile = data.ToArray();
             }
             else
             {
-                CheckMetadataBytes(length);
                 _details.OtherExtensions.Add(new GifApplicationExtension(name, data.ToArray()));
             }
         }
@@ -785,7 +790,7 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
                         break;
                     }
 
-                    CheckMetadataBytes(raw.Count + size);
+                    _input.Limits.CheckMetadataBytes(_metadataBytes + raw.Count + size);
                     byte[] chunk = new byte[size];
                     _input.ReadExactly(chunk);
                     raw.AddRange(chunk);
@@ -806,6 +811,7 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
 
             if (_options.ReadMetadata)
             {
+                _metadataBytes += raw.Count;
                 Metadata.Xmp = bytes.AsSpan(0, start).ToArray();
             }
         }
@@ -1033,11 +1039,6 @@ internal sealed partial class GifReader : IFormatReader, IIndexedAnimationReader
             {
                 Problem(at, "Gif.BlockTruncated", "The file ends inside a block.");
             }
-        }
-
-        private void CheckMetadataBytes(long bytes)
-        {
-            _input.Limits.CheckMetadataBytes(bytes);
         }
 
         /// <summary>Notes a problem as a warning (Lenient) or throws (Strict).</summary>

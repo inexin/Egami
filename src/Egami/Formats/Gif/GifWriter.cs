@@ -306,7 +306,11 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
             };
             if (global)
             {
-                _global = WithTransparentSlot(BuildPalette(0, _raster?.FrameCount ?? 1, palette, _reserve), _optimize);
+                BuiltPalette built = BuildPalette(0, _raster?.FrameCount ?? 1, palette, _reserve);
+
+                // A streamed animation's later frames are not here to be looked at: a fixed palette keeps a transparent entry
+                // ready for them when it has room for one.
+                _global = WithTransparentSlot(built, _optimize || (StreamsFixedPalette && built.Colors.Length < palette.MaxColors));
                 _globalMapper = new PaletteMapper(_global.Colors, _global.TransparentIndex, withAlpha: false, palette.AlphaThreshold);
             }
 
@@ -328,6 +332,34 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
             _after = ArrayPool<Rgba8>.Shared.Rent(_pixels);
             _canvas.AsSpan(0, _pixels).Clear();
             _bounds = new(0, 0, _width, _height);
+        }
+
+        /// <summary>Gets whether frames arrive one at a time and are mapped to a fixed palette chosen before the later ones.</summary>
+        private bool StreamsFixedPalette => _animated && _raster is null && _options.Palette.FixedPalette is not null;
+
+        /// <summary>Throws if a frame needs a transparent entry and the fixed palette of a streamed animation had no room for one.</summary>
+        private void CheckNoTransparency(Frame<TPixel> source, Rect region)
+        {
+            Rgba8[] row = ArrayPool<Rgba8>.Shared.Rent(region.Width);
+            try
+            {
+                byte threshold = _options.Palette.AlphaThreshold;
+                for (int y = 0; y < region.Height; y++)
+                {
+                    PixelConvert.Convert<TPixel, Rgba8>(source.Row(region.Y + y).Slice(region.X, region.Width), row.AsSpan(0, region.Width));
+                    foreach (Rgba8 p in row.AsSpan(0, region.Width))
+                    {
+                        if (p.A < threshold)
+                        {
+                            throw new ArgumentException($"The fixed palette has no transparent entry and no room for one, and a frame has transparent pixels; give the palette at most {_options.Palette.MaxColors - 1} colors, or a transparent entry.");
+                        }
+                    }
+                }
+            }
+            finally
+            {
+                ArrayPool<Rgba8>.Shared.Return(row);
+            }
         }
 
         /// <summary>Writes the current frame, now that its successor (<see langword="null"/> at the end) is known.</summary>
@@ -480,6 +512,11 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
             Rect region = whole || !optimize || index == 0 ? new Rect(0, 0, _width, _height) : SourceChanged(index);
             Frame<TPixel> source = Source(index);
             BuiltPalette palette = _global ?? WithTransparentSlot(BuildPalette(index, region, options, reserve), optimize);
+            if (palette.TransparentIndex < 0 && TPixel.Layout.HasAlpha && StreamsFixedPalette)
+            {
+                CheckNoTransparency(source, region);
+            }
+
             byte[] indices = ArrayPool<byte>.Shared.Rent(_pixels);
             byte[] mapped = ArrayPool<byte>.Shared.Rent(region.Width * region.Height);
             PaletteMapper mapper = _globalMapper ?? new(palette.Colors, palette.TransparentIndex, withAlpha: false, _options.Palette.AlphaThreshold);
@@ -727,9 +764,9 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
         private void WriteLoop(GifDetails? details)
         {
             int plays = _metadata.LoopCount;
-            if (plays == 1 && details?.RepetitionCount is null)
+            if (plays == 1)
             {
-                // One play is what a file without the block means.
+                // One play is what a file without the block means, and no repeat count stands for it.
                 return;
             }
 
@@ -756,12 +793,18 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
                 }
             }
 
-            if (!metadata.Xmp.IsEmpty)
+            ReadOnlySpan<byte> xmp = SubBlockSafe(metadata.Xmp.Span);
+            if (xmp.IsEmpty && !metadata.Xmp.IsEmpty)
+            {
+                SaveLosses.Report(_context, "Save.MetadataDropped", "A GIF holds XMP as UTF-8 without zero bytes; this packet has one a reader would take for the end of its block, so the XMP was not written.");
+            }
+
+            if (!xmp.IsEmpty)
             {
                 // XMP's GIF embedding: the packet raw, then a "magic trailer" that makes any sub-block walk land on the terminator.
                 _buffer.Write<byte>([0x21, 0xFF, 11]);
                 _buffer.Write("XMP DataXMP"u8);
-                _buffer.Write(metadata.Xmp.Span);
+                _buffer.Write(xmp);
                 Span<byte> trailer = _buffer.GetSpan(258)[..258];
                 trailer[0] = 1;
                 for (int i = 0; i < 256; i++)
@@ -783,7 +826,8 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
             foreach (GifApplicationExtension extension in details?.OtherExtensions ?? [])
             {
                 byte[] identifier = Encoding.ASCII.GetBytes(extension.Identifier);
-                if (identifier.Length != 11)
+                // Content Credentials are bound to the bytes of the file they were read from, which this is not.
+                if (identifier.Length != 11 || extension.Identifier.StartsWith("C2PA_GIF", StringComparison.Ordinal))
                 {
                     continue;
                 }
@@ -791,6 +835,34 @@ internal sealed class GifWriter : IFormatWriter, IRowFormatWriter, Quantization.
                 _buffer.Write<byte>([0x21, 0xFF, 11]);
                 _buffer.Write(identifier);
                 WriteSubBlocks(extension.Data.Span);
+            }
+        }
+
+        /// <summary>
+        /// Returns the XMP packet as it can be written raw, where a reader takes its own bytes as sub-block lengths: whole if none
+        /// of those is 0, else without its trailing zero padding if that helps, else empty.
+        /// </summary>
+        private static ReadOnlySpan<byte> SubBlockSafe(ReadOnlySpan<byte> packet)
+        {
+            if (Walks(packet))
+            {
+                return packet;
+            }
+
+            ReadOnlySpan<byte> trimmed = packet.TrimEnd((byte)0);
+            return Walks(trimmed) ? trimmed : default;
+
+            static bool Walks(ReadOnlySpan<byte> bytes)
+            {
+                for (int at = 0; at < bytes.Length; at += bytes[at] + 1)
+                {
+                    if (bytes[at] == 0)
+                    {
+                        return false;
+                    }
+                }
+
+                return true;
             }
         }
 

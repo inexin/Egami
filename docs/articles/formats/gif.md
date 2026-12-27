@@ -26,4 +26,5 @@ quantizer, dithered with Floyd–Steinberg by default. GIF transparency is on or
 | `PaletteScope` | `Auto` | One global table when all frames fit in it, else one per frame; `Global` and `PerFrame` choose |
 | `OptimizeFrames` | `true` | Each frame after the first stores only the rectangle that changed; `false` writes every frame whole |
 
-Saving a raster with more than one frame writes an animation; see the [animation guide](../guides/animation.md).
+Saving a raster with more than one frame writes an animation; see the [animation guide](../guides/animation.md). A
+`LoopCount` of 1 plays once, so no loop block is written.
