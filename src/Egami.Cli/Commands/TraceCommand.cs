@@ -97,7 +97,9 @@ internal static class TraceCommand
             });
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
-                using Raster image = input.Load(session, new Formats.ReaderOptions { Frames = ..1 });
+                // Vectors carry no orientation or profile, so the picture is traced as it is seen: upright, in sRGB.
+                using Raster image = input.Load(session, new Formats.ReaderOptions { Frames = ..1, ConvertColorTo = Colors.ColorProfile.Srgb });
+                image.Apply(ops => ops.AutoOrient());
                 TraceResult traced = image.Trace(trace, session.Context);
                 List<string> written = [];
                 string path = Target(session, template, input, "svg");

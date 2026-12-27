@@ -132,6 +132,80 @@ public sealed class CommandTests : IDisposable
         Assert.True(File.Exists(_tool.PathOf("out.png")));
     }
 
+    [Fact]
+    public void CopyingAnXmpPacketThatIsNotWellFormedKeepsIt()
+    {
+        byte[] packet = "<x:xmpmeta xmlns:x='adobe:ns:meta/'><unclosed>"u8.ToArray();
+        using (Raster<Rgba8> image = Raster.Create<Rgba8>(8, 8))
+        {
+            image.Save(_tool.PathOf("target.jpg"));
+            image.Metadata.Xmp = packet;
+            image.Save(_tool.PathOf("donor.jpg"));
+        }
+
+        ToolRun run = _tool.Run("metadata", "copy", "target.jpg", "--from", "donor.jpg", "--only", "xmp", "--in-place");
+
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Equal(packet, Raster.ReadMetadata(_tool.PathOf("target.jpg")).Xmp.ToArray());
+    }
+
+    [Theory]
+    [InlineData("dds")]
+    [InlineData("ktx2")]
+    public void AMetadataEditDoesNotCompressBlocksAgain(string extension)
+    {
+        _tool.Copy("pngsuite/basn6a08.png", "a.png");
+        ToolRun made = _tool.Run("convert", "a.png", "-o", "t." + extension, "--set", extension + ".format=bc1");
+        Assert.True(made.Code == 0, made.Error);
+        byte[] before = File.ReadAllBytes(_tool.PathOf("t." + extension));
+
+        ToolRun run = _tool.Run("metadata", "strip", "t." + extension, "--in-place");
+
+        Assert.Equal(ExitCodes.Usage, run.Code);
+        Assert.Equal(before, File.ReadAllBytes(_tool.PathOf("t." + extension)));
+        Assert.Equal(0, _tool.Run("metadata", "strip", "t." + extension, "--in-place", "--reencode").Code);
+    }
+
+    [Fact]
+    public void TextFromSeveralDocumentsGoesIntoAFolder()
+    {
+        _tool.Copy("djvu/text-bundled.djvu", "a.djvu");
+        _tool.Copy("djvu/text-bundled.djvu", "b.djvu");
+
+        ToolRun run = _tool.Run("ocr", "a.djvu", "b.djvu", "-o", "text/");
+
+        Assert.True(run.Code == 0, run.Error);
+        Assert.True(File.Exists(_tool.PathOf("text/a.txt")));
+        Assert.True(File.Exists(_tool.PathOf("text/b.txt")));
+    }
+
+    [Theory]
+    [InlineData("book.djvu")]
+    [InlineData("{name}.{ext}")]
+    public void TextDoesNotReplaceItsSource(string output)
+    {
+        _tool.Copy("djvu/text-bundled.djvu", "book.djvu");
+        byte[] before = File.ReadAllBytes(_tool.PathOf("book.djvu"));
+
+        ToolRun run = _tool.Run("ocr", "book.djvu", "-o", output);
+
+        Assert.Equal(ExitCodes.Usage, run.Code);
+        Assert.Equal(before, File.ReadAllBytes(_tool.PathOf("book.djvu")));
+    }
+
+    [Fact]
+    public void ATracedPictureIsUpright()
+    {
+        _tool.Copy("metadata/synthetic/phone-orientation6.jpg", "turned.jpg");
+        RasterInfo stored = Raster.Probe(_tool.PathOf("turned.jpg"));
+
+        ToolRun run = _tool.Run("trace", "turned.jpg", "-o", "t.svg", "--preview-png", "p.png");
+
+        Assert.True(run.Code == 0, run.Error);
+        RasterInfo preview = Raster.Probe(_tool.PathOf("p.png"));
+        Assert.Equal((stored.Height, stored.Width), (preview.Width, preview.Height));
+    }
+
     // Two entries, the first at the top-left corner, with a profile and a title.
     private void SaveIndexed(string name, bool transparent)
     {

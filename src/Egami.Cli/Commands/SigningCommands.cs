@@ -356,7 +356,10 @@ internal static class SigningCommands
         }
 
         string file = input.File.Path is { } path ? Path.GetFileName(path) : input.File.Name;
-        return output.IsFolder(session) ? Path.Combine(output.FolderFor(session, input.File, "c2pa"), file + ".c2pa") : session.ResolvePath(output.Resolve(input.File, "c2pa"));
+        string sidecar = output.IsFolder(session) ? Path.Combine(output.FolderFor(session, input.File, "c2pa"), file + ".c2pa") : session.ResolvePath(output.Resolve(input.File, "c2pa"));
+        return input.File.Path is { } image && Batch.SamePath(sidecar, image)
+            ? throw new UsageException($"{input.File.Display}: the sidecar would replace the image; give another path.")
+            : sidecar;
     }
 
     private static void Report(CliSession session, IEnumerable<Signed?> files, string verb)

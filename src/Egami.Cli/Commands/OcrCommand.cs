@@ -60,12 +60,12 @@ internal static class OcrCommand
             }
 
             OutputTemplate template = OutputTemplate.Parse(result.GetValue(output) ?? "-");
-            if (inputs.Count > 1 && !template.IsStdout && !template.IsPerInput && !Directory.Exists(session.ResolvePath(template.Text)) && !template.Text.EndsWith('/') && !template.Text.EndsWith('\\'))
+            if (inputs.Count > 1 && !template.IsStdout && !template.IsPerInput && !template.IsFolder(session))
             {
                 throw new UsageException($"{inputs.Count} inputs would all be written to '{template.Text}'; give a folder or a template with {{name}}, such as text/{{name}}.txt.");
             }
 
-            string kind = result.GetValue(asFormat)?.ToLowerInvariant() ?? (template.IsStdout ? "text" : Path.GetExtension(template.Text).ToLowerInvariant() switch
+            string kind = result.GetValue(asFormat)?.ToLowerInvariant() ?? (template.IsStdout || template.IsFolder(session) ? "text" : Path.GetExtension(template.Text).ToLowerInvariant() switch
             {
                 ".hocr" or ".html" or ".htm" => "hocr",
                 ".xml" or ".alto" => "alto",
@@ -79,7 +79,21 @@ internal static class OcrCommand
             CommandOcrEngine? ocr = engineCommand is null ? null : new(engineCommand, new CommandOcrOptions { Languages = langs, Timeout = TimeSpan.FromSeconds(seconds) });
             string extension = kind switch { "hocr" => "hocr", "alto" => "xml", _ => "txt" };
             BatchOptions batch = options.Batch(session, result) with { Jobs = template.IsStdout ? 1 : result.GetValue(options.Jobs) };
-            Batch.CheckOutputs(session, inputs, file => [template.IsStdout ? "-" : session.ResolvePath(template.Resolve(file, extension))]);
+
+            // A folder gets a file named after each input, as the image commands write it.
+            string Target(InputFile file) => template.IsStdout ? "-"
+                : template.IsFolder(session) ? Path.Combine(template.FolderFor(session, file, extension), $"{file.Name}.{extension}")
+                : session.ResolvePath(template.Resolve(file, extension));
+
+            foreach (InputFile file in inputs)
+            {
+                if (!template.IsStdout && file.Path is { } source && Batch.SamePath(Target(file), source))
+                {
+                    throw new UsageException($"{file.Display}: the text would replace the input; give another path.");
+                }
+            }
+
+            Batch.CheckOutputs(session, inputs, file => [Target(file)]);
             return Batch.Run(session, inputs, batch, InputSource.Each(input =>
             {
                 IReadOnlyList<OcrResult> pages = ocr is null
@@ -117,7 +131,7 @@ internal static class OcrCommand
                     return [];
                 }
 
-                string path = session.ResolvePath(template.Resolve(input.File, extension));
+                string path = Target(input.File);
                 Output.Write(session, path, Write);
                 session.Info($"{input.File.Display}: {pages.Sum(page => page.Words.Count())} words");
                 return [path];
@@ -129,7 +143,9 @@ internal static class OcrCommand
     /// <summary>Runs the OCR program on the input's image.</summary>
     private static OcrResult Recognize(CliSession session, InputSource input, CommandOcrEngine ocr, string[] langs)
     {
-        using Raster image = input.Load(session);
+        // The program gets the picture as it is seen: upright, in sRGB.
+        using Raster image = input.Load(session, new Formats.ReaderOptions { ConvertColorTo = Colors.ColorProfile.Srgb });
+        image.Apply(ops => ops.AutoOrient());
         using Raster<Rgba8> pixels = image.As<Rgba8>();
         // The shared --dpi (CommonOptions), which also draws a drawing input at that resolution.
         double resolution = session.Dpi ?? Dpi(image.Metadata.Resolution) ?? 300;
