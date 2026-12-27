@@ -154,7 +154,14 @@ internal sealed class DdsWriter : IFormatWriter, IMultiImageWriter, ITextureWrit
     private static (Target Target, bool Srgb, int Dxgi) Choose(DdsWriterOptions dds, Raster first)
     {
         DdsDetails? source = first.Metadata.FormatDetails as DdsDetails;
-        Target target = Target.For(dds.Format ?? FromSource(source) ?? FromPixels(first.Layout));
+        DdsTextureFormat? kept = FromSource(source);
+        if (kept is DdsTextureFormat planar && Target.For(planar).IsPlanar && (first.Width % 2 != 0 || first.Height % 2 != 0))
+        {
+            // A 4:2:0 file can load at an odd size, which only the pixel type's format can hold.
+            kept = null;
+        }
+
+        Target target = Target.For(dds.Format ?? kept ?? FromPixels(first.Layout));
         bool srgb = dds.Srgb ?? source?.IsSrgb ?? false;
         if (srgb && target.SrgbDxgi == 0)
         {

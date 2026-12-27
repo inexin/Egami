@@ -10,6 +10,21 @@ public class DdsCheckTests
 {
     private static EgamiContext Context => TestImages.Context;
 
+    [Theory]
+    [InlineData(4, 3)]
+    [InlineData(1, 4)]
+    public void ResavesA420FileOfOddSizeInItsPixelFormat(int width, int height)
+    {
+        using Raster source = Raster.Load(DdsFiles.Dx10(width, height, 103, new byte[64]), Context);
+        using MemoryStream saved = new();
+
+        source.Save(saved, DdsFormat.Info);
+
+        using Raster back = Raster.Load(saved.ToArray(), Context);
+        Assert.Equal((width, height), (back.Width, back.Height));
+        Assert.NotEqual("NV12", Assert.IsType<DdsDetails>(back.Metadata.FormatDetails).FormatName);
+    }
+
     // One BC3 block: every pixel decodes to (33, 130, 197) with alpha 77.
     private static byte[] Block()
     {
