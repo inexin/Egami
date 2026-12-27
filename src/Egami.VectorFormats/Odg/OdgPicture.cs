@@ -2,6 +2,7 @@ using System.IO.Compression;
 using System.Numerics;
 
 using Egami.Drawing;
+using Egami.Fonts;
 using Egami.Metafiles;
 using Egami.Pixels;
 using Egami.Svg;
@@ -33,8 +34,8 @@ internal abstract class OdgPicture
             ReadOnlySpan<byte> head = data.AsSpan(0, Math.Min(data.Length, 1024));
             if (LooksLikeSvg(head) || (head is [0x1F, 0x8B, ..] && LooksLikeSvg(Gunzip(data))))
             {
-                SvgDocument svg = SvgDocument.Load(new MemoryStream(data, writable: false), new SvgLoadOptions { Context = context with { Diagnostics = null } });
-                return new SvgPicture(svg);
+                SvgLoadOptions options = new() { Context = context with { Diagnostics = null } };
+                return new SvgPicture(data, options, SvgDocument.Load(new MemoryStream(data, writable: false), options));
             }
 
             if (MetafileFormat.Info.Matches(head))
@@ -157,13 +158,50 @@ internal abstract class OdgPicture
         }
     }
 
-    /// <summary>An SVG picture.</summary>
-    private sealed class SvgPicture(SvgDocument svg) : OdgPicture
+    /// <summary>An SVG picture, stretched to where it is drawn as every other picture is.</summary>
+    private sealed class SvgPicture(byte[] data, SvgLoadOptions options, SvgDocument svg) : OdgPicture
     {
-        public override Vector2 Size => svg.Size;
+        private (FontCollection Fonts, SvgDocument Svg)? _withFonts;
 
-        public override void Draw(Canvas canvas, RectF destination, RectF? crop, Paint? paint, OdgRenderContext render) =>
-            DrawVector(canvas, destination, crop, paint, (c, box) => svg.Draw(c, box));
+        // The document's size is in CSS pixels, 96 to the inch.
+        public override Vector2 Size => svg.Size * (72f / 96);
+
+        public override void Draw(Canvas canvas, RectF destination, RectF? crop, Paint? paint, OdgRenderContext render)
+        {
+            SvgDocument document = WithFonts(render.Options.Fonts);
+            DrawVector(canvas, destination, crop, paint, (c, box) =>
+            {
+                Vector2 size = document.Size;
+                if (!(size.X > 0 && size.Y > 0))
+                {
+                    return;
+                }
+
+                c.Concat(Matrix3x2.CreateScale(box.Width / size.X, box.Height / size.Y) * Matrix3x2.CreateTranslation(box.X, box.Y));
+                document.Draw(c, new RectF(0, 0, size.X, size.Y));
+            });
+        }
+
+        // A document finds its fonts as it is loaded, so one drawn with the app's fonts is loaded again with them.
+        private SvgDocument WithFonts(FontCollection? fonts)
+        {
+            if (fonts is null)
+            {
+                return svg;
+            }
+
+            lock (options)
+            {
+                if (_withFonts is not { } made || made.Fonts != fonts)
+                {
+                    SvgFontOptions own = new() { Collection = fonts, UseSystemFonts = false };
+                    made = (fonts, SvgDocument.Load(new MemoryStream(data, writable: false), options with { Fonts = own }));
+                    _withFonts = made;
+                }
+
+                return made.Svg;
+            }
+        }
     }
 
     /// <summary>A WMF or EMF picture.</summary>

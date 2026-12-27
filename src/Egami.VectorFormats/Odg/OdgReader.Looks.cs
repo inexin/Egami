@@ -153,8 +153,10 @@ internal sealed partial class OdgReader
     /// <summary>The stops of LibreOffice's multi-colour gradients (loext:gradient-stop), or null when there are fewer than two.</summary>
     private static GradientStop[]? MultiStops(XElement element, bool opacity = false)
     {
+        // LibreOffice writes a transparency gradient's stops as loext:opacity-stop, with the opacity itself.
+        XName name = LoExtNs + (opacity && element.Elements(LoExtNs + "opacity-stop").Any() ? "opacity-stop" : "gradient-stop");
         List<GradientStop> stops = [];
-        foreach (XElement stop in element.Elements(LoExtNs + "gradient-stop"))
+        foreach (XElement stop in element.Elements(name))
         {
             if (stops.Count >= MaxStops)
             {
@@ -168,7 +170,12 @@ internal sealed partial class OdgReader
             }
 
             RgbaF32 color;
-            if (opacity)
+            if (name.LocalName == "opacity-stop")
+            {
+                float value = (float)Math.Clamp(OdfUnits.Number(stop.Attr(SvgNs, "stop-opacity")) ?? 1, 0, 1);
+                color = new RgbaF32(value, value, value, 1);
+            }
+            else if (opacity)
             {
                 // The opacity stops are greys: their value is the opacity.
                 Rgba8 grey = OdfUnits.Color(stop.Attr(LoExtNs, "color-value")) ?? new Rgba8(255, 255, 255, 255);

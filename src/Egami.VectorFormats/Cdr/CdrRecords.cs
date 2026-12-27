@@ -413,7 +413,7 @@ internal static class CdrPaths
         bool open = false;
         Vector2 first = default, last = default;
         Span<Vector2> pending = stackalloc Vector2[2];
-        int controls = 0;
+        int controls = 0, segments = 0;
         int n = Math.Min(points.Length, types.Length);
         for (int i = 0; i < n; i++)
         {
@@ -427,12 +427,13 @@ internal static class CdrPaths
             bool a = (type & 0x40) != 0, b = (type & 0x80) != 0;
             if (!a && !b)
             {
+                // A subpath with no segment, such as a lone node, closes nothing.
                 if (open && (type & 0x08) != 0)
                 {
                     builder.Close();
-                    closed = true;
+                    closed |= segments > 0;
                 }
-                else if (open && Vector2.DistanceSquared(first, last) < 1e-12f)
+                else if (open && segments > 0 && Vector2.DistanceSquared(first, last) < 1e-12f)
                 {
                     closed = true;
                 }
@@ -440,7 +441,7 @@ internal static class CdrPaths
                 builder.MoveTo(p);
                 first = last = p;
                 open = true;
-                controls = 0;
+                controls = segments = 0;
                 continue;
             }
 
@@ -449,7 +450,7 @@ internal static class CdrPaths
                 builder.MoveTo(p);
                 first = last = p;
                 open = true;
-                controls = 0;
+                controls = segments = 0;
                 continue;
             }
 
@@ -479,6 +480,7 @@ internal static class CdrPaths
             }
 
             controls = 0;
+            segments++;
             last = p;
             if ((type & 0x08) != 0)
             {
@@ -489,7 +491,7 @@ internal static class CdrPaths
             }
         }
 
-        if (open && Vector2.DistanceSquared(first, last) < 1e-12f && n > 1)
+        if (open && segments > 0 && Vector2.DistanceSquared(first, last) < 1e-12f)
         {
             closed = true;
         }

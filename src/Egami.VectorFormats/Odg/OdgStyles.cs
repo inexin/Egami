@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Xml.Linq;
 
 using Egami.VectorFormats.Odf;
@@ -316,11 +317,12 @@ internal sealed class OdgStyles
             return;
         }
 
+        OneFontWins(into, properties.Attribute(FontName) is not null, properties.Attribute(FontFamilyName) is not null);
         foreach (XAttribute attribute in properties.Attributes())
         {
             if (!attribute.IsNamespaceDeclaration)
             {
-                into[attribute.Name] = attribute.Value;
+                Set(into, attribute.Name, attribute.Value);
             }
         }
 
@@ -330,12 +332,48 @@ internal sealed class OdgStyles
     /// <summary>Copies a style's properties over <paramref name="into"/>, as a style over what it refines.</summary>
     public static void Overlay(Dictionary<XName, string> into, IReadOnlyDictionary<XName, string> over)
     {
+        OneFontWins(into, over.ContainsKey(FontName), over.ContainsKey(FontFamilyName));
         foreach ((XName key, string value) in over)
         {
-            into[key] = value;
+            Set(into, key, value);
         }
 
         OneColorWins(into, over.ContainsKey(FoNs + "color"), over.GetValueOrDefault(UseWindowColor), over.ContainsKey(Opacity));
+    }
+
+    private static readonly XName FontName = StyleNs + "font-name";
+    private static readonly XName FontFamilyName = FoNs + "font-family";
+    private static readonly XName FontSize = FoNs + "font-size";
+
+    // A percentage font size is a share of the size it refines (XSL), so it is taken of that size where the two meet.
+    private static void Set(Dictionary<XName, string> into, XName name, string value)
+    {
+        if (name == FontSize && value.EndsWith('%') && into.TryGetValue(name, out string? below) && OdfUnits.Percent(value) is { } share)
+        {
+            if (below.EndsWith('%') && OdfUnits.Percent(below) is { } outer)
+            {
+                value = (outer * share / 100).ToString("R", CultureInfo.InvariantCulture) + "%";
+            }
+            else if (OdfUnits.Length(below) is { } points)
+            {
+                value = (points * share / 100).ToString("R", CultureInfo.InvariantCulture) + "pt";
+            }
+        }
+
+        into[name] = value;
+    }
+
+    // style:font-name and fo:font-family both name the face: the nearer style's stands, whichever it wrote.
+    private static void OneFontWins(Dictionary<XName, string> into, bool setsName, bool setsFamily)
+    {
+        if (setsFamily && !setsName)
+        {
+            into.Remove(FontName);
+        }
+        else if (setsName && !setsFamily)
+        {
+            into.Remove(FontFamilyName);
+        }
     }
 
     /// <summary>A font family as written in svg:font-family or fo:font-family, without the quotes a family with spaces may carry.</summary>

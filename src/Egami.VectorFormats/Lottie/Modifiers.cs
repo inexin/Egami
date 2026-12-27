@@ -234,6 +234,13 @@ internal static class Modifiers
             Corner(s + 1, direction);
         }
 
+        if (contour.Closed && points[^1] != points[0])
+        {
+            // An odd number of turns round the outline leaves the last corner on the other side of the first: a straight side
+            // joins them, so the closed outline ends where it starts.
+            points.AddRange([points[^1], points[0], points[0]]);
+        }
+
         return new Contour(points, contour.Closed) { Compound = contour.Compound };
     }
 

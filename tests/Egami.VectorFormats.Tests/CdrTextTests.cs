@@ -355,7 +355,7 @@ public class CdrTextTests
         List<byte> b = [.. U32(0), .. Zeros(37), .. U32(1), .. U32(8), .. Zeros(48), .. U32(0), .. Zeros(8), .. Zeros(16), .. U32(0)];
         b.AddRange([.. U32(1), .. U32(0), 0, .. U32((uint)json.Length), .. json, .. U32(1), .. U16(0), .. U16(0), .. U16(0)]);
         b.AddRange([.. U32(2), .. BitConverter.GetBytes(1UL), .. BitConverter.GetBytes(1UL), .. U32(4), .. Encoding.Unicode.GetBytes("ok"), 0]);
-        (List<uint> frames, List<CdrTextParagraph> paragraphs) = CdrText.Read([.. b], 1700, _ => null);
+        (List<uint> frames, List<CdrTextParagraph> paragraphs) = CdrText.Read([.. b], 1700);
 
         Assert.Equal([8u], frames);
         CdrTextParagraph paragraph = Assert.Single(paragraphs);

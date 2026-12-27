@@ -206,11 +206,12 @@ internal static class Trimmer
             {
                 float[] lengths = Measure(contour);
                 float total = lengths[^1];
+                int before = result.Count;
                 Cut(contour, lengths, from * total, MathF.Min(from + span, 1) * total, result, continueFrom: null);
                 if (from + span > 1)
                 {
                     // On a closed outline the part past the end goes on from the start.
-                    Cut(contour, lengths, 0, (from + span - 1) * total, result, contour.Closed && result.Count > 0 ? result[^1] : null);
+                    Cut(contour, lengths, 0, (from + span - 1) * total, result, contour.Closed && result.Count > before ? result[^1] : null);
                 }
             }
 

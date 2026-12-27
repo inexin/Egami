@@ -20,7 +20,8 @@ Loading is lenient. Anything the reader leaves out or draws differently is a war
 [diagnostics catalog](../diagnostics.md) lists them): a linked picture, an embedded chart with no replacement picture, a 3D scene,
 a form control. A file that is not a drawing or is broken past reading throws an `EgamiException`, and a file of any size or
 shape finishes: `VectorLoadOptions.Context` sets the limits (the package's size, what its parts inflate to) and the diagnostics
-handler. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
+handler. A package whose entries' headers claim more than `MaxTotalBytes` together is refused before any is read; the same
+goes for the ZIP files of CorelDRAW. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
 first four in proportion to `MaxTotalBytes`: past a limit `Load` throws a `LimitExceededException`, except that further
 pictures are left out with an `Odg.PictureSkipped` warning.
 
@@ -46,9 +47,12 @@ What a page draws:
   multi-colour stops), hatches, tiled or stretched bitmaps, opacity and transparency gradients.
 - Lines with widths, dashes, joins, caps and line ends (markers); shadows, blurred or not; glow.
 - Text in shapes and text boxes: paragraphs, lists with bullets and numbers, spans with fonts, sizes, weights, colours,
-  underlines, strike-through, superscript and subscript, set through Egami.Fonts with wrapping and alignment.
-- Pictures: PNG, JPEG and every raster format Egami reads, SVG, EMF and WMF, in the package or as `office:binary-data`, with
-  cropping, mirroring, opacity and greyscale; an object's replacement picture where the object itself is not drawn.
+  underlines, strike-through, superscript and subscript, set through Egami.Fonts with wrapping and alignment; exact,
+  proportional and minimum line heights and space between lines; lists that start at a number, show the numbers of the
+  levels above or go on from the list before; page number, page count and page name fields.
+- Pictures: PNG, JPEG and every raster format Egami reads, SVG, EMF and WMF, in the package or as `office:binary-data`,
+  stretched to their frame, with cropping, mirroring, opacity and greyscale (black and white draws in greys); an object's
+  replacement picture where the object itself is not drawn.
 
 Not drawn in this preview: Fontwork (laid out as ordinary text), real 3D scenes, tables, form controls and media; each is a
 warning.
@@ -60,6 +64,7 @@ replaced by a metric-compatible open font where one exists (Arial by Liberation 
 Serif or Tinos, Courier New by Liberation Mono or Cousine, Calibri by Carlito, Cambria by Caladea), then by your
 `FontSubstitutions`, then by the generic family; each substitution is an `Odg.FontSubstituted` warning. Drawings from
 LibreOffice name Liberation and DejaVu faces, which Windows lacks: add Egami.Fonts.Substitutes to `Fonts` on a server.
+Text inside an SVG picture uses `Fonts` too, when you give them, but not `FontSubstitutions`.
 
 ## Layers
 
@@ -100,7 +105,7 @@ What a page draws:
   with a `Cdr.PaletteColor` warning, as Corel's palette tables are not shipped.
 - Bitmaps, in colour, grey or 1-bit, clipped to their outline.
 - Artistic and paragraph text through Egami.Fonts: fonts with their charsets (8-bit text in its code page, the Symbol font
-  as Greek and signs), sizes, bold and italic, colours, character outlines, raised and lowered runs, alignment, line and
+  as Greek and signs), sizes, bold and italic, colours (text with no fill is not filled), character outlines, raised and lowered runs, alignment, line and
   paragraph spacing and indents, from the runs and the style table. Paragraph text wraps in its frame, and linked frames
   draw their text in the last one; text fitted to a path keeps each character's place and angle.
 - The thumbnail the file keeps, as `Thumbnail`.

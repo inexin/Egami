@@ -77,12 +77,13 @@ internal sealed class TextSetting
                     width -= letters[i].Advance + document.Tracking;
                 }
 
+                // Tracking opens a gap after each letter in the order they stand, which is not the order they are read in
+                // right-to-left text.
                 int count = 0;
-                for (int i = first; i < letters.Count; i++)
+                foreach (TextLetter letter in VisualOrder(letters, first))
                 {
-                    // Tracking opens a gap after each letter; the letters stand in the order they are read.
-                    letters[i].X += document.Tracking * count++;
-                    width += letters[i].Advance + document.Tracking;
+                    letter.X += document.Tracking * count++;
+                    width += letter.Advance + document.Tracking;
                 }
 
                 widths.Add(count > 0 ? width - document.Tracking : 0);
@@ -95,6 +96,20 @@ internal sealed class TextSetting
             LineWidths = [.. widths],
             Ascent = (font?.Ascent ?? 75) * document.Size / 100,
         };
+    }
+
+    // The letters from first on, left to right. Left-to-right text stands in that order already and is not copied.
+    private static IEnumerable<TextLetter> VisualOrder(List<TextLetter> letters, int first)
+    {
+        for (int i = first + 1; i < letters.Count; i++)
+        {
+            if (letters[i].X < letters[i - 1].X)
+            {
+                return letters.Skip(first).OrderBy(l => l.X).ToArray();
+            }
+        }
+
+        return letters.Count == first ? [] : letters.GetRange(first, letters.Count - first);
     }
 
     // Splits a paragraph at spaces so that its lines fit the box; a word wider than the box is cut.

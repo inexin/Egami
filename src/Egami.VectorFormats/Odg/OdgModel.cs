@@ -63,6 +63,14 @@ internal sealed class OdgShape : OdgItem
 
     /// <summary>Gets or sets extra lines drawn with the stroke but never filled, such as a measure's guides.</summary>
     public List<Path>? Guides { get; set; }
+
+    /// <summary>A copy of the shape with another text.</summary>
+    public OdgShape With(OdgText text)
+    {
+        OdgShape copy = (OdgShape)MemberwiseClone();
+        copy.Text = text;
+        return copy;
+    }
 }
 
 /// <summary>A fill and its opacity: uniform, or a transparency gradient.</summary>
@@ -125,7 +133,15 @@ internal enum OdgColorMode
 /// <summary>The text of a shape, and where it goes.</summary>
 internal sealed class OdgText
 {
-    public List<OdgParagraph> Paragraphs { get; } = [];
+    public List<OdgParagraph> Paragraphs { get; private set; } = [];
+
+    /// <summary>A copy of the text with other paragraphs.</summary>
+    public OdgText With(List<OdgParagraph> paragraphs)
+    {
+        OdgText copy = (OdgText)MemberwiseClone();
+        copy.Paragraphs = paragraphs;
+        return copy;
+    }
 
     /// <summary>Gets or sets the text area in the shape's box, padding taken off.</summary>
     public RectF Area { get; set; }
@@ -155,7 +171,15 @@ internal readonly record struct OdgCharacterPlace(float X, float Y, float Rotati
 /// <summary>A paragraph: its runs and its layout.</summary>
 internal sealed class OdgParagraph
 {
-    public List<OdgRun> Runs { get; } = [];
+    public List<OdgRun> Runs { get; private set; } = [];
+
+    /// <summary>A copy of the paragraph with other runs.</summary>
+    public OdgParagraph With(List<OdgRun> runs)
+    {
+        OdgParagraph copy = (OdgParagraph)MemberwiseClone();
+        copy.Runs = runs;
+        return copy;
+    }
 
     public required OdgRunStyle Style { get; init; }
 
@@ -205,8 +229,20 @@ internal sealed class OdgParagraph
     public float LabelIndent { get; set; }
 }
 
-/// <summary>A run of text in one style.</summary>
-internal sealed record OdgRun(string Text, OdgRunStyle Style);
+/// <summary>
+/// A run of text in one style. A field's text depends on the page it is shown on: the run holds the text the file saved until
+/// the page puts in its own.
+/// </summary>
+internal sealed record OdgRun(string Text, OdgRunStyle Style, OdgField Field = OdgField.None, string? NumberFormat = null);
+
+/// <summary>A field that shows something of the page.</summary>
+internal enum OdgField
+{
+    None,
+    PageNumber,
+    PageCount,
+    PageName,
+}
 
 /// <summary>A run's formatting, resolved.</summary>
 internal sealed record OdgRunStyle(

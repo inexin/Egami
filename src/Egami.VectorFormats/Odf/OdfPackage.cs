@@ -201,6 +201,7 @@ internal sealed class OdfPackage
                 throw new LimitExceededException("MaxEntries", MaxEntries, zip.Entries.Count);
             }
 
+            CheckClaimedLengths(zip, Limit);
             long total = 0;
             foreach (ZipArchiveEntry entry in zip.Entries)
             {
@@ -264,6 +265,25 @@ internal sealed class OdfPackage
             ?? throw Corrupt("the OpenDocument package has no content.xml.");
         Styles = GetFile("styles.xml") is { } styles ? LoadXml(styles, "styles.xml") : null;
         Settings = GetFile("settings.xml") is { } settings ? LoadXml(settings, "settings.xml") : null;
+    }
+
+    /// <summary>
+    /// Refuses a package whose entries' headers give more than <paramref name="room"/> bytes together, before any entry is read.
+    /// </summary>
+    internal static void CheckClaimedLengths(ZipArchive zip, long room)
+    {
+        long claimed = 0;
+        foreach (ZipArchiveEntry entry in zip.Entries)
+        {
+            if (!entry.FullName.EndsWith('/'))
+            {
+                claimed += Math.Min(entry.Length, long.MaxValue - claimed);
+                if (claimed > room)
+                {
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), room, claimed);
+                }
+            }
+        }
     }
 
     /// <summary>Inflates one entry, refusing more than <paramref name="room"/> bytes whatever its header claims.</summary>

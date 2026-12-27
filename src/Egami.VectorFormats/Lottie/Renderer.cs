@@ -560,6 +560,7 @@ internal sealed partial class Renderer(Document document)
     private List<Contour> Collect(ShapeItem[] items, int limit, double frame)
     {
         List<Contour> result = [];
+        long points = 0;
         for (int i = 0; i < items.Length; i++)
         {
             ShapeItem item = items[i];
@@ -570,6 +571,7 @@ internal sealed partial class Renderer(Document document)
                 if (item.Kind != ShapeKind.Repeater || i < limit)
                 {
                     result = Modify(result, item, frame);
+                    points = Modifiers.Points(result);
                 }
 
                 continue;
@@ -592,9 +594,10 @@ internal sealed partial class Renderer(Document document)
                 {
                     Count(contour.Points.Count);
                     result.Add(contour.Transform(matrix));
+                    points += contour.Points.Count;
                 }
 
-                Modifiers.Check(Modifiers.Points(result));
+                Modifiers.Check(points);
                 continue;
             }
 
@@ -618,6 +621,7 @@ internal sealed partial class Renderer(Document document)
             {
                 Count(made.Points.Count);
                 result.Add(item.Reversed ? made.Reverse() : made);
+                points += made.Points.Count;
             }
         }
 
@@ -848,16 +852,16 @@ internal sealed partial class Renderer(Document document)
             return plain;
         }
 
-        // Both lists rise, so one walk meets every offset of either once, in order.
+        // Both lists rise, so one walk meets every offset of either once, in order. Where a list holds an offset twice, a hard
+        // edge, the colours and opacities just before it and just after it each make a stop there.
         List<GradientStop> stops = [];
         for (int c = 0, o = 0; c < colors || o < alphas;)
         {
             float offset = o >= alphas || (c < colors && colorAt[c] <= alphaAt[o]) ? colorAt[c] : alphaAt[o];
             (int a, int b, float f) = Between(colorAt, c, offset);
-            float Channel(int channel) => Unit(float.Lerp(values[(a * 4) + channel], values[(b * 4) + channel], f));
             (int x, int y, float g) = Between(alphaAt, o, offset);
-            float alpha = Unit(float.Lerp(values[(colors * 4) + (x * 2) + 1], values[(colors * 4) + (y * 2) + 1], g));
-            stops.Add(new GradientStop(offset, new RgbaF32(Channel(1), Channel(2), Channel(3), alpha)));
+            RgbaF32 before = At(a, b, f, x, y, g);
+            int firstColor = c, firstAlpha = o;
             while (c < colors && colorAt[c] <= offset)
             {
                 c++;
@@ -867,9 +871,34 @@ internal sealed partial class Renderer(Document document)
             {
                 o++;
             }
+
+            // Just after the offset each list holds its last stop there, or, without one there, what it held just before.
+            if (c > firstColor)
+            {
+                (a, b, f) = (c - 1, c - 1, 0);
+            }
+
+            if (o > firstAlpha)
+            {
+                (x, y, g) = (o - 1, o - 1, 0);
+            }
+
+            RgbaF32 after = At(a, b, f, x, y, g);
+            stops.Add(new GradientStop(offset, before));
+            if (after != before && (c - firstColor > 1 || o - firstAlpha > 1))
+            {
+                stops.Add(new GradientStop(offset, after));
+            }
         }
 
         return [.. stops];
+
+        RgbaF32 At(int a, int b, float f, int x, int y, float g)
+        {
+            float Channel(int channel) => Unit(float.Lerp(values[(a * 4) + channel], values[(b * 4) + channel], f));
+            float alpha = Unit(float.Lerp(values[(colors * 4) + (x * 2) + 1], values[(colors * 4) + (y * 2) + 1], g));
+            return new RgbaF32(Channel(1), Channel(2), Channel(3), alpha);
+        }
     }
 
     // The stops around an offset, where after is the first stop not before it.
