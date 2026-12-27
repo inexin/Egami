@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
 using Egami.Formats.Ico;
@@ -45,7 +46,7 @@ internal sealed partial class EpsReader
         int channels = image.Mode switch { 3 => 3, 4 => 4, _ => 1 };
         int stored = channels + image.PadChannels;
         long rowBytes = (((long)image.Width * image.Depth) + 7) / 8;
-        bool interleaved = image.BlockSize == 1 && image.Depth == 8 && stored > 1;
+        bool interleaved = image.BlockSize == 1 && image.Depth == 8;
         if (!interleaved && image.BlockSize != rowBytes)
         {
             throw new CorruptDataException(EpsFormat.Info.Name, -1, $"The %ImageData block size {image.BlockSize} is neither 1 nor a row's {rowBytes} bytes.");
@@ -137,9 +138,57 @@ internal sealed partial class EpsReader
 
     /// <summary>
     /// Returns Photoshop's image as a JPEG stream when the data after its start line is one (FF D8 FF), binary or hex, or null.
-    /// A hex stream runs to the first line that is not hex.
+    /// A hex stream runs to the first line that is not hex. Raw samples may begin with those bytes too: where
+    /// <c>%ImageData</c> says binary or hex and the data is long enough to be the samples, it is taken for a JPEG only if the
+    /// JPEG's frame header gives the image's size.
     /// </summary>
     private static ReadOnlyMemory<byte>? Jpeg(EpsFile file)
+    {
+        if (JpegStream(file) is not ReadOnlyMemory<byte> jpeg)
+        {
+            return null;
+        }
+
+        PhotoshopImageSection image = file.Photoshop!;
+        if (image.Encoding is not (1 or 2) || HasFrame(jpeg.Span, image.Width, image.Height))
+        {
+            return jpeg;
+        }
+
+        int channels = image.Mode switch { 3 => 3, 4 => 4, _ => 1 };
+        double samples = (double)((((long)image.Width * image.Depth) + 7) / 8) * (channels + image.PadChannels) * image.Height;
+        ReadOnlySpan<byte> data = file.PostScript.Span[image.DataStart..];
+        long held = image.Encoding == 2 ? EpsFile.CountHex(data) / 2 : data.Length;
+        // A bare null would convert to empty memory here.
+        return held >= samples ? default(ReadOnlyMemory<byte>?) : jpeg;
+    }
+
+    /// <summary>Returns whether a JPEG stream's frame header, found by walking its marker segments, gives this size.</summary>
+    private static bool HasFrame(ReadOnlySpan<byte> jpeg, int width, int height)
+    {
+        int at = 2;
+        while (at + 9 <= jpeg.Length && jpeg[at] == 0xFF)
+        {
+            byte marker = jpeg[at + 1];
+            if (marker == 0xFF)
+            {
+                at++;
+                continue;
+            }
+
+            if (marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC))
+            {
+                return BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 5)..]) == height && BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 7)..]) == width;
+            }
+
+            at += 2 + BinaryPrimitives.ReadUInt16BigEndian(jpeg[(at + 2)..]);
+        }
+
+        return false;
+    }
+
+    /// <summary>Returns the data after the start line as a JPEG stream, if it begins as one.</summary>
+    private static ReadOnlyMemory<byte>? JpegStream(EpsFile file)
     {
         PhotoshopImageSection image = file.Photoshop!;
         ReadOnlyMemory<byte> data = file.PostScript[image.DataStart..];

@@ -1,5 +1,6 @@
 using System.Buffers.Binary;
 
+using Egami.Formats.Ico;
 using Egami.Formats.Png;
 using Egami.Metadata;
 using Egami.Operations;
@@ -120,7 +121,7 @@ internal sealed class IcnsWriter : IFormatWriter, IMultiImageWriter
     /// <summary>Encodes one entry as an 8-bit RGBA PNG: the first frame, resized and centred on transparency when it is not that size.</summary>
     private static byte[] Encode(Raster source, int size, IcnsWriterOptions options)
     {
-        Raster<Rgba8> rgba = source.As<Rgba8>();
+        Raster<Rgba8> rgba = IcoWriter.FirstFrame(source);
         try
         {
             if (source.Width != size || source.Height != size)

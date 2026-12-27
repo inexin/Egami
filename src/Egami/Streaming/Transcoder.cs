@@ -223,7 +223,7 @@ internal static class Transcoder
         long start = input.CanSeek ? input.Position : 0;
         TranscodePlan plan;
         FormatInfo inputFormat;
-        using (RasterDecoder probe = RasterDecoder.Open(source, context, options, owned: null))
+        using (RasterDecoder probe = RasterDecoder.Open(source, context, options, owned: null, cancellationToken: cancellationToken))
         {
             probe.Quiet = true;
             span.Tag(probe.Info);
@@ -246,7 +246,7 @@ internal static class Transcoder
             return;
         }
 
-        using RasterDecoder decoder = RasterDecoder.Open(source, context, plan.Options, owned: null);
+        using RasterDecoder decoder = RasterDecoder.Open(source, context, plan.Options, owned: null, cancellationToken: cancellationToken);
         decoder.WithNaturalType(new Work(decoder, plan, target, context, cancellationToken));
     }
 

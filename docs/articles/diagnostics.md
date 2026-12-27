@@ -287,6 +287,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | --- | --- | --- |
 | `Ani.ChunkPastEnd` | Warning | An animated cursor's chunk, or a frame in its `fram` list, runs past the end of the file or the list; the bytes that are there were read |
 | `Ani.ChunkRepeated` | Warning | An animated cursor has a second `anih` header or `fram` list; the first was used |
+| `Ani.ColorMismatch` | Warning | A frame of an animated cursor has another color profile or color space than the first; the animation carries the first frame's |
 | `Ani.FrameCount` | Warning | An animated cursor's header gives a frame count its `fram` list contradicts; the frames in the list were used |
 | `Ani.FrameDamaged` | Warning | A frame of an animated cursor cannot be read or decoded; the steps that show it were left out |
 | `Ani.HeaderSize` | Warning | An animated cursor's `anih` header is not 36 bytes, or says it is not; its first 36 bytes were read |
@@ -413,7 +414,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Heif.TrailingData` | Warning | A HEIF (AVIF) file has data after its last whole top-level box that does not form a box; it was ignored |
 | `Heif.UnknownLocatedItem` | Warning | A HEIF (AVIF) iloc box locates an item that has no iinf entry; it was ignored |
 | `Icc.Unusable` | Warning | The embedded ICC profile is damaged or of a kind Egami cannot use; colors are read as if it were absent |
-| `Icns.ElementCut` | Warning | An ICNS element's length runs past the end of the file; it and the elements after it were skipped |
+| `Icns.ElementCut` | Warning | An ICNS element's length runs past the end of the file, so it and the elements after it were skipped; or a PNG element's header gives no usable size, so it was skipped |
 | `Icns.EntryDamaged` | Warning | The ICNS entry Load picked could not be decoded; the next best was loaded |
 | `Icns.Truncated` | Warning | An ICNS file is shorter than its header says |
 | `Ico.DirectoryMismatch` | Warning | An icon's directory gives a size its entry's own header contradicts; the header's was used |
@@ -456,6 +457,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Jxl.ExifDropped` | Warning | A JPEG XL Exif box's TIFF header offset is missing or points past the box; the box was dropped |
 | `Jxl.GainMapDropped` | Warning | A JPEG XL jhgm gain map box is damaged, or its metadata or map cannot be read; the SDR image loads without it |
 | `Jxl.IccProfileIgnored` | Warning | A JPEG XL ICC profile is for neither RGB nor gray and the image has no black channel; it was left aside |
+| `Jxl.IccProfileUnusable` | Warning | A JPEG XL ICC profile cannot be used to convert colors, and the pixels need no conversion; it was kept as it is |
 | `Jxl.LevelInvalid` | Warning | A JPEG XL jxll box holds a level other than 5 or 10; it is ignored |
 | `Jxl.RegionGroups` | Debug | How many of a JPEG XL frame's pass groups ReaderOptions.Region needed; the others were not decoded |
 | `Jxl.TrailingData` | Warning | A JPEG XL file ends with bytes after its last box that do not make a whole box; they were ignored |

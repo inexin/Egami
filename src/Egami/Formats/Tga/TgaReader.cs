@@ -252,6 +252,31 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
         return new Bgra8(scale[v & 31], scale[(v >> 5) & 31], scale[(v >> 10) & 31], alpha && (v & 0x8000) == 0 ? (byte)0 : (byte)255);
     }
 
+    /// <summary>Returns whether a pixel layout keeps alpha at 8 bits or more.</summary>
+    private static bool HoldsAlpha(PixelLayoutInfo layout) => layout.HasAlpha && (layout.ChannelBits.IsEmpty || layout.ChannelBits[^1] >= 8);
+
+    private static Raster<TPixel> ConvertFrom<TPixel>(EgamiInput input, Raster<Bgra8> source)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        Raster<TPixel> raster = input.CreateRaster<TPixel>(source.Width, source.Height);
+        try
+        {
+            for (int y = 0; y < source.Height; y++)
+            {
+                input.CancellationToken.ThrowIfCancellationRequested();
+                PixelConvert.Convert<Bgra8, TPixel>(source.Row(y), raster.Row(y));
+            }
+
+            raster.Metadata.ReplaceWith(source.Metadata);
+            return raster;
+        }
+        catch
+        {
+            raster.Dispose();
+            throw;
+        }
+    }
+
     /// <summary>Gets round(v × 255 / 31) for 5-bit values.</summary>
     private static ReadOnlySpan<byte> Scale5 =>
     [
@@ -261,6 +286,15 @@ internal sealed partial class TgaReader : IFormatReader, IMetadataReader
     private static Raster<TPixel> Decode<TPixel>(EgamiInput input, ReaderOptions options, Header header)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
+        // An alpha type found only after the pixels may say they are premultiplied, and dividing that out needs their alpha: a
+        // pixel type that cannot hold 8 bits of it is converted to from a decode that can.
+        bool alphaTypeLater = header.FooterAfterPixels || (header.Rle && header.AlphaChangesPixels);
+        if (alphaTypeLater && header.HasAlphaBits && header.AttributeBits > 0 && !HoldsAlpha(TPixel.Layout))
+        {
+            using Raster<Bgra8> full = Decode<Bgra8>(input, options, header);
+            return ConvertFrom<TPixel>(input, full);
+        }
+
         Raster<TPixel> raster = input.CreateRaster<TPixel>(header.Width, header.Height);
         try
         {
