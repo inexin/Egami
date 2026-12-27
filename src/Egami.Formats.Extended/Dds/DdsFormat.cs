@@ -161,7 +161,7 @@ internal sealed class StoredMips
     /// Gets or sets the CRC-32 of mip 0's decoded rows: a write to the pixels that no operation saw (a canvas, a row) shows
     /// against it.
     /// </summary>
-    public ulong Checksum { get; set; }
+    public uint Checksum { get; set; }
 
     /// <summary>Gets or sets the bytes, or <see langword="null"/> until the load has read them.</summary>
     public byte[]? Bytes { get; set; }

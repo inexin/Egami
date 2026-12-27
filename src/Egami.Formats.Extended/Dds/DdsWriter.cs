@@ -1,6 +1,7 @@
 using System.Buffers.Binary;
 using System.Runtime.InteropServices;
 
+using Egami.Formats;
 using Egami.Formats.Extended.Textures;
 using Egami.Formats.Extended.Textures.Blocks;
 using Egami.Metadata;
@@ -453,14 +454,14 @@ internal sealed class DdsWriter : IFormatWriter, IMultiImageWriter, ITextureWrit
         _ => false,
     };
 
-    private static bool Matches<TPixel>(Raster raster, ulong checksum)
+    private static bool Matches<TPixel>(Raster raster, uint checksum)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         Raster<TPixel> pixels = raster as Raster<TPixel> ?? raster.As<TPixel>();
-        ulong sum = 0;
+        uint crc = 0;
         for (int y = 0; y < pixels.Height; y++)
         {
-            sum = PixelChecksum.Add(sum, MemoryMarshal.AsBytes(pixels.Row(y)));
+            crc = Crc32.Update(crc, MemoryMarshal.AsBytes(pixels.Row(y)));
         }
 
         if (!ReferenceEquals(pixels, raster))
@@ -468,7 +469,7 @@ internal sealed class DdsWriter : IFormatWriter, IMultiImageWriter, ITextureWrit
             pixels.Dispose();
         }
 
-        return sum == checksum;
+        return crc == checksum;
     }
 
     private static byte[] Bytes<TPixel>(Raster<TPixel> raster)

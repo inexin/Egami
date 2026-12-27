@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.Runtime.InteropServices;
 
+using Egami.Formats;
 using Egami.Formats.Extended.Textures;
 using Egami.Metadata;
 using Egami.Pixels;
@@ -175,7 +176,7 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
         private readonly bool _reconstructZ;
         private readonly bool _unpremultiply;
         private readonly StoredMips? _mips;
-        private ulong _checksum;
+        private uint _checksum;
         private readonly IMemoryOwner<byte> _stored;
         private readonly IMemoryOwner<byte>? _strip;
         private readonly int _pixelBytes;
@@ -299,7 +300,7 @@ internal sealed class DdsReader : ExtendedReader, IMultiImageReader
 
             if (_mips is not null)
             {
-                _checksum = PixelChecksum.Add(y == 0 ? 0 : _checksum, pixels);
+                _checksum = Crc32.Update(y == 0 ? 0 : _checksum, pixels);
             }
 
             return true;
