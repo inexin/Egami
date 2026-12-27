@@ -184,13 +184,20 @@ public abstract partial class YuvRaster
             Formats.Jpeg.JpegWriterOptions jpeg = options as Formats.Jpeg.JpegWriterOptions ?? new Formats.Jpeg.JpegWriterOptions { StripMetadata = options?.StripMetadata ?? false };
             // JPEG files here are 4:2:0, 4:2:2, 4:4:4 or gray: 4:1:1 is written as 4:2:2 and 4:1:0 as 4:2:0.
             ChromaFormat chroma = ChromaFormat switch { ChromaFormat.Yuv411 => ChromaFormat.Yuv422, ChromaFormat.Yuv410 => ChromaFormat.Yuv420, _ => ChromaFormat };
-            if (this is YuvRaster<byte> planes && chroma == ChromaFormat && Color.Matrix == YuvMatrix.Bt601 && Color.Range == YuvRange.Full)
+            // JPEG has no alpha: with a background set, transparent pixels are put on it first, which takes a trip through RGB.
+            Rgba8? background = HasAlpha ? jpeg.Background : null;
+            if (background is null && this is YuvRaster<byte> planes && chroma == ChromaFormat && Color.Matrix == YuvMatrix.Bt601 && Color.Range == YuvRange.Full)
             {
                 Formats.Jpeg.JpegWriter.WritePlanes(planes, stream, jpeg);
                 return;
             }
 
-            using Raster rgb = BitDepth == 8 ? ToRaster<Rgb8>() : ToRaster<Rgba16>();
+            using Raster rgb = BitDepth == 8 && background is null ? ToRaster<Rgb8>() : BitDepth == 8 ? ToRaster<Rgba8>() : ToRaster<Rgba16>();
+            if (background is Rgba8 color)
+            {
+                rgb.Apply(o => o.Flatten(color));
+            }
+
             using YuvRaster<byte> converted = FromRaster(rgb, chroma, YuvColor.Jpeg);
             Formats.Jpeg.JpegWriter.WritePlanes(converted, stream, jpeg);
             return;

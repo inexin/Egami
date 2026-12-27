@@ -95,7 +95,8 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
         };
         bool lossless = options.Lossless ?? false;
         // An AV1 frame codes at most 65536 samples a side: larger planes are written as a grid.
-        (int cellWidth, int cellHeight) = width <= 65536 && height <= 65536 ? (width, height) : GridCells(width, height, yuv.ChromaFormat, null);
+        (int cellWidth, int cellHeight) = options.GridTileSize is null && width <= 65536 && height <= 65536 ? (width, height)
+            : GridCells(width, height, yuv.ChromaFormat, options.GridTileSize);
         CodedImage colorStream = CodedImage.Encode(color, cellWidth, cellHeight, new Av1EncoderSettings
         {
             Lossless = lossless,
@@ -126,7 +127,7 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
 
         // A map the planes have since been cropped or turned away from is left out.
         GainMapItem? gainMap = !options.StripMetadata && yuv.Metadata.GainMap is GainMap map && Jpeg.JpegGainMapWriter.Fits(map, width, height)
-            ? EncodeGainMap(map, options, context.MaxParallelism, primaries, options.GainMapQuality ?? options.Quality)
+            ? EncodeGainMap(map, options, context, primaries, options.GainMapQuality ?? options.Quality)
             : null;
         WriteFile(output, width, height, colorStream, alphaStream, primaries, transfer, matrix, extras, gainMap, evenGrid: true);
 
@@ -258,10 +259,23 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
     /// <summary>
     /// Codes a gain map: one channel as a 4:0:0 image, three as 4:4:4 with the identity matrix, at <paramref name="quality"/> (the
     /// image's unless <see cref="AvifWriterOptions.GainMapQuality"/> sets it; 100 there is lossless, as avifenc --qgain-map 100). The
-    /// alternate rendition is described as libavif's encoder describes it: the base's primaries, with PQ when it is the HDR one.
+    /// alternate rendition is described as libavif's encoder describes it: the base's primaries, or the alternate profile's when
+    /// the map works in that color space, with PQ when it is the HDR one.
     /// </summary>
-    private static GainMapItem EncodeGainMap(GainMap map, AvifWriterOptions options, int parallelism, int primaries, int quality)
+    private static GainMapItem EncodeGainMap(GainMap map, AvifWriterOptions options, EgamiContext context, int primaries, int quality)
     {
+        if (!map.Info.UseBaseColorSpace && map.Info.AlternateProfile is ColorProfile alternate)
+        {
+            if (alternate.Primaries is ColorPrimaries theirs && ColorProfile.Create(theirs, TransferFunction.Srgb).ToCodePoints() is ColorCodePoints coded)
+            {
+                primaries = coded.Primaries;
+            }
+            else
+            {
+                SaveLosses.Report(context, "Avif.AlternateColorNotWritten", "The gain map's alternate color space has no H.273 primaries; the file names the base's, so its HDR colors can differ.");
+            }
+        }
+
         int n = map.Width * map.Height;
         byte[] pixels = map.Pixels;
         int channels = map.Channels;
@@ -296,7 +310,7 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
             Lossless = options.GainMapQuality is int chosen ? chosen == 100 : options.Lossless == true,
             QIndex = QIndexFor(quality),
             Effort = options.Effort,
-            Parallelism = parallelism,
+            Parallelism = context.MaxParallelism,
         });
         return new GainMapItem(stream, map.Width, map.Height, map.Info, primaries, map.Info.BaseRenditionIsHdr ? 13 : 16);
     }

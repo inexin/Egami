@@ -108,6 +108,8 @@ public sealed partial class YuvRaster<TSample>
         CopyArea(U, result.U, rect.X / sx, rect.Y / sy);
         CopyArea(V, result.V, rect.X / sx, rect.Y / sy);
         UpdateExif(result.Metadata, rect.Width, rect.Height);
+            Size input = new(Width, Height);
+            Operations.Geometry.ExifUpkeep.Subject(result.Metadata, Operations.Geometry.SubjectMap.Crop(rect), input);
         return result;
 
         static void CopyArea(YuvPlane<TSample>? from, YuvPlane<TSample>? to, int x, int y)
@@ -136,7 +138,10 @@ public sealed partial class YuvRaster<TSample>
         try
         {
             ResizePlanes(result, filter);
+            Size input = new(Width, Height);
             UpdateExif(result.Metadata, width, height);
+            Operations.Geometry.ExifUpkeep.Subject(
+                result.Metadata, Operations.Geometry.SubjectMap.Resize(input, 0, 0, Width, Height, new Size(width, height)), input);
             return result;
         }
         catch

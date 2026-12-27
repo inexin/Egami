@@ -13,8 +13,10 @@ public abstract partial class YuvRaster
     /// Returns a new raster turned clockwise by a multiple of 90°, plane by plane, with no conversion and no filtering of luma or
     /// alpha. A quarter turn swaps the width and height. 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma turns exactly; 4:2:2 and 4:1:1
     /// chroma, subsampled across only, is turned and then resampled to the new raster's chroma size, since no chroma format
-    /// subsamples down only. Chroma siting is kept as it is, so a picture with an odd width or height can shift its chroma by
-    /// half a chroma sample.
+    /// subsamples down only. Chroma siting is kept as it is and the chroma samples are not filtered, so chroma can move
+    /// against luma: by half a chroma sample along a mirrored axis where centered chroma has an odd width or height, or where
+    /// co-sited chroma (<see cref="Pixels.ChromaSiting.Left"/> across, <see cref="Pixels.ChromaSiting.TopLeft"/> both ways) has an even one, and
+    /// by a quarter turn of <see cref="Pixels.ChromaSiting.Left"/> planes.
     /// </summary>
     /// <param name="degrees">The turn, clockwise: 0, 90, 180, 270 or any other multiple of 90, negative turning counter-clockwise.</param>
     /// <returns>The new raster, with a copy of the metadata, EXIF orientation set to Normal and the stored size updated. The caller must dispose it.</returns>
