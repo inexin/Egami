@@ -312,6 +312,12 @@ internal sealed partial class LineBuilder
                         // anyway when nothing else can: the piece that is too wide gets a line of its own.
                         if (final && active.Count == 1 && double.IsPositiveInfinity(best.Min()))
                         {
+                            // Not at a hyphenation point past the limit of lines in a row: the line runs on to a later break.
+                            if (candidate.Auto && maxHyphens > 0 && from.Hyphens >= maxHyphens && c < candidates.Count - 1)
+                            {
+                                continue;
+                            }
+
                             Offer(from, active[a], candidate, 0, Fitness.Decent, maxHyphens, best, bestFrom, least, artificial: true);
                         }
 
