@@ -26,6 +26,9 @@ internal sealed partial class OdgReader
     /// <summary>The colour of text in the automatic colour, in the shape being read.</summary>
     private Rgba8 _windowColor = new(0, 0, 0, 255);
 
+    private const int MaxKeptStylePairs = 256;
+    private readonly Dictionary<(IReadOnlyDictionary<XName, string>, IReadOnlyDictionary<XName, string>), Dictionary<XName, string>> _over = [];
+
     // The number each list level last took, for labels that show the levels above; and what each list style's level ended
     // with, for a list that goes on from the one before.
     private readonly int[] _listNumbers = new int[MaxTextDepth + 2];
@@ -88,11 +91,27 @@ internal sealed partial class OdgReader
         return result;
     }
 
-    /// <summary>A copy of <paramref name="under"/> with <paramref name="over"/>'s properties over it.</summary>
-    private static Dictionary<XName, string> Over(IReadOnlyDictionary<XName, string> under, IReadOnlyDictionary<XName, string> over)
+    /// <summary>
+    /// <paramref name="under"/> with <paramref name="over"/>'s properties over it. Shapes mostly share their styles, so the
+    /// results of the first pairs are kept.
+    /// </summary>
+    private IReadOnlyDictionary<XName, string> Over(IReadOnlyDictionary<XName, string> under, IReadOnlyDictionary<XName, string> over)
     {
-        Dictionary<XName, string> result = new(under);
-        OdgStyles.Overlay(result, over);
+        if (over.Count == 0)
+        {
+            return under;
+        }
+
+        if (!_over.TryGetValue((under, over), out Dictionary<XName, string>? result))
+        {
+            result = new(under);
+            OdgStyles.Overlay(result, over);
+            if (_over.Count < MaxKeptStylePairs)
+            {
+                _over[(under, over)] = result;
+            }
+        }
+
         return result;
     }
 

@@ -429,12 +429,26 @@ internal static class CdrText
             CdrFont? font = (run.Style.Font ?? baseStyle.Font) is ushort f ? fonts(f) : null;
             ushort charset = run.Style.Charset ?? (run.Style.Font is not null ? font?.Charset ?? 0 : baseStyle.Charset ?? font?.Charset ?? 0);
             bool symbol = font is { Name: "Symbol" };
+
+            // ASCII reads the same in every code page but the symbol ones, so such a run stands as it is.
+            if (!symbol && charset != 2 && Ascii.IsValid(run.Text))
+            {
+                for (int i = 0; places is not null && i < run.Text.Length; i++)
+                {
+                    places.Add(position + i < paragraph.Fitted!.Count ? paragraph.Fitted[position + i] : default);
+                }
+
+                runs.Add(run);
+                position += run.Text.Length;
+                continue;
+            }
+
             StringBuilder text = new(run.Text.Length);
             for (int i = 0; i < run.Text.Length;)
             {
                 if (run.OneByte is null || !run.OneByte[i])
                 {
-                    Add(run.Text[i].ToString(), i);
+                    Add(run.Text.AsSpan(i, 1), i);
                     i++;
                     continue;
                 }
@@ -455,7 +469,8 @@ internal static class CdrText
                 {
                     for (int k = 0; k < bytes.Length; k++)
                     {
-                        Add(Symbol(bytes[k]).ToString(), i + k);
+                        char sign = Symbol(bytes[k]);
+                        Add(new ReadOnlySpan<char>(in sign), i + k);
                     }
                 }
                 else if (places is null)
@@ -477,7 +492,7 @@ internal static class CdrText
             runs.Add(new CdrTextRun(text.ToString(), run.Style));
             position += run.Text.Length;
 
-            void Add(string characters, int source)
+            void Add(ReadOnlySpan<char> characters, int source)
             {
                 text.Append(characters);
                 if (places is not null)
@@ -511,9 +526,21 @@ internal static class CdrText
 
         public int Length => _text.Length;
 
-        public void OneByte(byte b) => Add(((char)b).ToString(), true);
+        public void OneByte(byte b)
+        {
+            _text.Append((char)b);
+            _oneByte.Add(true);
+            _anyByte = true;
+        }
 
-        public void Text(string characters) => Add(characters, false);
+        public void Text(string characters)
+        {
+            _text.Append(characters);
+            for (int i = 0; i < characters.Length; i++)
+            {
+                _oneByte.Add(false);
+            }
+        }
 
         public void Take(List<CdrTextRun> runs, int run, List<CdrRunStyle> styles)
         {
@@ -521,17 +548,6 @@ internal static class CdrText
             _text.Clear();
             _oneByte.Clear();
             _anyByte = false;
-        }
-
-        private void Add(string characters, bool oneByte)
-        {
-            _text.Append(characters);
-            for (int i = 0; i < characters.Length; i++)
-            {
-                _oneByte.Add(oneByte);
-            }
-
-            _anyByte |= oneByte && characters.Length > 0;
         }
     }
 
