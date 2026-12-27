@@ -135,7 +135,7 @@ public class SubsetOutputTests
     [Trait("Category", "Timing")]
     public void ManyDistinctWidthsAreChosenBetweenQuickly()
     {
-        const int Count = 40_000;
+        const int Count = 65_000;
         byte[] cff2 = MadeFonts.Cff2([.. Enumerable.Repeat(Array.Empty<byte>(), Count)]);
         byte[] hmtx = Join([.. Enumerable.Range(0, Count).Select(i => Join(U16(100 + i), U16(0)))]);
         Typeface face = Typeface.FromMemory(MadeFonts.Sfnt(
@@ -143,7 +143,7 @@ public class SubsetOutputTests
             ("head", MadeFonts.Head()), ("maxp", Join(U32(0x00005000), U16(Count))), ("hhea", MadeFonts.Hhea(Count)), ("hmtx", hmtx), ("cmap", MadeFonts.Cmap()), ("CFF2", cff2)));
         var watch = Stopwatch.StartNew();
         FontSubset subset = FontSubsetter.Subset(face, Glyphs(Count));
-        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(10), $"{watch.Elapsed}");
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(4), $"{watch.Elapsed}");
         Assert.Equal(100 + Count - 1, subset.ToTypeface().GetAdvance(Count - 1));
     }
 
@@ -152,13 +152,13 @@ public class SubsetOutputTests
     {
         // The inner composite's second component puts its point 2 on the composite's point 0, wherever the composite lies.
         byte[] inner = Join(U16(0xFFFF), U16(0), U16(0), U16(500), U16(700), U16(0x0001 | 0x0002 | 0x0020), U16(1), U16(0), U16(0), U16(0x0001), U16(1), U16(0), U16(2));
-        byte[] outer = Join(U16(0xFFFF), U16(0), U16(0), U16(1500), U16(700), U16(0x0001 | 0x0002 | 0x0020), U16(1), U16(0), U16(0), U16(0x0001 | 0x0002), U16(2), U16(1000), U16(0));
+        byte[] outer = Join(U16(0xFFFF), U16(0), U16(0), U16(1500), U16(1000), U16(0x0001 | 0x0002 | 0x0020), U16(1), U16(200), U16(300), U16(0x0001 | 0x0002), U16(2), U16(1000), U16(0));
         Dictionary<string, byte[]> tables = TrueType([Box(), Box(), inner, outer]);
-        Assert.Equal((0, -700, 1500, 700), Ink(Load(tables), 3));
+        Assert.Equal((200, -1000, 1500, 700), Ink(Load(tables), 3));
 
         tables["fvar"] = Fvar(1);
         tables["gvar"] = EmptyGvar(1, 4);
-        Assert.Equal((0, -700, 1500, 700), Ink(Load(tables).WithVariations(FontVariation.Weight(900)), 3));
+        Assert.Equal((200, -1000, 1500, 700), Ink(Load(tables).WithVariations(FontVariation.Weight(900)), 3));
     }
 
     // The box of a glyph's drawn outline, in font units of a 1000 unit em, y down.
