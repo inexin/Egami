@@ -27,6 +27,7 @@ public abstract partial class Canvas
         options ??= DefaultLayer;
         int count = SaveCount;
         _saved.Push(_state);
+        bool saved = false;
         RectF clip = _state.ClipBounds;
         if (options.Bounds is RectF bounds)
         {
@@ -34,7 +35,20 @@ public abstract partial class Canvas
         }
 
         _state = _state with { ClipBounds = clip, IsLayer = true };
-        OnSaveLayer(options);
+        try
+        {
+            OnSaveLayer(options);
+            saved = true;
+        }
+        finally
+        {
+            // A layer the backend could not make leaves no state to restore.
+            if (!saved)
+            {
+                _state = _saved.Pop();
+            }
+        }
+
         return count;
     }
 

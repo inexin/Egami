@@ -15,20 +15,21 @@ internal static class SyntheticFont
     /// A face whose glyph 1 draws <paramref name="contours"/> and is mapped from each of <paramref name="chars"/>. With
     /// <paramref name="transforms"/>, glyph 2, mapped from 'C', is a color glyph: that many nested scales by
     /// <paramref name="scale"/> around glyph 1 filled red, or filled with the COLR paint table <paramref name="fill"/>. The
-    /// palette is red, then blue.
+    /// palette is red, then blue. With <paramref name="broken"/>, glyph 2 is mapped from 'B' and its data breaks off.
     /// </summary>
-    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, int scale = 1, byte[]? fill = null)
+    public static Typeface Build(int unitsPerEm, (short X, short Y)[][] contours, string chars = "A", int? transforms = null, int scale = 1, byte[]? fill = null, bool broken = false)
     {
         byte[] glyph = Glyph(contours);
-        int glyphs = transforms is null ? 2 : 3;
+        byte[] bad = broken ? [.. U16(1), .. new byte[8], .. U16(999)] : [];
+        int glyphs = transforms is null && !broken ? 2 : 3;
         var tables = new SortedDictionary<string, byte[]>(StringComparer.Ordinal)
         {
-            ["cmap"] = Cmap(chars, transforms is not null),
-            ["glyf"] = glyph,
+            ["cmap"] = Cmap(chars, transforms is not null ? 'C' : broken ? 'B' : null),
+            ["glyf"] = [.. glyph, .. bad],
             ["head"] = Head(unitsPerEm, contours),
             ["hhea"] = Join([0x00010000], U16(unitsPerEm), U16(-unitsPerEm / 4), new byte[26], U16(glyphs)),
             ["hmtx"] = Join([], [.. Enumerable.Range(0, glyphs).SelectMany(_ => Join([], U16(unitsPerEm), U16(0)))]),
-            ["loca"] = Join([0, 0, glyph.Length, .. glyphs > 2 ? [glyph.Length] : Array.Empty<int>()]),
+            ["loca"] = Join([0, 0, glyph.Length, .. glyphs > 2 ? [glyph.Length + bad.Length] : Array.Empty<int>()]),
             ["maxp"] = Join([0x00005000], U16(glyphs)),
         };
         if (transforms is int n)
@@ -51,7 +52,7 @@ internal static class SyntheticFont
             font.AddRange(new byte[(4 - (data.Length % 4)) % 4]);
         }
 
-        return Typeface.FromMemory(font.ToArray());
+        return Typeface.FromMemory(font.ToArray(), options: new FontLoadOptions { Strict = broken });
     }
 
     /// <summary>A PaintSolid of a palette entry; 0xFFFF is the text's color.</summary>
@@ -113,12 +114,12 @@ internal static class SyntheticFont
     }
 
     // Format 4: one segment per character, then the closing one.
-    private static byte[] Cmap(string chars, bool color)
+    private static byte[] Cmap(string chars, char? second)
     {
         List<(int Code, int Glyph)> map = [.. chars.Select(c => ((int)c, 1))];
-        if (color)
+        if (second is char other)
         {
-            map.Add(('C', 2));
+            map.Add((other, 2));
         }
 
         map.Sort();

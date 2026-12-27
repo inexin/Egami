@@ -38,7 +38,17 @@ internal sealed class GlyphStrip : IDisposable
             return false;
         }
 
-        // A new run starts a new strip at its first glyph.
+        // A run that failed part way left its glyphs gathered; a new run starts a new strip at its first glyph.
+        if (_gathered)
+        {
+            for (int y = _top; y < _bottom; y++)
+            {
+                Row(y).Slice(_left - _area.X, _right - _left).Clear();
+            }
+
+            Emptied();
+        }
+
         _clip = clip;
         _area = default;
         return true;
@@ -97,6 +107,11 @@ internal sealed class GlyphStrip : IDisposable
             used.Clear();
         }
 
+        Emptied();
+    }
+
+    private void Emptied()
+    {
         _gathered = false;
         _top = int.MaxValue;
         _bottom = int.MinValue;
