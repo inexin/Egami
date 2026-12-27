@@ -124,7 +124,8 @@ public sealed class FitsWriterOptions : WriterOptions
 /// <summary>
 /// One header card: a keyword, its value and its comment. The value is a <see cref="string"/>, a <see cref="bool"/>, a
 /// <see cref="long"/>, a <see cref="double"/>, or <see langword="null"/> for a card without one (<c>COMMENT</c>,
-/// <c>HISTORY</c>, a blank keyword). A value the reader does not type, such as a complex number, is kept as its text.
+/// <c>HISTORY</c>, a blank keyword). A value the reader does not type, such as a complex number, is kept as its text. The writer
+/// also takes a value of any other number type.
 /// </summary>
 /// <param name="Keyword">The keyword, upper case, at most 8 characters (longer ones are <c>HIERARCH</c> keywords).</param>
 /// <param name="Value">The value.</param>
