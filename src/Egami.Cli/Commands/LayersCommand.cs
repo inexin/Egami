@@ -7,6 +7,7 @@ using Egami.Cli.Pipeline;
 using Egami.Formats.Extended.Layers;
 using Egami.Formats.Png;
 using Egami.Formats.Psd;
+using Egami.Metadata;
 using Egami.Pixels;
 
 namespace Egami.Cli.Commands;
@@ -53,6 +54,7 @@ internal static class LayersCommand
                     if (layer.Pixels is Raster pixels)
                     {
                         image = $"{layer.Index:000}-{Safe(layer.Info.Name)}.png";
+                        Describe(pixels, document.Metadata);
                         Output.Write(session, Path.Combine(outputFolder, image), s => Save(pixels, s));
                         written++;
                     }
@@ -101,6 +103,7 @@ internal static class LayersCommand
                 if (layer.Pixels is Raster pixels)
                 {
                     image = $"{layer.Index:000}-{Safe(layer.Info.Name)}.png";
+                    Describe(pixels, document.Metadata);
                     Output.Write(session, Path.Combine(outputFolder, image), s => Save(pixels, s));
                     written++;
                 }
@@ -191,6 +194,20 @@ internal static class LayersCommand
         // The color mode is the header's last field: 4 is CMYK.
         bool cmyk = copy.Length >= 26 && copy.GetBuffer()[24] == 0 && copy.GetBuffer()[25] == 4;
         return cmyk ? PsdImage.ReadLayers<Rgba16>(copy, null, session.Context) : PsdImage.ReadLayers(copy, null, session.Context);
+    }
+
+    // A layer's numbers mean what the document's do: its profile, or linear light. CMYK layers were turned into RGB, which
+    // an ink profile does not describe.
+    private static void Describe(Raster layer, RasterMetadata document)
+    {
+        ReadOnlySpan<byte> profile = document.IccProfile.Span;
+        if (profile.Length >= 20 && profile.Slice(16, 4).SequenceEqual("CMYK"u8))
+        {
+            return;
+        }
+
+        layer.Metadata.IccProfile = document.IccProfile;
+        layer.Metadata.ColorSpace = document.ColorSpace;
     }
 
     /// <summary>Saves a layer as PNG: 8 or 16 bits as it is, a deeper or float layer as 16 bits.</summary>

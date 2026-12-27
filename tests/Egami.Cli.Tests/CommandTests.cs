@@ -206,6 +206,45 @@ public sealed class CommandTests : IDisposable
         Assert.Equal((stored.Height, stored.Width), (preview.Width, preview.Height));
     }
 
+    [Fact]
+    public void GeoNumbersThatAreNotNumbersAreNullInJson()
+    {
+        using (Raster<Gray8> image = Raster.Create<Gray8>(4, 4))
+        {
+            GeoReference geo = new();
+            geo.TiePoints.Add(new GeoTiePoint(0, 0, 0, 500000, 6650000, double.NaN));
+            geo.TiePoints.Add(new GeoTiePoint(4, 4, 0, 500004, 6649996, 0));
+            image.Metadata.GeoReference = geo;
+            image.Save(_tool.PathOf("n.tif"));
+        }
+
+        ToolRun run = _tool.Run("info", "n.tif", "--json");
+
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Contains("\"z\": null", run.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void LayersKeepTheDocumentsProfile()
+    {
+        _tool.Copy("psd/layered-clip.psd", "l.psd");
+        using (Raster<Rgba8> donor = Raster.Create<Rgba8>(1, 1))
+        {
+            donor.Metadata.IccProfile = ColorProfile.DisplayP3.ToIcc();
+            donor.Save(_tool.PathOf("p3.png"));
+        }
+
+        ToolRun tagged = _tool.Run("metadata", "copy", "l.psd", "--from", "p3.png", "--only", "icc", "--in-place");
+        Assert.True(tagged.Code == 0, tagged.Error);
+
+        ToolRun run = _tool.Run("layers", "l.psd", "out");
+
+        Assert.True(run.Code == 0, run.Error);
+        string[] layers = Directory.GetFiles(_tool.PathOf("out"), "*.png").Where(f => !f.EndsWith("-mask.png", StringComparison.Ordinal)).ToArray();
+        Assert.NotEmpty(layers);
+        Assert.All(layers, f => Assert.False(Raster.ReadMetadata(f).IccProfile.IsEmpty));
+    }
+
     // Two entries, the first at the top-left corner, with a profile and a title.
     private void SaveIndexed(string name, bool transparent)
     {
