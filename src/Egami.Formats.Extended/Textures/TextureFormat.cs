@@ -127,6 +127,12 @@ internal enum TextureCodec : byte
 
     /// <summary>Basis Universal UASTC LDR 4 × 4.</summary>
     Uastc,
+
+    /// <summary>
+    /// BC3 whose channels a legacy DDS code moves around, mostly for normal maps: <see cref="TextureFormat.Swizzle"/> says
+    /// which stored channel each of red, green and blue is in.
+    /// </summary>
+    Bc3Swizzled,
 }
 
 /// <summary>
@@ -148,6 +154,12 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
     /// <summary>Gets the bit masks of a legacy mask format: red (or luminance), green, blue and alpha.</summary>
     public uint[] Masks { get; init; } = [];
 
+    /// <summary>
+    /// Gets, for <see cref="TextureCodec.Bc3Swizzled"/>, the stored channel red, green and blue each come from: 'r', 'g',
+    /// 'b' or 'a', or '0' for a channel the file does not have.
+    /// </summary>
+    public string Swizzle { get; init; } = "";
+
     private readonly int _blockWidth;
     private readonly int _blockHeight;
 
@@ -166,7 +178,8 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
     /// <summary>Gets whether the format has only two channels (red and green), so a reader's ReconstructNormalZ applies.</summary>
     public bool IsTwoChannel => Codec is TextureCodec.Rg8ToRgb8 or TextureCodec.Rg16ToRgb16 or TextureCodec.Rg8Snorm or TextureCodec.Rg8Sint or TextureCodec.Rg16Snorm
         or TextureCodec.Rg16Sint or TextureCodec.Bc5 or TextureCodec.Bc5Snorm or TextureCodec.Rg16FToRgbaF16 or TextureCodec.Rg32FToRgbF32
-        or TextureCodec.EacRg11 or TextureCodec.EacRg11Snorm;
+        or TextureCodec.EacRg11 or TextureCodec.EacRg11Snorm
+        || (Codec == TextureCodec.Bc3Swizzled && Swizzle[2] == '0');
 
     /// <summary>Gets the width of one block of texels: 4 for most block formats (ASTC's footprint varies), 2 for the pair formats, else 1.</summary>
     public int BlockWidth
@@ -721,6 +734,6 @@ internal sealed record TextureFormat(int Dxgi, string Name, TextureNatural Natur
             98 => 99,
             _ => 0,
         };
-        return srgb == 0 ? this : FromDxgi(srgb)! with { Premultiplied = Premultiplied, Codec = Codec, Natural = Natural, UnitBytes = UnitBytes };
+        return srgb == 0 ? this : FromDxgi(srgb)! with { Premultiplied = Premultiplied, Codec = Codec, Natural = Natural, UnitBytes = UnitBytes, Swizzle = Swizzle };
     }
 }

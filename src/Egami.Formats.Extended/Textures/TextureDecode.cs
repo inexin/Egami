@@ -497,6 +497,10 @@ internal static class TextureDecode
                 case TextureCodec.Bc3:
                     Bc1To5.DecodeBc3(b, block);
                     break;
+                case TextureCodec.Bc3Swizzled:
+                    Bc1To5.DecodeBc3(b, block);
+                    Swizzle(f.Swizzle, block);
+                    break;
                 case TextureCodec.Bc4:
                     Bc1To5.DecodeUnorm(b, block, 1);
                     break;
@@ -566,6 +570,23 @@ internal static class TextureDecode
             {
                 block.Slice(y * 4 * pixel, columns * pixel).CopyTo(dst.Slice((y * stride) + (x0 * pixel), columns * pixel));
             }
+        }
+    }
+
+    // Packs a block's 16 RGBA8 pixels as the RGB8 pixels the swizzle names, in place.
+    private static void Swizzle(string swizzle, Span<byte> block)
+    {
+        int r = "rgba0".IndexOf(swizzle[0]);
+        int g = "rgba0".IndexOf(swizzle[1]);
+        int b = "rgba0".IndexOf(swizzle[2]);
+        Span<byte> stored = stackalloc byte[5];
+        stored[4] = 0;
+        for (int i = 0; i < 16; i++)
+        {
+            block.Slice(i * 4, 4).CopyTo(stored);
+            block[i * 3] = stored[r];
+            block[(i * 3) + 1] = stored[g];
+            block[(i * 3) + 2] = stored[b];
         }
     }
 
@@ -721,6 +742,57 @@ internal static class TextureDecode
                         {
                             p[i + c] = a == 0 ? 0 : p[i + c] / a;
                         }
+                    }
+
+                    break;
+                }
+
+            case TextureNatural.Rgb10A2:
+                {
+                    Span<uint> p = MemoryMarshal.Cast<byte, uint>(pixels);
+                    for (int i = 0; i < p.Length; i++)
+                    {
+                        uint a = p[i] >> 30;
+                        uint value = a << 30;
+                        for (int shift = 0; a != 0 && shift < 30; shift += 10)
+                        {
+                            value |= Math.Min(1023, ((((p[i] >> shift) & 1023) * 3) + (a / 2)) / a) << shift;
+                        }
+
+                        p[i] = value;
+                    }
+
+                    break;
+                }
+
+            case TextureNatural.Bgra5551:
+                {
+                    // One bit of alpha: opaque pixels stay as they are.
+                    Span<ushort> p = MemoryMarshal.Cast<byte, ushort>(pixels);
+                    for (int i = 0; i < p.Length; i++)
+                    {
+                        if ((p[i] & 0x8000) == 0)
+                        {
+                            p[i] = 0;
+                        }
+                    }
+
+                    break;
+                }
+
+            case TextureNatural.Bgra4444:
+                {
+                    Span<ushort> p = MemoryMarshal.Cast<byte, ushort>(pixels);
+                    for (int i = 0; i < p.Length; i++)
+                    {
+                        int a = p[i] >> 12;
+                        int value = a << 12;
+                        for (int shift = 0; a != 0 && shift < 12; shift += 4)
+                        {
+                            value |= Math.Min(15, ((((p[i] >> shift) & 15) * 15) + (a / 2)) / a) << shift;
+                        }
+
+                        p[i] = (ushort)value;
                     }
 
                     break;
