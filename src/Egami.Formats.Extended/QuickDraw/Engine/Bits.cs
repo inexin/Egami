@@ -23,8 +23,9 @@ namespace Egami.Formats.Extended.QuickDraw;
 // colorizing through srcOr/srcBic (or any colorizing copy of a direct source) blends each channel linearly.
 internal static class Bits
 {
+    // With clippedStart false the canvas is a window onto a larger destination, which is sampled as if it were all there.
     public static void CopyBits(RgbaBitmap canvas, PixMap src, PictRect srcRect, PictRect dstRect, int mode,
-        Region? mask, bool hilitePending, in PortColors colors, bool preserveAlpha)
+        Region? mask, bool hilitePending, in PortColors colors, bool preserveAlpha, bool clippedStart = true)
     {
         if (srcRect.IsEmpty || dstRect.IsEmpty)
         {
@@ -49,7 +50,7 @@ internal static class Bits
         var rows = scaled ? (macOS9 ? RowGroupsMacOS9(srcTop, srcH, dstH, src.Height) : RowGroups(srcTop, srcH, dstH, src.Height)) : null;
         var cols = scaled ? (macOS9 ? ColumnGroupsMacOS9(srcW, dstW) : src.PixelSize == 1 ? ColumnGroups(srcW, dstW) : DeepColumnGroups(srcW, dstW)) : null;
         bool averagedRows = dstH < srcH;
-        if (macOS9 && scaled)
+        if (macOS9 && scaled && clippedStart)
         {
             // DDAInit jumps straight to the first visible row / column; where its error is exactly 0 there, that
             // row / column is off by one.
