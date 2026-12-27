@@ -155,7 +155,7 @@ public sealed class ShapedRun
         float[] advances = [.. positions.ToArray().Select(p => p.XAdvance)];
         return new GlyphRun(Font, Glyphs.GlyphIds.ToArray(), points, text, text is null ? null : Glyphs.Clusters.ToArray(), null, advances)
         {
-            ColumnEnd = IsVertical ? columnEnd : null,
+            ColumnEnd = IsVertical ? columnEnd : float.NaN,
             BidiLevel = BidiLevel,
             Script = Script,
             Language = Language,

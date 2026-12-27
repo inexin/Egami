@@ -118,6 +118,9 @@ internal static class CmapWriter
         return w.Take();
     }
 
+    // Apart from its caller, so that only a symbol font pays for the closure over the face.
+    private static int[] StoredCodes(Typeface face, HashSet<int> codes) => [.. codes.Select(c => c < 0 ? c : face.Cmap.StoredCode(c)).Distinct()];
+
     /// <summary>
     /// Maps the kept code points of the face to new glyph ids, as runs. With <see cref="SubsetOptions.Characters"/> set, only those
     /// characters (with the shaper's stand-ins) are looked up; otherwise the face's runs are remapped run by run.
@@ -135,7 +138,7 @@ internal static class CmapWriter
                 only.Add(0x25CC);
             }
 
-            int[] codes = [.. only.Select(c => c < 0 ? c : face.Cmap.StoredCode(c)).Distinct()];
+            int[] codes = face.Cmap.Kind == CmapKind.Symbol ? StoredCodes(face, only) : [.. only];
             Array.Sort(codes);
             foreach (int code in codes)
             {

@@ -441,7 +441,7 @@ public readonly record struct Font
 
         return new GlyphRun(this, glyphs, positions, source, clusters, null, advances)
         {
-            ColumnEnd = vertical ? columnEnd : null,
+            ColumnEnd = vertical ? columnEnd : float.NaN,
             BidiLevel = lines.Count == 0 ? 0 : lines[0].ParagraphLevel,
             Script = oneScript && script is Script s ? s : Script.Common,
             Language = o.Language,

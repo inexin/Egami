@@ -1,5 +1,4 @@
 using System.Numerics;
-using System.Runtime.CompilerServices;
 
 namespace Egami.Fonts;
 
@@ -18,8 +17,9 @@ public sealed class GlyphRun
     private readonly GlyphTransform[]? _transforms;
     private readonly int[]? _clusters;
     private readonly float[]? _advances;
-    // Held by reference, so that a thread reading it sees either nothing or the whole box.
-    private StrongBox<TextBounds>? _bounds;
+    // The flag is set after the box, so that a thread that sees it sees the whole box; threads that both compute it write alike.
+    private TextBounds _bounds;
+    private bool _hasBounds;
 
     internal GlyphRun(Font font, ushort[] glyphs, Vector2[] positions, string? text, int[]? clusters, GlyphTransform[]? transforms = null, float[]? advances = null)
     {
@@ -77,8 +77,8 @@ public sealed class GlyphRun
     /// <summary>Gets the index in <see cref="Text"/> each glyph came from; empty when there is no text.</summary>
     public ReadOnlySpan<int> Clusters => _clusters;
 
-    /// <summary>Where a top-to-bottom run's pen ends, down its longest column; null for any other run.</summary>
-    internal float? ColumnEnd { get; init; }
+    /// <summary>Where a top-to-bottom run's pen ends, down its longest column; not a number for any other run.</summary>
+    internal float ColumnEnd { get; init; } = float.NaN;
 
     /// <summary>
     /// Gets the end of the last glyph's advance on its line: the pen position after the run (for a transformed run, along x from each
@@ -88,9 +88,9 @@ public sealed class GlyphRun
     {
         get
         {
-            if (ColumnEnd is float end)
+            if (!float.IsNaN(ColumnEnd))
             {
-                return end;
+                return ColumnEnd;
             }
 
             float widest = 0;
@@ -110,13 +110,14 @@ public sealed class GlyphRun
     {
         get
         {
-            StrongBox<TextBounds>? bounds = Volatile.Read(ref _bounds);
-            if (bounds is null)
+            if (!Volatile.Read(ref _hasBounds))
             {
-                Volatile.Write(ref _bounds, bounds = new StrongBox<TextBounds>(ComputeBounds()));
+                TextBounds bounds = ComputeBounds();
+                _bounds = bounds;
+                Volatile.Write(ref _hasBounds, true);
             }
 
-            return bounds.Value;
+            return _bounds;
         }
     }
 

@@ -313,7 +313,8 @@ public static class FontSubsetter
 
         // Compose to a fixed point: a two-step composition such as U+0390 needs U+03CA, itself a composition.
         ReadOnlySpan<int> table = UnicodeTables.Compositions;
-        bool forms = codes.Any(c => c is >= 0x05B4 and <= 0x05C2) && NeedsHebrewForms(face);
+        bool shaped = MayShapeCompositions(codes, out bool points);
+        bool forms = points && NeedsHebrewForms(face);
         bool grew = true;
         while (grew)
         {
@@ -327,10 +328,14 @@ public static class FontSubsetter
                 }
             }
 
-            grew |= AddShaperCompositions(face, codes, forms);
+            grew |= shaped && AddShaperCompositions(face, codes, forms);
         }
 
-        AddLooseJamo(face, codes);
+        if (shaped)
+        {
+            AddLooseJamo(face, codes);
+        }
+
         return codes;
     }
 
@@ -346,6 +351,20 @@ public static class FontSubsetter
     private static bool IsTrailingJamo(int c) => c is (>= 0x11A8 and <= 0x11FF) or (>= 0xD7CB and <= 0xD7FB);
 
     private static bool IsLvSyllable(int c) => c is >= HangulSBase and < HangulSBase + HangulSCount && (c - HangulSBase) % HangulTCount == 0;
+
+    // Whether the codes hold Hebrew, Bengali ya or Hangul, the only ones AddShaperCompositions and AddLooseJamo act on.
+    private static bool MayShapeCompositions(HashSet<int> codes, out bool points)
+    {
+        bool shaped = false;
+        points = false;
+        foreach (int c in codes)
+        {
+            shaped |= c is (>= 0x05B4 and <= 0x05F2) or BengaliYa or (>= LBase and <= 0x11FF) or (>= HangulSBase and <= 0xD7FF) or (>= 0xFB2A and <= 0xFB49);
+            points |= c is >= 0x05B4 and <= 0x05C2;
+        }
+
+        return shaped;
+    }
 
     // The compositions the shapers make that Unicode's composition table does not list: Hangul syllables from jamo (computed, not
     // listed), Bengali yya, and the Hebrew presentation forms of a face without mark positioning.
@@ -605,7 +624,8 @@ public static class FontSubsetter
     /// </exception>
     /// <exception cref="NotSupportedException">
     /// <see cref="SubsetOptions.KeepVariations"/> pins some axes of a face whose avar version 2 table moves an axis left at the pins,
-    /// or a pinned axis along the axes left.
+    /// or a pinned axis along the axes left. Or static CFF output from a CFF2 face would need more than 256 font dicts: the kept
+    /// glyphs use more than that many that differ.
     /// </exception>
     /// <exception cref="CorruptDataException">
     /// A kept glyph's data cannot be read; or, with <see cref="SubsetOptions.LayoutClosure"/>, a GDEF, GSUB or GPOS table is damaged.

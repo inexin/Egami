@@ -31,6 +31,14 @@ public class SubsetOutputTests
     }
 
     [Fact]
+    public void AStaticSubsetOfMoreThan256UnlikeFontDictsIsRefused()
+    {
+        Typeface face = ManyFontDicts(unlike: true);
+        Assert.Throws<NotSupportedException>(() => FontSubsetter.Subset(face, Glyphs(Dicts)));
+        Assert.NotEmpty(FontSubsetter.Subset(face, Glyphs(Dicts), new SubsetOptions { KeepVariations = true }).Data.ToArray());
+    }
+
+    [Fact]
     [Trait("Category", "Slow")]
     public void ASubroutineCalledVeryOftenStaysASubroutine()
     {
@@ -220,8 +228,9 @@ public class SubsetOutputTests
     // A call of subroutine 0 of 1, its number biased by 107.
     private static byte[] Call(int index, bool global) => [(byte)(index - 107 + 139), global ? (byte)29 : (byte)10];
 
-    // A CFF2 face over one axis of 300 glyphs, each with a font dict of its own; the last one's alone has a subroutine.
-    private static Typeface ManyFontDicts()
+    // A CFF2 face over one axis of 300 glyphs, each with a font dict of its own; the last one's alone has a subroutine. Unlike font dicts differ
+    // in their StdHW too.
+    private static Typeface ManyFontDicts(bool unlike = false)
     {
         byte[] subr = Join(Numbers(10, 10), [21], Numbers(200, 300), [5]);
         byte[] dict = Join(MadeFonts.DictInt(6), [19]);
@@ -229,6 +238,12 @@ public class SubsetOutputTests
         byte[][] charStrings = [.. Enumerable.Repeat(Join(Numbers(10, 10), [21], Numbers(100, 100), [5]), Dicts)];
         charStrings[^1] = Call(0, global: false);
         (int, int)[] dicts = [.. Enumerable.Repeat((0, 0), Dicts - 1), (0, dict.Length)];
+        if (unlike)
+        {
+            const int Size = 6;
+            privates = Join([.. Enumerable.Range(1, Dicts - 1).Select(i => Join(MadeFonts.DictInt(i), [10])), privates]);
+            dicts = [.. Enumerable.Range(0, Dicts - 1).Select(i => (Size * i, Size)), (Size * (Dicts - 1), dict.Length)];
+        }
         byte[] fdSelect = Join([4], U32(Dicts), Join([.. Enumerable.Range(0, Dicts).Select(g => Join(U32(g), U16(g)))]), U32(Dicts));
         byte[] cff2 = MadeFonts.Cff2(charStrings, fontDicts: dicts, privates: privates, fdSelect: fdSelect);
         return Typeface.FromMemory(MadeFonts.Sfnt(

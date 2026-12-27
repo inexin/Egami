@@ -70,6 +70,8 @@ for that position. `Variations` gives a face's position.
   instance.
 - The shaper applies a variable font's feature variations (glyph swaps by position), and a layout-closure subset bakes in those
   that hold at its position, with its GPOS, GDEF and MATH deltas.
+- CFF names at most 256 font dicts. Those a static subset would write alike are written once; when the kept glyphs need more
+  than 256 that differ, which a CFF2 face can have, `Subset` throws `NotSupportedException`.
 
 ## Glyphs and metrics
 

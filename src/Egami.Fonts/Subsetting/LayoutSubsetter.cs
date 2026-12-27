@@ -209,6 +209,8 @@ internal sealed class LayoutTableWriter
         }
     }
 
+    private static readonly HashSet<int> s_noFeatures = [];
+
     /// <summary>
     /// The features whose own lookups the records before a folded one still need: those the folded record substitutes, which the
     /// records before it restore (see <see cref="Substitution"/>).
@@ -217,7 +219,7 @@ internal sealed class LayoutTableWriter
     {
         if (Pins is null || _variations <= 0)
         {
-            return [];
+            return s_noFeatures;
         }
 
         ReadOnlySpan<byte> d = D;

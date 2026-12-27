@@ -488,6 +488,10 @@ internal static class Instancer
             }
 
             privates = kept;
+            if (privates.Count > 256)
+            {
+                throw new NotSupportedException($"A static CFF subset names at most 256 font dicts; the kept glyphs need {privates.Count}.");
+            }
         }
 
         // FDSelect format 3.
@@ -661,24 +665,31 @@ internal static class Instancer
 
         // A width takes 1 byte within 107 of the nominal width, 2 within 1131 and 3 past that: the cost of a candidate is 3 bytes a
         // glyph less one for each glyph within either reach, counted over the sorted widths rather than width by width.
-        int[] sorted = [.. others.Select(p => p.Key).Order()];
-        long[] below = new long[sorted.Length + 1];
-        for (int i = 0; i < sorted.Length; i++)
+        int n = others.Count;
+        Span<int> buffer = n <= 256 ? stackalloc int[(2 * n) + 1] : new int[(2 * n) + 1];
+        Span<int> sorted = buffer[..n], below = buffer[n..];
+        for (int i = 0; i < n; i++)
+        {
+            sorted[i] = others[i].Key;
+        }
+
+        sorted.Sort();
+        below[0] = 0;
+        for (int i = 0; i < n; i++)
         {
             below[i + 1] = below[i] + counts[sorted[i]];
         }
 
-        long Within(long low, long high)
-        {
-            int from = LowerBound(sorted, low), to = LowerBound(sorted, high + 1);
-            return below[to] - below[from];
-        }
+        // The glyphs whose width is within low and high.
+        static int Within(ReadOnlySpan<int> sorted, ReadOnlySpan<int> below, long low, long high) =>
+            below[LowerBound(sorted, high + 1)] - below[LowerBound(sorted, low)];
 
         int bestNominal = 0;
         long bestCost = long.MaxValue;
         foreach (int candidate in others.SelectMany(p => (int[])[p.Key, p.Key - 107, p.Key + 107, p.Key - 1131, p.Key + 1131]).Prepend(0).Distinct())
         {
-            long cost = (3 * below[^1]) - Within(candidate - 107L, candidate + 107L) - Within(candidate - 1131L, candidate + 1131L);
+            long cost = (3L * below[^1]) - Within(sorted, below, candidate - 107L, candidate + 107L)
+                - Within(sorted, below, candidate - 1131L, candidate + 1131L);
             if (cost < bestCost || (cost == bestCost && Math.Abs(candidate) < Math.Abs(bestNominal)))
             {
                 (bestCost, bestNominal) = (cost, candidate);
@@ -689,7 +700,7 @@ internal static class Instancer
     }
 
     // The first index whose value is at least bound, the values sorted and distinct.
-    private static int LowerBound(int[] sorted, long bound)
+    private static int LowerBound(ReadOnlySpan<int> sorted, long bound)
     {
         int low = 0, high = sorted.Length;
         while (low < high)
