@@ -39,9 +39,13 @@ public sealed unsafe partial class DeflateCompressor
     /// <param name="bitbuf">The bits left over from the chunk before (below <paramref name="bitcount"/>); on return, those this chunk leaves.</param>
     /// <param name="bitcount">How many bits are in <paramref name="bitbuf"/>, 0 to 7.</param>
     /// <param name="destination">At least <see cref="GetMaxChunkLength"/> bytes.</param>
+    /// <param name="independent">
+    /// Whether the output must depend on <paramref name="window"/> and the settings alone, whatever this compressor did before:
+    /// set for a chunk whose compressor did not compress the chunk before it.
+    /// </param>
     /// <returns>The number of whole bytes written to <paramref name="destination"/>.</returns>
     internal int CompressChunk(ReadOnlySpan<byte> window, int historyLength, bool isFinal, ref ulong bitbuf, ref uint bitcount,
-        Span<byte> destination)
+        Span<byte> destination, bool independent = false)
     {
         Debug.Assert(historyLength >= 0 && historyLength <= HistorySize && historyLength <= window.Length);
         Debug.Assert(bitcount < 8);
@@ -110,6 +114,7 @@ public sealed unsafe partial class DeflateCompressor
 
             _historyLength = hist;
             _finalChunk = isFinal;
+            _independent = independent;
             try
             {
                 _impl(this, @in, length, &os);
@@ -118,6 +123,7 @@ public sealed unsafe partial class DeflateCompressor
             {
                 _historyLength = 0;
                 _finalChunk = true;
+                _independent = false;
             }
 
             if (os.Overflow)

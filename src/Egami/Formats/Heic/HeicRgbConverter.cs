@@ -9,7 +9,9 @@ namespace Egami.Formats.Heic;
 /// sample (2.9.4's closeness gate). The rules were found by comparing outputs on the corpus, with libheif run as a black box:
 /// chroma is taken from the nearest sample (no interpolation); 8-bit 4:2:0 at full range is converted in integers with 8
 /// fraction bits, unless it is an overlay's layer; everything else in single precision, rounded half up, with limited range
-/// scaled by 1.1689 (luma) and 1.1429 (chroma) rather than 255/219 and 255/224. The identity matrix and YCgCo are converted exactly. Samples come out at 8 bits for
+/// scaled by 1.1689 (luma) and 1.1429 (chroma) rather than 255/219 and 255/224. The identity matrix and YCgCo are converted exactly
+/// at full range; at limited range the identity's three planes and YCgCo's luma are scaled as luma, and YCgCo's chroma as
+/// chroma. Color premultiplied by alpha comes out as straight alpha. Samples come out at 8 bits for
 /// 8-bit planes and at 16 bits (rescaled from the planes' depth) otherwise.
 /// </summary>
 internal sealed class HeicRgbConverter : IHeifRgbConverter
@@ -24,6 +26,7 @@ internal sealed class HeicRgbConverter : IHeifRgbConverter
     private readonly int _half;
     private readonly int _lumaOffset;
     private readonly bool _limited;
+    private readonly bool _premultiplied;
     private readonly float _cr;
     private readonly float _cb;
     private readonly float _gu;
@@ -38,7 +41,8 @@ internal sealed class HeicRgbConverter : IHeifRgbConverter
     /// <param name="alpha">The alpha planes, the same size, or null.</param>
     /// <param name="codePoints">The color's H.273 code points and range.</param>
     /// <param name="layer">Whether the planes are a layer of an overlay, which heif-dec converts in single precision at any depth.</param>
-    internal HeicRgbConverter(HeifPlanes color, HeifPlanes? alpha, Colors.ColorCodePoints codePoints, bool layer)
+    /// <param name="premultiplied">Whether the color is premultiplied by the alpha; the output is straight alpha.</param>
+    internal HeicRgbConverter(HeifPlanes color, HeifPlanes? alpha, Colors.ColorCodePoints codePoints, bool layer, bool premultiplied = false)
     {
         _color = color;
         _alpha = alpha;
@@ -48,6 +52,7 @@ internal sealed class HeicRgbConverter : IHeifRgbConverter
         OutputDepth = depth > 8 ? 16 : 8;
         Channels = (color.Monochrome ? 1 : 3) + (alpha is null ? 0 : 1);
         _limited = !codePoints.FullRange;
+        _premultiplied = premultiplied && alpha is not null;
         _lumaOffset = _limited ? 16 << (depth - 8) : 0;
         int matrix = codePoints.MatrixCoefficients;
         _mode = color.Monochrome ? Mode.Gray : matrix switch
@@ -151,8 +156,15 @@ internal sealed class HeicRgbConverter : IHeifRgbConverter
                 case Mode.Gray:
                     r = g = b = _limited ? Round((luma - _lumaOffset) * LimitedLuma) : luma;
                     break;
+                case Mode.Identity when _limited:
+                    (r, g, b) = (Round((v + half - _lumaOffset) * LimitedLuma), Round((luma - _lumaOffset) * LimitedLuma), Round((u + half - _lumaOffset) * LimitedLuma));
+                    break;
                 case Mode.Identity:
                     (r, g, b) = (v + half, luma, u + half);
+                    break;
+                case Mode.YCgCo when _limited:
+                    float ly = (luma - _lumaOffset) * LimitedLuma, cg = u * LimitedChroma, co = v * LimitedChroma;
+                    (r, g, b) = (Round(ly - cg + co), Round(ly + cg), Round(ly - cg - co));
                     break;
                 case Mode.YCgCo:
                     int t = luma - u;
@@ -186,6 +198,24 @@ internal sealed class HeicRgbConverter : IHeifRgbConverter
             {
                 int alphaMax = (1 << _alpha!.BitDepth) - 1;
                 row[at + channels - 1] = Output(aPlane[aRow + px], alphaMax);
+            }
+        }
+
+        if (_premultiplied)
+        {
+            Unpremultiply(row[..(width * channels)], channels, OutputDepth == 8 ? 255 : 65535);
+        }
+    }
+
+    // Straight alpha from premultiplied color, rounded half up; color under an alpha of 0 is 0.
+    private static void Unpremultiply(Span<int> pixels, int channels, int max)
+    {
+        for (int at = 0; at < pixels.Length; at += channels)
+        {
+            int alpha = pixels[at + channels - 1];
+            for (int c = at; c < at + channels - 1; c++)
+            {
+                pixels[c] = alpha == 0 ? 0 : (int)Math.Min((((long)pixels[c] * max) + (alpha / 2)) / alpha, max);
             }
         }
     }

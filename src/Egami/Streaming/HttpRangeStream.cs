@@ -40,7 +40,8 @@ internal interface IRangeSource
 /// A server that answers a range request with the whole file (status 200) is read whole when the file is at most 16 MB, else
 /// the stream throws <see cref="NotSupportedException"/>. When the first response carries a strong ETag, later requests send
 /// it in If-Match, so a file replaced on the server while it is read gives an <see cref="IOException"/> instead of mixed bytes.
-/// Every other failed request is an <see cref="IOException"/> naming the status.
+/// Every other failed request is an <see cref="IOException"/> naming the status. The client's
+/// <see cref="HttpClient.Timeout"/> covers each request with its body: one that takes longer is an <see cref="IOException"/>.
 /// </para>
 /// <para>
 /// <see cref="ReadAsync(Memory{byte}, CancellationToken)"/> sends its requests asynchronously; <see cref="Read(Span{byte})"/>
@@ -429,7 +430,20 @@ public sealed class HttpRangeStream : Stream, IRangeSource
             }
         }
 
+        // One request asks for at most LargestRequest bytes, and no more is asked for ahead than the cache holds.
+        long room = CacheLimit;
+        List<(long Start, long End)> parts = [];
         foreach ((long start, long end) in joined)
+        {
+            for (long at = start; at < end && room > 0; at += LargestRequest)
+            {
+                long length = Math.Min(Math.Min(end - at, LargestRequest), room);
+                parts.Add((at, at + length));
+                room -= length;
+            }
+        }
+
+        foreach ((long start, long end) in parts)
         {
             // Only the part not yet cached: trim cached bytes off both ends.
             long from = start;
@@ -452,7 +466,10 @@ public sealed class HttpRangeStream : Stream, IRangeSource
     }
 
     /// <summary>The first request: bytes from 0, which give the length, or the whole file from a server that ignores Range.</summary>
-    private async Task StartAsync(int wanted, CancellationToken cancellationToken)
+    private Task StartAsync(int wanted, CancellationToken cancellationToken) =>
+        TimedAsync(timed => RequestStartAsync(wanted, timed), cancellationToken);
+
+    private async Task RequestStartAsync(int wanted, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, Uri);
         request.Headers.Range = new RangeHeaderValue(0, wanted - 1);
@@ -504,7 +521,10 @@ public sealed class HttpRangeStream : Stream, IRangeSource
     }
 
     /// <summary>Fetches bytes <paramref name="start"/> to <paramref name="end"/> (exclusive) into the cache.</summary>
-    private async Task FetchAsync(long start, long end, CancellationToken cancellationToken)
+    private Task FetchAsync(long start, long end, CancellationToken cancellationToken) =>
+        TimedAsync(timed => RequestAsync(start, end, timed), cancellationToken);
+
+    private async Task RequestAsync(long start, long end, CancellationToken cancellationToken)
     {
         using HttpRequestMessage request = new(HttpMethod.Get, Uri);
         request.Headers.Range = new RangeHeaderValue(start, end - 1);
@@ -554,6 +574,21 @@ public sealed class HttpRangeStream : Stream, IRangeSource
         Add(start, data);
         _lastEnd = start + data.Length;
         _lastSize = Math.Max(data.Length, MinimumRequest);
+    }
+
+    // HttpClient.Timeout covers a request only up to its headers here, so it is applied to the body too.
+    private async Task TimedAsync(Func<CancellationToken, Task> exchange, CancellationToken cancellationToken)
+    {
+        using CancellationTokenSource timed = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timed.CancelAfter(_client.Timeout);
+        try
+        {
+            await exchange(timed.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException e) when (!cancellationToken.IsCancellationRequested)
+        {
+            throw new IOException($"{Uri} did not answer within the client's time-out of {_client.Timeout.TotalSeconds:0.#} seconds.", e);
+        }
     }
 
     private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)

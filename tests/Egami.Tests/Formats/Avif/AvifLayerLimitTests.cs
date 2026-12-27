@@ -33,6 +33,30 @@ public class AvifLayerLimitTests
         decoder.EndOfInput();
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0)]
+    public void ALayeredItemWithoutItsLayerIndexGivesTheLayerAskedFor(int? lsel)
+    {
+        string path = Path.Combine(Corpus, "duck-layered-3.avif");
+        (byte[] data, byte[][] properties) = TestHeif.Primary(File.ReadAllBytes(path));
+        properties = [.. properties.Where(p => System.Text.Encoding.ASCII.GetString(p, 4, 4) is not ("a1lx" or "lsel"))];
+        if (lsel is int id)
+        {
+            properties = [.. properties, HeifWriter.Box("lsel", [0, (byte)id])];
+        }
+
+        byte[] file = TestHeif.Build([new TestHeif.Item(1, "av01", data, [.. Enumerable.Range(1, properties.Length)])], properties, 1);
+
+        using Raster<Rgb8> expected = Raster.Load<Rgb8>(path, options: new AvifReaderOptions { Layer = lsel });
+        using Raster<Rgb8> loaded = Raster.Load<Rgb8>(file);
+        Assert.Equal((expected.Width, expected.Height), (loaded.Width, loaded.Height));
+        for (int y = 0; y < expected.Height; y++)
+        {
+            Assert.True(expected.Frames[0].Row(y).SequenceEqual(loaded.Frames[0].Row(y)), $"Row {y} differs.");
+        }
+    }
+
     [Fact]
     public void ALayeredItemShowsAtMostFourFrames()
     {

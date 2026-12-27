@@ -237,6 +237,10 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
         // CMYK rows carry black where other types carry alpha, so "keep alpha" must not freeze the black channel.
         private readonly bool _preserveAlpha;
 
+        // A kernel whose weights do not sum to 1 also scales the filtered alpha, so dividing by it would undo the gain: pixels
+        // whose whole window is opaque are stored as the opaque rows are.
+        private readonly bool _markWindows;
+
         internal Band(ConvolutionOperation op, OperationInput<TPixel> input)
         {
             _op = op;
@@ -256,6 +260,70 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
             _three = op._column is not null && op._row is not null && op._full is null && !op._box && op._edge != EdgeMode.Transparent
                 && !_preserveAlpha && op._sharpen == 0 && op._offset == 0 && RowConverter<TPixel>.FourByte && Vector128.IsHardwareAccelerated;
             _ringLength = (op._full is null ? _width : _width + (2 * op._rx)) * 4;
+            _markWindows = !op._box && op._edge != EdgeMode.Transparent && !_preserveAlpha && op._sharpen == 0 && !_converter.Raw
+                && Math.Abs(Gain(op) - 1) > 1e-4f;
+        }
+
+        private static float Gain(ConvolutionOperation op)
+        {
+            float[] first = op._full ?? op._row ?? [1], second = op._full is null ? op._column ?? [1] : [1];
+            return first.Sum() * second.Sum();
+        }
+
+        /// <summary>Notes for each column of a loaded row whether all the pixels the kernel reads across it are opaque.</summary>
+        private void MarkWindows(ReadOnlySpan<float> line, bool rowOpaque, Span<byte> marks)
+        {
+            if (rowOpaque)
+            {
+                marks.Fill(1);
+                return;
+            }
+
+            // Each pixel that lets something through clears the columns whose windows reach it, each column once.
+            marks.Fill(1);
+            int taps = (2 * _op._rx) + 1, cleared = 0;
+            for (int x = 0; x < _width + taps - 1; x++)
+            {
+                if (line[(x * 4) + 3] < 1)
+                {
+                    int from = Math.Max(cleared, x - taps + 1), to = Math.Min(_width, x + 1);
+                    if (to > from)
+                    {
+                        marks[from..to].Clear();
+                        cleared = to;
+                    }
+                }
+            }
+        }
+
+        /// <summary>Sets alpha to 1 in the output columns whose windows are opaque in every row the kernel reads.</summary>
+        private void KeepOpaqueWindows(byte[] marks, byte[] whole, int y, Span<float> output)
+        {
+            Span<byte> all = whole.AsSpan(0, _width);
+            all.Fill(1);
+            Span<Vector<byte>> vectors = MemoryMarshal.Cast<byte, Vector<byte>>(all);
+            for (int v = y - _op._ry; v <= y + _op._ry; v++)
+            {
+                Span<byte> row = marks.AsSpan(Slot(v) * _width, _width);
+                Span<Vector<byte>> others = MemoryMarshal.Cast<byte, Vector<byte>>(row);
+                for (int i = 0; i < vectors.Length; i++)
+                {
+                    vectors[i] &= others[i];
+                }
+
+                for (int x = vectors.Length * Vector<byte>.Count; x < _width; x++)
+                {
+                    all[x] &= row[x];
+                }
+            }
+
+            for (int x = 0; x < all.Length; x++)
+            {
+                if (all[x] != 0)
+                {
+                    output[(x * 4) + 3] = 1;
+                }
+            }
         }
 
         internal void Run(int start, int end)
@@ -279,6 +347,8 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
             float[] centerBuffer = ArrayPool<float>.Shared.Rent(rowFloats);
             float[] sumBuffer = ArrayPool<float>.Shared.Rent(_op._box ? rowFloats : 0);
             bool[] opaque = ArrayPool<bool>.Shared.Rent(_ringRows);
+            byte[]? marks = _markWindows ? ArrayPool<byte>.Shared.Rent(_ringRows * _width) : null;
+            byte[]? whole = _markWindows ? ArrayPool<byte>.Shared.Rent(_width) : null;
             try
             {
                 Span<float> ring = ringBuffer.AsSpan(0, _ringRows * _ringLength);
@@ -295,6 +365,11 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                     {
                         int slot = Slot(next);
                         opaque[slot] = LoadPadded(next, line);
+                        if (marks is not null)
+                        {
+                            MarkWindows(line, opaque[slot], marks.AsSpan(slot * _width, _width));
+                        }
+
                         Span<float> target = ring.Slice(slot * _ringLength, _ringLength);
                         if (_op._full is not null)
                         {
@@ -334,6 +409,11 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                             FullRow(ring, y, output);
                         }
 
+                        if (marks is not null && !allOpaque)
+                        {
+                            KeepOpaqueWindows(marks, whole!, y, output);
+                        }
+
                         Finish(y, output, center, ref allOpaque);
                         _converter.Store(output, _input.Destination.Row(y), allOpaque);
                     }
@@ -347,6 +427,11 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                 ArrayPool<float>.Shared.Return(centerBuffer);
                 ArrayPool<float>.Shared.Return(sumBuffer);
                 ArrayPool<bool>.Shared.Return(opaque);
+                if (marks is not null)
+                {
+                    ArrayPool<byte>.Shared.Return(marks);
+                    ArrayPool<byte>.Shared.Return(whole!);
+                }
             }
         }
 
@@ -450,6 +535,11 @@ internal sealed class ConvolutionOperation : IRasterOperation, INeedsNewPlane, I
                 if (_preserveAlpha)
                 {
                     _converter.Unpremultiply(middle, opaque);
+                }
+
+                if (_op._box && RowConverter<TPixel>.Floating)
+                {
+                    FastBlur.Bound(middle);
                 }
             }
 

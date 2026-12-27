@@ -65,6 +65,9 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     /// </summary>
     internal int FrameThreads { get; set; }
 
+    /// <summary>Gets or sets the number pictures that start from now on carry (<see cref="HevcDpbPicture.Tag"/>).</summary>
+    internal long Tag { get; set; }
+
     /// <summary>
     /// Gets or sets how many pictures may be in flight at most, below the number the picture size allows (about 200 MB of
     /// buffers); 0 leaves that number.
@@ -84,9 +87,10 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
     {
         if (!nal.IsSlice)
         {
-            if (nal.Type is HevcNal.Vps or HevcNal.Sps or HevcNal.Pps or HevcNal.Aud or HevcNal.PrefixSei or HevcNal.Eos or HevcNal.Eob)
+            if (nal.Type is HevcNal.Aud or HevcNal.Eos or HevcNal.Eob)
             {
-                // 7.4.2.4.4: these start a new access unit, so the current picture is complete.
+                // The current picture is complete. Parameter sets and prefix SEI messages may also stand between its slice
+                // segments (7.4.2.4.4), so they leave it open: the next picture's first slice segment completes it.
                 FinishPicture(output, cancellationToken);
             }
 
@@ -111,6 +115,12 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
             return;
         }
 
+        if (nal.StartsPicture)
+        {
+            // Before its header is parsed, so that the picture before is complete even when this one's header is broken.
+            FinishPicture(output, cancellationToken);
+        }
+
         HevcSliceHeader? header = _store.Parse(nal, out _);
         if (header is null)
         {
@@ -119,7 +129,6 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
 
         if (header.FirstSliceSegmentInPic)
         {
-            FinishPicture(output, cancellationToken);
             _skipping = _dpb.Skips(nal);
             if (_skipping)
             {
@@ -131,6 +140,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
             limits.CheckFrameSize(sps.Width, sps.Height);
             _picture = NewPicture(sps, pps);
             _current = _dpb.Start(nal, header, _picture, output);
+            _current.Tag = Tag;
             _live.Add(_current);
             PictureStarted?.Invoke(_current);
             _picOutput = header.PicOutput;
@@ -148,7 +158,7 @@ internal sealed class HevcSequenceDecoder(SafetyLimits limits, int parallelism =
             // The first slice segment failed after its picture started.
             throw HevcErrors.Corrupt("The first slice segment of a picture is missing.");
         }
-        else if (_store.Active(header.PpsId).Pps != _picture.Pps)
+        else if (_store.Active(header.PpsId) is var (activeSps, activePps) && (activeSps != _picture.Sps || activePps != _picture.Pps))
         {
             throw HevcErrors.Corrupt("The slice segments of a picture name different parameter sets.");
         }

@@ -82,6 +82,23 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
     /// </summary>
     private Raster ReadHdr(EgamiInput input, ReaderOptions options, HdrDecode hdr)
     {
+        if (input.Length is null)
+        {
+            // The gain map lies after the image, where a stream read once cannot go back to: gather the file first.
+            using MemoryStream whole = new();
+            byte[] chunk = new byte[64 * 1024];
+            for (int got; (got = input.Read(chunk)) > 0;)
+            {
+                input.CheckMemory(whole.Length + got);
+                whole.Write(chunk, 0, got);
+            }
+
+            whole.Position = 0;
+            using EgamiInput gathered = new(whole, input.Context, input.CancellationToken);
+            gathered.SetFormat(JpegFormat.Info);
+            return ReadHdr(gathered, options, hdr);
+        }
+
         Raster sdr = Read(input, options);
         if (sdr.Metadata.GainMap is not Colors.GainMap map)
         {
@@ -234,7 +251,10 @@ internal sealed partial class JpegReader : IFormatReader, Streaming.INativeScali
         target.ShareIptc(source);
         target.Xmp = source.Xmp;
         target.IccProfile = source.IccProfile;
-        target.ColorSpace = source.ColorSpace == ColorSpaceHint.Unknown ? ColorSpaceHint.Srgb : source.ColorSpace;
+        // A file that says nothing is sRGB, unless its EXIF marks an Adobe RGB camera, which GetColorProfile reads.
+        target.ColorSpace = source.ColorSpace == ColorSpaceHint.Unknown && !RasterMetadata.IsAdobeRgbCamera(source.Exif)
+            ? ColorSpaceHint.Srgb
+            : source.ColorSpace;
         foreach (TextEntry entry in source.Text)
         {
             target.Text.Add(entry);

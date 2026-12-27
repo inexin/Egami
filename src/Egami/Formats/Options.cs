@@ -61,7 +61,8 @@ public record ReaderOptions
     /// Gets how to read the HDR rendition of a file that carries a gain map (Ultra HDR, ISO 21496-1 and Apple JPEGs), or
     /// <see langword="null"/> (the default) to read the SDR base image as stored, with the map kept in
     /// <see cref="Metadata.RasterMetadata.GainMap"/>. Set, the load gives linear <see cref="Pixels.RgbaF16"/> with 1.0 as SDR
-    /// white; a file without a gain map loads as it would without it. <see cref="Region"/> and <see cref="MinimumSize"/> cannot
+    /// white; a file without a gain map loads as it would without it. A <see cref="RasterDecoder"/> gives the same rows,
+    /// after decoding a file that can carry a gain map whole. <see cref="Region"/> and <see cref="MinimumSize"/> cannot
     /// be combined with it.
     /// </summary>
     /// <example>
