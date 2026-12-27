@@ -100,7 +100,8 @@ HDR 1.0) and Apple's HDRGainMap are three ways of writing the same idea down; <c
 <code>RasterMetadata.GainMap</code> as a <code>GainMap</code> (<code>GainMapValues</code> per channel); a damaged map is dropped with <code>Jpeg.GainMapDropped</code>.</p>
 <p><code>ReaderOptions.Hdr</code> asks for the HDR rendition instead: <code>HdrDecode.Headroom</code> is how much brighter than SDR white the display can
 go (or the map's full capacity), and the load gives linear <code>RgbaF16</code>, within about 1% of libultrahdr's decode.
-<code>GainMap.Apply</code> does the same for a raster in hand.</p>
+<code>GainMap.Apply</code> does the same for a raster in hand. Both keep the picture's alpha, and work in the alternate picture's primaries
+where the map says so.</p>
 <pre><code class="lang-csharp">// As stored: the SDR base image, with the gain map in the metadata.
 using Raster sdr = Raster.Load(&quot;ultrahdr.jpg&quot;);
 GainMap? map = sdr.Metadata.GainMap;                                     // null for a plain JPEG
@@ -125,7 +126,7 @@ cropped.Save(&quot;sdr-only.jpg&quot;, new JpegWriterOptions { KeepGainMap = fal
 </code></pre>
 <p>To write an HDR raster as Ultra HDR, set <code>JpegWriterOptions.GainMap</code>: the raster is tone mapped to the SDR picture and
 <code>GainMap.Create</code> makes the map that brings it back. <code>GainMapOptions</code> has libultrahdr's defaults (a full-size, color map, gamma 1,
-quality 95) and each can be changed; <code>Create</code> also takes an SDR rendition you graded yourself.</p>
+quality 95; <code>Offset</code> is zero or more) and each can be changed; <code>Create</code> also takes an SDR rendition you graded yourself.</p>
 <pre><code class="lang-csharp">// An HDR raster as Ultra HDR: the SDR base, tone mapped with BT.2390, and a gain map that brings the HDR raster back.
 using Raster&lt;RgbaF32&gt; hdr = Raster.Load&lt;RgbaF32&gt;(&quot;render.exr&quot;);
 hdr.Save(&quot;render.jpg&quot;, new JpegWriterOptions { Quality = 90, GainMap = new GainMapOptions() });

@@ -198,7 +198,7 @@ using Raster image = Raster.Load(imageStream, Jbig2Format.Info, options: new Jbi
 
   <h3 id="Egami_Formats_Jbig2_Jbig2Globals_Parse_System_ReadOnlySpan_System_Byte__Egami_EgamiContext_" data-uid="Egami.Formats.Jbig2.Jbig2Globals.Parse(System.ReadOnlySpan{System.Byte},Egami.EgamiContext)">
   Parse(ReadOnlySpan&lt;byte&gt;, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jbig2/Jbig2Format.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Jbig2/Jbig2Format.cs/#L76"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Parses a globals stream and decodes its dictionaries.</p>
@@ -243,6 +243,9 @@ using Raster image = Raster.Load(imageStream, Jbig2Format.Info, options: new Jbi
   <dl class="parameters">
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>The data breaks T.88's rules.</p>
+</dd>
+    <dt><a class="xref" href="Egami.UnsupportedFormatException.html">UnsupportedFormatException</a></dt>
+    <dd><p>The data needs an extension that Egami does not support.</p>
 </dd>
     <dt><a class="xref" href="Egami.LimitExceededException.html">LimitExceededException</a></dt>
     <dd><p>The dictionaries break a safety limit.</p>

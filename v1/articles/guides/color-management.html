@@ -128,7 +128,8 @@ the suggested <code>RenderingIntent</code>, creation date), the description and 
 output and color space classes, whether they convert through a matrix and curves or through <code>lut8</code>, <code>lut16</code>, <code>lutAtoB</code> and
 <code>lutBtoA</code> tables; a damaged tag that conversion needs throws <code>CorruptDataException</code>, and other classes or data spaces throw
 <code>UnsupportedFormatException</code>. A matrix profile gets its primaries and curve, so <code>IsEquivalentTo</code> recognizes an ICC profile written
-for one of the built-ins, and a version 4.4 <code>cicp</code> tag naming PQ or HLG wins over the rest.</p>
+for one of the built-ins, and a version 4.4 <code>cicp</code> tag naming PQ or HLG wins over the rest. Primaries may be imaginary, as
+those of ACES AP0 are; a profile whose colorants give no chromaticities gets neither primaries nor a curve.</p>
 <pre><code class="lang-csharp">// IccData reads a profile's header and tags; it never throws, and says what was wrong with a damaged one.
 IccData icc = IccData.Parse(bytes);
 Console.WriteLine($&quot;{icc.Description}: version {icc.Version}, {icc.ProfileClass}, {icc.DataSpace} to {icc.ConnectionSpace}, damaged: {icc.IsDamaged}&quot;);
@@ -314,6 +315,13 @@ colours as appearances. No pixel type holds them, so conversions to and from suc
 <h2 id="code-points">Code points</h2>
 <p><code>ColorCodePoints</code> holds the ITU-T H.273 code points that PNG's cICP chunk, AVIF and JPEG XL use, exactly as stored, so codes Egami
 does not know round-trip.</p>
+<p>Code points with the full-range flag off (narrow, or video, range: black at 16 and white at 235 for 8 bits) give a profile whose
+<code>IsNarrowRange</code> is true; an ICC profile with a <code>cicp</code> tag can say the same. A color conversion (<code>ConvertColor</code>,
+<code>ColorTransform</code>, and whatever converts on the way, such as making or applying a gain map) expands narrow samples to full range,
+and compresses into a narrow target; floating-point values are read as 16-bit levels. Everything else leaves the samples as they
+are: reading rows or pixels, <code>As&lt;TPixel&gt;</code>, filters and geometry, and loading and saving. PNG keeps the flag in its cICP
+chunk and JPEG XL in the ICC profile it embeds; formats without a place for it, AVIF and HEIC among them, save the samples
+without it, so convert to a full-range profile first.</p>
 <pre><code class="lang-csharp">// H.273 code points, as PNG cICP, AVIF and JPEG XL store them, name an encoding in four bytes.
 ColorCodePoints pq = ColorCodePoints.Rec2100Pq;
 ColorProfile? profile = ColorProfile.FromCodePoints(pq);              // Rec. 2100 PQ

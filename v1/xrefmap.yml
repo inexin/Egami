@@ -5666,6 +5666,19 @@ references:
   isSpec: "True"
   fullName: Egami.Colors.ColorProfile.IsHdr
   nameWithType: ColorProfile.IsHdr
+- uid: Egami.Colors.ColorProfile.IsNarrowRange
+  name: IsNarrowRange
+  href: api/Egami.Colors.ColorProfile.html#Egami_Colors_ColorProfile_IsNarrowRange
+  commentId: P:Egami.Colors.ColorProfile.IsNarrowRange
+  fullName: Egami.Colors.ColorProfile.IsNarrowRange
+  nameWithType: ColorProfile.IsNarrowRange
+- uid: Egami.Colors.ColorProfile.IsNarrowRange*
+  name: IsNarrowRange
+  href: api/Egami.Colors.ColorProfile.html#Egami_Colors_ColorProfile_IsNarrowRange_
+  commentId: Overload:Egami.Colors.ColorProfile.IsNarrowRange
+  isSpec: "True"
+  fullName: Egami.Colors.ColorProfile.IsNarrowRange
+  nameWithType: ColorProfile.IsNarrowRange
 - uid: Egami.Colors.ColorProfile.LinearSrgb
   name: LinearSrgb
   href: api/Egami.Colors.ColorProfile.html#Egami_Colors_ColorProfile_LinearSrgb

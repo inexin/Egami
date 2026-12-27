@@ -345,13 +345,16 @@ using Raster&lt;RgbaF16&gt; full = map!.Apply(sdr);</code></pre>
 
   <h3 id="Egami_Colors_GainMap_Apply_Egami_Raster_System_Nullable_System_Double__" data-uid="Egami.Colors.GainMap.Apply(Egami.Raster,System.Nullable{System.Double})">
   Apply(Raster, double?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Apply.cs/#L36"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Apply.cs/#L39"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the rendition of <code class="paramref">baseImage</code> for a display with <code class="paramref">headroom</code> (its peak over SDR
 white, linear; <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the map's full HDR capacity): linear <a class="xref" href="Egami.Pixels.RgbaF16.html">RgbaF16</a> with 1.0 as SDR white
-(203 cd/m²), in the base image's primaries, with <a class="xref" href="Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_MaxContentLightLevel">MaxContentLightLevel</a> set from the map's
-largest boost. The map is upsampled bilinearly row by row, so no full-size copy of it is made.</p>
+(203 cd/m²), in the base image's primaries, with the base image's alpha where it has one and with
+<a class="xref" href="Egami.Colors.HdrMetadata.html#Egami_Colors_HdrMetadata_MaxContentLightLevel">MaxContentLightLevel</a> set from the map's largest boost. A map that applies in the alternate
+rendition's color space (<a class="xref" href="Egami.Colors.GainMapInfo.html#Egami_Colors_GainMapInfo_UseBaseColorSpace">UseBaseColorSpace</a> false) does so when
+<a class="xref" href="Egami.Colors.GainMapInfo.html#Egami_Colors_GainMapInfo_AlternateProfile">AlternateProfile</a> gives its primaries; colors outside the base primaries then have components
+below 0. The map is upsampled bilinearly row by row, so no full-size copy of it is made.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -410,7 +413,7 @@ using Raster&lt;RgbaF16&gt; full = map!.Apply(sdr);</code></pre>
 
   <h3 id="Egami_Colors_GainMap_Create_Egami_Raster_Egami_Raster_Egami_Colors_GainMapOptions_" data-uid="Egami.Colors.GainMap.Create(Egami.Raster,Egami.Raster,Egami.Colors.GainMapOptions)">
   Create(Raster, Raster?, GainMapOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L107"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Colors/GainMap.Create.cs/#L113"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Computes the gain map that turns <code class="paramref">sdr</code> into <code class="paramref">hdr</code>: for each map pixel, the log2 ratio of the
