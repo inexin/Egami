@@ -31,6 +31,8 @@ does not decode is skipped for the next best with `Icns.EntryDamaged`; in strict
 
 ## Writing icons
 
+PNG entries hold the raster's first frame alone.
+
 Saving one raster writes one PNG entry at the largest of the entry sizes (16, 32, 64, 128, 256, 512 and 1024 square) that it
 fills; a raster of another size is fitted to it with the `Save.IcnsFitted` warning. `IcnsWriterOptions.Sizes` writes a set
 instead, each size resized from the largest raster given with `Filter`, or taken as drawn from a raster of exactly that size;
