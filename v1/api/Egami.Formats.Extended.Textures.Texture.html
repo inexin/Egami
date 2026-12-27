@@ -444,7 +444,7 @@ and half as many (at least one) at each mip after it, as both file formats store
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_Dispose" data-uid="Egami.Formats.Extended.Textures.Texture.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L356"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L382"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Disposes every image.</p>
@@ -565,7 +565,7 @@ face by face. The texture takes ownership of the rasters. <a class="xref" href="
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_GenerateMips_System_Int32_Egami_Operations_ColorSpace_" data-uid="Egami.Formats.Extended.Textures.Texture.GenerateMips(System.Int32,Egami.Operations.ColorSpace)">
   GenerateMips(int, ColorSpace)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L264"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L290"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces the mips after mip 0 with new ones made from it with <a class="xref" href="Egami.MipChain.html">MipChain</a>: each the average of 2 × 2 blocks of
@@ -609,7 +609,7 @@ in linear light, right for sRGB colour.</p>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_GetImage_System_Int32_System_Int32_System_Int32_System_Int32_" data-uid="Egami.Formats.Extended.Textures.Texture.GetImage(System.Int32,System.Int32,System.Int32,System.Int32)">
   GetImage(int, int, int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L220"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L246"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets one image. The texture keeps owning it; edit it in place or replace it with <a class="xref" href="Egami.Formats.Extended.Textures.Texture.html#Egami_Formats_Extended_Textures_Texture_SetImage_Egami_Raster_System_Int32_System_Int32_System_Int32_System_Int32_">SetImage(Raster, int, int, int, int)</a>.</p>
@@ -663,7 +663,7 @@ in linear light, right for sRGB colour.</p>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Formats.Extended.Textures.Texture.Load(System.IO.Stream,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Load(Stream, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L138"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads every image of a DDS, KTX or KTX 2 file from a stream, read to its end.</p>
@@ -720,6 +720,10 @@ array.GenerateMips();
 array.Save("ducks.ktx2");</code></pre>
 
 
+  <h4 class="section" id="Egami_Formats_Extended_Textures_Texture_Load_System_IO_Stream_Egami_EgamiContext_Egami_Formats_ReaderOptions__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>A DDS cube map that does not hold all six faces loads as an array of the faces it holds, in the order +X, −X, +Y, −Y,
++Z, −Z, and <a class="xref" href="Egami.Formats.Extended.Textures.Texture.html#Egami_Formats_Extended_Textures_Texture_IsCube">IsCube</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+</div>
 
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
@@ -734,7 +738,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_Load_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Formats.Extended.Textures.Texture.Load(System.ReadOnlyMemory{System.Byte},Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Load(ReadOnlyMemory&lt;byte&gt;, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L152"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L164"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads every image of a DDS, KTX or KTX 2 file in memory.</p>
@@ -791,6 +795,10 @@ array.GenerateMips();
 array.Save("ducks.ktx2");</code></pre>
 
 
+  <h4 class="section" id="Egami_Formats_Extended_Textures_Texture_Load_System_ReadOnlyMemory_System_Byte__Egami_EgamiContext_Egami_Formats_ReaderOptions__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>A DDS cube map that does not hold all six faces loads as an array of the faces it holds, in the order +X, −X, +Y, −Y,
++Z, −Z, and <a class="xref" href="Egami.Formats.Extended.Textures.Texture.html#Egami_Formats_Extended_Textures_Texture_IsCube">IsCube</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+</div>
 
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
@@ -805,7 +813,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions_" data-uid="Egami.Formats.Extended.Textures.Texture.Load(System.String,Egami.EgamiContext,Egami.Formats.ReaderOptions)">
   Load(string, EgamiContext?, ReaderOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L110"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L114"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Loads every image of a DDS, KTX or KTX 2 file.</p>
@@ -862,6 +870,10 @@ array.GenerateMips();
 array.Save("ducks.ktx2");</code></pre>
 
 
+  <h4 class="section" id="Egami_Formats_Extended_Textures_Texture_Load_System_String_Egami_EgamiContext_Egami_Formats_ReaderOptions__remarks">Remarks</h4>
+  <div class="markdown level1 remarks"><p>A DDS cube map that does not hold all six faces loads as an array of the faces it holds, in the order +X, −X, +Y, −Y,
++Z, −Z, and <a class="xref" href="Egami.Formats.Extended.Textures.Texture.html#Egami_Formats_Extended_Textures_Texture_IsCube">IsCube</a> is <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>.</p>
+</div>
 
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
@@ -876,7 +888,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_MipDepth_System_Int32_" data-uid="Egami.Formats.Extended.Textures.Texture.MipDepth(System.Int32)">
   MipDepth(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L211"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L237"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the number of depth slices of a mip level: 1 unless the texture is a volume.</p>
@@ -915,7 +927,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_MipHeight_System_Int32_" data-uid="Egami.Formats.Extended.Textures.Texture.MipHeight(System.Int32)">
   MipHeight(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L206"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L232"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the height of a mip level.</p>
@@ -954,7 +966,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_MipWidth_System_Int32_" data-uid="Egami.Formats.Extended.Textures.Texture.MipWidth(System.Int32)">
   MipWidth(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L201"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L227"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the width of a mip level.</p>
@@ -993,7 +1005,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_" data-uid="Egami.Formats.Extended.Textures.Texture.Save(System.IO.Stream,Egami.Formats.FormatInfo,Egami.Formats.WriterOptions)">
   Save(Stream, FormatInfo, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L343"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L369"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Saves the texture with every image and mip it holds, in <a class="xref" href="Egami.Formats.Extended.Dds.DdsFormat.html#Egami_Formats_Extended_Dds_DdsFormat_Info">Info</a> or <a class="xref" href="Egami.Formats.Extended.Ktx.Ktx2Format.html#Egami_Formats_Extended_Ktx_Ktx2Format_Info">Info</a>. The
@@ -1057,7 +1069,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_Save_System_String_Egami_Formats_WriterOptions_" data-uid="Egami.Formats.Extended.Textures.Texture.Save(System.String,Egami.Formats.WriterOptions)">
   Save(string, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L318"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L344"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Saves the texture as DDS or KTX 2, chosen by the file's extension (<code>.dds</code> or <code>.ktx2</code>), with every image and
@@ -1117,7 +1129,7 @@ array.Save("ducks.ktx2");</code></pre>
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_SetImage_Egami_Raster_System_Int32_System_Int32_System_Int32_System_Int32_" data-uid="Egami.Formats.Extended.Textures.Texture.SetImage(Egami.Raster,System.Int32,System.Int32,System.Int32,System.Int32)">
   SetImage(Raster, int, int, int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L237"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L263"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces one image with a raster of the mip level's size, which the texture then owns; it disposes the image it replaces.
@@ -1172,7 +1184,7 @@ The new image may be of another pixel type; saving converts it to the file's for
 
   <h3 id="Egami_Formats_Extended_Textures_Texture_TrimMips_System_Int32_" data-uid="Egami.Formats.Extended.Textures.Texture.TrimMips(System.Int32)">
   TrimMips(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L298"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Textures/Texture.cs/#L324"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Keeps the first <code class="paramref">mipLevels</code> mip levels and disposes the rest.</p>

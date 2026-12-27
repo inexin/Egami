@@ -98,7 +98,10 @@ Classes
       <dt><a class="xref" href="Egami.Formats.Extended.Fits.FitsCard.html">FitsCard</a></dt>
       <dd><p>One header card: a keyword, its value and its comment. The value is a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.string">string</a>, a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.boolean">bool</a>, a
 <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.int64">long</a>, a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.double">double</a>, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for a card without one (<code>COMMENT</code>,
-<code>HISTORY</code>, a blank keyword). A value the reader does not type, such as a complex number, is kept as its text.</p>
+<code>HISTORY</code>, a blank keyword). A value the reader does not type, such as a complex number, is kept as its text. The writer
+also takes a value of any other number type, and a <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetime">DateTime</a>, <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.datetimeoffset">DateTimeOffset</a> or
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.dateonly">DateOnly</a>, written as ISO 8601 text in UTC; saving a card with a value of another type throws
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">

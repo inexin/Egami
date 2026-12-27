@@ -215,7 +215,8 @@ Console.WriteLine($&quot;{tag} {tag.Name}&quot;);
 <p>Text in SH, LO, ST, LT, PN, UC and UT decodes by the dataset's Specific Character Set (0008,0005), which an item inherits
 unless it has its own: ISO-IR 6 (read as Latin-1 so that undeclared 8-bit text is kept), Latin-1 to Latin-5 and Latin-9,
 Cyrillic, Arabic, Greek, Hebrew, Thai, JIS X 0201, UTF-8 (ISO_IR 192), GB18030 and GBK, and with ISO 2022 code extension JIS X
-0208 and JIS X 0212, KS X 1001 and GB 2312 between escape sequences, reset at each delimiter as PS3.5 section 6.1.2.5.3 says.
+0208 and JIS X 0212, KS X 1001 and GB 2312 between escape sequences, reset at each delimiter as PS3.5 section 6.1.2.5.3 says
+(<code>^</code> and <code>=</code> delimit in PN only, and <code>\</code> not in LT, ST or UT).
 An unknown term reads as Latin-1 with the <code>Dicom.CharacterSet</code> warning.</p>
 <h2 id="compressed-pixel-data">Compressed pixel data</h2>
 <p>Encapsulated pixel data (any transfer syntax but the four native ones) is kept as its fragments, without the item headers,
@@ -290,7 +291,8 @@ float center = hounsfield.Row(2)[2].L;
 <p>Colour: RGB is scaled to 8 or 16 bits (32-bit samples keep their top 16); YBR_FULL and YBR_FULL_422 convert by the full-range equations of PS3.3 C.7.6.3.1.2,
 YBR_PARTIAL_422 and YBR_PARTIAL_420 by the BT.601 studio-range ones; YBR_RCT and YBR_ICT are already RGB once the JPEG 2000
 decoder undoes its component transform, and JPEG XL decodes to RGB. PALETTE COLOR goes through the red, green and blue tables,
-segmented ones included, to <code>Rgb8</code> for 8-bit tables and <code>Rgb16</code> for 16-bit ones.</p>
+segmented ones included, to <code>Rgb8</code> for 8-bit tables and <code>Rgb16</code> for 16-bit ones; without the tables the indices load as
+<code>GrayF32</code>, unchanged.</p>
 <h2 id="frames">Frames</h2>
 <p>Each frame of a multi-frame file is an image of its own: <code>Raster.Probe</code> gives their number as <code>ImageCount</code>, <code>Raster.LoadAll</code>
 loads them all, and <code>DicomReaderOptions.Frame</code> picks one. <code>DicomFile.LoadFrame</code> decodes frames of a file already read, so a
@@ -309,7 +311,8 @@ for (int i = 0; i &lt; file.FrameCount; i++)
 }
 </code></pre><h2 id="writing">Writing</h2>
 <p>A raster saves as a Secondary Capture image (PS3.3 A.8.1) with <code>DicomFormat.Info</code>: gray pixel types as MONOCHROME2, any other
-as RGB, at 8 bits for 8-bit pixel types and 16 for wider and float ones; alpha is dropped. The writer makes new Study, Series and
+as RGB, at 8 bits for 8-bit pixel types and 16 for wider and float ones; alpha is dropped, and a raster more than 65535 pixels
+wide or high throws <code>ArgumentException</code>. The writer makes new Study, Series and
 SOP Instance UIDs and leaves the type 2 elements of the Patient, Study and Series modules empty; <code>DicomWriterOptions.Attributes</code>
 gives any element by PS3.6 keyword, its value as text (several separated by <code>\</code>), numbers and tags parsed by the element's VR.
 Text that is not ASCII is written in UTF-8 with Specific Character Set <code>ISO_IR 192</code>. The elements that describe the pixels (the
@@ -333,7 +336,9 @@ using (FileStream output = File.Create(&quot;capture.dcm&quot;))
 element, private ones and sequences included; only group lengths, which would no longer be right, are left out. Pixel data
 already in that transfer syntax, or native in a little-endian file written native, is copied as it is. Any other is decoded
 strictly (a damaged frame throws) and coded again; the Photometric Interpretation and Planar Configuration follow (YBR_FULL_422
-data decodes to YBR_FULL; JPEG 2000 YBR_RCT and YBR_ICT and JPEG XL to RGB).</p>
+data decodes to YBR_FULL; JPEG 2000 YBR_RCT and YBR_ICT and JPEG XL to RGB). YBR_PARTIAL_422 and YBR_PARTIAL_420 data is not
+coded again (<code>NotSupportedException</code>). Compressed pixel data nested in a sequence, such as an Icon Image Sequence's, going into
+another transfer syntax is written uncompressed, which PS3.5 A.4 allows under any of them.</p>
 <pre><code class="lang-csharp">// An opened file saves again in another transfer syntax, every element kept and the pixel data coded anew.
 DicomFile file = DicomFile.Load(&quot;scan.dcm&quot;);
 file.Save(&quot;scan-rle.dcm&quot;, new DicomWriterOptions { TransferSyntax = DicomTransferSyntax.RleLossless });
@@ -508,7 +513,7 @@ random key. Whoever holds the key can test a guessed UID or Patient ID against t
 </tr>
 <tr>
 <td>Retain Longitudinal Temporal Information, Modified Dates</td>
-<td><code>Dates = DicomDateRetention.Modified</code>: every DA date and the date of every DT moves back by the same 1 to 3650 days, made from the key and the original Patient ID; ranges move at both ends, times of day and UTC offsets stay</td>
+<td><code>Dates = DicomDateRetention.Modified</code>: every DA date and the date of every DT moves back by the same 1 to 3650 days, made from the key and the original Patient ID; ranges move at both ends, times of day and UTC offsets stay; a time stamp held as bytes (Frame Origin Timestamp, Certified Timestamp) cannot move and gets the basic action</td>
 <td>113107</td>
 </tr>
 <tr>
@@ -571,7 +576,7 @@ keyword wherever they are. The result records itself as PS3.15 E.1.1 and E.2 ask
 De-identification Method and its code sequence (DCM codes of CID 7050, added to any earlier ones), and Longitudinal Temporal
 Information Modified (<code>REMOVED</code>, <code>UNMODIFIED</code> or <code>MODIFIED</code>). Text a caller gives that the dataset's character set cannot hold
 turns the whole dataset into UTF-8 (<code>ISO_IR 192</code>). Other warnings: <code>Dicom.CleanValue</code> (a cleaned value that does not fit its
-VR), <code>Dicom.BadDate</code> (a date to move that is not a full date; it gets the basic action) and <code>Dicom.NoPixelData</code>. The
+VR), <code>Dicom.BadDate</code> (a date to move that is not a full date, or a time stamp held as bytes; it gets the basic action) and <code>Dicom.NoPixelData</code>. The
 anonymizer does not write an Encrypted Attributes Sequence, look for text in the pixels, or clean Recognizable Visual Features.</p>
 <p>The <code>egami</code> command runs the anonymizer over files and folders, with the options as flags and the key from a file: see
 <a href="../cli/index.html#dicom-anonymization">DICOM anonymization</a> for <code>egami dicom anonymize</code>.</p>

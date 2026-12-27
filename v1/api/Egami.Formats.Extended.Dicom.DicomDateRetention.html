@@ -125,7 +125,9 @@ public enum DicomDateRetention</code></pre>
     <dt id="Egami_Formats_Extended_Dicom_DicomDateRetention_Modified"><code>Modified = 2</code></dt>
   
   <dd><p>Every date (DA, and the date of DT) moves back by the same 1 to 3650 days, made from the key and the original Patient ID,
-so intervals between a patient's studies stay; times of day are kept (0028,0303 <code>MODIFIED</code>): the Modified Dates Option.</p>
+so intervals between a patient's studies stay; times of day are kept (0028,0303 <code>MODIFIED</code>): the Modified Dates Option.
+A value the option cannot move, such as a date that is not a full date or a time stamp held as bytes, gets the basic
+profile's action and a <code>Dicom.BadDate</code> warning.</p>
 </dd>
     <dt id="Egami_Formats_Extended_Dicom_DicomDateRetention_Remove"><code>Remove = 0</code></dt>
   

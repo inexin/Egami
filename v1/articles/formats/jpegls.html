@@ -140,9 +140,11 @@ components are decoded whole first, and subsampled components are repeated up to
 components load their first four, with a warning.</p>
 <p>A lenient read of a damaged file keeps what decoded. Inside a file with restart markers, a restart interval that cannot be
 decoded is left black and decoding goes on at the next marker (<code>JpegLs.IntervalDamaged</code>); without them the rows from the
-damage on are left transparent black (<code>JpegLs.Damaged</code>). A file that ends early keeps its rows with <code>JpegLs.RowsMissing</code>. JPEG-LS
-has no check sums, so damage that still decodes gives wrong samples without a warning. A strict read throws
-<code>CorruptDataException</code> instead.</p>
+damage on are left transparent black (<code>JpegLs.Damaged</code>); a file decoded whole keeps what had decoded before the damage. A
+scan that codes a component again replaces what the earlier one gave (<code>JpegLs.ScanRepeated</code>), but scans code components again
+only as many times as the image has components: the rest are not decoded, and a strict read throws. A file that ends early
+keeps its rows with <code>JpegLs.RowsMissing</code>. JPEG-LS has no check sums, so damage that still decodes gives wrong samples without
+a warning. A strict read throws <code>CorruptDataException</code> instead.</p>
 <h2 id="writing">Writing</h2>
 <p><code>JpegLsWriterOptions</code> sets NEAR, the interleave mode, the colour transform, the bits of a sample and the restart interval.
 Without them a raster read from JPEG-LS is written with its own depth and NEAR again, and others losslessly at 8 or 16 bits.</p>

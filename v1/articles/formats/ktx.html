@@ -165,7 +165,9 @@ same. EAC's 11-bit values widen to 16 bits by bit replication, and signed EAC ma
 astcenc does, bit for bit: LDR blocks to 8 bits per channel (sRGB files interpolate their 8-bit endpoints as the sRGB decode mode
 says), HDR blocks to half floats, an illegal block to magenta (LDR) or NaN (HDR), and blocks of any of the 14 2D footprints. Two-channel formats load with blue 0;
 <code>KtxReaderOptions.ReconstructNormalZ</code> rebuilds blue as a normal map's Z. SNORM, SINT and UINT formats map as DDS's do. A KTX 1
-file written big-endian is swapped by its <code>glTypeSize</code>, and the 4-byte row padding of KTX 1 uncompressed data is skipped.</p>
+file written big-endian is swapped by its <code>glTypeSize</code>, and the 4-byte row padding of KTX 1 uncompressed data is skipped.
+KTX 1 pixels in BGR order (<code>GL_BGR</code>, <code>GL_BGRA</code>) are read as 8-bit, 4444, 5551 or 2:10:10:10 (<code>_REV</code>) pixels; other types
+in that order are unsupported.</p>
 <h2 id="basis-universal">Basis Universal</h2>
 <p>Basis Universal textures decode straight to pixels, bit for bit as basisu's own unpacker does, with no detour through a GPU
 format. An ETC1S file (Vulkan format 0, BasisLZ supercompression) keeps its endpoint and selector codebooks and Huffman tables
@@ -202,7 +204,7 @@ if (texture.Metadata.FormatDetails is KtxDetails ktx)
 <p><code>Ktx2WriterOptions</code> mirrors <code>DdsWriterOptions</code>. With no options a raster is written in the uncompressed format nearest its
 pixel type (<code>R8G8B8A8</code> for <code>Rgba8</code>, <code>R8</code> for <code>Gray8</code>, <code>R16G16B16A16_SFLOAT</code> for half floats and so on), with the full mip chain
 and no supercompression. A raster loaded from KTX, KTX 2 or DDS keeps its file's format when the writer has it, ETC1S and UASTC
-included; a block format is otherwise only chosen with <code>Ktx2WriterOptions.Format</code>, a <code>KtxTextureFormat</code>:</p>
+included, unless a swizzle applied on load gave it alpha or colour that format cannot hold (then the pixel type picks); a block format is otherwise only chosen with <code>Ktx2WriterOptions.Format</code>, a <code>KtxTextureFormat</code>:</p>
 <table>
 <thead>
 <tr>
@@ -230,13 +232,14 @@ included; a block format is otherwise only chosen with <code>Ktx2WriterOptions.F
 <tr>
 <td>Basis Universal</td>
 <td><code>Etc1s</code>, <code>Uastc</code></td>
-<td>ETC1S codebooks (<code>BasisQuality</code>, 1 to 255) with BasisLZ; UASTC's 19 modes with BC1 and ETC1 transcoder hints and optional RDO (<code>UastcRdo</code>)</td>
+<td>ETC1S codebooks (<code>BasisQuality</code>, 1 to 255) with BasisLZ, for at most about 44 million blocks a texture, alpha blocks included; UASTC's 19 modes with BC1 and ETC1 transcoder hints and optional RDO (<code>UastcRdo</code>)</td>
 </tr>
 </tbody>
 </table>
 <p><code>Effort</code> runs 0 (fastest) to 6 (best) and defaults to 4. <code>Srgb</code> picks a format's _SRGB form; left <code>null</code>, it follows the
 source file, or else the raster's tag: an untagged raster is sRGB, as Egami reads it, and a linear one is not. Formats with no
-sRGB form write UNORM. <code>MipLevels</code> is 0 for the full chain, made with <code>MipChain</code> (premultiplied, in linear light for sRGB), or
+sRGB form write UNORM; their descriptor still names the sRGB transfer function for sRGB values (not for integer or depth
+formats, nor for untagged pictures in BC4, BC5 or EAC, which mostly hold heights, normals and masks), with alpha marked linear, so they load tagged as they were. <code>MipLevels</code> is 0 for the full chain, made with <code>MipChain</code> (premultiplied, in linear light for sRGB), or
 that many; integer and depth formats write mip 0 alone unless a count is given. <code>Supercompression</code> is <code>Zstandard</code> or <code>Zlib</code> with an optional <code>CompressionLevel</code>; ETC1S is always BasisLZ. <code>Cube</code> makes
 SaveAll write cube maps (six faces a cube, a cube map array for more); without it SaveAll writes a texture array.
 <code>PremultipliedAlpha</code> premultiplies the colour and flags it so.</p>
@@ -297,7 +300,8 @@ ASTC is missing, <code>EacRg11</code> for normal maps.</li>
 <p><code>Texture</code> (namespace <code>Egami.Formats.Extended.Textures</code>) holds a whole texture: every layer, cube face and depth slice at every
 mip, loaded with <code>Texture.Load</code> from DDS, KTX or KTX 2 whether or not the formats are registered. Reader options apply as for
 a raster (<code>DdsReaderOptions</code> or <code>KtxReaderOptions</code> too, such as <code>ReconstructNormalZ</code>), but those that pick one surface, mip or
-region are ignored: the texture holds every image. <code>GetImage</code> and <code>SetImage</code> reach
+region are ignored: the texture holds every image. A DDS cube map with faces missing loads as an array of the faces it holds.
+<code>GetImage</code> and <code>SetImage</code> reach
 one image by mip, layer, face and slice; <code>GenerateMips</code> makes the mips again from mip 0 (2D textures and cube maps) and
 <code>TrimMips</code> drops the smallest. <code>Save</code> writes DDS or KTX 2 with exactly the mips the texture holds, so a texture with hand-made
 mips, or a volume, survives a round trip; the writer options choose the format as for a raster. A volume saves to either
@@ -320,7 +324,8 @@ array.Save(&quot;ducks.ktx2&quot;);
 </code></pre><h2 id="streaming-and-damaged-files">Streaming and damaged files</h2>
 <p>Warnings start <code>Ktx.</code> for a KTX 1 file and <code>Ktx2.</code> for a KTX 2 file. A lenient read of a file that ends early keeps the rows
 it has and leaves the rest black with <code>LevelShort</code> or <code>DataMissing</code>; a supercompressed level that does not inflate reads as
-black with <code>LevelDamaged</code>; a header that claims more mips than its size allows is read with the mips it can have and
+black with <code>LevelDamaged</code>; a Zstandard or zlib level whose stated uncompressed size is not the size of its images gets
+<code>LevelSizeWrong</code>, and no more than the images is inflated; a header that claims more mips than its size allows is read with the mips it can have and
 <code>MipCountRepaired</code>; a KTX 1 <code>imageSize</code> word that disagrees with the format gets <code>ImageSizeWrong</code>, and the format's size is
 used; damaged key/value data or descriptor is skipped with <code>KeyValueDamaged</code> or <code>DescriptorDamaged</code>. A strict read throws
 <code>CorruptDataException</code> for each. Probe reads the headers, the level index, the descriptor and the key/value data, never the

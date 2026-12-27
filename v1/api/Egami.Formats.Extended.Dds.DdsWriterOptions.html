@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Formats_Extended_Dds_DdsWriterOptions" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions" class="text-break">
-Class DdsWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L190"><i class="bi bi-code-slash"></i></a>
+Class DdsWriterOptions  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L191"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -179,8 +179,9 @@ using (FileStream output = File.Create("sky-bc1.dds"))
 
   <h2 id="Egami_Formats_Extended_Dds_DdsWriterOptions_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>Re-saving a raster loaded from DDS keeps its format and sRGB flag for every option left at <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a>, and a
-raster loaded at mip 0 with its mips, and unchanged by operations since, writes the file's own mips 1 and on rather than new
-ones (mip 0 is always written from the pixels).</p>
+raster loaded at mip 0 with its mips, whose pixels are still what it decoded, writes the file's own mips 1 and on rather
+than new ones (mip 0 is always written from the pixels). Any change to the pixels, an operation's or a write through a
+canvas or a row, makes new mips.</p>
 </div>
 
 
@@ -192,7 +193,7 @@ ones (mip 0 is always written from the pixels).</p>
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_Cube" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.Cube">
   Cube
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L263"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L264"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether SaveAll writes its rasters as cube maps, six faces a cube in the order +X, −X, +Y, −Y, +Z, −Z, rather than as
@@ -225,7 +226,7 @@ a texture array. The rasters must then be square and a multiple of six. Defaults
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_Default" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.Default">
   Default
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L196"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L197"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the default options.</p>
@@ -257,7 +258,7 @@ a texture array. The rasters must then be square and a multiple of six. Defaults
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_Dx10Header" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.Dx10Header">
   Dx10Header
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L251"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L252"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to write the DX10 header even when the format has a legacy one. Defaults to <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/bool">false</a>: the
@@ -290,7 +291,7 @@ legacy header, which old tools read, whenever the format, sRGB flag, alpha mode 
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_Effort" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.Effort">
   Effort
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L229"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L230"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how hard the block encoders search, 0 (fastest) to 6 (best), on WebP's scale. Defaults to 4. The output is the same
@@ -329,7 +330,7 @@ for any number of threads.</p>
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_Format" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.Format">
   Format
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L204"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L205"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the format to write, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) for a DDS source's own format when it is writable, else
@@ -364,7 +365,7 @@ DDS source.</p>
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_MipLevels" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.MipLevels">
   MipLevels
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L214"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L215"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many mip levels to write: 0 (the default) for the full chain down to 1 × 1, 1 for mip 0 alone, or that many, at
@@ -406,7 +407,7 @@ given, since averaging its values rarely means anything.</p>
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_PremultipliedAlpha" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.PremultipliedAlpha">
   PremultipliedAlpha
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L257"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L258"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to write colour premultiplied by alpha: the DX10 header's premultiplied alpha mode, or DXT2 and DXT4 for BC2
@@ -439,7 +440,7 @@ and BC3 under the legacy header. Defaults to <a href="https://learn.microsoft.co
 
   <h3 id="Egami_Formats_Extended_Dds_DdsWriterOptions_Srgb" data-uid="Egami.Formats.Extended.Dds.DdsWriterOptions.Srgb">
   Srgb
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L245"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L246"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets whether to write the format's _SRGB form, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to write it when the DDS source was
@@ -473,7 +474,7 @@ and BC1 to BC3 have one; an sRGB format takes the DX10 header.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L190" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami.Formats.Extended/Dds/DdsWriterOptions.cs/#L191" class="edit-link">Edit this page</a>
         </div>
 
 

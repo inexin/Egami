@@ -217,7 +217,8 @@ codecs are Rice (<code>RICE_1</code>), gzip (<code>GZIP_1</code>, and <code>GZIP
 <code>NOCOMPRESS</code>. Floating-point images quantized to integers are restored from each tile's <code>ZSCALE</code> and <code>ZZERO</code>, with
 <code>SUBTRACTIVE_DITHER_1</code> and <code>SUBTRACTIVE_DITHER_2</code> undone, and tiles stored losslessly in <code>GZIP_COMPRESSED_DATA</code> or
 <code>UNCOMPRESSED_DATA</code> are read from there; gzip tiles of floats that were not quantized (no <code>ZSCALE</code>) hold the values
-themselves. HCOMPRESS (<code>HCOMPRESS_1</code>) is not read: a load throws <code>UnsupportedFormatException</code> that
+themselves. Tiles may point at the same bytes of the table's heap, but what all tiles read together is limited to four times the
+table and heap, or 64 MB when that is more; tiles past it count as damaged. HCOMPRESS (<code>HCOMPRESS_1</code>) is not read: a load throws <code>UnsupportedFormatException</code> that
 names it.</p>
 <h2 id="writing">Writing</h2>
 <p>The writer writes one primary HDU. <code>FitsWriterOptions.Bitpix</code> is 8, 16 or -32. By default it follows the pixel type: -32 for
@@ -227,7 +228,7 @@ pixels write a 2D image; colour pixels write a cube of three planes, red, green 
 <p>A raster read from FITS keeps its header cards: everything but the cards the structure needs (such as <code>SIMPLE</code>, <code>BITPIX</code>,
 <code>NAXISn</code>, <code>BSCALE</code>, <code>BZERO</code>, <code>BLANK</code>, <code>EXTEND</code> and the extension and compression keywords), which the writer makes again. A raster loaded
 with a stretch no longer holds the physical values, so <code>DATAMIN</code>, <code>DATAMAX</code> and <code>BUNIT</code> are dropped from it.
-<code>FitsWriterOptions.Cards</code> adds more cards. Long strings are written as CONTINUE cards, keywords longer than eight characters
+<code>FitsWriterOptions.Cards</code> adds more cards; a value of any number type is written, a <code>DateTime</code>, <code>DateTimeOffset</code> or <code>DateOnly</code> as ISO 8601 text in UTC (a <code>DateTime</code> of unspecified kind as it is), and a value of another type makes the save throw <code>ArgumentException</code>. Long strings are written as CONTINUE cards, keywords longer than eight characters
 as HIERARCH, and characters outside printable ASCII are dropped, as the standard asks.</p>
 <pre><code class="lang-csharp">// BITPIX follows the pixel type: -32 for floating point, 16 for 16-bit, 8 otherwise. The cards of a loaded header go
 // with it, and Keywords adds more.
@@ -249,7 +250,8 @@ using (FileStream output = File.Create(&quot;duck.fits&quot;))
 <p>Warnings start <code>Fits.</code>. A lenient read of a file that ends early keeps the rows it has and leaves the rest black, with
 <code>RowsMissing</code>. A compressed tile that does not decode is left black, with <code>TilesDamaged</code>. A strict read throws
 <code>CorruptDataException</code> for each. A header without an <code>END</code> card, or with a BITPIX or NAXIS the standard does not allow, throws
-<code>CorruptDataException</code> either way. Data after the last HDU that is not an extension is ignored.</p>
+<code>CorruptDataException</code>; in a lenient read, such a header after an image instead ends the images there, so the ones before it
+still load. Data after the last HDU that is not an extension is ignored.</p>
 
 </article>
 

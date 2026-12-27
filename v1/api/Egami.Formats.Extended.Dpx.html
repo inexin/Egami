@@ -103,7 +103,7 @@ Classes
       <dt><a class="xref" href="Egami.Formats.Extended.Dpx.CineonFormat.html">CineonFormat</a></dt>
       <dd><p>Cineon, Kodak's film-scan format (version 4.5), from which DPX grew: a 1024-byte header and a 1024-byte film header, then
 10-bit printing-density samples, three to a 32-bit word. Load gives the stored code values; <a class="xref" href="Egami.Formats.Extended.Dpx.DpxReaderOptions.html">DpxReaderOptions</a>
-turns them into linear light. Registered with <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithCineon_Egami_EgamiContext_">WithCineon(EgamiContext)</a>.</p>
+turns them into linear light. Saving a raster whose <code>ColorSpace</code> is linear converts it back to printing density. Registered with <a class="xref" href="Egami.Formats.Extended.ExtendedContextExtensions.html#Egami_Formats_Extended_ExtendedContextExtensions_WithCineon_Egami_EgamiContext_">WithCineon(EgamiContext)</a>.</p>
 </dd>
     </dl>
     <dl class="jumplist">

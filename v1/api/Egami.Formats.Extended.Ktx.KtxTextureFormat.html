@@ -255,7 +255,8 @@ pixel.</p>
   
   <dd><p>Basis Universal ETC1S with BasisLZ supercompression: shared endpoint and selector codebooks
 (<a class="xref" href="Egami.Formats.Extended.Ktx.Ktx2WriterOptions.html#Egami_Formats_Extended_Ktx_Ktx2WriterOptions_BasisQuality">BasisQuality</a> sets their size), the smallest files, transcodable to any GPU format. An
-alpha channel gets its own slices when the raster has transparent pixels.</p>
+alpha channel gets its own slices when the raster has transparent pixels. One texture's images together hold at most
+about 44 million 4 × 4 blocks, alpha blocks included; more throws <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a>.</p>
 </dd>
     <dt id="Egami_Formats_Extended_Ktx_KtxTextureFormat_Etc2Rgb"><code>Etc2Rgb = 28</code></dt>
   
