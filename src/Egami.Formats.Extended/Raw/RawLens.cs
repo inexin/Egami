@@ -6,7 +6,9 @@ namespace Egami.Formats.Extended.Raw;
 /// it (bilinearly, red and blue at their own radii). Lensfun's models measure distortion and TCA radii with 1 at half the shorter
 /// side of the calibration sensor and vignetting with 1 at half its diagonal, scaled to this camera by the two crop factors;
 /// Adobe's camera model measures in units of the focal length, which is given in units of the image's longer side, about an
-/// optical centre given as fractions of the width and height. Parameters between calibrated focal lengths and apertures are interpolated linearly.
+/// optical centre given as fractions of the width and height, both of the calibration sensor. Lensfun's "acm" models are
+/// Adobe's, so they measure in focal lengths too. Where a correction would sample past the image's edge, the output is enlarged
+/// about the optical centre until it does not. Parameters between calibrated focal lengths and apertures are interpolated linearly.
 /// </summary>
 internal static class RawLens
 {
@@ -26,7 +28,7 @@ internal static class RawLens
             return null;
         }
 
-        Geometry g = new(profile, frame, cropFactor);
+        Geometry g = new(profile, frame, focal, cropFactor);
         if (vignetting is not null)
         {
             RawParallel.For(0, height, parallel, y =>
@@ -44,6 +46,7 @@ internal static class RawLens
 
         if (distortion is not null || tca is not null)
         {
+            double zoom = Zoom(g, distortion, tca, frame, width, height);
             float[] source = System.Buffers.ArrayPool<float>.Shared.Rent(width * height * 3);
             rgb.Span[..(width * height * 3)].CopyTo(source);
             RawParallel.For(0, height, parallel, y =>
@@ -52,7 +55,7 @@ internal static class RawLens
                 Span<double> at = stackalloc double[6];
                 for (int x = 0; x < width; x++)
                 {
-                    Source(g, distortion, tca, x, y, at);
+                    Source(g, distortion, tca, x, y, zoom, at);
                     for (int c = 0; c < 3; c++)
                     {
                         row[(x * 3) + c] = Sample(source, width, height, c, at[c * 2], at[(c * 2) + 1]);
@@ -65,10 +68,60 @@ internal static class RawLens
         return string.Join(", ", new[] { distortion is null ? null : "distortion", tca is null ? null : "lateral chromatic aberration", vignetting is null ? null : "vignetting" }.Where(s => s is not null));
     }
 
+    /// <summary>
+    /// Returns how far the output must be enlarged about the optical centre for every pixel on the frame's edge to sample inside
+    /// the image: 1, unless a correction reaches more than a pixel past it, and at most 2.
+    /// </summary>
+    private static double Zoom(Geometry g, RawLensSample? distortion, RawLensSample? tca, Rect frame, int width, int height)
+    {
+        const double Slack = 1;
+        bool Inside(double zoom)
+        {
+            Span<double> at = stackalloc double[6];
+            for (int i = 0; i < 2 * (frame.Width + frame.Height); i++)
+            {
+                // The top and bottom edges, then the left and right ones.
+                int x = i < 2 * frame.Width ? frame.X + (i / 2) : frame.X + ((i & 1) * (frame.Width - 1));
+                int y = i < 2 * frame.Width ? frame.Y + ((i & 1) * (frame.Height - 1)) : frame.Y + ((i - (2 * frame.Width)) / 2);
+                Source(g, distortion, tca, x, y, zoom, at);
+                for (int c = 0; c < 3; c++)
+                {
+                    if (at[c * 2] < -0.5 - Slack || at[c * 2] > width - 0.5 + Slack || at[(c * 2) + 1] < -0.5 - Slack || at[(c * 2) + 1] > height - 0.5 + Slack)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        if (Inside(1))
+        {
+            return 1;
+        }
+
+        double low = 1, high = 2;
+        for (int i = 0; i < 20; i++)
+        {
+            double mid = (low + high) / 2;
+            if (Inside(mid))
+            {
+                high = mid;
+            }
+            else
+            {
+                low = mid;
+            }
+        }
+
+        return high;
+    }
+
     /// <summary>The image's geometry in the units each profile format measures in.</summary>
     private sealed class Geometry
     {
-        public Geometry(RawLensProfile profile, Rect frame, double cropFactor)
+        public Geometry(RawLensProfile profile, Rect frame, double focal, double cropFactor)
         {
             int width = frame.Width, height = frame.Height;
             Profile = profile;
@@ -88,7 +141,19 @@ internal static class RawLens
             double aspect = Math.Max(profile.AspectRatio, 1);
             HalfShortMm = calibrationDiagonal / (2 * Math.Sqrt(1 + (aspect * aspect)));
             HalfDiagonalMm = calibrationDiagonal / 2;
+            FocalPixels = Math.Max(focal, 0.1) / MmPerPixel;
+
+            // An Adobe profile gives lengths as parts of the calibration sensor, so a smaller sensor sees them larger. Crop
+            // factors a few per cent apart are the same sensor, rounded (FocalLengthIn35mmFilm is a whole number).
+            double ratio = cropFactor / Math.Max(profile.CropFactor, 0.1);
+            SensorRatio = Math.Abs(ratio - 1) < 0.05 || !(ratio > 0) ? 1 : ratio;
         }
+
+        /// <summary>Gets the shot's focal length in pixels, the unit of Lensfun's "acm" models.</summary>
+        public double FocalPixels { get; }
+
+        /// <summary>Gets the calibration sensor's size over this camera's.</summary>
+        public double SensorRatio { get; }
 
         public RawLensProfile Profile { get; }
 
@@ -106,10 +171,10 @@ internal static class RawLens
         /// Gets an Adobe profile's optical centre across in units of the longer side: the profile gives it as a fraction of the
         /// width (0.5 when it gives none).
         /// </summary>
-        public double LcpCenterX(double[] p) => (double.IsNaN(p[2]) ? 0.5 : p[2]) * Width / Longer;
+        public double LcpCenterX(double[] p) => (0.5 + (((double.IsNaN(p[2]) ? 0.5 : p[2]) - 0.5) * SensorRatio)) * Width / Longer;
 
         /// <summary>Gets an Adobe profile's optical centre down in units of the longer side, from a fraction of the height.</summary>
-        public double LcpCenterY(double[] p) => (double.IsNaN(p[3]) ? 0.5 : p[3]) * Height / Longer;
+        public double LcpCenterY(double[] p) => (0.5 + (((double.IsNaN(p[3]) ? 0.5 : p[3]) - 0.5) * SensorRatio)) * Height / Longer;
 
         public double CenterX { get; }
 
@@ -134,7 +199,8 @@ internal static class RawLens
             return 1 + (r2 * (p[4] + (r2 * (p[5] + (r2 * p[6])))));
         }
 
-        double dx = (x + 0.5 - g.CenterX) * g.MmPerPixel / g.HalfDiagonalMm, dy = (y + 0.5 - g.CenterY) * g.MmPerPixel / g.HalfDiagonalMm;
+        double unit = s.Model == "acm" ? g.FocalPixels : g.HalfDiagonalMm / g.MmPerPixel;
+        double dx = (x + 0.5 - g.CenterX) / unit, dy = (y + 0.5 - g.CenterY) / unit;
         r2 = (dx * dx) + (dy * dy);
         return 1 + (r2 * (p[0] + (r2 * (p[1] + (r2 * p[2])))));
     }
@@ -143,20 +209,23 @@ internal static class RawLens
     /// Writes where an output pixel's three channels lie in the source, as x, y pairs in red, green, blue order: the lens's
     /// distortion, worked out once, then each colour's TCA.
     /// </summary>
-    private static void Source(Geometry g, RawLensSample? distortion, RawLensSample? tca, int x, int y, Span<double> at)
+    private static void Source(Geometry g, RawLensSample? distortion, RawLensSample? tca, int x, int y, double zoom, Span<double> at)
     {
-        double px = x + 0.5, py = y + 0.5;
-        if (g.Profile.Format == RawLensFormat.Lcp)
+        bool lcp = g.Profile.Format == RawLensFormat.Lcp;
+        double[]? geometry = lcp ? (distortion ?? tca)!.Parameters : null;
+        double centreX = lcp ? g.OriginX + (g.LcpCenterX(geometry!) * g.Longer) : g.CenterX;
+        double centreY = lcp ? g.OriginY + (g.LcpCenterY(geometry!) * g.Longer) : g.CenterY;
+        double px = centreX + ((x + 0.5 - centreX) / zoom), py = centreY + ((y + 0.5 - centreY) / zoom);
+        if (lcp)
         {
-            double[] geometry = (distortion ?? tca)!.Parameters;
-            (double nx, double ny) = Focal(g, geometry, px, py);
+            (double nx, double ny) = Focal(g, geometry!, px, py);
             if (distortion is not null)
             {
                 (nx, ny) = LcpDistort(distortion, nx, ny);
             }
 
             double r2 = (nx * nx) + (ny * ny);
-            double cx = g.LcpCenterX(geometry), cy = g.LcpCenterY(geometry);
+            double cx = g.LcpCenterX(geometry!), cy = g.LcpCenterY(geometry!);
             for (int c = 0; c < 3; c++)
             {
                 double scale = 1;
@@ -167,8 +236,8 @@ internal static class RawLens
                     scale = t[o] * (1 + (r2 * (t[o + 1] + (r2 * (t[o + 2] + (r2 * t[o + 3]))))));
                 }
 
-                at[c * 2] = ((((nx * scale) * geometry[0]) + cx) * g.Longer) + g.OriginX - 0.5;
-                at[(c * 2) + 1] = ((((ny * scale) * geometry[1]) + cy) * g.Longer) + g.OriginY - 0.5;
+                at[c * 2] = ((((nx * scale) * geometry![0] * g.SensorRatio) + cx) * g.Longer) + g.OriginX - 0.5;
+                at[(c * 2) + 1] = ((((ny * scale) * geometry[1] * g.SensorRatio) + cy) * g.Longer) + g.OriginY - 0.5;
             }
 
             return;
@@ -178,11 +247,18 @@ internal static class RawLens
         double unit = g.HalfShortMm / g.MmPerPixel;
         double dx = (px - g.CenterX) / unit, dy = (py - g.CenterY) / unit;
         double ru = Math.Sqrt((dx * dx) + (dy * dy));
-        double rd = distortion is null ? ru : LensfunDistort(distortion, ru, dx, dy, out dx, out dy);
-        if (distortion is not null && distortion.Model != "acm" && ru > 1e-12)
+        if (distortion is { Model: "acm" })
         {
-            dx = (px - g.CenterX) / unit * (rd / ru);
-            dy = (py - g.CenterY) / unit * (rd / ru);
+            // Adobe's model: worked out in focal lengths, then brought back to the units TCA is measured in.
+            double focalX = (px - g.CenterX) / g.FocalPixels, focalY = (py - g.CenterY) / g.FocalPixels;
+            _ = LensfunDistort(distortion, Math.Sqrt((focalX * focalX) + (focalY * focalY)), focalX, focalY, out focalX, out focalY);
+            (dx, dy) = (focalX * g.FocalPixels / unit, focalY * g.FocalPixels / unit);
+        }
+        else if (distortion is not null && ru > 1e-12)
+        {
+            double rd = LensfunDistort(distortion, ru, dx, dy, out _, out _);
+            dx *= rd / ru;
+            dy *= rd / ru;
         }
 
         double r = Math.Sqrt((dx * dx) + (dy * dy));
@@ -250,7 +326,7 @@ internal static class RawLens
     /// <summary>Returns a pixel's position in an Adobe profile's units: from the optical centre, over the focal length.</summary>
     private static (double X, double Y) Focal(Geometry g, double[] p, double px, double py)
     {
-        return ((((px - g.OriginX) / g.Longer) - g.LcpCenterX(p)) / p[0], (((py - g.OriginY) / g.Longer) - g.LcpCenterY(p)) / p[1]);
+        return ((((px - g.OriginX) / g.Longer) - g.LcpCenterX(p)) / (p[0] * g.SensorRatio), (((py - g.OriginY) / g.Longer) - g.LcpCenterY(p)) / (p[1] * g.SensorRatio));
     }
 
     private static float Sample(float[] s, int w, int h, int c, double x, double y)
