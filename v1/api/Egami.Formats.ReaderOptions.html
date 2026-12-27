@@ -268,7 +268,7 @@ using Raster web = Raster.Load(path, options: new ReaderOptions { ConvertColorTo
 
   <h3 id="Egami_Formats_ReaderOptions_Frames" data-uid="Egami.Formats.ReaderOptions.Frames">
   Frames
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L73"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L74"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the frames to read. Defaults to all of them. Use <code>..1</code> for only the first frame.</p>
@@ -300,13 +300,14 @@ using Raster web = Raster.Load(path, options: new ReaderOptions { ConvertColorTo
 
   <h3 id="Egami_Formats_ReaderOptions_Hdr" data-uid="Egami.Formats.ReaderOptions.Hdr">
   Hdr
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L70"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L71"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how to read the HDR rendition of a file that carries a gain map (Ultra HDR, ISO 21496-1 and Apple JPEGs), or
 <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> (the default) to read the SDR base image as stored, with the map kept in
 <a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GainMap">GainMap</a>. Set, the load gives linear <a class="xref" href="Egami.Pixels.RgbaF16.html">RgbaF16</a> with 1.0 as SDR
-white; a file without a gain map loads as it would without it. <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Region">Region</a> and <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_MinimumSize">MinimumSize</a> cannot
+white; a file without a gain map loads as it would without it. A <a class="xref" href="Egami.RasterDecoder.html">RasterDecoder</a> gives the same rows,
+after decoding a file that can carry a gain map whole. <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_Region">Region</a> and <a class="xref" href="Egami.Formats.ReaderOptions.html#Egami_Formats_ReaderOptions_MinimumSize">MinimumSize</a> cannot
 be combined with it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
@@ -347,7 +348,7 @@ using Raster&lt;RgbaF16&gt; full = map!.Apply(sdr);</code></pre>
 
   <h3 id="Egami_Formats_ReaderOptions_MinimumSize" data-uid="Egami.Formats.ReaderOptions.MinimumSize">
   MinimumSize
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L83"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L84"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the smallest size the caller needs, or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for full size. The image is decoded reduced by the largest
@@ -501,7 +502,7 @@ WorldFile.FromGeoReference(fromWorld)!.Write("copy.wld");</code></pre>
 
   <h3 id="Egami_Formats_ReaderOptions_Region" data-uid="Egami.Formats.ReaderOptions.Region">
   Region
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L91"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Formats/Options.cs/#L92"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the rectangle to decode, in stored pixels (before EXIF orientation), or <a href="https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/null">null</a> for the whole image.

@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class XmpData | Egami ">
       
-      <meta name="description" content="A parsed XMP packet: its properties by namespace URI and local name, each a simple value, an  or an , with typed getters and setters for what apps ask for most (Dublin Core, XMP Basic, Photoshop and TIFF properties). An unedited packet writes back byte for byte; an edited one is written as canonical RDF/XML with padding, keeping every property it does not know, qualifiers included.">
+      <meta name="description" content="A parsed XMP packet: its properties by namespace URI and local name, each a simple value, an  or an , with typed getters and setters for what apps ask for most (Dublin Core, XMP Basic, Photoshop and TIFF properties). An unedited packet writes back byte for byte; an edited one is written as canonical RDF/XML with padding, keeping every property it does not know, qualifiers included. A character XML cannot hold is written as U+FFFD.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -100,7 +100,7 @@ Class XmpData  <a class="header-action link-secondary" title="View source" href=
   <div class="markdown summary"><p>A parsed XMP packet: its properties by namespace URI and local name, each a simple value, an <a class="xref" href="Egami.Metadata.XmpArray.html">XmpArray</a> or an
 <a class="xref" href="Egami.Metadata.XmpStruct.html">XmpStruct</a>, with typed getters and setters for what apps ask for most (Dublin Core, XMP Basic, Photoshop and
 TIFF properties). An unedited packet writes back byte for byte; an edited one is written as canonical RDF/XML with padding,
-keeping every property it does not know, qualifiers included.</p>
+keeping every property it does not know, qualifiers included. A character XML cannot hold is written as U+FFFD.</p>
 </div>
   <div class="markdown conceptual"></div>
 

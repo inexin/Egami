@@ -209,7 +209,8 @@ using Raster copy = photo.Derive(ops =&gt; ops.Resize(100, 0));
 photo.Apply(ops =&gt; ops.Grayscale());
 </code></pre>
 <p>Pixel memory comes from a pool, not the garbage-collected heap, so a raster you forget to dispose holds its memory until the next
-collection. Methods that return a new raster say so in their name: <code>Copy</code>, <code>As</code> and <code>Derive</code>.</p>
+collection. A row span does not keep its raster alive: while you use one, hold the raster in a <code>using</code>, or call
+<code>GC.KeepAlive(raster)</code> after the last use. Methods that return a new raster say so in their name: <code>Copy</code>, <code>As</code> and <code>Derive</code>.</p>
 <h2 id="sync-and-async">Sync and async</h2>
 <pre><code class="lang-csharp">// Every Load, Probe and Save has an async twin. Async reads the stream into a pooled buffer first,
 // then decodes (decoding is CPU work, so it is synchronous either way).

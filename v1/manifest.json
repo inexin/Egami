@@ -14955,7 +14955,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Metadata.XmpData",
-      "Summary": "<p sourcefile=\"api/Egami.Metadata.XmpData.yml\" sourcestartlinenumber=\"1\">A parsed XMP packet: its properties by namespace URI and local name, each a simple value, an <xref href=\"Egami.Metadata.XmpArray\" data-throw-if-not-resolved=\"false\"></xref> or an\n<xref href=\"Egami.Metadata.XmpStruct\" data-throw-if-not-resolved=\"false\"></xref>, with typed getters and setters for what apps ask for most (Dublin Core, XMP Basic, Photoshop and\nTIFF properties). An unedited packet writes back byte for byte; an edited one is written as canonical RDF/XML with padding,\nkeeping every property it does not know, qualifiers included.</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Metadata.XmpData.yml\" sourcestartlinenumber=\"1\">A parsed XMP packet: its properties by namespace URI and local name, each a simple value, an <xref href=\"Egami.Metadata.XmpArray\" data-throw-if-not-resolved=\"false\"></xref> or an\n<xref href=\"Egami.Metadata.XmpStruct\" data-throw-if-not-resolved=\"false\"></xref>, with typed getters and setters for what apps ask for most (Dublin Core, XMP Basic, Photoshop and\nTIFF properties). An unedited packet writes back byte for byte; an edited one is written as canonical RDF/XML with padding,\nkeeping every property it does not know, qualifiers included. A character XML cannot hold is written as U+FFFD.</p>\n"
     },
     {
       "type": "ManagedReference",

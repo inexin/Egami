@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_PixelPlane_1" data-uid="Egami.PixelPlane`1" class="text-break">
-Class PixelPlane&lt;TPixel&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L22"><i class="bi bi-code-slash"></i></a>
+Class PixelPlane&lt;TPixel&gt;  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L24"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -168,7 +168,9 @@ else
 
   <h2 id="Egami_PixelPlane_1_remarks">Remarks</h2>
   <div class="markdown level0 remarks"><p>Spans returned by <a class="xref" href="Egami.PixelPlane-1.html#Egami_PixelPlane_1_Row_System_Int32_">Row(int)</a> and <a class="xref" href="Egami.PixelPlane-1.html#Egami_PixelPlane_1_TryGetContiguous_System_Span__0___">TryGetContiguous(out Span&lt;TPixel&gt;)</a> point into the plane's memory. Do not keep them after the
-raster is disposed, or after an operation that changes its size, which gives the frame a new plane.</p>
+raster is disposed, or after an operation that changes its size, which gives the frame a new plane. A span does not keep
+the raster alive: while you use one, keep the raster in scope, with a <code>using</code> or <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.gc.keepalive">KeepAlive(object)</a> after the
+last use, since the memory of a raster that nothing refers to can be freed.</p>
 </div>
 
 
@@ -180,7 +182,7 @@ raster is disposed, or after an operation that changes its size, which gives the
 
   <h3 id="Egami_PixelPlane_1_Height" data-uid="Egami.PixelPlane`1.Height">
   Height
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L91"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L93"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the height in pixels.</p>
@@ -212,7 +214,7 @@ raster is disposed, or after an operation that changes its size, which gives the
 
   <h3 id="Egami_PixelPlane_1_Width" data-uid="Egami.PixelPlane`1.Width">
   Width
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L88"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L90"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the width in pixels.</p>
@@ -248,7 +250,7 @@ raster is disposed, or after an operation that changes its size, which gives the
 
   <h3 id="Egami_PixelPlane_1_Row_System_Int32_" data-uid="Egami.PixelPlane`1.Row(System.Int32)">
   Row(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L104"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L106"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns one row of pixels.</p>
@@ -296,7 +298,7 @@ raster is disposed, or after an operation that changes its size, which gives the
 
   <h3 id="Egami_PixelPlane_1_TryGetContiguous_System_Span__0___" data-uid="Egami.PixelPlane`1.TryGetContiguous(System.Span{`0}@)">
   TryGetContiguous(out Span&lt;TPixel&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L131"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L133"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets all pixels as one span, if the plane is one block with no gap between rows.</p>
@@ -341,7 +343,7 @@ raster is disposed, or after an operation that changes its size, which gives the
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L22" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Memory/PixelPlane.cs/#L24" class="edit-link">Edit this page</a>
         </div>
 
 

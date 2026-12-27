@@ -284,7 +284,7 @@ ReadOnlyMemory&lt;byte&gt; packet = xmp.ToBytes();   // canonical RDF/XML with p
 
   <h3 id="Egami_Metadata_XmpStruct_Copy" data-uid="Egami.Metadata.XmpStruct.Copy">
   Copy()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L151"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L154"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns an independent copy.</p>
@@ -357,7 +357,7 @@ unordered array's first item; <a href="https://learn.microsoft.com/dotnet/csharp
 
   <h3 id="Egami_Metadata_XmpStruct_Remove_Egami_Metadata_XmpName_" data-uid="Egami.Metadata.XmpStruct.Remove(Egami.Metadata.XmpName)">
   Remove(XmpName)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L138"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L141"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Removes a field.</p>
@@ -396,7 +396,7 @@ unordered array's first item; <a href="https://learn.microsoft.com/dotnet/csharp
 
   <h3 id="Egami_Metadata_XmpStruct_Set_Egami_Metadata_XmpName_Egami_Metadata_XmpArray_" data-uid="Egami.Metadata.XmpStruct.Set(Egami.Metadata.XmpName,Egami.Metadata.XmpArray)">
   Set(XmpName, XmpArray)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L120"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L122"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sets a field to an array, replacing what was there. An array that already belongs elsewhere is copied.</p>
@@ -425,6 +425,12 @@ unordered array's first item; <a href="https://learn.microsoft.com/dotnet/csharp
 
 
 
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">name</code> is not an XMP property name: a namespace URI and an XML name.</p>
+</dd>
+  </dl>
 
 
 
@@ -432,7 +438,7 @@ unordered array's first item; <a href="https://learn.microsoft.com/dotnet/csharp
 
   <h3 id="Egami_Metadata_XmpStruct_Set_Egami_Metadata_XmpName_Egami_Metadata_XmpStruct_" data-uid="Egami.Metadata.XmpStruct.Set(Egami.Metadata.XmpName,Egami.Metadata.XmpStruct)">
   Set(XmpName, XmpStruct)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L129"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L132"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sets a field to a structure, replacing what was there. A structure that already belongs elsewhere is copied.</p>
@@ -461,6 +467,12 @@ unordered array's first item; <a href="https://learn.microsoft.com/dotnet/csharp
 
 
 
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">name</code> is not an XMP property name: a namespace URI and an XML name.</p>
+</dd>
+  </dl>
 
 
 
@@ -468,7 +480,7 @@ unordered array's first item; <a href="https://learn.microsoft.com/dotnet/csharp
 
   <h3 id="Egami_Metadata_XmpStruct_Set_Egami_Metadata_XmpName_System_String_" data-uid="Egami.Metadata.XmpStruct.Set(Egami.Metadata.XmpName,System.String)">
   Set(XmpName, string)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L111"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Metadata/XmpStruct.cs/#L112"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sets a field to a simple value, replacing what was there.</p>
@@ -497,6 +509,12 @@ unordered array's first item; <a href="https://learn.microsoft.com/dotnet/csharp
 
 
 
+  <h4 class="section">Exceptions</h4>
+  <dl class="parameters">
+    <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.argumentexception">ArgumentException</a></dt>
+    <dd><p><code class="paramref">name</code> is not an XMP property name: a namespace URI and an XML name.</p>
+</dd>
+  </dl>
 
 
 

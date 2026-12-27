@@ -180,6 +180,8 @@ image.Save(&quot;duck-300dpi.png&quot;);
 with <code>TryGet</code> and written with <code>Set</code>. A block you do not edit is saved back byte for byte; an edited one is laid out again, in
 tag order. A damaged block keeps its raw bytes and sets <code>IsDamaged</code>, and the pixels still load. <code>ExifData.Parse</code> reads a block on
 its own, capped by <code>SafetyLimits.MaxMetadataBytes</code>.</p>
+<p>EXIF 3.0 UTF-8 text (<code>ExifType.Utf8</code>) reads through <code>ExifEntry.AsString</code> and keeps its type. A value of a type Egami does not
+know is not read; an edited block is written without it, and <code>ExifData.Warnings</code> says so.</p>
 <h2 id="what-operations-do-to-metadata">What operations do to metadata</h2>
 <ul>
 <li>Rotating, flipping and <code>AutoOrient</code> set the EXIF orientation to <code>Normal</code> and drop the embedded thumbnail, which would
@@ -215,7 +217,8 @@ if (exif.Location is GeoPosition where)
     Console.WriteLine($&quot;Taken at {where.Latitude:F5}, {where.Longitude:F5}&quot;);
 }
 </code></pre>
-<p>The IFD1 thumbnail decodes as a raster, and a new one is made from any raster. Crops, resizes, flips and turns drop the
+<p>The IFD1 thumbnail decodes as a raster, and a new one is made from any raster. An uncompressed thumbnail does not decode;
+<code>ExifData.Thumbnail</code> holds its bytes, and an edit keeps them. Crops, resizes, flips and turns drop the
 thumbnail, since it no longer shows the image:</p>
 <pre><code class="lang-csharp">using Raster photo = Raster.Load(&quot;sideways.jpg&quot;);
 
@@ -244,7 +247,8 @@ foreach (string warning in exif.Warnings)
 <p><code>IptcData</code> holds IPTC-IIM datasets, as news agencies, stock libraries and Lightroom write them. Each <code>IptcEntry</code> has an
 <code>IptcKey</code> (record and dataset, such as 2:25 for keywords), and typed getters cover the common ones. Values longer than the
 IIM specification allows are refused on <code>Set</code> and <code>Add</code>; long text belongs in XMP. Text that is not ASCII switches the block
-to UTF-8.</p>
+to UTF-8; the rasterized caption (2:125) is a bitmap and stays as it is. A block of more than 65,536 datasets is read up to
+there and marked damaged.</p>
 <pre><code class="lang-csharp">using Raster photo = Raster.Load(&quot;sideways.jpg&quot;);
 IptcData iptc = photo.Metadata.Iptc ?? new IptcData();
 iptc.Headline = &quot;Harbour at dawn&quot;;
@@ -272,7 +276,9 @@ Console.WriteLine($&quot;{iptc.Get(IptcKey.ObjectName)}: {iptc.Entries.Count} da
 <p><code>XmpData</code> is a parsed XMP packet. Properties are addressed by <code>XmpName</code> (a namespace URI from <code>XmpNamespaces</code> and a local
 name), never by prefix. A property is a simple value, an <code>XmpArray</code> (bag, sequence or language alternatives, an
 <code>XmpArrayKind</code>) or an <code>XmpStruct</code>; typed properties cover the Dublin Core, XMP Basic, Photoshop and TIFF values apps use most.
-An edited packet is written as canonical RDF/XML with padding; properties Egami does not know are kept.</p>
+An edited packet is written as canonical RDF/XML with padding; properties Egami does not know are kept, qualified values
+included. A character XML cannot hold, such as a vertical tab or an unpaired surrogate, is written as U+FFFD. A property name
+that is not an XML name is refused with <code>ArgumentException</code>.</p>
 <pre><code class="lang-csharp">XmpData xmp = new()
 {
     Title = &quot;Harbour at dawn&quot;,

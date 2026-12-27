@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Streaming_HttpRangeStream" data-uid="Egami.Streaming.HttpRangeStream" class="text-break">
-Class HttpRangeStream  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L55"><i class="bi bi-code-slash"></i></a>
+Class HttpRangeStream  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L56"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -289,7 +289,8 @@ dropped first.
 A server that answers a range request with the whole file (status 200) is read whole when the file is at most 16 MB, else
 the stream throws <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a>. When the first response carries a strong ETag, later requests send
 it in If-Match, so a file replaced on the server while it is read gives an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a> instead of mixed bytes.
-Every other failed request is an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a> naming the status.
+Every other failed request is an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a> naming the status. The client's
+<a class="xref" href="https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.timeout">Timeout</a> covers each request with its body: one that takes longer is an <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.ioexception">IOException</a>.
 </p>
 <p>
 <a class="xref" href="Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_ReadAsync_System_Memory_System_Byte__System_Threading_CancellationToken_">ReadAsync(Memory&lt;byte&gt;, CancellationToken)</a> sends its requests asynchronously; <a class="xref" href="Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Read_System_Span_System_Byte__">Read(Span&lt;byte&gt;)</a>
@@ -308,7 +309,7 @@ from several threads at once, as no stream is; reads are serialized.
 
   <h3 id="Egami_Streaming_HttpRangeStream__ctor_System_Uri_System_Net_Http_HttpClient_" data-uid="Egami.Streaming.HttpRangeStream.#ctor(System.Uri,System.Net.Http.HttpClient)">
   HttpRangeStream(Uri, HttpClient?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L107"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L108"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a file on a web server for reading. Nothing is requested until the first read, or until <a class="xref" href="Egami.Streaming.HttpRangeStream.html#Egami_Streaming_HttpRangeStream_Length">Length</a> is
@@ -359,7 +360,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_BytesReceived" data-uid="Egami.Streaming.HttpRangeStream.BytesReceived">
   BytesReceived
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L127"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L128"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many bytes of the file the stream has received.</p>
@@ -391,7 +392,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_CanRead" data-uid="Egami.Streaming.HttpRangeStream.CanRead">
   CanRead
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L130"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L131"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, gets a value indicating whether the current stream supports reading.</p>
@@ -424,7 +425,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_CanSeek" data-uid="Egami.Streaming.HttpRangeStream.CanSeek">
   CanSeek
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L133"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L134"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, gets a value indicating whether the current stream supports seeking.</p>
@@ -457,7 +458,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_CanWrite" data-uid="Egami.Streaming.HttpRangeStream.CanWrite">
   CanWrite
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L136"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L137"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, gets a value indicating whether the current stream supports writing.</p>
@@ -490,7 +491,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Length" data-uid="Egami.Streaming.HttpRangeStream.Length">
   Length
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L141"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L142"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the file's length, from the first response; asking for it before any read makes the first request.</p>
@@ -531,7 +532,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Position" data-uid="Egami.Streaming.HttpRangeStream.Position">
   Position
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L156"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L157"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, gets or sets the position within the current stream.</p>
@@ -576,7 +577,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_RequestCount" data-uid="Egami.Streaming.HttpRangeStream.RequestCount">
   RequestCount
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L124"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L125"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets how many HTTP requests the stream has sent.</p>
@@ -608,7 +609,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Uri" data-uid="Egami.Streaming.HttpRangeStream.Uri">
   Uri
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L121"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L122"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the file's address.</p>
@@ -644,7 +645,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Dispose_System_Boolean_" data-uid="Egami.Streaming.HttpRangeStream.Dispose(System.Boolean)">
   Dispose(bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L313"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L314"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Releases the unmanaged resources used by the <a class="xref" href="https://learn.microsoft.com/dotnet/api/system.io.stream">Stream</a> and optionally releases the managed resources.</p>
@@ -677,7 +678,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Flush" data-uid="Egami.Streaming.HttpRangeStream.Flush">
   Flush()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L281"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L282"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, clears all buffers for this stream and causes any buffered data to be written to the underlying device.</p>
@@ -710,7 +711,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_OpenAsync_System_Uri_System_Net_Http_HttpClient_System_Threading_CancellationToken_" data-uid="Egami.Streaming.HttpRangeStream.OpenAsync(System.Uri,System.Net.Http.HttpClient,System.Threading.CancellationToken)">
   OpenAsync(Uri, HttpClient?, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L176"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L177"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Opens a file on a web server and makes the first request, which reads its first bytes and gives its length.</p>
@@ -773,7 +774,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Read_System_Byte___System_Int32_System_Int32_" data-uid="Egami.Streaming.HttpRangeStream.Read(System.Byte[],System.Int32,System.Int32)">
   Read(byte[], int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L204"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L205"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, reads a sequence of bytes from the current stream and advances the position within the stream by the number of bytes read.</p>
@@ -839,7 +840,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Read_System_Span_System_Byte__" data-uid="Egami.Streaming.HttpRangeStream.Read(System.Span{System.Byte})">
   Read(Span&lt;byte&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L211"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L212"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, reads a sequence of bytes from the current stream and advances the position within the stream by the number of bytes read.</p>
@@ -878,7 +879,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_ReadAsync_System_Byte___System_Int32_System_Int32_System_Threading_CancellationToken_" data-uid="Egami.Streaming.HttpRangeStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)">
   ReadAsync(byte[], int, int, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L219"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L220"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Asynchronously reads a sequence of bytes from the current stream, advances the position within the stream by the number of bytes read, and monitors cancellation requests.</p>
@@ -950,7 +951,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_ReadAsync_System_Memory_System_Byte__System_Threading_CancellationToken_" data-uid="Egami.Streaming.HttpRangeStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)">
   ReadAsync(Memory&lt;byte&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L226"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L227"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Asynchronously reads a sequence of bytes from the current stream, advances the position within the stream by the number of bytes read, and monitors cancellation requests.</p>
@@ -998,7 +999,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Seek_System_Int64_System_IO_SeekOrigin_" data-uid="Egami.Streaming.HttpRangeStream.Seek(System.Int64,System.IO.SeekOrigin)">
   Seek(long, SeekOrigin)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L262"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L263"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>When overridden in a derived class, sets the position within the current stream.</p>
@@ -1052,7 +1053,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_SetLength_System_Int64_" data-uid="Egami.Streaming.HttpRangeStream.SetLength(System.Int64)">
   SetLength(long)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L288"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L289"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Not supported: the stream is read-only.</p>
@@ -1091,7 +1092,7 @@ stream makes and disposes. A client given is not disposed.</p>
 
   <h3 id="Egami_Streaming_HttpRangeStream_Write_System_Byte___System_Int32_System_Int32_" data-uid="Egami.Streaming.HttpRangeStream.Write(System.Byte[],System.Int32,System.Int32)">
   Write(byte[], int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L295"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L296"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Not supported: the stream is read-only.</p>
@@ -1136,7 +1137,7 @@ stream makes and disposes. A client given is not disposed.</p>
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L55" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Streaming/HttpRangeStream.cs/#L56" class="edit-link">Edit this page</a>
         </div>
 
 

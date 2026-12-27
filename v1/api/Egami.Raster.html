@@ -464,7 +464,7 @@ using Raster column = Raster.Append([duck, egret], Axis.Vertical);</code></pre>
 
   <h3 id="Egami_Raster_Apply_System_Action_Egami_Operations_RasterOps__System_Threading_CancellationToken_" data-uid="Egami.Raster.Apply(System.Action{Egami.Operations.RasterOps},System.Threading.CancellationToken)">
   Apply(Action&lt;RasterOps&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L185"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs a chain of operations on every frame, changing this raster in place. See <a class="xref" href="Egami.Raster-1.html#Egami_Raster_1_Apply_System_Action_Egami_Operations_RasterOps__System_Threading_CancellationToken_">Apply(Action&lt;RasterOps&gt;, CancellationToken)</a>.</p>
@@ -769,12 +769,13 @@ bool sameLook = result.Overall.Psnr &gt;= 40;</code></pre>
 
   <h3 id="Egami_Raster_ConvertColor__1_Egami_Colors_ColorProfile_Egami_Colors_ColorTransformOptions_" data-uid="Egami.Raster.ConvertColor``1(Egami.Colors.ColorProfile,Egami.Colors.ColorTransformOptions)">
   ConvertColor&lt;TTo&gt;(ColorProfile, ColorTransformOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L160"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L161"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new raster of <code class="typeparamref">TTo</code> with every frame converted from the encoding this raster is in
 (<a class="xref" href="Egami.Metadata.RasterMetadata.html#Egami_Metadata_RasterMetadata_GetColorProfile">GetColorProfile()</a>) to <code class="paramref">target</code>, and metadata that says so. This is how a CMYK
-image becomes RGB through its profile, or RGB becomes CMYK for print; <a class="xref" href="Egami.Raster.html#Egami_Raster_As__1">As&lt;TTo&gt;()</a> converts numerically instead.</p>
+image becomes RGB through its profile, or RGB becomes CMYK for print; <a class="xref" href="Egami.Raster.html#Egami_Raster_As__1">As&lt;TTo&gt;()</a> converts numerically instead.
+A gain map is dropped when the colour space changes, as <a class="xref" href="Egami.Operations.RasterOps.html">RasterOps</a>'s colour conversion drops it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -1207,7 +1208,7 @@ bool grayscale = photo.IsGray(tolerance: 1 / 255f);</code></pre>
 
   <h3 id="Egami_Raster_Derive_System_Action_Egami_Operations_RasterOps__System_Threading_CancellationToken_" data-uid="Egami.Raster.Derive(System.Action{Egami.Operations.RasterOps},System.Threading.CancellationToken)">
   Derive(Action&lt;RasterOps&gt;, CancellationToken)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L200"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L201"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Runs a chain of operations and returns the result as a new raster. See <a class="xref" href="Egami.Raster-1.html#Egami_Raster_1_Derive_System_Action_Egami_Operations_RasterOps__System_Threading_CancellationToken_">Derive(Action&lt;RasterOps&gt;, CancellationToken)</a>.</p>
@@ -1400,7 +1401,7 @@ gaps.Save("gaps.png");</code></pre>
 
   <h3 id="Egami_Raster_Dispose" data-uid="Egami.Raster.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L168"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L169"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns the raster's memory to its source. Calling it again does nothing.</p>
@@ -1427,7 +1428,7 @@ gaps.Save("gaps.png");</code></pre>
 
   <h3 id="Egami_Raster_Dispose_System_Boolean_" data-uid="Egami.Raster.Dispose(System.Boolean)">
   Dispose(bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L242"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Raster/Raster.cs/#L243"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Releases the frames' memory.</p>
@@ -1827,9 +1828,9 @@ using Raster&lt;Rgba8&gt; cropped = padded.Derive(ops =&gt; ops.EntropyCrop(), C
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new gray raster holding one channel of every frame: <a class="xref" href="Egami.Pixels.Gray8.html">Gray8</a> from 8-bit pixel types, <a class="xref" href="Egami.Pixels.Gray16.html">Gray16</a>
-from 16-bit ones, <a class="xref" href="Egami.Pixels.GrayF32.html">GrayF32</a> from half and float ones. A gray raster's red, green and blue are its gray value; a
-raster without alpha gives an all-white alpha. Resolution and EXIF are kept; the ICC profile is dropped, as one channel of a
-color image is not a gray image in any profile.</p>
+from 16-bit ones and packed ones with channels wider than 8 bits, <a class="xref" href="Egami.Pixels.GrayF32.html">GrayF32</a> from half and float ones. A gray raster's red, green and blue are its gray value; a
+raster without alpha gives an all-white alpha. Resolution and EXIF are kept; the ICC profile and other colour tags and any
+gain map are dropped, as one channel of a color image is not a gray image in any profile.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

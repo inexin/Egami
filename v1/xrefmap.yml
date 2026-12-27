@@ -86788,6 +86788,12 @@ references:
   commentId: F:Egami.Metadata.ExifType.Undefined
   fullName: Egami.Metadata.ExifType.Undefined
   nameWithType: ExifType.Undefined
+- uid: Egami.Metadata.ExifType.Utf8
+  name: Utf8
+  href: api/Egami.Metadata.ExifType.html#Egami_Metadata_ExifType_Utf8
+  commentId: F:Egami.Metadata.ExifType.Utf8
+  fullName: Egami.Metadata.ExifType.Utf8
+  nameWithType: ExifType.Utf8
 - uid: Egami.Metadata.FormatDetails
   name: FormatDetails
   href: api/Egami.Metadata.FormatDetails.html

@@ -127,7 +127,7 @@ exactly, and a transparent result leaves no color fringe.</li>
 </ul>
 <h2 id="channels">Channels</h2>
 <p><code>ExtractChannel</code> pulls one channel (<code>ColorChannel</code>: red, green, blue, alpha or luminance) out as a gray raster, <code>Gray8</code> from 8-bit
-images, <code>Gray16</code> from 16-bit ones and <code>GrayF32</code> from float ones; <code>CombineChannels</code> builds an image from three or four gray rasters.
+images, <code>Gray16</code> from 16-bit and 10-bit ones and <code>GrayF32</code> from float ones; <code>CombineChannels</code> builds an image from three or four gray rasters.
 Both equal ImageMagick's -separate and -combine at 8 and 16 bits.</p>
 <pre><code class="lang-csharp">// Pull channels out as gray rasters (Gray8 from 8-bit images), edit one, and build the image again.
 using Raster red = photo.ExtractChannel(ColorChannel.Red);

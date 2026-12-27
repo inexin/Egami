@@ -175,7 +175,8 @@ They work everywhere a filter does: resizes, rotations, transforms and warps.</p
 <a href="system-drawing-text.html#image-scaling">Matching System.Drawing</a>.</p>
 <h3 id="many-sizes-from-one-image">Many sizes from one image</h3>
 <p><code>MipChain</code> halves an image again and again, averaging 2 × 2 blocks, and resizes each target from the smallest level at least twice
-its size, so a set of thumbnails reads each source pixel about once. Results stay within 40 dB of a direct resize.</p>
+its size, so a set of thumbnails reads each source pixel about once. Results stay within 40 dB of a direct resize, and the
+geo-reference, the subject area and any gain map follow each level, as they follow a resize.</p>
 <pre><code class="lang-csharp">// A responsive image set: one chain, then each width from the smallest level at least twice its size.
 using MipChain chain = MipChain.Build(photo);
 foreach (int width in (int[])[320, 240, 160, 120, 80])
