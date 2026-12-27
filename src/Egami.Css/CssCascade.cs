@@ -429,7 +429,10 @@ public sealed class CssCascade
     /// <param name="inlineStyle">The declarations of the element's <c>style</c> attribute (see <see cref="CssDeclaration.ParseList(string, CssParseOptions?)"/>).</param>
     /// <param name="pseudoElement">A pseudo-element such as <c>before</c>, or <see langword="null"/> for the element itself.</param>
     /// <returns>The winning declaration of each property.</returns>
-    public CssCascadedStyle Cascade(ICssElement element, IReadOnlyList<CssDeclaration>? presentationHints = null, IReadOnlyList<CssDeclaration>? inlineStyle = null, string? pseudoElement = null)
+    public CssCascadedStyle Cascade(ICssElement element, IReadOnlyList<CssDeclaration>? presentationHints = null, IReadOnlyList<CssDeclaration>? inlineStyle = null, string? pseudoElement = null) =>
+        CascadeIn(null, element, presentationHints, inlineStyle, pseudoElement);
+
+    internal CssCascadedStyle CascadeIn(CssCascadePass? pass, ICssElement element, IReadOnlyList<CssDeclaration>? presentationHints, IReadOnlyList<CssDeclaration>? inlineStyle, string? pseudoElement)
     {
         ArgumentNullException.ThrowIfNull(element);
         CssCascadedStyle style = new();
@@ -447,7 +450,7 @@ public sealed class CssCascade
 
         if (element.Id is { Length: > 0 } id && _byId.TryGetValue(id, out List<RuleEntry>? byId))
         {
-            Apply(byId, element, pseudoElement, style);
+            Apply(byId, element, pseudoElement, style, pass);
         }
 
         if (_byClass.Count > 0 && element.ClassName is { Length: > 0 } classNames)
@@ -477,7 +480,7 @@ public sealed class CssCascade
                 if (name.Length > 0 && lookup.TryGetValue(name, out List<RuleEntry>? byClass)
                     && (applied?.Add(byClass) ?? !RepeatsEarlier(classNames, name, rest.Length)))
                 {
-                    Apply(byClass, element, pseudoElement, style);
+                    Apply(byClass, element, pseudoElement, style, pass);
                 }
             }
         }
@@ -493,11 +496,11 @@ public sealed class CssCascade
 
             if (_byType.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(lower, out List<RuleEntry>? byType))
             {
-                Apply(byType, element, pseudoElement, style);
+                Apply(byType, element, pseudoElement, style, pass);
             }
         }
 
-        Apply(_universal, element, pseudoElement, style);
+        Apply(_universal, element, pseudoElement, style, pass);
 
         if (pseudoElement is null && inlineStyle is { Count: > 0 })
         {
@@ -541,12 +544,12 @@ public sealed class CssCascade
         return false;
     }
 
-    private void Apply(List<RuleEntry> entries, ICssElement element, string? pseudoElement, CssCascadedStyle style)
+    private void Apply(List<RuleEntry> entries, ICssElement element, string? pseudoElement, CssCascadedStyle style, CssCascadePass? pass)
     {
         // One context for all the rules; only the steps left are set again for each.
         int limit = Volatile.Read(ref _sharedStepsSpent) < SharedSteps ? SelectorMatcher.MaxSteps : FreeSteps;
         int steps = limit;
-        MatchContext context = new(null, null, ref steps);
+        MatchContext context = new(null, null, ref steps, pass);
         foreach (RuleEntry entry in entries)
         {
             if (!string.Equals(entry.Selector.PseudoElement, pseudoElement, StringComparison.Ordinal))

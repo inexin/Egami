@@ -23,8 +23,9 @@ internal readonly ref struct MatchContext
 {
     public readonly ref int Steps;
 
-    public MatchContext(ICssElement? scope, ICssElement? anchor, ref int steps)
+    public MatchContext(ICssElement? scope, ICssElement? anchor, ref int steps, CssCascadePass? pass = null)
     {
+        Pass = pass;
         Scope = scope;
         Anchor = anchor;
         Steps = ref steps;
@@ -33,6 +34,9 @@ internal readonly ref struct MatchContext
     public ICssElement? Scope { get; }
 
     public ICssElement? Anchor { get; }
+
+    // What the cascade pass remembers about siblings, when matching is part of one.
+    public CssCascadePass? Pass { get; }
 }
 
 /// <summary>A compound selector: an optional type selector and the simple selectors that follow it.</summary>
@@ -188,6 +192,17 @@ internal static class SelectorMatcher
         return false;
     }
 
+    // Whether the element matches the selector from compound 'index' leftwards; from 0 that compound alone.
+    public static bool MatchesFrom(ComplexSelector selector, int index, ICssElement element, in MatchContext context)
+    {
+        if (index > 0)
+        {
+            return Match(selector, index, element, context) == Result.Matches;
+        }
+
+        return --context.Steps >= 0 && selector.Compounds[0].Matches(element, context);
+    }
+
     private static Result Match(ComplexSelector selector, int index, ICssElement element, in MatchContext context)
     {
         if (--context.Steps < 0)
@@ -238,12 +253,21 @@ internal static class SelectorMatcher
                 }
 
             default:
+                int walked = 0;
                 for (ICssElement? sibling = element.PreviousSibling; sibling is not null; sibling = sibling.PreviousSibling)
                 {
                     Result result = Match(selector, index + 1, sibling, context);
                     if (result != Result.FailsLocally)
                     {
                         return result;
+                    }
+
+                    // Inside :has() a match may depend on the anchor, so it is not remembered there.
+                    if (++walked == CssCascadePass.ShortWalk && context is { Pass: { } pass, Anchor: null }
+                        && pass.TryPlace(null, element, context, out (int Index, int Count) place)
+                        && pass.TryMatches(selector, index + 1, element, context, out (int First, int Last) range))
+                    {
+                        return range.First > 0 && range.First < place.Index ? Result.Matches : Result.FailsAllSiblings;
                     }
                 }
 
@@ -252,9 +276,9 @@ internal static class SelectorMatcher
     }
 
     // :has(): whether some element related to the anchor as the relative selectors say matches one of them.
-    public static bool MatchesRelative(ComplexSelector[] selectors, ICssElement anchor, ICssElement? scope, ref int steps)
+    public static bool MatchesRelative(ComplexSelector[] selectors, ICssElement anchor, in MatchContext outer)
     {
-        MatchContext context = new(scope, anchor, ref steps);
+        MatchContext context = new(outer.Scope, anchor, ref outer.Steps, outer.Pass);
         foreach (ComplexSelector selector in selectors)
         {
             Combinator leading = selector.Combinators[^1];
@@ -285,11 +309,26 @@ internal static class SelectorMatcher
             else
             {
                 bool subtrees = selector.HasTreeCombinator;
+                bool anySibling = simple && leading == Combinator.SubsequentSibling;
+                int walked = 0;
                 for (ICssElement? sibling = anchor.NextSibling; sibling is not null; sibling = sibling.NextSibling)
                 {
-                    if (Matches(selector, sibling, context))
+                    // A later sibling has the anchor before it, so for '~ x' only x is left to test.
+                    if (anySibling ? MatchesFrom(selector, 0, sibling, context) : Matches(selector, sibling, context))
                     {
                         return true;
+                    }
+
+                    if (anySibling && ++walked == CssCascadePass.ShortWalk && context.Pass is { } pass
+                        && pass.TryPlace(null, anchor, context, out (int Index, int Count) place)
+                        && pass.TryMatches(selector, 0, anchor, context, out (int First, int Last) range))
+                    {
+                        if (range.Last > place.Index)
+                        {
+                            return true;
+                        }
+
+                        break;
                     }
 
                     if (subtrees)
@@ -537,12 +576,18 @@ internal sealed class StructuralSelector(StructuralKind kind) : SimpleSelector
 
     private static bool FirstOfType(ICssElement element, bool previous, in MatchContext context)
     {
+        int walked = 0;
         for (ICssElement? sibling = previous ? element.PreviousSibling : element.NextSibling; sibling is not null; sibling = previous ? sibling.PreviousSibling : sibling.NextSibling)
         {
             context.Steps--;
             if (context.Steps < 0 || SameType(sibling, element))
             {
                 return false;
+            }
+
+            if (++walked == CssCascadePass.ShortWalk && context.Pass is { } pass && pass.TryPlace(CssCascadePass.SameType, element, context, out (int Index, int Count) place))
+            {
+                return place.Index == (previous ? 1 : place.Count);
             }
         }
 
@@ -577,11 +622,18 @@ internal sealed class NthSelector : SimpleSelector
         }
 
         long index = 1;
+        int walked = 0;
         for (ICssElement? sibling = Last ? element.NextSibling : element.PreviousSibling; sibling is not null; sibling = Last ? sibling.NextSibling : sibling.PreviousSibling)
         {
             if (--context.Steps < 0)
             {
                 return false;
+            }
+
+            if (++walked == CssCascadePass.ShortWalk && context.Pass is { } pass
+                && pass.TryPlace(OfType ? CssCascadePass.SameType : Of, element, context, out (int Index, int Count) place))
+            {
+                return MatchesIndex(A, B, Last ? place.Count - place.Index + 1 : place.Index);
             }
 
             if (OfType ? StructuralSelector.SameType(sibling, element) : Of is null || SelectorMatcher.MatchesAny(Of, sibling, context))
@@ -648,7 +700,7 @@ internal sealed class HasSelector(ComplexSelector[] selectors) : SimpleSelector
 
     public override int Depth { get; } = LogicalSelector.DepthOf(selectors);
 
-    public override bool Matches(ICssElement element, in MatchContext context) => SelectorMatcher.MatchesRelative(Selectors, element, context.Scope, ref context.Steps);
+    public override bool Matches(ICssElement element, in MatchContext context) => SelectorMatcher.MatchesRelative(Selectors, element, context);
 }
 
 internal sealed class LangSelector(string[] ranges) : SimpleSelector

@@ -242,6 +242,14 @@ public class Css
         }
         #endregion
 
+        #region cascade-pass
+        // Styling a whole tree: one pass remembers where siblings stand. Make a new one after the tree changes.
+        var pass = new CssCascadePass(cascade);
+        CssCascadedStyle[] styles = [pass.Cascade(root), pass.Cascade(group), pass.Cascade(rect)];
+        #endregion
+
+        Assert.Equal(3, styles.Length);
+
         Assert.Equal("inherit", winner!.ValueText);
         Assert.Equal(CssOrigin.Author, origin);
         Assert.Equal("teal", fill);

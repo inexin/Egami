@@ -73,7 +73,9 @@ gets at most 65,536.
 
 `CssCascade` takes the sheets in document order, each with a `CssOrigin`, and `CssCascadeOptions`: the media context, a
 callback for `@supports`, and a `CssPropertyRegistry`. It indexes the rules by ID, class and type, so each element tests
-few rules.
+few rules. To style a whole tree, cascade its elements through one `CssCascadePass`: it remembers where siblings stand, so
+selectors such as `:nth-child(2n)`, `a ~ b` or `:has(~ x)` stay fast among many siblings. Make a new pass after the tree
+changes.
 
 `CssCascade.Cascade` gives an element's `CssCascadedStyle`: the winning declaration of each property, by origin and
 importance, the style attribute, specificity and order. Presentation hints count as author declarations of specificity
