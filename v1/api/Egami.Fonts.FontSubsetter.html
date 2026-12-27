@@ -176,13 +176,14 @@ whether a face may be subsetted and embedded.</p>
 
   <h3 id="Egami_Fonts_FontSubsetter_GlyphsFor_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_Int32__" data-uid="Egami.Fonts.FontSubsetter.GlyphsFor(Egami.Fonts.Typeface,System.Collections.Generic.IEnumerable{System.Int32})">
   GlyphsFor(Typeface, IEnumerable&lt;int&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L239"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L240"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the glyphs that draw characters as the shaper does: the glyph of each one the face maps; for one the face lacks, the
 glyphs of its canonical decomposition when the face draws every part (the shaper draws a missing &quot;é&quot; as &quot;e&quot; and a combining
 acute); and the glyph of each precomposed character the face maps whose decomposition the characters hold (the shaper
-composes &quot;e&quot; and a combining acute to &quot;é&quot;). The shaper's other stand-ins are added too: the decompositions that Indic,
+composes &quot;e&quot; and a combining acute to &quot;é&quot;), with the Hangul syllables their jamo make, Bengali yya, and the Hebrew
+presentation forms of a face without GPOS mark positioning. The shaper's other stand-ins are added too: the decompositions that Indic,
 Khmer, Myanmar and Universal Shaping Engine scripts always make (split vowels, Thai and Lao sara am), mirrored brackets for
 right-to-left text, vertical forms when the face has no vert feature, the space for default-ignorable characters and for
 spaces the face lacks, U+2010 for a missing U+2011, the Arabic presentation forms when the face has no Arabic GSUB, and
@@ -233,7 +234,7 @@ FontSubset subset = FontSubsetter.Subset(face, glyphs, new SubsetOptions { Retai
 
   <h3 id="Egami_Fonts_FontSubsetter_Subset_Egami_Fonts_Typeface_System_Collections_Generic_IEnumerable_System_UInt16__Egami_Fonts_SubsetOptions_" data-uid="Egami.Fonts.FontSubsetter.Subset(Egami.Fonts.Typeface,System.Collections.Generic.IEnumerable{System.UInt16},Egami.Fonts.SubsetOptions)">
   Subset(Typeface, IEnumerable&lt;ushort&gt;, SubsetOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L505"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Fonts/FontSubsetter.cs/#L636"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a subset of a face.</p>
@@ -296,7 +297,8 @@ is set with bare CFF output; or <a class="xref" href="Egami.Fonts.SubsetOptions.
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.notsupportedexception">NotSupportedException</a></dt>
     <dd><p><a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_KeepVariations">KeepVariations</a> pins some axes of a face whose avar version 2 table moves an axis left at the pins,
-or a pinned axis along the axes left.</p>
+or a pinned axis along the axes left. Or static CFF output from a CFF2 face would need more than 256 font dicts: the kept
+glyphs use more than that many that differ.</p>
 </dd>
     <dt><a class="xref" href="Egami.CorruptDataException.html">CorruptDataException</a></dt>
     <dd><p>A kept glyph's data cannot be read; or, with <a class="xref" href="Egami.Fonts.SubsetOptions.html#Egami_Fonts_SubsetOptions_LayoutClosure">LayoutClosure</a>, a GDEF, GSUB or GPOS table is damaged.</p>

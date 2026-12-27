@@ -117,7 +117,8 @@ foreach (EgamiDiagnostic warning in drawing.Warnings)
 <a href="../diagnostics.html">diagnostics catalog</a> lists them): a linked picture, an embedded chart with no replacement picture, a 3D scene,
 a form control. A file that is not a drawing or is broken past reading throws an <code>EgamiException</code>, and a file of any size or
 shape finishes: <code>VectorLoadOptions.Context</code> sets the limits (the package's size, what its parts inflate to) and the diagnostics
-handler. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
+handler. A package whose entries' headers claim more than <code>MaxTotalBytes</code> together is refused before any is read; the same
+goes for the ZIP files of CorelDRAW. An OpenDocument drawing's XML nodes, style properties, path points, text and pictures are also limited as a whole, the
 first four in proportion to <code>MaxTotalBytes</code>: past a limit <code>Load</code> throws a <code>LimitExceededException</code>, except that further
 pictures are left out with an <code>Odg.PictureSkipped</code> warning.</p>
 <h2 id="drawing">Drawing</h2>
@@ -149,9 +150,12 @@ shapes (their enhanced geometry evaluated), groups, captions and frames, each wi
 multi-colour stops), hatches, tiled or stretched bitmaps, opacity and transparency gradients.</li>
 <li>Lines with widths, dashes, joins, caps and line ends (markers); shadows, blurred or not; glow.</li>
 <li>Text in shapes and text boxes: paragraphs, lists with bullets and numbers, spans with fonts, sizes, weights, colours,
-underlines, strike-through, superscript and subscript, set through Egami.Fonts with wrapping and alignment.</li>
-<li>Pictures: PNG, JPEG and every raster format Egami reads, SVG, EMF and WMF, in the package or as <code>office:binary-data</code>, with
-cropping, mirroring, opacity and greyscale; an object's replacement picture where the object itself is not drawn.</li>
+underlines, strike-through, superscript and subscript, set through Egami.Fonts with wrapping and alignment; exact,
+proportional and minimum line heights and space between lines; lists that start at a number, show the numbers of the
+levels above or go on from the list before; page number, page count and page name fields.</li>
+<li>Pictures: PNG, JPEG and every raster format Egami reads, SVG, EMF and WMF, in the package or as <code>office:binary-data</code>,
+stretched to their frame, with cropping, mirroring, opacity and greyscale (black and white draws in greys); an object's
+replacement picture where the object itself is not drawn.</li>
 </ul>
 <p>Not drawn in this preview: Fontwork (laid out as ordinary text), real 3D scenes, tables, form controls and media; each is a
 warning.</p>
@@ -160,7 +164,8 @@ warning.</p>
 replaced by a metric-compatible open font where one exists (Arial by Liberation Sans or Arimo, Times New Roman by Liberation
 Serif or Tinos, Courier New by Liberation Mono or Cousine, Calibri by Carlito, Cambria by Caladea), then by your
 <code>FontSubstitutions</code>, then by the generic family; each substitution is an <code>Odg.FontSubstituted</code> warning. Drawings from
-LibreOffice name Liberation and DejaVu faces, which Windows lacks: add Egami.Fonts.Substitutes to <code>Fonts</code> on a server.</p>
+LibreOffice name Liberation and DejaVu faces, which Windows lacks: add Egami.Fonts.Substitutes to <code>Fonts</code> on a server.
+Text inside an SVG picture uses <code>Fonts</code> too, when you give them, but not <code>FontSubstitutions</code>.</p>
 <h2 id="layers">Layers</h2>
 <p>A drawing's layers (<code>VectorDrawing.Layers</code>, the same list on every <code>VectorPage.Layers</code>) say whether their shapes are
 shown, printed and locked. Shapes draw as their layer says unless <code>LayerVisibility</code> names it:</p>
@@ -218,7 +223,7 @@ and Lab. A palette colour, such as Pantone, is drawn from the value the file sto
 with a <code>Cdr.PaletteColor</code> warning, as Corel's palette tables are not shipped.</li>
 <li>Bitmaps, in colour, grey or 1-bit, clipped to their outline.</li>
 <li>Artistic and paragraph text through Egami.Fonts: fonts with their charsets (8-bit text in its code page, the Symbol font
-as Greek and signs), sizes, bold and italic, colours, character outlines, raised and lowered runs, alignment, line and
+as Greek and signs), sizes, bold and italic, colours (text with no fill is not filled), character outlines, raised and lowered runs, alignment, line and
 paragraph spacing and indents, from the runs and the style table. Paragraph text wraps in its frame, and linked frames
 draw their text in the last one; text fitted to a path keeps each character's place and angle.</li>
 <li>The thumbnail the file keeps, as <code>Thumbnail</code>.</li>
