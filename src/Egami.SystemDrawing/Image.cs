@@ -96,12 +96,18 @@ public abstract class Image : MarshalByRefObject, IDisposable, ICloneable
     /// Gets or sets the palette. Getting gives a copy: change its entries, then set it to change the image. A non-indexed image
     /// has an empty palette.
     /// </summary>
+    /// <exception cref="ArgumentException">The palette has more colors than the image's indices can name.</exception>
     public ColorPalette Palette
     {
         get => Current.GetPalette();
         set
         {
             ArgumentNullException.ThrowIfNull(value);
+            if (GdiPixels.IsIndexed(Current.Format) && value.Entries.Length > 1 << GdiPixels.Bits(Current.Format))
+            {
+                throw GdiErrors.InvalidParameter();
+            }
+
             Current.SetPalette(value);
         }
     }

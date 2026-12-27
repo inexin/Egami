@@ -554,6 +554,7 @@ public sealed class ImageAttributes : ICloneable, IDisposable
     public void GetAdjustedPalette(ColorPalette palette, ColorAdjustType type)
     {
         ArgumentNullException.ThrowIfNull(palette);
+        Adjust(type);
         Span<Rgba8> colors = palette.Entries.Select(SolidBrush.Rgba).ToArray();
         GdiPlusImageAttributes.Apply(colors, State.For((int)type));
         for (int i = 0; i < colors.Length; i++)

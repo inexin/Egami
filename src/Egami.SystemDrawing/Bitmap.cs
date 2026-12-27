@@ -375,11 +375,18 @@ public sealed partial class Bitmap : Image
         }
     }
 
-    /// <summary>Makes the color of the bottom-left pixel transparent; the bitmap becomes 32-bit ARGB.</summary>
+    /// <summary>
+    /// Makes the color of the bottom-left pixel transparent; the bitmap becomes 32-bit ARGB. When that pixel is already
+    /// translucent or transparent, the bitmap stays as it is, as in System.Drawing.
+    /// </summary>
     public void MakeTransparent()
     {
         Frame frame = Unlocked();
-        MakeTransparent(Color.FromArgb((int)GdiPixels.Read(frame.Format, frame.Row(frame.Height - 1), 0, frame.Palette)));
+        uint corner = GdiPixels.Read(frame.Format, frame.Row(frame.Height - 1), 0, frame.Palette);
+        if (corner >> 24 == 255)
+        {
+            MakeTransparent(Color.FromArgb((int)corner));
+        }
     }
 
     /// <summary>Makes a color transparent; the bitmap becomes 32-bit ARGB, drawn as GDI+ draws it, through premultiplied color.</summary>
@@ -411,6 +418,7 @@ public sealed partial class Bitmap : Image
     /// <param name="paletteType">The fixed palette when <paramref name="palette"/> is null.</param>
     /// <param name="palette">The palette for an indexed format, or null.</param>
     /// <param name="alphaThresholdPercent">The alpha, 0 to 100 percent, below which a pixel takes a transparent palette entry.</param>
+    /// <exception cref="ArgumentException">A palette with more colors than the format's indices can name, or a format that cannot be converted to.</exception>
     public void ConvertFormat(PixelFormat format, DitherType ditherType, PaletteType paletteType = PaletteType.Custom, ColorPalette? palette = null, float alphaThresholdPercent = 0)
     {
         Frame frame = Unlocked();
@@ -423,6 +431,10 @@ public sealed partial class Bitmap : Image
         if (GdiPixels.IsIndexed(format))
         {
             converted.SetPalette(palette ?? (paletteType == PaletteType.Custom ? GdiPalettes.Default(format) : new ColorPalette(paletteType)));
+            if (converted.Palette.Length > 1 << GdiPixels.Bits(format))
+            {
+                throw GdiErrors.InvalidParameter();
+            }
         }
 
         int threshold = (int)Math.Round(Math.Clamp(alphaThresholdPercent, 0, 100) * 255 / 100);

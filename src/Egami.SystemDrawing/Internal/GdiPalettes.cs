@@ -186,13 +186,37 @@ internal static class GdiPalettes
             }
         }
 
-        Palette palette = Palette.Build(raster, new PaletteOptions { MaxColors = transparent ? colors - 1 : colors, Dither = DitherMode.None });
-        List<Color> entries = [.. palette.Colors.Select(c => Color.FromArgb(255, c.R, c.G, c.B))];
+        List<Color> entries;
+        if (transparent && colors == 2)
+        {
+            // One color beside the transparent one: the mean, as the palette builder gives two at least.
+            entries = [Mean(raster)];
+        }
+        else
+        {
+            Palette palette = Palette.Build(raster, new PaletteOptions { MaxColors = transparent ? colors - 1 : colors, Dither = DitherMode.None });
+            entries = [.. palette.Colors.Select(c => Color.FromArgb(255, c.R, c.G, c.B))];
+        }
+
         if (transparent)
         {
             entries.Add(Color.FromArgb(0));
         }
 
         return [.. entries];
+    }
+
+    private static Color Mean(Raster<Rgba8> raster)
+    {
+        long r = 0, g = 0, b = 0, count = (long)raster.Width * raster.Height;
+        for (int y = 0; y < raster.Height; y++)
+        {
+            foreach (Rgba8 c in raster.Row(y))
+            {
+                (r, g, b) = (r + c.R, g + c.G, b + c.B);
+            }
+        }
+
+        return Color.FromArgb(255, (int)((r + (count / 2)) / count), (int)((g + (count / 2)) / count), (int)((b + (count / 2)) / count));
     }
 }
