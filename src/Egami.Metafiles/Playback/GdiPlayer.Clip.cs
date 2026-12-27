@@ -33,6 +33,24 @@ internal sealed partial class GdiPlayer
     }
 
     /// <summary>
+    /// Takes the device context's clip off the canvas when a GetDC section ends: it does not clip the EMF+ records after it.
+    /// </summary>
+    internal void SuspendClip()
+    {
+        _canvas.RestoreToCount(_clipToken);
+        _clipToken = _canvas.Save();
+    }
+
+    /// <summary>Puts it back, if there is one, when the next GetDC section starts.</summary>
+    internal void ResumeClip()
+    {
+        if (_dc.Clip is not null || _dc.Stacked.Length > 0)
+        {
+            ApplyClip();
+        }
+    }
+
+    /// <summary>
     /// Combines a device-space region with the clip: 1 RGN_AND, 2 RGN_OR, 3 RGN_XOR, 4 RGN_DIFF, 5 RGN_COPY. A null region with
     /// RGN_COPY removes the clip.
     /// </summary>

@@ -110,6 +110,7 @@ internal sealed partial class EmfPlusPlayer
                 {
                     _gdi.FlushPending();
                     getDc = false;
+                    _gdi.SuspendClip();
                     ApplyClip();
                 }
 
@@ -119,6 +120,7 @@ internal sealed partial class EmfPlusPlayer
                     if (record.Type == 0x4004)
                     {
                         getDc = true;
+                        _gdi.ResumeClip();
                         continue;
                     }
 

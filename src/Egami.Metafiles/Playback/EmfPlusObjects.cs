@@ -420,7 +420,7 @@ internal static class PlusObjectReader
             // FillHotSpot, StrokeHotSpot, then the fill or line path.
             int flags = I32(d, 8);
             float baseInset = F32(d, 16);
-            int at = 8 + 56;
+            int at = 8 + 48; // eight words and two hot spots after the version and type
             Path? shape = null;
             if (at + 4 <= d.Length)
             {
