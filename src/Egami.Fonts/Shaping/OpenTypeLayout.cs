@@ -133,8 +133,10 @@ public sealed class OpenTypeLayout
     /// <summary>
     /// Gets the glyphs the face's GSUB substitutions can produce from <paramref name="glyphs"/>: the glyphs themselves and every
     /// glyph a lookup of the given features (in any script and language system, with the lookups their contextual rules call
-    /// and their feature variations) can substitute for them, repeated until nothing is added. This is the layout closure
-    /// hb-subset computes, so a subset that keeps these glyphs can be shaped again as the full face would be.
+    /// and their feature variations) can substitute for them, repeated until nothing is added, so a subset that keeps these
+    /// glyphs can be shaped again as the full face would be. This is the layout closure hb-subset computes, with one difference:
+    /// a glyph that a contextual rule's class definition lists with class 0 counts as class 0, as it does in shaping, where
+    /// hb-subset leaves it out. In the rare fonts that list such glyphs the closure can therefore hold more.
     /// </summary>
     /// <param name="glyphs">The glyph ids to start from, such as those of the characters a page uses; ids the face does not have are ignored.</param>
     /// <param name="features">

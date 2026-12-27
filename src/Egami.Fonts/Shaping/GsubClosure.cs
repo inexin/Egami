@@ -1204,7 +1204,8 @@ internal sealed class GsubClosure
         return false;
     }
 
-    /// <summary>ClassDef::intersected_class_glyphs: adds the set's glyphs that are in the class.</summary>
+    /// <summary>ClassDef::intersected_class_glyphs: adds the set's glyphs that are in the class. Unlike HarfBuzz, class 0 takes the
+    /// glyphs the table lists with that class as well as those it leaves out, so the closure holds what shaping can reach.</summary>
     private static void ClassGlyphs(ReadOnlySpan<byte> d, int t, GlyphBitSet glyphs, int klass, GlyphBitSet result)
     {
         if (t == 0)
@@ -1217,6 +1218,14 @@ internal sealed class GsubClosure
         {
             uint start = U16(d, t + 2);
             int count = U16(d, t + 4);
+            for (int i = 0; i < count; i++)
+            {
+                if (U16(d, t + 6 + (i * 2)) == klass && glyphs.Contains(start + (uint)i))
+                {
+                    result.Add(start + (uint)i);
+                }
+            }
+
             if (klass == 0)
             {
                 for (uint g = Invalid; glyphs.Next(ref g) && g < start;)
@@ -1227,16 +1236,6 @@ internal sealed class GsubClosure
                 for (uint g = start + (uint)count - 1; glyphs.Next(ref g);)
                 {
                     result.Add(g);
-                }
-
-                return;
-            }
-
-            for (int i = 0; i < count; i++)
-            {
-                if (U16(d, t + 6 + (i * 2)) == klass && glyphs.Contains(start + (uint)i))
-                {
-                    result.Add(start + (uint)i);
                 }
             }
 
@@ -1249,6 +1248,15 @@ internal sealed class GsubClosure
         }
 
         int ranges = U16(d, t + 2);
+        for (int i = 0; i < ranges; i++)
+        {
+            int r = t + 4 + (i * 6);
+            if (U16(d, r + 4) == klass)
+            {
+                result.AddRange(glyphs, U16(d, r), U16(d, r + 2));
+            }
+        }
+
         if (klass == 0)
         {
             uint g = Invalid;
@@ -1275,17 +1283,6 @@ internal sealed class GsubClosure
             while (glyphs.Next(ref g))
             {
                 result.Add(g);
-            }
-
-            return;
-        }
-
-        for (int i = 0; i < ranges; i++)
-        {
-            int r = t + 4 + (i * 6);
-            if (U16(d, r + 4) == klass)
-            {
-                result.AddRange(glyphs, U16(d, r), U16(d, r + 2));
             }
         }
     }

@@ -317,7 +317,7 @@ the glyph map.
 [!code-csharp[](../../../tests/Egami.DocSamples/Text.cs#subset)]
 
 A PDF needs only the glyphs it draws. A subset that is to be shaped again, such as a web font for a known set of pages, sets
-`SubsetOptions.LayoutClosure`: the kept glyphs gain every glyph GSUB can substitute for them (`OpenTypeLayout.GetClosure`), the
+`SubsetOptions.LayoutClosure`: the kept glyphs gain every glyph GSUB can substitute for them (`OpenTypeLayout.GetClosure`, which in rare fonts keeps a few glyphs more than hb-subset), the
 dotted circle a syllabic script's shaper puts into a broken cluster, and the larger variants and assembly parts MATH gives them.
 GSUB, GPOS and GDEF are written cut down to those glyphs, as hb-subset and fontTools write them: every script stays, with the kept
 features; each feature keeps the lookups that still apply to a kept glyph; each lookup keeps the entries for kept glyphs, with
