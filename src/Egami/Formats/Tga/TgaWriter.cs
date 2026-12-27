@@ -66,6 +66,7 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter, Quantization.
     {
         private readonly StreamBufferWriter _writer;
         private readonly RasterMetadata _metadata;
+        private readonly EgamiContext _context;
         private readonly TgaWriterOptions _tga;
         private readonly TgaPixelFormat _bits;
         private readonly int _width;
@@ -84,6 +85,7 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter, Quantization.
         {
             _tga = tga;
             _metadata = start.Metadata;
+            _context = start.Context;
             SaveLosses.Report(start, "TGA", SaveKeeps.Alpha | SaveKeeps.Comment, ["Comment", "Author"]);
             int width = _width = start.Width;
             int height = start.Height;
@@ -239,10 +241,20 @@ internal sealed class TgaWriter : IFormatWriter, IRowFormatWriter, Quantization.
                 _rows.End();
             }
 
+            // The footer holds the extension area's offset in 32 bits: past 4 GB there is none, which offset 0 says.
             long extension = _position;
-            Put(_writer, Extension(_metadata, _tga.StripMetadata, _alpha), ref _position);
+            if (extension <= uint.MaxValue)
+            {
+                Put(_writer, Extension(_metadata, _tga.StripMetadata, _alpha), ref _position);
+            }
+            else
+            {
+                SaveLosses.Report(_context, "Save.MetadataDropped", "TGA holds the offset of its extension area in 32 bits and the pixels end past that, so the file has no extension area: comments, the author and the other details were not written.");
+                extension = 0;
+            }
+
             Span<byte> footer = _writer.GetSpan(TgaReader.FooterLength)[..TgaReader.FooterLength];
-            BinaryPrimitives.WriteUInt32LittleEndian(footer, checked((uint)extension));
+            BinaryPrimitives.WriteUInt32LittleEndian(footer, (uint)extension);
             BinaryPrimitives.WriteUInt32LittleEndian(footer[4..], 0);
             TgaReader.FooterSignature.CopyTo(footer[8..]);
             _writer.Advance(TgaReader.FooterLength);
