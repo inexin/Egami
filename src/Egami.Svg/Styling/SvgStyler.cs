@@ -18,6 +18,7 @@ internal sealed class SvgStyler
     private readonly SvgStyleSheets _sheets;
     private readonly bool _shared;
     private readonly CssCascade _cascade;
+    private readonly CssCascadePass _pass;
     private readonly Dictionary<SvgElement, CssCascadedStyle> _cascaded = new(IdentityComparer.Instance);
     private readonly SvgReport _report;
     private readonly Dictionary<(string Name, string Value), CssDeclaration> _hints = [];
@@ -47,6 +48,7 @@ internal sealed class SvgStyler
         }
 
         _cascade = _sheets.Cascade;
+        _pass = new CssCascadePass(_cascade);
         if (cssAnimations && frame is not null && _sheets.Keyframes.Count > 0)
         {
             _animator = new SvgCssAnimator(_sheets, frame.Time, media.Width, media.Height);
@@ -86,7 +88,7 @@ internal sealed class SvgStyler
                 ConcurrentDictionary<SvgElement, CssCascadedStyle> shared = _sheets.Cascades;
                 if (!shared.TryGetValue(element, out style))
                 {
-                    style = _cascade.Cascade(element, Hints(element), Inline(element));
+                    style = _pass.Cascade(element, Hints(element), Inline(element));
                     shared.TryAdd(element, style);
                 }
             }
@@ -94,7 +96,7 @@ internal sealed class SvgStyler
             {
                 // When an animation sets a class, selectors match the classes of this moment.
                 ICssElement matched = _frame?.AnimatesClass == true ? _frame.CssElement(element) : element;
-                style = _cascade.Cascade(matched, Hints(element), Inline(element));
+                style = _pass.Cascade(matched, Hints(element), Inline(element));
             }
 
             _cascaded[element] = style;

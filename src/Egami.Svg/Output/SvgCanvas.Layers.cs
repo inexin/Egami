@@ -12,6 +12,7 @@ public sealed partial class SvgCanvas
     private PictureRecorder? _recorder;
     private int _recordDepth;
     private string? _recordReason;
+    private (bool Skip, string? Css) _recordBlend;
 
     /// <inheritdoc path="/*[not(self::example)]"/>
     /// <example>
@@ -42,7 +43,10 @@ public sealed partial class SvgCanvas
             // The layer's content is recorded and drawn by Egami at its Restore, then placed as one image.
             _recorder = new PictureRecorder(new RectF(0, 0, Width, Height));
             _recorder.SetMatrix(Matrix);
-            _recorder.SaveLayer(options);
+
+            // The blend mode is the image element's: blended within the recording, the layer would meet nothing below it.
+            _recordBlend = Blend(options.BlendMode, null);
+            _recorder.SaveLayer(options with { BlendMode = BlendMode.SourceOver });
             _recordDepth = 1;
             _recordReason = reason;
             return;
@@ -127,12 +131,13 @@ public sealed partial class SvgCanvas
         }
 
         string id = PictureDefinition(picture, MathF.Sqrt(MathF.Abs(full.GetDeterminant())));
-        bool clipped = OpenClip();
+        string? style = Style(BlendDeclaration(blend));
+        bool clipped = OpenClip(style);
         _body.Empty("use", new SvgAttrs()
             .Add("xlink:href", "#" + id)
             .Add("transform", Num.Transform(full))
             .Add("opacity", opacity < 1 ? SvgNumbers.Unit(opacity) : null)
-            .Add("style", Style(BlendDeclaration(blend))));
+            .Add("style", clipped ? null : style));
         CloseClip(clipped);
     }
 
@@ -144,9 +149,10 @@ public sealed partial class SvgCanvas
             RectF b = picture.Bounds;
             float fallback = _fallbackScale * (float.IsFinite(scale) ? Math.Clamp(scale, 0.25f, 8) : 1);
             SvgCanvas inner = Fragment(b.Width, b.Height, SvgOutput.DefDepth + 1, fallback);
+            inner._detail = _detail * (float.IsFinite(scale) && scale > 0 ? scale : 1);
             inner.SetMatrix(Matrix3x2.CreateTranslation(-b.X, -b.Y));
             picture.Playback(inner);
-            return SvgMarkup.Element("g", new SvgAttrs().Add("id", id).Add("transform", Num.Transform(Matrix3x2.CreateTranslation(b.X, b.Y))), inner.Finish(), _out.Compact, SvgOutput.DefDepth);
+            return SvgMarkup.Element("g", new SvgAttrs().Add("id", id).Add("transform", inner.Num.Transform(Matrix3x2.CreateTranslation(b.X, b.Y))), inner.Finish(), _out.Compact, SvgOutput.DefDepth);
         });
     }
 
@@ -204,7 +210,10 @@ public sealed partial class SvgCanvas
     {
         Picture picture = _recorder!.Finish();
         _recorder = null;
-        Fallback(null, 0, picture.Playback, _recordReason!, null, 1);
+        if (!_recordBlend.Skip)
+        {
+            Fallback(null, 0, picture.Playback, _recordReason!, _recordBlend.Css, 1);
+        }
     }
 
     /// <summary>

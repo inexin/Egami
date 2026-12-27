@@ -124,6 +124,12 @@ internal sealed partial class SvgResolver
     /// </summary>
     public Dictionary<SvgElement, Matrix3x2>? MotionTransforms { get; set; }
 
+    /// <summary>Sets where the pixels of mixed calc() geometry are kept as it resolves, for Freeze.</summary>
+    public Dictionary<(SvgElement Element, string Name), float> GeometryPixels
+    {
+        set => _geometry.Mixed = value;
+    }
+
     /// <summary>An attribute in no namespace as the render tree is built from it: animated at the frame's time, else as written.</summary>
     private string? Attr(SvgElement element, string name) => _geometry.Attribute(element, name);
 
@@ -151,14 +157,14 @@ internal sealed partial class SvgResolver
         float rootFont = style.FontSize;
         Vector2 viewport = viewBox is RectF vb ? vb.Size : size;
         SvgLengthContext lengths = new(_options.Dpi, style.FontSize, rootFont, viewport.X, viewport.Y, viewport.X, viewport.Y);
-        SvgContext context = new(style, css, lengths, 0, null, false);
+        SvgContext context = new(style, css, lengths, 0, _document.OuterPaint, false);
         List<SvgNode> children = Children(root, context);
         RectF rootBox = new(0, 0, size.X, size.Y);
         Matrix3x2 transform = viewBox is RectF box ? Aspect(root).Transform(box, rootBox) : Matrix3x2.Identity;
 
         // The viewBox maps the content into the root's box; a transform on the root moves that box, about the box's center
         // unless transform-origin says otherwise (the root keeps CSS's initial origin), as resvg does.
-        transform *= RootTransform(root, style, rootBox);
+        transform *= RootTransform(root, style, rootBox, lengths);
         SvgGroup content = Decorate(new SvgGroup { Children = children, Bounds = Bounds(children) }, root, style, context);
         List<SvgNode> layers = [content];
         if (css.TryGetValue("background-color", out IReadOnlyList<CssComponentValue>? background) &&
@@ -356,6 +362,9 @@ internal sealed partial class SvgResolver
         SvgLength hl = useHeight ?? (_geometry.Read(content, "height", out SvgLength h) ? h : full);
         float width = wl.ToPixels(lengths, SvgAxis.X);
         float height = hl.ToPixels(lengths, SvgAxis.Y);
+        _geometry.Note(useWidth is null ? content : element, "width", wl, width);
+        _geometry.Note(useHeight is null ? content : element, "height", hl, height);
+
         // A viewport that is not finite, or too large to multiply, draws nothing.
         if (!(width > 0 && height > 0) || !SvgLimits.IsSane(new RectF(x, y, width, height)))
         {
@@ -678,7 +687,7 @@ internal sealed partial class SvgResolver
         return SvgAspectRatio.Default;
     }
 
-    private Matrix3x2 RootTransform(SvgElement root, SvgStyle style, RectF box)
+    private Matrix3x2 RootTransform(SvgElement root, SvgStyle style, RectF box, in SvgLengthContext lengths)
     {
         if (Attr(root, "transform") is not string text)
         {
@@ -692,7 +701,7 @@ internal sealed partial class SvgResolver
         }
 
         Vector2 origin = box.Center;
-        if (style.TransformOrigin is IReadOnlyList<CssComponentValue> o && SvgCssTransforms.TryOrigin(o, box, out Vector2 set))
+        if (style.TransformOrigin is IReadOnlyList<CssComponentValue> o && SvgCssTransforms.TryOrigin(o, box, lengths with { FontSize = style.FontSize }, out Vector2 set))
         {
             origin = set;
         }
@@ -724,7 +733,7 @@ internal sealed partial class SvgResolver
 
         Vector2 o = Vector2.Zero;
         bool hasOrigin = (style.Rare is { HasMotion: true } || !transform.IsIdentity)
-            && style.TransformOrigin is IReadOnlyList<CssComponentValue> origin && SvgCssTransforms.TryOrigin(origin, box, out o);
+            && style.TransformOrigin is IReadOnlyList<CssComponentValue> origin && SvgCssTransforms.TryOrigin(origin, box, lengths with { FontSize = style.FontSize }, out o);
 
         // CSS Transforms 2: translate, rotate, scale and the motion path's offset come before transform, in that order from
         // the outside in, all about the transform origin.

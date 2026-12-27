@@ -128,9 +128,102 @@ public sealed partial class CssComputedStyle
     /// True when the value is a length that resolves in the context; false for keywords, for percentages when the context
     /// has no <see cref="CssLengthContext.PercentBase"/>, and for units the context cannot resolve.
     /// </returns>
+    /// <remarks>
+    /// A length the element inherits, by itself or with <c>inherit</c>, keeps what it was worth on the element that set it:
+    /// <c>em</c>, <c>ex</c>, <c>ch</c>, <c>ic</c> and <c>lh</c> (and a percentage <c>line-height</c>) take that element's font,
+    /// with the context's x-height, "0" advance and normal line height scaled to its size.
+    /// </remarks>
     public bool TryResolveLength(string name, CssLengthContext context, out double pixels)
     {
-        return TryResolve(Single(name), context, out pixels);
+        CssComponentValue? value = Single(name);
+        if (_parent is not null && value is not null && DependsOnFont(value, name == "line-height", 0)
+            && !name.StartsWith("--", StringComparison.Ordinal) && SetterOf(name) is { } setter && setter != this)
+        {
+            context = setter.FontContext(context, name == "line-height");
+        }
+
+        return TryResolve(value, context, out pixels);
+    }
+
+    // The style whose own declaration gave the value this one has.
+    private CssComputedStyle SetterOf(string name)
+    {
+        bool inherited = _registry.TryGetProperty(name, out CssPropertyDefinition? definition) && definition.Inherited;
+        CssComputedStyle style = this;
+        while (style._parent is not null)
+        {
+            if (style._own.ContainsKey(name))
+            {
+                if (!s_copied.TryGetValue(style, out HashSet<string>? copied) || !copied.Contains(name))
+                {
+                    break;
+                }
+            }
+            else if (!inherited)
+            {
+                break;
+            }
+
+            style = style._parent;
+        }
+
+        return style;
+    }
+
+    private static bool DependsOnFont(CssComponentValue value, bool percentToo, int depth)
+    {
+        switch (value)
+        {
+            case CssTokenValue { Token: { Kind: CssTokenKind.Dimension } token }:
+                return CssLength.TryParseUnit(token.Unit, out CssUnit unit) && unit is CssUnit.Em or CssUnit.Ex or CssUnit.Ch or CssUnit.Ic or CssUnit.Lh;
+            case CssTokenValue { Token.Kind: CssTokenKind.Percentage }:
+                return percentToo;
+            case CssFunction function:
+                return AnyDependsOnFont(function.Arguments, percentToo, depth);
+            case CssSimpleBlock block:
+                return AnyDependsOnFont(block.Content, percentToo, depth);
+            default:
+                return false;
+        }
+
+        static bool AnyDependsOnFont(IReadOnlyList<CssComponentValue> values, bool percentToo, int depth)
+        {
+            for (int i = 0; depth < 32 && i < values.Count; i++)
+            {
+                if (DependsOnFont(values[i], percentToo, depth + 1))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    // The context with this element's font in place of the descendant's.
+    private CssLengthContext FontContext(CssLengthContext context, bool lineHeight)
+    {
+        double size = GetFontSize(context);
+        double scale = context.FontSize > 0 ? size / context.FontSize : 1;
+        CssLengthContext own = context with
+        {
+            FontSize = size,
+            XHeight = context.XHeight * scale,
+            ChWidth = context.ChWidth * scale,
+        };
+        own = own with { LineHeight = OwnLineHeight(own, context.LineHeight * scale) };
+        return lineHeight ? own with { PercentBase = size } : own;
+    }
+
+    private double? OwnLineHeight(CssLengthContext context, double? normal)
+    {
+        CssComponentValue? value = Single("line-height");
+        if (TryNumber(value, out double number, out _))
+        {
+            return number * context.FontSize;
+        }
+
+        return TryResolve(value, context with { PercentBase = context.FontSize, LineHeight = normal }, out double pixels) ? pixels : normal;
     }
 
     /// <summary>

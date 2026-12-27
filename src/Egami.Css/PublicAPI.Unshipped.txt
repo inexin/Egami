@@ -1,2 +1,5 @@
 #nullable enable
 Egami.Css.CssComputedStyle.TryGetCornerShape(string! name, out double k) -> bool
+Egami.Css.CssCascadePass
+Egami.Css.CssCascadePass.Cascade(Egami.Css.ICssElement! element, System.Collections.Generic.IReadOnlyList<Egami.Css.CssDeclaration!>? presentationHints = null, System.Collections.Generic.IReadOnlyList<Egami.Css.CssDeclaration!>? inlineStyle = null, string? pseudoElement = null) -> Egami.Css.CssCascadedStyle!
+Egami.Css.CssCascadePass.CssCascadePass(Egami.Css.CssCascade! cascade) -> void

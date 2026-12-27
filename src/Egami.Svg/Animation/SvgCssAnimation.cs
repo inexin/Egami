@@ -94,8 +94,9 @@ internal sealed record class SvgCssAnimation(
                 easing = CssEasingFunction.Ease;
             }
 
-            string direction = SvgStyleValues.Keyword(Item(directions, i)) ?? "normal";
-            string fill = SvgStyleValues.Keyword(Item(fills, i)) ?? "none";
+            // CSS keywords are ASCII case-insensitive.
+            string direction = SvgStyleValues.Keyword(Item(directions, i))?.ToLowerInvariant() ?? "normal";
+            string fill = SvgStyleValues.Keyword(Item(fills, i))?.ToLowerInvariant() ?? "none";
             animations ??= [];
             animations.Add(new SvgCssAnimation(
                 rule,
@@ -120,7 +121,7 @@ internal sealed record class SvgCssAnimation(
     }
 
     /// <summary>Reads an <c>animation-composition</c> keyword; anything else is replace.</summary>
-    public static SvgCssComposite ParseComposite(string? keyword) => keyword switch
+    public static SvgCssComposite ParseComposite(string? keyword) => keyword?.ToLowerInvariant() switch
     {
         "add" => SvgCssComposite.Add,
         "accumulate" => SvgCssComposite.Accumulate,
@@ -150,7 +151,7 @@ internal sealed record class SvgCssAnimation(
 
             activeTime = 0;
         }
-        else if (local < Math.Max(Math.Min(Delay + active, end), 0))
+        else if (local < Math.Max(Math.Min(Delay + active, end), 0) - SvgTimeline.Tolerance)
         {
             activeTime = local - Delay;
         }
@@ -163,13 +164,17 @@ internal sealed record class SvgCssAnimation(
 
             after = true;
             activeTime = Math.Max(Math.Min(local - Delay, active), 0);
+            if (active - activeTime <= SvgTimeline.Tolerance)
+            {
+                activeTime = active;
+            }
         }
 
         // Web Animations 1: at the end of a finite active interval the overall progress is the iteration count itself, not a
         // division, which need not come back exact (0.1 * 3 / 0.1 is 3.0000000000000004).
         double overall = Duration == 0 ? (after ? Iterations : 0)
             : after && activeTime == active && double.IsFinite(Iterations) ? Iterations
-            : activeTime / Duration;
+            : SvgAnimationFrame.Snap(activeTime / Duration);
         double simple = double.IsInfinity(overall) ? 0 : overall % 1;
         if (simple == 0 && after && activeTime == active && Iterations != 0)
         {

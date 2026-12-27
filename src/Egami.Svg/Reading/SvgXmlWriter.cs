@@ -136,7 +136,8 @@ internal static class SvgXmlWriter
 
     private static void Start(XmlWriter writer, SvgElement element, SvgSaveOptions options)
     {
-        writer.WriteStartElement(element.Prefix, element.Name, element.Namespace ?? "");
+        // "" and not null: a null prefix lets the writer pick any prefix in scope for the namespace.
+        writer.WriteStartElement(element.Prefix ?? "", element.Name, element.Namespace ?? "");
         foreach (SvgAttribute attribute in element.Attributes)
         {
             string value = Format(attribute, options);

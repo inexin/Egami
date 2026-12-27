@@ -172,7 +172,7 @@ internal static class SvgCssTransforms
     }
 
     /// <summary>transform-origin: one or two keywords, lengths or percentages of the reference box (a third, z, is ignored).</summary>
-    public static bool TryOrigin(IReadOnlyList<CssComponentValue> value, RectF box, out Vector2 origin)
+    public static bool TryOrigin(IReadOnlyList<CssComponentValue> value, RectF box, in SvgLengthContext lengths, out Vector2 origin)
     {
         origin = default;
         List<CssComponentValue> items = [.. value.Where(v => v is not CssTokenValue { Token.Kind: CssTokenKind.Whitespace })];
@@ -214,13 +214,14 @@ internal static class SvgCssTransforms
                 return false;
             }
 
+            // Lengths and percentages are both measured from the box's corner.
             if (x is null)
             {
-                x = length.IsPercent ? box.X + length.Of(box.Width) : length.Value;
+                x = box.X + (length.IsPercent ? length.Of(box.Width) : length.ToPixels(lengths, SvgAxis.X));
             }
             else
             {
-                y = length.IsPercent ? box.Y + length.Of(box.Height) : length.Value;
+                y = box.Y + (length.IsPercent ? length.Of(box.Height) : length.ToPixels(lengths, SvgAxis.Y));
             }
         }
 
@@ -231,9 +232,18 @@ internal static class SvgCssTransforms
     private static bool TryArgument(CssComponentValue arg, string function, int index, bool angles, RectF box, in SvgLengthContext lengths, out float number)
     {
         number = 0;
+        bool translate = function is "translate" or "translatex" or "translatey";
+        bool vertical = function == "translatey" || (function == "translate" && index == 1);
         if (arg is not CssTokenValue { Token: var token })
         {
-            return false;
+            // calc() in a translation, with percentages of the box's side.
+            if (!translate || angles || !SvgStyleValues.TryLength(arg, out SvgLength calc))
+            {
+                return false;
+            }
+
+            number = calc.IsPercent ? calc.Of(vertical ? box.Height : box.Width) : calc.ToPixels(lengths, SvgAxis.Other);
+            return true;
         }
 
         if (angles)
@@ -255,8 +265,7 @@ internal static class SvgCssTransforms
             case CssTokenKind.Percentage when function is "scale" or "scalex" or "scaley":
                 number = (float)token.Number / 100;
                 return true;
-            case CssTokenKind.Percentage when function is "translate" or "translatex" or "translatey":
-                bool vertical = function == "translatey" || (function == "translate" && index == 1);
+            case CssTokenKind.Percentage when translate:
                 number = (float)token.Number / 100 * (vertical ? box.Height : box.Width);
                 return true;
             case CssTokenKind.Dimension when SvgStyleValues.TryLength(arg, out SvgLength length):

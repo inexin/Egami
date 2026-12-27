@@ -158,6 +158,10 @@ internal sealed class SvgStyleSheets
             {
                 CollectFontFaces(m.Rules, media, element);
             }
+            else if (rule is CssLayerRule { Rules: { } layerRules })
+            {
+                CollectFontFaces(layerRules, media, element);
+            }
         }
     }
 

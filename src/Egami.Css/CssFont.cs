@@ -412,7 +412,7 @@ public sealed class CssFont
                 continue;
             }
 
-            if (weight is null && CssFontWeight.TryParse(item, out CssFontWeight parsedWeight) && parsedWeight.Kind == CssFontWeightKind.Absolute)
+            if (weight is null && CssFontWeight.TryParse(item, out CssFontWeight parsedWeight))
             {
                 weight = parsedWeight;
                 prefixCount++;

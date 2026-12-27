@@ -141,6 +141,19 @@ internal readonly record struct SvgLength(float Value, SvgUnit Unit, float Offse
             return false;
         }
 
+        // A length holds one percentage and one offset: min(), max() and clamp() of a percentage may be neither.
+        if (calc.HasPercentage)
+        {
+            foreach (double at in (ReadOnlySpan<double>)[2, 100, 1e4, 1e7])
+            {
+                double expected = pixels + (percentage * at);
+                if (!(Math.Abs(Evaluate(at) - expected) <= 1e-9 * Math.Max(1, Math.Abs(expected))))
+                {
+                    return false;
+                }
+            }
+        }
+
         length = !calc.HasPercentage ? new SvgLength((float)pixels, SvgUnit.Px) : new SvgLength((float)percentage, SvgUnit.Percent, (float)pixels);
         return true;
     }
