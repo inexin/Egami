@@ -435,13 +435,14 @@ public sealed class DicomAnonymizer
             if (option == DicomProfileOption.ModifiedDates)
             {
                 DicomVR vr = Known(element.Tag, element.VR);
-                if (vr is not (DicomVR.DA or DicomVR.DT) || element.IsEmpty)
+                if (vr is DicomVR.TM or DicomVR.SH || element.IsEmpty)
                 {
-                    // Times of day stay: dates move by whole days.
+                    // Times of day and the time zone offset (the option's one SH) stay: dates move by whole days.
                     return Act(DicomAction.Keep, element);
                 }
 
-                string? moved = Shift(element, vr);
+                // Any other VR, such as a time stamp held as bytes, dates the object but cannot be moved.
+                string? moved = vr is DicomVR.DA or DicomVR.DT ? Shift(element, vr) : null;
                 if (moved is null)
                 {
                     Warn("Dicom.BadDate", $"{row.Name} {element.Tag} is not a full date; it got the basic profile's action instead of being moved.");
@@ -750,6 +751,7 @@ public sealed class DicomAnonymizer
                 Set(elements, element);
             }
 
+            DicomFileWriter.UncompressNested(file, elements, target, context);
             return target;
         }
 
@@ -790,9 +792,14 @@ public sealed class DicomAnonymizer
 
                 int x0 = Math.Max(region.X, 0), y0 = Math.Max(region.Y, 0);
                 int x1 = (int)Math.Min((long)region.X + region.Width, layout.Columns), y1 = (int)Math.Min((long)region.Y + region.Height, layout.Rows);
+                if (x1 <= x0)
+                {
+                    continue;
+                }
+
                 for (int y = y0; y < y1; y++)
                 {
-                    Span<int> row = samples.AsSpan(((y * layout.Columns) + x0) * components, Math.Max(x1 - x0, 0) * components);
+                    Span<int> row = samples.AsSpan(((y * layout.Columns) + x0) * components, (x1 - x0) * components);
                     for (int i = 0; i < row.Length; i++)
                     {
                         row[i] = black[i % components];
@@ -846,7 +853,7 @@ public sealed class DicomAnonymizer
                     output.Add(Items(element, [.. element.Items.Select(i => new DicomDataset(ToUtf8([.. i])))]));
                 }
                 else if (DicomElement.UsesCharacterSet(element.VR) && element.Fragments is null && !ReferenceEquals(element.Characters, DicomCharacterSet.Utf8)
-                    && !Ascii.IsValid(element.RawValue.Span))
+                    && (!Ascii.IsValid(element.RawValue.Span) || element.RawValue.Span.Contains((byte)0x1B))) // ISO 2022 text can be all 7-bit
                 {
                     output.Add(new DicomElement(element.Tag, element.VR, Encoding.UTF8.GetBytes(element.RawText()), false, DicomCharacterSet.Utf8, -1));
                 }

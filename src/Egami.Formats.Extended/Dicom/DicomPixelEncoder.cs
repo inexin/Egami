@@ -43,6 +43,12 @@ internal static class DicomPixelEncoder
     public static DicomEncodedPixels Encode(DicomPixelLayout layout, Func<int, int[]> frame, DicomTransferSyntax syntax, DicomWriterOptions options, EgamiContext context,
         Action<long>? checkHeld = null)
     {
+        // The samples have chroma for every pixel, which these labels do not say.
+        if (layout.Photometric is "YBR_PARTIAL_422" or "YBR_PARTIAL_420")
+        {
+            throw new NotSupportedException($"{layout.Photometric} pixel data is not re-encoded.");
+        }
+
         DicomPixelDecoder.DicomCodec codec = DicomPixelDecoder.CodecFor(syntax.Uid);
         long raw = (long)layout.Rows * layout.Columns * layout.SamplesPerPixel * layout.Frames * Math.Max(layout.BitsAllocated, 8) / 8;
         if (codec == DicomPixelDecoder.DicomCodec.Native)
@@ -206,11 +212,6 @@ internal static class DicomPixelEncoder
         if (layout.SamplesPerPixel is not (1 or 3))
         {
             throw new NotSupportedException($"Samples per Pixel {layout.SamplesPerPixel} is not encoded; gray, palette and three-sample colour images are.");
-        }
-
-        if (layout.Photometric is "YBR_PARTIAL_422" or "YBR_PARTIAL_420")
-        {
-            throw new NotSupportedException($"{layout.Photometric} pixel data is not re-encoded.");
         }
 
         switch (syntax.Uid)
