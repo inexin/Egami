@@ -45,6 +45,7 @@ public sealed partial class GainMap
         }
 
         ColorProfile profile = baseImage.Metadata.GetColorProfile();
+        using Raster<Rgba16>? expanded = profile.IsNarrowRange ? baseImage.ConvertColor<Rgba16>(profile.FullRange) : null;
         TransferFunction transfer = profile.Transfer ?? TransferFunction.Srgb;
         Raster<RgbaF16> result = Raster.Create<RgbaF16>(baseImage.Width, baseImage.Height, baseImage.Context);
         try
@@ -57,7 +58,7 @@ public sealed partial class GainMap
                 toLinear[i] = (float)transfer.ToLinear(i / 255.0);
             }
 
-            ApplyRows(baseImage, result, factors, toLinear, transfer, WorkingSpace(profile));
+            ApplyRows(expanded ?? baseImage, result, factors, toLinear, transfer, WorkingSpace(profile));
             RasterMetadata metadata = result.Metadata;
             metadata.ColorSpace = ColorSpaceHint.Linear;
             metadata.Primaries = profile.Primaries is { } p && !p.IsCloseTo(ColorPrimaries.Rec709) ? p : null;

@@ -320,7 +320,7 @@ internal static class DngSources
         ColorProfile source = isFloat && m.IccProfile.IsEmpty && m.ColorSpace is ColorSpaceHint.Unknown or ColorSpaceHint.Linear
             ? ColorProfile.LinearSrgb
             : m.GetColorProfile();
-        bool asIs = source.Transfer?.IsLinear == true && source.Model == ColorModel.Rgb;
+        bool asIs = source.Transfer?.IsLinear == true && !source.IsNarrowRange && source.Model == ColorModel.Rgb;
         ColorPrimaries primaries = source is { Model: ColorModel.Rgb, Primaries: ColorPrimaries p } ? p : ColorPrimaries.Rec709;
         ColorProfile linear = ColorProfile.Create(primaries, TransferFunction.Linear);
         RawFrame frame = Frame(raster.Width, raster.Height, 3, isFloat);

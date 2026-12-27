@@ -15,6 +15,7 @@ public sealed record GainMapOptions
     private readonly int _scale = 1;
     private readonly int _quality = 95;
     private readonly double _gamma = 1;
+    private double _offset = 1.0 / 64;
 
     /// <summary>Gets the default options.</summary>
     public static GainMapOptions Default { get; } = new();
@@ -71,7 +72,12 @@ public sealed record GainMapOptions
     public double? Headroom { get; init; }
 
     /// <summary>Gets the offset added to SDR and HDR values before their ratio, which keeps gains near black small. Defaults to 1/64.</summary>
-    public double Offset { get; init; } = 1.0 / 64;
+    /// <exception cref="ArgumentOutOfRangeException">The value is negative or not finite.</exception>
+    public double Offset
+    {
+        get => _offset;
+        init => _offset = double.IsFinite(value) && value >= 0 ? value : throw new ArgumentOutOfRangeException(nameof(value), value, "The gain map offset is zero or more.");
+    }
 }
 
 /// <content>Making a gain map from an HDR rendition and an SDR one.</content>
@@ -154,7 +160,7 @@ public sealed partial class GainMap
         ColorProfile hdrProfile = hdr.Metadata.GetColorProfile();
         using Raster<Rgb8> sdr = ToneMapped(hdr, hdrProfile);
         ColorProfile linear = ColorProfile.Create(hdrProfile.Primaries ?? ColorPrimaries.Rec709, TransferFunction.Linear);
-        using Raster<RgbF32> hdrLinear = Decoded(hdr, hdrProfile.Transfer ?? TransferFunction.Srgb);
+        using Raster<RgbF32> hdrLinear = Decoded(hdr, hdrProfile);
         using Raster<RgbF32> sdrLinear = Linear(sdr, linear);
         return Compute(hdrLinear, sdrLinear, options, linear, sdr.Metadata.GetColorProfile());
     }
@@ -163,9 +169,10 @@ public sealed partial class GainMap
     /// The base image's samples through its transfer function alone, as <see cref="Apply"/> reads them: a conversion to linear
     /// light would tone map PQ and HLG, so the gains would not undo what the base holds.
     /// </summary>
-    private static Raster<RgbF32> Decoded(Raster raster, TransferFunction transfer)
+    private static Raster<RgbF32> Decoded(Raster raster, ColorProfile profile)
     {
-        Raster<RgbF32> result = raster.As<RgbF32>();
+        TransferFunction transfer = profile.Transfer ?? TransferFunction.Srgb;
+        Raster<RgbF32> result = profile.IsNarrowRange ? raster.ConvertColor<RgbF32>(profile.FullRange) : raster.As<RgbF32>();
         if (!transfer.Equals(TransferFunction.Linear))
         {
             for (int y = 0; y < result.Height; y++)

@@ -179,4 +179,12 @@ colours as appearances. No pixel type holds them, so conversions to and from suc
 `ColorCodePoints` holds the ITU-T H.273 code points that PNG's cICP chunk, AVIF and JPEG XL use, exactly as stored, so codes Egami
 does not know round-trip.
 
+Code points with the full-range flag off (narrow, or video, range: black at 16 and white at 235 for 8 bits) give a profile whose
+`IsNarrowRange` is true; an ICC profile with a `cicp` tag can say the same. A color conversion (`ConvertColor`,
+`ColorTransform`, and whatever converts on the way, such as making or applying a gain map) expands narrow samples to full range,
+and compresses into a narrow target; floating-point values are read as 16-bit levels. Everything else leaves the samples as they
+are: reading rows or pixels, `As<TPixel>`, filters and geometry, and loading and saving. PNG keeps the flag in its cICP
+chunk and JPEG XL in the ICC profile it embeds; formats without a place for it, AVIF and HEIC among them, save the samples
+without it, so convert to a full-range profile first.
+
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#code-points)]

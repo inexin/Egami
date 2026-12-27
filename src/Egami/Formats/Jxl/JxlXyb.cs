@@ -145,6 +145,7 @@ internal sealed class JxlLinearRows
 {
     private readonly ColorTransform _transform;
     private readonly ColorTransform? _primaries;
+    private readonly ColorTransform? _fullSignal;
     private readonly float[]? _lut8;
     private readonly bool _rgb8;
     private readonly bool _pq;
@@ -162,6 +163,7 @@ internal sealed class JxlLinearRows
             _pq = profile.Transfer!.Equals(TransferFunction.Pq);
             IntensityTarget = _pq ? 10000 : 1000;
             _primaries = ColorTransform.Create(ColorProfile.Create(primaries, TransferFunction.Linear), ColorProfile.LinearSrgb);
+            _fullSignal = profile.IsNarrowRange ? ColorTransform.Create(profile, profile.FullRange) : null;
             RgbF32[] unit = [new(1, 0, 0), new(0, 1, 0), new(0, 0, 1)];
             RgbF32[] srgb = new RgbF32[3];
             _primaries.Apply<RgbF32, RgbF32>(unit, srgb);
@@ -293,6 +295,7 @@ internal sealed class JxlLinearRows
         if (_primaries is not null)
         {
             PixelConvert.Convert(row, rgb);
+            _fullSignal?.Apply(rgb);
             for (int x = 0; x < _width; x++)
             {
                 RgbF32 p = rgb[x];

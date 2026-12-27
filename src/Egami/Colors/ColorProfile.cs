@@ -35,9 +35,11 @@ public sealed class ColorProfile
 {
     private static readonly Lazy<ColorProfile> LazyFogra39 = new(() => FromIcc(EmbeddedProfile("Egami.Colors.FOGRA39L_coated.icc")));
 
-    private ColorProfile(string name, ColorModel model, ColorPrimaries? primaries, Chromaticity white, TransferFunction? transfer, IccData? icc = null, IccModel? iccModel = null)
+    private ColorProfile? _fullRange;
+
+    private ColorProfile(string name, ColorModel model, ColorPrimaries? primaries, Chromaticity white, TransferFunction? transfer, IccData? icc = null, IccModel? iccModel = null, bool narrow = false)
     {
-        (Name, Model, Primaries, White, Transfer, Icc, IccModel) = (name, model, primaries, white, transfer, icc, iccModel);
+        (Name, Model, Primaries, White, Transfer, Icc, IccModel, IsNarrowRange) = (name, model, primaries, white, transfer, icc, iccModel, narrow);
     }
 
     /// <summary>Gets sRGB (IEC 61966-2-1): BT.709 primaries, D65, the sRGB curve. What a file without color information means.</summary>
@@ -123,6 +125,15 @@ public sealed class ColorProfile
     /// <summary>Gets a value indicating whether the encoding is HDR (a PQ or HLG curve).</summary>
     public bool IsHdr => Transfer?.IsHdr == true;
 
+    /// <summary>
+    /// Gets a value indicating whether samples use H.273's narrow (video) range: at <c>n</c> bits, black is <c>16 × 2^(n−8)</c>
+    /// and white <c>235 × 2^(n−8)</c>. <see cref="FromCodePoints"/> gives such an encoding for code points whose full-range flag
+    /// is off, and so does an ICC profile whose <c>cicp</c> tag says so. A <see cref="ColorTransform"/> expands samples from it
+    /// and compresses samples into it, with <c>n</c> the bits of the pixel type's channels (16 for floating-point pixels and
+    /// values). Samples read directly, and ones loaded, saved or processed without a color conversion, keep the narrow range.
+    /// </summary>
+    public bool IsNarrowRange { get; }
+
     /// <summary>Returns an RGB encoding from primaries and a transfer function.</summary>
     /// <param name="primaries">The primaries, with the white point.</param>
     /// <param name="transfer">The transfer function.</param>
@@ -179,7 +190,7 @@ public sealed class ColorProfile
         string name = string.IsNullOrWhiteSpace(icc.Description) ? "ICC profile" : icc.Description;
         if (model.Model == ColorModel.Rgb && icc.CodePoints is ColorCodePoints codePoints && FromCodePoints(codePoints) is ColorProfile coded)
         {
-            return new ColorProfile(name, ColorModel.Rgb, coded.Primaries, coded.White, coded.Transfer, icc, model);
+            return new ColorProfile(name, ColorModel.Rgb, coded.Primaries, coded.White, coded.Transfer, icc, model, coded.IsNarrowRange);
         }
 
         // The adopted white: chad maps it to D50; without chad, a version 2 profile's media white is it, and version 4 means D50.
@@ -231,7 +242,7 @@ public sealed class ColorProfile
     /// viewers and print drivers): the bytes it was read from when they are a version 2 profile, else a small version 2.4
     /// matrix-shaper (or gray curve) profile written for it, with curv curves (a gamma or a 1024-entry table) and its own white as
     /// the media white point. PQ and HLG get the rolled-off tables <see cref="ToIcc"/> writes, without the cicp tag version 2
-    /// lacks.
+    /// lacks. Nor can version 2 say that samples are narrow range (<see cref="IsNarrowRange"/>).
     /// </summary>
     /// <returns>A new array holding the profile.</returns>
     /// <exception cref="InvalidOperationException">The encoding is not RGB or gray with one curve, which a version 2 matrix-shaper cannot hold.</exception>
@@ -242,10 +253,11 @@ public sealed class ColorProfile
 
     /// <summary>
     /// Returns the RGB encoding that H.273 code points name, or <see langword="null"/> when Egami does not implement the primaries
-    /// or the transfer they name, or when the matrix code is not RGB (0).
+    /// or the transfer they name, or when the matrix code is not RGB (0). Code points with the full-range flag off give an
+    /// encoding whose <see cref="IsNarrowRange"/> is true.
     /// </summary>
     /// <param name="codePoints">The code points.</param>
-    /// <returns>The encoding, a built-in one where it matches, or <see langword="null"/>.</returns>
+    /// <returns>The encoding, a built-in one where it matches at full range, or <see langword="null"/>.</returns>
     public static ColorProfile? FromCodePoints(ColorCodePoints codePoints)
     {
         if (codePoints.MatrixCoefficients != 0 || codePoints.GetPrimaries() is not ColorPrimaries primaries || codePoints.GetTransferFunction() is not TransferFunction transfer)
@@ -253,15 +265,18 @@ public sealed class ColorProfile
             return null;
         }
 
+        ColorProfile? encoding = null;
         foreach (ColorProfile builtIn in (ReadOnlySpan<ColorProfile>)[Srgb, LinearSrgb, DisplayP3, Rec2020, Rec2100Pq, Rec2100Hlg])
         {
             if (builtIn.Primaries == primaries && builtIn.Transfer!.Equals(transfer))
             {
-                return builtIn;
+                encoding = builtIn;
+                break;
             }
         }
 
-        return Create(primaries, transfer);
+        encoding ??= Create(primaries, transfer);
+        return codePoints.FullRange ? encoding : encoding.ToNarrowRange($"{encoding.Name} (narrow range)");
     }
 
     /// <summary>
@@ -288,12 +303,13 @@ public sealed class ColorProfile
             TransferFunction.Kind.Gamma when Transfer.Equals(TransferFunction.Gamma(2.8)) => 5,
             _ => null,
         };
-        return primaries is byte p && transfer is byte t ? new ColorCodePoints(p, t, 0, true) : null;
+        return primaries is byte p && transfer is byte t ? new ColorCodePoints(p, t, 0, !IsNarrowRange) : null;
     }
 
     /// <summary>
     /// Returns whether two encodings mean the same colors: the same model, primaries and white within 1e-4, and curves that agree
-    /// within 1e-4 (so an ICC profile written for sRGB is equivalent to <see cref="Srgb"/>).
+    /// within 1e-4 (so an ICC profile written for sRGB is equivalent to <see cref="Srgb"/>), and the same
+    /// <see cref="IsNarrowRange"/>.
     /// </summary>
     /// <param name="other">The other encoding.</param>
     /// <returns><see langword="true"/> if they are equivalent.</returns>
@@ -311,7 +327,7 @@ public sealed class ColorProfile
             return true;
         }
 
-        if (Model != other.Model || Math.Abs(White.X - other.White.X) > tolerance || Math.Abs(White.Y - other.White.Y) > tolerance)
+        if (Model != other.Model || IsNarrowRange != other.IsNarrowRange || Math.Abs(White.X - other.White.X) > tolerance || Math.Abs(White.Y - other.White.Y) > tolerance)
         {
             return false;
         }
@@ -332,6 +348,12 @@ public sealed class ColorProfile
 
     /// <inheritdoc/>
     public override string ToString() => Name;
+
+    /// <summary>Gets this encoding with full-range samples: itself unless <see cref="IsNarrowRange"/>.</summary>
+    internal ColorProfile FullRange => IsNarrowRange ? _fullRange ??= new ColorProfile(Name, Model, Primaries, White, Transfer, Icc, IccModel) : this;
+
+    /// <summary>Returns this encoding with narrow-range samples.</summary>
+    internal ColorProfile ToNarrowRange(string name) => new(name, Model, Primaries, White, Transfer, Icc, IccModel, narrow: true);
 
     /// <summary>Gets the parsed tags of <see cref="Icc"/>, for conversion.</summary>
     internal IccModel? IccModel { get; }

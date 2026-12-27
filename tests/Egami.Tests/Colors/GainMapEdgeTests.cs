@@ -31,6 +31,16 @@ public class GainMapEdgeTests
     }
 
     [Theory]
+    [InlineData(-0.1)]
+    [InlineData(double.NaN)]
+    [InlineData(double.PositiveInfinity)]
+    public void AnOffsetThatIsNoOffsetIsRefused(double offset) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => new GainMapOptions { Offset = offset });
+
+    [Fact]
+    public void AZeroOffsetIsKept() => Assert.Equal(0, new GainMapOptions { Offset = 0 }.Offset);
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public void AlphaOfTheBaseIsKept(bool floats)

@@ -29,7 +29,7 @@ move the map with the picture; operations that change pixel values drop it (`Ope
 
 To write an HDR raster as Ultra HDR, set `JpegWriterOptions.GainMap`: the raster is tone mapped to the SDR picture and
 `GainMap.Create` makes the map that brings it back. `GainMapOptions` has libultrahdr's defaults (a full-size, color map, gamma 1,
-quality 95) and each can be changed; `Create` also takes an SDR rendition you graded yourself.
+quality 95; `Offset` is zero or more) and each can be changed; `Create` also takes an SDR rendition you graded yourself.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write)]
 

@@ -76,6 +76,12 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
             return;
         }
 
+        // A gray profile cannot say its samples are narrow range, so the code points do.
+        if (target.IsNarrowRange)
+        {
+            metadata.CodePoints ??= target.ToCodePoints();
+        }
+
         // Written once per target: building and writing the profile costs more than a small conversion may allocate.
         if (!GrayProfiles.TryGetValue(target, out byte[]? bytes))
         {
@@ -106,7 +112,13 @@ internal sealed class ConvertColorOperation(ColorProfile target, ColorTransformO
                 return ColorProfile.GraySrgb;
             }
 
-            return profile.IsEquivalentTo(ColorProfile.LinearSrgb) ? ColorProfile.GrayLinear : ColorProfile.CreateGray(curve, profile.White, profile.Name);
+            if (profile.IsEquivalentTo(ColorProfile.LinearSrgb))
+            {
+                return ColorProfile.GrayLinear;
+            }
+
+            ColorProfile gray = ColorProfile.CreateGray(curve, profile.White, profile.Name);
+            return profile.IsNarrowRange ? gray.ToNarrowRange(gray.Name) : gray;
         }
 
         return profile;
