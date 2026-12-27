@@ -74,6 +74,10 @@ internal sealed partial class JxlReader : IIncrementalFormatReader
             _input = input;
             _options = options;
             _header = header;
+            if (header.Orientation != 1)
+            {
+                _metadata.Exif = new Metadata.ExifData { Orientation = (ImageOrientation)header.Orientation };
+            }
         }
 
         public override int StoredWidth => _header.Width;
@@ -173,7 +177,7 @@ internal sealed partial class JxlReader : IIncrementalFormatReader
             _input.CancellationToken.ThrowIfCancellationRequested();
             if (_final is null)
             {
-                Finish().NextFrame();
+                Finish();
             }
 
             _final!.ReadRow(y, x, destination);
@@ -231,6 +235,12 @@ internal sealed partial class JxlReader : IIncrementalFormatReader
                 Raster raster = JxlImageDecoder.Decode(whole, _options);
                 raster.Metadata.FormatName ??= JxlFormat.Info.Name;
                 _final = BufferedRowSource.From(raster);
+
+                // A still whose frame was already given out is on it; NextFrame then moves past.
+                if (_started)
+                {
+                    _final.NextFrame();
+                }
             }
             finally
             {

@@ -345,6 +345,11 @@ internal static class JxlJpegReader
             throw Corrupt(pos, $"The JPEG frame is {width} by {height} with {count} components.");
         }
 
+        if (count is not (1 or 3))
+        {
+            throw new UnsupportedFormatException($"The JPEG has {count} components; JPEG XL recompression takes gray and three-component JPEGs.");
+        }
+
         Need(data, pos, 3 * count);
         jpg.Width = width;
         jpg.Height = height;
@@ -396,6 +401,7 @@ internal static class JxlJpegReader
         int markerLen = U16(data, ref pos);
         if (markerLen == 2)
         {
+            CheckHuffmanCount(jpg, pos);
             // An empty DHT marker: kept as a table with no symbols.
             jpg.Huffman.Add(new JpegHuffmanCode(0, new int[17], [], true));
             return;
@@ -404,6 +410,8 @@ internal static class JxlJpegReader
         while (pos < start + markerLen)
         {
             Need(data, pos, 17);
+            // Before the table is built, which takes far more memory than its 17 bytes.
+            CheckHuffmanCount(jpg, pos);
             int slot = data[pos++];
             bool ac = (slot & 0x10) != 0;
             int index = ac ? slot - 0x10 : slot;
@@ -464,6 +472,14 @@ internal static class JxlJpegReader
         }
 
         EndOf(start, markerLen, pos);
+    }
+
+    private static void CheckHuffmanCount(JpegData jpg, int pos)
+    {
+        if (jpg.Huffman.Count + 1 >= MaxDhtMarkers)
+        {
+            throw Corrupt(pos, $"The JPEG has {MaxDhtMarkers} Huffman tables or more.");
+        }
     }
 
     private static void ReadDqt(byte[] data, ref int pos, JpegData jpg)
@@ -564,6 +580,11 @@ internal static class JxlJpegReader
             {
                 throw Corrupt(pos, "A JPEG scan uses a Huffman table not defined before it.");
             }
+        }
+
+        if (jpg.Scans.Count == Jpeg.JpegDecoder<Pixels.Rgb8>.MaxScans)
+        {
+            throw Corrupt(pos, $"The JPEG has more than {Jpeg.JpegDecoder<Pixels.Rgb8>.MaxScans} scans.");
         }
 
         jpg.Scans.Add(scan);

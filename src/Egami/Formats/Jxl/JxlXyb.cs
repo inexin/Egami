@@ -148,6 +148,10 @@ internal sealed class JxlLinearRows
     private readonly float[]? _lut8;
     private readonly bool _rgb8;
     private readonly bool _pq;
+    private readonly bool _grayHdr;
+
+    // Far beyond any light a picture holds, and small enough that the cube roots and transforms stay finite.
+    private const float MaxSample = 1e8f;
     private readonly float[] _luminances = [0.2627f, 0.6780f, 0.0593f];
     private readonly int _width;
     private readonly bool _cmyk;
@@ -156,7 +160,14 @@ internal sealed class JxlLinearRows
     {
         _width = width;
         bool gray = layout.ChannelOrder is PixelChannelOrder.Gray or PixelChannelOrder.GrayAlpha || profile.Model == ColorModel.Gray;
-        if (profile.IsHdr && !gray && profile.Primaries is ColorPrimaries primaries)
+        if (profile.IsHdr && gray)
+        {
+            // Decoded here too, so the highlights stay and the header's PQ or HLG tag is true.
+            _grayHdr = true;
+            _pq = profile.Transfer!.Equals(TransferFunction.Pq);
+            IntensityTarget = _pq ? 10000 : 1000;
+        }
+        else if (profile.IsHdr && profile.Primaries is ColorPrimaries primaries)
         {
             // The signal is decoded here; the 2.1.2 transform only changes the linear primaries.
             _pq = profile.Transfer!.Equals(TransferFunction.Pq);
@@ -229,6 +240,30 @@ internal sealed class JxlLinearRows
     /// <summary>Gets the cd/m² that 1.0 in the planes stands for: 255 for SDR, as libjxl's SetIntensityTarget for PQ and HLG.</summary>
     internal float IntensityTarget { get; } = 255;
 
+    // Float pixels may hold infinities and NaN, which the cube root and the DCT would spread over whole blocks: NaN becomes
+    // 0 and infinity the largest sample kept.
+    private void MakeFinite<TPixel>(int at)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
+        if (TPixel.Layout.ChannelType is not (PixelChannelType.Float16 or PixelChannelType.Float32))
+        {
+            return;
+        }
+
+        foreach (float[] plane in Image.Color)
+        {
+            Span<float> row = plane.AsSpan(at, _width);
+            for (int x = 0; x < row.Length; x++)
+            {
+                float v = row[x];
+                if (!(MathF.Abs(v) <= MaxSample))
+                {
+                    row[x] = v > 0 ? MaxSample : v < 0 ? -MaxSample : 0;
+                }
+            }
+        }
+    }
+
     /// <summary>Converts row <paramref name="y"/> into the planes; rows may be added from several threads at once.</summary>
     internal void Add<TPixel>(ReadOnlySpan<TPixel> row, int y)
         where TPixel : unmanaged, IPixelType<TPixel>
@@ -238,14 +273,32 @@ internal sealed class JxlLinearRows
         if (Image.IsGray)
         {
             GrayF32[] gray = ArrayPool<GrayF32>.Shared.Rent(_width);
-            _transform.Apply<TPixel, GrayF32>(row, gray.AsSpan(0, _width));
+            if (_grayHdr)
+            {
+                PixelConvert.Convert(row, gray.AsSpan(0, _width));
+            }
+            else
+            {
+                _transform.Apply<TPixel, GrayF32>(row, gray.AsSpan(0, _width));
+            }
+
             for (int x = 0; x < _width; x++)
             {
                 float l = gray[x].L;
+                if (_grayHdr)
+                {
+                    l = Eotf(l);
+                    if (!_pq && l > 0)
+                    {
+                        l *= MathF.Pow(l, 0.2f);
+                    }
+                }
+
                 (color[0][at + x], color[1][at + x], color[2][at + x]) = (l, l, l);
             }
 
             ArrayPool<GrayF32>.Shared.Return(gray);
+            MakeFinite<TPixel>(at);
             return;
         }
 
@@ -321,6 +374,7 @@ internal sealed class JxlLinearRows
         }
 
         ArrayPool<RgbF32>.Shared.Return(pooled);
+        MakeFinite<TPixel>(at);
         if (_cmyk)
         {
             Cmyk16[] inks = ArrayPool<Cmyk16>.Shared.Rent(_width);
