@@ -378,7 +378,8 @@ and Type 1 and TeX fonts, below;
 every command takes many files, globs and folders with `--recursive` as the image commands do):
 
 - `font convert` writes fonts losslessly: WOFF2 by default, or WOFF, or a WOFF or WOFF2 file back to TTF, OTF or, for a
-  collection, TTC, by `-o`'s extension or `--format`. A collection converts to WOFF2 or TTC only. `--no-transform` stores
+  collection, TTC, by `-o`'s extension or `--format`. An `-o` file name
+  that ends in no font extension (`out.fnt`, `out`) needs `--format`, here and in `font subset`. A collection converts to WOFF2 or TTC only. `--no-transform` stores
   WOFF2's glyf, loca and hmtx untransformed; `--metadata` stores an XML file as the WOFF or WOFF2 metadata block.
   `--loadable` makes a font load on Windows: it adds a Windows Unicode character map, Windows names, OS/2 and post tables where
   the font has none (Macintosh fonts often have none) and writes TTF, WOFF or WOFF2, from a TTF or a Macintosh `.dfont` or

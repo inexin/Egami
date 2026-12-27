@@ -3151,7 +3151,7 @@
           },
           "format": {
             "type": "string",
-            "description": "The output format, when -o's extension does not say: woff2 (the default), woff, ttf, otf or ttc."
+            "description": "The output format, whatever -o's extension: woff2 (the default), woff, ttf, otf or ttc. Needed when -o names a file that does not end in a font extension."
           },
           "no_transform": {
             "type": "boolean",
@@ -3249,7 +3249,7 @@
           },
           "format": {
             "type": "string",
-            "description": "The output format, when -o's extension does not say: woff2 (the default), woff, ttf or otf."
+            "description": "The output format, whatever -o's extension: woff2 (the default), woff, ttf or otf. Needed when -o names a file that does not end in a font extension."
           },
           "text": {
             "type": "array",

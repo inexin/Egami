@@ -499,7 +499,7 @@ internal static class FontCommands
 
     private static Option<string?> FormatOption(string formats) => new("--format", "-f")
     {
-        Description = $"The output format, when -o's extension does not say: {formats}.",
+        Description = $"The output format, whatever -o's extension: {formats}. Needed when -o names a file that does not end in a font extension.",
         HelpName = "format",
     };
 
@@ -532,7 +532,10 @@ internal static class FontCommands
         return input.File.Path ?? throw new UsageException("Standard input cannot be written in place; give -o.");
     }
 
-    /// <summary>The format to write: --format, else -o's extension, else the input's own for --in-place, else WOFF2.</summary>
+    /// <summary>
+    /// The format to write: --format, else -o's extension, else the input's own for --in-place, else WOFF2 (also for a folder
+    /// and standard output). A file name without a font extension is refused.
+    /// </summary>
     private static FontFileFormat FormatFor(CliSession session, OutputTemplate? template, InputSource input, FontFileFormat? requested, FontFileFormat fallback = FontFileFormat.Woff2)
     {
         if (requested is { } format)
@@ -540,10 +543,19 @@ internal static class FontCommands
             return format;
         }
 
-        string? extension = template is null ? input.File.Extension
-            : template.IsStdout || template.IsFolder(session) ? null
-            : System.IO.Path.GetExtension(template.Resolve(input.File, Extension(fallback))).TrimStart('.');
-        return extension is not null && ParseFormat(extension, quiet: true) is { } fromName ? fromName : fallback;
+        if (template is null)
+        {
+            return ParseFormat(input.File.Extension, quiet: true) ?? fallback;
+        }
+
+        if (template.IsStdout || template.IsFolder(session))
+        {
+            return fallback;
+        }
+
+        string file = System.IO.Path.GetFileName(template.Resolve(input.File, Extension(fallback)));
+        return ParseFormat(System.IO.Path.GetExtension(file).TrimStart('.'), quiet: true)
+            ?? throw new UsageException($"'{file}' does not end in a font extension; add --format, such as --format {Extension(fallback)}.");
     }
 
     /// <summary>Parses a format name or extension; <see langword="null"/> for none, or for an unknown name when <paramref name="quiet"/>.</summary>

@@ -23,6 +23,37 @@ public sealed class FontInputTests : IDisposable
         Assert.Equal(0x00010000u, Magic("out/x.ttf"));
     }
 
+    [Theory]
+    [InlineData("convert", "out.fnt")]
+    [InlineData("convert", "out")]
+    [InlineData("convert", "{name}.{ext}.bak")]
+    [InlineData("subset", "out.fnt")]
+    [InlineData("subset", "out")]
+    public void AFileNameThatIsNoFontFormatNeedsFormat(string command, string output)
+    {
+        _tool.Copy("../fonts/NotoSans-Regular.ttf", "x.ttf");
+        string[] args = command == "subset" ? ["font", command, "x.ttf", "--text", "abc", "-o", output] : ["font", command, "x.ttf", "-o", output];
+
+        ToolRun refused = _tool.Run(args);
+
+        Assert.Equal(ExitCodes.Usage, refused.Code);
+        Assert.Contains("--format", refused.Error, StringComparison.Ordinal);
+        Assert.Single(Directory.GetFiles(_tool.Folder));
+
+        Succeeded([.. args, "--format", "woff2"]);
+    }
+
+    [Fact]
+    public void AnInputsExtensionThatIsNoFontFormatNeedsFormat()
+    {
+        _tool.Copy("fuzz/eot-seeds/noto-mtx.eot", "a.eot");
+
+        Assert.Equal(ExitCodes.Usage, _tool.Run("font", "convert", "a.eot", "-o", "out/{name}.{ext}").Code);
+
+        Succeeded("font", "convert", "a.eot", "-o", "out/");
+        Succeeded("font", "convert", "a.eot", "--in-place");
+    }
+
     [Fact]
     public void AnEmbeddedOpenTypeFontIsUnwrapped()
     {
