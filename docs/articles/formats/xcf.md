@@ -17,7 +17,10 @@ model and always has alpha:
 | 32-bit integer or floating point | `RgbaF32` |
 
 A linear-light image keeps its values and has `ColorSpaceHint.Linear`. The ICC profile and resolution are kept. Probe reads
-the image's header and decodes no pixels; a compressed file is decompressed whole.
+the image's header and decodes no pixels; a compressed file is decompressed only as far as that.
+
+Values of more than 8 bits in files before version 12 are read as little-endian, the byte order of the machines that wrote
+nearly all of them; from version 12 they are big-endian.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#xcf)]
 
@@ -77,4 +80,5 @@ bzip2-compressed files (`.xcf.bz2`) and fractal tile compression are not read.
 ## Untrusted files
 
 Sizes, counts, offsets and decompressed lengths are checked against `SafetyLimits` and the file before anything is allocated.
-Groups nest at most 64 deep. The whole file is read into memory.
+Groups nest at most 64 deep. The whole file is read into memory, and what a compressed file decompresses to counts against
+`MaxTotalBytes`, as do the canvases and the buffers filters work in.

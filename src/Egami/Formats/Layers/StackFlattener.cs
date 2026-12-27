@@ -59,6 +59,24 @@ internal sealed class StackFlattener : LayerFlattener
     /// </summary>
     public static long WorkingBytes(int width, int height, int depth) => (long)width * height * ((16L * (depth + 3)) + 8);
 
+    /// <summary>
+    /// Counts <paramref name="bytes"/> the load holds beside the canvases, such as a filter's buffers, against the same limit,
+    /// until <see cref="Drop"/>.
+    /// </summary>
+    /// <exception cref="LimitExceededException">The canvases and what is held would break <see cref="SafetyLimits.MaxTotalBytes"/>.</exception>
+    public void Hold(long bytes)
+    {
+        if (bytes > _context.Limits.MaxTotalBytes - _bytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), _context.Limits.MaxTotalBytes, _bytes + bytes);
+        }
+
+        _bytes += bytes;
+    }
+
+    /// <summary>Takes back what <see cref="Hold"/> counted.</summary>
+    public void Drop(long bytes) => _bytes -= bytes;
+
     /// <summary>Adds a layer with its pixels at <paramref name="x"/>, <paramref name="y"/> on the canvas.</summary>
     public void Add(in StackLayer layer, Raster? pixels, int x, int y, StackMask? mask = null)
     {

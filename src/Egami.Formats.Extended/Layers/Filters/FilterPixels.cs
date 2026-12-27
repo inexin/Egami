@@ -42,15 +42,20 @@ internal readonly struct FilterPixels(float[] data, int width, int height)
         }
     }
 
-    /// <summary>Replaces every pixel's alpha with what <paramref name="map"/> gives, the straight color kept.</summary>
+    /// <summary>
+    /// Replaces every pixel's alpha with what <paramref name="map"/> gives, the straight color kept; a pixel that was
+    /// transparent has none, and becomes black where the map makes it show.
+    /// </summary>
     public void MapAlpha(Func<float, float> map)
     {
         float[] data = Data;
+        float empty = Math.Clamp(map(0), 0, 1);
         for (int i = 0; i < Length; i += 4)
         {
             float a = data[i + 3];
             if (a <= 0)
             {
+                (data[i], data[i + 1], data[i + 2], data[i + 3]) = (0, 0, 0, empty);
                 continue;
             }
 

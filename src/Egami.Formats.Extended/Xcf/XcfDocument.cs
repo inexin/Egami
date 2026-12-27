@@ -88,6 +88,7 @@ internal sealed class XcfDocument
     private readonly EgamiContext _context;
     private long _metadataBytes;
     private int _filterCount;
+    private bool _indexedAsGray;
 
     private XcfDocument(XcfSource source, EgamiContext context, CancellationToken cancellationToken)
     {
@@ -203,6 +204,7 @@ internal sealed class XcfDocument
             {
                 // Version 0 could not store a palette usefully: GIMP reads such pixels as gray.
                 BaseType = XcfBaseType.Gray;
+                _indexedAsGray = true;
             }
             else if (ColorMap.Length == 0 || Precision is not { Bytes: 1, IsFloat: false })
             {
@@ -329,12 +331,16 @@ internal sealed class XcfDocument
             catch (Exception e) when (lenient && e is CorruptDataException or UnsupportedFormatException)
             {
                 Skipped.Add(("Xcf.LayerSkipped", $"A layer cannot be read. {e.Message}"));
+
+                // It still has its place among the layers in no group, which the paths of later layers count.
+                top += InGroup(offset) ? 0 : 1;
                 continue;
             }
 
             if (layer.IsFloating)
             {
                 Skipped.Add(("Xcf.FloatingSelectionSkipped", $"The floating selection '{layer.Name}' is not drawn: anchor it in GIMP to keep it."));
+                top += layer.Path is { Length: > 1 } ? 0 : 1;
                 continue;
             }
 
@@ -369,6 +375,39 @@ internal sealed class XcfDocument
         }
     }
 
+    /// <summary>Returns whether a layer that could not be read says it is in a group.</summary>
+    private bool InGroup(long offset)
+    {
+        try
+        {
+            long at = offset + 12; // Past the width, height and type.
+            int name = Length(ref at);
+            at += name;
+            for (int i = 0; i < 100; i++)
+            {
+                uint property = UInt32(ref at);
+                int length = Length(ref at);
+                if (property == 0)
+                {
+                    break;
+                }
+
+                if (property == 30)
+                {
+                    return length > 4;
+                }
+
+                at += property == 5 ? PointerSize : length;
+            }
+        }
+        catch (CorruptDataException)
+        {
+            // Too damaged to say: taken as in no group, as most layers are.
+        }
+
+        return false;
+    }
+
     private XcfLayer Layer(long offset)
     {
         long at = offset;
@@ -380,6 +419,11 @@ internal sealed class XcfDocument
         if (type > 5)
         {
             throw Corrupt(offset, $"the layer '{name}' has the unknown type {type}.");
+        }
+
+        if (_indexedAsGray && type >= 4)
+        {
+            layer.Type -= 2;
         }
 
         while (true)

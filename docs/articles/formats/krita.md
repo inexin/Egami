@@ -33,7 +33,7 @@ with their selections:
 | --- | --- | --- |
 | Gaussian blur | `gaussian blur` | both radii |
 | Levels | `levels` | lightness, or each channel |
-| Curves | `perchannel` | red, green, blue, alpha and all colors |
+| Curves | `perchannel` | red, green, blue, alpha and all colors; a curve with a corner point is not applied |
 | Hue-saturation | `hsvadjustment` | HSV and HSL, and colorize |
 | Invert | `invert` | |
 | Desaturate | `desaturate` | all six types |
@@ -71,10 +71,11 @@ Loads are lenient unless `RecoveryMode.Strict` is set, and say what they left ou
 - Filters other than those [above](#filters) are not applied.
 - Layers in CMYK, Lab, XYZ or YCbCr have no pixels.
 - A layer or mask whose data is missing or damaged is not drawn.
+- A damaged ICC profile is left out.
 
 ## Untrusted files
 
 Entries are read by name into memory and never written to disk. The image, each entry's size, tile headers, decompressed
 tiles, layers and the flattening canvases are checked against `SafetyLimits` before they are allocated. Layers nest at most
-64 deep. `maindoc.xml`'s DTD is ignored and nothing outside the file is fetched. The whole file is held in memory while it is
+64 deep. The buffers filters work in count against `MaxTotalBytes` with the canvases. `maindoc.xml`'s DTD is ignored and nothing outside the file is fetched. The whole file is held in memory while it is
 read.

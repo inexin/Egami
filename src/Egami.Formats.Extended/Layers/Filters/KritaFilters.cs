@@ -167,7 +167,8 @@ internal static class KritaFilters
 
     /// <summary>
     /// Curves: <c>curve1</c> to <c>curve4</c> for red, green, blue and alpha, then <c>curve0</c> for the three colors; points are
-    /// <c>x,y;</c> pairs joined by a natural cubic spline. Krita's further curves (hue, saturation, lightness) are not applied.
+    /// <c>x,y;</c> pairs joined by a natural cubic spline. Krita's further curves (hue, saturation, lightness) are not applied,
+    /// nor is a curve with a corner point.
     /// </summary>
     private static LayerFilter? Curves(LayeredFilter filter)
     {
@@ -176,6 +177,7 @@ internal static class KritaFilters
         {
             string text = Text(filter, "curve" + i.ToString(CultureInfo.InvariantCulture));
             List<(double X, double Y)> points = [];
+            List<double> corners = [];
             foreach (string pair in text.Split(';', StringSplitOptions.RemoveEmptyEntries))
             {
                 string[] parts = pair.Split(',');
@@ -187,11 +189,27 @@ internal static class KritaFilters
                 }
 
                 points.Add((x, y));
+
+                // A third field marks a corner, or something else the spline does not do.
+                if (parts.Length > 2 && parts[2].Length > 0)
+                {
+                    corners.Add(x);
+                }
             }
 
             if (points.Count == 0 || (points is [(0, 0), (1, 1)]))
             {
                 continue;
+            }
+
+            // At the ends and on a straight line a corner changes nothing.
+            if (corners.Count > 0 && !points.All(p => p.X == p.Y))
+            {
+                double first = points.Min(p => p.X), last = points.Max(p => p.X);
+                if (corners.Exists(x => x > first && x < last))
+                {
+                    return null;
+                }
             }
 
             // A straight line from 0 to 1 is what a curve not touched keeps, whatever its channel; others past alpha are not applied.
@@ -376,7 +394,8 @@ internal static class KritaFilters
                 c = Lighten(c);
                 (float max, float min) = Extremes(c);
                 float middle = (max + min) / 2, most = 1 - MathF.Abs((2 * middle) - 1);
-                return max - min > most ? new Vector3(middle) + ((c - new Vector3(middle)) * (most / (max - min))) : c;
+                // Values past 1 leave no gamut to bring the color into.
+                return most > 0 && max - min > most ? new Vector3(middle) + ((c - new Vector3(middle)) * (most / (max - min))) : c;
             }
         }
 
