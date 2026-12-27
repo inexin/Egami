@@ -145,11 +145,13 @@ internal static class RawLensProfiles
         (int Words, bool Covers, double Crop, int Bonus) bestScore = (0, false, 0, 0);
         foreach (RawLensProfile p in profiles)
         {
-            string[] maker = Words(p.Maker);
-            string[]? candidate = p.Names.Select(n => Words(n).Where(w => words.Contains(w, StringComparer.Ordinal) || !maker.Contains(w, StringComparer.Ordinal)).ToArray())
-                .Where(c => Distinctive(c) && c.All(w => words.Contains(w, StringComparer.Ordinal)))
-                .OrderByDescending(c => c.Length).FirstOrDefault();
-            if (candidate is null)
+            int length = 0;
+            foreach (string[] name in p.NameWords)
+            {
+                length = Math.Max(length, Matching(name, words, p.MakerWords));
+            }
+
+            if (length == 0)
             {
                 continue;
             }
@@ -157,7 +159,7 @@ internal static class RawLensProfiles
             // A few per cent over is the same sensor: the camera's crop factor comes from rounded focal lengths.
             bool covers = cropFactor is not double crop || p.CropFactor <= crop * 1.05;
             double nearness = cropFactor is not double wanted ? 0 : covers ? p.CropFactor : -p.CropFactor;
-            int bonus = maker.Length > 0 && camera.Length > 0 && maker[0] == camera[0] ? 4 : 0;
+            int bonus = p.MakerWords.Length > 0 && camera.Length > 0 && p.MakerWords[0] == camera[0] ? 4 : 0;
             if (p.CameraMake is string m && string.Equals(m.Trim(), make.Trim(), StringComparison.OrdinalIgnoreCase))
             {
                 bonus += 2;
@@ -168,7 +170,7 @@ internal static class RawLensProfiles
                 bonus += 1;
             }
 
-            (int, bool, double, int) score = (candidate.Length, covers, nearness, bonus);
+            (int, bool, double, int) score = (length, covers, nearness, bonus);
             if (best is null || score.CompareTo(bestScore) > 0)
             {
                 best = p;
@@ -180,14 +182,33 @@ internal static class RawLensProfiles
     }
 
     /// <summary>Splits a name at spaces and punctuation, and between letters and the digits that follow them ("EF24", "F2.8").</summary>
-    private static string[] Words(string s) => Regex.Replace(s.ToUpperInvariant(), @"(?<=\p{L})(?=\d)", " ").Split([' ', ',', '(', ')', '/'], StringSplitOptions.RemoveEmptyEntries);
+    internal static string[] Words(string s) => Regex.Replace(s.ToUpperInvariant(), @"(?<=\p{L})(?=\d)", " ").Split([' ', ',', '(', ')', '/'], StringSplitOptions.RemoveEmptyEntries);
 
     /// <summary>
-    /// Gets whether a name says which lens it is: some word other than a focal length, "mm", an f-number or "lens" (LCP files
-    /// often give a third-party lens's Lens as just "24-70mm", "24.0-70.0 mm f/2.8" or "Sigma Lens", which fits many lenses).
+    /// Returns how many of a profile name's words the lens name has: 0 when it lacks one that is not the maker's, or when
+    /// those it has do not say which lens it is. They do when there are two or more and one is something other than a focal
+    /// length, "mm", an f-number or "lens" (LCP files often give a third-party lens's Lens as just "24-70mm",
+    /// "24.0-70.0 mm f/2.8" or "Sigma Lens", which fits many lenses).
     /// </summary>
-    private static bool Distinctive(string[] words) => words.Length >= 2 && words.Any(w => w.Any(char.IsLetter) && w is not ("MM" or "LENS" or "F")
-        && !Regex.IsMatch(w, @"^F?[0-9.]+(-[0-9.]+)?(MM)?$"));
+    private static int Matching(string[] name, string[] lens, string[] maker)
+    {
+        int count = 0;
+        bool telling = false;
+        foreach (string word in name)
+        {
+            if (Array.IndexOf(lens, word) >= 0)
+            {
+                count++;
+                telling = telling || (word is not ("MM" or "LENS" or "F") && word.Any(char.IsLetter) && !Regex.IsMatch(word, @"^F?[0-9.]+(-[0-9.]+)?(MM)?$"));
+            }
+            else if (Array.IndexOf(maker, word) < 0)
+            {
+                return 0;
+            }
+        }
+
+        return count >= 2 && telling ? count : 0;
+    }
 
     /// <summary>Gets a lens name's focal length as written, such as "16-35" or "50" (from "16-35mm", "EF16-35mm" or "50 mm").</summary>
     internal static string? FocalToken(string lens) => FocalTokens(lens).FirstOrDefault();
@@ -421,6 +442,15 @@ internal sealed class RawLensProfile(RawLensFormat format, string maker, string 
 
     /// <summary>Gets the names a camera's lens model is matched against.</summary>
     public IEnumerable<string> Names => OtherName is null || OtherName == Lens ? [Lens] : [Lens, OtherName];
+
+    private string[]? _makerWords;
+    private string[][]? _nameWords;
+
+    /// <summary>Gets the maker's name as words, split once: profiles are matched at every develop.</summary>
+    public string[] MakerWords => _makerWords ??= RawLensProfiles.Words(Maker);
+
+    /// <summary>Gets each of <see cref="Names"/> as words.</summary>
+    public string[][] NameWords => _nameWords ??= [.. Names.Select(RawLensProfiles.Words)];
 
     public string? CameraMake { get; init; }
 
