@@ -42,7 +42,7 @@ public sealed partial class RasterOps
     /// <summary>
     /// Resizes the image to <paramref name="width"/> × <paramref name="height"/>. Pass 0 for one dimension to keep the aspect ratio.
     /// Resizing to the current size changes nothing. A <see cref="Crop(Rect)"/> just before a resize is merged into it, so only the
-    /// crop rectangle is read.
+    /// crop rectangle is read, and a resize to the crop's own size copies it. Half and float rasters keep values outside 0..1.
     /// </summary>
     /// <param name="width">The new width, or 0 to derive it from <paramref name="height"/>.</param>
     /// <param name="height">The new height, or 0 to derive it from <paramref name="width"/>.</param>

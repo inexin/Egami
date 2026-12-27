@@ -13,7 +13,10 @@ leaves the source alone. Both take a `CancellationToken`, checked between steps 
 | `Fit(w, h)` | At most w × h | Kept; the image fits inside |
 | `Cover(w, h, anchor)` | Exactly w × h | Kept; the image covers the box, and `anchor` picks the part kept |
 
-`Cover` reads only the part it keeps: nothing is cropped first.
+`Cover` reads only the part it keeps: nothing is cropped first. A crop followed by a resize to the crop's own size copies it.
+
+Half and float rasters keep HDR values through a resize. Where the pixels read go past 0..1, the result may too, but a filter's
+overshoot never goes past their range.
 
 ## Filters and linear light
 
