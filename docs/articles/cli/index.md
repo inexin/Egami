@@ -38,8 +38,9 @@ Native AOT analyzers on, so it also publishes as a standalone native program (se
 
 Inputs are files, globs or `-` for standard input. egami expands globs itself, so they work the same in bash, zsh, cmd and
 PowerShell: `*` and `?` match within a name, `[abc]` a set, and `**` any depth of folders. Quote them so the shell leaves them
-alone. A folder needs `--recursive`, and then means every image below it. Files come in sorted order, so `{index}` and the
-order of a batch never depend on the file system.
+alone. A name that exists is taken as it is, brackets and all (`scan[1].png`). A folder needs `--recursive`, and then means
+every image below it. `**` and `--recursive` follow links to folders, and visit a folder reached twice only once. Files come
+in sorted order, so `{index}` and the order of a batch never depend on the file system.
 
 ## Outputs
 
@@ -48,7 +49,7 @@ order of a batch never depend on the file system.
 | `-o` | Writes |
 | --- | --- |
 | `out.png` | That file. The format comes from the extension, or `--format`. |
-| `out/` or an existing folder | `out/<name>.<ext>`, keeping each input's name. |
+| `out/` or an existing folder | `out/<name>.<ext>`, keeping each input's name. A folder that ends in `/` may use the placeholders below (`web/{dir}/`). |
 | `web/{dir}/{name}.webp` | A template: `{name}` (the input's name without extension), `{ext}` (its extension), `{dir}` (its folder below the glob's start), `{index}` (its position from 0, padded with `{index:000}`), `{format}` (the output format's extension). `{{` and `}}` write braces. |
 | `-` | Standard output. The format is `--format`, or the input's. |
 
@@ -63,8 +64,8 @@ written, such as `@2x.png`, has a wildcard or names an output (the value of `-o`
 ## Formats and writer settings
 
 The output format comes from the extension or `--format`. The common settings have flags: `--quality`, `--lossless`, `--effort`,
-`--bit-depth` and `--strip`, which leaves out EXIF, XMP, IPTC, text and resolution but keeps the color profile, so colors
-stay right (ImageMagick's `-strip` drops the profile too). A flag the format does not have is skipped with a warning. Every other writer
+`--bit-depth` and `--strip`, which leaves out EXIF, XMP, IPTC, text, resolution, map position and other TIFF tags but keeps
+the color profile, so colors stay right (ImageMagick's `-strip` drops the profile too). A flag the format does not have is skipped with a warning. Every other writer
 setting is `--set fmt.key=value`, where the keys are the format's `WriterOptions` properties in kebab case:
 
 ```sh
@@ -131,7 +132,8 @@ egami convert loader.json --at 1s --slot brand=#0a7 -o poster.png
 
 `--fit` says how a box is filled: `contain` (inside it, the default), `cover` (filled and cropped, with `--gravity` choosing what
 stays), `fill` (stretched) or `pad` (inside, then padded with `--background`). `--filter` picks the resampling kernel (`bicubic`,
-Catmull-Rom, by default, as in the library) and `--linear` blends in linear light.
+Catmull-Rom, by default, as in the library) and `--linear` blends in linear light. With `cover` or `pad`, `^` changes nothing
+and `<` leaves a picture that is already large enough as it is.
 
 ## Defaults
 
@@ -167,7 +169,11 @@ egami metadata copy edited.jpg --from original.jpg --only exif,xmp --in-place
   then every warning, such as `Metadata.SecondaryImagesKept`.
 - `--in-place` replaces the file in one step, so a failure leaves the original; a file with nothing to change is not touched.
 - `strip` and `copy` to another format, with a writer option such as `--quality`, or with `--reencode`, decode the image and
-  write it again; a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) then asks for `--reencode`, since it loses quality.
+  write it again; a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) or a block-compressed texture (DDS, KTX 2) then asks for
+  `--reencode`, since it loses quality.
+
+`compare` looks at every frame of an animation: the numbers are those of the frame that differs most, and images with
+different frame counts differ.
 
 ## Chaining steps with run
 
@@ -179,7 +185,8 @@ egami run "photos/**/*.jpg" grayscale + contrast 1.2 -o gray/{dir}/{name}.jpg --
 
 Steps are separated by a bare `+`, which no shell treats specially. Each step's options follow its name: positional values fill
 the parameters in order, `--name value` sets one by name. `save` writes the image as it is at that point, and may come more than
-once; a plan without a save writes to `-o`. Writer flags outside a `save` apply to every save. `--dry-run` prints the steps and
+once; a plan without a save writes to `-o`. Writer flags outside a `save` apply to every save; `--strip` on one `save` is
+that save's alone. `--dry-run` prints the steps and
 the files each input would write.
 
 Every single command is turned into the same kind of plan, so `egami resize --size 800x` and `egami run resize 800x` give the
