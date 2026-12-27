@@ -680,7 +680,13 @@ public sealed class RasterDecoder : IDisposable
             throw new InvalidOperationException("The options select no frame.");
         }
 
-        Raster<TPixel> raster = new([.. frames.Frames], Metadata.Copy(), _context);
+        RasterMetadata metadata = Metadata.Copy();
+        if (_options.ConvertColorTo is Colors.ColorProfile target)
+        {
+            Operations.Color.ConvertColorOperation.FitProfile(metadata, target, Colors.ColorTransform.ModelOf<TPixel>());
+        }
+
+        Raster<TPixel> raster = new([.. frames.Frames], metadata, _context);
         frames.Frames.Clear();
         return raster;
     }

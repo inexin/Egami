@@ -81,6 +81,13 @@ internal abstract class HeifImage
     internal HeifOverlay? Overlay { get; private set; }
 
     /// <summary>
+    /// Gets, for each overlay layer item that has an alpha image (auxl), that image and whether the layer's color is premultiplied
+    /// by it (prem); empty when the primary item is no overlay.
+    /// </summary>
+    internal IReadOnlyDictionary<uint, (HeifItem Item, bool Premultiplied)> LayerAlphas { get; private set; } =
+        System.Collections.ObjectModel.ReadOnlyDictionary<uint, (HeifItem, bool)>.Empty;
+
+    /// <summary>
     /// Gets the tone-mapped derived image (tmap) whose gain map applies to the primary item, found as libavif finds it: the file
     /// has the tmap brand, an altr group holds the tmap item and the primary item, and the tmap item's dimg references are the
     /// primary item and the gain map image. Otherwise <see langword="null"/>.
@@ -311,6 +318,12 @@ internal abstract class HeifImage
         }
 
         FindAlpha();
+        if (Overlay is not null)
+        {
+            LayerAlphas = AlphasOf(Cells, grids: true).ToDictionary(pair => pair.Key,
+                pair => (pair.Value, Array.IndexOf(heif.Item(pair.Key)!.ReferencesOf(Prem), pair.Value.Id) >= 0));
+        }
+
         if (UseSampleTransforms)
         {
             FindSampleTransform();
@@ -380,21 +393,11 @@ internal abstract class HeifImage
         // libavif's grid files may give each color cell its own alpha item instead of an alpha grid; every cell needs one.
         if (Primary.Type == Grid)
         {
+            Dictionary<uint, HeifItem> byCell = AlphasOf(Cells, grids: false);
             List<HeifItem> alphas = [];
             foreach (HeifItem cell in Cells)
             {
-                HeifItem? found = null;
-                foreach (HeifItem item in heif.Items)
-                {
-                    uint[] owners = item.ReferencesOf(Auxl);
-                    if (item.Type == CodedType && item.UnsupportedEssential == 0 && owners.Length > 0 && owners[0] == cell.Id && IsAlpha(item))
-                    {
-                        found = item;
-                        break;
-                    }
-                }
-
-                if (found is null)
+                if (!byCell.TryGetValue(cell.Id, out HeifItem? found))
                 {
                     return;
                 }
@@ -406,6 +409,29 @@ internal abstract class HeifImage
             (AlphaCells, AlphaLayout) = (alphas, (GridSize.Rows, GridSize.Columns, Width, Height));
             AlphaPremultiplied = Array.IndexOf(Cells[0].ReferencesOf(Prem), alphas[0].Id) >= 0;
         }
+    }
+
+    // The alpha image of each of the items that has one, the first in iinf order: found in one pass over the file's items, as a grid
+    // or overlay has many inputs and a file many items.
+    private Dictionary<uint, HeifItem> AlphasOf(IReadOnlyList<HeifItem> inputs, bool grids)
+    {
+        HashSet<uint> ids = [.. inputs.Select(i => i.Id)];
+        Dictionary<uint, HeifItem> alphas = [];
+        foreach (HeifItem item in Heif.Items)
+        {
+            if (item.UnsupportedEssential != 0 || (item.Type != CodedType && !(grids && item.Type == Grid)))
+            {
+                continue;
+            }
+
+            uint[] owners = item.ReferencesOf(Auxl);
+            if (owners.Length > 0 && ids.Contains(owners[0]) && !alphas.ContainsKey(owners[0]) && IsAlpha(item))
+            {
+                alphas.Add(owners[0], item);
+            }
+        }
+
+        return alphas;
     }
 
     /// <summary>
@@ -505,7 +531,7 @@ internal abstract class HeifImage
     }
 
     /// <summary>Gets an image item's coded items and how they tile: a grid's cells, or the coded item alone.</summary>
-    private (IReadOnlyList<HeifItem> Cells, (int Rows, int Columns, int Width, int Height) Layout) Tiles(HeifItem item)
+    internal (IReadOnlyList<HeifItem> Cells, (int Rows, int Columns, int Width, int Height) Layout) Tiles(HeifItem item)
     {
         if (item.Type == Grid)
         {
@@ -663,6 +689,16 @@ internal abstract class HeifImage
 
         return roles;
     }
+
+    /// <summary>
+    /// Gets the rectangle an item's own clean aperture keeps of its image of the size given; all of it without a clap property
+    /// that fits the image.
+    /// </summary>
+    internal (int X, int Y, int Width, int Height) CropOf(HeifItem item, int width, int height) =>
+        Heif.Property(item, AvifProperties.Clap) is HeifProperty clap
+            && AvifProperties.ReadCleanAperture(Heif, clap).CropRectangle(width, height) is (int x, int y, int w, int h)
+            ? (x, y, w, h)
+            : (0, 0, width, height);
 
     /// <summary>Gets the display orientation an item's own irot and imir give.</summary>
     internal ImageOrientation OrientationOf(HeifItem item)

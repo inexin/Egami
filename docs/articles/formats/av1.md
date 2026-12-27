@@ -78,7 +78,9 @@ does.
 [!code-csharp[](../../../tests/Egami.DocSamples/Av1.cs#av1-encode)]
 
 `Av1SequenceOptions` describes the stream: its size, bit depth (8, 10 or 12), chroma format, color code points, chroma siting and
-level; the encoder picks the Main, High or Professional profile they need. `Av1SequenceOptions.FromSequenceHeader` takes the
+level; the encoder picks the Main, High or Professional profile they need. AV1 codes no range and no chroma subsampling for the
+sRGB code points (primaries 1, transfer 13, matrix 0), which always mean full-range 4:4:4, so with them 4:2:0, 4:2:2 or limited
+range is refused with an `ArgumentException`; 4:0:0 takes either range. `Av1SequenceOptions.FromSequenceHeader` takes the
 sequence header of an existing stream instead, and the encoder then writes that header byte for byte, so its frames can join the
 stream, as a frame-exact cut needs. `SequenceHeader` is the OBU an MP4 or Matroska av1C box holds.
 

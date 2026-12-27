@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.IO.Compression;
 using System.Runtime.InteropServices;
 
 using Egami.Colors;
@@ -374,6 +375,11 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             throw new ArgumentException($"Item {itemId} is a \"{IsoTypes.ToString(item.Type)}\" item, not an image ({codedName} or grid).", nameof(itemId));
         }
 
+        if (item.UnsupportedEssential != 0)
+        {
+            throw new UnsupportedFormatException($"Item {itemId} of the {name} file has an essential \"{IsoTypes.ToString(item.UnsupportedEssential)}\" property Egami does not understand.");
+        }
+
         IHeifCodec codec = createCodec(options);
         HeifItem first = item;
         HeifPlanes planes;
@@ -577,9 +583,8 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                     : Grid(file, codec, file.GainMapCells, file.GainMapLayout, input, null, lumaOnly: false);
                 ColorCodePoints points = GainMapColor(file) ?? codec.CodePoints;
                 IHeifRgbConverter converter = Converter(new HeifConversion(planes, null, false, points, false));
-                int channels = converter.Channels;
-                byte[] pixels = Pixels8(converter, planes.Width, planes.Height);
-                metadata.GainMap = new GainMap(info, planes.Width, planes.Height, channels, pixels);
+                (byte[] pixels, int width, int height) = OverBase(file, file.Heif.Item(file.ToneMap!.ReferencesOf(HeifImage.Dimg)[1])!, converter, planes);
+                metadata.GainMap = new GainMap(info, width, height, converter.Channels, pixels);
                 return;
             }
         }
@@ -602,10 +607,9 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         try
         {
             XmpData? xmp = null;
-            if (file.AppleGainMapXmp is HeifItem x)
+            if (file.AppleGainMapXmp is HeifItem x && Packet(file.Heif, x, input, out _) is byte[] packet)
             {
-                input.Limits.CheckMetadataBytes(file.Heif.DataLength(x));
-                xmp = XmpData.Parse(file.Heif.ItemData(x, input.Limits).Span, input.Limits);
+                xmp = XmpData.Parse(packet, input.Limits);
             }
 
             if (Jpeg.JpegGainMap.Apple(xmp, metadata.Exif) is not GainMapInfo info)
@@ -620,18 +624,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                     : Grid(file, codec, file.GainMapCells, file.GainMapLayout, input, null, lumaOnly: true)).LumaOnly();
                 ColorCodePoints points = GainMapColor(file, file.AppleGainMap!) ?? codec.CodePoints;
                 IHeifRgbConverter converter = Converter(new HeifConversion(planes, null, false, points, false));
-                byte[] pixels = Pixels8(converter, planes.Width, planes.Height);
-                (int width, int height) = (planes.Width, planes.Height);
-
-                // The map may be stored turned differently from the image (iPhones store it landscape with its own irot): turn it as it
-                // displays, then back as the image is stored, so it lies over the image's stored pixels.
-                ImageOrientation mapOrientation = file.OrientationOf(file.AppleGainMap!);
-                if (mapOrientation != file.Orientation)
-                {
-                    (pixels, width, height) = Turn(pixels, width, height, mapOrientation);
-                    (pixels, width, height) = Turn(pixels, width, height, Inverse(file.Orientation));
-                }
-
+                (byte[] pixels, int width, int height) = OverBase(file, file.AppleGainMap!, converter, planes);
                 metadata.GainMap = new GainMap(info, width, height, 1, pixels);
                 return;
             }
@@ -644,32 +637,58 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         metadata.WarningList.Add(ids.GainMapDropped, $"The gain map could not be read ({problem}); the image loads as SDR only.");
     }
 
-    /// <summary>Turns one-sample-a-pixel rows as an EXIF orientation displays them (what AutoOrient does).</summary>
-    private static (byte[] Pixels, int Width, int Height) Turn(byte[] pixels, int width, int height, ImageOrientation orientation)
+    /// <summary>
+    /// Gets a gain map's 8-bit pixels as they lie over the base image's stored pixels: the map item's output image (its clean
+    /// aperture, then its irot and imir), turned back as the base is stored. A map may be stored turned differently from the base
+    /// (iPhones store it landscape with its own irot).
+    /// </summary>
+    private static (byte[] Pixels, int Width, int Height) OverBase(HeifImage file, HeifItem map, IHeifRgbConverter converter, HeifPlanes planes)
+    {
+        (int x, int y, int width, int height) = file.CropOf(map, planes.Width, planes.Height);
+        byte[] pixels = Pixels8(converter, x, y, width, height);
+        ImageOrientation mapOrientation = file.OrientationOf(map);
+        if (mapOrientation != file.Orientation)
+        {
+            (pixels, width, height) = Turn(pixels, width, height, converter.Channels, mapOrientation);
+            (pixels, width, height) = Turn(pixels, width, height, converter.Channels, Inverse(file.Orientation));
+        }
+
+        return (pixels, width, height);
+    }
+
+    /// <summary>Gets whether an orientation shows rows as columns.</summary>
+    private static bool SwapsSides(ImageOrientation orientation) =>
+        orientation is ImageOrientation.Transpose or ImageOrientation.Rotate90 or ImageOrientation.Transverse or ImageOrientation.Rotate270;
+
+    /// <summary>Gets the stored pixel an image of the stored size shows at (x, y) in the orientation.</summary>
+    private static (int X, int Y) Stored(ImageOrientation orientation, int x, int y, int width, int height) => orientation switch
+    {
+        ImageOrientation.FlipHorizontal => (width - 1 - x, y),
+        ImageOrientation.Rotate180 => (width - 1 - x, height - 1 - y),
+        ImageOrientation.FlipVertical => (x, height - 1 - y),
+        ImageOrientation.Transpose => (y, x),
+        ImageOrientation.Rotate90 => (y, height - 1 - x),
+        ImageOrientation.Transverse => (width - 1 - y, height - 1 - x),
+        ImageOrientation.Rotate270 => (width - 1 - y, x),
+        _ => (x, y),
+    };
+
+    /// <summary>Turns rows of 8-bit pixels as an EXIF orientation displays them (what AutoOrient does).</summary>
+    private static (byte[] Pixels, int Width, int Height) Turn(byte[] pixels, int width, int height, int channels, ImageOrientation orientation)
     {
         if (orientation == ImageOrientation.Normal)
         {
             return (pixels, width, height);
         }
 
-        bool swap = orientation is ImageOrientation.Transpose or ImageOrientation.Rotate90 or ImageOrientation.Transverse or ImageOrientation.Rotate270;
-        (int w, int h) = swap ? (height, width) : (width, height);
+        (int w, int h) = SwapsSides(orientation) ? (height, width) : (width, height);
         byte[] turned = new byte[pixels.Length];
         for (int y = 0; y < h; y++)
         {
             for (int x = 0; x < w; x++)
             {
-                (int sx, int sy) = orientation switch
-                {
-                    ImageOrientation.FlipHorizontal => (width - 1 - x, y),
-                    ImageOrientation.Rotate180 => (width - 1 - x, height - 1 - y),
-                    ImageOrientation.FlipVertical => (x, height - 1 - y),
-                    ImageOrientation.Transpose => (y, x),
-                    ImageOrientation.Rotate90 => (y, height - 1 - x),
-                    ImageOrientation.Transverse => (width - 1 - y, height - 1 - x),
-                    _ => (width - 1 - y, x),
-                };
-                turned[(y * w) + x] = pixels[(sy * width) + sx];
+                (int sx, int sy) = Stored(orientation, x, y, width, height);
+                pixels.AsSpan(((sy * width) + sx) * channels, channels).CopyTo(turned.AsSpan(((y * w) + x) * channels));
             }
         }
 
@@ -684,15 +703,15 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         _ => orientation,
     };
 
-    /// <summary>Converts planes to 8-bit samples, as gain map pixels are kept.</summary>
-    private static byte[] Pixels8(IHeifRgbConverter converter, int width, int height)
+    /// <summary>Converts a rectangle of planes to 8-bit samples, as gain map pixels are kept.</summary>
+    private static byte[] Pixels8(IHeifRgbConverter converter, int left, int top, int width, int height)
     {
         int channels = converter.Channels;
         byte[] pixels = new byte[width * height * channels];
         byte[] row = new byte[width * channels * 2];
         for (int y = 0; y < height; y++)
         {
-            converter.Write(y, 0, width, row);
+            converter.Write(top + y, left, width, row);
             Span<byte> target = pixels.AsSpan(y * width * channels, width * channels);
             if (converter.OutputDepth > 8)
             {
@@ -765,7 +784,8 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
 
     /// <summary>
     /// Composes an overlay (HEIF 6.6.2.3.3) in the natural type's samples: the canvas filled with its RGBA fill (scaled to the
-    /// output depth), then each layer converted to RGB and drawn over it in order at its offset, opaque, clipped to the canvas.
+    /// output depth), then each layer's output image (its clean aperture, irot and imir applied) converted to RGB and drawn over it in
+    /// order at its offset, source over with its alpha image, clipped to the canvas.
     /// </summary>
     private int[] Overlay(HeifImage file, IHeifCodec codec, HeifOverlay overlay, EgamiInput input, List<string> unsupported, out int channels, out int depth)
     {
@@ -808,6 +828,8 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         HeifItem? last = null;
         HeifPlanes? layer = null;
         IHeifRgbConverter? converter = null;
+        (int X, int Y, int Width, int Height) crop = default;
+        ImageOrientation turn = ImageOrientation.Normal;
         long decoded = 0, drawn = 0;
         long budget = Math.Min(input.Limits.MaxPixels, long.MaxValue / 4) * 4;
         for (int i = 0; i < file.Cells.Count; i++)
@@ -816,7 +838,14 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             HeifItem item = file.Cells[i];
             (int ox, int oy) = overlay.Offsets[i];
             (int itemWidth, int itemHeight) = file.Extents(item);
-            if (ox >= overlay.Width || oy >= overlay.Height || (long)ox + itemWidth <= 0 || (long)oy + itemHeight <= 0)
+            ImageOrientation orientation = item == last ? turn : file.OrientationOf(item);
+            (_, _, int width, int height) = file.CropOf(item, itemWidth, itemHeight);
+            if (SwapsSides(orientation))
+            {
+                (width, height) = (height, width);
+            }
+
+            if (ox >= overlay.Width || oy >= overlay.Height || (long)ox + width <= 0 || (long)oy + height <= 0)
             {
                 continue;
             }
@@ -830,34 +859,60 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                     throw input.Corrupt(-1, "The overlay's layers differ in depth or in being monochrome.");
                 }
 
-                converter = Converter(new HeifConversion(layer, null, false, file.Nclx is null ? codec.CodePoints : file.CodePoints, true));
+                HeifPlanes? cover = null;
+                bool premultiplied = false;
+                if (file.LayerAlphas.TryGetValue(item.Id, out (HeifItem Item, bool Premultiplied) found))
+                {
+                    decoded = Spend(decoded, (long)itemWidth * itemHeight);
+                    cover = LayerAlpha(file, codec, found.Item, layer, input);
+                    premultiplied = found.Premultiplied;
+                }
+
+                converter = Converter(new HeifConversion(layer, cover, premultiplied, file.Nclx is null ? codec.CodePoints : file.CodePoints, true));
                 if (!converter.Supported)
                 {
                     unsupported.Add("layer");
                 }
 
-                last = item;
+                (crop, turn, last) = (file.CropOf(item, layer.Width, layer.Height), orientation, item);
             }
 
-            int x0 = Math.Max(0, ox), x1 = (int)Math.Min(overlay.Width, (long)ox + layer.Width);
-            int y0 = Math.Max(0, oy), y1 = (int)Math.Min(overlay.Height, (long)oy + layer.Height);
+            (width, height) = SwapsSides(turn) ? (crop.Height, crop.Width) : (crop.Width, crop.Height);
+            int x0 = Math.Max(0, ox), x1 = (int)Math.Min(overlay.Width, (long)ox + width);
+            int y0 = Math.Max(0, oy), y1 = (int)Math.Min(overlay.Height, (long)oy + height);
             if (x0 >= x1 || y0 >= y1)
             {
                 continue;
             }
 
             drawn = Spend(drawn, (long)(x1 - x0) * (y1 - y0));
-            int[] samples = new int[(x1 - x0) * color];
-            for (int y = y0; y < y1; y++)
+
+            // The part of the cropped layer that lands on the canvas, row by row, each pixel put where the orientation shows it.
+            (int ax, int ay) = Stored(turn, x0 - ox, y0 - oy, crop.Width, crop.Height);
+            (int bx, int by) = Stored(turn, x1 - 1 - ox, y1 - 1 - oy, crop.Width, crop.Height);
+            (int left, int right) = (Math.Min(ax, bx), Math.Max(ax, bx) + 1);
+            (int top, int bottom) = (Math.Min(ay, by), Math.Max(ay, by) + 1);
+            ImageOrientation back = Inverse(turn);
+            int stride = converter.Channels;
+            int[] samples = new int[(right - left) * stride];
+            for (int sy = top; sy < bottom; sy++)
             {
-                converter.Row(y - oy, x0 - ox, x1 - x0, samples);
-                for (int x = x0, s = 0; x < x1; x++, s += color)
+                converter.Row(crop.Y + sy, crop.X + left, right - left, samples);
+                for (int sx = left, s = 0; sx < right; sx++, s += stride)
                 {
-                    long at = (((long)y * overlay.Width) + x) * channels;
-                    samples.AsSpan(s, color).CopyTo(canvas.AsSpan((int)at, color));
+                    (int dx, int dy) = turn == ImageOrientation.Normal ? (sx, sy) : Stored(back, sx, sy, width, height);
+                    long at = ((((long)oy + dy) * overlay.Width) + ox + dx) * channels;
+                    Span<int> pixel = canvas.AsSpan((int)at, channels);
+                    if (stride > color)
+                    {
+                        DrawOver(samples.AsSpan(s, color), samples[s + color], pixel, max);
+                        continue;
+                    }
+
+                    samples.AsSpan(s, color).CopyTo(pixel);
                     if (alpha)
                     {
-                        canvas[at + color] = max;
+                        pixel[color] = max;
                     }
                 }
             }
@@ -868,6 +923,51 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         long Spend(long spent, long pixels) => pixels <= budget - spent
             ? spent + pixels
             : throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), budget, spent + Math.Min(pixels, long.MaxValue - spent));
+    }
+
+    /// <summary>Decodes a layer's alpha image, a coded item or a grid, which must be the layer's size.</summary>
+    private static HeifPlanes LayerAlpha(HeifImage file, IHeifCodec codec, HeifItem item, HeifPlanes layer, EgamiInput input)
+    {
+        (IReadOnlyList<HeifItem> cells, (int Rows, int Columns, int Width, int Height) layout) = file.Tiles(item);
+        CheckSize(layout.Width, layout.Height);
+        HeifPlanes planes = cells.Count == 1 && layout.Rows * layout.Columns == 1
+            ? Cell(file, codec, cells[0], input)
+            : Grid(file, codec, cells, layout, input, null, lumaOnly: true);
+        CheckSize(planes.Width, planes.Height);
+        return planes.LumaOnly();
+
+        void CheckSize(int width, int height)
+        {
+            if (width != layer.Width || height != layer.Height)
+            {
+                throw input.Corrupt(-1, $"A layer's alpha image is {width} x {height}, but the layer is {layer.Width} x {layer.Height}.");
+            }
+        }
+    }
+
+    /// <summary>
+    /// Draws a color of straight alpha over a canvas pixel, source over; the pixel holds its own alpha after its color when the
+    /// canvas has one, and is opaque otherwise.
+    /// </summary>
+    private static void DrawOver(ReadOnlySpan<int> color, int alpha, Span<int> pixel, int max)
+    {
+        if (alpha == 0)
+        {
+            return;
+        }
+
+        long above = (long)alpha * max;
+        long under = (long)(pixel.Length > color.Length ? pixel[color.Length] : max) * (max - alpha);
+        long total = above + under;
+        for (int c = 0; c < color.Length; c++)
+        {
+            pixel[c] = (int)(((color[c] * above) + (pixel[c] * under) + (total / 2)) / total);
+        }
+
+        if (pixel.Length > color.Length)
+        {
+            pixel[color.Length] = (int)((total + (max / 2)) / max);
+        }
     }
 
     /// <summary>Converts rows of samples into the rows <paramref name="target"/> gives, in bands on several threads for a large image.</summary>
@@ -1032,7 +1132,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         }
 
         metadata.SetStaticHdr(hdr);
-        ReadItems(file.Heif, file.ExifItems, file.XmpItems, metadata, input, ids.ExifDamaged);
+        ReadItems(file.Heif, file.ExifItems, file.XmpItems, metadata, input, ids.ExifDamaged, ids.XmpDamaged);
 
         // irot and imir are the orientation that counts (2.9.2 design, question 9); AutoOrient reads it from EXIF.
         if (file.Orientation != ImageOrientation.Normal || metadata.Exif is not null)
@@ -1055,7 +1155,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
     /// <summary>
     /// Reads the Exif and XMP items that describe a sequence's primary image item, as <see cref="HeifImage"/> finds a still's.
     /// </summary>
-    internal static void ReadSequenceItems(HeifFile heif, RasterMetadata metadata, EgamiInput input, string exifDamaged)
+    internal static void ReadSequenceItems(HeifFile heif, RasterMetadata metadata, EgamiInput input, string exifDamaged, string xmpDamaged)
     {
         List<HeifItem> exif = [], xmp = [];
         foreach (HeifItem item in heif.Items)
@@ -1075,10 +1175,11 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             }
         }
 
-        ReadItems(heif, exif, xmp, metadata, input, exifDamaged);
+        ReadItems(heif, exif, xmp, metadata, input, exifDamaged, xmpDamaged);
     }
 
-    private static void ReadItems(HeifFile heif, List<HeifItem> exif, List<HeifItem> xmp, RasterMetadata metadata, EgamiInput input, string exifDamaged)
+    private static void ReadItems(HeifFile heif, List<HeifItem> exif, List<HeifItem> xmp, RasterMetadata metadata, EgamiInput input, string exifDamaged,
+        string xmpDamaged)
     {
         foreach (HeifItem item in exif)
         {
@@ -1096,10 +1197,67 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             metadata.WarningList.Add(exifDamaged, "An Exif item's TIFF header offset points past its end; the item is skipped.");
         }
 
-        if (xmp.Count > 0)
+        foreach (HeifItem item in xmp)
         {
-            input.Limits.CheckMetadataBytes(heif.DataLength(xmp[0]));
-            metadata.Xmp = heif.ItemData(xmp[0], input.Limits).ToArray();
+            if (Packet(heif, item, input, out string? problem) is byte[] packet)
+            {
+                metadata.Xmp = packet;
+                break;
+            }
+
+            metadata.WarningList.Add(xmpDamaged, $"An XMP item cannot be read ({problem}); it is skipped.");
+        }
+    }
+
+    /// <summary>
+    /// Gets a mime item's data, inflated when its content_encoding (ISO/IEC 14496-12 section 8.11.6) says it is compressed with
+    /// deflate, gzip or br; or null, with why, when it cannot be. The data as stored and as inflated are each held to
+    /// <see cref="SafetyLimits.MaxMetadataBytes"/>.
+    /// </summary>
+    private static byte[]? Packet(HeifFile heif, HeifItem item, EgamiInput input, out string? problem)
+    {
+        input.Limits.CheckMetadataBytes(heif.DataLength(item));
+        byte[] data = heif.ItemData(item, input.Limits).ToArray();
+        problem = null;
+        string encoding = item.ContentEncoding?.Trim().ToLowerInvariant() ?? "identity";
+        if (encoding == "identity")
+        {
+            return data;
+        }
+
+        MemoryStream source = new(data, writable: false);
+        using Stream? inflater = encoding switch
+        {
+            // HTTP's deflate is a zlib stream (RFC 9110); some writers leave its header out.
+            "deflate" => data is [byte method, byte flags, ..] && (method & 15) == 8 && ((method << 8) | flags) % 31 == 0
+                ? new ZLibStream(source, CompressionMode.Decompress)
+                : new DeflateStream(source, CompressionMode.Decompress),
+            "gzip" or "x-gzip" => new GZipStream(source, CompressionMode.Decompress),
+            "br" => new BrotliStream(source, CompressionMode.Decompress),
+            _ => null,
+        };
+        if (inflater is null)
+        {
+            problem = "its content encoding is not deflate, gzip or br";
+            return null;
+        }
+
+        try
+        {
+            MemoryStream packet = new();
+            byte[] buffer = new byte[4096];
+            for (int read; (read = inflater.Read(buffer)) > 0;)
+            {
+                input.Limits.CheckMetadataBytes(packet.Length + read);
+                packet.Write(buffer, 0, read);
+            }
+
+            return packet.ToArray();
+        }
+        catch (Exception e) when (e is InvalidDataException or InvalidOperationException)
+        {
+            problem = "its compressed data is damaged";
+            return null;
         }
     }
 
@@ -1234,8 +1392,9 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
 /// <param name="MatrixUnknown">The planes' matrix has no <see cref="YuvMatrix"/>.</param>
 /// <param name="ExifDamaged">An Exif item's TIFF header offset points past its end.</param>
 /// <param name="GainMapDropped">The gain map could not be read.</param>
+/// <param name="XmpDamaged">An XMP item's data cannot be read: an unknown content encoding, or damaged compressed data.</param>
 /// <param name="SequenceFirstFrame">A sequence's frames are not all key frames, so only the first loaded.</param>
 /// <param name="FramesDropped">A damaged frame ended a sequence's lenient load.</param>
 /// <param name="InterFrames">Why a sequence with inter frames gives its first frame only, as the end of a sentence.</param>
 internal sealed record HeifDiagnosticIds(string MatrixApproximated, string MatrixUnknown, string ExifDamaged, string GainMapDropped,
-    string SequenceFirstFrame, string FramesDropped, string InterFrames);
+    string XmpDamaged, string SequenceFirstFrame, string FramesDropped, string InterFrames);

@@ -39,14 +39,17 @@ internal sealed partial class AvifReader
             Tier = config.Tier,
             BitDepth = config.BitDepth,
             Chroma = config.Chroma,
+            ChromaSiting = AvifDetails.Siting(config.Chroma, sequence.Sequence),
             CodePoints = sequence.CodePoints,
             HasAlpha = sequence.Alpha is not null,
             AlphaPremultiplied = sequence.AlphaPremultiplied,
             IsSequence = true,
             HasFilmGrain = sequence.Sequence.FilmGrainParamsPresent,
             FilmGrain = codec.FilmGrain,
+            GrainApplied = codec.AppliesGrain,
+            Lossless = codec.Lossless,
         };
-        HeifImageReader.ReadSequenceItems(heif, metadata, input, "Avif.ExifDamaged");
+        HeifImageReader.ReadSequenceItems(heif, metadata, input, "Avif.ExifDamaged", "Avif.XmpDamaged");
         foreach (HeifProblem problem in heif.Problems)
         {
             metadata.WarningList.Add(problem.Id, problem.Message, problem.Offset);

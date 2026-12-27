@@ -203,6 +203,150 @@ public class HevcRobustnessTests
         Assert.Empty(output);
     }
 
+    // cprms_present_flag 0: the second hrd_parameters() has the first's common fields, so its sub-layer has NAL parameters.
+    [Fact]
+    public void AVpsHrdWithoutCommonFieldsTakesThoseOfTheOneBefore()
+    {
+        NalBitWriter w = new();
+        w.U(16, (HevcNal.Vps << 9) | 1);
+        w.U(4, 0); // vps_video_parameter_set_id
+        w.U(2, 3);
+        w.U(6, 0);
+        w.U(3, 0); // vps_max_sub_layers_minus1
+        w.Flag(true);
+        w.U(16, 0xFFFF);
+        w.U(32, 0x01000000); // profile_tier_level, Main
+        w.U(32, 0);
+        w.U(32, 0);
+        w.Flag(true); // vps_sub_layer_ordering_info_present_flag
+        w.Ue(0);
+        w.Ue(0);
+        w.Ue(0);
+        w.U(6, 0); // vps_max_layer_id
+        w.Ue(0);
+        w.Flag(true); // vps_timing_info_present_flag
+        w.U(32, 1);
+        w.U(32, 30);
+        w.Flag(false);
+        w.Ue(2); // vps_num_hrd_parameters
+        for (int i = 0; i < 2; i++)
+        {
+            w.Ue(0); // hrd_layer_set_idx
+            if (i == 0)
+            {
+                w.Flag(true); // nal_hrd_parameters_present_flag
+                w.Flag(false); // vcl_hrd_parameters_present_flag
+                w.Flag(false); // sub_pic_hrd_params_present_flag
+                w.U(8, 0);
+                w.U(15, 0);
+            }
+            else
+            {
+                w.Flag(false); // cprms_present_flag
+            }
+
+            w.Flag(true); // fixed_pic_rate_general_flag
+            w.Ue(0);
+            w.Ue(0); // cpb_cnt_minus1
+            w.Ue(100);
+            w.Ue(100);
+            w.Flag(true);
+        }
+
+        w.Flag(false); // vps_extension_flag
+        w.TrailingBits();
+
+        new HevcParameterSetStore().Parse(HevcNal.Parse(NalFraming.Escape(w.ToArray())), out _);
+    }
+
+    [Theory]
+    [InlineData(false, 2, false, false, false)] // sps_curr_pic_ref_enabled_flag 0, palette_mode_enabled_flag 0, then nothing on
+    [InlineData(true, 2, false, false, false)] // sps_curr_pic_ref_enabled_flag
+    [InlineData(false, 2, true, false, false)] // palette_mode_enabled_flag
+    [InlineData(false, 2, false, true, false)] // motion_vector_resolution_control_idc
+    [InlineData(false, 2, false, false, true)] // intra_boundary_filtering_disabled_flag
+    public void ScreenContentCodingToolsOfTheSpsAreUnsupported(bool currentPictureReferencing, int idcBits, bool palette, bool resolution, bool noFilter)
+    {
+        List<bool> fields = [currentPictureReferencing, palette];
+        if (palette)
+        {
+            fields.AddRange([true, true, true]); // the palette sizes, as far as the decoder reads them or not
+        }
+
+        fields.AddRange(Enumerable.Range(0, idcBits).Select(i => resolution && i == idcBits - 1));
+        fields.Add(noFilter);
+        Screen(currentPictureReferencing || palette || resolution || noFilter, sps: true, [.. fields]);
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)] // pps_curr_pic_ref_enabled_flag
+    [InlineData(false, true)] // residual_adaptive_colour_transform_enabled_flag
+    public void ScreenContentCodingToolsOfThePpsAreUnsupported(bool currentPictureReferencing, bool colourTransform) =>
+        Screen(currentPictureReferencing || colourTransform, sps: false, [currentPictureReferencing, colourTransform, false]);
+
+    private static void Screen(bool unsupported, bool sps, bool[] fields)
+    {
+        HevcEncoderSettings s = new() { Width = 64, Height = 64 };
+        (ushort[][] planes, int[] strides) = HevcEncoderTests.Synthetic(s, 1);
+        HevcEncodedPicture encoded = HevcEncoder.Encode(s, planes, strides, TestContext.Current.CancellationToken);
+        HevcNal[] nals =
+        [
+            HevcNal.Parse(encoded.Vps),
+            HevcNal.Parse(sps ? HevcBits.WithScreenContentExtension(encoded.Sps, fields) : encoded.Sps),
+            HevcNal.Parse(sps ? encoded.Pps : HevcBits.WithScreenContentExtension(encoded.Pps, fields)),
+            HevcNal.Parse(encoded.Slice),
+        ];
+
+        void Decode() => HevcDecoder.Decode(nals, SafetyLimits.Default, out _, cancellationToken: TestContext.Current.CancellationToken);
+        if (unsupported)
+        {
+            Assert.Throws<UnsupportedFormatException>(Decode);
+        }
+        else
+        {
+            Decode();
+        }
+    }
+
+    // A decoder keeps the CU chroma QP offset of a slice that codes one; a slice that does not must not take it.
+    [Fact]
+    public void ASliceWithoutCuChromaQpOffsetsTakesNoneFromTheSliceBefore()
+    {
+        List<HevcNal> nals = HevcTestFiles.ItemNals("hm-small.heic", 1);
+        HevcPicture clean = HevcDecoder.Decode(nals, SafetyLimits.Default, out _, 1, TestContext.Current.CancellationToken);
+
+        HevcParameterSetStore store = new();
+        List<HevcSegment> segments = [];
+        HevcPicture? picture = null;
+        foreach (HevcNal nal in nals)
+        {
+            if (store.Parse(nal, out _) is HevcSliceHeader header)
+            {
+                (HevcSps sps, HevcPps pps) = store.Active(header.PpsId);
+                picture ??= new HevcPicture(sps, pps);
+                segments.Add(new HevcSegment(nal, header, header, header.SegmentAddress, HevcSliceDecoder.SubstreamStarts(nal, header), 0));
+            }
+        }
+
+        Assert.Single(segments);
+        segments[0].EndTs = picture!.Layout.TsToRs.Length;
+        HevcSliceDecoder decoder = new(picture);
+        foreach (string field in (string[])["_cuQpOffsetCb", "_cuQpOffsetCr"])
+        {
+            typeof(HevcSliceDecoder).GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!.SetValue(decoder, 6);
+        }
+
+        HevcChainSet set = new(HevcDecoder.Chains(picture, segments), 1, TestContext.Current.CancellationToken);
+        foreach (HevcChain chain in set.Chains)
+        {
+            decoder.DecodeChain(chain, set);
+        }
+
+        HevcLoopFilter.Apply(picture, 1, TestContext.Current.CancellationToken);
+        Assert.Equal(HevcDecodeTests.Md5(clean), HevcDecodeTests.Md5(picture));
+    }
+
     [Fact]
     public void ADecoderStartsWithAClearCoefficientBuffer()
     {
