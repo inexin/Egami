@@ -165,8 +165,22 @@ internal sealed class IcnsDirectory
                 if (kind == Kind.Png && body.Length >= 24)
                 {
                     // A PNG entry's own size wins over its type's.
-                    known.Width = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(body[16..]), int.MaxValue);
-                    known.Height = (int)Math.Min(BinaryPrimitives.ReadUInt32BigEndian(body[20..]), int.MaxValue);
+                    uint width = BinaryPrimitives.ReadUInt32BigEndian(body[16..]);
+                    uint height = BinaryPrimitives.ReadUInt32BigEndian(body[20..]);
+                    if (width is 0 or > int.MaxValue || height is 0 or > int.MaxValue)
+                    {
+                        if (strict)
+                        {
+                            throw new CorruptDataException(IcnsFormat.Info.Name, offset, $"The '{type}' element's PNG header gives the size {width}×{height}.");
+                        }
+
+                        directory.Warnings.Add("Icns.ElementCut", $"The '{type}' element's PNG header gives the size {width}×{height}; the element was skipped.", offset);
+                        offset += (int)length;
+                        continue;
+                    }
+
+                    known.Width = (int)width;
+                    known.Height = (int)height;
                 }
 
                 directory.Entries.Add(new Entry(type, known.Width, known.Height, kind, kind is Kind.Png or Kind.Jpeg2000 or Kind.Argb ? 32 : known.Bits, offset + HeaderLength, body.Length));

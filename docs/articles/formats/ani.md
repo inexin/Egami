@@ -19,6 +19,9 @@ animation once for every size, largest first.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Ani.cs#ani-load)]
 
+The animation takes its color profile and resolution from the first step's picture, with the `Ani.ColorMismatch` warning when a
+later frame's color differs. Each stored frame's decoding warnings are reported once, with the frame's index in the raster.
+
 `Raster.Probe` reads the chunks and each frame's directory without decoding a pixel: `RasterInfo.FrameCount` is the number of
 steps and `ImageCount` the number of sizes. `AniDetails`, the raster's format details, gives the title and artist from the file's
 `INFO` list (also added to the raster's text entries as `Title` and `Author`, the keys PNG and TGA use), the default delay, how

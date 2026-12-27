@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 
 using Egami.Formats.Bmp;
 using Egami.Formats.Ico;
+using Egami.Formats.Png;
 using Egami.Metadata;
 using Egami.Pixels;
 using Egami.Streaming;
@@ -35,9 +36,71 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
         {
             RasterMetadata metadata = new();
             Describe(metadata, file);
+            CopyFirstColor(input, file, options, metadata);
             metadata.WarningList.Prepend(file.Warnings);
             return metadata;
         });
+    }
+
+    /// <summary>
+    /// Puts the color and resolution of the first step's picture that can be read into <paramref name="metadata"/>, as a load does,
+    /// without decoding pixels.
+    /// </summary>
+    private static void CopyFirstColor(EgamiInput input, AniFile file, ReaderOptions options, RasterMetadata metadata)
+    {
+        Size target = Choose(file, options);
+        foreach (int index in file.Sequence)
+        {
+            AniFile.Picture picture = file.Pictures[index];
+            ReadOnlyMemory<byte> bytes = file.Data.Slice(picture.Offset, picture.Length);
+            try
+            {
+                if (picture.Directory is IcoDirectory directory)
+                {
+                    IcoDirectory.Entry entry = Order(directory.Entries, target)[0];
+                    ReadOnlyMemory<byte> body = bytes.Slice(entry.Offset, entry.Size);
+                    CopyColor(
+                        entry.Encoding == IcoEntryEncoding.Png
+                            ? IcoReader.WithInput(input, body, sub => PngReader.Instance.ReadMetadata(sub, IcoReader.Inner(options)))
+                            : IcoReader.BmpMetadata(body.Span),
+                        metadata);
+                }
+                else if (picture.Raw!.Kind == RawFrameKind.BmpFile)
+                {
+                    using Raster<Rgba8> raster = Bmp(input, bytes, options);
+                    CopyColor(raster.Metadata, metadata);
+                }
+                else if (picture.Raw.Kind != RawFrameKind.Rows)
+                {
+                    CopyColor(IcoReader.BmpMetadata(bytes.Span), metadata);
+                }
+
+                return;
+            }
+            catch (CorruptDataException) when (options.Recovery != RecoveryMode.Strict)
+            {
+                // The next step's picture stands in, as a load leaves this one out.
+            }
+        }
+    }
+
+    private static void CopyColor(RasterMetadata source, RasterMetadata target)
+    {
+        target.Resolution = source.Resolution;
+        target.IccProfile = source.IccProfile;
+        target.ColorSpace = source.ColorSpace;
+        target.Gamma = source.Gamma;
+        target.CodePoints = source.CodePoints;
+        target.Primaries = source.Primaries;
+        target.Hdr = source.Hdr;
+    }
+
+    /// <summary>Returns whether two pictures' pixels mean the same colors; no color tag at all means sRGB.</summary>
+    private static bool SameColor(RasterMetadata a, RasterMetadata b)
+    {
+        static ColorSpaceHint Hint(RasterMetadata m) => m.ColorSpace == ColorSpaceHint.Unknown ? ColorSpaceHint.Srgb : m.ColorSpace;
+        return a.IccProfile.Span.SequenceEqual(b.IccProfile.Span) && Hint(a) == Hint(b) && a.Gamma == b.Gamma
+            && Equals(a.CodePoints, b.CodePoints) && Equals(a.Primaries, b.Primaries);
     }
 
     /// <summary>Puts what the animation says about itself into <paramref name="metadata"/>.</summary>
@@ -213,11 +276,21 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
             long output = (long)target.Width * target.Height * Unsafe.SizeOf<TPixel>() * length;
             input.CheckMemory(Math.Max(0, held - input.Memory.LiveBytes) + output);
 
+            RasterMetadata? color = null;
+            bool mixed = false;
+            HashSet<int> reported = [];
             for (int step = offset; step < offset + length; step++)
             {
                 if (decoded[file.Sequence[step]] is not Decoded picture)
                 {
                     continue;
+                }
+
+                if (reported.Add(file.Sequence[step]))
+                {
+                    warnings.AddRange(picture.Source.WarningList, raster?.FrameCount ?? 0);
+                    color ??= picture.Source;
+                    mixed |= !SameColor(color, picture.Source);
                 }
 
                 Frame<TPixel> frame = raster is null ? (raster = input.CreateRaster<TPixel>(target.Width, target.Height)).Frames[0] : input.AddFrame(raster);
@@ -238,6 +311,11 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
             }
 
             Describe(raster.Metadata, file);
+            CopyColor(color!, raster.Metadata);
+            if (mixed)
+            {
+                warnings.Add("Ani.ColorMismatch", "The frames have different color profiles or color tags; the raster has the first frame's, so other frames' colors may be off.");
+            }
 
             raster.Metadata.WarningList.Prepend(file.Warnings);
             raster.Metadata.WarningList.AddRange(warnings);
@@ -290,6 +368,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
                 }
 
                 Point? hotspot = entry.Hotspot;
+                RasterMetadata source = pixels.Metadata;
                 pixels = Fit(pixels, target, picture.Index, warnings, ref hotspot);
                 IcoDetails details = new()
                 {
@@ -300,7 +379,7 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
                     Entries = [.. directory.Entries.Select(e => e.Public)],
                 };
                 warnings.AddRange(directory.Warnings);
-                return new Decoded(pixels, details);
+                return new Decoded(pixels, details, source);
             }
 
             return null;
@@ -319,8 +398,9 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
         }
 
         Point? none = null;
+        RasterMetadata rawSource = rawPixels.Metadata;
         rawPixels = Fit(rawPixels, target, picture.Index, warnings, ref none);
-        return new Decoded(rawPixels, new IcoDetails { Index = 0, Encoding = IcoEntryEncoding.Bmp, BitsPerPixel = raw.Bits, Hotspot = null, Entries = [] });
+        return new Decoded(rawPixels, new IcoDetails { Index = 0, Encoding = IcoEntryEncoding.Bmp, BitsPerPixel = raw.Bits, Hotspot = null, Entries = [] }, rawSource);
     }
 
     /// <summary>Orders a frame's entries for a size: exact ones (deepest, then first), then larger ones (smallest first), then the rest (largest first).</summary>
@@ -431,8 +511,8 @@ internal sealed class AniReader : IFormatReader, IRowSourceReader, IMultiImageRe
 
     private static TimeSpan Jiffies(int rate) => TimeSpan.FromTicks((long)Math.Round(rate * TicksPerJiffy));
 
-    /// <summary>A stored frame decoded at the animation's size, with what its frames' details say.</summary>
-    private sealed record Decoded(Raster<Rgba8> Pixels, IcoDetails Details);
+    /// <summary>A stored frame decoded at the animation's size, with what its frames' details say and its decoder's metadata.</summary>
+    private sealed record Decoded(Raster<Rgba8> Pixels, IcoDetails Details, RasterMetadata Source);
 }
 
 /// <summary>The options LoadAll loads one size of an animated cursor with.</summary>

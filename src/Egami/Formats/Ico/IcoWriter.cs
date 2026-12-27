@@ -171,6 +171,9 @@ internal sealed class IcoWriter : IFormatWriter, IMultiImageWriter
         return new Planned(source, width, height, innerWidth, innerHeight, encoding, hotspot, options.Filter);
     }
 
+    /// <summary>Returns a new 8-bit RGBA raster of <paramref name="source"/>'s first frame, the one an icon holds.</summary>
+    internal static Raster<Rgba8> FirstFrame(Raster source) => source.Accept(new FirstFrameVisitor());
+
     /// <summary>Encodes one entry's data: a PNG file, or a BITMAPINFOHEADER, bottom-up BGRA rows and the AND mask.</summary>
     private static byte[] Encode(Planned entry, IcoWriterOptions options)
     {
@@ -230,6 +233,21 @@ internal sealed class IcoWriter : IFormatWriter, IMultiImageWriter
         return data;
     }
 
+    private sealed class FirstFrameVisitor : IRasterVisitor<Raster<Rgba8>>
+    {
+        public Raster<Rgba8> Visit<TPixel>(Raster<TPixel> raster)
+            where TPixel : unmanaged, IPixelType<TPixel>
+        {
+            if (raster.FrameCount == 1)
+            {
+                return raster.As<Rgba8>();
+            }
+
+            using Raster<TPixel> first = raster.CopyFrame(0);
+            return first.As<Rgba8>();
+        }
+    }
+
     /// <summary>Reports what the save drops: depth beyond 8 bits, frames after the first, EXIF, XMP, IPTC and text.</summary>
     private sealed class LossVisitor(string format, IcoWriterOptions options, bool anyPng) : IRasterVisitor<bool>
     {
@@ -263,7 +281,7 @@ internal sealed class IcoWriter : IFormatWriter, IMultiImageWriter
                 return _pixels;
             }
 
-            Raster<Rgba8> rgba = source.As<Rgba8>();
+            Raster<Rgba8> rgba = FirstFrame(source);
             try
             {
                 if (innerWidth != source.Width || innerHeight != source.Height)
