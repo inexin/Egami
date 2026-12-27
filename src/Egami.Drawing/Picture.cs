@@ -91,7 +91,7 @@ public sealed partial class Picture
             throw new ArgumentOutOfRangeException(nameof(scale), scale, "The raster would be too large.");
         }
 
-        return Render<TPixel>(Bounds, (int)w, (int)h, options, context);
+        return Render<TPixel>(Bounds, (int)w, (int)h, new Vector2(scale), options, context);
     }
 
     /// <summary>
@@ -180,14 +180,19 @@ public sealed partial class Picture
         _cache.Clear();
     }
 
+    /// <summary>Renders <paramref name="area"/> to exactly fill the pixels.</summary>
     private Raster<TPixel> Render<TPixel>(RectF area, int width, int height, CanvasOptions? options, EgamiContext? context)
+        where TPixel : unmanaged, IPixelType<TPixel>
+        => Render<TPixel>(area, width, height, new Vector2(width / area.Width, height / area.Height), options, context);
+
+    private Raster<TPixel> Render<TPixel>(RectF area, int width, int height, Vector2 scale, CanvasOptions? options, EgamiContext? context)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         Raster<TPixel> raster = Raster.Create<TPixel>(Math.Max(width, 1), Math.Max(height, 1), context);
         try
         {
             using RasterCanvas<TPixel> canvas = new(raster, options);
-            canvas.SetMatrix(Canvas.Compose(Matrix3x2.CreateTranslation(-area.X, -area.Y), Matrix3x2.CreateScale(width / area.Width, height / area.Height)));
+            canvas.SetMatrix(Canvas.Compose(Matrix3x2.CreateTranslation(-area.X, -area.Y), Matrix3x2.CreateScale(scale)));
             Playback(canvas);
         }
         catch

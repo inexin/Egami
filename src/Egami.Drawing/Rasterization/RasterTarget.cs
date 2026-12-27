@@ -499,6 +499,17 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
     /// <summary>Draws an image as an image paint filling its destination, so it goes through <see cref="CreateSink"/>: a knockout layer's way.</summary>
     private void DrawImageAsPaint(DrawTools tools, Raster image, RectF source, RectF destination, Matrix3x2 matrix, SamplingOptions sampling, Paint? paint, Rect clip, ClipMask? mask, Vector2 shift, TileMode tile = TileMode.Clamp)
     {
+        // As the other path does, the source is cut to the whole pixels it uses; GDI+'s high-quality modes read beside it, as GDI+ does.
+        Rect whole = new(0, 0, image.Width, image.Height), crop = source.RoundOut().Intersect(whole);
+        using Raster? cut = sampling.Filter is ResampleFilter.GdiPlusHighQualityBilinear or ResampleFilter.GdiPlusHighQualityBicubic || crop == whole || crop.IsEmpty
+            ? null
+            : Cropped(image, crop);
+        if (cut is not null)
+        {
+            image = cut;
+            source = new RectF(source.X - crop.X, source.Y - crop.Y, source.Width, source.Height);
+        }
+
         Matrix3x2 imageToLocal = Matrix3x2.CreateTranslation(-source.X, -source.Y) * Matrix3x2.CreateScale(destination.Width / source.Width, destination.Height / source.Height)
             * Matrix3x2.CreateTranslation(destination.X, destination.Y) * LocalShift(matrix, shift);
         ImagePaint fill = new(image, tile, tile, sampling)
@@ -515,6 +526,9 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
             tools.Rasterizer.Fill(edges, clip, FillRule.NonZero, paint?.Antialias ?? true, sink, BytesPerPixel);
         }
     }
+
+    // On its own, so that only a call that copies pays for the closure.
+    private static Raster Cropped(Raster image, Rect area) => image.Derive(ops => ops.Crop(area));
 
     private static RasterTarget<TPixel> Layer(Rect area, EgamiContext context) => new(Raster.Create<TPixel>(area.Width, area.Height, context), area);
 
@@ -592,6 +606,14 @@ internal sealed class RasterTarget<TPixel> : RasterTarget
         if (target.IsEmpty)
         {
             return;
+        }
+
+        // An image that shares these pixels is copied first, as rows written here are rows still to be read.
+        Rect read = new(target.X - offset.X, target.Y - offset.Y, target.Width, target.Height);
+        using Raster<TWork>? copy = Disjoint(image.Frames[0].Plane) ? null : (Raster<TWork>)Cropped(image, read);
+        if (copy is not null)
+        {
+            (image, offset) = (copy, new Point(target.X, target.Y));
         }
 
         for (int y = target.Y; y < target.Bottom; y++)

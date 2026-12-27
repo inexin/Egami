@@ -631,7 +631,8 @@ public abstract partial class Canvas : IDisposable
 
     /// <summary>
     /// Draws part of an image scaled to fill a local rectangle, under the current transform and clip. Samples near the source
-    /// rectangle's edges read only pixels inside it.
+    /// rectangle's edges read only pixels inside it, except with <see cref="ResampleFilter.GdiPlusHighQualityBilinear"/> and
+    /// <see cref="ResampleFilter.GdiPlusHighQualityBicubic"/>, which read beside it as GDI+ does.
     /// </summary>
     /// <param name="image">The image.</param>
     /// <param name="source">The part of the image to draw, in its pixels; clipped to the image.</param>

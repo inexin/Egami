@@ -55,8 +55,10 @@ internal sealed class InkTarget : RasterTarget
         {
             case InkImagePaint image:
                 return image.TryDeviceToImage(matrix, out Matrix3x2 inverse) ? new InkImageSink(this, image, inverse, mask, scale) : null;
-            case Gradient gradient when gradient.Stops.Any(s => s.Ink is not null) && gradient.CreateGeometryFor(matrix) is GradientGeometry geometry:
-                return new InkGradientSink(this, gradient, geometry, paint, mask, scale);
+            case Gradient gradient when gradient.Stops.Any(s => s.Ink is not null) && gradient.IsInvertible(matrix):
+                return gradient.CreateGeometryFor(matrix) is GradientGeometry geometry
+                    ? new InkGradientSink(this, gradient, geometry, paint, mask, scale)
+                    : Degenerate(gradient, mask, scale);
             case MeshShadingPaint { Shader.Inks: InkColor[] inks } shading:
                 return new InkMeshSink(this, shading.Shader, inks, paint, mask, scale);
         }
@@ -65,11 +67,59 @@ internal sealed class InkTarget : RasterTarget
         {
             float[] tints = new float[Inks];
             float alpha = Resolver.Resolve(solid, tints);
-            return alpha <= 0 && paint.BlendMode == BlendMode.SourceOver ? null : new InkSolidSink(this, tints, alpha, paint, mask, scale);
+            return Solid(tints, alpha, paint, mask, scale);
         }
 
         PixelShader<RgbaF32>? shader = paint.CreatePixelShader<RgbaF32>(matrix, colorSpace);
         return shader is null ? null : new InkShaderSink(this, shader, paint, mask, scale);
+    }
+
+    /// <summary>A transparent colour draws nothing, unless it replaces what a knockout group holds or counts towards a shape.</summary>
+    private InkSolidSink? Solid(float[] tints, float alpha, Paint paint, ClipMask? mask, byte scale)
+        => alpha <= 0 && paint.BlendMode == BlendMode.SourceOver && KnockoutBackdrop is null && Shape is null
+            ? null
+            : new InkSolidSink(this, tints, alpha, paint, mask, scale);
+
+    /// <summary>A gradient with ink stops and no extent, in inks: nothing for Decal, the last stop for Clamp, the mean for Repeat and Mirror.</summary>
+    private InkSolidSink? Degenerate(Gradient gradient, ClipMask? mask, byte scale)
+    {
+        if (gradient.Tile == TileMode.Decal || (gradient.Tile == TileMode.Clamp && !gradient.ExtendEnd))
+        {
+            return null;
+        }
+
+        IReadOnlyList<GradientStop> stops = gradient.Stops;
+        float[] tints = new float[Inks], stopTints = new float[Inks];
+        float alpha = 0;
+        if (gradient.Tile == TileMode.Clamp)
+        {
+            Add(stops[^1], 1);
+        }
+        else
+        {
+            // The mean over 0 to 1: the end stops cover what lies outside them, and each pair's stops share the span between.
+            Add(stops[0], stops[0].Offset);
+            for (int i = 1; i < stops.Count; i++)
+            {
+                float half = (stops[i].Offset - stops[i - 1].Offset) / 2;
+                Add(stops[i - 1], half);
+                Add(stops[i], half);
+            }
+
+            Add(stops[^1], 1 - stops[^1].Offset);
+        }
+
+        return Solid(tints, alpha, gradient, mask, scale);
+
+        void Add(GradientStop stop, float weight)
+        {
+            stopTints.AsSpan().Clear();
+            alpha += weight * Resolver.Resolve(stop.Ink is InkColor ink ? new SolidPaint(ink) : new SolidPaint(stop.Color), stopTints);
+            for (int p = 0; p < tints.Length; p++)
+            {
+                tints[p] += weight * stopTints[p];
+            }
+        }
     }
 
     internal override RasterTarget CreateLayer(Rect area, EgamiContext context)

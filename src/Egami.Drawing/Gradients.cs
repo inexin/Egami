@@ -310,6 +310,8 @@ public abstract record class Gradient : Paint
     /// <summary>Returns the device-to-t mapping, or <see langword="null"/> when the gradient's geometry has no extent.</summary>
     internal abstract GradientGeometry? CreateGeometry(Matrix3x2 inverse);
 
+    internal bool IsInvertible(Matrix3x2 toDevice) => TryInverse(toDevice, out _);
+
     /// <summary>Returns the device-to-t mapping under a canvas transform, or <see langword="null"/> when there is none.</summary>
     internal GradientGeometry? CreateGeometryFor(Matrix3x2 toDevice) => TryInverse(toDevice, out Matrix3x2 inverse) ? CreateGeometry(inverse) : null;
 

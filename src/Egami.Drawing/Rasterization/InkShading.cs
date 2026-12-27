@@ -67,10 +67,19 @@ internal sealed class InkGradientSink : RasterSink
 
     protected override void Write(int y, int x, ReadOnlySpan<byte> coverage)
     {
+        // A chunk at a time: a row can be longer than the stack holds.
+        float[] tints = new float[Math.Min(coverage.Length, Shader.Chunk) * _target.Inks];
+        for (int at = 0; at < coverage.Length; at += Shader.Chunk)
+        {
+            Write(y, x + at, coverage.Slice(at, Math.Min(Shader.Chunk, coverage.Length - at)), tints);
+        }
+    }
+
+    private void Write(int y, int x, ReadOnlySpan<byte> coverage, float[] tints)
+    {
         int n = coverage.Length, planes = _target.Inks;
         Span<float> t = stackalloc float[n];
         Span<float> alpha = stackalloc float[n];
-        float[] tints = new float[n * planes];
         _geometry.Parameters(y, x, t);
         for (int i = 0; i < n; i++)
         {
@@ -135,9 +144,17 @@ internal sealed class InkMeshSink : RasterSink
 
     protected override void Write(int y, int x, ReadOnlySpan<byte> coverage)
     {
+        float[] tints = new float[Math.Min(coverage.Length, Shader.Chunk) * _target.Inks];
+        for (int at = 0; at < coverage.Length; at += Shader.Chunk)
+        {
+            Write(y, x + at, coverage.Slice(at, Math.Min(Shader.Chunk, coverage.Length - at)), tints);
+        }
+    }
+
+    private void Write(int y, int x, ReadOnlySpan<byte> coverage, float[] tints)
+    {
         int n = coverage.Length, planes = _target.Inks;
         Span<float> alpha = stackalloc float[n];
-        float[] tints = new float[n * planes];
         for (int i = 0; i < n; i++)
         {
             if (!_shader.TryWeights(y, x + i, out (int A, int B, int C) v, out (float W0, float W1, float W2) w))
@@ -220,11 +237,19 @@ internal sealed class InkImageSink : RasterSink
             return;
         }
 
+        float[] tints = new float[Math.Min(coverage.Length, Shader.Chunk) * _target.Inks];
+        float[] own = _group is null ? [] : new float[_names.Planes];
+        for (int at = 0; at < coverage.Length; at += Shader.Chunk)
+        {
+            Write(y, x + at, coverage.Slice(at, Math.Min(Shader.Chunk, coverage.Length - at)), tints, own);
+        }
+    }
+
+    private void Write(int y, int x, ReadOnlySpan<byte> coverage, float[] tints, float[] own)
+    {
         int n = coverage.Length, planes = _target.Inks, plates = _planeOf.Length;
         Span<float> alpha = stackalloc float[n];
-        float[] tints = new float[n * planes];
         Span<float> sample = stackalloc float[plates + 1];
-        float[] own = _group is null ? [] : new float[_names.Planes];
         for (int i = 0; i < n; i++)
         {
             Vector2 at = Vector2.Transform(new Vector2(x + i + 0.5f, y + 0.5f), _inverse);
