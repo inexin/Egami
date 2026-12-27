@@ -9,6 +9,8 @@ namespace Egami.Fonts.Type1;
 // subroutine INDEXes, charset, encoding, CharStrings and Private DICT.
 internal static class Type1CffWriter
 {
+    private const int MaxSid = 64999;
+
     private static readonly double[] s_defaultMatrix = [0.001, 0, 0, 0.001, 0, 0];
 
     public static byte[] Write(Type1Font font, IReadOnlyList<byte[]> charStrings)
@@ -22,7 +24,13 @@ internal static class Type1CffWriter
                 return sid;
             }
 
+            // SIDs end at 64999 (Technical Note #5176): a font with more names than that leaves the last glyphs unnamed.
             sid = CffStandardStrings.Count + strings.Count;
+            if (sid > MaxSid)
+            {
+                return 0;
+            }
+
             strings.Add(Encoding.Latin1.GetBytes(text));
             added.Add(text, sid);
             return sid;
@@ -58,6 +66,15 @@ internal static class Type1CffWriter
         if (!font.FontMatrix.SequenceEqual(s_defaultMatrix))
         {
             top.Add((CffFont.OpFontMatrix, [.. font.FontMatrix]));
+        }
+
+        // Where the names may run out, those the encoding needs are taken first.
+        if (CffStandardStrings.Count + strings.Count + font.GlyphNames.Count > MaxSid && !font.UsesStandardEncoding)
+        {
+            foreach (string name in font.Encoding)
+            {
+                Sid(name);
+            }
         }
 
         var charset = new ByteWriter();
@@ -130,13 +147,32 @@ internal static class Type1CffWriter
         }
 
         var w = new ByteWriter();
-        w.U8(0x80);
-        if (first < 0)
+        if (supplements.Count > 255)
         {
+            // Every code is taken and glyph 1 has none, one supplement too many: a format 1 encoding gives the first encoded
+            // glyph its code by position, after ranges for the glyphs before it, whose codes the supplements take over.
+            (int Code, string Name) listed = supplements.MinBy(s => glyphs[s.Name]);
+            supplements.Remove(listed);
+            int before = glyphs[listed.Name] - 1;
+            w.U8(0x81);
+            w.U8(((before + 255) / 256) + 1);
+            for (int left = before; left > 0; left -= 256)
+            {
+                w.U8(0);
+                w.U8(Math.Min(left, 256) - 1);
+            }
+
+            w.U8(listed.Code);
+            w.U8(0);
+        }
+        else if (first < 0)
+        {
+            w.U8(0x80);
             w.U8(0);
         }
         else
         {
+            w.U8(0x80);
             w.U8(1);
             w.U8(first);
         }
