@@ -35,6 +35,9 @@ public sealed partial class SvgCanvas : Canvas
     private readonly float _fallbackScale;
     private int _quiet;
 
+    /// <summary>How much larger than this canvas's units a picture's content is first drawn.</summary>
+    private float _detail = 1;
+
     /// <summary>Initializes a new instance of the <see cref="SvgCanvas"/> class that writes one SVG file to a stream when disposed.</summary>
     /// <param name="stream">Where the file goes, from its current position; left open.</param>
     /// <param name="width">The drawing's width: the root's width and its viewBox's, in device units (CSS pixels).</param>
@@ -74,6 +77,9 @@ public sealed partial class SvgCanvas : Canvas
     public SvgWriteOptions Options => _out.Options;
 
     private SvgNumbers Num => _out.Numbers;
+
+    /// <summary>The formats for coordinates and lengths that a transform scales on the way to the page.</summary>
+    private (SvgNumbers Numbers, SvgPathFormat Path) At(Matrix3x2 transform) => _out.At(transform, _detail);
 
     /// <inheritdoc/>
     protected override void OnSave()
@@ -172,7 +178,7 @@ public sealed partial class SvgCanvas : Canvas
 
         _body.Open("a", new SvgAttrs().Add("xlink:href", annotation.Value).Add("clip-path", ClipRef));
         _body.Empty("path", new SvgAttrs()
-            .Add("d", Path.Rect(area).ToSvg(_out.PathFormat))
+            .Add("d", Path.Rect(area).ToSvg(At(Matrix).Path))
             .Add("transform", Num.Transform(Matrix))
             .Add("fill", "#000")
             .Add("fill-opacity", "0"));
@@ -237,7 +243,7 @@ public sealed partial class SvgCanvas : Canvas
         return _body.ToString();
     }
 
-    private SvgCanvas Fragment(float width, float height, int depth, float fallbackScale) => new(_out, width, height, depth, fallbackScale);
+    private SvgCanvas Fragment(float width, float height, int depth, float fallbackScale) => new(_out, width, height, depth, fallbackScale) { _detail = _detail };
 
     /// <summary>Gets the clip-path value of the current clip, or <see langword="null"/> when nothing is clipped in this group.</summary>
     private string? ClipRef => _clips[^1] is string id ? $"url(#{id})" : null;
@@ -246,14 +252,15 @@ public sealed partial class SvgCanvas : Canvas
     /// Opens a group clipped by the current clip around an element with a transform: a clip-path on the element itself would be
     /// read in its transformed coordinates, and clips are in device coordinates.
     /// </summary>
-    private bool OpenClip()
+    private bool OpenClip(string? style)
     {
         if (ClipRef is not string clip)
         {
             return false;
         }
 
-        _body.Open("g", new SvgAttrs().Add("clip-path", clip));
+        // A clipped group is isolated: a blend mode has to be on the group, not on what is inside it.
+        _body.Open("g", new SvgAttrs().Add("clip-path", clip).Add("style", style));
         return true;
     }
 
@@ -291,6 +298,7 @@ public sealed partial class SvgCanvas : Canvas
     private void WriteClip(Path path, ClipOp op, bool antialias)
     {
         Path clip = path;
+        Matrix3x2 matrix = Matrix;
         if (op == ClipOp.Difference)
         {
             if (path.IsEmpty)
@@ -298,10 +306,10 @@ public sealed partial class SvgCanvas : Canvas
                 return;
             }
 
-            clip = Outside(path);
+            // Cut in device units: path operations merge points closer than a fraction of a unit.
+            clip = Outside(path.Transform(matrix));
+            matrix = Matrix3x2.Identity;
         }
-
-        Matrix3x2 matrix = Matrix;
         string? parent = _clips[^1];
         Path device = clip.IsEmpty ? Path.Empty : clip.Transform(matrix);
         int depth = parent is null ? 1 : _out.Clips[parent].Depth + 1;
@@ -331,7 +339,7 @@ public sealed partial class SvgCanvas : Canvas
         if (!clip.IsEmpty)
         {
             inner = Child(SvgOutput.DefDepth + 1, "path", new SvgAttrs()
-                .Add("d", clip.ToSvg(_out.PathFormat))
+                .Add("d", clip.ToSvg(At(matrix).Path))
                 .Add("transform", Num.Transform(matrix))
                 .Add("clip-rule", clip.FillRule == FillRule.EvenOdd ? "evenodd" : null)
                 .Add("shape-rendering", antialias ? null : "crispEdges")
@@ -344,10 +352,10 @@ public sealed partial class SvgCanvas : Canvas
         _clips[^1] = id;
     }
 
-    /// <summary>The area outside a path, within a rectangle that covers the clip and the path: a difference clip as an ordinary one.</summary>
+    /// <summary>The area outside a path in device coordinates, within a rectangle that covers the clip and the path: a difference clip as an ordinary one.</summary>
     private Path Outside(Path path)
     {
-        RectF area = LocalClipBounds;
+        RectF area = DeviceClipBounds;
         RectF bounds = path.Bounds;
         RectF big = (area.IsEmpty ? bounds : RectF.FromEdges(
             MathF.Min(area.Left, bounds.Left),

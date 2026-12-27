@@ -15,7 +15,8 @@ public enum SvgTextMode
     /// <summary>
     /// <c>text</c> elements with the font's family, weight, style and size and each cluster's position, so the text stays
     /// selectable and searchable; the viewer draws it with its own copy of the font, or with the subset
-    /// <see cref="SvgWriteOptions.EmbedSubset"/> embeds.
+    /// <see cref="SvgWriteOptions.EmbedSubset"/> embeds. A run whose characters would not say what it shows (one with a
+    /// layout's ellipsis, hyphen or tatweels, or a right-to-left run of several lines) is written as outlines.
     /// </summary>
     Text,
 }
@@ -58,7 +59,11 @@ public sealed record class SvgWriteOptions
     /// </summary>
     public bool EmbedSubset { get; init; }
 
-    /// <summary>Gets the number of decimals written, from 0 to 9; trailing zeros are left out. Defaults to 3.</summary>
+    /// <summary>
+    /// Gets the number of decimals written, from 0 to 9; trailing zeros are left out. Defaults to 3. Where rounding that much
+    /// would show, more are written: coordinates and lengths in units a transform scales up (one more decimal for each power of
+    /// ten), the scale and rotation of a transform (seven significant digits at least) and gradient stop offsets (four at least).
+    /// </summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is below 0 or above 9.</exception>
     public int Precision
     {
