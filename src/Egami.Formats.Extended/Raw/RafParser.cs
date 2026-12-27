@@ -159,12 +159,8 @@ internal static class RafParser
         ifd0 ??= raw;
         // The crop as the file records it, before the camera table widens the active area: the lens tables are centred on it.
         Rect recorded = frame.HasOwnCrop ? frame.Active : default;
-        MakerParser.Common(frame, ifd0, ifd0.Sub(RawTags.ExifIfd), all, null);
-        if (frame.Model.Length == 0 && Ascii(header.Slice(28, 32)) is { Length: > 0 } model)
-        {
-            frame.Make = "FUJIFILM";
-            frame.Model = model;
-        }
+        // A file whose Exif names no camera takes the RAF header's name, before the camera table looks it up.
+        MakerParser.Common(frame, ifd0, ifd0.Sub(RawTags.ExifIfd), all, null, ("FUJIFILM", Ascii(header.Slice(28, 32))));
 
         RawInCameraLens.Fujifilm(frame, raw, recorded);
         return (frame, tiff);

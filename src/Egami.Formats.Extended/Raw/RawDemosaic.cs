@@ -46,7 +46,7 @@ internal static class RawDemosaic
                     Ahd(scratch, width, y0, y1, red, xyz, output);
                     break;
                 default:
-                    if (cfa.Rows == 6 && cfa.Columns == 6)
+                    if (cfa.Rows == 6 && cfa.Columns == 6 && GreensAreNear(cfa))
                     {
                         XTrans(scratch, width, y0, y1, cfa, output);
                     }
@@ -60,6 +60,28 @@ internal static class RawDemosaic
 
             return scratch;
         }, scratch => scratch.Dispose());
+    }
+
+    /// <summary>
+    /// Gets whether every red and blue place of a 6 × 6 pattern has a green one or two places away on each of its four sides,
+    /// which the X-Trans interpolation reads.
+    /// </summary>
+    private static bool GreensAreNear(RawCfa cfa)
+    {
+        for (int y = 6; y < 12; y++)
+        {
+            for (int x = 6; x < 12; x++)
+            {
+                if (cfa.ColorAt(x, y) != 1
+                    && ((cfa.ColorAt(x + 1, y) != 1 && cfa.ColorAt(x + 2, y) != 1) || (cfa.ColorAt(x - 1, y) != 1 && cfa.ColorAt(x - 2, y) != 1)
+                    || (cfa.ColorAt(x, y + 1) != 1 && cfa.ColorAt(x, y + 2) != 1) || (cfa.ColorAt(x, y - 1) != 1 && cfa.ColorAt(x, y - 2) != 1)))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /// <summary>Averages each 2 × 2 Bayer block into one pixel, for a half-size develop: no demosaicing at all.</summary>
@@ -541,13 +563,14 @@ internal static class RawDemosaic
         float[] m = s.Mosaic;
         Span<float> sum = stackalloc float[3];
         Span<int> count = stackalloc int[3];
+        int reach = Math.Clamp(Math.Max(cfa.Rows, cfa.Columns), 2, Pad);
         for (int y = y0; y < y1; y++)
         {
             int o = (y - y0) * width * 3;
             for (int x = 0; x < width; x++)
             {
                 int own = cfa.ColorAt(x, y);
-                for (int radius = 1; radius <= 2; radius++)
+                for (int radius = 1; radius <= reach; radius++)
                 {
                     sum.Clear();
                     count.Clear();

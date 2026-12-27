@@ -108,13 +108,13 @@ internal static class MakerDecoders
                 break;
             case RawCodec.PanasonicV4:
             case RawCodec.PanasonicV5:
-                PanasonicBlocks(data, pixels, sensor, parallel);
+                PanasonicBlocks(data, pixels, sensor, parallel, damaged);
                 break;
             case RawCodec.PanasonicV6:
-                PanasonicV6(data, pixels, sensor.Bits, parallel);
+                PanasonicV6(data, pixels, sensor.Bits, parallel, damaged);
                 break;
             case RawCodec.PanasonicV7:
-                PanasonicV7(data, pixels, sensor.Bits, parallel);
+                PanasonicV7(data, pixels, sensor.Bits, parallel, damaged);
                 break;
             case RawCodec.PanasonicV8:
                 PanasonicV8(tiff, pixels, (PanasonicTags)sensor.CodecData!, parallel, damaged);
@@ -141,7 +141,10 @@ internal static class MakerDecoders
                 SamsungDecoder.Uncompressed(tiff.Data, (int)offset, (int)count, pixels, (SamsungLayout)sensor.CodecData!, parallel);
                 break;
             case RawCodec.SamsungV0:
-                SamsungDecoder.V0(tiff.Data, offset, count, pixels, (SamsungRows)sensor.CodecData!, tiff.Length, parallel);
+                // The row table may lie past the strip, further than the file has been read.
+                SamsungRows rows = (SamsungRows)sensor.CodecData!;
+                tiff.Source.Ensure(rows.Table + (4L * pixels.Height));
+                SamsungDecoder.V0(tiff.Data, offset, count, pixels, rows, tiff.Length, parallel);
                 break;
             case RawCodec.SamsungV1:
                 SamsungDecoder.V1(data, pixels, sensor.Bits);
@@ -781,7 +784,14 @@ internal static class MakerDecoders
                 {
                     Span<ushort> s = buffer.AsSpan(0, (int)jpeg.SampleCount);
                     s.Clear();
-                    jpeg.Decode(s);
+                    if (!jpeg.Decode(s))
+                    {
+                        lock (reports)
+                        {
+                            reports.Add((u, $"Tile {u} ends early; what is missing reads as black."));
+                        }
+                    }
+
                     int fw = jpeg.Width, comps = jpeg.Components;
                     for (int jr = 0; jr < jpeg.Height; jr++)
                     {
@@ -985,7 +995,7 @@ internal static class MakerDecoders
     }
 
     /// <summary>Panasonic RawFormat 4 and 5: 0x4000-byte blocks with their halves swapped, 16-byte packets (RW2 spec, sections 2 to 4).</summary>
-    private static void PanasonicBlocks(ReadOnlySpan<byte> data, RawPixels pixels, RawSensor sensor, ParallelOptions parallel)
+    private static void PanasonicBlocks(ReadOnlySpan<byte> data, RawPixels pixels, RawSensor sensor, ParallelOptions parallel, Action<int, string> damaged)
     {
         PanasonicTags tags = (PanasonicTags)sensor.CodecData!;
         bool v5 = sensor.Codec == RawCodec.PanasonicV5;
@@ -995,6 +1005,11 @@ internal static class MakerDecoders
         int packetsPerBlock = 0x4000 / 16;
         long packets = (total + perPacket - 1) / perPacket;
         int blocks = (int)((packets + packetsPerBlock - 1) / packetsPerBlock);
+
+        // The last block needs its packets' bytes: those after the split, and the whole block when they wrap past its end.
+        long last = (packets - (((long)blocks - 1) * packetsPerBlock)) * 16;
+        long needed = (((long)blocks - 1) * 0x4000) + (last <= 0x4000 - split ? split + last : 0x4000);
+        ReportShort(data.Length, needed, damaged);
         byte[] file = data.ToArray();
         RawParallel.For(0, blocks, parallel, b =>
         {
@@ -1094,16 +1109,26 @@ internal static class MakerDecoders
         }
     }
 
+    /// <summary>Reports coded data that holds fewer bytes than the image's packets take.</summary>
+    private static void ReportShort(long length, long needed, Action<int, string> damaged)
+    {
+        if (length < needed)
+        {
+            damaged(0, "The raw data runs past the end of the file; what is missing reads as black.");
+        }
+    }
+
     private static readonly int[] V6Bits12 = [12, 12, 2, 8, 8, 8, 2, 8, 8, 8, 2, 8, 8, 8, 2, 8, 8, 8];
     private static readonly int[] V6Bits14 = [14, 14, 2, 10, 10, 10, 2, 10, 10, 10, 2, 10, 10, 10];
 
     /// <summary>Panasonic RawFormat 6: per row, 16-byte packets of fields taken from the top bit down (RW2 spec, section 5).</summary>
-    private static void PanasonicV6(ReadOnlySpan<byte> data, RawPixels pixels, int bits, ParallelOptions parallel)
+    private static void PanasonicV6(ReadOnlySpan<byte> data, RawPixels pixels, int bits, ParallelOptions parallel, Action<int, string> damaged)
     {
         bool b14 = bits == 14;
         int per = b14 ? 11 : 14;
         int[] sizes = b14 ? V6Bits14 : V6Bits12;
         int width = pixels.Width, packets = width / per;
+        ReportShort(data.Length, (long)pixels.Height * packets * 16, damaged);
         byte[] file = data.ToArray();
         int b0 = b14 ? 0x200 : 0x80, bcmp = b14 ? 0x2000 : 0x800, smax = b14 ? 0xFFFF : 0x3FFF, mask = b14 ? 0x3FFF : 0xFFF;
         RawParallel.For(0, pixels.Height, parallel, y =>
@@ -1177,10 +1202,11 @@ internal static class MakerDecoders
     }
 
     /// <summary>Panasonic RawFormat 7: per row, 16-byte packets read from bit 0 up, 9 (14-bit) or 10 (12-bit) pixels (RW2 spec, section 6).</summary>
-    private static void PanasonicV7(ReadOnlySpan<byte> data, RawPixels pixels, int bits, ParallelOptions parallel)
+    private static void PanasonicV7(ReadOnlySpan<byte> data, RawPixels pixels, int bits, ParallelOptions parallel, Action<int, string> damaged)
     {
         int w = bits == 12 ? 12 : 14, per = bits == 12 ? 10 : 9;
         int width = pixels.Width, packets = (width + per - 1) / per;
+        ReportShort(data.Length, (long)pixels.Height * packets * 16, damaged);
         byte[] file = data.ToArray();
         RawParallel.For(0, pixels.Height, parallel, y =>
         {
@@ -1288,7 +1314,16 @@ internal static class MakerDecoders
             }
 
             long at = offsets[s];
-            int bytes = (int)Math.Min((sizes[s] + 7) / 8, tiff.Length - at);
+            long wanted = (sizes[s] + 7) / 8;
+            int bytes = (int)Math.Min(wanted, tiff.Length - at);
+            if (at <= 0 || bytes < wanted)
+            {
+                lock (reports)
+                {
+                    reports.Add((s, $"RW2 strip {s} runs past the end of the file; what is missing reads as black."));
+                }
+            }
+
             if (at <= 0 || bytes <= 0)
             {
                 return;
@@ -1481,7 +1516,13 @@ internal static class MakerDecoders
         try
         {
             Span<ushort> values = flat.AsSpan(0, (int)jpeg.SampleCount);
+            // What the stream does not reach stays 0 luma and neutral chroma, which reads as black.
             values.Clear();
+            for (int at = luma; at + 1 < values.Length; at += perGroup)
+            {
+                values[at] = values[at + 1] = Bias;
+            }
+
             if (!jpeg.DecodeSraw(values))
             {
                 damaged(0, "The CR2 sRAW lossless JPEG ends early; what is missing reads as black.");

@@ -137,6 +137,12 @@ internal static class RawColor
         {
             (double _, double ui, double vi, double ti) = Robertson[i];
             double distance = ((v - vi) - (ti * (u - ui))) / Math.Sqrt(1 + (ti * ti));
+            if (i == 0 && distance <= 0)
+            {
+                // Bluer than the hottest row: that row's temperature, with no table lines on both sides to read between.
+                return Along(1, 0, u, v);
+            }
+
             if (i > 0 && ((distance <= 0) != (last <= 0) || i == Robertson.Length - 1))
             {
                 double f = last == distance ? 0 : last / (last - distance);
@@ -308,11 +314,9 @@ internal sealed class RawCamera
             return m2 is null || !dual ? m1 : [.. m1.Zip(m2, (x, y) => (x * w) + (y * (1 - w)))];
         }
 
-        double[] XyzToCamera(double w)
-        {
-            double[] cc = Blend(Matrix(p.CameraCalibration1), Matrix(p.CameraCalibration2), w);
-            return RawColor.Multiply(ab, RawColor.Multiply(cc, Blend(cm1, cm2, w)));
-        }
+        double[] Calibration(double w) => RawColor.Multiply(ab, Blend(Matrix(p.CameraCalibration1), Matrix(p.CameraCalibration2), w));
+
+        double[] XyzToCamera(double w) => RawColor.Multiply(Calibration(w), Blend(cm1, cm2, w));
 
         (double X, double Y) scene;
         double weight;
@@ -359,8 +363,20 @@ internal sealed class RawCamera
         double[]? fm = Blend(Matrix(p.ForwardMatrix1), Matrix(p.ForwardMatrix2), weight);
         if (Matrix(p.ForwardMatrix1) is not null)
         {
-            // ForwardMatrix maps white-balanced camera RGB straight to XYZ D50.
-            cameraToXyz = fm;
+            // ForwardMatrix maps reference camera RGB, balanced by the reference neutral, to XYZ D50 (DNG 1.7.1, "Mapping
+            // Camera Color Space to CIE XYZ Space"): FM x D x Inverse(AB x CC). The samples here are already balanced by the
+            // camera's own neutral, so it is put back first. A diagonal AB x CC cancels out, leaving FM.
+            double[] calibration = Calibration(weight);
+            if (IsDiagonal(calibration))
+            {
+                cameraToXyz = fm;
+            }
+            else
+            {
+                double[] inverse = RawColor.Invert(calibration);
+                (double r, double g, double b) = RawColor.Apply(inverse, n[0], n[1], n[2]);
+                cameraToXyz = RawColor.Multiply(fm, RawColor.Multiply(RawColor.Diagonal(1 / r, 1 / g, 1 / b), RawColor.Multiply(inverse, RawColor.Diagonal(n[0], n[1], n[2]))));
+            }
         }
         else
         {
@@ -383,4 +399,6 @@ internal sealed class RawCamera
     }
 
     private static double[]? Matrix(double[]? m) => m is { Length: 9 } && m.All(double.IsFinite) ? m : null;
+
+    private static bool IsDiagonal(double[] m) => m[1] == 0 && m[2] == 0 && m[3] == 0 && m[5] == 0 && m[6] == 0 && m[7] == 0;
 }

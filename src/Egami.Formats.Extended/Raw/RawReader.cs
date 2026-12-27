@@ -173,6 +173,14 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
             warnings.Add(id, message);
         }
 
+        // The metadata is read, within its budget, before the image is decoded, so a file over it costs no develop.
+        RasterMetadata? read = null;
+        if (options.ReadMetadata)
+        {
+            read = new RasterMetadata();
+            file.ReadMetadata(read, input);
+        }
+
         Raster<TPixel> raster;
         RawCamera? camera = null;
         string? lensProfile = null;
@@ -186,6 +194,7 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
                 break;
             default:
                 {
+                    new RawDeveloper(frame, Raw(options), plan.Output == RawOutput.HalfSize, ColorProfile.Srgb, null).CheckBuffers(frame.Sensor);
                     using RawPixels pixels = Pixels(file, frame.Sensor, input, strict, warnings);
                     MeasureBlack(frame, pixels);
                     RawWhiteEstimate.Apply(file, frame, pixels, input, warnings);
@@ -210,31 +219,48 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
                 }
         }
 
+        try
+        {
+            Finish(ref raster, file, plan, options, input, convert, camera, lensProfile, read, warnings);
+            return raster;
+        }
+        catch
+        {
+            raster.Dispose();
+            throw;
+        }
+    }
+
+    /// <summary>Converts the decoded raster's colours where asked and gives it its details, metadata and warnings.</summary>
+    private static void Finish<TPixel>(ref Raster<TPixel> raster, RawFile file, Plan plan, ReaderOptions options, EgamiInput input, bool convert, RawCamera? camera, string? lensProfile, RasterMetadata? read, RawWarnings warnings)
+        where TPixel : unmanaged, IPixelType<TPixel>
+    {
         // A colour space the develop cannot render into (CMYK, gray, HDR) is converted to here, as Egami would after any load.
         if (convert && plan.Output != RawOutput.Mosaic && options.ConvertColorTo is ColorProfile convertTo && (plan.Output == RawOutput.Preview || RenderSpace(options) is null))
         {
-            Raster<TPixel> stored = raster;
-            using (stored)
-            {
-                raster = stored.ConvertColor<TPixel>(convertTo);
-            }
+            Raster<TPixel> converted = raster.ConvertColor<TPixel>(convertTo);
+            raster.Dispose();
+            raster = converted;
         }
 
         RasterMetadata metadata = raster.Metadata;
         RawDetails details = Details(file, plan, camera);
         details.LensProfile = lensProfile;
         metadata.FormatDetails = details;
-        if (options.ReadMetadata)
+        if (read?.Exif is ExifData exif)
         {
-            file.ReadMetadata(metadata, input);
+            metadata.Exif = exif;
+        }
+
+        if (read is { Xmp.IsEmpty: false })
+        {
+            metadata.Xmp = read.Xmp;
         }
 
         foreach ((string id, string message) in warnings.List)
         {
             input.Warn(raster, $"Raw.{id}", message);
         }
-
-        return raster;
     }
 
     /// <summary>Returns the RGB colour space the develop renders into for the options, or <see langword="null"/> for sRGB.</summary>
@@ -475,6 +501,14 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
             FocalLength = f.FocalLength,
             LensModel = f.LensModel,
             MakerNote = f.MakerNote,
+            Linearization = f.Linearization,
+            BlackDeltaH = f.BlackDeltaH,
+            BlackDeltaV = f.BlackDeltaV,
+            Opcodes1 = f.Opcodes1,
+            Opcodes2 = f.Opcodes2,
+            Opcodes3 = f.Opcodes3,
+            StoredOrientation = f.Orientation,
+            IntegerData = !s.Float,
         };
         if (camera is not null)
         {
@@ -603,6 +637,14 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
             {
                 throw new NotSupportedException($"Egami develops raw data with three colours; this file has {frame.Planes}.");
             }
+
+            if (frame.Cfa is not null && sensor.Samples != 1)
+            {
+                throw new NotSupportedException($"Egami develops a colour filter array with 1 sample per pixel, not {sensor.Samples}.");
+            }
+
+            // The whole sensor is decoded for any part of it, so it too is held to the size limits.
+            input.CheckFrameSize(sensor.Width, sensor.Height);
 
             RawDeveloper developer = new(frame, raw, output == RawOutput.HalfSize, ColorProfile.Srgb, null);
             input.CheckFrameSize(developer.Output.Width, developer.Output.Height);

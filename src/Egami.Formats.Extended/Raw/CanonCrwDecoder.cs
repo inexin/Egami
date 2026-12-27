@@ -3,7 +3,7 @@ using System.Buffers.Binary;
 namespace Egami.Formats.Extended.Raw;
 
 /// <summary>What a CRW's records say about its sensor data: the DecoderTable selector, the zero header between the low-bits plane and the entropy data, and whether a low-bits plane is there.</summary>
-internal sealed record CrwLayout(int Selector, int EntropyOffset, bool LowPlane);
+internal sealed record CrwLayout(int Selector, int EntropyOffset, bool LowPlane, string? Unsupported = null);
 
 /// <summary>
 /// Decodes the sensor data of Canon's CRW (CIFF) files, the bodies from before the CR2 era (EOS D30, D60, 10D and 300D, the
@@ -36,6 +36,11 @@ internal static class CanonCrwDecoder
     /// </summary>
     public static void Decode(ReadOnlySpan<byte> payload, RawPixels pixels, CrwLayout layout, Action<int, string> damaged)
     {
+        if (layout.Unsupported is string unsupported)
+        {
+            throw new NotSupportedException(unsupported);
+        }
+
         int width = pixels.Width, height = pixels.Height;
         long count = (long)width * height;
         int plane = layout.LowPlane ? (int)((count + 3) / 4) : 0;

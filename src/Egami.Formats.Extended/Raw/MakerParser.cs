@@ -269,11 +269,15 @@ internal static class MakerParser
     }
 
     /// <summary>Fills in what every maker format shares: camera, exposure, previews, and the camera table's colour and levels.</summary>
-    internal static void Common(RawFrame frame, RawIfd ifd0, RawIfd? exif, List<RawIfd> all, MakerNote? note)
+    internal static void Common(RawFrame frame, RawIfd ifd0, RawIfd? exif, List<RawIfd> all, MakerNote? note, (string Make, string Model)? otherwise = null)
     {
         frame.MetadataIfd = ifd0;
         frame.Make = ifd0.Ascii(RawTags.Make) ?? "";
         frame.Model = ifd0.Ascii(RawTags.Model) ?? "";
+        if (frame.Model.Length == 0 && otherwise is (string make, { Length: > 0 } model))
+        {
+            (frame.Make, frame.Model) = (make, model);
+        }
         frame.Orientation = (int)ifd0.Int(RawTags.Orientation, 1);
         double? Exif(int tag) => exif?.Has(tag) == true ? exif.Double(tag) : ifd0.Has(tag) ? ifd0.Double(tag) : null;
         frame.Iso = Exif(RawTags.IsoSpeed);
@@ -963,6 +967,7 @@ internal static class MakerParser
         const int left = 20, top = 12;
         long pictureWidth = note?.Ifd.Int(0x020B) ?? 0, pictureHeight = note?.Ifd.Int(0x020C) ?? 0;
         frame.Active = new Rect(0, 0, width, height);
+        frame.Crop = (0, 0, width, height);
         if (pictureWidth > 0 && pictureHeight > 0 && left + pictureWidth <= width && top + pictureHeight <= height)
         {
             frame.Crop = (left, top, pictureWidth, pictureHeight);
@@ -1013,6 +1018,7 @@ internal static class MakerParser
         frame.White = [(1 << sensor.Bits) - 1];
         frame.EstimateWhite = true;
         frame.Active = new Rect(0, 0, sensor.Width, sensor.Height);
+        frame.Crop = (0, 0, sensor.Width, sensor.Height);
         RawPreviewSource? biggest = null;
         foreach (RawIfd ifd in all)
         {

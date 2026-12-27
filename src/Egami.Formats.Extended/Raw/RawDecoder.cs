@@ -521,9 +521,9 @@ internal static class RawDecoder
                 total += n;
             }
         }
-        catch (IOException)
+        catch (Exception e) when (e is IOException or InvalidDataException)
         {
-            // Keep what inflated before the damage (InvalidDataException and zlib's own errors are both IOExceptions).
+            // Keep what inflated before the damage.
         }
 
         return total;
