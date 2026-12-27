@@ -162,6 +162,39 @@ public sealed class FitsWriterTests
     }
 
     [Fact]
+    public void WritesDatesAsIso8601Text()
+    {
+        using Raster<Gray8> raster = Raster.Create<Gray8>(2, 2);
+        FitsCard[] cards =
+        [
+            new("DATE-OBS", new DateTime(2026, 3, 4, 5, 6, 7, DateTimeKind.Utc)),
+            new("DATE-END", new DateTimeOffset(2026, 3, 4, 7, 6, 7, 500, TimeSpan.FromHours(2))),
+            new("DATE", new DateOnly(2026, 3, 4)),
+            new("ESO OBS START", new DateTime(2026, 3, 4, 5, 6, 7)),
+        ];
+
+        byte[] file = TestImages.Save(raster, "FITS", new FitsWriterOptions { Cards = cards });
+
+        FitsHeader header = FitsFile.Load(new MemoryStream(file)).Hdus[0].Header;
+        Assert.Equal("2026-03-04T05:06:07", header.GetString("DATE-OBS"));
+        Assert.Equal("2026-03-04T05:06:07.5", header.GetString("DATE-END"));
+        Assert.Equal("2026-03-04", header.GetString("DATE"));
+        Assert.Equal("2026-03-04T05:06:07", header.GetString("ESO OBS START"));
+        Assert.Equal("DATE = '2026-03-04'", cards[2].ToString());
+    }
+
+    [Fact]
+    public void RefusesACardValueAHeaderCannotHold()
+    {
+        using Raster<Gray8> raster = Raster.Create<Gray8>(2, 2);
+        foreach (object value in (object[])[TimeSpan.FromSeconds(1), Guid.Empty, 'x', new int[1]])
+        {
+            FitsWriterOptions options = new() { Cards = [new FitsCard("THING", value)] };
+            Assert.Throws<ArgumentException>(() => TestImages.Save(raster, "FITS", options));
+        }
+    }
+
+    [Fact]
     public void WritesTheValuesOfOtherNumberTypes()
     {
         using Raster<Gray8> raster = Raster.Create<Gray8>(2, 2);

@@ -123,6 +123,29 @@ public sealed class DpxWriterTests
     }
 
     [Fact]
+    public void WritesLinearLightToCineonAsPrintingDensity()
+    {
+        using Raster<RgbF32> linear = Raster.Create<RgbF32>(3, 1);
+        linear.Metadata.ColorSpace = Metadata.ColorSpaceHint.Linear;
+        linear.Row(0)[0] = new RgbF32(0, 0.18f, 1);
+        linear.Row(0)[1] = new RgbF32(4, 100, -1);
+        linear.Row(0)[2] = new RgbF32(float.NaN, 0.5f, 0.01f);
+
+        byte[] file = TestImages.Save(linear, "Cineon");
+
+        // Black is code 95 and white 685; what the format cannot hold stops at codes 0 and 1023.
+        using Raster<Rgb16> codes = Raster.Load<Rgb16>(file, TestImages.Context);
+        Assert.Equal((95, 685), (Code(codes.Row(0)[0].R), Code(codes.Row(0)[0].B)));
+        Assert.Equal((1023, 0), (Code(codes.Row(0)[1].G), Code(codes.Row(0)[1].B)));
+        using Raster<RgbF32> back = Raster.Load<RgbF32>(file, TestImages.Context, new DpxReaderOptions { Linearize = true });
+        Assert.Equal(0.18f, back.Row(0)[0].G, 2);
+        Assert.Equal(4f, back.Row(0)[1].R, 1);
+        Assert.Equal(0.5f, back.Row(0)[2].G, 2);
+
+        static int Code(ushort value) => ((value * 1023) + 32767) / 65535;
+    }
+
+    [Fact]
     public void ReadsCineonPackingsAndOrientation()
     {
         // Rewrite a Cineon file Egami wrote as gray, packed bit to bit (packing 0, from the top of each word), bottom-up.

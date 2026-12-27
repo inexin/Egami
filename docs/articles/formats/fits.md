@@ -84,7 +84,7 @@ pixels write a 2D image; colour pixels write a cube of three planes, red, green 
 A raster read from FITS keeps its header cards: everything but the cards the structure needs (such as `SIMPLE`, `BITPIX`,
 `NAXISn`, `BSCALE`, `BZERO`, `BLANK`, `EXTEND` and the extension and compression keywords), which the writer makes again. A raster loaded
 with a stretch no longer holds the physical values, so `DATAMIN`, `DATAMAX` and `BUNIT` are dropped from it.
-`FitsWriterOptions.Cards` adds more cards; a value of any number type is written. Long strings are written as CONTINUE cards, keywords longer than eight characters
+`FitsWriterOptions.Cards` adds more cards; a value of any number type is written, a `DateTime`, `DateTimeOffset` or `DateOnly` as ISO 8601 text in UTC (a `DateTime` of unspecified kind as it is), and a value of another type makes the save throw `ArgumentException`. Long strings are written as CONTINUE cards, keywords longer than eight characters
 as HIERARCH, and characters outside printable ASCII are dropped, as the standard asks.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#fits-save)]

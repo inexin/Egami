@@ -49,6 +49,7 @@ DPX is written 10-bit, big endian and filled three samples to a word (packing 1,
 transfer and colorimetric codes. Without one, a raster read from DPX keeps its own, one read from Cineon is printing density,
 and any other is user defined; a raster of linear light, as loaded with `Linearize`, is written as linear instead of printing
 density or logarithmic. 12-bit samples are filled to 16-bit words. Cineon is always written 10-bit RGB, big endian.
+A Cineon file only means printing density, so a raster of linear light is converted to it on save, with the constants above.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/FormatsExtended.cs#dpx-save)]
 

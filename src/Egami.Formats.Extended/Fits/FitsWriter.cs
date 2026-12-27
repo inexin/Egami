@@ -112,6 +112,17 @@ internal sealed class FitsWriter : ExtendedWriter
             yield break;
         }
 
+        if (Date(card.Value) is string date)
+        {
+            card = card with { Value = date };
+        }
+        else if (card.Value is not (string or bool) && Number(card.Value) is null)
+        {
+            throw new ArgumentException(
+                $"FITS: the value of card {keyword} is of type {card.Value.GetType().Name}; a header holds strings, bools, numbers and dates.",
+                nameof(card));
+        }
+
         if (card.Value is double d && !double.IsFinite(d) || card.Value is float f && !float.IsFinite(f) || card.Value is Half h && !Half.IsFinite(h))
         {
             yield break;
@@ -160,6 +171,20 @@ internal sealed class FitsWriter : ExtendedWriter
         string s => "'" + Ascii(s).Replace("'", "''", StringComparison.Ordinal) + "'",
         _ => Number(value) ?? "",
     };
+
+    /// <summary>
+    /// Returns a date as FITS writes it, ISO 8601 in UTC without a zone, or <see langword="null"/> for a value that is not one. A
+    /// <see cref="DateTime"/> of unspecified kind is taken as it is.
+    /// </summary>
+    internal static string? Date(object? value) => value switch
+    {
+        DateTime t => (t.Kind == DateTimeKind.Local ? t.ToUniversalTime() : t).ToString(DateFormat, CultureInfo.InvariantCulture),
+        DateTimeOffset o => o.UtcDateTime.ToString(DateFormat, CultureInfo.InvariantCulture),
+        DateOnly day => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+        _ => null,
+    };
+
+    private const string DateFormat = "yyyy-MM-dd'T'HH:mm:ss.FFFFFFF";
 
     /// <summary>Returns a number of any type as FITS writes it, or <see langword="null"/> for a value that is not a number.</summary>
     private static string? Number(object? value) => value switch

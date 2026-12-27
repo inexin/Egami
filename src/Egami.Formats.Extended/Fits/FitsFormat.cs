@@ -125,7 +125,9 @@ public sealed class FitsWriterOptions : WriterOptions
 /// One header card: a keyword, its value and its comment. The value is a <see cref="string"/>, a <see cref="bool"/>, a
 /// <see cref="long"/>, a <see cref="double"/>, or <see langword="null"/> for a card without one (<c>COMMENT</c>,
 /// <c>HISTORY</c>, a blank keyword). A value the reader does not type, such as a complex number, is kept as its text. The writer
-/// also takes a value of any other number type.
+/// also takes a value of any other number type, and a <see cref="DateTime"/>, <see cref="DateTimeOffset"/> or
+/// <see cref="DateOnly"/>, written as ISO 8601 text in UTC; saving a card with a value of another type throws
+/// <see cref="ArgumentException"/>.
 /// </summary>
 /// <param name="Keyword">The keyword, upper case, at most 8 characters (longer ones are <c>HIERARCH</c> keywords).</param>
 /// <param name="Value">The value.</param>
@@ -139,7 +141,7 @@ public sealed record FitsCard(string Keyword, object? Value, string? Comment = n
     /// <returns>The card's text.</returns>
     public override string ToString()
     {
-        string value = Value switch
+        string value = FitsWriter.Date(Value) is string date ? $"'{date}'" : Value switch
         {
             null => "",
             string s => "'" + s.Replace("'", "''", StringComparison.Ordinal) + "'",
