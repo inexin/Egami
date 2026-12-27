@@ -148,8 +148,8 @@ internal static class Bits
                     var (first, end) = cols == null ? (dx, dx + 1) : cols[dx];
                     if (device != null)
                     {
-                        CopyPixelOnDevice(canvas, device, src, group, srcLeft, first, end, scaled, bitCap, bilevel, x, y,
-                            mode, hilitePending, colors);
+                        CopyPixelOnDevice(canvas, device, src, group, srcLeft, first, end, scaled, scaled ? bitCap : srcW,
+                            bilevel, x, y, mode, hilitePending, colors);
                         continue;
                     }
                     var dst = Painter.ReadPixel(canvas, x, y);
@@ -210,7 +210,7 @@ internal static class Bits
 
     // One destination pixel on an indexed or 16-bit screen.
     private static void CopyPixelOnDevice(RgbaBitmap canvas, ScreenDevice device, PixMap src, int[] group, int srcLeft,
-        int first, int end, bool scaled, int bitCap, bool bilevel, int x, int y, int mode, bool hilitePending,
+        int first, int end, bool scaled, int cap, bool bilevel, int x, int y, int mode, bool hilitePending,
         in PortColors colors)
     {
         int m = TransferModes.Normalize(mode, hilitePending);
@@ -218,7 +218,7 @@ internal static class Bits
         bool write;
         if (src.PixelSize == 1)
         {
-            if (!TryBit(src, group, srcLeft, first, end, scaled ? bitCap : src.Width, scaled, out bool bit))
+            if (!TryBit(src, group, srcLeft, first, end, cap, scaled, out bool bit))
             {
                 return;
             }

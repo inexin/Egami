@@ -30,6 +30,23 @@ public class ScreenDepthTests
         return b.Align().U16(0x00FF);
     }
 
+    // srcRect starts 8 pixels left of the bitmap: the 24 columns it covers hold all 16 of the bitmap's.
+    [Theory]
+    [InlineData(8)]
+    [InlineData(32)]
+    public void OneBitSourceRectLeftOfItsBitmap_CopiesEveryColumnOfTheBitmap(int depth)
+    {
+        var b = PictBuilder.V2(0, 0, 1, 24).Align().U16(0x0090).U16(2).Rect(0, 0, 1, 16)
+            .Rect(0, -8, 1, 16).Rect(0, 0, 1, 24).U16(0).U8(0xFF).U8(0xFF).Align().U16(0x00FF);
+
+        var bmp = Decode(b, depth);
+
+        for (int x = 8; x < 24; x++)
+        {
+            Assert.Equal(new RgbaColor(0, 0, 0), bmp[x, 0]);
+        }
+    }
+
     [Fact]
     public void EightBit_ForegroundTakesItsInverseTableEntry()
     {
