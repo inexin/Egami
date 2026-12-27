@@ -197,6 +197,39 @@ public class RawMakerTests
     }
 
     [Fact]
+    public void AnOrfWithTheOlderMakerNoteTakesItsBalanceAndBlackFromIt()
+    {
+        // "OLYMP\0" and a version, then an IFD whose offsets count from the file's start: black levels, red and blue balance.
+        byte[] placeholder = new byte[8 + 2 + (3 * 12) + 4 + 8];
+        placeholder.AsSpan().Fill(0xA5);
+        TiffBuilder.Ifd ifd0 = new();
+        ifd0.Tags.AddRange([TiffTag.Long(256, 64), TiffTag.Long(257, 64), TiffTag.Ascii(271, "OLYMPUS IMAGING CORP."), TiffTag.Ascii(272, "E-500")]);
+        ifd0.Units.Add(new byte[64 * 64 * 2]);
+        ifd0.Exif = new TiffBuilder.Ifd();
+        ifd0.Exif.Tags.Add(TiffTag.Undefined(0x927C, placeholder));
+        byte[] file = TiffBuilder.Write(ifd0);
+        int at = file.AsSpan().IndexOf(placeholder);
+        "RO"u8.CopyTo(file.AsSpan(2));
+        Span<byte> note = file.AsSpan(at, placeholder.Length);
+        note.Clear();
+        "OLYMP\0\x01"u8.CopyTo(note);
+        BinaryPrimitives.WriteUInt16LittleEndian(note[8..], 3);
+        Entry(file, at + 10, 0x1012, 3, at + 50);
+        Entry(file, at + 22, 0x1017, 3, 500);
+        Entry(file, at + 34, 0x1018, 3, 400);
+        BinaryPrimitives.WriteUInt32LittleEndian(file.AsSpan(at + 14), 4);
+        for (int i = 0; i < 4; i++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(file.AsSpan(at + 50 + (2 * i)), (ushort)(61 + i));
+        }
+
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(file, Context, Mosaic);
+        RawDetails details = Assert.IsType<RawDetails>(mosaic.Metadata.FormatDetails);
+        Assert.Equal([61.0, 62, 63, 64], details.BlackLevels);
+        Assert.Equal([256 / 500.0, 1, 256 / 400.0], details.AsShotNeutral);
+    }
+
+    [Fact]
     public void OldPanasonicFileWithSixteenBitWordsDecodes()
     {
         // Gate finding: a .RAW without tag 0x0118 (DMC-FZ50, DMC-LX1, Digilux 3) holding 16-bit words was read as RawFormat 4.

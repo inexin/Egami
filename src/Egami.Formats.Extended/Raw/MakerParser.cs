@@ -844,6 +844,23 @@ internal static class MakerParser
             }
         }
 
+        // The older notes also hold the black levels and the red and blue balance in the note itself.
+        if (note is not null && note.Bytes.AsSpan().StartsWith("OLYMP\0"u8))
+        {
+            if (frame.AsShotNeutral is null && note.Ifd.Doubles(0x1017, 2) is { Length: >= 1 } red && note.Ifd.Doubles(0x1018, 2) is { Length: >= 1 } blue
+                && red[0] > 0 && blue[0] > 0)
+            {
+                frame.AsShotNeutral = [256 / red[0], 1, 256 / blue[0]];
+            }
+
+            if (!frame.HasOwnLevels && note.Ifd.Doubles(0x1012, 4) is { Length: 4 } levels)
+            {
+                frame.BlackRows = frame.BlackColumns = 2;
+                frame.Black = levels;
+                frame.HasOwnLevels = frame.OwnBlackOnly = true;
+            }
+        }
+
         _ = tiff;
         return frame;
     }
@@ -1389,8 +1406,8 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
 
     /// <summary>
     /// Finds the maker note (EXIF tag 0x927C) and opens its IFD by the layout each maker uses, as ExifTool's tag pages describe
-    /// them: Nikon's own TIFF after <c>Nikon\0</c>, Pentax's <c>AOC\0</c> and byte order, Olympus's <c>OLYMPUS\0</c> and
-    /// <c>OM SYSTEM</c> headers, and Canon's and Sony's plain IFDs.
+    /// them: Nikon's own TIFF after <c>Nikon\0</c>, Pentax's <c>AOC\0</c> and byte order, Olympus's <c>OLYMPUS\0</c>,
+    /// <c>OLYMP\0</c> and <c>OM SYSTEM</c> headers, and Canon's and Sony's plain IFDs.
     /// </summary>
     public static MakerNote? Read(RawTiff tiff, RawIfd? exif, RawKind kind)
     {
@@ -1445,6 +1462,12 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
                 bool be = b[header] == 'M';
                 RawTiff inner = new(tiff.Source, be, at);
                 return inner.ReadIfd(header + 4) is RawIfd ifd ? new MakerNote(ifd, bytes) : null;
+            }
+
+            if (b.StartsWith("OLYMP\0"u8) && b.Length > 10)
+            {
+                // The older Olympus bodies: an 8-byte header, then a plain IFD whose offsets count from the file's TIFF header.
+                return tiff.ReadIfd(at + 8 - tiff.Origin) is RawIfd older ? new MakerNote(older, bytes) : null;
             }
 
             if (b.StartsWith("SONY DSC \0\0\0"u8) || b.StartsWith("SONY CAM \0\0\0"u8))
