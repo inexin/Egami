@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 
@@ -63,8 +64,11 @@ internal sealed partial class GdiPlayer
                     RectF? rect = (options & EtoNoRect) != 0 ? null : LogicalRect(I32(r, 36), I32(r, 40), I32(r, 44), I32(r, 48));
                     bool small = (options & EtoSmallChars) != 0;
                     chars = Math.Clamp(chars, 0, (r.Length - at) / (small ? 1 : 2));
-                    string text = small ? MetafileFonts.Decode(r.Slice(at, chars), _dc.Font.CharSet) : Encoding.Unicode.GetString(r.Slice(at, chars * 2));
-                    DrawText(new Vector2(x, y), text, null, options & ~EtoGlyphIndex, rect, glyphIndices: (options & EtoGlyphIndex) != 0 ? Utf16Codes(r.Slice(at, chars * 2)) : null);
+                    // Small characters are the low bytes of UTF-16 code units whose high byte is zero ([MS-EMF] 2.1.11).
+                    ReadOnlySpan<byte> bytes = r.Slice(at, chars * (small ? 1 : 2));
+                    ushort[]? codes = (options & EtoGlyphIndex) == 0 ? null : small ? Widen(bytes) : Utf16Codes(bytes);
+                    string text = codes is not null ? "" : small ? Encoding.Latin1.GetString(bytes) : Encoding.Unicode.GetString(bytes);
+                    DrawText(new Vector2(x, y), text, null, options & ~EtoGlyphIndex, rect, codes);
                     break;
                 }
 
@@ -107,8 +111,19 @@ internal sealed partial class GdiPlayer
         }
 
         bool glyphs = (options & EtoGlyphIndex) != 0;
-        string text = glyphs ? "" : wide ? Encoding.Unicode.GetString(bytes) : MetafileFonts.Decode(bytes, _dc.Font.CharSet);
-        DrawText(reference, text, dx, options, rect, glyphIndices: glyphs ? (wide ? Utf16Codes(bytes) : [.. bytes.ToArray().Select(b => (ushort)b)]) : null);
+        string text = glyphs ? "" : wide ? Encoding.Unicode.GetString(bytes) : MetafileFonts.Decode(bytes, _dc.Font.CharSet, ref dx, pdy ? 2 : 1);
+        DrawText(reference, text, dx, options, rect, glyphIndices: glyphs ? (wide ? Utf16Codes(bytes) : Widen(bytes)) : null);
+    }
+
+    private static ushort[] Widen(ReadOnlySpan<byte> bytes)
+    {
+        ushort[] codes = new ushort[bytes.Length];
+        for (int i = 0; i < codes.Length; i++)
+        {
+            codes[i] = bytes[i];
+        }
+
+        return codes;
     }
 
     private static ushort[] Utf16Codes(ReadOnlySpan<byte> bytes)
@@ -168,16 +183,38 @@ internal sealed partial class GdiPlayer
         }
 
         bool glyphs = (options & EtoGlyphIndex) != 0;
-        string text = glyphs ? "" : MetafileFonts.Decode(bytes, _dc.Font.CharSet);
-        DrawText(new Vector2(x, y), text, dx, options, rect, glyphs ? [.. bytes.ToArray().Select(b => (ushort)b)] : null);
+        string text = glyphs ? "" : MetafileFonts.Decode(bytes, _dc.Font.CharSet, ref dx, 1);
+        DrawText(new Vector2(x, y), text, dx, options, rect, glyphs ? Widen(bytes) : null);
         _ = offset;
     }
 
     // ---- Drawing ----
 
-    /// <summary>ExtTextOut's opaque rectangle: the background color over the logical rectangle.</summary>
-    private void OpaqueRect(RectF rect) =>
-        _canvas.FillRect(DeviceRectOf(rect), new SolidPaint(_dc.BkColor) { Antialias = !_aliased });
+    /// <summary>ExtTextOut's opaque rectangle: the background color over the logical rectangle, or the rectangle added to the path.</summary>
+    private void OpaqueRect(RectF rect)
+    {
+        if (_bracket is not null)
+        {
+            Draw(new PathBuilder().AddRect(DeviceRectOf(rect)), closed: true);
+        }
+        else
+        {
+            _canvas.FillRect(DeviceRectOf(rect), new SolidPaint(_dc.BkColor) { Antialias = !_aliased });
+        }
+    }
+
+    /// <summary>The most points text adds to path brackets in one playback.</summary>
+    private const int MaxTextPathPoints = 4 << 20;
+
+    private int _textPathPoints;
+
+    /// <summary>Adds a figure of text to the path bracket, as GDI does for TextOut between BeginPath and EndPath.</summary>
+    private void AddTextToBracket(Path figure, Matrix3x2 textToDevice)
+    {
+        Path device = figure.Transform(textToDevice);
+        AddToBracket(device, to: false);
+        _textPathPoints += device.Points.Length;
+    }
 
     private RectF DeviceRectOf(RectF rect)
     {
@@ -199,8 +236,8 @@ internal sealed partial class GdiPlayer
             OpaqueRect(opaque);
         }
 
-        int count = glyphIndices?.Length ?? text.Length;
-        if (resolved is null || count == 0)
+        int units = glyphIndices?.Length ?? text.Length;
+        if (resolved is null || units == 0)
         {
             return;
         }
@@ -231,21 +268,49 @@ internal sealed partial class GdiPlayer
         float scale = em / typeface.UnitsPerEm;
         float ascent = win.Ascent * scale, descent = -win.Descent * scale;
 
-        // The glyphs and their advances along the baseline, in logical units.
-        ushort[] glyphs = new ushort[count];
-        float[] advances = new float[count];
-        int[] clusters = new int[count];
-        for (int i = 0; i < count; i++)
+        // A LOGFONT width other than zero stretches or narrows the characters to that average width.
+        float stretch = Stretch(typeface, f, scale);
+
+        // The glyphs and their places along and across the baseline, in logical units. A surrogate pair is one glyph, which
+        // both its code units' advances move past; ETO_PDY gives each unit an advance up as well.
+        ushort[] glyphs = new ushort[units];
+        float[] advances = new float[units], rises = new float[units];
+        int[] clusters = new int[units];
+        int per = (options & EtoPdy) != 0 ? 2 : 1;
+        int count = 0;
+        for (int i = 0; i < units; i++)
         {
-            glyphs[i] = glyphIndices is not null ? glyphIndices[i]
+            int first = i;
+            Rune rune = default;
+            bool pair = glyphIndices is null && !symbol && i + 1 < units && Rune.TryCreate(text[i], text[i + 1], out rune);
+            ushort glyph = glyphIndices is not null ? glyphIndices[i]
                 : symbol ? MetafileFonts.SymbolGlyph(typeface, f.Face, text[i], resolved.Exact)
+                : pair ? typeface.GetGlyph(rune.Value)
                 : char.IsSurrogate(text[i]) ? (ushort)0 : typeface.GetGlyph(text[i]);
-            clusters[i] = i;
-            int per = (options & EtoPdy) != 0 ? 2 : 1;
-            advances[i] = dx is not null && (i * per) < dx.Length ? dx[i * per] : font.GetAdvance(glyphs[i]) + _dc.TextCharExtra;
+            float advance = 0, rise = 0;
+            bool given = dx is not null && (i * per) < dx.Length;
+            for (int u = i; given && u <= (pair ? i + 1 : i) && u * per < dx!.Length; u++)
+            {
+                advance += dx[u * per];
+                rise += per == 2 && (u * per) + 1 < dx.Length ? dx[(u * per) + 1] : 0;
+            }
+
+            glyphs[count] = glyph;
+            advances[count] = given ? advance : (font.GetAdvance(glyph) * stretch) + _dc.TextCharExtra;
+            rises[count] = rise;
+            clusters[count] = first;
+            count++;
+            i += pair ? 1 : 0;
         }
 
-        float total = advances.Sum();
+        Array.Resize(ref glyphs, count);
+        Array.Resize(ref clusters, count);
+        float total = 0;
+        for (int i = 0; i < count; i++)
+        {
+            total += advances[i];
+        }
+
         uint align = _dc.TextAlign;
         bool updateCp = (align & 1) != 0;
         Vector2 origin = updateCp ? _dc.Position : reference;
@@ -269,15 +334,19 @@ internal sealed partial class GdiPlayer
         float flipX = full.M11 < 0 && full.M12 == 0 ? -1 : 1, flipY = full.M22 < 0 && full.M21 == 0 ? -1 : 1;
         Matrix3x2 linear = new(sx.X * flipX, sx.Y * flipX, sy.X * flipY, sy.Y * flipY, 0, 0);
         float angle = -f.Escapement / 10f * MathF.PI / 180;
-        Matrix3x2 textToDevice = Matrix3x2.CreateRotation(angle) * linear * Matrix3x2.CreateTranslation(Vector2.Transform(origin, full) + Center);
+        Matrix3x2 textToDevice = Matrix3x2.CreateScale(stretch, 1) * Matrix3x2.CreateRotation(angle) * linear * Matrix3x2.CreateTranslation(Vector2.Transform(origin, full) + Center);
 
+        // Text space is narrowed by the stretch, which the transform above puts back.
         Vector2[] positions = new Vector2[count];
-        float pen = startX;
+        float pen = startX, raised = 0;
         for (int i = 0; i < count; i++)
         {
-            positions[i] = new Vector2(pen, baseline);
+            positions[i] = new Vector2(pen / stretch, baseline - raised);
             pen += advances[i];
+            raised += rises[i];
         }
+
+        float left = startX / stretch, width = total / stretch;
 
         if (updateCp)
         {
@@ -285,6 +354,40 @@ internal sealed partial class GdiPlayer
             float along = (align & 6) switch { 6 => 0, 2 => -total, _ => total };
             Vector2 move = Vector2.TransformNormal(new Vector2(along, 0), Matrix3x2.CreateRotation(angle) * new Matrix3x2(flipX, 0, 0, flipY, 0, 0));
             _dc.Position = origin + move;
+        }
+
+        GlyphRun run = GlyphRun.Create(font, glyphs, positions, glyphIndices is null ? text : null, glyphIndices is null ? clusters : default);
+        FontExtents extents = font.Extents;
+        RectF cellRect = new(left, baseline - ascent, width, ascent + descent);
+        float underThick = Math.Max(extents.UnderlineThickness, em / 20), strikeThick = Math.Max(extents.StrikeoutSize, em / 20);
+        RectF underline = new(left, baseline - extents.UnderlinePosition, width, underThick);
+        RectF strikeout = new(left, baseline - extents.StrikeoutPosition, width, strikeThick);
+        if (_bracket is not null)
+        {
+            // In a path bracket the text is outlines in the path, with the cell of an opaque background before them.
+            if (_textPathPoints > MaxTextPathPoints || count > 0x10000)
+            {
+                WarnOnce("Metafile.BadRecord", "Text in a path is too long; it is left out of the path.", key: "text-path");
+                return;
+            }
+
+            if (_dc.BkMode == 2 && (options & EtoOpaque) == 0)
+            {
+                AddTextToBracket(Path.Rect(cellRect), textToDevice);
+            }
+
+            AddTextToBracket(run.ToPath(Vector2.Zero), textToDevice);
+            if (f.Underline)
+            {
+                AddTextToBracket(Path.Rect(underline), textToDevice);
+            }
+
+            if (f.StrikeOut)
+            {
+                AddTextToBracket(Path.Rect(strikeout), textToDevice);
+            }
+
+            return;
         }
 
         int saved = _canvas.Save();
@@ -299,11 +402,10 @@ internal sealed partial class GdiPlayer
             if (_dc.BkMode == 2 && (options & EtoOpaque) == 0)
             {
                 // An opaque background mode fills the text's cell behind it.
-                _canvas.FillRect(new RectF(startX, baseline - ascent, total, ascent + descent), new SolidPaint(_dc.BkColor) { Antialias = !_aliased });
+                _canvas.FillRect(cellRect, new SolidPaint(_dc.BkColor) { Antialias = !_aliased });
             }
 
             SolidPaint paint = new(_dc.TextColor) { Antialias = !_aliased };
-            GlyphRun run = GlyphRun.Create(font, glyphs, positions, glyphIndices is null && text.Length == count ? text : null, glyphIndices is null && text.Length == count ? clusters : default);
             if (_options.TextAsPaths)
             {
                 _canvas.FillPath(run.ToPath(Vector2.Zero), paint);
@@ -313,22 +415,32 @@ internal sealed partial class GdiPlayer
                 _canvas.DrawGlyphRun(run, Vector2.Zero, paint);
             }
 
-            FontExtents extents = font.Extents;
             if (f.Underline)
             {
-                float thick = Math.Max(extents.UnderlineThickness, em / 20);
-                _canvas.FillRect(new RectF(startX, baseline - extents.UnderlinePosition, total, thick), paint);
+                _canvas.FillRect(underline, paint);
             }
 
             if (f.StrikeOut)
             {
-                float thick = Math.Max(extents.StrikeoutSize, em / 20);
-                _canvas.FillRect(new RectF(startX, baseline - extents.StrikeoutPosition, total, thick), paint);
+                _canvas.FillRect(strikeout, paint);
             }
         }
         finally
         {
             _canvas.RestoreToCount(saved);
         }
+    }
+
+    /// <summary>How much wider than the face's own the characters of a font with a width are drawn, within 1/16 to 16.</summary>
+    private static float Stretch(Typeface typeface, GdiFont font, float scale)
+    {
+        // The average character width is the xAvgCharWidth of the OS/2 table.
+        if (font.Width == 0 || !typeface.TryGetTable(new FontTag("OS/2"), out ReadOnlyMemory<byte> os2) || os2.Length < 4)
+        {
+            return 1;
+        }
+
+        float average = BinaryPrimitives.ReadInt16BigEndian(os2.Span[2..]) * scale;
+        return average > 0 ? Math.Clamp(Math.Abs((float)font.Width) / average, 1f / 16, 16) : 1;
     }
 }

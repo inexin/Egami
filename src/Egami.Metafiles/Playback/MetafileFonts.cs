@@ -127,7 +127,57 @@ internal sealed class MetafileFonts(
     /// The text of an 8-bit string in the font's character set (its Windows code page); symbol fonts keep their codes, which
     /// <see cref="SymbolGlyph"/> maps.
     /// </summary>
-    public static string Decode(ReadOnlySpan<byte> bytes, int charset)
+    public static string Decode(ReadOnlySpan<byte> bytes, int charset) => EncodingOf(charset).GetString(bytes);
+
+    /// <summary>
+    /// The text of an 8-bit string whose record gives an advance for each byte, <paramref name="per"/> values each: in a
+    /// double-byte character set the advances of a character's bytes are added up into its own, so that
+    /// <paramref name="advances"/> then has one for each character of the text.
+    /// </summary>
+    public static string Decode(ReadOnlySpan<byte> bytes, int charset, ref float[]? advances, int per)
+    {
+        Encoding encoding = EncodingOf(charset);
+        if (advances is null || advances.Length < bytes.Length * per || encoding.IsSingleByte)
+        {
+            return encoding.GetString(bytes);
+        }
+
+        Decoder decoder = encoding.GetDecoder();
+        StringBuilder text = new(bytes.Length);
+        List<float> added = new(bytes.Length * per);
+        Span<char> chars = stackalloc char[8];
+        Span<float> held = stackalloc float[2];
+        held.Clear();
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            for (int k = 0; k < per; k++)
+            {
+                held[k] += advances[(i * per) + k];
+            }
+
+            // A lead byte gives no character until its trail byte comes.
+            int n = decoder.GetChars(bytes.Slice(i, 1), chars, flush: i == bytes.Length - 1);
+            for (int c = 0; c < n; c++)
+            {
+                text.Append(chars[c]);
+                for (int k = 0; k < per; k++)
+                {
+                    added.Add(c == 0 ? held[k] : 0);
+                }
+            }
+
+            if (n > 0)
+            {
+                held.Clear();
+            }
+        }
+
+        advances = [.. added];
+        return text.ToString();
+    }
+
+    /// <summary>The encoding of a character set's Windows code page; Latin-1 for symbol fonts.</summary>
+    private static Encoding EncodingOf(int charset)
     {
         int codePage = charset switch
         {
@@ -151,11 +201,10 @@ internal sealed class MetafileFonts(
         };
         if (codePage == 0)
         {
-            return Encoding.Latin1.GetString(bytes);
+            return Encoding.Latin1;
         }
 
-        Encoding? encoding = CodePagesEncodingProvider.Instance.GetEncoding(codePage);
-        return (encoding ?? Encoding.Latin1).GetString(bytes);
+        return CodePagesEncodingProvider.Instance.GetEncoding(codePage) ?? Encoding.Latin1;
     }
 
     /// <summary>

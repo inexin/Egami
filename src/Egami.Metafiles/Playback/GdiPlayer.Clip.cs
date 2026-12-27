@@ -40,8 +40,23 @@ internal sealed partial class GdiPlayer
     {
         if (region is not null && !Sane(region))
         {
-            Insane();
-            return;
+            if (Reach(region) is Path near)
+            {
+                region = near;
+            }
+            else
+            {
+                Insane();
+                if (mode == 5)
+                {
+                    // The record replaces the clip, so the old one does not stay.
+                    _dc.Clip = null;
+                    _dc.Stacked = [];
+                    ApplyClip();
+                }
+
+                return;
+            }
         }
 
         Path current = _dc.Clip ?? Everything;
@@ -74,6 +89,71 @@ internal sealed partial class GdiPlayer
         };
         _dc.Clip = result;
         ApplyClip();
+    }
+
+    /// <summary>How far from the origin a clip's edges are brought, just within what <see cref="Sane"/> accepts.</summary>
+    private const float Far = 999_999;
+
+    /// <summary>
+    /// The part of a region that reaches very far which lies within <see cref="Far"/> of the origin: rectangles as GDI's whole
+    /// coordinate space are cut there. Null for curves and for what cannot be cut.
+    /// </summary>
+    private static Path? Reach(Path region)
+    {
+        ReadOnlySpan<Vector2> points = region.Points;
+        foreach (PathVerb verb in region.Verbs)
+        {
+            if (verb is PathVerb.Quad or PathVerb.Cubic)
+            {
+                return null;
+            }
+        }
+
+        foreach (Vector2 point in points)
+        {
+            if (!float.IsFinite(point.X) || !float.IsFinite(point.Y))
+            {
+                return null;
+            }
+        }
+
+        // Upright edges stay where they are when their ends are cut one by one; slanted ones need a path operation.
+        PathBuilder clamped = new();
+        Vector2 last = default, start = default;
+        bool upright = true;
+        int p = 0;
+        foreach (PathVerb verb in region.Verbs)
+        {
+            if (verb == PathVerb.Close)
+            {
+                upright &= last.X == start.X || last.Y == start.Y;
+                last = start;
+                clamped.Close();
+                continue;
+            }
+
+            Vector2 to = points[p++], near = Vector2.Clamp(to, new Vector2(-Far), new Vector2(Far));
+            if (verb == PathVerb.Move)
+            {
+                start = to;
+                clamped.MoveTo(near);
+            }
+            else
+            {
+                upright &= last.X == to.X || last.Y == to.Y;
+                clamped.LineTo(near);
+            }
+
+            last = to;
+        }
+
+        if (upright)
+        {
+            return clamped.ToPath(region.FillRule);
+        }
+
+        Path box = Path.Rect(new RectF(-Far, -Far, 2 * Far, 2 * Far));
+        return PathOverlaps.Fits(region, box) && region.Intersect(box) is Path cut && Sane(cut) ? cut : null;
     }
 
     /// <summary>A logical rectangle as a device region: whole pixels, the right and bottom edges excluded.</summary>
@@ -116,7 +196,10 @@ internal sealed partial class GdiPlayer
     /// <summary>A WMF region object selected as the clip (it replaces the clip).</summary>
     private void SelectClipRegion(Path logical) => CombineClip(logical.Transform(Full), 5);
 
-    /// <summary>An EMF RegionData (RGNDATAHEADER and rectangles) in reference device units, as a device-space path; null when empty or broken.</summary>
+    /// <summary>
+    /// An EMF RegionData (RGNDATAHEADER and rectangles) in reference device units, as a device-space path: empty for a region
+    /// with no area, null when the data is broken.
+    /// </summary>
     private Path? RegionData(ReadOnlySpan<byte> data, Matrix3x2 transform, bool clip = false)
     {
         if (data.Length < 32)
@@ -139,7 +222,7 @@ internal sealed partial class GdiPlayer
 
         if (builder.IsEmpty)
         {
-            return null;
+            return Reading.MetafileReader.U32(data, 8) <= (uint)((data.Length - 32) / 16) ? Path.Empty : null;
         }
 
         Path rects = builder.ToPath(FillRule.NonZero).Transform(transform);
@@ -209,9 +292,15 @@ internal sealed partial class GdiPlayer
         }
 
         Vector2 d = Vector2.Abs(Vector2.TransformNormal(size, Full));
-        if (Shrink(region, d) is Path inner && PathOverlaps.Fits(region, inner))
+        if (d.X <= 0 || d.Y <= 0)
         {
-            FillRegion(region.Difference(inner), brush);
+            return;
+        }
+
+        if (PathOverlaps.Resolve(region, 0.01f, out _) is Path outline && Edges(outline, d) is Path strips
+            && PathOverlaps.Fits(outline, strips))
+        {
+            FillRegion(outline.Intersect(strips), brush);
         }
         else
         {
@@ -220,24 +309,63 @@ internal sealed partial class GdiPlayer
     }
 
     /// <summary>
-    /// The part of a region at least <paramref name="d"/> inside it: the region intersected with itself moved each way. Null when
-    /// that is too costly to work out.
+    /// What lies within <paramref name="d"/> of a region's outline, across and down: the strips a frame is cut from, so that the
+    /// part of the region farther inside is what stays clear (measured against FrameRgn). Null for curved outlines.
     /// </summary>
-    private static Path? Shrink(Path region, Vector2 d)
+    private static Path? Edges(Path outline, Vector2 d)
     {
-        Path inner = region;
-        foreach (Vector2 by in (ReadOnlySpan<Vector2>)[new(d.X, 0), new(-d.X, 0), new(0, d.Y), new(0, -d.Y)])
+        PathBuilder strips = new();
+        ReadOnlySpan<Vector2> points = outline.Points;
+        Vector2 start = default, last = default;
+        int p = 0;
+        foreach (PathVerb verb in outline.Verbs)
         {
-            Path moved = region.Transform(Matrix3x2.CreateTranslation(by));
-            if (!PathOverlaps.Fits(inner, moved))
+            switch (verb)
             {
-                return null;
+                case PathVerb.Move:
+                    Strip(strips, last, start, d);
+                    start = last = points[p++];
+                    break;
+                case PathVerb.Line:
+                    Strip(strips, last, points[p], d);
+                    last = points[p++];
+                    break;
+                case PathVerb.Close:
+                    Strip(strips, last, start, d);
+                    last = start;
+                    break;
+                default:
+                    return null;
             }
-
-            inner = inner.Intersect(moved);
         }
 
-        return inner;
+        Strip(strips, last, start, d);
+        return strips.ToPath(FillRule.NonZero);
+    }
+
+    /// <summary>The area a box of half size <paramref name="d"/> sweeps along an edge: the hull of its corners at both ends.</summary>
+    private static void Strip(PathBuilder strips, Vector2 from, Vector2 to, Vector2 d)
+    {
+        if (from == to)
+        {
+            return;
+        }
+
+        // From left to right, so that the hull's corners come in one order whichever way the edge runs.
+        if (to.X < from.X || (to.X == from.X && to.Y < from.Y))
+        {
+            (from, to) = (to, from);
+        }
+
+        Vector2 up = new(d.X, -d.Y);
+        if (to.Y >= from.Y)
+        {
+            strips.MoveTo(from - d).LineTo(from + up).LineTo(to + up).LineTo(to + d).LineTo(to - up).LineTo(from - up).Close();
+        }
+        else
+        {
+            strips.MoveTo(from - d).LineTo(to - d).LineTo(to + up).LineTo(to + d).LineTo(from + d).LineTo(from - up).Close();
+        }
     }
 
     private void TooCostly() =>

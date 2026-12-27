@@ -15,6 +15,12 @@ internal sealed partial class GdiPlayer
     /// <summary>The path EndPath closed, in device space, until a path operation uses it.</summary>
     private PathBuilder? _path;
 
+    /// <summary>
+    /// Whether the bracket's last figure ends at the current position, so that LineTo and the other "To" records go on with it.
+    /// Every other figure, MoveTo and CloseFigure end it (measured with GetPath).
+    /// </summary>
+    private bool _figureOpen;
+
     private FillRule Rule => _dc.PolyFillMode == 2 ? FillRule.NonZero : FillRule.EvenOdd;
 
     // ---- Paint ----
@@ -51,7 +57,7 @@ internal sealed partial class GdiPlayer
         GdiBrush brush = _dc.Brush;
         return brush.Style switch
         {
-            GdiBrush.Solid => RopPaint(brush.Color),
+            GdiBrush.Solid => RopPaint(ColorOf(brush)),
             GdiBrush.Null => null,
             _ => PatternPaint(brush),
         };
@@ -64,7 +70,7 @@ internal sealed partial class GdiPlayer
         stroke = Egami.Drawing.Stroke.Hairline;
         paint = null!;
         dashes = null;
-        if (pen.Style == GdiPen.Null || RopPaint(pen.Color) is not Paint p)
+        if (pen.Style == GdiPen.Null || RopPaint(ColorOf(pen)) is not Paint p)
         {
             return false;
         }
@@ -114,12 +120,15 @@ internal sealed partial class GdiPlayer
 
     // ---- Drawing in device space ----
 
-    /// <summary>Fills (when closed) and strokes a figure given in device space, or adds it to the open path bracket.</summary>
-    private void Draw(PathBuilder device, bool closed, bool fill = true)
+    /// <summary>
+    /// Fills (when closed) and strokes a figure given in device space, or adds it to the open path bracket; <paramref name="to"/>
+    /// for the records that draw on from the current position.
+    /// </summary>
+    private void Draw(PathBuilder device, bool closed, bool fill = true, bool to = false)
     {
         if (_bracket is not null)
         {
-            Continue(_bracket, device.ToPath());
+            AddToBracket(device.ToPath(), to);
             return;
         }
 
@@ -139,20 +148,21 @@ internal sealed partial class GdiPlayer
     }
 
     /// <summary>
-    /// Adds a figure to the path bracket; one that starts where the bracket's current figure ends (LineTo, PolylineTo,
-    /// PolyBezierTo, ArcTo) continues that figure instead of starting a new one, as GDI builds paths.
+    /// Adds a path to the bracket. Its first figure goes on with the bracket's last one when both are drawn from the current
+    /// position, as GDI builds paths.
     /// </summary>
-    private static void Continue(PathBuilder bracket, Path path)
+    private void AddToBracket(Path path, bool to)
     {
+        PathBuilder bracket = _bracket!;
         ReadOnlySpan<Vector2> points = path.Points;
         int p = 0;
-        bool first = true;
+        bool join = to && _figureOpen && !bracket.IsEmpty, first = true, open = false;
         foreach (PathVerb verb in path.Verbs)
         {
             switch (verb)
             {
                 case PathVerb.Move:
-                    if (!(first && !bracket.IsEmpty && Vector2.DistanceSquared(bracket.CurrentPoint, points[p]) <= 1f))
+                    if (!(first && join))
                     {
                         bracket.MoveTo(points[p]);
                     }
@@ -176,7 +186,10 @@ internal sealed partial class GdiPlayer
             }
 
             first = false;
+            open = verb != PathVerb.Close;
         }
+
+        _figureOpen = to && open;
     }
 
     /// <summary>Strokes a device-space path with the current pen; an opaque background fills the gaps of a styled pen first.</summary>
@@ -325,9 +338,10 @@ internal sealed partial class GdiPlayer
 
         Vector2 first = center + (radii * new Vector2(MathF.Cos(a0 * MathF.PI / 180), MathF.Sin(a0 * MathF.PI / 180)));
         PathBuilder logical = new();
+        Vector2 from = _dc.Position;
         if (kind == 3)
         {
-            logical.MoveTo(_dc.Position).LineTo(first);
+            logical.MoveTo(from).LineTo(first);
         }
         else if (kind == 2)
         {
@@ -351,7 +365,41 @@ internal sealed partial class GdiPlayer
         }
 
         Path device = logical.ToPath().Transform(Full * Matrix3x2.CreateTranslation(Center));
-        Draw(new PathBuilder().AddPath(device), closed: kind is 1 or 2);
+        Draw(kind == 3 ? FromPosition(device, from) : new PathBuilder().AddPath(device), closed: kind is 1 or 2, to: kind == 3);
+    }
+
+    /// <summary>A path that starts at the current position, its first point placed as LineTo places it.</summary>
+    private PathBuilder FromPosition(Path device, Vector2 position)
+    {
+        PathBuilder builder = new();
+        ReadOnlySpan<Vector2> points = device.Points;
+        int p = 0;
+        foreach (PathVerb verb in device.Verbs)
+        {
+            switch (verb)
+            {
+                case PathVerb.Move:
+                    builder.MoveTo(p == 0 ? Dev(position) + Center : points[p]);
+                    p++;
+                    break;
+                case PathVerb.Line:
+                    builder.LineTo(points[p++]);
+                    break;
+                case PathVerb.Quad:
+                    builder.QuadTo(points[p], points[p + 1]);
+                    p += 2;
+                    break;
+                case PathVerb.Cubic:
+                    builder.CubicTo(points[p], points[p + 1], points[p + 2]);
+                    p += 3;
+                    break;
+                case PathVerb.Close:
+                    builder.Close();
+                    break;
+            }
+        }
+
+        return builder;
     }
 
     /// <summary>Adds an elliptical arc continuing the current contour.</summary>
@@ -396,10 +444,11 @@ internal sealed partial class GdiPlayer
 
         Vector2 radii = new(radius);
         Vector2 first = center + (radii * new Vector2(MathF.Cos(-start * MathF.PI / 180), MathF.Sin(-start * MathF.PI / 180)));
-        PathBuilder logical = new PathBuilder().MoveTo(_dc.Position).LineTo(first);
+        Vector2 from = _dc.Position;
+        PathBuilder logical = new PathBuilder().MoveTo(from).LineTo(first);
         AddArc(logical, center, radii, -start, -sweep);
         _dc.Position = center + (radii * new Vector2(MathF.Cos(-(start + sweep) * MathF.PI / 180), MathF.Sin(-(start + sweep) * MathF.PI / 180)));
-        Draw(new PathBuilder().AddPath(logical.ToPath().Transform(Full * Matrix3x2.CreateTranslation(Center))), closed: false);
+        Draw(FromPosition(logical.ToPath().Transform(Full * Matrix3x2.CreateTranslation(Center)), from), closed: false, to: true);
     }
 
     private PathBuilder Points(ReadOnlySpan<Vector2> points, bool close, PathBuilder? into = null)
@@ -433,11 +482,11 @@ internal sealed partial class GdiPlayer
         }
     }
 
-    private void Polyline(ReadOnlySpan<Vector2> points)
+    private void Polyline(ReadOnlySpan<Vector2> points, bool to = false)
     {
         if (points.Length >= 2)
         {
-            Draw(Points(points, close: false), closed: false);
+            Draw(Points(points, close: false), closed: false, to: to);
         }
     }
 
@@ -450,7 +499,7 @@ internal sealed partial class GdiPlayer
 
         Vector2[] all = [_dc.Position, .. points];
         _dc.Position = points[^1];
-        Polyline(all);
+        Polyline(all, to: true);
     }
 
     private void PolyPolygon(IReadOnlyList<Vector2[]> polygons)
@@ -495,10 +544,11 @@ internal sealed partial class GdiPlayer
         }
 
         Vector2 c = Center;
-        PathBuilder builder = new PathBuilder().MoveTo(Vector2.Transform(all[0], Full) + c);
+        // The curves' ends are placed as lines' ends are, so that lines and curves of one figure meet.
+        PathBuilder builder = new PathBuilder().MoveTo(Dev(all[0]) + c);
         for (int i = 1; i + 2 < all.Length; i += 3)
         {
-            builder.CubicTo(Vector2.Transform(all[i], Full) + c, Vector2.Transform(all[i + 1], Full) + c, Vector2.Transform(all[i + 2], Full) + c);
+            builder.CubicTo(Vector2.Transform(all[i], Full) + c, Vector2.Transform(all[i + 1], Full) + c, Dev(all[i + 2]) + c);
         }
 
         if (to)
@@ -506,14 +556,14 @@ internal sealed partial class GdiPlayer
             _dc.Position = all[^1];
         }
 
-        Draw(builder, closed: false);
+        Draw(builder, closed: false, to: to);
     }
 
     /// <summary>PolyDraw: PT_MOVETO 6, PT_LINETO 2, PT_BEZIERTO 4, each optionally with PT_CLOSEFIGURE 1.</summary>
     private void PolyDraw(ReadOnlySpan<Vector2> points, ReadOnlySpan<byte> types)
     {
         Vector2 c = Center;
-        PathBuilder builder = new PathBuilder().MoveTo(Vector2.Transform(_dc.Position, Full) + c);
+        PathBuilder builder = new PathBuilder().MoveTo(Dev(_dc.Position) + c);
         int n = Math.Min(points.Length, types.Length);
         for (int i = 0; i < n; i++)
         {
@@ -542,7 +592,7 @@ internal sealed partial class GdiPlayer
             _dc.Position = points[i];
         }
 
-        Draw(builder, closed: false);
+        Draw(builder, closed: false, to: true);
     }
 
     private void LineTo(Vector2 to)
@@ -552,12 +602,13 @@ internal sealed partial class GdiPlayer
         if (_bracket is not null)
         {
             Vector2 c = Center;
-            if (_bracket.IsEmpty)
+            if (!_figureOpen || _bracket.IsEmpty)
             {
                 _bracket.MoveTo(Dev(from) + c);
             }
 
             _bracket.LineTo(Dev(to) + c);
+            _figureOpen = true;
             return;
         }
 
@@ -566,11 +617,9 @@ internal sealed partial class GdiPlayer
 
     private void MoveTo(Vector2 to)
     {
+        // The bracket gets the point with the next figure drawn from it.
         _dc.Position = to;
-        if (_bracket is not null)
-        {
-            _bracket.MoveTo(Dev(to) + Center);
-        }
+        _figureOpen = false;
     }
 
     private void SetPixel(Vector2 at, Rgba8 color)
@@ -581,7 +630,11 @@ internal sealed partial class GdiPlayer
 
     // ---- Path brackets ----
 
-    private void BeginPath() => _bracket = new PathBuilder();
+    private void BeginPath()
+    {
+        _bracket = new PathBuilder();
+        _figureOpen = false;
+    }
 
     private void EndPath()
     {
@@ -589,7 +642,11 @@ internal sealed partial class GdiPlayer
         _bracket = null;
     }
 
-    private void CloseFigure() => _bracket?.Close();
+    private void CloseFigure()
+    {
+        _bracket?.Close();
+        _figureOpen = false;
+    }
 
     private void AbortPath()
     {
@@ -618,6 +675,11 @@ internal sealed partial class GdiPlayer
             return;
         }
 
+        if (stroke)
+        {
+            path = CloseFigures(path);
+        }
+
         if (BrushPaint() is Paint brush)
         {
             _canvas.FillPath(path, brush);
@@ -627,6 +689,39 @@ internal sealed partial class GdiPlayer
         {
             StrokeDevice(path);
         }
+    }
+
+    /// <summary>The path with every open figure closed, as StrokeAndFillPath draws it ([MS-EMF] 2.3.5.38).</summary>
+    private static Path CloseFigures(Path path)
+    {
+        PathBuilder builder = new();
+        ReadOnlySpan<Vector2> points = path.Points;
+        int p = 0;
+        foreach (PathVerb verb in path.Verbs)
+        {
+            switch (verb)
+            {
+                case PathVerb.Move:
+                    builder.Close().MoveTo(points[p++]);
+                    break;
+                case PathVerb.Line:
+                    builder.LineTo(points[p++]);
+                    break;
+                case PathVerb.Quad:
+                    builder.QuadTo(points[p], points[p + 1]);
+                    p += 2;
+                    break;
+                case PathVerb.Cubic:
+                    builder.CubicTo(points[p], points[p + 1], points[p + 2]);
+                    p += 3;
+                    break;
+                case PathVerb.Close:
+                    builder.Close();
+                    break;
+            }
+        }
+
+        return builder.Close().ToPath(path.FillRule);
     }
 
     private void StrokePath()
