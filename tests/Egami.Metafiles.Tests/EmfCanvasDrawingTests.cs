@@ -23,6 +23,56 @@ public class EmfCanvasDrawingTests
         Assert.True(mean < 1.5, $"mean {mean:F3}, max {max}, over {over}");
     }
 
+    // Pixels far into a blur's falloff show its width, which a mean difference would hide.
+    private static void AssertBlursAs(Action<Canvas> draw)
+    {
+        byte[] file = EmfCanvasTests.Write(draw);
+        using Raster<Rgba8> direct = EmfCanvasTests.Direct(draw), played = EmfCanvasTests.Play(file);
+        (double mean, int max, int over) = EmfCanvasTests.Difference(direct, played);
+        Assert.True(max < 16, $"mean {mean:F3}, max {max}, over {over}");
+    }
+
+    private static void BlurredSquare(Canvas c)
+    {
+        c.SaveLayer(new LayerOptions { Filter = o => o.Blur(8) });
+        c.FillRect(new RectF(50, 30, 60, 40), new Rgba8(0, 0, 0, 255));
+        c.Restore();
+    }
+
+    [Fact]
+    public void ALayersFilterBlursAsWideAsOnARasterCanvas() => AssertBlursAs(BlurredSquare);
+
+    [Fact]
+    public void ALayersBackdropFilterBlursAsWideAsOnARasterCanvas() => AssertBlursAs(c =>
+    {
+        c.FillRect(new RectF(0, 0, 80, H), new Rgba8(0, 0, 0, 255));
+        c.SaveLayer(new LayerOptions { Backdrop = o => o.Blur(8) });
+        c.Restore();
+    });
+
+    [Fact]
+    public void AFilteredLayerInsideAnotherLayerImageKeepsItsBlurWidth() => AssertBlursAs(c =>
+    {
+        c.SaveLayer(new LayerOptions { Opacity = 0.5f });
+        BlurredSquare(c);
+        c.Restore();
+    });
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(0L)]
+    public void ABlendingCallOverAFilteredLayerKeepsItsBlurWidth(long? replaysBeforeBackdrop) => AssertBlursAs(c =>
+    {
+        if (c is EmfCanvas emf)
+        {
+            emf.ReplaysBeforeBackdrop = replaysBeforeBackdrop;
+        }
+
+        c.Clear(new Rgba8(255, 255, 255, 255));
+        BlurredSquare(c);
+        c.FillRect(new RectF(30, 20, 100, 60), new SolidPaint(new Rgba8(200, 200, 200, 255)) { BlendMode = BlendMode.Multiply });
+    });
+
     [Fact]
     public void ALayerThatIsNotIsolatedBlendsWithWhatIsBeneathIt()
     {

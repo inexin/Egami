@@ -16,6 +16,10 @@ public sealed partial class EmfCanvas
     private string? _recordReason;
     private bool _recordBackdrop;
 
+    // Whether a layer with a filter or a backdrop filter is in the recording: a filter's sizes are in pixels, so the image is
+    // then drawn at one pixel per device unit.
+    private bool _recordFiltered;
+
     // Whether the layer being recorded is not isolated, so that what blends in it blends with what is beneath the call, and
     // whether its image may leave less there than there was.
     private bool _recordNonIsolated;
@@ -72,6 +76,7 @@ public sealed partial class EmfCanvas
             _foldable = false;
             bool blends = options.BlendMode != BlendMode.SourceOver || options.Backdrop is not null;
             Note(blends);
+            _recordFiltered |= options.Filter is not null || options.Backdrop is not null;
             if (_containedAt == 0 && !blends && options.Isolated)
             {
                 _containedAt = _recordDepth;
@@ -128,6 +133,7 @@ public sealed partial class EmfCanvas
         _recorder.SaveLayer(options);
         _recordDepth = 1;
         _plain = reason is null;
+        _recordFiltered = options.Filter is not null || options.Backdrop is not null;
         (_blends, _anyBlends, _containedAt) = (false, false, 0);
         _recordReason = reason ?? "an isolated layer with a blend mode inside";
         _recordBackdrop = options.BlendMode != BlendMode.SourceOver || options.Backdrop is not null;
@@ -204,7 +210,7 @@ public sealed partial class EmfCanvas
                 c.SetMatrix(under);
                 picture.Playback(c);
             });
-            Fallback(null, 0, picture.Playback, _recordReason!, backdrop: backdrop, removes: _recordRemoves);
+            Fallback(null, 0, picture.Playback, _recordReason!, backdrop: backdrop, removes: _recordRemoves, filtered: _recordFiltered);
             return;
         }
 
@@ -271,9 +277,10 @@ public sealed partial class EmfCanvas
     /// writes it in device coordinates: over the local bounds given (grown by an outset in device units), or over the whole clip.
     /// With bounds, <paramref name="draw"/> draws in local coordinates; without, in device coordinates. A call whose result depends
     /// on what is beneath it (a blend mode other than source-over, a backdrop filter) is drawn over everything drawn before it,
-    /// replayed, and the image replaces those pixels (EMF+ CompositingModeSourceCopy).
+    /// replayed, and the image replaces those pixels (EMF+ CompositingModeSourceCopy). A <paramref name="filtered"/> call is a
+    /// layer whose picture was remembered last: it is drawn at one pixel per device unit, and its image is remembered instead.
     /// </summary>
-    private void Fallback(RectF? localBounds, float outset, Action<Canvas> draw, string what, bool plus = true, bool backdrop = false, bool gdi = true, bool removes = false)
+    private void Fallback(RectF? localBounds, float outset, Action<Canvas> draw, string what, bool plus = true, bool backdrop = false, bool gdi = true, bool removes = false, bool filtered = false)
     {
         if (!plus && !_gdi)
         {
@@ -309,18 +316,19 @@ public sealed partial class EmfCanvas
                 draw(c);
             };
             int before = _history.Count - 1; // the call itself is the last one remembered
+            float scale = filtered ? 1 : Options.FallbackScale;
             image = RasterizeFallback(
                 !backdrop ? call : c =>
                 {
                     DrawBackdrop(c, before);
                     call(c);
                 },
-                Options.FallbackScale);
+                scale);
 
             // What the call may take away from the backdrop, GDI's records can only cover: that needs to know where it was.
             if (backdrop && removes && gdi && _gdi)
             {
-                beneath = RasterizeFallback(c => DrawBackdrop(c, before), Options.FallbackScale);
+                beneath = RasterizeFallback(c => DrawBackdrop(c, before), scale);
             }
         }
         finally
@@ -338,6 +346,10 @@ public sealed partial class EmfCanvas
         using (beneath?.Image)
         {
             WriteImage(image.Image, image.DeviceBounds, plus && _plus, gdi && _gdi, backdrop, beneath?.Image);
+            if (filtered)
+            {
+                RememberImage(image.Image, image.DeviceBounds, backdrop);
+            }
         }
 
         // A warning when a reader of the file gets the image: always but when only the GDI copy of an exact EMF+ drawing is one.

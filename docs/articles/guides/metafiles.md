@@ -111,7 +111,8 @@ A layer with only an opacity whose shapes cover no pixel in common is written as
 Sweep and two-point conical gradients, gradients mixed in other spaces or transparent past their ends, clamped image
 paints, other blend modes, blurs, meshes, and any other layer with opacity, blending, filters or masks are drawn by Egami
 as an image at `FallbackScale` times the resolution and placed in the file, with one `Metafile.FallbackImage` warning in
-`Warnings` for each kind. A call that blends with what is beneath it (a blend mode, a backdrop filter) is drawn over
+`Warnings` for each kind. An image that holds a layer with a filter or a backdrop filter is drawn at one pixel per device
+unit instead, whatever `FallbackScale` is, so that a blur is as wide as on a raster canvas. A call that blends with what is beneath it (a blend mode, a backdrop filter) is drawn over
 everything drawn before it, and its image replaces those pixels.
 
 EMF+ readers may fill every path even-odd, so a nonzero path that overlaps itself is written as contours that do not. A path

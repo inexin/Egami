@@ -1,6 +1,7 @@
 using System.Numerics;
 
 using Egami.Drawing;
+using Egami.Formats.Png;
 using Egami.Operations;
 using Egami.Pixels;
 
@@ -56,6 +57,25 @@ public sealed partial class EmfCanvas
     }
 
     /// <summary>
+    /// Remembers, in place of the last call, the image written for it, so that what is replayed beneath a later call is what the
+    /// file holds. The image is kept as a PNG, which takes about the room it takes in the file.
+    /// </summary>
+    private void RememberImage(Raster<RgbaF32> image, RectF device, bool replace)
+    {
+        using Raster<Rgba8> rgba = image.As<Rgba8>();
+        using MemoryStream stream = new();
+        rgba.Save(stream, PngFormat.Info, new PngWriterOptions { FirstFrameOnly = true });
+        byte[] png = stream.ToArray();
+        SolidPaint paint = new(new Rgba8(255, 255, 255, 255)) { BlendMode = replace ? BlendMode.Source : BlendMode.SourceOver };
+        _history[^1] = (c, under) =>
+        {
+            using Raster kept = Raster.Load(png);
+            c.SetMatrix(under);
+            c.DrawImage(kept, device, paint: paint);
+        };
+    }
+
+    /// <summary>
     /// Notes a paint that blurs. Only the canvas of <see cref="Canvas.RasterizeFallback"/> widens a blur by the fallback scale, so
     /// at a scale other than 1 the history of a picture with one is replayed there, not kept.
     /// </summary>
@@ -73,11 +93,14 @@ public sealed partial class EmfCanvas
             return;
         }
 
-        // The fallback's pixels are those of the kept raster, shifted by whole pixels: they are copied, not sampled.
+        // At the fallback scale, the fallback's pixels are those of the kept raster, shifted by whole pixels: they are copied, not
+        // sampled. A fallback at one pixel per device unit samples them.
         Matrix3x2 under = canvas.Matrix;
-        canvas.SetMatrix(Matrix3x2.CreateTranslation(under.M31, under.M32));
+        float scale = Options.FallbackScale;
+        bool same = under.M11 == scale;
+        canvas.SetMatrix(same ? Matrix3x2.CreateTranslation(under.M31, under.M32) : Matrix3x2.CreateScale(1 / scale) * under);
         RectF all = new(0, 0, kept.Width, kept.Height);
-        canvas.DrawImage(kept, all, all, Unsampled);
+        canvas.DrawImage(kept, all, all, same ? Unsampled : null);
         canvas.SetMatrix(under);
     }
 
