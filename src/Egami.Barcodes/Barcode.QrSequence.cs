@@ -25,6 +25,7 @@ public sealed partial class Barcode
     {
         ArgumentNullException.ThrowIfNull(text);
         CheckQrCount(count);
+        CheckQrLength(text.Length, count, nameof(text));
         Encoding encoding;
         bool kanji = false;
         int eci = 0;
@@ -70,6 +71,7 @@ public sealed partial class Barcode
     public static IReadOnlyList<Barcode> QrSequence(ReadOnlySpan<byte> data, int count, QrOptions? options = null)
     {
         CheckQrCount(count);
+        CheckQrLength(data.Length, count, nameof(data));
         return QrParts(data.ToArray(), [.. Enumerable.Range(0, data.Length + 1)], count, kanji: false, eci: 0, options, nameof(data));
     }
 
@@ -78,6 +80,17 @@ public sealed partial class Barcode
         if (count is < 2 or > 16)
         {
             throw new ArgumentOutOfRangeException(nameof(count), count, "A QR Code sequence has 2 to 16 symbols.");
+        }
+    }
+
+    /// <summary>The most data bits of a symbol, version 40 at level L; a byte of data takes more than three of them.</summary>
+    private const int MostQrBits = 2956 * 8;
+
+    private static void CheckQrLength(int length, int count, string parameter)
+    {
+        if (length > (long)count * MostQrBits / 3)
+        {
+            throw new ArgumentException($"The data does not fit in {count} QR Codes.", parameter);
         }
     }
 
@@ -95,7 +108,7 @@ public sealed partial class Barcode
         int Bits(int start, int end) =>
             QrEncoder.Bits(new QrEncoder.Input(data[start..end], kanji, eci, Gs1: false, (0, count, parity)), range).Count;
 
-        List<(int Start, int End)> parts = Split(cuts, count, Bits, parameter);
+        List<(int Start, int End)> parts = Split(cuts, count, Bits, MostQrBits, limit => limit / 3, parameter);
         var symbols = new List<Barcode>(count);
         for (int i = 0; i < parts.Count; i++)
         {
@@ -120,9 +133,10 @@ public sealed partial class Barcode
     /// <summary>
     /// Splits data at the given cuts into <paramref name="count"/> non-empty parts whose largest cost is as small as the greedy
     /// split finds: the least cost limit at which parts filled up to it, in order, need no more than <paramref name="count"/>,
-    /// then the largest parts halved until there are that many.
+    /// then the largest parts halved until there are that many. No limit is above <paramref name="mostCost"/>, what one symbol
+    /// holds, and <paramref name="mostLength"/> gives the longest part that can stay within a limit.
     /// </summary>
-    internal static List<(int Start, int End)> Split(List<int> cuts, int count, Func<int, int, int> cost, string parameter)
+    internal static List<(int Start, int End)> Split(List<int> cuts, int count, Func<int, int, int> cost, int mostCost, Func<int, int> mostLength, string parameter)
     {
         if (cuts.Count - 1 < count)
         {
@@ -132,11 +146,19 @@ public sealed partial class Barcode
         List<(int, int)>? Greedy(int limit)
         {
             var parts = new List<(int, int)>();
-            int from = 0;
+            int from = 0, longest = mostLength(limit);
             while (from < cuts.Count - 1)
             {
-                // The furthest cut whose part stays within the limit; at least one step.
+                // The furthest cut whose part stays within the limit; at least one step. No part is measured that is much longer
+                // than any that could fit.
                 int lo = from + 1, hi = cuts.Count - 1;
+                if (cuts[hi] - cuts[from] > longest)
+                {
+                    int at = cuts.BinarySearch(cuts[from] + longest);
+                    hi = Math.Max(lo, at >= 0 ? at : ~at);
+                    hi = Math.Min(hi, cuts.Count - 1);
+                }
+
                 while (lo < hi)
                 {
                     int mid = (lo + hi + 1) / 2;
@@ -166,40 +188,33 @@ public sealed partial class Barcode
             return parts;
         }
 
-        // A part may cost more than the whole (segments are chosen per part), so the search starts from a limit every part
-        // meets, where the greedy split always succeeds; the limit it ends at is one the split met.
-        int low = 1, high = int.MaxValue;
+        // A part may cost more than the whole (segments are chosen per part), so the search starts from the largest limit a
+        // symbol allows; the limit it ends at is one the split met.
+        int low = 1, high = mostCost;
+        List<(int From, int To)>? steps = Greedy(high) ?? throw new ArgumentException($"The data does not fit in {count} symbols.", parameter);
         while (low < high)
         {
             int mid = low + ((high - low) / 2);
-            if (Greedy(mid) is null)
+            if (Greedy(mid) is { } met)
             {
-                low = mid + 1;
+                (high, steps) = (mid, met);
             }
             else
             {
-                high = mid;
+                low = mid + 1;
             }
         }
 
-        List<(int From, int To)> steps = Greedy(low)!;
-        while (steps.Count < count)
+        // Halve the longest part, the first of equals, until there are enough.
+        var widest = new PriorityQueue<(int From, int To), (int, int)>(steps.Select(s => (s, (s.From - s.To, s.From))));
+        while (widest.Count < count)
         {
-            int widest = 0;
-            for (int i = 1; i < steps.Count; i++)
-            {
-                if (steps[i].To - steps[i].From > steps[widest].To - steps[widest].From)
-                {
-                    widest = i;
-                }
-            }
-
-            (int a, int b) = steps[widest];
+            (int a, int b) = widest.Dequeue();
             int middle = (a + b) / 2;
-            steps[widest] = (a, middle);
-            steps.Insert(widest + 1, (middle, b));
+            widest.Enqueue((a, middle), (a - middle, a));
+            widest.Enqueue((middle, b), (middle - b, middle));
         }
 
-        return [.. steps.Select(s => (cuts[s.From], cuts[s.To]))];
+        return [.. widest.UnorderedItems.Select(item => item.Element).Order().Select(s => (cuts[s.From], cuts[s.To]))];
     }
 }

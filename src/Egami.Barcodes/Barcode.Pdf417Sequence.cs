@@ -26,6 +26,7 @@ public sealed partial class Barcode
     {
         ArgumentNullException.ThrowIfNull(text);
         CheckPdf417Count(count);
+        CheckPdf417Length(text.Length, count, nameof(text));
         bool latin1 = !text.AsSpan().ContainsAnyExceptInRange('\0', '\xFF');
         Encoding encoding = latin1 ? Encoding.Latin1 : Encoding.UTF8;
         var bytes = new List<byte>();
@@ -56,6 +57,7 @@ public sealed partial class Barcode
     public static IReadOnlyList<Barcode> Pdf417Sequence(ReadOnlySpan<byte> data, int count, Pdf417Options? options = null, MacroPdf417Options? macro = null)
     {
         CheckPdf417Count(count);
+        CheckPdf417Length(data.Length, count, nameof(data));
         return Pdf417Parts(data.ToArray(), [.. Enumerable.Range(0, data.Length + 1)], count, 0, options, macro, nameof(data));
     }
 
@@ -67,6 +69,17 @@ public sealed partial class Barcode
         }
     }
 
+    /// <summary>The most data codewords of a PDF417 symbol; none holds more than three bytes of data.</summary>
+    private const int Pdf417Codewords = 929;
+
+    private static void CheckPdf417Length(int length, int count, string parameter)
+    {
+        if (length > (long)count * Pdf417Codewords * 3)
+        {
+            throw new ArgumentException($"The data does not fit in {count} PDF417 symbols.", parameter);
+        }
+    }
+
     private static List<Barcode> Pdf417Parts(byte[] data, List<int> cuts, int count, int eci, Pdf417Options? options, MacroPdf417Options? macro, string parameter)
     {
         options ??= Pdf417Options.Default;
@@ -74,7 +87,7 @@ public sealed partial class Barcode
         string fileId = macro.FileId ?? HashId(data);
         byte[]? fileName = macro.FileName is string name ? Encoding.ASCII.GetBytes(name) : null;
         int blockLength = Pdf417Encoder.Macro(0, count, fileId, fileName, macro.SegmentCount).Count;
-        List<(int Start, int End)> parts = Split(cuts, count, (start, end) => Pdf417Encoder.HighLevel(data[start..end], eci).Count + blockLength, parameter);
+        List<(int Start, int End)> parts = Split(cuts, count, (start, end) => Pdf417Encoder.HighLevel(data[start..end], eci).Count + blockLength, Pdf417Codewords, limit => 3 * limit, parameter);
         var symbols = new List<Barcode>(count);
         for (int i = 0; i < parts.Count; i++)
         {

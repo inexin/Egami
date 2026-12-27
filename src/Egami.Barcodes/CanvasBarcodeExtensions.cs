@@ -51,7 +51,8 @@ public static class CanvasBarcodeExtensions
         bool snap = Snaps(canvas, matrix);
         if (snap)
         {
-            float pixelsX = MathF.Floor(module * MathF.Abs(matrix.M11)), pixelsY = MathF.Floor(module * MathF.Abs(matrix.M22));
+            // A module that fits exactly may come out a hair under a whole number of pixels.
+            float pixelsX = MathF.Floor((module * MathF.Abs(matrix.M11)) + 1e-3f), pixelsY = MathF.Floor((module * MathF.Abs(matrix.M22)) + 1e-3f);
             snap = pixelsX >= 1 && pixelsY >= 1;
             if (snap)
             {
@@ -63,7 +64,7 @@ public static class CanvasBarcodeExtensions
         float barHeight = linear ? rect.Height - layout.Height(moduleWidth, moduleHeight, 0) : barcode.Modules.Height * moduleHeight;
         if (snap && linear)
         {
-            barHeight = MathF.Floor(barHeight * MathF.Abs(matrix.M22)) / MathF.Abs(matrix.M22);
+            barHeight = MathF.Floor((barHeight * MathF.Abs(matrix.M22)) + 1e-3f) / MathF.Abs(matrix.M22);
         }
 
         if (!(barHeight > 0))
