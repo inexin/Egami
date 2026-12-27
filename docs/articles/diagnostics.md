@@ -398,6 +398,7 @@ Each `Paragraph.Layout` is one activity; shaping and single glyphs are not trace
 | `Gif.TrailerMissing` | Warning | The file ends without a trailer |
 | `Gif.UnknownBlock` | Warning | An unknown block where a block introducer was expected |
 | `Gif.XmpTrailerMissing` | Warning | The XMP application extension lacks its magic trailer |
+| `Heic.AlternateColorNotWritten` | Warning | A gain map's alternate color space has no H.273 primaries; the HEIC file names the base's for it |
 | `Heic.ExifDamaged` | Warning | A HEIC Exif item's TIFF header offset points past its end; the item was skipped |
 | `Heic.FramesDropped` | Warning | A frame of a HEIC image sequence after the first could not be decoded; the frames before it were loaded |
 | `Heic.GainMapDropped` | Warning | A HEIC gain map (tmap item) has metadata or an image that cannot be read, or a version Egami does not know; the image loads as SDR only |

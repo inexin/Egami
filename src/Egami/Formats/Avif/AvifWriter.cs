@@ -257,6 +257,27 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
     internal sealed record GainMapItem(Av1Encoder Stream, int Width, int Height, GainMapInfo Info, int AlternatePrimaries, int AlternateTransfer);
 
     /// <summary>
+    /// Returns the H.273 primaries to name for a gain map's alternate rendition: the base's, or the alternate profile's when the
+    /// map works in that color space. An alternate without H.273 primaries gets the base's and a warning. The HEIC writer
+    /// (Egami.Heic) shares this.
+    /// </summary>
+    internal static int AlternatePrimaries(GainMapInfo info, int basePrimaries, EgamiContext context, bool heic)
+    {
+        if (info.UseBaseColorSpace || info.AlternateProfile is not ColorProfile alternate)
+        {
+            return basePrimaries;
+        }
+
+        if (alternate.Primaries is ColorPrimaries theirs && ColorProfile.Create(theirs, TransferFunction.Srgb).ToCodePoints() is ColorCodePoints coded)
+        {
+            return coded.Primaries;
+        }
+
+        SaveLosses.Report(context, heic ? "Heic.AlternateColorNotWritten" : "Avif.AlternateColorNotWritten", "The gain map's alternate color space has no H.273 primaries; the file names the base's, so its HDR colors can differ.");
+        return basePrimaries;
+    }
+
+    /// <summary>
     /// Codes a gain map: one channel as a 4:0:0 image, three as 4:4:4 with the identity matrix, at <paramref name="quality"/> (the
     /// image's unless <see cref="AvifWriterOptions.GainMapQuality"/> sets it; 100 there is lossless, as avifenc --qgain-map 100). The
     /// alternate rendition is described as libavif's encoder describes it: the base's primaries, or the alternate profile's when
@@ -264,18 +285,7 @@ internal sealed partial class AvifWriter : IFormatWriter, IRowFormatWriter
     /// </summary>
     private static GainMapItem EncodeGainMap(GainMap map, AvifWriterOptions options, EgamiContext context, int primaries, int quality)
     {
-        if (!map.Info.UseBaseColorSpace && map.Info.AlternateProfile is ColorProfile alternate)
-        {
-            if (alternate.Primaries is ColorPrimaries theirs && ColorProfile.Create(theirs, TransferFunction.Srgb).ToCodePoints() is ColorCodePoints coded)
-            {
-                primaries = coded.Primaries;
-            }
-            else
-            {
-                SaveLosses.Report(context, "Avif.AlternateColorNotWritten", "The gain map's alternate color space has no H.273 primaries; the file names the base's, so its HDR colors can differ.");
-            }
-        }
-
+        primaries = AlternatePrimaries(map.Info, primaries, context, heic: false);
         int n = map.Width * map.Height;
         byte[] pixels = map.Pixels;
         int channels = map.Channels;

@@ -1,5 +1,6 @@
 using Egami.Colors;
 using Egami.Formats;
+using Egami.Formats.Avif;
 using Egami.Formats.Heif;
 using Egami.Heic.Hevc;
 using Egami.Metadata;
@@ -158,8 +159,8 @@ internal sealed partial class HeicWriter
             Planes planes = new(samples, map.Width, map.Height, channels == 1 ? ChromaFormat.Yuv400 : ChromaFormat.Yuv444, 8);
             bool lossless = _options.GainMapQuality is int chosen ? chosen == 100 : _options.Lossless == true;
             Coded coded = Encode(planes, map.Width, map.Height, Settings(planes, lossless, QpFor(quality), 2, 2, channels == 1 ? 2 : 0), cancel);
-            return new HeifGainMapImage(coded.Image.Cells[0], coded.Image.CellWidth, coded.Image.CellHeight, channels == 1, map.Info, _primaries,
-                map.Info.BaseRenditionIsHdr ? 13 : 16);
+            return new HeifGainMapImage(coded.Image.Cells[0], coded.Image.CellWidth, coded.Image.CellHeight, channels == 1, map.Info,
+                AvifWriter.AlternatePrimaries(map.Info, _primaries, _context, heic: true), map.Info.BaseRenditionIsHdr ? 13 : 16);
         }
 
         /// <summary>A thumbnail the size of <paramref name="box"/> at most on its longer side, 4:2:0 at the image's quality.</summary>
