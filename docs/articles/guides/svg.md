@@ -56,7 +56,9 @@ the document was read.
 
 Rendering follows resvg, the closest static SVG renderer, where SVG leaves a choice open, and is checked against resvg's
 test suite. Styles come from Egami.Css: style sheets in `style` elements (with media queries), the `style` attribute and
-presentation attributes, with selectors up to Selectors level 4.
+presentation attributes, with selectors up to Selectors level 4. CSS sets the geometry properties (x, y, width, height, cx,
+cy, r, rx, ry and d) and `transform`, the root element's too; `pathLength` scales a shape's dash pattern and a textPath's
+`startOffset`; and markers are drawn on paths, lines, polylines and polygons.
 
 Paint servers are linear and radial gradients, patterns and the mesh gradients Inkscape writes (`meshgradient`, SVG 2's
 draft): each patch is a Coons patch with a color at each corner, blended bilinearly or, with `type="bicubic"`, smoothly
@@ -69,12 +71,15 @@ Text is laid out when the document is read: characters are placed by the x, y, d
 fonts (bidi, ligatures, kerning, fallback for characters a font lacks), spaced by letter-spacing, word-spacing and
 textLength, anchored, put on a textPath or set vertically, and shifted to their baselines, as resvg lays text out. Each run
 of glyphs becomes an `SvgTextRun` drawn with `DrawGlyphRun`, so a PDF page or an SVG canvas keeps real text;
-`SvgRenderOptions.TextAsPaths` draws the outlines instead, for a plotter or a cutter.
+`SvgRenderOptions.TextAsPaths` draws the outlines instead, for a plotter or a cutter. `direction` rtl sets the line's base
+direction, and text-anchor's start is then its right end; an element's `textLength` covers its descendants, one inside
+keeping its own; and `white-space` pre, pre-wrap or break-spaces keeps spaces, as `xml:space="preserve"` does.
 
 Wrapped text from SVG 2 is laid out by Egami.Fonts' paragraph layout: `inline-size` fills lines of that length from the
 text's x and y, aligned by text-anchor, and `shape-inside` flows the text into shapes (less `shape-subtract` and its
 `shape-margin`, inside `shape-padding`), filling one shape after another as Inkscape's flowed text does. `white-space` keeps
-spaces and line breaks for pre, pre-wrap and pre-line.
+spaces and line breaks for pre, pre-wrap and pre-line. Text in a shape follows the shape's `fill-rule` and draws its
+`text-decoration`.
 
 Fonts come from `SvgFontOptions`: the caller's collection first, then the document's `@font-face` rules (data URIs, or files
 the load options' resolver allows), then the fonts installed on the machine unless
