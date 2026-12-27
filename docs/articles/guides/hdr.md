@@ -16,7 +16,8 @@ HDR 1.0) and Apple's HDRGainMap are three ways of writing the same idea down; `G
 
 `ReaderOptions.Hdr` asks for the HDR rendition instead: `HdrDecode.Headroom` is how much brighter than SDR white the display can
 go (or the map's full capacity), and the load gives linear `RgbaF16`, within about 1% of libultrahdr's decode.
-`GainMap.Apply` does the same for a raster in hand.
+`GainMap.Apply` does the same for a raster in hand. Both keep the picture's alpha, and work in the alternate picture's primaries
+where the map says so.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map)]
 
@@ -28,7 +29,7 @@ move the map with the picture; operations that change pixel values drop it (`Ope
 
 To write an HDR raster as Ultra HDR, set `JpegWriterOptions.GainMap`: the raster is tone mapped to the SDR picture and
 `GainMap.Create` makes the map that brings it back. `GainMapOptions` has libultrahdr's defaults (a full-size, color map, gamma 1,
-quality 95) and each can be changed; `Create` also takes an SDR rendition you graded yourself.
+quality 95; `Offset` is zero or more) and each can be changed; `Create` also takes an SDR rendition you graded yourself.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#gain-map-write)]
 

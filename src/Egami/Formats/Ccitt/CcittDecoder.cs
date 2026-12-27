@@ -193,6 +193,7 @@ internal sealed class CcittDecoder
 
         BitReader bits = new(data, _position);
         long start = bits.Position;
+        long search = start + 1; // Where a damaged row looks for the next EOL: past its own.
         bool twoDimensional = _k < 0;
         if (_k < 0)
         {
@@ -221,6 +222,11 @@ internal sealed class CcittDecoder
                 return End(ref bits, null);
             }
 
+            if (eol)
+            {
+                search = bits.Position;
+            }
+
             if (!eol && _align && RowsDone > 0)
             {
                 bits.Align(_alignBits);
@@ -236,7 +242,7 @@ internal sealed class CcittDecoder
             : twoDimensional ? TwoDimensional(ref bits, _columns, _b, _referenceCount, _a) : OneDimensional(ref bits, _columns, _a);
         if (count < 0)
         {
-            return Damaged(ref bits, start, row);
+            return Damaged(ref bits, start, search, row);
         }
 
         Fill(row[.._rowBytes], _a, count, _columns);
@@ -259,7 +265,7 @@ internal sealed class CcittDecoder
     /// A row that did not decode. With EOLs, K 0 or above and damaged rows still allowed, the decoder finds the next EOL and the
     /// row repeats the one before it; otherwise decoding ends, as damage unless only zeros or nothing were left.
     /// </summary>
-    private bool Damaged(ref BitReader bits, long start, Span<byte> row)
+    private bool Damaged(ref BitReader bits, long start, long search, Span<byte> row)
     {
         bits.Seek(start);
         if (bits.Left < 12 || bits.OnlyZeros())
@@ -267,7 +273,7 @@ internal sealed class CcittDecoder
             return End(ref bits, null);
         }
 
-        if (_endOfLine && _k >= 0 && _damagedRows < _damagedRowsAllowed && FindEol(ref bits, start + 1))
+        if (_endOfLine && _k >= 0 && _damagedRows < _damagedRowsAllowed && FindEol(ref bits, search))
         {
             _damagedRows++;
             if (_previous is null)
@@ -446,7 +452,7 @@ internal sealed class CcittDecoder
         bool white = true;
         while (at < width)
         {
-            int run = Run(ref bits, white);
+            int run = Run(ref bits, white, width);
             if (run < 0)
             {
                 return -1;
@@ -475,9 +481,12 @@ internal sealed class CcittDecoder
         return count;
     }
 
-    /// <summary>One run: makeup codes, then a terminating code (below 64). Returns -1 for a code that is not one.</summary>
+    /// <summary>
+    /// One run: makeup codes, then a terminating code (below 64). Returns -1 for a code that is not one, or once the makeup
+    /// codes add up to more than the row, so the total stays small.
+    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    private static int Run(ref BitReader bits, bool white)
+    private static int Run(ref BitReader bits, bool white, int width)
     {
         int[] table = white ? White : Black;
         int total = 0;
@@ -500,6 +509,11 @@ internal sealed class CcittDecoder
             if (run < 64)
             {
                 return total;
+            }
+
+            if (total > width)
+            {
+                return -1;
             }
         }
     }
@@ -550,8 +564,8 @@ internal sealed class CcittDecoder
             if (mode == Horizontal)
             {
                 int start = Math.Max(a0, 0);
-                int first = Run(ref bits, white);
-                int second = first < 0 ? -1 : Run(ref bits, !white);
+                int first = Run(ref bits, white, width);
+                int second = first < 0 ? -1 : Run(ref bits, !white, width);
                 if (second < 0)
                 {
                     return -1;

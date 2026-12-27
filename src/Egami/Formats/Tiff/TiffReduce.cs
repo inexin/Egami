@@ -21,7 +21,7 @@ internal static class TiffReduce
             return (store, []);
         }
 
-        if (typeof(TPixel) == typeof(Gray8))
+        if (typeof(TPixel) == typeof(Gray8) || typeof(TPixel) == typeof(Alpha8))
         {
             // Gray8 is bilevel when every value is 0 or 255, else it stays Gray8: a palette never beats gray.
             for (int y = 0; y < raster.Height; y++)
@@ -112,7 +112,7 @@ internal static class TiffReduce
             return;
         }
 
-        if (plan.Store == TiffStore.Bilevel && typeof(TPixel) == typeof(Gray8))
+        if (plan.Store == TiffStore.Bilevel && (typeof(TPixel) == typeof(Gray8) || typeof(TPixel) == typeof(Alpha8)))
         {
             PackGray(MemoryMarshal.AsBytes(row), target);
             return;

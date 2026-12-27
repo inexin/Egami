@@ -54,14 +54,20 @@ internal static class Comparer
                     {
                         RgbaD p = ra[x], q = rb[x];
                         double sa = premultiply ? p.A : 1, da = premultiply ? q.A : 1;
-                        double dr = (p.R * sa) - (q.R * da);
-                        double dg = (p.G * sa) - (q.G * da);
-                        double db = (p.B * sa) - (q.B * da);
-                        double dalpha = p.A - q.A;
-                        dr = Math.Abs(dr);
-                        dg = Math.Abs(dg);
-                        db = Math.Abs(db);
-                        dalpha = Math.Abs(dalpha);
+                        double dr = Math.Abs((p.R * sa) - (q.R * da));
+                        double dg = Math.Abs((p.G * sa) - (q.G * da));
+                        double db = Math.Abs((p.B * sa) - (q.B * da));
+                        double dalpha = Math.Abs(p.A - q.A);
+
+                        // One test for all four: the sum is NaN when any of them is.
+                        if (double.IsNaN(dr + dg + db + dalpha))
+                        {
+                            dr = Difference(dr, p.R * sa, q.R * da);
+                            dg = Difference(dg, p.G * sa, q.G * da);
+                            db = Difference(db, p.B * sa, q.B * da);
+                            dalpha = Difference(dalpha, p.A, q.A);
+                        }
+
                         abs[0] += dr;
                         abs[1] += dg;
                         abs[2] += db;
@@ -74,7 +80,8 @@ internal static class Comparer
                         peak[1] = Math.Max(peak[1], dg);
                         peak[2] = Math.Max(peak[2], db);
                         peak[3] = Math.Max(peak[3], dalpha);
-                        if (dr > fuzz || dg > fuzz || db > fuzz || dalpha > fuzz)
+                        // Written so that a NaN difference (one value is NaN, the other is not) counts.
+                        if (!(dr <= fuzz) || !(dg <= fuzz) || !(db <= fuzz) || !(dalpha <= fuzz))
                         {
                             sums.Different++;
                         }
@@ -118,6 +125,12 @@ internal static class Comparer
         (double butteraugli, double norm) = options.Butteraugli ? Analysis.Butteraugli.Compare(a, b, region, options.Frame, withAlpha) : (double.NaN, double.NaN);
         return new CompareResult(Channel(0), Channel(1), Channel(2), alpha, withAlpha, total.Different, pixels, butteraugli, norm);
     }
+
+    /// <summary>
+    /// <paramref name="d"/>, which is |x − y|, or 0 for equal values that subtraction cannot compare: an infinity against
+    /// itself, and NaN against NaN.
+    /// </summary>
+    private static double Difference(double d, double x, double y) => double.IsNaN(d) && x.Equals(y) ? 0 : d;
 
     /// <summary>Checks the two rasters, the frame and the region, and returns the rectangle compared.</summary>
     internal static Rect Region(Raster a, Raster b, Rect? region, int frame)

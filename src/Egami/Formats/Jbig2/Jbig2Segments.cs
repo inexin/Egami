@@ -276,10 +276,15 @@ internal sealed class Jbig2Stream
             throw new InvalidDataException("A segment other than an immediate generic region has an unknown length.");
         }
 
-        bool mmr = (data[start + 17] & 1) != 0;
+        byte flags = data[start + 17];
+        bool mmr = (flags & 1) != 0;
+
+        // The coded data starts after the flags and, with arithmetic coding, the adaptive template pixels, which may hold FF AC.
+        int template = (flags >> 1) & 3;
+        int atBytes = mmr ? 0 : template != 0 ? 2 : (flags & 16) != 0 ? 32 : 8;
         byte first = mmr ? (byte)0x00 : (byte)0xFF;
         byte second = mmr ? (byte)0x00 : (byte)0xAC;
-        for (int i = start + 18; i + 5 < length; i++)
+        for (int i = start + 18 + atBytes; i + 5 < length; i++)
         {
             if (data[i] == first && data[i + 1] == second)
             {

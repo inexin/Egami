@@ -38,7 +38,8 @@ the suggested `RenderingIntent`, creation date), the description and copyright t
 output and color space classes, whether they convert through a matrix and curves or through `lut8`, `lut16`, `lutAtoB` and
 `lutBtoA` tables; a damaged tag that conversion needs throws `CorruptDataException`, and other classes or data spaces throw
 `UnsupportedFormatException`. A matrix profile gets its primaries and curve, so `IsEquivalentTo` recognizes an ICC profile written
-for one of the built-ins, and a version 4.4 `cicp` tag naming PQ or HLG wins over the rest.
+for one of the built-ins, and a version 4.4 `cicp` tag naming PQ or HLG wins over the rest. Primaries may be imaginary, as
+those of ACES AP0 are; a profile whose colorants give no chromaticities gets neither primaries nor a curve.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#icc)]
 
@@ -177,5 +178,13 @@ colours as appearances. No pixel type holds them, so conversions to and from suc
 
 `ColorCodePoints` holds the ITU-T H.273 code points that PNG's cICP chunk, AVIF and JPEG XL use, exactly as stored, so codes Egami
 does not know round-trip.
+
+Code points with the full-range flag off (narrow, or video, range: black at 16 and white at 235 for 8 bits) give a profile whose
+`IsNarrowRange` is true; an ICC profile with a `cicp` tag can say the same. A color conversion (`ConvertColor`,
+`ColorTransform`, and whatever converts on the way, such as making or applying a gain map) expands narrow samples to full range,
+and compresses into a narrow target; floating-point values are read as 16-bit levels. Everything else leaves the samples as they
+are: reading rows or pixels, `As<TPixel>`, filters and geometry, and loading and saving. PNG keeps the flag in its cICP
+chunk and JPEG XL in the ICC profile it embeds; formats without a place for it, AVIF and HEIC among them, save the samples
+without it, so convert to a full-range profile first.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/ColorManagement.cs#code-points)]

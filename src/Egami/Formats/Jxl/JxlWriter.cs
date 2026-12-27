@@ -258,7 +258,8 @@ internal sealed partial class JxlWriter : IFormatWriter, IRowFormatWriter
         // Code points come before every other color tag, as in RasterMetadata.GetColorProfile.
         if (metadata.CodePoints is ColorCodePoints codes && ColorProfile.FromCodePoints(codes) is ColorProfile coded)
         {
-            return EncodingOf(coded, gray);
+            // The enumerated encodings are full range, so narrow-range color samples are named by a profile with a cicp tag.
+            return coded.IsNarrowRange && !gray ? (new JxlColorEncoding(), coded.ToIcc()) : EncodingOf(coded, gray);
         }
 
         if (metadata.ColorSpace == ColorSpaceHint.Linear)

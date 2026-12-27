@@ -28,6 +28,7 @@ internal sealed class BmffHash
     private readonly List<BmffBox> _roots;
     private readonly List<Range> _excluded = [];
     private readonly HashSet<long> _wholeRoots = [];
+    private long[]? _reach;   // for each exclusion in order, the furthest end of it and those before it
     private bool _additional;
 
     private BmffHash(AssetReader asset, BindingScope scope)
@@ -265,7 +266,16 @@ internal sealed class BmffHash
     private byte[] Hash(HashAlgorithmName algorithm, long start, long end)
     {
         using IncrementalHash hash = IncrementalHash.CreateHash(algorithm);
-        List<long> marks = [.. _roots.Where(r => r.Offset >= start && r.Offset < end && !_wholeRoots.Contains(r.Offset)).Select(r => r.Offset)];
+        // The boxes are in the order of their offsets, so those of the range are found without going through the others.
+        List<long> marks = [];
+        for (int i = First(_roots.Count, i => _roots[i].Offset >= start); i < _roots.Count && _roots[i].Offset < end; i++)
+        {
+            if (!_wholeRoots.Contains(_roots[i].Offset))
+            {
+                marks.Add(_roots[i].Offset);
+            }
+        }
+
         int mark = 0;
         long position = start;
         byte[] offset = new byte[8];
@@ -285,8 +295,19 @@ internal sealed class BmffHash
             }
         }
 
-        foreach (Range exclusion in _excluded)
+        if (_reach is null)
         {
+            _reach = new long[_excluded.Count];
+            for (int i = 0; i < _reach.Length; i++)
+            {
+                _reach[i] = Math.Max(i == 0 ? 0 : _reach[i - 1], _excluded[i].End);
+            }
+        }
+
+        // The exclusions before the first that reaches past the start end before it.
+        for (int i = First(_excluded.Count, i => _reach[i] > start); i < _excluded.Count; i++)
+        {
+            Range exclusion = _excluded[i];
             if (exclusion.End <= position)
             {
                 continue;
@@ -313,6 +334,26 @@ internal sealed class BmffHash
         return hash.GetHashAndReset();
     }
 
+    // The first index for which a test that only turns from false to true holds, or the count.
+    private static int First(int count, Func<int, bool> holds)
+    {
+        int low = 0, high = count;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (holds(middle))
+            {
+                high = middle;
+            }
+            else
+            {
+                low = middle + 1;
+            }
+        }
+
+        return low;
+    }
+
     private bool? Blocks(JsonElement[] trees, string? enclosing)
     {
         List<BmffBox> media = [.. _roots.Where(b => b.Type == "mdat")];
@@ -321,12 +362,31 @@ internal sealed class BmffHash
             return null;
         }
 
-        List<Proof> proofs = Proofs();
+        // The proofs of each tree by the leaf each is for; the first of a leaf counts.
+        Dictionary<(long?, long?), Dictionary<long, Proof>> proofs = [];
+        foreach (Proof one in Proofs())
+        {
+            if (!proofs.TryGetValue((one.Unique, one.Local), out Dictionary<long, Proof>? leaves))
+            {
+                proofs.Add((one.Unique, one.Local), leaves = []);
+            }
+
+            leaves.TryAdd(one.Location, one);
+        }
+
+        Dictionary<long, JsonElement> byLocal = [];
+        foreach (JsonElement one in trees)
+        {
+            if (HashFields.Unsigned(one, "localId") is long local)
+            {
+                byLocal.TryAdd(local, one);
+            }
+        }
+
         bool matched = true;
         for (int i = 0; i < trees.Length; i++)
         {
-            JsonElement tree = trees.FirstOrDefault(t => HashFields.Unsigned(t, "localId") == i);
-            tree = tree.ValueKind == JsonValueKind.Object ? tree : trees[i];
+            JsonElement tree = byLocal.TryGetValue(i, out JsonElement named) ? named : trees[i];
             if (tree.ValueKind != JsonValueKind.Object)
             {
                 return Malformed("A Merkle tree is not a map.");
@@ -404,8 +464,8 @@ internal sealed class BmffHash
                 return false;
             }
 
-            List<Proof> own = [.. proofs.Where(p => p.Unique == HashFields.Unsigned(tree, "uniqueId") && p.Local == HashFields.Unsigned(tree, "localId"))];
-            if (row.Length < count && own.Count == 0)
+            Dictionary<long, Proof>? own = proofs.GetValueOrDefault((HashFields.Unsigned(tree, "uniqueId"), HashFields.Unsigned(tree, "localId")));
+            if (row.Length < count && own is null)
             {
                 return Malformed("The tree needs proof boxes that the file does not have.");
             }
@@ -415,7 +475,7 @@ internal sealed class BmffHash
             {
                 using IncrementalHash hash = IncrementalHash.CreateHash(algorithm);
                 _asset.Append(hash, blocks[leaf].Start, blocks[leaf].Length);
-                Proof? proof = row.Length < count ? own.FirstOrDefault(p => p.Location == leaf) : null;
+                Proof? proof = row.Length < count ? own!.GetValueOrDefault(leaf) : null;
                 matched &= (row.Length == count || proof is not null)
                     && Verify(algorithm, hash.GetHashAndReset(), leaf, count, row, proof?.Hashes ?? []);
             }
@@ -435,6 +495,7 @@ internal sealed class BmffHash
         }
 
         Dictionary<(long?, long?), long> seen = [];
+        Dictionary<HashAlgorithmName, byte[]> initialization = [];
         bool matched = true;
         foreach (JsonElement tree in trees)
         {
@@ -448,26 +509,49 @@ internal sealed class BmffHash
                 return false;
             }
 
-            matched &= Hash(algorithm, 0, starts[0]).AsSpan().SequenceEqual(initial);
+            if (!initialization.TryGetValue(algorithm, out byte[]? hashed))
+            {
+                initialization.Add(algorithm, hashed = Hash(algorithm, 0, starts[0]));
+            }
+
+            matched &= hashed.AsSpan().SequenceEqual(initial);
         }
+
+        Dictionary<(long?, long?), JsonElement> named = [];
+        foreach (JsonElement tree in trees)
+        {
+            named.TryAdd((HashFields.Unsigned(tree, "uniqueId"), HashFields.Unsigned(tree, "localId")), tree);
+        }
+
+        // Each tree's count and row, read once however many fragments it has.
+        Dictionary<(long?, long?), (long? Count, JsonElement[]? Row)> read = [];
+        int next = 0;
 
         for (int i = 0; i < starts.Count; i++)
         {
             long previous = i == 0 ? 0 : starts[i - 1];
-            if (proofs.LastOrDefault(p => p.At > previous && p.At < starts[i]) is not Proof proof)
+            // The proofs are in file order: the last before this moof is the one, if it is after the one before.
+            while (next < proofs.Count && proofs[next].At < starts[i])
+            {
+                next++;
+            }
+
+            if (next == 0 || proofs[next - 1].At <= previous || proofs[next - 1] is not Proof proof)
             {
                 return Malformed("A fragment has no proof box.");
             }
 
-            JsonElement tree = trees.FirstOrDefault(t => HashFields.Unsigned(t, "uniqueId") == proof.Unique
-                && HashFields.Unsigned(t, "localId") == proof.Local);
-            if (tree.ValueKind != JsonValueKind.Object)
+            if (!named.TryGetValue((proof.Unique, proof.Local), out JsonElement tree) || tree.ValueKind != JsonValueKind.Object)
             {
                 return null;
             }
 
-            if (HashFields.Unsigned(tree, "count") is not long count || count is < 1 or > MaxLeaves
-                || HashFields.Entries(tree, "hashes") is not JsonElement[] row || row.Length > count)
+            if (!read.TryGetValue((proof.Unique, proof.Local), out (long? Count, JsonElement[]? Row) held))
+            {
+                read.Add((proof.Unique, proof.Local), held = (HashFields.Unsigned(tree, "count"), HashFields.Entries(tree, "hashes")));
+            }
+
+            if (held.Count is not long count || count is < 1 or > MaxLeaves || held.Row is not JsonElement[] row || row.Length > count)
             {
                 return Malformed("A Merkle tree has no usable count and hashes.");
             }

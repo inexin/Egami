@@ -117,7 +117,7 @@ internal static class Jbig2Dictionaries
 
             if (widths is not null)
             {
-                Collective(p, bits!, newSymbols, widths, first, decoded, (int)totalWidth, (int)height, budget);
+                Collective(p, arith, bits!, newSymbols, widths, first, decoded, (int)totalWidth, (int)height, budget);
             }
         }
 
@@ -262,7 +262,7 @@ internal static class Jbig2Dictionaries
     }
 
     /// <summary>Decodes a height class collective bitmap (6.5.9) and splits it into the class's symbols.</summary>
-    private static void Collective(Jbig2SymbolParams p, Jbig2BitReader bits, Jbig2Bitmap[] symbols, int[] widths, int first, int end, int totalWidth, int height, Jbig2Budget budget)
+    private static void Collective(Jbig2SymbolParams p, Jbig2ArithState arith, Jbig2BitReader bits, Jbig2Bitmap[] symbols, int[] widths, int first, int end, int totalWidth, int height, Jbig2Budget budget)
     {
         long size = p.HuffBmSize!.Decode(bits);
         bits.Align();
@@ -275,7 +275,7 @@ internal static class Jbig2Dictionaries
         }
 
         Jbig2Bitmap collective;
-        budget.Reserve(totalWidth, height);
+        budget.ReserveCollective(totalWidth, height);
         if (size == 0)
         {
             collective = new Jbig2Bitmap(totalWidth, height);
@@ -283,7 +283,8 @@ internal static class Jbig2Dictionaries
         }
         else
         {
-            collective = Jbig2Generic.DecodeMmr(totalWidth, height, bits.Data.AsSpan(start, (int)length)).Bitmap;
+            (collective, _, bool cut) = Jbig2Generic.DecodeMmr(totalWidth, height, bits.Data.AsSpan(start, (int)length));
+            arith.MmrShort |= cut;
         }
 
         bits.Seek(start + (int)length);
@@ -306,12 +307,13 @@ internal static class Jbig2Dictionaries
             throw new InvalidDataException("A pattern dictionary has an impossible size.");
         }
 
-        budget.Reserve(total, height);
+        budget.ReserveCollective(total, height);
         budget.Charge(count * 16);
         Jbig2Bitmap collective;
         if (mmr)
         {
-            collective = Jbig2Generic.DecodeMmr((int)total, height, data.AsSpan(start, end - start)).Bitmap;
+            (collective, _, bool cut) = Jbig2Generic.DecodeMmr((int)total, height, data.AsSpan(start, end - start));
+            arith.MmrShort |= cut;
         }
         else
         {

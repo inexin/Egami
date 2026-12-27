@@ -33,7 +33,7 @@ A PDF image's /Decode array and its color space stay the PDF library's business:
 | Symbol dictionaries, text regions | Arithmetic and Huffman, refinement and aggregation, every reference corner and transposition, standard tables B.1 to B.15 and code table segments |
 | Pattern dictionaries, halftone regions | Arithmetic and MMR gray-scale planes, any grid, skipping |
 | Pages | Known and unknown height, striped, every combination operator, intermediate regions; end of file and random-access files |
-| Extensions | Comments into `Jbig2Details.Comments`; others skipped unless marked necessary, which throws `NotSupportedException` |
+| Extensions | Comments into `Jbig2Details.Comments`; others skipped unless marked necessary, which throws `UnsupportedFormatException` |
 | Colour palettes (T.88 Amendment 3) | Skipped with a warning; the page decodes as bilevel |
 
 `Jbig2Details` reports, per page, the stream's `Jbig2Organization`, whether the page used the globals, its striping, default

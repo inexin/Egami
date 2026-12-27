@@ -14,7 +14,7 @@ public class ColorInputTests
     [Fact]
     public void ACurveWithPrimariesNoProfileCanHaveIsLeftOut()
     {
-        ColorPrimaries primaries = new(new(0.70, 0.35), new(0.17, 0.797), new(0.131, 0.046), Chromaticity.D65);
+        ColorPrimaries primaries = new(new(0.70, 0.0), new(0.17, 0.797), new(0.131, 0.046), Chromaticity.D65);
         Assert.False(primaries.IsValid);
         HeadroomCurve curve = new(2, [new HeadroomAlternate(0, new GainCurve([new GainCurvePoint(1, -1, 0)]))], primaries);
         using Raster<RgbaF32> pq = Raster.Create(4, 4, new RgbaF32(0.5f, 0.4f, 0.3f, 1));

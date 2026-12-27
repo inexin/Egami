@@ -138,6 +138,7 @@ internal static class ByteHashes
         }
 
         bool additional = false;
+        Range? largest = carried.Count > 0 ? carried.MaxBy(r => r.Length) : null;
         foreach (Range exclusion in exclusions)
         {
             if (!asset.Fits(exclusion.Start, exclusion.Length))
@@ -147,7 +148,7 @@ internal static class ByteHashes
 
             List<Range> inside = [.. carried.Where(c => c.Start < exclusion.End && exclusion.Start < c.End)];
             // 14.12.1.1: anything but the store and its padding is reported, TIFF's count field of the store among it.
-            additional |= inside.Count == 0 || (inside.Count == 1 && inside[0] != carried.MaxBy(r => r.Length));
+            additional |= inside.Count == 0 || (inside.Count == 1 && inside[0] != largest);
             if (inside.Count > 0 && !OnlyStore(asset, exclusion, inside, padding, exactLength))
             {
                 scope.Add("assertion.dataHash.mismatch", "The exclusion of the manifest store takes in other data.");
@@ -201,7 +202,7 @@ internal static class ByteHashes
         }
 
         long position = exclusion.Start;
-        foreach (Range allowed in store.Concat(padding.Where(p => p.Start < exclusion.End && exclusion.Start < p.End)).OrderBy(r => r.Start))
+        foreach (Range allowed in store.Concat(Overlapping(padding, exclusion)).OrderBy(r => r.Start))
         {
             if (allowed.Start > position && !asset.IsZero(position, allowed.Start - position))
             {
@@ -212,6 +213,29 @@ internal static class ByteHashes
         }
 
         return position >= exclusion.End || asset.IsZero(position, exclusion.End - position);
+    }
+
+    // The ranges that overlap one, of ranges in order that do not overlap each other.
+    private static IEnumerable<Range> Overlapping(IReadOnlyList<Range> ranges, Range other)
+    {
+        int low = 0, high = ranges.Count;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (ranges[middle].End <= other.Start)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        for (int i = low; i < ranges.Count && ranges[i].Start < other.End; i++)
+        {
+            yield return ranges[i];
+        }
     }
 
     /// <summary>Checks a general box hash; see <see cref="Data"/> for the result.</summary>
@@ -275,14 +299,14 @@ internal static class ByteHashes
 
         bool matched = true;
         bool additional = false;
+        bool hasStore = boxes.Exists(b => b.Name == AssetBoxes.Store);
         int at = 0;
         for (int i = 0; i < entries.Length; i++)
         {
             JsonElement entry = entries[i];
 
             // A file whose store is elsewhere has no box of that name.
-            if (names[i] is [AssetBoxes.Store] && (at >= boxes.Count || boxes[at].Name != AssetBoxes.Store)
-                && !boxes.Exists(b => b.Name == AssetBoxes.Store))
+            if (names[i] is [AssetBoxes.Store] && !hasStore)
             {
                 continue;
             }

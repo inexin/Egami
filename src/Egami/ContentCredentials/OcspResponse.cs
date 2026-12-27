@@ -20,7 +20,8 @@ internal sealed record OcspSingle(
     internal DateTimeOffset ProducedAt { get; init; }
 
     /// <summary>Gets the end of the time it speaks for: nextUpdate, or a day after it was produced (14.9.1).</summary>
-    internal DateTimeOffset End => NextUpdate ?? ProducedAt.AddHours(24);
+    internal DateTimeOffset End => NextUpdate
+        ?? (ProducedAt <= DateTimeOffset.MaxValue.AddHours(-24) ? ProducedAt.AddHours(24) : DateTimeOffset.MaxValue);
 }
 
 /// <summary>An OCSP response (RFC 6960), and the request for one.</summary>

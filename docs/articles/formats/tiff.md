@@ -51,7 +51,8 @@ samples that are not alpha are dropped with a warning that names `TiffImage.Read
 middle value. Lab is relative
 to the page's white point, D50 when the file gives none (as Adobe's note and libtiff have it), and converted to sRGB with
 Bradford adaptation, as ICC does. Float pages are linear light. CMYK pages keep their ICC profile, so `ConvertColorTo` converts
-them through it.
+them through it. JPEG units are read for gray, WhiteIsZero, RGB, YCbCr and CMYK pages; a palette or Lab page with them
+throws `NotSupportedException`.
 
 ### Bands and signed samples
 
@@ -93,7 +94,7 @@ unsigned. Setting `TiffDetails.SampleFormat` to `UnsignedInteger` writes the off
 | `Quality` | 75 | JPEG and lossy WebP quality; 100 writes lossless JPEG or lossless WebP |
 | `JxlDistance` | `null` (lossless) | JPEG XL distance of lossy units, 0.1 to 25, as cjxl's `-d` and GDAL's `JXL_DISTANCE`; 1.0 is visually lossless |
 | `JxlEffort` | 5 | JPEG XL effort, 1 (fastest) to 10 (smallest), as cjxl's `-e` and GDAL's `JXL_EFFORT` |
-| `TileSize` | the source's, else strips of about 64 KB (1 MB for JPEG XL) | A multiple of 16 writes square tiles; 0 forces strips |
+| `TileSize` | the source's, else strips of about 64 KB (1 MB for JPEG XL) | A multiple of 16 writes square tiles; 0 forces strips. A tile row over about 2 GB throws `ArgumentException` |
 | `Layout` | `Classic` | `Big` writes BigTIFF; `Auto` switches when the pixels pass 4 GB; `Classic` throws before writing when they would |
 | `Reduce` | `false` | Writes the smallest exact form: 1 bit, gray, a palette of up to 256 colors, or 8 bits from 16 |
 | `AssociatedAlpha` | `false` | Writes straight alpha premultiplied (ExtraSamples 1) |
@@ -230,8 +231,9 @@ NaN; integer and float samples alike, the value compared in the stored precision
 no-data sample is weighed as without one. One whose filter does takes only the filter's positive weights, renormalised over the
 valid samples, so an elevation model's edge neither bleeds the no-data value into the valleys nor overshoots; one with no valid
 sample under those weights, or none among the source pixels it covers itself (its 2 × 2), is the no-data value, as GDAL makes
-it. Alpha is never a no-data sample and weighs the colors as before. `Nearest`
-picks samples, no-data or not.
+it. A pixel made from valid samples that would be stored as the no-data value takes the nearest other value of the sample
+type, so it stays valid. Alpha is never a no-data sample and weighs the colors as before. `Nearest` picks samples, no-data or
+not.
 
 Reading a COG needs nothing special: `ReaderOptions.MinimumSize` picks the overview that serves it (sized rounded up or
 down, so GDAL's COGs and older Egami ones alike; a level a pixel short of the reduced size repeats its last column and row) and `ReaderOptions.Region`
@@ -336,7 +338,8 @@ Only the strips or tiles a read touches are decoded, a band at a time, and rows 
 for, so a region or a reduced decode of a large tiled file reads only the tiles it needs. Uncompressed strips in memory are read
 where they lie. A stream that cannot seek is read whole first, since a TIFF's index often comes last; the bytes count against
 `SafetyLimits.MaxTotalBytes`. Every IFD offset is checked against the file and against loops, and a strip or tile that decodes
-short is padded with zero samples and noted in one warning per page (`RecoveryMode.Strict` throws instead).
+short is padded with zero samples and noted in one warning per page (`RecoveryMode.Strict` throws instead). A chunky page of more
+than 32 samples a pixel decodes all of them whichever are kept, so those bytes too must fit `SafetyLimits.MaxTotalBytes`.
 
 ## Recipes
 

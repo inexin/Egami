@@ -44,6 +44,9 @@ public sealed record TiffReaderOptions : ReaderOptions
 
     /// <summary>Gets the directory LoadAll asks for: a main-chain index and a SubIFD index (-1 for none). Overrides <see cref="Page"/>.</summary>
     internal (int Chain, int Sub)? Directory { get; init; }
+
+    /// <summary>Gets what the pages of one LoadAll keep of their metadata between them.</summary>
+    internal TiffMetadataShare? Share { get; init; }
 }
 
 /// <summary>Options for writing TIFF.</summary>
@@ -193,7 +196,9 @@ public sealed class TiffWriterOptions : WriterOptions
     /// <see langword="null"/> (the default) for the source's layout, else strips. With <see cref="CloudOptimized"/>,
     /// <see langword="null"/> means 512 and 0 throws.
     /// </summary>
+    /// <remarks>Saving buffers one row of tiles, uncompressed, which must fit in one array, about 2 GB.</remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative or not a multiple of 16.</exception>
+    /// <exception cref="ArgumentException">Thrown when saving, if the tiles are too large to buffer for the image.</exception>
     public int? TileSize
     {
         get => _tileSize;
