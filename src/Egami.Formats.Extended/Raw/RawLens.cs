@@ -7,8 +7,8 @@ namespace Egami.Formats.Extended.Raw;
 /// side of the calibration sensor and vignetting with 1 at half its diagonal, scaled to this camera by the two crop factors;
 /// Adobe's camera model measures in units of the focal length, which is given in units of the image's longer side, about an
 /// optical centre given as fractions of the width and height, both of the calibration sensor. Lensfun's "acm" models are
-/// Adobe's, so they measure in focal lengths too. Where a correction would sample past the image's edge, the output is enlarged
-/// about the optical centre until it does not. Parameters between calibrated focal lengths and apertures are interpolated linearly.
+/// Adobe's, so they measure in focal lengths too. Where a Lensfun correction would sample past the image's edge, the output is
+/// enlarged about the optical centre until it does not. Parameters between calibrated focal lengths and apertures are interpolated linearly.
 /// </summary>
 internal static class RawLens
 {
@@ -46,7 +46,8 @@ internal static class RawLens
 
         if (distortion is not null || tca is not null)
         {
-            double zoom = Zoom(g, distortion, tca, frame, width, height);
+            // Adobe's camera model keeps the frame's scale; Lensfun's corrections are used with automatic scaling.
+            double zoom = profile.Format == RawLensFormat.Lcp ? 1 : Zoom(g, distortion, tca, frame, width, height);
             float[] source = System.Buffers.ArrayPool<float>.Shared.Rent(width * height * 3);
             rgb.Span[..(width * height * 3)].CopyTo(source);
             RawParallel.For(0, height, parallel, y =>
@@ -211,21 +212,18 @@ internal static class RawLens
     /// </summary>
     private static void Source(Geometry g, RawLensSample? distortion, RawLensSample? tca, int x, int y, double zoom, Span<double> at)
     {
-        bool lcp = g.Profile.Format == RawLensFormat.Lcp;
-        double[]? geometry = lcp ? (distortion ?? tca)!.Parameters : null;
-        double centreX = lcp ? g.OriginX + (g.LcpCenterX(geometry!) * g.Longer) : g.CenterX;
-        double centreY = lcp ? g.OriginY + (g.LcpCenterY(geometry!) * g.Longer) : g.CenterY;
-        double px = centreX + ((x + 0.5 - centreX) / zoom), py = centreY + ((y + 0.5 - centreY) / zoom);
-        if (lcp)
+        double px = x + 0.5, py = y + 0.5;
+        if (g.Profile.Format == RawLensFormat.Lcp)
         {
-            (double nx, double ny) = Focal(g, geometry!, px, py);
+            double[] geometry = (distortion ?? tca)!.Parameters;
+            (double nx, double ny) = Focal(g, geometry, px, py);
             if (distortion is not null)
             {
                 (nx, ny) = LcpDistort(distortion, nx, ny);
             }
 
             double r2 = (nx * nx) + (ny * ny);
-            double cx = g.LcpCenterX(geometry!), cy = g.LcpCenterY(geometry!);
+            double cx = g.LcpCenterX(geometry), cy = g.LcpCenterY(geometry);
             for (int c = 0; c < 3; c++)
             {
                 double scale = 1;
@@ -236,7 +234,7 @@ internal static class RawLens
                     scale = t[o] * (1 + (r2 * (t[o + 1] + (r2 * (t[o + 2] + (r2 * t[o + 3]))))));
                 }
 
-                at[c * 2] = ((((nx * scale) * geometry![0] * g.SensorRatio) + cx) * g.Longer) + g.OriginX - 0.5;
+                at[c * 2] = ((((nx * scale) * geometry[0] * g.SensorRatio) + cx) * g.Longer) + g.OriginX - 0.5;
                 at[(c * 2) + 1] = ((((ny * scale) * geometry[1] * g.SensorRatio) + cy) * g.Longer) + g.OriginY - 0.5;
             }
 
@@ -244,6 +242,8 @@ internal static class RawLens
         }
 
         // Lensfun: radii with 1 at the calibration sensor's half shorter side.
+        px = g.CenterX + ((px - g.CenterX) / zoom);
+        py = g.CenterY + ((py - g.CenterY) / zoom);
         double unit = g.HalfShortMm / g.MmPerPixel;
         double dx = (px - g.CenterX) / unit, dy = (py - g.CenterY) / unit;
         double ru = Math.Sqrt((dx * dx) + (dy * dy));

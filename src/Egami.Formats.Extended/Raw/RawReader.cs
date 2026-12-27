@@ -638,11 +638,6 @@ internal sealed class RawReader : IFormatReader, IRowFormatReader, IMultiImageRe
                 throw new NotSupportedException($"Egami develops raw data with three colours; this file has {frame.Planes}.");
             }
 
-            if (frame.Cfa is not null && sensor.Samples != 1)
-            {
-                throw new NotSupportedException($"Egami develops a colour filter array with 1 sample per pixel, not {sensor.Samples}.");
-            }
-
             // The whole sensor is decoded for any part of it, so it too is held to the size limits.
             input.CheckFrameSize(sensor.Width, sensor.Height);
 

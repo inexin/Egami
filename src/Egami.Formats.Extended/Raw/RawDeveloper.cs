@@ -106,6 +106,19 @@ internal sealed class RawDeveloper
             DngOpcodes.Apply(list2, new RawPlane(mosaic, aw, ah, samples, cfa) { Parallel = parallel }, 2, _options.LensCorrections, input, _warnings);
         }
 
+        if (cfa is not null && samples > 1)
+        {
+            // A colour filter array with several samples a pixel (a Dual Pixel file's DNG) develops its first, the main image.
+            Span<float> values = mosaic.Span;
+            for (int i = 0; i < aw * ah; i++)
+            {
+                values[i] = values[i * samples];
+            }
+
+            mosaic = mosaic[..(aw * ah)];
+            samples = 1;
+        }
+
         if (cfa is not null && _options.LuminanceNoiseReduction > 0)
         {
             RawDenoise.Mosaic(mosaic, aw, ah, cfa, frame.NoiseProfile, _options.LuminanceNoiseReduction / 100.0, parallel);

@@ -243,11 +243,11 @@ public sealed class RawLensTests : IDisposable
     }
 
     [Fact]
-    public void ACorrectionThatReachesPastTheEdgeEnlargesTheImage()
+    public void ALensfunCorrectionThatReachesPastTheEdgeEnlargesTheImage()
     {
         const int Width = 60, Height = 40;
-        RawLensProfile profile = new(RawLensFormat.Lcp, "", "Lens");
-        profile.Distortion.Add(new RawLensSample(30, 8, 1000, "lcp", [1, 1, double.NaN, double.NaN, 0.3, 0, 0, 0, 0, 1]));
+        RawLensProfile profile = new(RawLensFormat.Lensfun, "", "Lens");
+        profile.Distortion.Add(new RawLensSample(30, 8, 1000, "poly3", [0.1]));
         float[] rgb = Ramp(Width, Height);
         Assert.NotNull(RawLens.Apply(rgb, Width, Height, new Rect(0, 0, Width, Height), profile, 30, 0, 1000, 1, new ParallelOptions()));
         // Without the enlargement the first columns of the top row all clamp to the image's first.

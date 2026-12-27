@@ -236,11 +236,24 @@ public class RawHandlingTests
         TestImages.AssertEqual(full, half);
     }
 
-    [Fact]
-    public void ACfaWithSeveralSamplesAPixelIsNotDeveloped()
+    [Theory]
+    [InlineData(RawOutput.Developed)]
+    [InlineData(RawOutput.HalfSize)]
+    public void ACfaWithTwoSamplesAPixelDevelopsItsFirst(RawOutput output)
     {
-        byte[] file = Tiny(16, 16, 1, new byte[16 * 16 * 4], samples: 2);
-        Assert.Throws<NotSupportedException>(() => Raster.Load<Rgb16>(file, Context).Dispose());
+        byte[] one = new byte[16 * 16 * 2], two = new byte[16 * 16 * 4];
+        for (int i = 0; i < 16 * 16; i++)
+        {
+            ushort value = (ushort)(2000 + (i * 100));
+            BinaryPrimitives.WriteUInt16LittleEndian(one.AsSpan(i * 2), value);
+            BinaryPrimitives.WriteUInt16LittleEndian(two.AsSpan(i * 4), value);
+            BinaryPrimitives.WriteUInt16LittleEndian(two.AsSpan((i * 4) + 2), (ushort)(60000 - value));
+        }
+
+        RawReaderOptions options = new() { Output = output };
+        using Raster<Rgb16> expected = Raster.Load<Rgb16>(Tiny(16, 16, 1, one), Context, options);
+        using Raster<Rgb16> picture = Raster.Load<Rgb16>(Tiny(16, 16, 1, two, samples: 2), Context, options);
+        TestImages.AssertEqual(expected, picture);
     }
 
     [Theory]

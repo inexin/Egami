@@ -237,8 +237,8 @@ did. The corrections measure from the output image (the default crop), the image
 Names match by their words, in any case and order, with "EF24" read as "EF" and "24", and the lens maker's name needed on
 neither side. Among profiles that match as well, one calibrated on a sensor no smaller than the camera's (by the crop factor
 the file's 35 mm focal length gives) comes first, then the nearest in size, then one for the same maker and camera. An Adobe
-profile made on a larger or smaller sensor than the camera's is scaled to it. Where a correction reaches past the image's
-edge, the picture is enlarged about the optical centre just enough to fill the frame.
+profile made on a larger or smaller sensor than the camera's is scaled to it. Where a Lensfun correction reaches past
+the image's edge, the picture is enlarged about the optical centre just enough to fill the frame.
 
 Adobe's folder holds thousands of profiles, so Egami reads only those whose file name has the lens's focal length, the first
 time a lens is developed (about two seconds for a common zoom), and keeps them for the process.
@@ -270,8 +270,8 @@ EXIF (with GPS) and XMP come through as for TIFF.
   only the cropped picture's.
 - Fujifilm GFX 100 files (100 MP) need `MaxTotalBytes` above its 2 GB default for a full develop; their previews, half-size
   develop and mosaic fit.
-- Three-colour data only: monochrome DNGs, four-colour (CMYG) sensors and colour filter arrays with more than one sample a
-  pixel are not developed (their mosaic loads).
+- Three-colour data only: monochrome DNGs and four-colour (CMYG) sensors are not developed (their mosaic loads). A colour
+  filter array with two samples a pixel, as in Adobe's DNG of a Dual Pixel file, develops the first, the main image.
 - Non-square pixels (DefaultScale other than 1) are developed square. The third calibration illuminant of DNG 1.6, profile gain
   table maps, semantic masks and extra camera profiles are not read; opcode TrimBounds and WarpRectilinear2 are skipped with a
   warning, as are the opcodes past the first 256 of a list.
