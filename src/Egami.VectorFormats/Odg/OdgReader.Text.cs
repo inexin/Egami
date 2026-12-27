@@ -58,7 +58,8 @@ internal sealed partial class OdgReader
         _windowColor = WindowColor(graphic);
         IReadOnlyDictionary<XName, string> shapeText = _styles.Properties(scope, family, styleName, StyleNs + "text-properties");
         IReadOnlyDictionary<XName, string> shapeParagraph = _styles.Properties(scope, family, styleName, StyleNs + "paragraph-properties");
-        if ((owner ?? element).Attr(DrawNs, "text-style-name") is { } textStyle)
+        // Most shapes hold one empty paragraph, which draws nothing: their paragraph style is not looked up.
+        if ((owner ?? element).Attr(DrawNs, "text-style-name") is { } textStyle && element.Elements().Any(e => e.Name.Namespace == TextNs && !e.IsEmpty))
         {
             // The shape's own paragraph style stands over its graphic style, and under each paragraph's.
             shapeText = Over(shapeText, _styles.Own(scope, "paragraph", textStyle, StyleNs + "text-properties"));
