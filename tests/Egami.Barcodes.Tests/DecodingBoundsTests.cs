@@ -176,7 +176,7 @@ public class DecodingBoundsTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Pdf417CornersTakeInTheStopPattern(bool pure)
+    public void Pdf417CornersTakeInTheStopPatternAndTheLastRow(bool pure)
     {
         const int Scale = 4;
         Barcode barcode = Barcode.Pdf417("CORNERS", new Pdf417Options { Columns = 2 });
@@ -190,5 +190,10 @@ public class DecodingBoundsTests
         Assert.InRange(result.Corners[0].X, left - Scale, left + Scale);
         Assert.InRange(result.Corners[1].X, right - (2 * Scale), right + (2 * Scale));
         Assert.InRange(result.Corners[2].X, right - (2 * Scale), right + (2 * Scale));
+
+        // Read as a rendered symbol, every row of pixels is looked at, and the bottom corners are on its lower edge.
+        int end = Enumerable.Range(0, image.Height).Last(y => image.Row(y).Contains(new Gray8(0))) + 1;
+        float slack = pure ? 0.5f : Scale;
+        Assert.InRange(result.Corners[2].Y, end - slack, end + slack);
     }
 }

@@ -405,7 +405,8 @@ internal static class Pdf417Decoder
             return null;
         }
 
-        corners = [new(left, top), new(right, top), new(right, bottom), new(left, bottom)];
+        // A line's Y is where its row of pixels begins, so the symbol ends one below the last.
+        corners = [new(left, top), new(right, top), new(right, bottom + 1), new(left, bottom + 1)];
         return Parse(codewords.AsSpan(1, dataCount - 1)) is DecodedData parsed
             ? parsed with { ErrorsCorrected = corrected, ErrorLevel = LevelNames[level], SymbolSize = new Size(columns, rows) }
             : null;
