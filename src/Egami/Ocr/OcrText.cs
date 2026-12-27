@@ -6,8 +6,11 @@ namespace Egami.Ocr;
 /// <summary>Helpers the hOCR and ALTO readers and writers share.</summary>
 internal static class OcrText
 {
-    /// <summary>Reads the whole stream as text (UTF-8 unless a byte order mark says otherwise), at most <paramref name="maxBytes"/> bytes.</summary>
-    public static string ReadAll(Stream stream, long maxBytes)
+    /// <summary>
+    /// Reads the whole stream as text, at most <paramref name="maxBytes"/> bytes: UTF-8 unless a byte order mark says otherwise
+    /// or, with <paramref name="xmlDeclaration"/>, an XML declaration or the first character's zero byte does.
+    /// </summary>
+    public static string ReadAll(Stream stream, long maxBytes, bool xmlDeclaration = false)
     {
         ArgumentNullException.ThrowIfNull(stream);
         using MemoryStream copy = new();
@@ -24,8 +27,69 @@ internal static class OcrText
         }
 
         copy.Position = 0;
-        using StreamReader reader = new(copy, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
+        Encoding encoding = xmlDeclaration ? DeclaredEncoding(copy.GetBuffer().AsSpan(0, (int)copy.Length)) : Encoding.UTF8;
+        using StreamReader reader = new(copy, encoding, detectEncodingFromByteOrderMarks: true);
         return reader.ReadToEnd();
+    }
+
+    /// <summary>
+    /// The encoding of XML bytes without a byte order mark: UTF-16 when the first character has a zero byte, else what the XML
+    /// declaration names when .NET knows it, else UTF-8.
+    /// </summary>
+    private static Encoding DeclaredEncoding(ReadOnlySpan<byte> bytes)
+    {
+        if (bytes.StartsWith("<\0"u8))
+        {
+            return Encoding.Unicode;
+        }
+
+        if (bytes.StartsWith("\0<"u8))
+        {
+            return Encoding.BigEndianUnicode;
+        }
+
+        if (!bytes.StartsWith("<?xml"u8))
+        {
+            return Encoding.UTF8;
+        }
+
+        int end = bytes.IndexOf("?>"u8);
+        string declaration = Encoding.Latin1.GetString(bytes[..(end < 0 ? Math.Min(bytes.Length, 200) : Math.Min(end, 200))]);
+        int at = declaration.IndexOf("encoding", StringComparison.Ordinal);
+        if (at < 0)
+        {
+            return Encoding.UTF8;
+        }
+
+        ReadOnlySpan<char> rest = declaration.AsSpan(at + "encoding".Length).TrimStart();
+        if (rest.IsEmpty || rest[0] != '=')
+        {
+            return Encoding.UTF8;
+        }
+
+        rest = rest[1..].TrimStart();
+        int close = rest.IsEmpty || rest[0] is not ('"' or '\'') ? -1 : rest[1..].IndexOf(rest[0]);
+        if (close <= 0)
+        {
+            return Encoding.UTF8;
+        }
+
+        string name = rest.Slice(1, close).ToString();
+        Encoding? named = CodePagesEncodingProvider.Instance.GetEncoding(name);
+        if (named is null)
+        {
+            try
+            {
+                named = Encoding.GetEncoding(name);
+            }
+            catch (ArgumentException)
+            {
+                return Encoding.UTF8;
+            }
+        }
+
+        // The declaration was just read byte by byte, so a name of a UTF-16 or UTF-32 encoding is wrong.
+        return named.CodePage is 1200 or 1201 or 12000 or 12001 ? Encoding.UTF8 : named;
     }
 
     /// <summary>Trims the text and turns each run of white space into one space.</summary>

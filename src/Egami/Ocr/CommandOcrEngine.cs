@@ -220,35 +220,62 @@ public sealed class CommandOcrEngine : IOcrEngine
             throw new OcrEngineException($"{Info.Name} could not start: {e.Message}", innerException: e);
         }
 
+        try
+        {
+            return await CollectAsync(process, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            // Whatever went wrong, the program does not outlive the call.
+            if (!process.HasExited)
+            {
+                Stop(process);
+            }
+        }
+    }
+
+    /// <summary>Reads what the started program writes until it ends, within the options' limits.</summary>
+    private async Task<string> CollectAsync(Process process, CancellationToken cancellationToken)
+    {
         process.StandardInput.Close();
         long maxBytes = _options.Read.MaxBytes;
         Task<string> output = ReadLimitedAsync(process.StandardOutput, maxBytes);
         Task<string> errors = ReadTailAsync(process.StandardError);
         using CancellationTokenSource timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(_options.Timeout);
+        if (_options.Timeout.TotalMilliseconds <= int.MaxValue)
+        {
+            timeout.CancelAfter(_options.Timeout);
+        }
+
+        string standardOutput = string.Empty, errorOutput = string.Empty;
         try
         {
-            await process.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            Task exit = process.WaitForExitAsync(timeout.Token);
+
+            // Output over the limit stops the program at once: it would otherwise block on the full pipe until the timeout.
+            if (await Task.WhenAny(exit, output).ConfigureAwait(false) == output && output.IsFaulted)
+            {
+                await output.ConfigureAwait(false);
+            }
+
+            await exit.ConfigureAwait(false);
+
+            // A process the program started may hold the pipes open after it ends, so the timeout covers them too.
+            standardOutput = await output.WaitAsync(timeout.Token).ConfigureAwait(false);
+            errorOutput = await errors.WaitAsync(timeout.Token).ConfigureAwait(false);
         }
         catch (OperationCanceledException)
         {
             Stop(process);
             cancellationToken.ThrowIfCancellationRequested();
-            throw new OcrEngineException($"{Info.Name} did not finish within {_options.Timeout}.", errorOutput: await TailOrNull(errors).ConfigureAwait(false));
+
+            // With {output} the result is in a file, so a program that ended well has finished even if a pipe stays open.
+            if (!(_usesOutput && process.HasExited && process.ExitCode == 0))
+            {
+                throw new OcrEngineException($"{Info.Name} did not finish within {_options.Timeout}.", errorOutput: await TailOrNull(errors).ConfigureAwait(false));
+            }
         }
 
-        string standardOutput;
-        try
-        {
-            standardOutput = await output.ConfigureAwait(false);
-        }
-        catch (LimitExceededException)
-        {
-            Stop(process);
-            throw;
-        }
-
-        string errorOutput = await errors.ConfigureAwait(false);
         if (process.ExitCode != 0)
         {
             throw new OcrEngineException($"{Info.Name} exited with code {process.ExitCode}.", process.ExitCode, errorOutput.Length > 0 ? errorOutput : null);
@@ -332,7 +359,7 @@ public sealed class CommandOcrEngine : IOcrEngine
         }
 
         using FileStream stream = File.OpenRead(path);
-        return OcrText.ReadAll(stream, _options.Read.MaxBytes);
+        return OcrText.ReadAll(stream, _options.Read.MaxBytes, xmlDeclaration: true);
     }
 
     private IReadOnlyList<OcrResult> Parse(string text)
@@ -340,10 +367,63 @@ public sealed class CommandOcrEngine : IOcrEngine
         OcrOutputFormat format = _options.Output;
         if (format == OcrOutputFormat.Auto)
         {
-            format = text.Contains("<alto", StringComparison.OrdinalIgnoreCase) || text.Contains(":alto", StringComparison.OrdinalIgnoreCase) ? OcrOutputFormat.Alto : OcrOutputFormat.Hocr;
+            format = RootIsAlto(text) ? OcrOutputFormat.Alto : OcrOutputFormat.Hocr;
         }
 
         return format == OcrOutputFormat.Alto ? Alto.Parse(text, _options.Read) : Hocr.Parse(text, _options.Read);
+    }
+
+    /// <summary>
+    /// Returns whether the first element is <c>alto</c>, with or without a namespace prefix, after any XML declaration,
+    /// comments and document type.
+    /// </summary>
+    internal static bool RootIsAlto(ReadOnlySpan<char> text)
+    {
+        while (true)
+        {
+            int open = text.IndexOf('<');
+            if (open < 0 || open + 1 >= text.Length)
+            {
+                return false;
+            }
+
+            text = text[(open + 1)..];
+            string? end = text.StartsWith("!--") ? "-->" : text[0] == '?' ? "?>" : text[0] == '!' ? ">" : null;
+            if (end is null)
+            {
+                break;
+            }
+
+            // A document type's internal subset holds declarations of its own, up to "]".
+            int subset = end == ">" ? text.IndexOfAny('[', '>') : -1;
+            if (subset >= 0 && text[subset] == '[')
+            {
+                int close = text.IndexOf(']');
+                if (close < 0)
+                {
+                    return false;
+                }
+
+                text = text[close..];
+            }
+
+            int after = text.IndexOf(end);
+            if (after < 0)
+            {
+                return false;
+            }
+
+            text = text[(after + end.Length)..];
+        }
+
+        int length = 0;
+        while (length < text.Length && !char.IsWhiteSpace(text[length]) && text[length] is not ('>' or '/'))
+        {
+            length++;
+        }
+
+        ReadOnlySpan<char> name = text[..length];
+        return name[(name.LastIndexOf(':') + 1)..].Equals("alto", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Splits a command into words at spaces, keeping quoted runs together.</summary>

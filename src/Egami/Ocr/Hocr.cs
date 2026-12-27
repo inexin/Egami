@@ -269,6 +269,11 @@ public static class Hocr
 
             if (name is "script" or "style")
             {
+                if (selfClosing)
+                {
+                    return;
+                }
+
                 int close = text.IndexOf("</" + name, _pos, StringComparison.OrdinalIgnoreCase);
                 _pos = close < 0 ? text.Length : close;
                 return;
