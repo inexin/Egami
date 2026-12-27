@@ -213,7 +213,6 @@ internal static class GdiPlusData
                 points[i] = last;
             }
 
-            at = (at + 3) & ~3;
             return points;
         }
 

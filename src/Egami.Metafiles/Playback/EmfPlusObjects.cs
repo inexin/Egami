@@ -44,6 +44,9 @@ internal sealed class PlusBrush : PlusObject
     /// <summary>Gets a value indicating whether a path gradient's stops are preset colors, whose own colors are the rings' colors.</summary>
     public bool PresetColors { get; init; }
 
+    /// <summary>Gets a path gradient's blend factors: positions from the boundary, factors from the surround color to the center color.</summary>
+    public (float Position, float Factor)[]? Blend { get; init; }
+
     /// <summary>Gets a path gradient's center point and color.</summary>
     public Vector2 Center { get; init; }
 
@@ -256,6 +259,7 @@ internal static class PlusObjectReader
 
                     Matrix3x2 transform = (flags & 0x02) != 0 ? Matrix(d, ref at) : Matrix3x2.Identity;
                     GradientStop[]? stops = null;
+                    (float, float)[]? blend = null;
                     if ((flags & 0x04) != 0)
                     {
                         stops = PresetColors(d, ref at);
@@ -263,8 +267,15 @@ internal static class PlusObjectReader
                     else if ((flags & 0x08) != 0)
                     {
                         // Measured against GDI+: a blend position runs from the center (0) to the boundary (1), and its factor from the
-                        // center color (0) to the surround color (1). The stops are kept from the boundary, as preset colors are.
-                        stops = [.. BlendFactors(d, ref at, center, surround.Length > 0 ? surround[0] : center).Select(s => new GradientStop(1 - s.Offset, s.Color))];
+                        // center color (0) to the surround color (1). Both are kept the other way round, from the boundary.
+                        int count = Count(d, ref at, 8);
+                        blend = new (float, float)[count];
+                        for (int i = 0; i < count; i++)
+                        {
+                            blend[i] = (1 - F32(d, at + (i * 4)), 1 - F32(d, at + (count * 4) + (i * 4)));
+                        }
+
+                        at += count * 8;
                     }
 
                     Vector2 focus = Vector2.Zero;
@@ -285,6 +296,7 @@ internal static class PlusObjectReader
                         BoundaryPoints = points,
                         Transform = transform,
                         Stops = stops,
+                        Blend = blend,
                         PresetColors = (flags & 0x04) != 0,
                         Focus = focus,
                     };

@@ -209,7 +209,7 @@ internal static class GdiPlusPens
         bool closed = world.Verbs.Contains(PathVerb.Close);
         Path outline;
         Path? clip = null;
-        if (pen.Compound is { Length: >= 2 } compound)
+        if (pen.Compound is { Length: >= 2 } compound && Affordable(compound, world))
         {
             outline = Compound(world, stroke, compound);
         }
@@ -234,6 +234,12 @@ internal static class GdiPlusPens
         return new GdiPlusPenOutline(outline, clip, Caps(world, pen, width));
     }
 
+    // The most strips of a compound pen, and the most strips times path points: each strip is a stroke of the whole path.
+    private const int MaxStrips = 64, MaxStripPoints = 1 << 20;
+
+    private static bool Affordable(float[] compound, Path world) =>
+        compound.Length / 2 <= MaxStrips && (long)(compound.Length / 2) * world.Points.Length <= MaxStripPoints;
+
     /// <summary>A compound pen: the strips between pairs of positions across the width, as outlines of concentric strokes.</summary>
     private static Path Compound(Path world, Stroke stroke, float[] positions)
     {
@@ -251,56 +257,19 @@ internal static class GdiPlusPens
             strips.Add(strip);
         }
 
-        return strips.Count == 1 ? strips[0] : Path.Combine(strips, PathOp.Union);
+        Path lines = strips.Count == 1 ? strips[0] : Path.Combine(strips, PathOp.Union);
+
+        // Dashes cut all the strips where the pen's full width is cut.
+        return stroke.Dash is null ? lines : lines.Intersect(stroke.ToPath(world));
     }
 
     // The square, round and triangle caps of each open figure's two ends, for a pen whose ends differ.
     private static void AddEnds(PathBuilder builder, Path world, GdiPlusPen pen, float width)
     {
-        ReadOnlySpan<Vector2> p = world.Points;
-        int at = 0, first = 0;
-        bool closed = false;
-        foreach (PathVerb verb in world.Verbs)
+        foreach ((Vector2 first, Vector2 next, Vector2 last, Vector2 previous) in OpenEnds(world))
         {
-            if (verb == PathVerb.Move)
-            {
-                AddFigure(builder, p[first..at], closed, pen, width);
-                first = at;
-                closed = false;
-            }
-
-            closed |= verb == PathVerb.Close;
-            at += verb switch { PathVerb.Move or PathVerb.Line => 1, PathVerb.Quad => 2, PathVerb.Cubic => 3, _ => 0 };
-        }
-
-        AddFigure(builder, p[first..at], closed, pen, width);
-
-        static void AddFigure(PathBuilder builder, ReadOnlySpan<Vector2> figure, bool closed, GdiPlusPen pen, float width)
-        {
-            if (closed || figure.Length < 2)
-            {
-                return;
-            }
-
-            // The direction at an end comes from the nearest point that is not on it.
-            int start = 1, end = figure.Length - 2;
-            while (start < figure.Length && figure[start] == figure[0])
-            {
-                start++;
-            }
-
-            while (end >= 0 && figure[end] == figure[^1])
-            {
-                end--;
-            }
-
-            if (start == figure.Length)
-            {
-                return;
-            }
-
-            AddEnd(builder, pen.StartCap, figure[0], figure[start], width);
-            AddEnd(builder, pen.EndCap, figure[^1], figure[end], width);
+            AddEnd(builder, pen.StartCap, first, next, width);
+            AddEnd(builder, pen.EndCap, last, previous, width);
         }
 
         static void AddEnd(PathBuilder builder, int cap, Vector2 end, Vector2 toward, float width)
@@ -334,24 +303,72 @@ internal static class GdiPlusPens
         }
     }
 
-    /// <summary>The anchor caps (square, round, diamond, arrow) and custom caps at the open ends of the path, start first.</summary>
+    /// <summary>
+    /// The ends of each open figure: its first point and the nearest point not on it, which gives the direction there, and the
+    /// same for its last. A figure that is closed or has one point only has none.
+    /// </summary>
+    private static List<(Vector2 First, Vector2 Next, Vector2 Last, Vector2 Previous)> OpenEnds(Path world)
+    {
+        List<(Vector2, Vector2, Vector2, Vector2)> ends = [];
+        ReadOnlySpan<Vector2> p = world.Points;
+        int at = 0, first = 0;
+        bool closed = false;
+        foreach (PathVerb verb in world.Verbs)
+        {
+            if (verb == PathVerb.Move)
+            {
+                Add(p[first..at], closed);
+                first = at;
+                closed = false;
+            }
+
+            closed |= verb == PathVerb.Close;
+            at += verb switch { PathVerb.Move or PathVerb.Line => 1, PathVerb.Quad => 2, PathVerb.Cubic => 3, _ => 0 };
+        }
+
+        Add(p[first..at], closed);
+        return ends;
+
+        void Add(ReadOnlySpan<Vector2> figure, bool closed)
+        {
+            if (closed || figure.Length < 2)
+            {
+                return;
+            }
+
+            int start = 1, end = figure.Length - 2;
+            while (start < figure.Length && figure[start] == figure[0])
+            {
+                start++;
+            }
+
+            while (end >= 0 && figure[end] == figure[^1])
+            {
+                end--;
+            }
+
+            if (start < figure.Length)
+            {
+                ends.Add((figure[0], figure[start], figure[^1], figure[end]));
+            }
+        }
+    }
+
+    /// <summary>The anchor caps (square, round, diamond, arrow) and custom caps at the ends of each open figure, start first.</summary>
     private static List<Path> Caps(Path world, GdiPlusPen pen, float width)
     {
         List<Path> caps = [];
-        ReadOnlySpan<Vector2> p = world.Points;
-        if (p.Length < 2 || world.Verbs.Contains(PathVerb.Close))
+        foreach ((Vector2 first, Vector2 next, Vector2 last, Vector2 previous) in OpenEnds(world))
         {
-            return caps;
-        }
+            if (Cap(pen.StartCap, pen.CustomStartCap, first, next, width) is Path start)
+            {
+                caps.Add(start);
+            }
 
-        if (Cap(pen.StartCap, pen.CustomStartCap, p[0], p[1], width) is Path start)
-        {
-            caps.Add(start);
-        }
-
-        if (Cap(pen.EndCap, pen.CustomEndCap, p[^1], p[^2], width) is Path end)
-        {
-            caps.Add(end);
+            if (Cap(pen.EndCap, pen.CustomEndCap, last, previous, width) is Path end)
+            {
+                caps.Add(end);
+            }
         }
 
         return caps;
