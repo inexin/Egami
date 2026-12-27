@@ -96,6 +96,24 @@ internal sealed partial class PcxReader : ExtendedReader
         return gray;
     }
 
+    /// <summary>The 16 standard EGA colors, in index order: black, blue, green, cyan, red, magenta, brown, gray, then bright.</summary>
+    private static Rgb8[] DefaultEga()
+    {
+        Rgb8[] palette = new Rgb8[16];
+        for (int i = 0; i < palette.Length; i++)
+        {
+            int bright = (i & 8) != 0 ? 0x55 : 0;
+            palette[i] = new Rgb8(
+                (byte)(((i & 4) != 0 ? 0xAA : 0) + bright),
+                (byte)(((i & 2) != 0 ? 0xAA : 0) + bright),
+                (byte)(((i & 1) != 0 ? 0xAA : 0) + bright));
+        }
+
+        // Dark yellow is brown: half green.
+        palette[6] = new Rgb8(0xAA, 0x55, 0);
+        return palette;
+    }
+
     private static Header ReadHeader(EgamiInput input)
     {
         Span<byte> bytes = stackalloc byte[HeaderLength];
@@ -134,6 +152,11 @@ internal sealed partial class PcxReader : ExtendedReader
         if (bits == 1 && planes == 1)
         {
             palette = [new Rgb8(0, 0, 0), new Rgb8(255, 255, 255)];
+        }
+        else if (bytes[1] is 0 or 3)
+        {
+            // Versions 0 and 3 store no palette: the standard EGA colors apply.
+            palette = DefaultEga();
         }
         else
         {

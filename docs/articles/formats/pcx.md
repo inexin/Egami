@@ -14,7 +14,8 @@ coded. It reads and writes through the Egami.Formats.Extended package: register 
 Palettes come from the header (16 colors) or, for 8-bit images, from the 769 bytes after the pixels, so an 8-bit file is read
 to its end before its first row. A 1-bit image of one plane is black where a bit is clear and white where it is set, as its
 palette says; ImageMagick writes and reads such files the other way round, so its 1-bit PCX files load inverted. A file whose
-256-color palette is missing reads as gray levels with the warning `Pcx.PaletteMissing`.
+256-color palette is missing reads as gray levels with the warning `Pcx.PaletteMissing`. Files of version 0 (PC Paintbrush 2.5)
+and 3 (2.8 without palette) store no palette: their 2 to 16 colors are the standard EGA colors.
 
 `PcxDetails` keeps the version, the bits per pixel, the plane count and the palette.
 
