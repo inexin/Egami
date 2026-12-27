@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Text;
 
+using Egami.Formats.Gif;
+
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -235,6 +237,7 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
     /// <summary>Reads header tokens: whitespace, # comments to the end of the line, decimal numbers and PAM lines.</summary>
     private sealed class HeaderScanner(EgamiInput input)
     {
+        private readonly List<byte> _line = [];
         private long _commentBytes;
 
         public List<string> Comments { get; } = [];
@@ -377,21 +380,34 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
 
         private string ReadLine()
         {
-            StringBuilder line = new();
+            _line.Clear();
+            bool comment = false;
+            bool blank = true;
             while (true)
             {
                 byte b = input.ReadByte();
                 if (b == '\n')
                 {
-                    return line.ToString();
+                    return GifReader.DecodeText(CollectionsMarshal.AsSpan(_line));
                 }
 
-                if (line.Length >= MaxHeaderLine)
+                if (blank && !IsSpace(b))
+                {
+                    blank = false;
+                    comment = b == '#';
+                }
+
+                // A comment may be as long as the metadata limit allows; other header lines are short.
+                if (comment)
+                {
+                    input.Limits.CheckMetadataBytes(_commentBytes + _line.Count);
+                }
+                else if (_line.Count >= MaxHeaderLine)
                 {
                     throw input.Corrupt(input.Position, "A PAM header line is too long.");
                 }
 
-                line.Append((char)b);
+                _line.Add(b);
             }
         }
 
