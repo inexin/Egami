@@ -108,7 +108,9 @@ public static partial class LoadableFont
         var added = new List<string>();
         uint version = face.SfntVersion;
         RenameAppleBitmapTables(tables, added);
-        bool trueType = tables.ContainsKey(Tags.Glyf.Value) || tables.ContainsKey(s_eblc);
+        // Embedded bitmaps beside CFF outlines leave an OpenType CFF font what it is.
+        bool cff = tables.ContainsKey(Tags.Cff.Value) || tables.ContainsKey(Tags.Cff2.Value);
+        bool trueType = tables.ContainsKey(Tags.Glyf.Value) || (tables.ContainsKey(s_eblc) && !cff);
         if (trueType && version != 0x00010000)
         {
             version = 0x00010000;
@@ -199,8 +201,16 @@ public static partial class LoadableFont
             return null;
         }
 
-        List<CmapRecord> records = CmapRecords.Read(cmap, 0);
-        if (records.Any(r => r.PlatformId == 3))
+        // Every encoding record as stored, format 14's (variation sequences) among them, which CmapRecords leaves out.
+        int count = Math.Min(BinaryPrimitives.ReadUInt16BigEndian(cmap.AsSpan(2)), (cmap.Length - 4) / 8);
+        var records = new List<(int Platform, int Encoding, long Offset)>(count);
+        for (int i = 0; i < count; i++)
+        {
+            ReadOnlySpan<byte> at = cmap.AsSpan(4 + (8 * i));
+            records.Add((BinaryPrimitives.ReadUInt16BigEndian(at), BinaryPrimitives.ReadUInt16BigEndian(at[2..]), BinaryPrimitives.ReadUInt32BigEndian(at[4..])));
+        }
+
+        if (records.Any(r => r.Platform == 3))
         {
             return null;
         }
@@ -219,18 +229,13 @@ public static partial class LoadableFont
             added.Add((10, Format12(characters)));
         }
 
-        int count = BinaryPrimitives.ReadUInt16BigEndian(cmap.AsSpan(2));
-        int oldHeader = 4 + (8 * Math.Min(count, (cmap.Length - 4) / 8));
+        int oldHeader = 4 + (8 * count);
         int shift = 8 * added.Count;
         var w = new ByteWriter(cmap.Length + shift + added.Sum(a => a.Subtable.Length));
         w.U16(0);
         w.U16(records.Count + added.Count);
         long end = cmap.Length + shift;
-        var all = new List<(int Platform, int Encoding, long Offset)>();
-        foreach (CmapRecord record in records)
-        {
-            all.Add((record.PlatformId, record.EncodingId, ReadOffset(cmap, record)));
-        }
+        var all = new List<(int Platform, int Encoding, long Offset)>(records);
 
         foreach ((int encoding, byte[] subtable) in added)
         {
@@ -252,22 +257,6 @@ public static partial class LoadableFont
         }
 
         return (w.ToArray(), added[0].Encoding == 1 ? "cmap (3,1)" : "cmap (3,10)");
-    }
-
-    // The offset a record has in the table, which CmapRecords.Read gives as -1 for a subtable outside it.
-    private static long ReadOffset(byte[] cmap, CmapRecord record)
-    {
-        int count = BinaryPrimitives.ReadUInt16BigEndian(cmap.AsSpan(2));
-        for (int i = 0; i < count && 4 + (8 * (i + 1)) <= cmap.Length; i++)
-        {
-            int at = 4 + (8 * i);
-            if (BinaryPrimitives.ReadUInt16BigEndian(cmap.AsSpan(at)) == record.PlatformId && BinaryPrimitives.ReadUInt16BigEndian(cmap.AsSpan(at + 2)) == record.EncodingId)
-            {
-                return BinaryPrimitives.ReadUInt32BigEndian(cmap.AsSpan(at + 4));
-            }
-        }
-
-        return record.Offset;
     }
 
     // A format 4 subtable: a segment for each run of consecutive characters whose glyphs are consecutive too (idDelta, no range
@@ -406,7 +395,14 @@ public static partial class LoadableFont
         }
 
         var windows = records.Where(r => r.Platform == 3).ToList();
-        (int windowsEncoding, int windowsLanguage) = windows.Count > 0 ? (windows[0].Encoding, windows[0].Language) : (1, 0x0409);
+
+        // The names go to the language that has most of them already, en-US first among equals: a font often starts with another
+        // language that has a style name alone.
+        (int windowsEncoding, int windowsLanguage) = windows.Count == 0 ? (1, 0x0409) : windows
+            .GroupBy(r => (r.Encoding, r.Language))
+            .OrderByDescending(g => g.Select(r => r.Id).Where(id => id is >= 1 and <= 6).Distinct().Count())
+            .ThenByDescending(g => g.Key.Language == 0x0409)
+            .First().Key;
         var have = windows.Where(r => r.Encoding == windowsEncoding && r.Language == windowsLanguage).Select(r => r.Id).ToHashSet();
 
         string family = face.Name.GetEnglish(1) ?? face.FamilyName;
@@ -431,6 +427,20 @@ public static partial class LoadableFont
         var shared = new Dictionary<byte[], int>(ReferenceEqualityComparer.Instance);
         var strings = new ByteWriter(256);
         var placed = new List<(int Platform, int Encoding, int Language, int Id, int Length, int Offset)>(records.Count);
+
+        // Where not every string fits, the Windows ones are stored first; the records stay in their order.
+        if (share)
+        {
+            foreach ((int platform, _, _, _, byte[] text) in records)
+            {
+                if (platform == 3 && !shared.ContainsKey(text) && strings.Length <= ushort.MaxValue)
+                {
+                    shared[text] = strings.Length;
+                    strings.Bytes(text);
+                }
+            }
+        }
+
         foreach ((int platform, int encoding, int language, int id, byte[] text) in records)
         {
             if (!share || !shared.TryGetValue(text, out int offset))

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 
 namespace Egami.Fonts;
 
@@ -17,7 +18,8 @@ public sealed class GlyphRun
     private readonly GlyphTransform[]? _transforms;
     private readonly int[]? _clusters;
     private readonly float[]? _advances;
-    private TextBounds? _bounds;
+    // Held by reference, so that a thread reading it sees either nothing or the whole box.
+    private StrongBox<TextBounds>? _bounds;
 
     internal GlyphRun(Font font, ushort[] glyphs, Vector2[] positions, string? text, int[]? clusters, GlyphTransform[]? transforms = null, float[]? advances = null)
     {
@@ -75,11 +77,22 @@ public sealed class GlyphRun
     /// <summary>Gets the index in <see cref="Text"/> each glyph came from; empty when there is no text.</summary>
     public ReadOnlySpan<int> Clusters => _clusters;
 
-    /// <summary>Gets the end of the last glyph's advance on its line: the pen position after the run (for a transformed run, along x from each glyph's origin).</summary>
+    /// <summary>Where a top-to-bottom run's pen ends, down its longest column; null for any other run.</summary>
+    internal float? ColumnEnd { get; init; }
+
+    /// <summary>
+    /// Gets the end of the last glyph's advance on its line: the pen position after the run (for a transformed run, along x from each
+    /// glyph's origin). For a run shaped top to bottom it is measured down the longest column.
+    /// </summary>
     public float Advance
     {
         get
         {
+            if (ColumnEnd is float end)
+            {
+                return end;
+            }
+
             float widest = 0;
             for (int i = 0; i < _glyphs.Length; i++)
             {
@@ -93,7 +106,19 @@ public sealed class GlyphRun
     }
 
     /// <summary>Gets the exact box around the run's ink, relative to its origin, y down; empty when nothing has ink.</summary>
-    public TextBounds Bounds => _bounds ??= ComputeBounds();
+    public TextBounds Bounds
+    {
+        get
+        {
+            StrongBox<TextBounds>? bounds = Volatile.Read(ref _bounds);
+            if (bounds is null)
+            {
+                Volatile.Write(ref _bounds, bounds = new StrongBox<TextBounds>(ComputeBounds()));
+            }
+
+            return bounds.Value;
+        }
+    }
 
     /// <summary>Creates a run from glyphs and positions, such as a layout engine's or a PDF content stream's.</summary>
     /// <param name="font">The font.</param>

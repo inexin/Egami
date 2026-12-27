@@ -14,7 +14,9 @@ internal sealed record VariableRange(
     bool HasWidth,
     bool HasSlant,
     bool HasItalic,
-    FontSlant BaseSlant)
+    FontSlant BaseSlant,
+    float SlantDefault,
+    bool UprightByItalicAxis)
 {
     /// <summary>The CSS default oblique angle, in degrees.</summary>
     public const float ObliqueAngle = 14;
@@ -24,8 +26,12 @@ internal sealed record VariableRange(
         (float wMin, float wMax, bool hasW) = Range(space, FontVariation.WeightAxis, style.Weight);
         (float dMin, float dMax, bool hasD) = Range(space, FontVariation.WidthAxis, StyleMatcher.WidthPercentOf(style.Width));
         (float sMin, float sMax, bool hasS) = Range(space, FontVariation.SlantAxis, 0);
-        (_, float iMax, bool hasI) = Range(space, FontVariation.ItalicAxis, 0);
-        return new VariableRange(wMin, wMax, dMin, dMax, sMin, sMax, hasW, hasD, hasS, hasI && iMax >= 1, style.Slant);
+        (float iMin, float iMax, bool hasI) = Range(space, FontVariation.ItalicAxis, 0);
+
+        // The design's default position may itself be the italic or the oblique one, with the upright one along the axis.
+        float sDefault = DefaultOf(space, FontVariation.SlantAxis);
+        bool uprightByItalic = hasI && iMin <= 0 && DefaultOf(space, FontVariation.ItalicAxis) >= 0.5f;
+        return new VariableRange(wMin, wMax, dMin, dMax, sMin, sMax, hasW, hasD, hasS, hasI && iMax >= 1, style.Slant, sDefault, uprightByItalic);
     }
 
     /// <summary>The style a variable face takes at a position, as a <see cref="Typeface"/> there reports it.</summary>
@@ -43,13 +49,27 @@ internal sealed record VariableRange(
             width = StyleMatcher.WidthClassOf(user[d]);
         }
 
-        if (space.AxisIndex(FontVariation.ItalicAxis) is int i and >= 0 && user[i] >= 0.5f)
+        int i = space.AxisIndex(FontVariation.ItalicAxis), s = space.AxisIndex(FontVariation.SlantAxis);
+        if (i >= 0 && user[i] >= 0.5f)
         {
             slant = FontSlant.Italic;
         }
-        else if (space.AxisIndex(FontVariation.SlantAxis) is int s and >= 0 && user[s] != 0)
+        else
         {
-            slant = FontSlant.Oblique;
+            // A design italic or oblique by default is upright where its axis takes that away.
+            if (slant == FontSlant.Italic && i >= 0 && space.Axes[i].Default >= 0.5f)
+            {
+                slant = FontSlant.Upright;
+            }
+
+            if (s >= 0 && user[s] != 0)
+            {
+                slant = FontSlant.Oblique;
+            }
+            else if (slant == FontSlant.Oblique && s >= 0 && space.Axes[s].Default != 0)
+            {
+                slant = FontSlant.Upright;
+            }
         }
 
         return new FontStyle(weight, width, slant);
@@ -88,7 +108,12 @@ internal sealed record VariableRange(
 
         bool canItalic = HasItalic || BaseSlant == FontSlant.Italic;
         bool canOblique = (HasSlant && SlantMin < 0) || BaseSlant == FontSlant.Oblique;
-        bool canUpright = BaseSlant == FontSlant.Upright || (HasSlant && SlantMin <= 0 && SlantMax >= 0 && BaseSlant != FontSlant.Italic);
+        bool canUpright = BaseSlant switch
+        {
+            FontSlant.Upright => true,
+            FontSlant.Italic => UprightByItalicAxis,
+            _ => HasSlant && SlantMin <= 0 && SlantMax >= 0,
+        };
         FontSlant slant = wanted.Slant switch
         {
             FontSlant.Italic => canItalic ? FontSlant.Italic : canOblique ? FontSlant.Oblique : FontSlant.Upright,
@@ -102,11 +127,14 @@ internal sealed record VariableRange(
 
         if (HasSlant)
         {
-            variations.Add(FontVariation.Slant(slant == FontSlant.Oblique && BaseSlant != FontSlant.Oblique ? Math.Clamp(-ObliqueAngle, SlantMin, SlantMax) : Math.Clamp(0, SlantMin, SlantMax)));
+            float angle = slant != FontSlant.Oblique ? 0 : BaseSlant != FontSlant.Oblique ? -ObliqueAngle : SlantDefault;
+            variations.Add(FontVariation.Slant(Math.Clamp(angle, SlantMin, SlantMax)));
         }
 
         return (new FontStyle(weight, width, slant), [.. variations]);
     }
+
+    private static float DefaultOf(VariationSpace space, FontTag tag) => space.AxisIndex(tag) is int i and >= 0 ? space.Axes[i].Default : 0;
 
     private static (float Min, float Max, bool Has) Range(VariationSpace space, FontTag tag, float fallback)
     {

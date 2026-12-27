@@ -131,13 +131,14 @@ public sealed class ShapedRun
     {
         ReadOnlySpan<GlyphPosition> positions = Glyphs.Positions;
         Vector2[] points = new Vector2[positions.Length];
-        float x = origin.X, y = origin.Y;
+        float x = origin.X, y = origin.Y, columnEnd = 0;
         for (int i = 0; i < positions.Length; i++)
         {
             GlyphPosition p = positions[i];
             points[i] = new Vector2(x + p.XOffset, y - p.YOffset);
             x += p.XAdvance;
             y -= p.YAdvance;
+            columnEnd = MathF.Max(columnEnd, y);
         }
 
         if (text is not null)
@@ -154,6 +155,7 @@ public sealed class ShapedRun
         float[] advances = [.. positions.ToArray().Select(p => p.XAdvance)];
         return new GlyphRun(Font, Glyphs.GlyphIds.ToArray(), points, text, text is null ? null : Glyphs.Clusters.ToArray(), null, advances)
         {
+            ColumnEnd = IsVertical ? columnEnd : null,
             BidiLevel = BidiLevel,
             Script = Script,
             Language = Language,

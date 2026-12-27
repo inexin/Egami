@@ -413,6 +413,7 @@ public readonly record struct Font
         int n = 0;
         Script? script = null;
         bool oneScript = true;
+        float columnEnd = 0;
         for (int l = 0; l < lines.Count; l++)
         {
             float x = vertical ? -l * lineHeight : 0, y = vertical ? 0 : l * lineHeight;
@@ -433,12 +434,14 @@ public readonly record struct Font
                     advances[n] = p[i].XAdvance;
                     x += p[i].XAdvance;
                     y -= p[i].YAdvance;
+                    columnEnd = MathF.Max(columnEnd, y);
                 }
             }
         }
 
         return new GlyphRun(this, glyphs, positions, source, clusters, null, advances)
         {
+            ColumnEnd = vertical ? columnEnd : null,
             BidiLevel = lines.Count == 0 ? 0 : lines[0].ParagraphLevel,
             Script = oneScript && script is Script s ? s : Script.Common,
             Language = o.Language,
