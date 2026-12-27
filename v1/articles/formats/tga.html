@@ -98,7 +98,8 @@ image.Save(&quot;duck-raw.tga&quot;, new TgaWriterOptions { Rle = false });
 </code></pre>
 <p>The descriptor's attribute bits say whether the extra bits are alpha, and a TGA 2.0 alpha type of &quot;none&quot; overrides them;
 premultiplied alpha is divided out on load. The extension area's author and comments become <code>Author</code> and <code>Comment</code> text entries,
-and the writer stores them back. <code>TgaPixelFormat.Bgr24</code> and <code>Bgr555</code> drop alpha rather than blending it onto a background. 15 and 16-bit
+and the writer stores them back. A file whose pixel data ends past 4 GiB is written without an extension area, with the
+<code>Save.MetadataDropped</code> warning. <code>TgaPixelFormat.Bgr24</code> and <code>Bgr555</code> drop alpha rather than blending it onto a background. 15 and 16-bit
 files load straight into <code>Bgr555</code> and <code>Bgra5551</code>.</p>
 <p>The writer's pixel format and run-length coding, and the origin and alpha type a file states, read back through <code>TgaDetails</code>:</p>
 <pre><code class="lang-csharp">image.Save(&quot;duck-gray.tga&quot;, new TgaWriterOptions { PixelFormat = TgaPixelFormat.Gray8, Rle = false });

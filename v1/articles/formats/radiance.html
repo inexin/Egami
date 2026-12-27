@@ -109,7 +109,9 @@ hdr.Save(&quot;copy.hdr&quot;);
 hdr.Save(&quot;labeled.hdr&quot;, new RadianceWriterOptions { Exposure = 1.5 });
 </code></pre>
 <p>The writer writes RGBE, top row first, with per-channel run-length scanlines (<code>RadianceWriterOptions.Compress = false</code> writes them
-flat) and an <code>EXPOSURE</code> line only when <code>RadianceWriterOptions.Exposure</code> is set. Reading a file and writing it again gives the same
+flat), a <code>PRIMARIES</code> line when the pixels are written as they are and their profile's primaries are not Rec. 709, and an
+<code>EXPOSURE</code> line only when <code>RadianceWriterOptions.Exposure</code> is set. A flat pixel too small to write without reading as a run
+marker is written as 0. Reading a file and writing it again gives the same
 floats, and the same bytes once written by Egami.</p>
 <p>Saving a raster that is not linear converts it: 8- and 16-bit pixels from their color profile (sRGB when the file said nothing),
 and float pixels when their metadata names another encoding, to linear Rec. 709. Float pixels that say nothing are written as

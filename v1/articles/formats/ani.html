@@ -112,6 +112,8 @@ foreach (Frame&lt;Rgba8&gt; frame in busy.Frames)
 using Raster&lt;Rgba8&gt; small = Raster.Load&lt;Rgba8&gt;(&quot;busy.ani&quot;, options: new ReaderOptions { MinimumSize = new Size(32, 32) });
 using RasterList sizes = Raster.LoadAll(&quot;busy.ani&quot;);
 </code></pre>
+<p>The animation takes its color profile and resolution from the first step's picture, with the <code>Ani.ColorMismatch</code> warning when a
+later frame's color differs. Each stored frame's decoding warnings are reported once, with the frame's index in the raster.</p>
 <p><code>Raster.Probe</code> reads the chunks and each frame's directory without decoding a pixel: <code>RasterInfo.FrameCount</code> is the number of
 steps and <code>ImageCount</code> the number of sizes. <code>AniDetails</code>, the raster's format details, gives the title and artist from the file's
 <code>INFO</code> list (also added to the raster's text entries as <code>Title</code> and <code>Author</code>, the keys PNG and TGA use), the default delay, how

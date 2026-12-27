@@ -124,6 +124,7 @@ The 4 and 8-bit icons use the Mac OS system palettes, and 1 bits are black. A PN
 element whose length runs past the end of the file ends the list there with the <code>Icns.ElementCut</code> warning, and an entry that
 does not decode is skipped for the next best with <code>Icns.EntryDamaged</code>; in strict mode both throw.</p>
 <h2 id="writing-icons">Writing icons</h2>
+<p>PNG entries hold the raster's first frame alone.</p>
 <p>Saving one raster writes one PNG entry at the largest of the entry sizes (16, 32, 64, 128, 256, 512 and 1024 square) that it
 fills; a raster of another size is fitted to it with the <code>Save.IcnsFitted</code> warning. <code>IcnsWriterOptions.Sizes</code> writes a set
 instead, each size resized from the largest raster given with <code>Filter</code>, or taken as drawn from a raster of exactly that size;

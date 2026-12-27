@@ -956,6 +956,11 @@ are one activity each.</p>
 <td>An animated cursor has a second <code>anih</code> header or <code>fram</code> list; the first was used</td>
 </tr>
 <tr>
+<td><code>Ani.ColorMismatch</code></td>
+<td>Warning</td>
+<td>A frame of an animated cursor has another color profile or color space than the first; the animation carries the first frame's</td>
+</tr>
+<tr>
 <td><code>Ani.FrameCount</code></td>
 <td>Warning</td>
 <td>An animated cursor's header gives a frame count its <code>fram</code> list contradicts; the frames in the list were used</td>
@@ -1588,7 +1593,7 @@ are one activity each.</p>
 <tr>
 <td><code>Icns.ElementCut</code></td>
 <td>Warning</td>
-<td>An ICNS element's length runs past the end of the file; it and the elements after it were skipped</td>
+<td>An ICNS element's length runs past the end of the file, so it and the elements after it were skipped; or a PNG element's header gives no usable size, so it was skipped</td>
 </tr>
 <tr>
 <td><code>Icns.EntryDamaged</code></td>
