@@ -12,6 +12,12 @@ internal sealed record LayerFilter(Action<FilterPixels> Run)
     /// <summary>Gets whether the filter needs the whole canvas, not only where the pixels are.</summary>
     public bool WholeCanvas { get; init; }
 
+    /// <summary>Gets the bytes <see cref="Run"/> takes beside the pixels, for each of them.</summary>
+    public int ScratchPerPixel { get; init; }
+
+    /// <summary>Gets the bytes <see cref="Apply"/> takes beside the pixels, for each of them.</summary>
+    public int WorkingPerPixel => ScratchPerPixel + (Opacity >= 1 && Region is null ? 0 : 16);
+
     /// <summary>Gets how much of the filtered picture shows.</summary>
     public float Opacity { get; init; } = 1;
 

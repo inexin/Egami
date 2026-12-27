@@ -90,6 +90,9 @@ internal static class XcfPixels
 
         // The tile table and at least a byte or two of data must be there before the raster is made.
         source.Bytes(table, checked((across * down) * pointerSize));
+        // Before version 12, values of more than a byte are in the byte order of the machine that wrote them, little-endian
+        // for all but a few; the specification says so of versions 7 to 11, and 4 to 6 wrote them the same way.
+        int swapped = document.Version <= 11 && !indexed ? document.Precision.Bytes : 1;
         Raster<TPixel> raster = input.CreateRaster<TPixel>(width, height);
         byte[] tile = ArrayPool<byte>.Shared.Rent(TileSize * TileSize * stored);
         bool done = false;
@@ -97,12 +100,18 @@ internal static class XcfPixels
         {
             for (int ty = 0; ty < down; ty++)
             {
+                input.CancellationToken.ThrowIfCancellationRequested();
                 for (int tx = 0; tx < across; tx++)
                 {
                     long offset = Pointer(source.Bytes(table + ((long)((ty * across) + tx) * pointerSize), pointerSize));
                     int w = Math.Min(TileSize, width - (tx * TileSize)), h = Math.Min(TileSize, height - (ty * TileSize));
                     Span<byte> pixels = tile.AsSpan(0, w * h * stored);
                     Tile(document.Compression, source, offset, pixels, stored);
+                    if (swapped > 1)
+                    {
+                        Swap(pixels, swapped);
+                    }
+
                     for (int y = 0; y < h; y++)
                     {
                         ReadOnlySpan<byte> row = pixels.Slice(y * w * stored, w * stored);
@@ -154,8 +163,7 @@ internal static class XcfPixels
             return;
         }
 
-        int available = source.UpTo(offset, pixels.Length + (pixels.Length >> 2) + 128).Length;
-        using ZLibStream inflate = new(new MemoryStream(source.Data, (int)Math.Min(offset, source.Length), available, writable: false), CompressionMode.Decompress);
+        using ZLibStream inflate = new(source.StreamAt(offset, pixels.Length + (pixels.Length >> 2) + 128), CompressionMode.Decompress);
         try
         {
             inflate.ReadExactly(pixels);
@@ -271,6 +279,26 @@ internal static class XcfPixels
             {
                 target[to + 3] = row[i + 1] >= 128 ? (byte)255 : (byte)0;
             }
+        }
+    }
+
+    /// <summary>Reverses the bytes of each value of <paramref name="size"/> bytes.</summary>
+    private static void Swap(Span<byte> pixels, int size)
+    {
+        switch (size)
+        {
+            case 2:
+                Span<ushort> words = MemoryMarshal.Cast<byte, ushort>(pixels);
+                BinaryPrimitives.ReverseEndianness(words, words);
+                break;
+            case 4:
+                Span<uint> longs = MemoryMarshal.Cast<byte, uint>(pixels);
+                BinaryPrimitives.ReverseEndianness(longs, longs);
+                break;
+            default:
+                Span<ulong> doubles = MemoryMarshal.Cast<byte, ulong>(pixels);
+                BinaryPrimitives.ReverseEndianness(doubles, doubles);
+                break;
         }
     }
 

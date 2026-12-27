@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Egami.Formats.Extended.Tests.Xcf;
 
-/// <summary>A layer, group or floating selection to write; pixels are the file's own bytes (big-endian), row by row.</summary>
+/// <summary>A layer, group or floating selection to write; pixels are big-endian values, row by row.</summary>
 internal sealed class XcfEntry
 {
     public string Name { get; set; } = "layer";
@@ -344,6 +344,16 @@ internal sealed class XcfFile(int width, int height)
 
     private long Hierarchy(MemoryStream file, int w, int h, int stored, byte[] pixels)
     {
+        // Before version 12 the values are in the writing machine's byte order: little-endian here.
+        if (Version <= 11 && ValueBytes > 1)
+        {
+            pixels = [.. pixels];
+            for (int i = 0; i + ValueBytes <= pixels.Length; i += ValueBytes)
+            {
+                pixels.AsSpan(i, ValueBytes).Reverse();
+            }
+        }
+
         long start = file.Position;
         U32(file, (uint)w);
         U32(file, (uint)h);
