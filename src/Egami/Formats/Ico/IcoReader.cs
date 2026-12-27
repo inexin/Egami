@@ -52,7 +52,7 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
     }
 
     /// <summary>The resolution in a BMP entry's header.</summary>
-    private static RasterMetadata BmpMetadata(ReadOnlySpan<byte> entry)
+    internal static RasterMetadata BmpMetadata(ReadOnlySpan<byte> entry)
     {
         RasterMetadata metadata = new();
         if (entry.Length >= 32)
@@ -384,6 +384,14 @@ internal sealed partial class IcoReader : IFormatReader, IRowSourceReader, IMult
             ReadOnlySpan<byte> pixels = entry[dib.PixelOffset..(int)end];
             ReadOnlySpan<uint> words = MemoryMarshal.Cast<byte, uint>(pixels[..(pixels.Length & ~3)]);
             return words.IndexOfAnyInRange(0x0100_0000u, uint.MaxValue) >= 0;
+        }
+
+        // Bit fields carry an alpha only through a fourth mask: after the color masks in a header of 56 bytes or more, or after a
+        // 40-byte header with BI_ALPHABITFIELDS. Without one the BMP reader makes every pixel opaque, which says nothing.
+        if (dib.Compression is 3 or 6
+            && ((dib.Compression == 3 && dib.HeaderSize < 56) || entry.Length < 56 || BinaryPrimitives.ReadUInt32LittleEndian(entry[52..]) == 0))
+        {
+            return false;
         }
 
         for (int y = 0; y < raster.Height; y++)

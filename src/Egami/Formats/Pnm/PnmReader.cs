@@ -4,6 +4,8 @@ using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Text;
 
+using Egami.Formats.Gif;
+
 using Egami.Metadata;
 using Egami.Pixels;
 
@@ -377,21 +379,43 @@ internal sealed partial class PnmReader : IFormatReader, IMetadataReader
 
         private string ReadLine()
         {
-            StringBuilder line = new();
+            // On the stack while it is short, as header lines are; a long comment moves to an array.
+            Span<byte> line = stackalloc byte[256];
+            int length = 0;
+            bool comment = false;
+            bool blank = true;
             while (true)
             {
                 byte b = input.ReadByte();
                 if (b == '\n')
                 {
-                    return line.ToString();
+                    return GifReader.DecodeText(line[..length]);
                 }
 
-                if (line.Length >= MaxHeaderLine)
+                if (blank && !IsSpace(b))
+                {
+                    blank = false;
+                    comment = b == '#';
+                }
+
+                // A comment may be as long as the metadata limit allows; other header lines are short.
+                if (comment)
+                {
+                    input.Limits.CheckMetadataBytes(_commentBytes + length);
+                }
+                else if (length >= MaxHeaderLine)
                 {
                     throw input.Corrupt(input.Position, "A PAM header line is too long.");
                 }
 
-                line.Append((char)b);
+                if (length == line.Length)
+                {
+                    byte[] longer = new byte[line.Length * 2];
+                    line.CopyTo(longer);
+                    line = longer;
+                }
+
+                line[length++] = b;
             }
         }
 

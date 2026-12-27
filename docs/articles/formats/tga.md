@@ -11,7 +11,8 @@ A TGA loads as `Bgr8`, `Bgra8`, `Gray8` or `GrayAlpha8`. TGA has no signature, s
 
 The descriptor's attribute bits say whether the extra bits are alpha, and a TGA 2.0 alpha type of "none" overrides them;
 premultiplied alpha is divided out on load. The extension area's author and comments become `Author` and `Comment` text entries,
-and the writer stores them back. `TgaPixelFormat.Bgr24` and `Bgr555` drop alpha rather than blending it onto a background. 15 and 16-bit
+and the writer stores them back. A file whose pixel data ends past 4 GiB is written without an extension area, with the
+`Save.MetadataDropped` warning. `TgaPixelFormat.Bgr24` and `Bgr555` drop alpha rather than blending it onto a background. 15 and 16-bit
 files load straight into `Bgr555` and `Bgra5551`.
 
 The writer's pixel format and run-length coding, and the origin and alpha type a file states, read back through `TgaDetails`:

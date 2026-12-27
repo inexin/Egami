@@ -15,13 +15,19 @@ internal static class InputBytes
         {
             while (true)
             {
-                if (length == buffer.Length)
+                // At the limit, one byte more tells an input that ends there from a longer one.
+                if (length >= max)
                 {
-                    if (length >= max)
+                    if (input.Read(new byte[1]) == 0)
                     {
-                        throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Limits.MaxTotalBytes, length + 1L);
+                        return (buffer, length, true);
                     }
 
+                    throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), input.Limits.MaxTotalBytes, length + 1L);
+                }
+
+                if (length == buffer.Length)
+                {
                     byte[] larger = ArrayPool<byte>.Shared.Rent((int)Math.Min(max, (long)buffer.Length * 2));
                     buffer.AsSpan(0, length).CopyTo(larger);
                     ArrayPool<byte>.Shared.Return(buffer);

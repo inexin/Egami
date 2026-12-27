@@ -81,8 +81,8 @@ internal sealed class QoiWriter : IFormatWriter, IRowFormatWriter
                 }
             }
 
-            // At most five bytes a pixel, plus the end marker after the last row.
-            Span<byte> span = _writer.GetSpan((width * 5) + 8);
+            // At most a run carried in from the row before, five bytes a pixel, and the end marker after the last row.
+            Span<byte> span = _writer.GetSpan((width * 5) + 9);
             ref byte dst = ref MemoryMarshal.GetReference(span);
             ref uint src = ref MemoryMarshal.GetReference(pixels);
             ref uint idx = ref MemoryMarshal.GetArrayDataReference(_index);

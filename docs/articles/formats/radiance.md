@@ -13,7 +13,9 @@ order as stored and every header line. The reader also measures the brightest va
 [!code-csharp[](../../../tests/Egami.DocSamples/Hdr.cs#radiance)]
 
 The writer writes RGBE, top row first, with per-channel run-length scanlines (`RadianceWriterOptions.Compress = false` writes them
-flat) and an `EXPOSURE` line only when `RadianceWriterOptions.Exposure` is set. Reading a file and writing it again gives the same
+flat), a `PRIMARIES` line when the pixels are written as they are and their profile's primaries are not Rec. 709, and an
+`EXPOSURE` line only when `RadianceWriterOptions.Exposure` is set. A flat pixel too small to write without reading as a run
+marker is written as 0. Reading a file and writing it again gives the same
 floats, and the same bytes once written by Egami.
 
 Saving a raster that is not linear converts it: 8- and 16-bit pixels from their color profile (sRGB when the file said nothing),
