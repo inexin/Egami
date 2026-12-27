@@ -254,7 +254,7 @@ internal static class Pdf417Decoder
     }
 
     /// <summary>
-    /// Corrects the codewords as ISO/IEC 15438 and 24728 bound it: erasures and twice the errors may take all check codewords
+    /// Corrects the codewords of PDF417 or MicroPDF417: erasures and twice the errors may take all check codewords
     /// but two, which are left to detect a wrong result. Returns the number of codewords changed, or -1.
     /// </summary>
     internal static int Correct(Span<int> codewords, int checkCount, List<int> erasures)
