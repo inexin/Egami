@@ -228,7 +228,7 @@ internal sealed class CharStringWriter
                     }
 
                     int body = frame.Size;
-                    if (calls == 1 || body * (calls - 1) <= (2 * calls) + 3)
+                    if (calls == 1 || body * (long)(calls - 1) <= (2L * calls) + 3)
                     {
                         Mark(id);
                     }
@@ -1545,11 +1545,12 @@ internal sealed class CharStringWriter
     }
 
     // Writes the tokens that write something, operators with their shortest forms; each call's operand is left out and its
-    // position recorded. The first operator may carry the glyph's width before it.
+    // position recorded. The first operator may carry the glyph's width before it: a subroutine leaves it room too, as the width
+    // is still on the stack in one that a glyph calls before its first operator.
     private static void Encode(Frame frame, List<Token> tokens, ByteWriter w, List<(int At, CharStringId Callee)> calls, bool width, PathScratch scratch)
     {
         List<double> v = frame.Values;
-        int reserved = width ? 1 : 0;
+        int reserved = width || frame.Id.Kind != CharStringKind.Glyph ? 1 : 0;
         for (int i = 0; i < tokens.Count; i++)
         {
             Token token = tokens[i];

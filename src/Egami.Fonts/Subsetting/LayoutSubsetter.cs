@@ -2,6 +2,8 @@
 // OT/Layout/GDEF/GDEF.hh (MIT; see THIRD-PARTY-NOTICES.md), with fontTools' subset
 // module as a second reference.
 
+using System.Runtime.CompilerServices;
+
 using Egami.Fonts.Parsing;
 using Egami.Fonts.Shaping;
 
@@ -122,12 +124,12 @@ internal sealed class LayoutTableWriter
     private AxisPins? Pins => _bake?.Pins;
 
     /// <summary>The table, or null when it cannot be packed with every offset in range.</summary>
-    public static byte[]? Write(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake = null, bool extension = false, StoreCut? devices = null)
+    public static byte[]? Write(ReadOnlyMemory<byte> data, bool gpos, GlyphRemap glyphs, IReadOnlySet<uint> filter, VariationBake? bake = null, bool extension = false, StoreCut? devices = null, StrongBox<long>? compared = null)
     {
         var writer = new LayoutTableWriter(data, gpos, glyphs, filter, bake, devices);
         writer.KeepLookups();
         writer.PruneFeatures();
-        writer.MergeFeatures();
+        writer.MergeFeatures(compared);
 
         // As hb-repacker: first plainly (and where variable PairPos subtables were merged, then without that); then with every
         // lookup an extension lookup, each subtable packed on its own.
@@ -156,9 +158,14 @@ internal sealed class LayoutTableWriter
     private void KeepLookups()
     {
         SortedSet<int> roots = [];
+        HashSet<int> restored = RestoredFeatures();
         foreach (int feature in _features)
         {
             roots.UnionWith(_table.GetFeatureLookups(feature, _variations));
+            if (restored.Contains(feature))
+            {
+                roots.UnionWith(_table.GetFeatureLookups(feature, -1));
+            }
         }
 
         if (!Static)
@@ -204,6 +211,24 @@ internal sealed class LayoutTableWriter
         }
     }
 
+    private static readonly HashSet<int> s_noFeatures = [];
+
+    /// <summary>
+    /// The features whose own lookups the records before a folded one still need: those the folded record substitutes, which the
+    /// records before it restore (see <see cref="Substitution"/>).
+    /// </summary>
+    private HashSet<int> RestoredFeatures()
+    {
+        if (Pins is null || _variations <= 0)
+        {
+            return s_noFeatures;
+        }
+
+        ReadOnlySpan<byte> d = D;
+        int fv = Off32(d, 0, 10);
+        return [.. SubstitutedFeatures(Off32(d, fv, fv + 8 + (_variations * 8) + 4))];
+    }
+
     /// <summary>
     /// Features a shaper asks for by presence, so they stay with no lookups left: the fraction, mirroring, vertical, kerning and
     /// mark checks of the shape plan, the Arabic joining forms (whose absence switches on the fallback shaping), 'rclt' and
@@ -224,10 +249,12 @@ internal sealed class LayoutTableWriter
         ReadOnlySpan<byte> d = D;
         int list = Off16(d, 0, 6);
         List<int> empty = [];
+        HashSet<int> restored = RestoredFeatures();
         foreach (int index in _features)
         {
             uint tag = _table.GetFeatureTag(index);
-            if (s_presenceFeatures.Contains(tag) || _table.GetFeatureLookups(index, _variations).Any(l => _lookupMap.ContainsKey(l)))
+            if (s_presenceFeatures.Contains(tag) || _table.GetFeatureLookups(index, _variations).Any(l => _lookupMap.ContainsKey(l))
+                || (restored.Contains(index) && _table.GetFeatureLookups(index, -1).Any(_lookupMap.ContainsKey)))
             {
                 continue;
             }
@@ -275,7 +302,7 @@ internal sealed class LayoutTableWriter
     /// apart. A shaper finds a feature by its tag in the language system, so the merged ones select the same lookups. Not when
     /// feature variations are written, whose substitutions name features by index.
     /// </summary>
-    private void MergeFeatures()
+    private void MergeFeatures(StrongBox<long>? compared)
     {
         ReadOnlySpan<byte> d = D;
         int featureVariations = U16(d, 2) >= 1 ? Off32(d, 0, 10) : 0;
@@ -287,9 +314,11 @@ internal sealed class LayoutTableWriter
         // Compared in place, so nothing is allocated unless two features are alike.
         int list = Off16(d, 0, 6);
         bool any = false;
+        long steps = 0;
+        HashSet<int>? groups = null;
         foreach (int index in _features)
         {
-            if (Representative(list, index) != index)
+            if (Representative(list, index, ref steps, ref groups) != index)
             {
                 any = true;
                 break;
@@ -298,6 +327,7 @@ internal sealed class LayoutTableWriter
 
         if (!any)
         {
+            Count(compared, steps, groups);
             return;
         }
 
@@ -305,7 +335,7 @@ internal sealed class LayoutTableWriter
         var now = new Dictionary<int, int>(_features.Count);
         foreach (int index in _features)
         {
-            int same = Representative(list, index);
+            int same = Representative(list, index, ref steps, ref groups);
             if (same == index)
             {
                 now[index] = written.Count;
@@ -316,45 +346,114 @@ internal sealed class LayoutTableWriter
         }
 
         _written = written;
+        Count(compared, steps, groups);
+    }
+
+    // For tests: the steps the search for alike features took.
+    private static void Count(StrongBox<long>? compared, long steps, HashSet<int>? groups)
+    {
+        if (compared is not null)
+        {
+            compared.Value = steps + (groups?.Comparer is AlikeFeatures alike ? alike.Steps : 0);
+        }
     }
 
     // The first feature written alike to the one at index (itself when none is): the same tag, no parameters and the same kept
-    // lookups in order.
-    private int Representative(int list, int index)
+    // lookups in order. A feature with parameters is alike none, so none is searched for. The others are compared with those
+    // before them, which allocates nothing; a long search, beyond that of any real font, groups them all by a hash once.
+    private int Representative(int list, int index, ref long steps, ref HashSet<int>? groups)
     {
-        foreach (int other in _features)
+        if (HasParameters(list, index))
         {
-            if (other == index)
-            {
-                return index;
-            }
+            return index;
+        }
 
-            if (Alike(list, other, index))
+        if (groups is null && steps <= MaxSearchSteps)
+        {
+            foreach (int other in _features)
             {
-                return other;
+                if (other == index)
+                {
+                    return index;
+                }
+
+                if (Alike(list, other, index, ref steps))
+                {
+                    return other;
+                }
+
+                if (steps > MaxSearchSteps)
+                {
+                    break;
+                }
             }
         }
 
-        return index;
+        groups ??= GroupByContent(list);
+        return groups.TryGetValue(index, out int first) ? first : index;
     }
 
-    private bool Alike(int list, int a, int b)
+    // One of each set of alike features without parameters: the first, as they are added in order.
+    private HashSet<int> GroupByContent(int list)
     {
+        var groups = new HashSet<int>(new AlikeFeatures(this, list));
+        foreach (int index in _features)
+        {
+            if (!HasParameters(list, index))
+            {
+                groups.Add(index);
+            }
+        }
+
+        return groups;
+    }
+
+    private bool HasParameters(int list, int index)
+    {
+        int feature = FeatureAt(list, index);
+        return feature != 0 && ParamsSize(Off16(D, feature, feature), _table.GetFeatureTag(index)) != 0;
+    }
+
+    // A hash of what Alike compares: the tag and the lookups the feature is written with.
+    private int ContentHash(int list, int index, ref long steps)
+    {
+        int feature = FeatureAt(list, index);
+        int count = feature == 0 ? 0 : U16(D, feature + 2);
+        steps += count;
+        HashCode hash = default;
+        hash.Add(_table.GetFeatureTag(index));
+        for (int i = 0; i < count; i++)
+        {
+            int now = MapLookup(U16(D, feature + 4 + (i * 2)));
+            if (now >= 0)
+            {
+                hash.Add(now);
+            }
+        }
+
+        return hash.ToHashCode();
+    }
+
+    private bool Alike(int list, int a, int b, ref long steps)
+    {
+        steps++;
         if (_table.GetFeatureTag(a) != _table.GetFeatureTag(b))
+        {
+            return false;
+        }
+
+        // b has no parameters: the callers look.
+        if (HasParameters(list, a))
         {
             return false;
         }
 
         ReadOnlySpan<byte> d = D;
         int fa = FeatureAt(list, a), fb = FeatureAt(list, b);
-        uint tag = _table.GetFeatureTag(a);
-        if ((fa != 0 && ParamsSize(Off16(d, fa, fa), tag) != 0) || (fb != 0 && ParamsSize(Off16(d, fb, fb), tag) != 0))
-        {
-            return false;
-        }
 
         // The lookups each is written with: those the subset drops are left out.
         int ca = fa == 0 ? 0 : U16(d, fa + 2), cb = fb == 0 ? 0 : U16(d, fb + 2);
+        steps += ca;
         int i = 0, j = 0;
         while (true)
         {
@@ -377,6 +476,18 @@ internal sealed class LayoutTableWriter
                 return true;
             }
         }
+    }
+
+    // The features compared and lookups read in the search for alike features, before it groups them by hash instead.
+    private const long MaxSearchSteps = 1 << 20;
+
+    private sealed class AlikeFeatures(LayoutTableWriter writer, int list) : IEqualityComparer<int>
+    {
+        public long Steps;
+
+        public bool Equals(int x, int y) => writer.Alike(list, x, y, ref Steps);
+
+        public int GetHashCode(int index) => writer.ContentHash(list, index, ref Steps);
     }
 
     private int FeatureAt(int list, int index)

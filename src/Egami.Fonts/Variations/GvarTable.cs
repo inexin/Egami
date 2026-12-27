@@ -17,6 +17,8 @@ internal sealed class GvarTable
 
     private readonly ReadOnlyMemory<byte> _table;
     private readonly long _offset;
+    private const int StackAxes = 64;
+
     private readonly int _axisCount;
     private readonly float[] _sharedTuples;
     private readonly uint[] _offsets;
@@ -109,9 +111,11 @@ internal sealed class GvarTable
         int pointCount = x.Length;
         var serialized = new FontReader(BigEndian.Slice(data, serializedAt, data.Length - (long)serializedAt), fileOffset + serializedAt);
         int[]? sharedPoints = (tupleCount & SharedPointNumbers) != 0 ? ReadPoints(ref serialized, pointCount) : null;
-        Span<float> peak = stackalloc float[_axisCount];
-        Span<float> lower = stackalloc float[_axisCount];
-        Span<float> upper = stackalloc float[_axisCount];
+        // A font may name 65,535 axes: only a few go on the stack.
+        Span<float> regions = _axisCount <= StackAxes ? stackalloc float[3 * _axisCount] : new float[3 * _axisCount];
+        Span<float> peak = regions[.._axisCount];
+        Span<float> lower = regions.Slice(_axisCount, _axisCount);
+        Span<float> upper = regions[(2 * _axisCount)..];
         float[]? tx = null, ty = null;
         bool[]? touchedPoints = null;
         bool applied = false;

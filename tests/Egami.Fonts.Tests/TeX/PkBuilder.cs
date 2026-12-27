@@ -8,11 +8,11 @@ internal sealed class PkBuilder
 {
     private readonly List<byte> _bytes = [];
 
-    public PkBuilder(string comment = "made here", int designSize = 10 << 20, uint checksum = 0x1234ABCD, int resolution = 272046)
+    public PkBuilder(string comment = "made here", int designSize = 10 << 20, uint checksum = 0x1234ABCD, int resolution = 272046, int? verticalResolution = null)
     {
         _bytes.AddRange([247, 89, (byte)comment.Length]);
         _bytes.AddRange(Encoding.Latin1.GetBytes(comment));
-        Number(designSize, 4).Number(checksum, 4).Number(resolution, 4).Number(resolution, 4);
+        Number(designSize, 4).Number(checksum, 4).Number(resolution, 4).Number(verticalResolution ?? resolution, 4);
     }
 
     public PkBuilder Byte(params byte[] bytes)

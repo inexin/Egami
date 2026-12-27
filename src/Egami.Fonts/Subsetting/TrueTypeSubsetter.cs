@@ -51,6 +51,7 @@ internal static class TrueTypeSubsetter
         int[]? bearings = instance is null ? null : new int[oldIds.Length];
         var glyphs = new ByteWriter();
         var offsets = new uint[oldIds.Length + 1];
+        long expanded = 0;
         for (int i = 0; i < oldIds.Length; i++)
         {
             offsets[i] = (uint)glyphs.Length;
@@ -62,7 +63,7 @@ internal static class TrueTypeSubsetter
 
             if (instance is not null)
             {
-                Instancer.StaticGlyph varied = Instancer.Glyph(face, instance, old, map);
+                Instancer.StaticGlyph varied = Instancer.Glyph(face, instance, old, map, ref expanded);
                 advances![i] = varied.Advance;
                 bearings![i] = varied.LeftBearing;
                 glyphs.Bytes(options.DropHinting ? WithoutInstructions(varied.Data, 0) : varied.Data);
@@ -173,6 +174,13 @@ internal static class TrueTypeSubsetter
         if (contours >= 0)
         {
             int at = 10 + (2 * contours);
+
+            // A glyph with no contours needs nothing after its header: there are no instructions to leave out.
+            if (contours == 0 && at + 2 > data.Length)
+            {
+                return data.ToArray();
+            }
+
             if (at + 2 > data.Length)
             {
                 throw FontErrors.Truncated(fileOffset + at);

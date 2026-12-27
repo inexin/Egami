@@ -1330,28 +1330,38 @@ internal sealed class SubtableWriter(ReadOnlyMemory<byte> data, OtGraph graph, G
             }
         }
 
+        int written = Baked(format);
         for (int bit = 0; bit < 8; bit++)
         {
-            if ((format & (1 << bit)) == 0)
+            if ((written & (1 << bit)) == 0)
             {
                 continue;
             }
 
+            bool stored = (format & (1 << bit)) != 0;
             if (bit < 4)
             {
-                w.U16(U16(d, at) + folds[bit]);
+                // A device without its value gets one, 0 before its delta.
+                w.U16((stored ? U16(d, at) : 0) + folds[bit]);
             }
             else
             {
                 w.Offset16(LayoutCommon.Device(graph, d, Off16(d, baseOffset, at)));
             }
 
-            at += 2;
+            at += stored ? 2 : 0;
         }
     }
 
-    /// <summary>A value format as written: with a bake, each device bit becomes its value's bit.</summary>
-    private int Baked(int format) => bake is not { Partial: false } ? format : (format | (format >> 4)) & 0x0F;
+    /// <summary>
+    /// A value format as written: with a bake, each device bit adds its value's bit, and a static bake drops the devices.
+    /// </summary>
+    private int Baked(int format) => bake switch
+    {
+        null => format,
+        { Partial: true } => format | ((format >> 4) & 0x0F),
+        _ => (format | (format >> 4)) & 0x0F,
+    };
 
     private static int ValueLength(int format) => System.Numerics.BitOperations.PopCount((uint)format & 0xFF);
 

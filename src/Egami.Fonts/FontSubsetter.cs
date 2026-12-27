@@ -223,7 +223,8 @@ public static class FontSubsetter
     /// Gets the glyphs that draw characters as the shaper does: the glyph of each one the face maps; for one the face lacks, the
     /// glyphs of its canonical decomposition when the face draws every part (the shaper draws a missing "é" as "e" and a combining
     /// acute); and the glyph of each precomposed character the face maps whose decomposition the characters hold (the shaper
-    /// composes "e" and a combining acute to "é"). The shaper's other stand-ins are added too: the decompositions that Indic,
+    /// composes "e" and a combining acute to "é"), with the Hangul syllables their jamo make, Bengali yya, and the Hebrew
+    /// presentation forms of a face without GPOS mark positioning. The shaper's other stand-ins are added too: the decompositions that Indic,
     /// Khmer, Myanmar and Universal Shaping Engine scripts always make (split vowels, Thai and Lao sara am), mirrored brackets for
     /// right-to-left text, vertical forms when the face has no vert feature, the space for default-ignorable characters and for
     /// spaces the face lacks, U+2010 for a missing U+2011, the Arabic presentation forms when the face has no Arabic GSUB, and
@@ -312,6 +313,8 @@ public static class FontSubsetter
 
         // Compose to a fixed point: a two-step composition such as U+0390 needs U+03CA, itself a composition.
         ReadOnlySpan<int> table = UnicodeTables.Compositions;
+        bool shaped = MayShapeCompositions(codes, out bool points);
+        bool forms = points && NeedsHebrewForms(face);
         bool grew = true;
         while (grew)
         {
@@ -324,9 +327,136 @@ public static class FontSubsetter
                     grew = true;
                 }
             }
+
+            grew |= shaped && AddShaperCompositions(face, codes, forms);
+        }
+
+        if (shaped)
+        {
+            AddLooseJamo(face, codes);
         }
 
         return codes;
+    }
+
+    private const int HangulSBase = 0xAC00, HangulSCount = 11172, HangulTCount = 28, LBase = 0x1100, VBase = 0x1161, TBase = 0x11A7;
+    private const int BengaliYa = 0x09AF, BengaliNukta = 0x09BC, BengaliYya = 0x09DF;
+
+    private static bool IsLeadingJamo(int c) => c is >= LBase and < LBase + 19;
+
+    private static bool IsVowelJamo(int c) => c is >= VBase and < VBase + 21;
+
+    private static bool IsComposingTrailingJamo(int c) => c is > TBase and < TBase + HangulTCount;
+
+    private static bool IsTrailingJamo(int c) => c is (>= 0x11A8 and <= 0x11FF) or (>= 0xD7CB and <= 0xD7FB);
+
+    private static bool IsLvSyllable(int c) => c is >= HangulSBase and < HangulSBase + HangulSCount && (c - HangulSBase) % HangulTCount == 0;
+
+    // Whether the codes hold Hebrew, Bengali ya or Hangul, the only ones AddShaperCompositions and AddLooseJamo act on.
+    private static bool MayShapeCompositions(HashSet<int> codes, out bool points)
+    {
+        bool shaped = false;
+        points = false;
+        foreach (int c in codes)
+        {
+            shaped |= c is (>= 0x05B4 and <= 0x05F2) or BengaliYa or (>= LBase and <= 0x11FF) or (>= HangulSBase and <= 0xD7FF) or (>= 0xFB2A and <= 0xFB49);
+            points |= c is >= 0x05B4 and <= 0x05C2;
+        }
+
+        return shaped;
+    }
+
+    // The compositions the shapers make that Unicode's composition table does not list: Hangul syllables from jamo (computed, not
+    // listed), Bengali yya, and the Hebrew presentation forms of a face without mark positioning.
+    private static bool AddShaperCompositions(Typeface face, HashSet<int> codes, bool hebrewForms)
+    {
+        List<int> added = [];
+        void Add(int code)
+        {
+            if (code != 0 && !codes.Contains(code) && Maps(face, code))
+            {
+                added.Add(code);
+            }
+        }
+
+        List<int> leading = [.. codes.Where(IsLeadingJamo)], vowels = [.. codes.Where(IsVowelJamo)];
+        List<int> trailing = [.. codes.Where(IsComposingTrailingJamo)], syllables = [.. codes.Where(IsLvSyllable)];
+        foreach (int l in leading)
+        {
+            foreach (int v in vowels)
+            {
+                int lv = HangulSBase + ((((l - LBase) * 21) + (v - VBase)) * HangulTCount);
+                Add(lv);
+                foreach (int t in trailing)
+                {
+                    Add(lv + t - TBase);
+                }
+            }
+        }
+
+        foreach (int lv in syllables)
+        {
+            foreach (int t in trailing)
+            {
+                Add(lv + t - TBase);
+            }
+        }
+
+        if (codes.Contains(BengaliYa) && codes.Contains(BengaliNukta))
+        {
+            Add(BengaliYya);
+        }
+
+        if (hebrewForms)
+        {
+            foreach (int letter in codes.Where(c => c is (>= 0x05D0 and <= 0x05F2) or (>= 0xFB2A and <= 0xFB49)).ToArray())
+            {
+                foreach (int point in (ReadOnlySpan<int>)[0x05B4, 0x05B7, 0x05B8, 0x05B9, 0x05BC, 0x05BF, 0x05C1, 0x05C2])
+                {
+                    if (codes.Contains(point))
+                    {
+                        Add(HebrewShaper.PresentationForm(letter, point));
+                    }
+                }
+            }
+        }
+
+        int before = codes.Count;
+        codes.UnionWith(added);
+        return codes.Count != before;
+    }
+
+    // The Hangul shaper draws a syllable with a trailing jamo after it that the two do not make one glyph of as loose jamo.
+    private static void AddLooseJamo(Typeface face, HashSet<int> codes)
+    {
+        List<int> trailing = [.. codes.Where(IsTrailingJamo)];
+        if (trailing.Count == 0)
+        {
+            return;
+        }
+
+        foreach (int lv in codes.Where(IsLvSyllable).ToArray())
+        {
+            if (trailing.Any(t => !IsComposingTrailingJamo(t) || !Maps(face, lv + t - TBase)))
+            {
+                int index = (lv - HangulSBase) / HangulTCount;
+                int l = LBase + (index / 21), v = VBase + (index % 21);
+                if (Maps(face, l) && Maps(face, v))
+                {
+                    codes.Add(l);
+                    codes.Add(v);
+                }
+            }
+        }
+    }
+
+    // As the Hebrew shaper, which composes presentation forms only where GPOS has no mark feature for Hebrew.
+    private static bool NeedsHebrewForms(Typeface face)
+    {
+        OpenTypeLayout layout = face.Layout;
+        FontTag hebrew = new("hebr"), mark = new("mark");
+        return !layout.HasGpos || !layout.GetFeatures(hebrew).Contains(mark)
+            || layout.GetLanguageSystems(hebrew).Any(language => !layout.GetFeatures(hebrew, language).Contains(mark));
     }
 
     // The scripts whose shapers decompose every character they can before shaping (no short circuit for mapped characters).
@@ -494,7 +624,8 @@ public static class FontSubsetter
     /// </exception>
     /// <exception cref="NotSupportedException">
     /// <see cref="SubsetOptions.KeepVariations"/> pins some axes of a face whose avar version 2 table moves an axis left at the pins,
-    /// or a pinned axis along the axes left.
+    /// or a pinned axis along the axes left. Or static CFF output from a CFF2 face would need more than 256 font dicts: the kept
+    /// glyphs use more than that many that differ.
     /// </exception>
     /// <exception cref="CorruptDataException">
     /// A kept glyph's data cannot be read; or, with <see cref="SubsetOptions.LayoutClosure"/>, a GDEF, GSUB or GPOS table is damaged.

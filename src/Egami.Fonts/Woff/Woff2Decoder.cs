@@ -197,7 +197,15 @@ internal static class Woff2Decoder
             else
             {
                 WebFontDecoder.CheckLimit(metaOrigLength, limit);
-                metadata = Unbrotli(data.Slice((int)metaOffset, (int)metaLength), (int)metaOrigLength, metaOffset, "metadata block");
+                try
+                {
+                    metadata = Unbrotli(data.Slice((int)metaOffset, (int)metaLength), (int)metaOrigLength, metaOffset, "metadata block");
+                }
+                catch (CorruptDataException e) when (!options.Strict)
+                {
+                    // The font's tables stand without it.
+                    Typeface.Report(options, "Font.BadContainer", $"The WOFF2 metadata block is left out: {e.Message}", metaOffset);
+                }
             }
         }
 

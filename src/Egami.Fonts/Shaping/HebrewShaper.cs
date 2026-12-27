@@ -30,7 +30,13 @@ internal sealed class HebrewShaper : ComplexShaper
         }
 
         // Presentation forms excluded from normalization, but wanted by old fonts.
-        ab = b switch
+        ab = PresentationForm(a, b);
+        return ab != 0;
+    }
+
+    /// <summary>The presentation form of a letter (or a form) and a point, or 0.</summary>
+    internal static int PresentationForm(int a, int b) =>
+        b switch
         {
             0x05B4 when a == 0x05D9 => 0xFB1D, // Hiriq: yod.
             0x05B7 when a == 0x05F2 => 0xFB1F, // Patah: yiddish yod yod.
@@ -49,8 +55,6 @@ internal sealed class HebrewShaper : ComplexShaper
             0x05C2 when a == 0xFB49 => 0xFB2D, // Sin dot: shin with dagesh.
             _ => 0,
         };
-        return ab != 0;
-    }
 
     public override bool HasReorderMarks => true;
 

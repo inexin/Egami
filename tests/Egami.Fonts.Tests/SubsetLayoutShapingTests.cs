@@ -402,6 +402,37 @@ public sealed class SubsetLayoutShapingTests
     }
 
     [Fact]
+    public void ACutKernFormat2KeepsNothingForGlyphsWithoutAClass()
+    {
+        byte[] data = TestFonts.Bytes("derived/NotoSans-kern.ttf");
+        Typeface plain = Typeface.FromMemory(data);
+        ushort G(char c) => plain.GetGlyph(c);
+        (ushort Glyph, int Row)[] left = [(G('A'), 0), (G('T'), 1), (G('K'), 2)];
+        (ushort Glyph, int Column)[] right = [(G('V'), 1), (G('o'), 2), (G('x'), 3)];
+        byte[] kern = Format2Kern(left, right, rows: 3, columns: 4, (r, c) => (short)(-((r + 1) * 10) - (c * 7)));
+        Typeface face = Typeface.FromMemory(WithTable(data, "kern", kern));
+
+        FontSubset subset = Subset(face, "ATVoz", new SubsetOptions { LayoutClosure = true });
+        Assert.True(subset.ToTypeface().TryGetTable(new FontTag("kern"), out ReadOnlyMemory<byte> cut));
+        ReadOnlyMemory<byte> subtable = cut[4..];
+        int Word(int at) => BinaryPrimitives.ReadUInt16BigEndian(subtable.Span[at..]);
+        int Class(int table, int glyph)
+        {
+            int index = glyph - Word(table);
+            return index >= 0 && index < Word(table + 2) ? Word(table + 4 + (2 * index)) : 0;
+        }
+
+        // A reader adds the two classes' offsets and reads the value there; a right glyph without a class adds nothing.
+        foreach (char c in "AT")
+        {
+            int row = Class(Word(8), subset.GlyphMap[G(c)]);
+            Assert.True(row >= Word(12), $"{c} has no row");
+            Assert.Equal(0, Word(row));
+            Assert.NotEqual(0, Word(row + Class(Word(10), subset.GlyphMap[G('V')])));
+        }
+    }
+
+    [Fact]
     public void LegacyKernGoesBesideAGposThatKernsEveryScript()
     {
         Typeface face = TestFonts.Load("DejaVuSans.ttf");

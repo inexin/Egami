@@ -253,6 +253,68 @@ public sealed class TexTypefaceTests : IDisposable
     }
 
     [Fact]
+    public void ABitmapFontOfUnlikeResolutionsKeepsItsShape()
+    {
+        // 600 pixels an inch across and 540 down.
+        const int Across = 544091, Down = 489682;
+        Put("fonts/tfm/x/bits.tfm", Metrics().Build());
+        Put("fonts/pk/ljfour/public/x/bits.600pk", new PkBuilder(resolution: Across, verticalResolution: Down).Short(65, 14 << 4, 3, 3, 0, 2, 0b111_010_00, 0b1000_0000).Build());
+        Assert.True(Library().TryGetFont("bits", out TexFont? font));
+
+        Typeface face = font.ToTypeface();
+        double across = font.BitmapFont!.HorizontalPixelsPerPoint * 10, down = font.BitmapFont.VerticalPixelsPerPoint * 10;
+        GlyphExtents box = face.GetGlyphExtents(face.GetGlyph(0xF041));
+        Assert.Equal((float)(3 * 4000 / across), box.XMax, 1f);
+        Assert.Equal((float)(3 * 4000 / down), box.YMax, 1f);
+
+        // EBLC's one strike: ppemX and ppemY follow its two line metrics and glyph range.
+        Assert.True(face.TryGetTable(new FontTag("EBLC"), out ReadOnlyMemory<byte> eblc));
+        Assert.Equal(((byte)Math.Round(across), (byte)Math.Round(down)), (eblc.Span[8 + 44], eblc.Span[8 + 45]));
+    }
+
+    [Fact]
+    public void ManyKernPairsFitTheTable()
+    {
+        // 240 characters, each kerning with 120 others by amounts of its own: more pair sets than 16-bit offsets reach.
+        const int Count = 240, Pairs = 120;
+        var metrics = new TfmBuilder { Scheme = "unknown" };
+        metrics.Widths.Add(TfmBuilder.One / 2);
+        var bitmaps = new PkBuilder();
+        for (int c = 0; c < Count; c++)
+        {
+            metrics.Character(c, 1);
+            bitmaps.Short(c, 14 << 4, 3, 3, 0, 2, 0b111_010_00, 0b1000_0000);
+        }
+
+        metrics.Kerns.AddRange(Enumerable.Range(1, Count).Select(k => -k * 1000));
+
+        // Programs begin past the first 256 steps, so each character's label is a restart step.
+        for (int c = 0; c < Count; c++)
+        {
+            int start = Count + (c * Pairs);
+            metrics.Label(c).Step(255, 0, start >> 8, start & 255);
+        }
+
+        for (int c = 0; c < Count; c++)
+        {
+            for (int p = 0; p < Pairs; p++)
+            {
+                metrics.Step(p == Pairs - 1 ? 128 : 0, p, 128, (c + p) % Count);
+            }
+        }
+
+        metrics.Parameters.AddRange([0, 3 * TfmBuilder.One / 10, 0, 0, 2 * TfmBuilder.One / 5, TfmBuilder.One]);
+        Put("fonts/tfm/x/pairs.tfm", metrics.Build());
+        Put("fonts/pk/ljfour/public/x/pairs.600pk", bitmaps.Build());
+        Assert.True(Library().TryGetFont("pairs", out TexFont? font));
+
+        Typeface face = font.ToTypeface();
+        (_, float apart) = Set(face, Codes("\u00C8"));
+        (_, float kerned) = Set(face, Codes("\u00C8\u0005"));
+        Assert.True(kerned < 2 * apart, $"{kerned} and {apart}");
+    }
+
+    [Fact]
     public void ASubsetKeepsTheGlyphsForEmbedding()
     {
         Typeface face = Font(Metrics()).ToTypeface();

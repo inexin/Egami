@@ -56,7 +56,7 @@ internal static class CmapWriter
 
     /// <summary>The cmap of the characters of <paramref name="face"/> that map to the kept glyphs of <paramref name="glyphMap"/>.</summary>
     public static byte[] Write(Typeface face, Dictionary<ushort, ushort> glyphMap, SubsetOptions options) =>
-        Write(MapCharacters(face, glyphMap, options), face.Cmap.Variations, glyphMap, face.Cmap.ConstantGroups);
+        Write(MapCharacters(face, glyphMap, options), face.Cmap.Variations, glyphMap, face.Cmap.ConstantGroups, face.Cmap.Kind == CmapKind.Symbol);
 
     /// <summary>
     /// A cmap of <paramref name="ranges"/>: format 4 (3,1) when it fits, format 12 (3,10), or 13 when
@@ -64,14 +64,15 @@ internal static class CmapWriter
     /// not fit, and format 14 (0,5) with the variation sequences of <paramref name="variations"/> whose base character or glyph the
     /// subset keeps.
     /// </summary>
-    public static byte[] Write(List<CmapRange> ranges, VariationSubtable? variations = null, Dictionary<ushort, ushort>? glyphMap = null, bool constantGroups = false)
+    public static byte[] Write(List<CmapRange> ranges, VariationSubtable? variations = null, Dictionary<ushort, ushort>? glyphMap = null, bool constantGroups = false, bool symbol = false)
     {
         byte[]? format4 = Format4(ranges);
         bool needsFull = format4 is null || (ranges.Count > 0 && ranges[^1].End > 0xFFFF);
         byte[]? full = !needsFull ? null : constantGroups ? Format13(ranges) : Format12(ranges);
         byte[]? format14 = variations is null || glyphMap is null ? null : Format14(ranges, variations, glyphMap);
 
-        // Encoding records sorted by platform and encoding: (0,5) first, then (3,1) and (3,10).
+        // Encoding records sorted by platform and encoding: (0,5) first, then (3,1) and (3,10). A symbol font's format 4 stays
+        // (3,0), the record whose private use codes readers also reach through U+0000 to U+00FF.
         int tables = (format4 is null ? 0 : 1) + (full is null ? 0 : 1) + (format14 is null ? 0 : 1);
         int offset = 4 + (tables * 8);
         var w = new ByteWriter(offset + (format4?.Length ?? 0) + (full?.Length ?? 0) + (format14?.Length ?? 0));
@@ -88,7 +89,7 @@ internal static class CmapWriter
         if (format4 is not null)
         {
             w.U16(3);
-            w.U16(1);
+            w.U16(symbol ? 0 : 1);
             w.U32((uint)format4At);
         }
 
@@ -117,6 +118,9 @@ internal static class CmapWriter
         return w.Take();
     }
 
+    // Apart from its caller, so that only a symbol font pays for the closure over the face.
+    private static int[] StoredCodes(Typeface face, HashSet<int> codes) => [.. codes.Select(c => c < 0 ? c : face.Cmap.StoredCode(c)).Distinct()];
+
     /// <summary>
     /// Maps the kept code points of the face to new glyph ids, as runs. With <see cref="SubsetOptions.Characters"/> set, only those
     /// characters (with the shaper's stand-ins) are looked up; otherwise the face's runs are remapped run by run.
@@ -134,7 +138,7 @@ internal static class CmapWriter
                 only.Add(0x25CC);
             }
 
-            int[] codes = [.. only];
+            int[] codes = face.Cmap.Kind == CmapKind.Symbol ? StoredCodes(face, only) : [.. only];
             Array.Sort(codes);
             foreach (int code in codes)
             {

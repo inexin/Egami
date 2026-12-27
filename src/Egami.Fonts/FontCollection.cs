@@ -1,3 +1,4 @@
+using System.IO.Enumeration;
 using System.Xml;
 
 using Egami.Fonts.Matching;
@@ -383,8 +384,9 @@ public sealed class FontCollection : IReadOnlyCollection<FontFamily>
     }
 
     /// <summary>Adds the dir entries of a fontconfig file and of the files its include entries name, a few levels deep.</summary>
-    internal static void ReadFontconfig(string file, List<string> dirs, string home, int depth)
+    internal static void ReadFontconfig(string file, List<string> dirs, string home, int depth, Func<string, string?>? environment = null)
     {
+        environment ??= Environment.GetEnvironmentVariable;
         if (depth > 3 || !File.Exists(file))
         {
             return;
@@ -394,22 +396,25 @@ public sealed class FontCollection : IReadOnlyCollection<FontFamily>
         {
             var settings = new XmlReaderSettings { DtdProcessing = DtdProcessing.Ignore, XmlResolver = null };
             using XmlReader reader = XmlReader.Create(file, settings);
-            while (reader.Read())
+            reader.Read();
+            while (!reader.EOF)
             {
                 if (reader.NodeType != XmlNodeType.Element || reader.Name is not ("dir" or "include"))
                 {
+                    reader.Read();
                     continue;
                 }
 
                 bool include = reader.Name == "include";
                 string? prefix = reader.GetAttribute("prefix");
+                // Reading the content moves past the end element, onto the next node: the loop must not step over it.
                 string value = reader.ReadElementContentAsString().Trim();
                 if (value.Length == 0)
                 {
                     continue;
                 }
 
-                string path = Expand(value, prefix, home, Path.GetDirectoryName(file) ?? "/");
+                string path = Expand(value, prefix, include, home, Path.GetDirectoryName(file) ?? "/", environment);
                 if (!include)
                 {
                     dirs.Add(path);
@@ -418,12 +423,12 @@ public sealed class FontCollection : IReadOnlyCollection<FontFamily>
                 {
                     foreach (string conf in Directory.EnumerateFiles(path, "*.conf").Order(StringComparer.Ordinal))
                     {
-                        ReadFontconfig(conf, dirs, home, depth + 1);
+                        ReadFontconfig(conf, dirs, home, depth + 1, environment);
                     }
                 }
                 else
                 {
-                    ReadFontconfig(path, dirs, home, depth + 1);
+                    ReadFontconfig(path, dirs, home, depth + 1, environment);
                 }
             }
         }
@@ -433,12 +438,13 @@ public sealed class FontCollection : IReadOnlyCollection<FontFamily>
         }
     }
 
-    private static string Expand(string value, string? prefix, string home, string relativeTo)
+    // The xdg prefix of an include is under the configuration home, that of a dir under the data home.
+    private static string Expand(string value, string? prefix, bool include, string home, string relativeTo, Func<string, string?> environment)
     {
         if (prefix == "xdg")
         {
-            string? xdg = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
-            return Path.Combine(string.IsNullOrEmpty(xdg) ? Path.Combine(home, ".local", "share") : xdg, value);
+            string? xdg = environment(include ? "XDG_CONFIG_HOME" : "XDG_DATA_HOME");
+            return Path.Combine(string.IsNullOrEmpty(xdg) ? (include ? Path.Combine(home, ".config") : Path.Combine(home, ".local", "share")) : xdg, value);
         }
 
         if (value.StartsWith('~'))
@@ -449,20 +455,106 @@ public sealed class FontCollection : IReadOnlyCollection<FontFamily>
         return Path.IsPathRooted(value) ? value : Path.Combine(relativeTo, value);
     }
 
+    // Directories deeper than this below the one asked for are not read: no font tree comes near it.
+    private const int MaxDirectoryDepth = 64;
+
+    // The font files in a directory, level by level. A directory is read once however many links lead to it, so that links back up
+    // the tree neither repeat files nor keep the scan going.
     private static IEnumerable<string> FontFiles(string directory, bool recursive)
     {
-        var options = new EnumerationOptions { RecurseSubdirectories = recursive, IgnoreInaccessible = true, AttributesToSkip = 0 };
-        foreach (string file in Directory.EnumerateFiles(directory, "*", options))
+        var options = new EnumerationOptions { IgnoreInaccessible = true, AttributesToSkip = 0 };
+        var visited = new HashSet<string>(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
+        var pending = new Queue<(string Path, string Real, int Depth)>();
+        string root = RealPath(directory);
+        visited.Add(root);
+        pending.Enqueue((directory, root, 0));
+        while (pending.TryDequeue(out (string Path, string Real, int Depth) current))
         {
-            string ext = Path.GetExtension(file);
-            if (ext.Equals(".ttf", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otf", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".ttc", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otc", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".woff", StringComparison.OrdinalIgnoreCase) || ext.Equals(".woff2", StringComparison.OrdinalIgnoreCase)
-                || ext.Equals(".eot", StringComparison.OrdinalIgnoreCase) || ext.Equals(".dfont", StringComparison.OrdinalIgnoreCase))
+            var entries = new FileSystemEnumerable<(string Path, bool Directory, bool Link)>(
+                current.Path,
+                static (ref FileSystemEntry e) => (e.ToSpecifiedFullPath(), e.IsDirectory, (e.Attributes & FileAttributes.ReparsePoint) != 0),
+                options);
+            foreach ((string path, bool isDirectory, bool link) in entries)
             {
-                yield return file;
+                if (isDirectory)
+                {
+                    if (recursive && current.Depth < MaxDirectoryDepth)
+                    {
+                        string real = link ? RealPath(path) : global::System.IO.Path.Combine(current.Real, global::System.IO.Path.GetFileName(path));
+                        if (visited.Add(real))
+                        {
+                            pending.Enqueue((path, real, current.Depth + 1));
+                        }
+                    }
+
+                    continue;
+                }
+
+                string ext = global::System.IO.Path.GetExtension(path);
+                if (ext.Equals(".ttf", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otf", StringComparison.OrdinalIgnoreCase)
+                    || ext.Equals(".ttc", StringComparison.OrdinalIgnoreCase) || ext.Equals(".otc", StringComparison.OrdinalIgnoreCase)
+                    || ext.Equals(".woff", StringComparison.OrdinalIgnoreCase) || ext.Equals(".woff2", StringComparison.OrdinalIgnoreCase)
+                    || ext.Equals(".eot", StringComparison.OrdinalIgnoreCase) || ext.Equals(".dfont", StringComparison.OrdinalIgnoreCase))
+                {
+                    yield return path;
+                }
             }
         }
+    }
+
+    // The path with every link along it followed, so that one directory has one name. A link that cannot be read, or a chain of
+    // links longer than the 40 that Linux follows, stays as it is.
+    private static string RealPath(string path)
+    {
+        string full = global::System.IO.Path.GetFullPath(path);
+        string real = global::System.IO.Path.GetPathRoot(full) ?? "";
+        var parts = new Stack<string>(full[real.Length..].Split([global::System.IO.Path.DirectorySeparatorChar, global::System.IO.Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).Reverse());
+        int hops = 0;
+        while (parts.TryPop(out string? part))
+        {
+            if (part == ".")
+            {
+                continue;
+            }
+
+            if (part == "..")
+            {
+                real = global::System.IO.Path.GetDirectoryName(real) ?? real;
+                continue;
+            }
+
+            string next = global::System.IO.Path.Combine(real, part);
+            string? target = null;
+            try
+            {
+                target = hops < 40 ? new DirectoryInfo(next).LinkTarget : null;
+            }
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+            {
+                // An unreadable link keeps its own name.
+            }
+
+            if (target is null)
+            {
+                real = next;
+                continue;
+            }
+
+            hops++;
+            if (global::System.IO.Path.IsPathRooted(target))
+            {
+                string targetRoot = global::System.IO.Path.GetPathRoot(target)!;
+                real = targetRoot;
+                target = target[targetRoot.Length..];
+            }
+
+            foreach (string p in target.Split([global::System.IO.Path.DirectorySeparatorChar, global::System.IO.Path.AltDirectorySeparatorChar], StringSplitOptions.RemoveEmptyEntries).Reverse())
+            {
+                parts.Push(p);
+            }
+        }
+
+        return global::System.IO.Path.TrimEndingDirectorySeparator(real);
     }
 
     private static List<FaceEntry> IndexSystem(FontLoadOptions options)

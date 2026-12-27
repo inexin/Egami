@@ -17,7 +17,9 @@ public sealed class GlyphRun
     private readonly GlyphTransform[]? _transforms;
     private readonly int[]? _clusters;
     private readonly float[]? _advances;
-    private TextBounds? _bounds;
+    // The flag is set after the box, so that a thread that sees it sees the whole box; threads that both compute it write alike.
+    private TextBounds _bounds;
+    private bool _hasBounds;
 
     internal GlyphRun(Font font, ushort[] glyphs, Vector2[] positions, string? text, int[]? clusters, GlyphTransform[]? transforms = null, float[]? advances = null)
     {
@@ -75,11 +77,22 @@ public sealed class GlyphRun
     /// <summary>Gets the index in <see cref="Text"/> each glyph came from; empty when there is no text.</summary>
     public ReadOnlySpan<int> Clusters => _clusters;
 
-    /// <summary>Gets the end of the last glyph's advance on its line: the pen position after the run (for a transformed run, along x from each glyph's origin).</summary>
+    /// <summary>Where a top-to-bottom run's pen ends, down its longest column; not a number for any other run.</summary>
+    internal float ColumnEnd { get; init; } = float.NaN;
+
+    /// <summary>
+    /// Gets the end of the last glyph's advance on its line: the pen position after the run (for a transformed run, along x from each
+    /// glyph's origin). For a run shaped top to bottom it is measured down the longest column.
+    /// </summary>
     public float Advance
     {
         get
         {
+            if (!float.IsNaN(ColumnEnd))
+            {
+                return ColumnEnd;
+            }
+
             float widest = 0;
             for (int i = 0; i < _glyphs.Length; i++)
             {
@@ -93,7 +106,20 @@ public sealed class GlyphRun
     }
 
     /// <summary>Gets the exact box around the run's ink, relative to its origin, y down; empty when nothing has ink.</summary>
-    public TextBounds Bounds => _bounds ??= ComputeBounds();
+    public TextBounds Bounds
+    {
+        get
+        {
+            if (!Volatile.Read(ref _hasBounds))
+            {
+                TextBounds bounds = ComputeBounds();
+                _bounds = bounds;
+                Volatile.Write(ref _hasBounds, true);
+            }
+
+            return _bounds;
+        }
+    }
 
     /// <summary>Creates a run from glyphs and positions, such as a layout engine's or a PDF content stream's.</summary>
     /// <param name="font">The font.</param>
@@ -297,7 +323,7 @@ public readonly record struct TextBounds(float Left, float Top, float Right, flo
 }
 
 /// <summary>The size of text as <see cref="Font.MeasureText(string, Shaping.ShapingOptions?)"/> lays it out, in canvas units.</summary>
-/// <param name="Advance">The widest line's advance: where the pen ends on that line.</param>
+/// <param name="Advance">The widest line's advance: where the pen ends on that line; for text set top to bottom, the longest column's length.</param>
 /// <param name="InkBounds">The exact box around the ink, relative to the first baseline's left end, y down.</param>
 /// <param name="LineCount">The number of lines.</param>
 /// <param name="Ascent">The font's ascent, positive.</param>

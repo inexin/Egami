@@ -41,7 +41,7 @@ internal readonly struct CffIndex
             return new CffIndex(cff, 0, 1, offset + countSize, offset + countSize, offset + countSize);
         }
 
-        if (offset + countSize + 1 > data.Length || rawCount > (uint)(data.Length / 2))
+        if (offset + countSize + 1 > data.Length || rawCount > (uint)data.Length)
         {
             throw FontErrors.Truncated(offset);
         }

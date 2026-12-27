@@ -102,7 +102,15 @@ internal static class WebFontDecoder
             else
             {
                 CheckLimit(metaOrigLength, limit);
-                metadata = Inflate(memory.Slice((int)metaOffset, (int)metaLength), (int)metaOrigLength, (int)metaOffset, default);
+                try
+                {
+                    metadata = Inflate(memory.Slice((int)metaOffset, (int)metaLength), (int)metaOrigLength, (int)metaOffset, default);
+                }
+                catch (CorruptDataException e) when (!options.Strict)
+                {
+                    // The font's tables stand without it.
+                    Typeface.Report(options, "Font.BadContainer", $"The WOFF metadata block is left out: {e.Message}", metaOffset);
+                }
             }
         }
 
@@ -213,6 +221,8 @@ internal static class SfntAssembler
             }
         }
 
+        // head's checksum is defined with its checkSumAdjustment, at bytes 8 to 11, as zero.
+        var heads = new HashSet<int>(faces.SelectMany(f => f.Tables).Where(t => t.Tag == Tags.Head).Select(t => t.Body));
         var checksums = new uint[bodies.Count];
         for (int b = 0; b < bodies.Count; b++)
         {
@@ -220,6 +230,10 @@ internal static class SfntAssembler
             {
                 bodies[b].CopyTo(font.AsSpan((int)bodyAt[b]));
                 checksums[b] = Subsetting.SfntWriter.Checksum(bodies[b]);
+                if (bodies[b].Length >= 12 && heads.Contains(b))
+                {
+                    checksums[b] -= BinaryPrimitives.ReadUInt32BigEndian(bodies[b].AsSpan(8));
+                }
             }
         }
 

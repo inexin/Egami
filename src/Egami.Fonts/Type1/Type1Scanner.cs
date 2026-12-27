@@ -125,7 +125,38 @@ internal ref struct Type1Scanner(ReadOnlySpan<byte> data, int position)
             return Kind = Type1TokenKind.Number;
         }
 
+        if (char.IsAsciiDigit((char)first) && TryReadRadix(Token, out int radix))
+        {
+            Number = radix;
+            return Kind = Type1TokenKind.Number;
+        }
+
         return Kind = Type1TokenKind.Name;
+    }
+
+    // PostScript's radix numbers, base#digits with a base of 2 to 36 (PLRM 3.2.2): 32 bits, read as two's complement.
+    private static bool TryReadRadix(ReadOnlySpan<byte> token, out int value)
+    {
+        value = 0;
+        int at = token.IndexOf((byte)'#');
+        if (at is < 1 or > 2 || at == token.Length - 1 || !Utf8Parser.TryParse(token[..at], out int radix, out int used) || used != at || radix is < 2 or > 36)
+        {
+            return false;
+        }
+
+        long total = 0;
+        foreach (byte b in token[(at + 1)..])
+        {
+            int digit = char.IsAsciiDigit((char)b) ? b - '0' : char.IsAsciiLetter((char)b) ? (b | 0x20) - 'a' + 10 : radix;
+            total = (total * radix) + digit;
+            if (digit >= radix || total > uint.MaxValue)
+            {
+                return false;
+            }
+        }
+
+        value = unchecked((int)(uint)total);
+        return true;
     }
 
     /// <summary>Reads a whole number that fits in an <see cref="int"/>.</summary>
