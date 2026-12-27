@@ -281,11 +281,12 @@ internal sealed class GlyfTable
     {
         List<GlyphComponent> components = ReadComponents(ref r);
         points.CountComponents(components.Count);
+        int composite = points.Count;
         foreach (GlyphComponent component in components)
         {
             int start = points.Count;
             AddPoints(component.Glyph, points, depth + 1);
-            component.Place(points, start, component.Arg1, component.Arg2);
+            component.Place(points, composite, start, component.Arg1, component.Arg2);
         }
     }
 
@@ -349,9 +350,10 @@ internal readonly record struct GlyphComponent(int Flags, int Glyph, int Arg1, i
     /// <summary>
     /// Transforms the component's points (from <paramref name="start"/> on) and moves them into place: by the offset
     /// (<paramref name="arg1"/>, <paramref name="arg2"/>), scaled when SCALED_COMPONENT_OFFSET asks, or so that the component's point
-    /// <paramref name="arg2"/> lands on the parent's point <paramref name="arg1"/>.
+    /// <paramref name="arg2"/> lands on point <paramref name="arg1"/> of the composite, whose points begin at
+    /// <paramref name="composite"/>.
     /// </summary>
-    public void Place(GlyphPoints points, int start, float arg1, float arg2)
+    public void Place(GlyphPoints points, int composite, int start, float arg1, float arg2)
     {
         if (IsTransformed)
         {
@@ -370,7 +372,7 @@ internal readonly record struct GlyphComponent(int Flags, int Glyph, int Arg1, i
         }
         else
         {
-            int parent = Arg1, child = start + Arg2;
+            int parent = composite + Arg1, child = start + Arg2;
             if (parent >= start || child >= points.Count)
             {
                 throw FontErrors.Corrupt(-1, "A composite glyph matches a point it does not have.");
@@ -434,6 +436,9 @@ internal sealed class GlyphPoints
         _y[i] = y;
         _on[i] = onCurve;
     }
+
+    /// <summary>Gets how many components the composites expanded so far have.</summary>
+    public int Components => _components;
 
     /// <summary>Counts a composite's components against the limit for the whole glyph, whether or not they hold points.</summary>
     public void CountComponents(int count)

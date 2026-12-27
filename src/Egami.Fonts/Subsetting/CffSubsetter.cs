@@ -517,6 +517,22 @@ internal static partial class CffSubsetter
         }
 
         var w = new ByteWriter();
+
+        // Format 3 names a font dict in a byte; a CFF2 face may have more, which format 4 names in two.
+        if (fdMap.Count > 256)
+        {
+            w.U8(4);
+            w.U32((uint)ranges.Count);
+            foreach ((int first, int fd) in ranges)
+            {
+                w.U32((uint)first);
+                w.U16(fd);
+            }
+
+            w.U32((uint)oldIds.Length);
+            return w.ToArray();
+        }
+
         w.U8(3);
         w.U16(ranges.Count);
         foreach ((int first, int fd) in ranges)

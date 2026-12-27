@@ -28,6 +28,18 @@ internal static class GlyfVariations
         }
     }
 
+    /// <summary>
+    /// A glyph's control box at a position, without recording its outline; <paramref name="expanded"/> gets the points and
+    /// components its composites expanded to.
+    /// </summary>
+    public static GlyphExtents Bounds(GlyfTable glyf, GvarTable? gvar, HmtxTable? hmtx, ReadOnlySpan<float> coords, int glyph, out long expanded)
+    {
+        var points = new GlyphPoints();
+        AddPoints(glyf, gvar, hmtx, coords, glyph, points, 0);
+        expanded = points.Count + (long)points.Components;
+        return ControlBox(points);
+    }
+
     // Adds the glyph's varied points, returning its varied left and right phantom points.
     private static (float Left, float Right) AddPoints(GlyfTable glyf, GvarTable? gvar, HmtxTable? hmtx, ReadOnlySpan<float> coords, int glyph, GlyphPoints points, int depth)
     {
@@ -86,6 +98,7 @@ internal static class GlyfVariations
 
         List<GlyphComponent> components = GlyfTable.ReadComponents(ref r);
         points.CountComponents(components.Count);
+        int composite = points.Count;
         int m = components.Count;
         float[] cx = new float[m + 4], cy = new float[m + 4], cdx = new float[m + 4], cdy = new float[m + 4];
         for (int i = 0; i < m; i++)
@@ -109,7 +122,7 @@ internal static class GlyfVariations
                 throw FontErrors.Corrupt(-1, "A glyph has too many points.");
             }
 
-            component.Place(points, start, component.ArgsAreXY ? cx[i] + cdx[i] : component.Arg1, component.ArgsAreXY ? cy[i] + cdy[i] : component.Arg2);
+            component.Place(points, composite, start, component.ArgsAreXY ? cx[i] + cdx[i] : component.Arg1, component.ArgsAreXY ? cy[i] + cdy[i] : component.Arg2);
         }
 
         return (left + cdx[m], left + advance + cdx[m + 1]);

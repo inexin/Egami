@@ -27,11 +27,16 @@ internal static class Instancer
         Tags.Fvar, Tags.Gvar, Tags.Avar, Tags.Hvar, Tags.Mvar, Tags.Stat, Tags.Cvar, Tags.Cff2, new("VVAR"),
     ];
 
+    // The most points and components the composites of one subset expand to together at a position, in each of the two passes
+    // that expand them: each composite is within the per-glyph limits, and many of them may name one large glyph. A large font's
+    // composites expand to some millions.
+    private const long MaxExpanded = 1 << 26;
+
     /// <summary>A glyph written at a position, with its rounded metrics.</summary>
     public readonly record struct StaticGlyph(byte[] Data, int Advance, int LeftBearing);
 
     /// <summary>One glyph of a TrueType face at <paramref name="instance"/>'s position, components renumbered by <paramref name="map"/>.</summary>
-    public static StaticGlyph Glyph(Typeface face, VariationInstance instance, int glyph, Dictionary<ushort, ushort> map)
+    public static StaticGlyph Glyph(Typeface face, VariationInstance instance, int glyph, Dictionary<ushort, ushort> map, ref long expanded)
     {
         GlyfTable glyf = face.Glyf!;
         GvarTable? gvar = instance.Data.Gvar;
@@ -72,7 +77,7 @@ internal static class Instancer
         if (gvar is null && instance.Data.Hvar is HvarTable hvar)
         {
             // Without gvar the metrics come from HVAR alone.
-            int adv = Round(advance + hvar.AdvanceDelta(glyph, instance.HvarScalars!));
+            int adv = Math.Max(0, Round(advance + hvar.AdvanceDelta(glyph, instance.HvarScalars!)));
             int bearing = Round(lsb + (hvar.LeftBearingDelta(glyph, instance.HvarScalars!) ?? 0));
             return new StaticGlyph(bytes, adv, bearing);
         }
@@ -82,17 +87,20 @@ internal static class Instancer
         float boundsXMin = xMin;
         if (xMin == int.MinValue)
         {
-            VariedGlyph varied = GlyfVariations.Build(glyf, gvar, hmtx, instance.Coords, glyph);
-            boundsXMin = varied.Bounds.IsEmpty ? 0 : Round(varied.Bounds.XMin);
+            GlyphExtents varied = GlyfVariations.Bounds(glyf, gvar, hmtx, instance.Coords, glyph, out long points);
+            Count(ref expanded, points);
+            boundsXMin = varied.IsEmpty ? 0 : Round(varied.XMin);
         }
 
-        return new StaticGlyph(bytes, Round(right - left), Round(boundsXMin - left));
+        // Variation may move the right phantom point left of the left one; hmtx holds no negative advance.
+        return new StaticGlyph(bytes, Math.Max(0, Round(right - left)), Round(boundsXMin - left));
     }
 
     /// <summary>Sets each composite glyph's bounds from its components as written, as an instancer recalculating bounds does.</summary>
     public static void FinishComposites(byte[] glyf, uint[] loca)
     {
         var table = new GlyfTable(glyf, loca, 0);
+        long expanded = 0;
         for (int g = 0; g < loca.Length - 1; g++)
         {
             int start = (int)loca[g];
@@ -103,6 +111,7 @@ internal static class Instancer
 
             var points = new GlyphPoints();
             table.AddPoints(g, points, 0);
+            Count(ref expanded, points.Count + (long)points.Components);
             if (points.Count == 0)
             {
                 continue;
@@ -123,6 +132,15 @@ internal static class Instancer
             BinaryPrimitives.WriteInt16BigEndian(glyf.AsSpan(start + 4), (short)y0);
             BinaryPrimitives.WriteInt16BigEndian(glyf.AsSpan(start + 6), (short)x1);
             BinaryPrimitives.WriteInt16BigEndian(glyf.AsSpan(start + 8), (short)y1);
+        }
+    }
+
+    private static void Count(ref long expanded, long more)
+    {
+        expanded += more;
+        if (expanded > MaxExpanded)
+        {
+            throw FontErrors.Corrupt(-1, "The composite glyphs expand to too many points.");
         }
     }
 
@@ -166,6 +184,12 @@ internal static class Instancer
         for (int c = 0; c < contours; c++)
         {
             ends.Add(BigEndian.UInt16(data, endsAt + (c * 2)));
+        }
+
+        // A glyph with no contours needs nothing after its header, not even an instruction length.
+        if (contours == 0 && data.Length < endsAt + 2)
+        {
+            return ([], x[0] + dx[0], x[1] + dx[1], 0);
         }
 
         int instructionLength = BigEndian.UInt16(data, endsAt + (contours * 2));
@@ -415,28 +439,6 @@ internal static class Instancer
             charset.U16(oldIds.Length - 2);
         }
 
-        // FDSelect format 3.
-        var fdSelect = new ByteWriter();
-        var ranges = new List<(int First, int Fd)>();
-        for (int g = 0; g < oldIds.Length; g++)
-        {
-            int fd = fdMap.TryGetValue(cff.FontDictOf(oldIds[g]), out int mapped) ? mapped : 0;
-            if (ranges.Count == 0 || ranges[^1].Fd != fd)
-            {
-                ranges.Add((g, fd));
-            }
-        }
-
-        fdSelect.U8(3);
-        fdSelect.U16(ranges.Count);
-        foreach ((int first, int fd) in ranges)
-        {
-            fdSelect.U16(first);
-            fdSelect.U8(fd);
-        }
-
-        fdSelect.U16(oldIds.Length);
-
         // Private DICTs with the blends resolved, without vsindex; each followed by its local subroutines.
         HashSet<int> offsets = [CffFont.OpCharset, CffFont.OpCharStrings, CffFont.OpPrivate, CffFont.OpFdArray, CffFont.OpFdSelect, CffFont.OpSubrs];
         var privates = new List<(byte[] Dict, byte[] Subrs)>();
@@ -466,6 +468,49 @@ internal static class Instancer
 
             privates.Add((dict, subrs.Count > 0 ? CffEncoding.Index(subrs) : []));
         }
+
+        // CFF's FDSelect names a font dict in a byte: past 256, those a subset would write alike are written once.
+        if (privates.Count > 256)
+        {
+            var distinct = new Dictionary<(string Dict, string Subrs), int>();
+            var kept = new List<(byte[] Dict, byte[] Subrs)>();
+            foreach (int fd in fds)
+            {
+                (byte[] dict, byte[] subrs) = privates[fdMap[fd]];
+                (string, string) key = (Convert.ToBase64String(dict), Convert.ToBase64String(subrs));
+                if (!distinct.TryGetValue(key, out int index))
+                {
+                    distinct.Add(key, index = kept.Count);
+                    kept.Add((dict, subrs));
+                }
+
+                fdMap[fd] = index;
+            }
+
+            privates = kept;
+        }
+
+        // FDSelect format 3.
+        var fdSelect = new ByteWriter();
+        var ranges = new List<(int First, int Fd)>();
+        for (int g = 0; g < oldIds.Length; g++)
+        {
+            int fd = fdMap.TryGetValue(cff.FontDictOf(oldIds[g]), out int mapped) ? mapped : 0;
+            if (ranges.Count == 0 || ranges[^1].Fd != fd)
+            {
+                ranges.Add((g, fd));
+            }
+        }
+
+        fdSelect.U8(3);
+        fdSelect.U16(ranges.Count);
+        foreach ((int first, int fd) in ranges)
+        {
+            fdSelect.U16(first);
+            fdSelect.U8(fd);
+        }
+
+        fdSelect.U16(oldIds.Length);
 
         List<(int, double[])> TopEntries(int charsetAt, int fdSelectAt, int charStringsAt, int fdArrayAt)
         {
@@ -614,16 +659,26 @@ internal static class Instancer
             return (defaultWidth, 0);
         }
 
-        static int Size(int v) => v is >= -107 and <= 107 ? 1 : v is >= -1131 and <= 1131 ? 2 : 3;
-        int bestNominal = 0, bestCost = int.MaxValue;
+        // A width takes 1 byte within 107 of the nominal width, 2 within 1131 and 3 past that: the cost of a candidate is 3 bytes a
+        // glyph less one for each glyph within either reach, counted over the sorted widths rather than width by width.
+        int[] sorted = [.. others.Select(p => p.Key).Order()];
+        long[] below = new long[sorted.Length + 1];
+        for (int i = 0; i < sorted.Length; i++)
+        {
+            below[i + 1] = below[i] + counts[sorted[i]];
+        }
+
+        long Within(long low, long high)
+        {
+            int from = LowerBound(sorted, low), to = LowerBound(sorted, high + 1);
+            return below[to] - below[from];
+        }
+
+        int bestNominal = 0;
+        long bestCost = long.MaxValue;
         foreach (int candidate in others.SelectMany(p => (int[])[p.Key, p.Key - 107, p.Key + 107, p.Key - 1131, p.Key + 1131]).Prepend(0).Distinct())
         {
-            int cost = 0;
-            foreach ((int width, int count) in others)
-            {
-                cost += Size(width - candidate) * count;
-            }
-
+            long cost = (3 * below[^1]) - Within(candidate - 107L, candidate + 107L) - Within(candidate - 1131L, candidate + 1131L);
             if (cost < bestCost || (cost == bestCost && Math.Abs(candidate) < Math.Abs(bestNominal)))
             {
                 (bestCost, bestNominal) = (cost, candidate);
@@ -631,6 +686,26 @@ internal static class Instancer
         }
 
         return (defaultWidth, bestNominal);
+    }
+
+    // The first index whose value is at least bound, the values sorted and distinct.
+    private static int LowerBound(int[] sorted, long bound)
+    {
+        int low = 0, high = sorted.Length;
+        while (low < high)
+        {
+            int middle = (low + high) >>> 1;
+            if (sorted[middle] < bound)
+            {
+                low = middle + 1;
+            }
+            else
+            {
+                high = middle;
+            }
+        }
+
+        return low;
     }
 
     /// <summary>fontTools' otRound: half up.</summary>
