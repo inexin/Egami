@@ -501,7 +501,7 @@ internal static class MakerParser
                 small = true;
                 bits = 12;
             }
-            else if (table.Length == 0 && strips == 1 && PackedLayout(width, height, bits, count, (int)(note?.Ifd.Int(0x0093, 0) ?? 0)) is NikonPacking packing)
+            else if (PackedLayout(width, height, bits, count, (int)(note?.Ifd.Int(0x0093, 0) ?? 0)) is NikonPacking packing)
             {
                 codec = RawCodec.NikonPacked;
                 data = packing;
@@ -540,9 +540,11 @@ internal static class MakerParser
     }
 
     /// <summary>
-    /// Finds the packed layout of a strip labelled compression 34713 that has no linearization table: samples of 12 or 14 bits
-    /// stored LSB-first, row after row, each row <c>ceil(width × bits / 8)</c> bytes or that rounded up to 16 (the Z series pads).
-    /// The strip must fit one layout exactly (its bytes divide into the rows as a stride), so a compressed strip is never taken
+    /// Finds the packed layout of data labelled compression 34713 that is not compressed: samples of 12 or 14 bits stored
+    /// LSB-first, row after row, each row <c>ceil(width × bits / 8)</c> bytes or that rounded up to 16 (the Z series pads); or
+    /// the D100's rows, where each 16 bytes hold ten 12-bit samples stored MSB-first and one byte of padding. A linearization
+    /// table in the maker note does not say which: it can be there either way.
+    /// The data must fit one layout exactly (its bytes divide into the rows as a stride), so a compressed strip is never taken
     /// for one. When both depths fit, maker-note tag 0x0093 (6: 12 bits, 10: 14 bits) decides, then the IFD's depth.
     /// </summary>
     /// <param name="width">The raw width.</param>
@@ -570,7 +572,7 @@ internal static class MakerParser
 
         if (fitting.Count == 0)
         {
-            return null;
+            return stride == (width + 9L) / 10 * 16 ? new NikonPacking((int)stride, 12, Tens: true) : null;
         }
 
         int chosen = fitting.Count == 1 ? fitting[0] : mode == 6 && fitting.Contains(12) ? 12 : mode == 10 && fitting.Contains(14) ? 14 : fitting.Contains(bits) ? bits : fitting[0];
@@ -1463,8 +1465,11 @@ internal sealed class MakerNote(RawIfd ifd, byte[] bytes)
 /// <summary>Nikon's metadata block (maker-note tag 0x0096): versions, initial predictors, curve and split row (NEF spec, section 3).</summary>
 internal sealed record NikonMeta(byte[] Bytes, bool BigEndian);
 
-/// <summary>The layout of a packed uncompressed NEF strip: the bytes of a row and the bits of a sample.</summary>
-internal sealed record NikonPacking(int Stride, int Bits);
+/// <summary>
+/// The layout of packed uncompressed NEF data: the bytes of a row and the bits of a sample; <paramref name="Tens"/> for the
+/// D100's groups of ten MSB-first 12-bit samples in 16 bytes.
+/// </summary>
+internal sealed record NikonPacking(int Stride, int Bits, bool Tens = false);
 
 /// <summary>Pentax's Huffman table (maker-note tag 0x0220, PEF spec, section 2).</summary>
 internal sealed record PentaxTable(byte[] Bytes, bool BigEndian);

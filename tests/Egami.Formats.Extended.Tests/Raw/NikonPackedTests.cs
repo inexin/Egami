@@ -43,20 +43,33 @@ public class NikonPackedTests
     private static ushort[] Samples(int count, int bits) => [.. Enumerable.Range(0, count).Select(i => (ushort)(unchecked((uint)(i + 1) * 2654435761u) >> (32 - bits)))];
 
     /// <summary>A NEF with one raw IFD (compression 34713, no maker note table) of <paramref name="width"/> × <paramref name="height"/>.</summary>
-    private static byte[] Nef(string model, int width, int height, int bits, int samplesPerPixel, byte[] data, int photometric = 32803)
+    private static byte[] Nef(string model, int width, int height, int bits, int samplesPerPixel, byte[] data, int photometric = 32803) =>
+        Nef(model, width, height, bits, samplesPerPixel, [data], photometric);
+
+    /// <summary>The same with the data in <paramref name="strips"/>, and with a maker note that holds a linearization table when <paramref name="table"/>.</summary>
+    private static byte[] Nef(string model, int width, int height, int bits, int samplesPerPixel, byte[][] strips, int photometric = 32803, bool table = false)
     {
         TiffBuilder.Ifd raw = new();
         raw.Tags.AddRange([TiffTag.Long(254, 0), TiffTag.Long(256, (uint)width), TiffTag.Long(257, (uint)height), TiffTag.Short(258, (ushort)bits),
-            TiffTag.Short(259, 34713), TiffTag.Short(262, (ushort)photometric), TiffTag.Short(277, (ushort)samplesPerPixel), TiffTag.Long(278, (uint)height)]);
+            TiffTag.Short(259, 34713), TiffTag.Short(262, (ushort)photometric), TiffTag.Short(277, (ushort)samplesPerPixel), TiffTag.Long(278, (uint)(height / strips.Length))]);
         if (photometric == 32803)
         {
             raw.Tags.AddRange([TiffTag.Short(33421, 2, 2), TiffTag.Bytes(33422, 0, 1, 1, 2)]);
         }
 
-        raw.Units.Add(data);
+        raw.Units.AddRange(strips);
         TiffBuilder.Ifd ifd0 = new();
         ifd0.Tags.AddRange([TiffTag.Ascii(271, "NIKON CORPORATION"), TiffTag.Ascii(272, model), TiffTag.Long(256, (uint)width), TiffTag.Long(257, (uint)height)]);
         ifd0.SubIfds.Add(raw);
+        if (table)
+        {
+            TiffBuilder.Ifd note = new();
+            note.Tags.Add(TiffTag.Undefined(0x0096, [0x46, 0x30, .. new byte[44]]));
+            byte[] maker = [.. "Nikon\0\x02\x10\0\0"u8, .. TiffBuilder.Write(note)];
+            ifd0.Exif = new TiffBuilder.Ifd();
+            ifd0.Exif.Tags.Add(TiffTag.Undefined(0x927C, maker));
+        }
+
         return TiffBuilder.Write(ifd0);
     }
 
@@ -72,6 +85,49 @@ public class NikonPackedTests
         ushort[] output = new ushort[width];
         MakerDecoders.UnpackLsb(packed, bits, output);
         Assert.Equal(samples, output);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void APackedNefInTwoStripsDecodes(bool table)
+    {
+        const int Width = 40, Height = 6;
+        ushort[] samples = Samples(Width * Height, 12);
+        byte[] data = Pack(samples, Width, 12, 1);
+        byte[] file = Nef("NIKON TEST", Width, Height, 12, 1, [data[..(data.Length / 2)], data[(data.Length / 2)..]], table: table);
+        AssertMosaic(samples, Width, Height, file);
+    }
+
+    [Fact]
+    public void ANefOfTheD100sLayoutDecodes()
+    {
+        // Ten samples, first in the high bits, in each 15 bytes, then a byte of padding; rows of 320 bytes for 200 samples.
+        const int Width = 200, Height = 4;
+        ushort[] samples = Samples(Width * Height, 12);
+        byte[] data = new byte[320 * Height];
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x += 2)
+            {
+                int a = samples[(y * Width) + x], b = samples[(y * Width) + x + 1];
+                int at = (y * 320) + (x / 10 * 16) + (x % 10 / 2 * 3);
+                (data[at], data[at + 1], data[at + 2]) = ((byte)(a >> 4), (byte)((a << 4) | (b >> 8)), (byte)b);
+            }
+        }
+
+        AssertMosaic(samples, Width, Height, Nef("NIKON TEST", Width, Height, 12, 1, [data]));
+        AssertMosaic(samples, Width, Height, Nef("NIKON TEST", Width, Height, 12, 1, [data], table: true));
+    }
+
+    private static void AssertMosaic(ushort[] expected, int width, int height, byte[] file)
+    {
+        using Raster<Gray16> mosaic = Raster.Load<Gray16>(file, Context, Mosaic);
+        Assert.Equal((width, height), (mosaic.Width, mosaic.Height));
+        for (int y = 0; y < height; y++)
+        {
+            Assert.Equal(expected.AsSpan(y * width, width).ToArray(), mosaic.Row(y).ToArray().Select(p => p.L));
+        }
     }
 
     [Theory]

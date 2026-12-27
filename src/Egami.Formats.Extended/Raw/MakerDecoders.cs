@@ -126,7 +126,7 @@ internal static class MakerDecoders
                 CanonSraw(tiff.Data, (int)offset, (int)count, pixels, (CanonSraw)sensor.CodecData!, parallel, damaged);
                 break;
             case RawCodec.NikonPacked:
-                NikonPacked(tiff.Data, (int)offset, (int)count, pixels, (NikonPacking)sensor.CodecData!, parallel);
+                NikonPacked(sensor, tiff, pixels, (NikonPacking)sensor.CodecData!, parallel);
                 break;
             case RawCodec.NikonSmall:
                 NikonSmall(tiff.Data, (int)offset, (int)count, pixels, parallel);
@@ -1396,22 +1396,51 @@ internal static class MakerDecoders
         }
     }
 
-    /// <summary>
-    /// Packed uncompressed NEF (compression 34713 without a linearization table): every row starts on its own <c>Stride</c>
-    /// bytes and holds 12- or 14-bit samples packed LSB-first, the first sample in the low bits of the first byte (measured
-    /// against Adobe DNG Converter's DNG of D4S, D810, Z 6 and Z 7 files). A strip that ends early leaves the rest black.
-    /// </summary>
-    private static void NikonPacked(byte[] file, int offset, int count, RawPixels pixels, NikonPacking packing, ParallelOptions parallel)
+    private static void NikonPacked(RawSensor sensor, RawTiff tiff, RawPixels pixels, NikonPacking packing, ParallelOptions parallel)
     {
-        int stride = packing.Stride, bits = packing.Bits;
+        // One strip is read on through, whatever RowsPerStrip says; several hold their own rows each.
+        int strips = Math.Min(sensor.Offsets.Length, sensor.Counts.Length), stride = packing.Stride;
+        int perStrip = strips > 1 ? sensor.UnitHeight : pixels.Height;
+        byte[] file = tiff.Data;
         RawParallel.For(0, pixels.Height, parallel, y =>
         {
-            long start = (long)y * stride;
-            if (start < count)
+            int strip = y / perStrip;
+            if (strip >= strips)
             {
-                UnpackLsb(file.AsSpan(offset + (int)start, (int)Math.Min(stride, count - start)), bits, pixels.U16Row(y));
+                return;
+            }
+
+            long at = tiff.Origin + sensor.Offsets[strip];
+            long start = at + ((long)(y % perStrip) * stride), end = Math.Min(at + sensor.Counts[strip], tiff.Length);
+            if (at <= 0 || start >= end)
+            {
+                return;
+            }
+
+            ReadOnlySpan<byte> row = file.AsSpan((int)start, (int)Math.Min(stride, end - start));
+            if (packing.Tens)
+            {
+                UnpackTens(row, pixels.U16Row(y));
+            }
+            else
+            {
+                UnpackLsb(row, packing.Bits, pixels.U16Row(y));
             }
         });
+    }
+
+    /// <summary>Unpacks groups of ten 12-bit samples stored MSB-first in 15 bytes, each followed by one byte of padding.</summary>
+    private static void UnpackTens(ReadOnlySpan<byte> row, Span<ushort> output)
+    {
+        for (int x = 0, p = 0; x + 1 < output.Length && p + 3 <= row.Length; x += 2, p += 3)
+        {
+            output[x] = (ushort)((row[p] << 4) | (row[p + 1] >> 4));
+            output[x + 1] = (ushort)(((row[p + 1] & 0xF) << 8) | row[p + 2]);
+            if (p % 16 == 12)
+            {
+                p++;
+            }
+        }
     }
 
     /// <summary>
