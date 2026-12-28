@@ -215,6 +215,51 @@ public class Jpeg2000LimitTests
         Assert.Throws<CorruptDataException>(() => Raster.Probe(file));
     }
 
+    [Theory]
+    [InlineData(1, false, true)]
+    [InlineData(7281, false, false)]
+    [InlineData(7281, true, false)]
+    public void ProgressionOrderChangesAreLimited(int count, bool inTileHeader, bool loads)
+    {
+        // Each change spans all 512 components and 33 resolutions and reads no packet.
+        byte[] change = [0, 0, 0, 0, 0, 33, 2, 0, 0];
+        byte[] poc = Marker(0x5F, [.. Enumerable.Range(0, count).SelectMany(_ => change)]);
+        byte[] data = new Stream(1, 1)
+        {
+            Components = [.. Enumerable.Repeat((1, 1), 512)],
+            Levels = 32,
+            Main = inTileHeader ? [] : poc,
+            TileHeader = inTileHeader ? poc : [],
+        }.Build();
+
+        if (loads)
+        {
+            Raster.Load(data).Dispose();
+        }
+        else
+        {
+            CorruptDataException e = Assert.Throws<CorruptDataException>(() => Raster.Load(data));
+            Assert.Contains("progression order changes", e.Message);
+        }
+    }
+
+    [Theory]
+    [InlineData(2, 2)]
+    [InlineData(2, 1)]
+    public void ARegionOfSubsampledColorThatEndsOnATileBorderMatchesTheWholeImage(int dx, int dy)
+    {
+        // Empty packets: every tile is the same gray.
+        byte[] data = new Stream(128, 128) { Components = [(1, 1), (dx, dy), (dx, dy)], TileSize = 64, Data = new byte[3] }.Build();
+
+        using Raster<Rgb8> whole = Raster.Load<Rgb8>(data);
+        using Raster<Rgb8> region = Raster.Load<Rgb8>(data, null, new ReaderOptions { Region = new Rect(0, 0, 64, 64) });
+
+        for (int y = 0; y < 64; y++)
+        {
+            Assert.True(whole.Row(y)[..64].SequenceEqual(region.Row(y)), $"Row {y} differs.");
+        }
+    }
+
     private static byte[] Signature => [.. Box("jP  ", [0x0D, 0x0A, 0x87, 0x0A]), .. Box("ftyp", [.. "jp2 "u8, 0, 0, 0, 0, .. "jp2 "u8])];
 
     private static (J2kTier2 Tier2, long Allocated) ReadPackets(byte[] data)
