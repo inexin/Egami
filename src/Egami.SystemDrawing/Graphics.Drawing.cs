@@ -382,7 +382,7 @@ public sealed partial class Graphics
 
         // 32-bit and 24-bit bitmaps are sampled in place, no copy, unless attributes change their colors or the bitmap is the one drawn on.
         // A recording keeps the pixels as they are now, for as long as it may draw them again (a fallback replays what came before).
-        bool view = attributes is null && _recording is null && !ReferenceEquals(bitmap, _image) && bitmap.PixelFormat is PixelFormat.Format32bppArgb or PixelFormat.Format32bppPArgb or PixelFormat.Format24bppRgb;
+        bool view = attributes is null && _recording is null && !ReferenceEquals(bitmap, _image) && bitmap.Current.CanWrap && bitmap.PixelFormat is PixelFormat.Format32bppArgb or PixelFormat.Format32bppPArgb or PixelFormat.Format24bppRgb;
         Raster pixels = view ? bitmap.AsRaster() : bitmap.ToRgba8();
         Raster drawn = attributes?.State.Apply((Raster<Rgba8>)pixels, GdiPlusImageAttributes.TypeBitmap) ?? pixels;
         try

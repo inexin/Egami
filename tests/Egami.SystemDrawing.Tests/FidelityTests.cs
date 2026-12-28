@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using Egami.Drawing;
 using Egami.Pixels;
 using Egami.SystemDrawing.Drawing2D;
+using Egami.SystemDrawing.Imaging.Effects;
 using Egami.SystemDrawing.Printing;
 using Egami.SystemDrawing.Text;
 
@@ -767,5 +768,123 @@ public class FidelityTests
         Region[] regions = g.MeasureCharacterRanges("MMMM\n.", font, box, format);
         float first = regions[0].GetBounds(g).X, second = regions[1].GetBounds(g).X;
         Assert.True(rightToLeft ? first > second : first < second, $"{first} {second}");
+    }
+
+    [Fact]
+    public void ABottomUpBitmapGivesACopyAsARaster() => WithBottomUp(bitmap =>
+    {
+        Raster<Bgra8> raster = Assert.IsType<Raster<Bgra8>>(bitmap.AsRaster());
+        Assert.Equal(new Bgra8(0, 0, 255, 255), raster.Row(0)[0]);
+        Assert.Equal(new Bgra8(255, 0, 0, 255), raster.Row(3)[0]);
+        raster.Row(0)[0] = new Bgra8(0, 255, 0, 255);
+        Assert.Equal(Color.Red.ToArgb(), bitmap.GetPixel(0, 0).ToArgb());
+    });
+
+    [Fact]
+    public void ABottomUpBitmapHasNoCanvas() => WithBottomUp(bitmap =>
+    {
+        using Graphics g = Graphics.FromImage(bitmap);
+        Assert.Throws<InvalidOperationException>(() => g.Canvas);
+    });
+
+    [Fact]
+    public void ABottomUpBitmapDrawsAsAnImage() => WithBottomUp(bitmap =>
+    {
+        using Bitmap target = White(4, 4);
+        using (Graphics g = Graphics.FromImage(target))
+        {
+            g.DrawImageUnscaled(bitmap, 0, 0);
+        }
+
+        Assert.Equal(Color.Red.ToArgb(), target.GetPixel(1, 0).ToArgb());
+        Assert.Equal(Color.Blue.ToArgb(), target.GetPixel(1, 3).ToArgb());
+    });
+
+    [Fact]
+    public void RowsTooFarApartForOneViewHaveNoCanvas()
+    {
+        nint memory = Marshal.AllocHGlobal(16);
+        try
+        {
+            // Only the bitmap's description is read, so no memory lies behind the far rows.
+            using Bitmap bitmap = new(1, 3, 1 << 30, PixelFormat.Format32bppArgb, memory);
+            using Graphics g = Graphics.FromImage(bitmap);
+            Assert.Throws<InvalidOperationException>(() => g.Canvas);
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(memory);
+        }
+    }
+
+    [Theory]
+    [InlineData(96, 96, GraphicsUnit.Display, 40, 20)]
+    [InlineData(200, 100, GraphicsUnit.Display, 40, 20)]
+    [InlineData(96, 96, GraphicsUnit.Point, 53, 27)]
+    public void AnImageWithAnEffectIsAsManyPageUnitsAsItHasPixels(float dpiX, float dpiY, GraphicsUnit unit, int width, int height)
+    {
+        using Bitmap source = White(40, 20);
+        source.SetResolution(300, 150);
+        foreach (bool whole in new[] { true, false })
+        {
+            using Bitmap target = new(200, 200);
+            target.SetResolution(dpiX, dpiY);
+            using (Graphics g = Graphics.FromImage(target))
+            {
+                g.PageUnit = unit;
+                if (whole)
+                {
+                    g.DrawImage(source, new InvertEffect());
+                }
+                else
+                {
+                    g.DrawImage(source, new InvertEffect(), default, null);
+                }
+            }
+
+            Assert.InRange(target.GetPixel(width - 2, height - 2).A, 128, 255);
+            Assert.Equal(0, target.GetPixel(width + 1, 1).A);
+            Assert.Equal(0, target.GetPixel(1, height + 1).A);
+        }
+    }
+
+    [Fact]
+    public void AnImageWithAnEffectTakesItsSourceUnitFromItsOwnResolution()
+    {
+        using Bitmap source = White(40, 20);
+        using (Graphics g = Graphics.FromImage(source))
+        {
+            g.FillRectangle(Brushes.Black, 15, 0, 25, 20);
+        }
+
+        source.SetResolution(300, 300);
+        using Bitmap target = new(200, 200);
+        using (Graphics g = Graphics.FromImage(target))
+        {
+            using Matrix scale = new(1000, 0, 0, 1000, 0, 0);
+            g.DrawImage(source, new InvertEffect(), new RectangleF(0, 0, 0.1f, 0.05f), scale, GraphicsUnit.Inch);
+        }
+
+        // A tenth of an inch is 30 pixels of this image: half white and half black, inverted.
+        Assert.Equal(Color.Black.ToArgb(), target.GetPixel(10, 10).ToArgb());
+        Assert.Equal(Color.White.ToArgb(), target.GetPixel(90, 10).ToArgb());
+    }
+
+    // A 4 by 4 bitmap over bottom-up memory: red in the top row, blue below.
+    private static void WithBottomUp(Action<Bitmap> test)
+    {
+        int[] pixels = new int[16];
+        Array.Fill(pixels, Color.Blue.ToArgb());
+        Array.Fill(pixels, Color.Red.ToArgb(), 12, 4);
+        GCHandle pin = GCHandle.Alloc(pixels, GCHandleType.Pinned);
+        try
+        {
+            using Bitmap bitmap = new(4, 4, -16, PixelFormat.Format32bppArgb, pin.AddrOfPinnedObject() + 48);
+            test(bitmap);
+        }
+        finally
+        {
+            pin.Free();
+        }
     }
 }

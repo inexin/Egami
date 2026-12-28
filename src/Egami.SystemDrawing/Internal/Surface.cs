@@ -25,7 +25,7 @@ internal static class Surface
     {
         // Premultiplied ARGB draws in place, and so does 32-bit ARGB, through Egami's blending of straight alpha: far faster than a
         // premultiplied copy, and within a level of GDI+'s rounding where colors blend. Copies keep GDI+'s exact rounding.
-        if (frame.Stride > 0 && (frame.Format == PixelFormat.Format32bppPArgb || (frame.Format == PixelFormat.Format32bppArgb && !copies)))
+        if (frame.CanWrap && (frame.Format == PixelFormat.Format32bppPArgb || (frame.Format == PixelFormat.Format32bppArgb && !copies)))
         {
             if (cache is null || !ReferenceEquals(cache.Frame, frame) || !ReferenceEquals(cache.Options, options))
             {

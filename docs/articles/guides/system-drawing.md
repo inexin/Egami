@@ -220,7 +220,8 @@ positions are thinned evenly.
 ### Images
 
 `DrawImage(image, x, y)` and `DrawImageUnscaled` draw an image at its physical size: its pixels at its resolution, in page
-units at the bitmap's resolution. The other overloads stretch an image or part of it into a rectangle or a parallelogram, with
+units at the bitmap's resolution. `DrawImage` with an `Effect` does not: as in GDI+, the image, or the part of it, is as many
+page units wide and high as it measures in its pixels or source unit. The other overloads stretch an image or part of it into a rectangle or a parallelogram, with
 the source in any `GraphicsUnit`. As in GDI+, the edges fade where sampling reaches past the image, unless `ImageAttributes`
 sets a wrap mode; `ImageAttributes` also applies color matrices (with a `ColorMatrixFlag` for grays), gamma, thresholds, color
 keys, `ColorMap` remap tables (by `ColorMapType`) and `ColorChannelFlag` output channels, each for every `ColorAdjustType` or
@@ -433,8 +434,10 @@ serializers, `ToolboxBitmapAttribute`, `BitmapSuffixInSameAssemblyAttribute`, `B
 `Bitmap.AsRaster` gives the bitmap's pixels as an Egami raster: a view of the same memory, no copy, for 32-bit ARGB and
 premultiplied ARGB, 24-bit RGB and the 16-bit formats, and an 8-bit RGBA copy for the others. `Bitmap.FromRaster` copies a raster
 into a bitmap of the matching format. `Graphics.Canvas` is an Egami canvas over a 32-bit bitmap, set to the graphics' transform
-and clip, so code can move to Egami's API one call at a time. [Migrating from System.Drawing to Egami](system-drawing-migration.md)
-walks through the move step by step.
+and clip, so code can move to Egami's API one call at a time. A bitmap over your own memory with bottom-up rows (a negative
+stride), or whose stride times height is over 2 GB, has no view: `AsRaster` gives a copy, so writes to it do not show in the
+bitmap, and `Graphics.Canvas` throws `InvalidOperationException`.
+[Migrating from System.Drawing to Egami](system-drawing-migration.md) walks through the move step by step.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/SystemDrawingPackage.cs#escape-hatches)]
 

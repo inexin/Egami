@@ -53,19 +53,19 @@ public sealed partial class Graphics
         }
     }
 
-    /// <summary>Draws an image with an effect applied, at its physical size.</summary>
+    /// <summary>Draws an image with an effect applied, at the origin, as many page units wide and high as it has pixels, as GDI+
+    /// does; its resolution does not count.</summary>
     /// <param name="image">The image.</param>
     /// <param name="effect">The effect.</param>
     public void DrawImage(Image image, Effect effect)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(effect);
-        using Bitmap applied = new(image);
-        applied.ApplyEffect(effect, System.Drawing.Rectangle.Empty);
-        DrawImage(applied, 0f, 0f);
+        DrawImage(image, effect, default(RectangleF), null, GraphicsUnit.Pixel, null);
     }
 
-    /// <summary>Draws part of an image with an effect applied, through a transform.</summary>
+    /// <summary>Draws part of an image with an effect applied, through a transform, as many page units wide and high as the part
+    /// measures in its unit.</summary>
     /// <param name="image">The image.</param>
     /// <param name="effect">The effect.</param>
     /// <param name="srcRect">The part of the image.</param>
@@ -77,6 +77,7 @@ public sealed partial class Graphics
         ArgumentNullException.ThrowIfNull(image);
         ArgumentNullException.ThrowIfNull(effect);
         using Bitmap applied = new(image);
+        applied.SetResolution(image.HorizontalResolution, image.VerticalResolution);
         applied.ApplyEffect(effect, System.Drawing.Rectangle.Empty);
         RectangleF source = srcRect.IsEmpty ? new RectangleF(0, 0, image.Width, image.Height) : srcRect;
         GraphicsState saved = Save();
