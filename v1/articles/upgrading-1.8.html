@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Upgrading to 1.8 | Egami </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Upgrading to 1.8 | Egami ">
+      
+      
+      <link rel="icon" href="../images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/inexin/Egami/blob/main/docs/articles/upgrading-1.8.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../images/logo.svg" alt="Egami">
+            Egami
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="upgrading-to-18">Upgrading to 1.8</h1>
+
+<p>This page lists what behaves differently when you move from Egami 1.7 to 1.8. It covers the release train at 1.8.0 and the
+packages released with it: Egami.Cli.Host 1.8.0, Egami.Barcodes 1.2.0, Egami.Metafiles 1.2.1, Egami.SystemDrawing
+1.0.0-preview.7 and Egami.VectorFormats 0.1.0-preview.3.</p>
+<p>1.8 fixes a large number of bugs. Where a fix changes pixels, bytes or exceptions that your code may depend on, it is listed
+here. The numbers link to the pull requests, which have the full details. The
+<a href="https://github.com/inexin/Egami/releases">release notes</a> list the new features.</p>
+<h2 id="one-breaking-change">One breaking change</h2>
+<p><code>ExrCompression</code> now has the numbers that OpenEXR writes (<a href="https://github.com/inexin/Egami/pull/704">#704</a>):</p>
+<table>
+<thead>
+<tr>
+<th>Value</th>
+<th>1.7</th>
+<th>1.8</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Htj2k256</code></td>
+<td>11</td>
+<td>10</td>
+</tr>
+<tr>
+<td><code>Htj2k32</code></td>
+<td>12</td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>Lj2k</code></td>
+<td>not there</td>
+<td>12</td>
+</tr>
+<tr>
+<td><code>Zstd</code></td>
+<td>10</td>
+<td>13</td>
+</tr>
+</tbody>
+</table>
+<p>Recompile code that uses these names. If you stored the numbers, convert them.</p>
+<h2 id="check-these-first">Check these first</h2>
+<ul>
+<li><strong>Transparent OpenEXR files</strong> (<a href="https://github.com/inexin/Egami/pull/723">#723</a>). OpenEXR color is premultiplied by
+alpha. A load now divides color by alpha and a save multiplies it. Transparent files saved by 1.7 load differently. A pixel
+with alpha 0 is saved as black.</li>
+<li><strong>Camera RAW lens corrections</strong> (<a href="https://github.com/inexin/Egami/pull/635">#635</a>,
+<a href="https://github.com/inexin/Egami/pull/637">#637</a>). Files from Panasonic cameras, and from some Fujifilm, Sony and Nikon Z
+bodies, are now corrected for the lens by default where they record how. Pixels change, and Fujifilm and Panasonic files
+take longer to load. Set <code>RawReaderOptions.LensCorrections = false</code> to turn every lens correction off.</li>
+<li><strong>Radiance saves</strong> (<a href="https://github.com/inexin/Egami/pull/716">#716</a>). A raster that is not linear is converted to linear
+light on save.</li>
+<li><strong>Stricter limits</strong> (<a href="https://github.com/inexin/Egami/pull/715">#715</a> to
+<a href="https://github.com/inexin/Egami/pull/733">#733</a>, <a href="https://github.com/inexin/Egami/pull/736">#736</a> to
+<a href="https://github.com/inexin/Egami/pull/741">#741</a>). Readers, drawing and text layout now hold more of what a file asks for to
+<code>SafetyLimits</code>. A very large or unusual file that loaded before can now throw <code>LimitExceededException</code>, and a damaged one
+<code>CorruptDataException</code>. Raise the limits for input you trust.</li>
+<li><strong>A stream longer than <code>MaxTotalBytes</code></strong> throws instead of being cut (<a href="https://github.com/inexin/Egami/pull/751">#751</a>).</li>
+</ul>
+<h2 id="loading-and-saving">Loading and saving</h2>
+<ul>
+<li><strong>JPEG XL</strong> (<a href="https://github.com/inexin/Egami/pull/721">#721</a>, <a href="https://github.com/inexin/Egami/pull/748">#748</a>). Layers
+with another color profile are converted to the first layer's colors on save. Gray with alpha in float, over 16 bits or in
+linear light loads as RGB with alpha. The default 2 GB memory limit now counts all decoding memory, so lossy progressive
+files from about 170 megapixels need a higher limit. A lossy <code>Perceptual</code> save of CMYK codes the inks directly and can be
+bigger.</li>
+<li><strong>AVIF, HEIF, HEIC, AV1 and HEVC</strong> (<a href="https://github.com/inexin/Egami/pull/722">#722</a>,
+<a href="https://github.com/inexin/Egami/pull/747">#747</a>). Premultiplied HEIC alpha loads as straight alpha. Limited-range identity
+and YCgCo are expanded to full range. HEVC decoding starts at a random access picture. A 16-bit AVIF animation is written at
+12 bits with a warning. Planar YUV saved to AVIF can go through RGB to honor options that were ignored before
+(<a href="https://github.com/inexin/Egami/pull/761">#761</a>).</li>
+<li><strong>TIFF, fax and JBIG2</strong> (<a href="https://github.com/inexin/Egami/pull/744">#744</a>). JPEG on palette or Lab TIFF pages is refused, as
+are metadata over <code>MaxMetadataBytes</code> across a <code>LoadAll</code> and some damage that strict mode used to let through. A TIFF
+<code>TileSize</code> too large to buffer throws <code>ArgumentException</code>. A JBIG2 page that needs an unsupported extension throws
+<code>UnsupportedFormatException</code>, not <code>NotSupportedException</code>.</li>
+<li><strong>JPEG, JPEG 2000 and JPEG XR</strong> (<a href="https://github.com/inexin/Egami/pull/719">#719</a>,
+<a href="https://github.com/inexin/Egami/pull/743">#743</a>). A CMYK JPEG 2000 image with alpha loads without the alpha, with a
+warning. A JPEG XR CMYK image loaded at 1/4 or 1/16 has the colors of the whole picture.</li>
+<li><strong>PNG and Deflate at levels 10 to 12</strong> with parallel compression write other bytes than before, now the same on every run
+(<a href="https://github.com/inexin/Egami/pull/746">#746</a>).</li>
+<li><strong>Lossy WebP</strong> with more tokens than one array holds throws <code>NotSupportedException</code>
+(<a href="https://github.com/inexin/Egami/pull/745">#745</a>).</li>
+<li><strong>Metadata</strong> (<a href="https://github.com/inexin/Egami/pull/746">#746</a>). XMP text that XML cannot hold is saved as U+FFFD. An XMP
+property name that is not valid throws <code>ArgumentException</code>.</li>
+<li><strong>Colors</strong> (<a href="https://github.com/inexin/Egami/pull/749">#749</a>). Narrow-range PNGs convert with the right blacks and whites.
+A negative or non-finite <code>GainMapOptions.Offset</code> throws.</li>
+<li><strong>Camera RAW and DNG</strong> (<a href="https://github.com/inexin/Egami/pull/728">#728</a>,
+<a href="https://github.com/inexin/Egami/pull/753">#753</a>). Lensfun lens corrections enlarge the picture to fill the frame. Clipped
+highlights rebuild to white. A mosaic that was cropped, resized, rotated or flipped saves to DNG as LinearRaw, with a
+warning.</li>
+<li><strong>More limits and one fix in pixels</strong> (<a href="https://github.com/inexin/Egami/pull/776">#776</a>). A HEIF or HEIC image whose grid
+cells, overlay layers or alpha images decode to more than four times <code>MaxPixels</code> throws <code>LimitExceededException</code>. Extreme
+JPEG 2000 progression changes, JBIG2 symbol dictionaries, JPEG XL splines and PSD masks are refused. A region of a
+subsampled color JPEG 2000 at a tile border now matches a full decode. A progressive AVIF with overlapping extents gives no
+early header or preview.</li>
+<li><strong>Icons</strong> (<a href="https://github.com/inexin/Egami/pull/751">#751</a>). PNG entries in ICO and ICNS hold the first frame only.</li>
+<li><strong>PSD, PCX, XCF, Krita and PICT</strong> (<a href="https://github.com/inexin/Egami/pull/723">#723</a>,
+<a href="https://github.com/inexin/Egami/pull/754">#754</a>). An empty PSD mask that hides everything now hides its layer. PCX versions
+0 and 3 use EGA colors. Some flattened layers change, and Krita corner curves are skipped with a warning.</li>
+<li><strong>DICOM, FITS, DPX, Cineon, DDS and KTX</strong> (<a href="https://github.com/inexin/Egami/pull/724">#724</a>,
+<a href="https://github.com/inexin/Egami/pull/752">#752</a>). Several loads and saves write or read other values, for example a linear
+raster saved to Cineon is converted to printing density.</li>
+</ul>
+<h2 id="operations">Operations</h2>
+<ul>
+<li><strong>Large blurs</strong> (sigma 8 and up) on 8-bit pictures run at a reduced size. Results stay within 1 level, a blurred crop can
+differ by up to 2 levels from the whole picture, and <code>Reach</code> is a few pixels larger
+(<a href="https://github.com/inexin/Egami/pull/647">#647</a>, <a href="https://github.com/inexin/Egami/pull/655">#655</a>).</li>
+<li><strong>Resize and geometry</strong> (<a href="https://github.com/inexin/Egami/pull/761">#761</a>). Float resizes keep values above 1, very large
+reductions give other pixels, YUV resize follows chroma siting, and <code>AutoOrient</code> after a turn in the same chain does
+nothing. <code>ToneMap</code> keeps alpha and drops the ICC profile and gain map.</li>
+<li><strong><code>ConvertColor&lt;T&gt;</code> and <code>Raster.Stack</code></strong> drop the gain map (<a href="https://github.com/inexin/Egami/pull/746">#746</a>).</li>
+<li><strong>Butteraugli</strong> gives a real score for pictures under 8 pixels, where <code>butteraugli_main</code> gives 0
+(<a href="https://github.com/inexin/Egami/pull/740">#740</a>).</li>
+<li><strong><code>Bgra8</code> pictures</strong> keep red and blue in place in <code>Flatten</code>, <code>Vignette</code>, <code>DropShadow</code> and other operations that swapped
+them (<a href="https://github.com/inexin/Egami/pull/740">#740</a>).</li>
+</ul>
+<h2 id="drawing-text-and-fonts">Drawing, text and fonts</h2>
+<ul>
+<li><strong>Drawing</strong> (<a href="https://github.com/inexin/Egami/pull/738">#738</a>, <a href="https://github.com/inexin/Egami/pull/764">#764</a>). Images
+with transparency drawn onto canvases without alpha are now blended. Pictures with CMYK images are saved in <code>.egdr</code> 1.3,
+which Egami.Drawing 1.7 and older cannot open. Setting <code>SolidPaint.Color</code> drops the paint's inks. Some gradients, noise,
+shadows, thin lines and text draw different pixels.</li>
+<li><strong>Fonts</strong> (<a href="https://github.com/inexin/Egami/pull/731">#731</a>, <a href="https://github.com/inexin/Egami/pull/756">#756</a>). Static CFF
+subsets throw <code>NotSupportedException</code> past 256 differing font dicts. <code>.edict</code> word lists over 16 MiB are refused. Some
+hinted pixels, italic matching and vertical advances differ.</li>
+<li><strong>Paragraph layout</strong> (<a href="https://github.com/inexin/Egami/pull/765">#765</a>). Line breaks and widths change for hanging
+punctuation, lines that start with an opening mark, justified Chinese and Japanese and very long paragraphs.</li>
+</ul>
+<h2 id="svg-css-and-vector-drawings">SVG, CSS and vector drawings</h2>
+<ul>
+<li><strong>CSS and SVG</strong> (<a href="https://github.com/inexin/Egami/pull/732">#732</a>, <a href="https://github.com/inexin/Egami/pull/757">#757</a>,
+<a href="https://github.com/inexin/Egami/pull/762">#762</a>). Invalid CSS declarations are dropped. CSS <code>width</code>, <code>height</code>, <code>x</code>, <code>y</code>,
+<code>r</code> and <code>d</code> win over the attributes. Right-to-left text moves to the other side of its anchor. <code>blur()</code> and <code>drop-shadow()</code>
+reach past the box. Saved SVG has more decimals on scaled canvases, and embedded images lose their metadata.</li>
+<li><strong>Metafiles</strong> (<a href="https://github.com/inexin/Egami/pull/730">#730</a>, <a href="https://github.com/inexin/Egami/pull/759">#759</a>).
+<code>MaxTotalBytes</code> caps all bitmaps of one playback. <code>EmfCanvas</code> draws images that hold a filtered layer at one pixel per unit
+and writes some other records.</li>
+<li><strong>OpenDocument, CorelDRAW and Lottie</strong> (<a href="https://github.com/inexin/Egami/pull/729">#729</a>,
+<a href="https://github.com/inexin/Egami/pull/739">#739</a>, <a href="https://github.com/inexin/Egami/pull/758">#758</a>). Several things draw
+closer to LibreOffice and CorelDRAW, such as automatic text color, arrowheads and stretched SVG pictures.</li>
+<li><strong>More SVG and OpenDocument fixes</strong> (<a href="https://github.com/inexin/Egami/pull/775">#775</a>). SVG <code>Freeze</code> also writes an
+animated <code>r</code>, <code>width</code>, <code>d</code> and similar into <code>style</code> where a style sheet or <code>style</code> attribute sets it. Letters that went
+missing where ligatures of two fonts overlap are now drawn. <code>hue-rotate()</code> angles beyond 1e15 degrees either way are
+clamped. Some content that threw <code>ArgumentException</code> now draws, without the stroke or paint it could not use.</li>
+</ul>
+<h2 id="barcodes-ocr-and-tracing">Barcodes, OCR and tracing</h2>
+<ul>
+<li><strong>Code 39</strong> reads as printed. Set <code>BarcodeReaderOptions.Code39FullAscii</code> to decode the pairs
+(<a href="https://github.com/inexin/Egami/pull/734">#734</a>).</li>
+<li><strong>Micro QR</strong> refuses Japanese text that Kanji mode cannot hold (<a href="https://github.com/inexin/Egami/pull/734">#734</a>).</li>
+<li>A linear barcode seen on only one scan line of a searched picture is no longer returned. A few damaged PDF417 symbols no
+longer read. Tracing very large pixel art can throw <code>LimitExceededException</code>
+(<a href="https://github.com/inexin/Egami/pull/734">#734</a>, <a href="https://github.com/inexin/Egami/pull/760">#760</a>).</li>
+</ul>
+<h2 id="the-egami-command">The egami command</h2>
+<p>(<a href="https://github.com/inexin/Egami/pull/735">#735</a>, <a href="https://github.com/inexin/Egami/pull/763">#763</a>)</p>
+<ul>
+<li>No command writes over a file it reads without <code>--in-place</code>.</li>
+<li><code>font convert</code> and <code>font subset</code> exit 2 for an output name without a font extension, unless you give <code>--format</code>.</li>
+<li><code>dicom anonymize --key</code> needs 16 bytes.</li>
+<li><code>run</code> refuses several inputs to standard output.</li>
+<li><code>compare</code> exits 1 when later frames or frame counts differ.</li>
+<li><code>--strip</code> also removes the map position and other TIFF tags.</li>
+<li>Editing a block-compressed DDS or KTX 2 asks for <code>--reencode</code>.</li>
+</ul>
+<h2 id="egamisystemdrawing">Egami.SystemDrawing</h2>
+<p>(<a href="https://github.com/inexin/Egami/pull/736">#736</a>, <a href="https://github.com/inexin/Egami/pull/766">#766</a>)</p>
+<ul>
+<li>Saved JPEG and TIFF files now carry the EXIF property items, <strong>the GPS position included</strong>.</li>
+<li><code>AsRaster()</code> of a bottom-up bitmap is a copy, and <code>Graphics.Canvas</code> throws for one.</li>
+<li><code>DrawImage</code> with an effect uses the pixel size, as GDI+ does.</li>
+<li>Right-to-left text is drawn in visual order.</li>
+<li>Too long palettes, unknown <code>ColorAdjustType</code> values and too many <code>SurroundColors</code> throw <code>ArgumentException</code>.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/inexin/Egami/blob/main/docs/articles/upgrading-1.8.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Made with <a href="https://dotnet.github.io/docfx">docfx</a></span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

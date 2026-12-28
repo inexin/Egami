@@ -26945,6 +26945,16 @@
     },
     {
       "type": "Conceptual",
+      "source_relative_path": "articles/upgrading-1.8.md",
+      "output": {
+        ".html": {
+          "relative_path": "articles/upgrading-1.8.html"
+        }
+      },
+      "version": ""
+    },
+    {
+      "type": "Conceptual",
       "source_relative_path": "articles/video-cli/assistants.md",
       "output": {
         ".html": {
