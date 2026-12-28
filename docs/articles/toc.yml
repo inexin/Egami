@@ -2,6 +2,8 @@
   href: getting-started.md
 - name: Packages
   href: packages.md
+- name: Upgrading to 1.8
+  href: upgrading-1.8.md
 - name: Guides
   href: guides/index.md
 - name: "Egami: basics"

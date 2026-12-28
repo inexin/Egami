@@ -925,3 +925,7 @@ Egami.Css.CssColorSpace.SrgbLinear = 1 -> Egami.Css.CssColorSpace
 Egami.Css.CssColorSpace.XyzD50 = 6 -> Egami.Css.CssColorSpace
 Egami.Css.CssColorSpace.XyzD65 = 7 -> Egami.Css.CssColorSpace
 static Egami.Css.CssColor.FromColorSpace(Egami.Css.CssColorSpace space, double c0, double c1, double c2, double alpha = 1) -> Egami.Css.CssColor
+Egami.Css.CssComputedStyle.TryGetCornerShape(string! name, out double k) -> bool
+Egami.Css.CssCascadePass
+Egami.Css.CssCascadePass.Cascade(Egami.Css.ICssElement! element, System.Collections.Generic.IReadOnlyList<Egami.Css.CssDeclaration!>? presentationHints = null, System.Collections.Generic.IReadOnlyList<Egami.Css.CssDeclaration!>? inlineStyle = null, string? pseudoElement = null) -> Egami.Css.CssCascadedStyle!
+Egami.Css.CssCascadePass.CssCascadePass(Egami.Css.CssCascade! cascade) -> void

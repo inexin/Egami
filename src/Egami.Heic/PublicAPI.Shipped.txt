@@ -93,3 +93,6 @@ Egami.Heic.HevcDecoderOptions.LowDelay.get -> bool
 Egami.Heic.HevcDecoderOptions.LowDelay.init -> void
 Egami.Heic.HevcDecoderOptions.MaxFramesInFlight.get -> int?
 Egami.Heic.HevcDecoderOptions.MaxFramesInFlight.init -> void
+Egami.Heic.HevcFrameInfo.Tag.get -> long
+Egami.Heic.HevcFrameInfo.Tag.init -> void
+Egami.Heic.HevcStreamDecoder.Send(System.ReadOnlySpan<byte> data, long tag) -> void

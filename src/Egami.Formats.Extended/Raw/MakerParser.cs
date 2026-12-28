@@ -138,7 +138,7 @@ internal static class MakerParser
         }
 
         string upper = make.ToUpperInvariant();
-        return upper.StartsWith("NIKON", StringComparison.Ordinal) ? RawKind.Nef
+        RawKind? kind = upper.StartsWith("NIKON", StringComparison.Ordinal) ? RawKind.Nef
             : upper.StartsWith("PENTAX", StringComparison.Ordinal) || upper.StartsWith("RICOH IMAGING", StringComparison.Ordinal) || upper.StartsWith("SAMSUNG TECHWIN", StringComparison.Ordinal) ? RawKind.Pef
             : upper.StartsWith("SONY", StringComparison.Ordinal) ? RawKind.Arw
             : upper.StartsWith("SAMSUNG", StringComparison.Ordinal) ? RawKind.Srw
@@ -146,6 +146,52 @@ internal static class MakerParser
             : upper.StartsWith("MAMIYA", StringComparison.Ordinal) ? RawKind.Mef
             : upper.StartsWith("HASSELBLAD", StringComparison.Ordinal) ? RawKind.Hasselblad
             : null;
+
+        // Epson, Mamiya and Hasselblad also sit in the Make of ordinary TIFFs, such as scans, which stay with the TIFF reader.
+        return kind is RawKind.Erf or RawKind.Mef or RawKind.Hasselblad && IsPlainPicture(header, bigEndian, first) ? null : kind;
+    }
+
+    /// <summary>
+    /// Whether the IFD at <paramref name="first"/> is a full-size picture with no raw image behind it: it has a width, is neither a
+    /// reduced copy nor a mosaic or linear raw, and names no SubIFDs and no original raw header (an FFF's tag 0xC51B). The raw
+    /// files of these makers keep a thumbnail in IFD0 and the sensor data under it. An IFD that <paramref name="header"/> cuts off
+    /// is not judged.
+    /// </summary>
+    private static bool IsPlainPicture(ReadOnlySpan<byte> header, bool bigEndian, uint first)
+    {
+        if (first + 2L > header.Length)
+        {
+            return false;
+        }
+
+        int count = U16(header, (int)first, bigEndian);
+        if (first + 2L + (count * 12L) > header.Length)
+        {
+            return false;
+        }
+
+        bool hasWidth = false;
+        for (int i = 0; i < count; i++)
+        {
+            int at = (int)first + 2 + (i * 12);
+            int tag = U16(header, at, bigEndian);
+            if (tag is RawTags.SubIfds or RawTags.HasselbladRawHeader)
+            {
+                return false;
+            }
+
+            // The other tags read here hold one SHORT or LONG, kept in the entry itself.
+            long value = U16(header, at + 2, bigEndian) == 3 ? U16(header, at + 8, bigEndian) : U32(header, at + 8, bigEndian);
+            if ((tag == RawTags.NewSubFileType && (value & 1) != 0)
+                || (tag == RawTags.Photometric && value is DngParser.PhotometricCfa or DngParser.PhotometricLinearRaw))
+            {
+                return false;
+            }
+
+            hasWidth |= tag == RawTags.ImageWidth;
+        }
+
+        return hasWidth;
     }
 
     /// <summary>Reads an ASCII tag of the IFD at <paramref name="first"/> when it lies within <paramref name="header"/>.</summary>
@@ -1086,7 +1132,7 @@ internal static class MakerParser
         }
 
         frame.HasOwnCrop = frame.Crop != (0, 0, frame.Active.Width, frame.Active.Height);
-        if (frame.Profile.ColorMatrix1 is null && ifd0.TryGet(0xC51B, out RawEntry entry) && entry.Type == 7 && entry.ByteCount is > 16 and <= 1 << 20)
+        if (frame.Profile.ColorMatrix1 is null && ifd0.TryGet(RawTags.HasselbladRawHeader, out RawEntry entry) && entry.Type == 7 && entry.ByteCount is > 16 and <= 1 << 20)
         {
             byte[] header = ifd0.Bytes(entry).ToArray();
             if (RawTiff.TryHeader(header, out bool bigEndian, out ushort magic, out uint first) && magic == 42
