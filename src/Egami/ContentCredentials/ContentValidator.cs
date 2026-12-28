@@ -273,6 +273,7 @@ internal sealed class ContentValidator
         }
 
         string prefix = "self#jumbf=/c2pa/" + manifest.Label + "/c2pa.assertions/";
+        HashSet<C2paAssertion> given = []; // A claim may name an assertion again; it is one ingredient all the same.
         foreach (C2paHashedUri reference in claim.CreatedAssertions.Concat(claim.GatheredAssertions))
         {
             string url = ManifestValidator.Absolute(manifest, reference.Url);
@@ -282,7 +283,8 @@ internal sealed class ContentValidator
                 || !_hashes.Matches(algorithm, assertion.BoxData, reference.Hash)
                 || IsBlank(assertion)
                 || assertion.ActiveManifest is null
-                || (manifest.Kind == C2paManifestKind.Update && assertion.Relationship != "parentOf"))
+                || (manifest.Kind == C2paManifestKind.Update && assertion.Relationship != "parentOf")
+                || !given.Add(assertion))
             {
                 continue;
             }

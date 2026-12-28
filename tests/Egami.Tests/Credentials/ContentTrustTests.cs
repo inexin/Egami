@@ -203,6 +203,25 @@ public sealed class ContentTrustTests
         Assert.False(result.IsContentValid);
     }
 
+    [Fact]
+    public void AnIngredientAssertionIsCheckedOnceHoweverOftenTheClaimNamesIt()
+    {
+        byte[] parent = Manifest(Parent, [Created(), DataHash(0, 1, new byte[32])]);
+        (string Label, byte[] Box) ingredient = Ingredient(parent);
+        (string Label, byte[] Box) actions = Opened(ingredient);
+        byte[] file = PngWith(l =>
+        [
+            parent,
+            Manifest(
+                Label, [actions, ingredient, DataHash(Header.Length, l, SHA256.HashData(Asset))],
+                claim => claim["created_assertions"] = ((object[])claim["created_assertions"])
+                    .Concat(Enumerable.Repeat<object>(Reference("self#jumbf=c2pa.assertions/c2pa.ingredient.v3", ingredient.Box), 100))
+                    .ToArray()),
+        ]);
+
+        Assert.Single(Verify(file).IngredientDeltas);
+    }
+
     // A file made by PngWith, with other image chunks.
     private static byte[] With(byte[] file, byte[] image) => [.. file.AsSpan(0, file.Length - Image.Length), .. image];
 
