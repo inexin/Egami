@@ -701,12 +701,13 @@ document.Draw(canvas, "body", new RectF(200, 10, 48, 48));</code></pre>
 
   <h3 id="Egami_Svg_SvgDocument_Freeze_System_TimeSpan_" data-uid="Egami.Svg.SvgDocument.Freeze(System.TimeSpan)">
   Freeze(TimeSpan)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.Animation.cs/#L106"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Svg/SvgDocument.Animation.cs/#L107"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a static copy of the document as it looks at one moment: the values SMIL and CSS animations give then are
 written into the copy (SMIL's into the attributes they animate, CSS animations' into each element's <code>style</code>
-attribute, geometry such as <code>r</code> and <code>d</code> into its attribute, animateMotion's movement into the element's
+attribute, geometry such as <code>r</code> and <code>d</code> into its attribute and, where a style sheet or style attribute sets it
+too, into <code>style</code>; animateMotion's movement into the element's
 transform), elements a discard has removed by then are left out, and the animation elements and the elements' CSS
 animations are taken away. Drawing the copy gives the picture <a class="xref" href="Egami.Svg.SvgRenderOptions.html#Egami_Svg_SvgRenderOptions_Time">Time</a> gives at that moment;
 saving it gives an SVG any viewer shows as that picture. This document is not changed.</p>
