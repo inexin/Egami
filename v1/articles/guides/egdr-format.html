@@ -88,7 +88,7 @@
 <h1 id="the-egdr-format">The .egdr format</h1>
 
 <p>An Egami drawing file holds a recorded <code>Picture</code>: the calls a <code>PictureRecorder</code> kept, and the images, paths and nested drawings
-they use. <code>Picture.Save</code> writes it and <code>Picture.Load</code> reads it; this page is the format's specification, version 1.2, for
+they use. <code>Picture.Save</code> writes it and <code>Picture.Load</code> reads it; this page is the format's specification, version 1.3, for
 anyone writing a reader or writer of their own. See <a href="drawing.html#recorded-drawings">Drawing</a> for the API.</p>
 <h2 id="layout">Layout</h2>
 <p>All numbers are little-endian. <code>u8</code>, <code>u16</code> and <code>u32</code> are unsigned integers of 1, 2 and 4 bytes, <code>i32</code> a signed 4-byte integer,
@@ -116,12 +116,12 @@ anyone writing a reader or writer of their own. See <a href="drawing.html#record
 <tr>
 <td>10 to 11</td>
 <td>Minor version</td>
-<td><code>u16</code>, 2. A reader accepts any minor version of its major version.</td>
+<td><code>u16</code>, 2, or 3 when the file holds a CMYK image. A reader accepts any minor version of its major version.</td>
 </tr>
 </tbody>
 </table>
 <p>Each chunk is a 4-byte ASCII type, a <code>u32</code> payload length, and the payload. A reader skips the payload of a chunk type it does
-not know, which is how later minor versions add to the format. The chunk types of version 1.2:</p>
+not know, which is how later minor versions add to the format. The chunk types of version 1.3:</p>
 <table>
 <thead>
 <tr>
@@ -133,7 +133,7 @@ not know, which is how later minor versions add to the format. The chunk types o
 <tbody>
 <tr>
 <td><code>IMAG</code></td>
-<td>A PNG file</td>
+<td>A PNG file, or for a CMYK image a TIFF file (since 1.3)</td>
 <td>The next image, numbered from 0</td>
 </tr>
 <tr>
@@ -513,6 +513,9 @@ be the start of what its kind names:</p>
 an ink count <code>u32</code>, and per ink: its name as a string, ColorantKind <code>u8</code> (0 process, 1 spot, 2 technical), an appearance <code>u8</code>
 (0 none, 1 CMYK, 2 sRGB, 3 Lab D50) with four <code>f32</code> when there is one (RGB and Lab leave the fourth 0), and its tint <code>f32</code>. A
 mesh's or patch's vertices have inks all or none.</p>
+<h2 id="cmyk-images">CMYK images</h2>
+<p>A CMYK image is in its <code>IMAG</code> chunk as a Deflate TIFF, which keeps its ink values and its profile. Egami.Drawing 1.7 and older
+read only PNG there, so they cannot open a file that holds one. A file without a CMYK image is written as version 1.2, as before.</p>
 <h2 id="width-profiles">Width profiles</h2>
 <p>A stroke with a width profile (<code>Stroke.Widths</code>) is in its <code>DRAW</code> chunk as a <code>DrawPath</code> call without a stroke that fills the
 stroke's outline, so a reader of 1.0 or 1.1, which skips <code>WDTH</code>, draws the same shape. The <code>WDTH</code> chunk just before that
@@ -556,7 +559,7 @@ data is:</p>
 <p>The call takes the paint of the fill. A distance counted from the end is negative, and the end itself is −0.</p>
 <h2 id="reading-untrusted-files">Reading untrusted files</h2>
 <p>Egami's reader checks every count against the bytes left before it allocates, puts every value through the constructors that
-check it, reads images with the PNG reader under the context's <code>SafetyLimits</code>, counts what it decodes toward
+check it, reads images with the PNG or TIFF reader under the context's <code>SafetyLimits</code>, counts what it decodes toward
 <code>MaxTotalBytes</code>, and limits drawings to 64 levels of nesting and 50 million calls with nested drawings expanded, so a small file
 cannot ask for an exponential replay. An image in the file is decoded to its first frame, its pixels count toward
 <code>MaxTotalBytes</code>, and a drawing may only restore states it saved. Any failure is an <code>EgamiException</code>. The reader has a fuzz target, <code>egdr</code>.</p>

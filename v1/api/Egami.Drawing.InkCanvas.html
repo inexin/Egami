@@ -569,7 +569,7 @@ using (InkCanvas canvas = new(page))
 
   <h3 id="Egami_Drawing_InkCanvas_Dispose_System_Boolean_" data-uid="Egami.Drawing.InkCanvas.Dispose(System.Boolean)">
   Dispose(bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L145"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L169"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Releases the backend's resources; called once by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Dispose">Dispose()</a> after every state is restored.</p>
@@ -727,7 +727,7 @@ using (InkCanvas canvas = new(page))
 
   <h3 id="Egami_Drawing_InkCanvas_OnClear_Egami_Pixels_RgbaF32_" data-uid="Egami.Drawing.InkCanvas.OnClear(Egami.Pixels.RgbaF32)">
   OnClear(RgbaF32)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L196"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L220"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Replaces everything inside the clip with a color. A PDF page can write it as a filled rectangle over a white or transparent
@@ -761,7 +761,7 @@ page; by default it is <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Dra
 
   <h3 id="Egami_Drawing_InkCanvas_OnClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_" data-uid="Egami.Drawing.InkCanvas.OnClipPath(Egami.Drawing.Path,Egami.Drawing.ClipOp,System.Boolean)">
   OnClipPath(Path, ClipOp, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L189"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L213"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clips by a path's fill.</p>
@@ -800,7 +800,7 @@ page; by default it is <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Dra
 
   <h3 id="Egami_Drawing_InkCanvas_OnClipRect_Egami_Drawing_RectF_Egami_Drawing_ClipOp_System_Boolean_" data-uid="Egami.Drawing.InkCanvas.OnClipRect(Egami.Drawing.RectF,Egami.Drawing.ClipOp,System.Boolean)">
   OnClipRect(RectF, ClipOp, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L175"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L199"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clips by a rectangle. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_">OnClipPath(Path, ClipOp, bool)</a>.</p>
@@ -839,7 +839,7 @@ page; by default it is <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Dra
 
   <h3 id="Egami_Drawing_InkCanvas_OnClipRoundRect_Egami_Drawing_RoundRect_Egami_Drawing_ClipOp_System_Boolean_" data-uid="Egami.Drawing.InkCanvas.OnClipRoundRect(Egami.Drawing.RoundRect,Egami.Drawing.ClipOp,System.Boolean)">
   OnClipRoundRect(RoundRect, ClipOp, bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L182"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L206"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Clips by a round rectangle with round corners; a shaped one goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnClipPath_Egami_Drawing_Path_Egami_Drawing_ClipOp_System_Boolean_">OnClipPath(Path, ClipOp, bool)</a>, as this does by default.</p>
@@ -878,7 +878,7 @@ page; by default it is <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Dra
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawAtlas_Egami_Raster_System_ReadOnlySpan_Egami_Drawing_SpriteTransform__System_ReadOnlySpan_Egami_Drawing_RectF__System_ReadOnlySpan_Egami_Pixels_RgbaF32__Egami_Operations_BlendMode_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawAtlas(Egami.Raster,System.ReadOnlySpan{Egami.Drawing.SpriteTransform},System.ReadOnlySpan{Egami.Drawing.RectF},System.ReadOnlySpan{Egami.Pixels.RgbaF32},Egami.Operations.BlendMode,Egami.Operations.SamplingOptions,Egami.Drawing.Paint)">
   OnDrawAtlas(Raster, ReadOnlySpan&lt;SpriteTransform&gt;, ReadOnlySpan&lt;RectF&gt;, ReadOnlySpan&lt;RgbaF32&gt;, BlendMode, SamplingOptions, Paint?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L287"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L311"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws sprites from one image; the lists have equal lengths and colors is empty or as long. By default a sprite without a
@@ -956,7 +956,7 @@ using (RasterCanvas&lt;Rgba8&gt; canvas = raster.CreateCanvas())
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawGlyphRun_Egami_Fonts_GlyphRun_System_Numerics_Vector2_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawGlyphRun(Egami.Fonts.GlyphRun,System.Numerics.Vector2,Egami.Drawing.Paint)">
   OnDrawGlyphRun(GlyphRun, Vector2, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L315"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L339"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws a glyph run. The default turns the glyphs into one path, with the font's synthetic bold and italic, and calls
@@ -998,7 +998,7 @@ backend with text of its own, such as a PDF page writing text operators, overrid
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawImage_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_RectF_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawImage(Egami.Raster,Egami.Drawing.RectF,Egami.Drawing.RectF,Egami.Operations.SamplingOptions,Egami.Drawing.Paint)">
   OnDrawImage(Raster, RectF, RectF, SamplingOptions, Paint?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L273"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L297"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws part of an image into a local rectangle.</p>
@@ -1095,7 +1095,7 @@ public sealed class SvgCanvas(float width, float height) : Canvas(width, height)
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawImageLattice_Egami_Raster_Egami_Drawing_Lattice_Egami_Drawing_RectF_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawImageLattice(Egami.Raster,Egami.Drawing.Lattice,Egami.Drawing.RectF,Egami.Operations.SamplingOptions,Egami.Drawing.Paint)">
   OnDrawImageLattice(Raster, Lattice, RectF, SamplingOptions, Paint?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L280"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L304"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws an image through a lattice; the lattice fits the image. By default each cell is an <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawImage_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_RectF_Egami_Operations_SamplingOptions_Egami_Drawing_Paint_">OnDrawImage(Raster, RectF, RectF, SamplingOptions, Paint?)</a> call of
@@ -1161,7 +1161,7 @@ backend gets one image per cell this way. The raster backend draws the cells as 
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawImageMask_Egami_Raster_Egami_Drawing_RectF_Egami_Drawing_Paint_Egami_Operations_SamplingOptions_" data-uid="Egami.Drawing.InkCanvas.OnDrawImageMask(Egami.Raster,Egami.Drawing.RectF,Egami.Drawing.Paint,Egami.Operations.SamplingOptions)">
   OnDrawImageMask(Raster, RectF, Paint, SamplingOptions)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L308"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L332"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Paints through an image mask. A PDF backend writes it as a stencil mask. By default the paint fills the rectangle in a layer
@@ -1215,7 +1215,7 @@ canvas.Restore();</code></pre>
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawMesh_Egami_Drawing_Mesh_Egami_Drawing_Paint_Egami_Operations_BlendMode_System_ReadOnlySpan_Egami_Drawing_GradientStop__" data-uid="Egami.Drawing.InkCanvas.OnDrawMesh(Egami.Drawing.Mesh,Egami.Drawing.Paint,Egami.Operations.BlendMode,System.ReadOnlySpan{Egami.Drawing.GradientStop})">
   OnDrawMesh(Mesh, Paint, BlendMode, ReadOnlySpan&lt;GradientStop&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L294"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L318"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws a mesh with at least one triangle; a mesh with values comes with stops. A PDF backend can write it as a free-form or
@@ -1259,7 +1259,7 @@ device unit, over the mesh's bounds, and placed with <a class="xref" href="Egami
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawOval_Egami_Drawing_RectF_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawOval(Egami.Drawing.RectF,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawOval(RectF, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L238"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L262"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills or strokes an ellipse. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>.</p>
@@ -1298,7 +1298,7 @@ device unit, over the mesh's bounds, and placed with <a class="xref" href="Egami
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawPaint_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawPaint(Egami.Drawing.Paint)">
   OnDrawPaint(Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L203"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L227"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills the clip. By default it fills the device clip bounds mapped back to local coordinates.</p>
@@ -1331,7 +1331,7 @@ device unit, over the mesh's bounds, and placed with <a class="xref" href="Egami
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawPatch_Egami_Drawing_Patch_Egami_Drawing_Paint_Egami_Operations_BlendMode_System_ReadOnlySpan_Egami_Drawing_GradientStop__" data-uid="Egami.Drawing.InkCanvas.OnDrawPatch(Egami.Drawing.Patch,Egami.Drawing.Paint,Egami.Operations.BlendMode,System.ReadOnlySpan{Egami.Drawing.GradientStop})">
   OnDrawPatch(Patch, Paint, BlendMode, ReadOnlySpan&lt;GradientStop&gt;)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L301"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L325"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws a patch. A PDF backend can write it as a Coons or tensor-product shading (types 6 and 7). By default it is cut into
@@ -1374,7 +1374,7 @@ triangles under the current transform and drawn with <a class="xref" href="Egami
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawPath(Egami.Drawing.Path,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawPath(Path, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L252"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L276"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills a path by its fill rule, or strokes it.</p>
@@ -1465,7 +1465,7 @@ public sealed class SvgCanvas(float width, float height) : Canvas(width, height)
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawPoints_Egami_Drawing_PointMode_System_ReadOnlySpan_System_Numerics_Vector2__Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawPoints(Egami.Drawing.PointMode,System.ReadOnlySpan{System.Numerics.Vector2},Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawPoints(PointMode, ReadOnlySpan&lt;Vector2&gt;, Stroke, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L266"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L290"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Draws points, lines or a polyline. By default each dot or line goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>, the polyline as one path.</p>
@@ -1507,7 +1507,7 @@ public sealed class SvgCanvas(float width, float height) : Canvas(width, height)
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawRect_Egami_Drawing_RectF_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawRect(Egami.Drawing.RectF,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawRect(RectF, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L210"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L234"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills or strokes a rectangle. By default it goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>.</p>
@@ -1546,7 +1546,7 @@ public sealed class SvgCanvas(float width, float height) : Canvas(width, height)
 
   <h3 id="Egami_Drawing_InkCanvas_OnDrawRoundRect_Egami_Drawing_RoundRect_Egami_Drawing_Stroke_Egami_Drawing_Paint_" data-uid="Egami.Drawing.InkCanvas.OnDrawRoundRect(Egami.Drawing.RoundRect,Egami.Drawing.Stroke,Egami.Drawing.Paint)">
   OnDrawRoundRect(RoundRect, Stroke?, Paint)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L224"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L248"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Fills or strokes a round rectangle with round corners; a shaped one goes to <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnDrawPath_Egami_Drawing_Path_Egami_Drawing_Stroke_Egami_Drawing_Paint_">OnDrawPath(Path, Stroke?, Paint)</a>, as this does by default.</p>
@@ -1585,7 +1585,7 @@ public sealed class SvgCanvas(float width, float height) : Canvas(width, height)
 
   <h3 id="Egami_Drawing_InkCanvas_OnRestore" data-uid="Egami.Drawing.InkCanvas.OnRestore">
   OnRestore()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L159"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L183"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Restore">Restore()</a> after the state is popped; <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Matrix">Matrix</a> and <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_DeviceClipBounds">DeviceClipBounds</a> are already the restored ones.</p>
@@ -1612,7 +1612,7 @@ public sealed class SvgCanvas(float width, float height) : Canvas(width, height)
 
   <h3 id="Egami_Drawing_InkCanvas_OnRestoreLayer" data-uid="Egami.Drawing.InkCanvas.OnRestoreLayer">
   OnRestoreLayer()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L169"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L193"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Restore">Restore()</a> for a state saved by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_SaveLayer_Egami_Drawing_LayerOptions_">SaveLayer(LayerOptions?)</a>, after it is popped, so
@@ -1641,7 +1641,7 @@ layer through that clip. By default it calls <a class="xref" href="Egami.Drawing
 
   <h3 id="Egami_Drawing_InkCanvas_OnSave" data-uid="Egami.Drawing.InkCanvas.OnSave">
   OnSave()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L156"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L180"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Save">Save()</a> after the state is pushed.</p>
@@ -1668,7 +1668,7 @@ layer through that clip. By default it calls <a class="xref" href="Egami.Drawing
 
   <h3 id="Egami_Drawing_InkCanvas_OnSaveLayer_Egami_Drawing_LayerOptions_" data-uid="Egami.Drawing.InkCanvas.OnSaveLayer(Egami.Drawing.LayerOptions)">
   OnSaveLayer(LayerOptions)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L162"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L186"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called by <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_SaveLayer_Egami_Drawing_LayerOptions_">SaveLayer(LayerOptions?)</a> after the state is pushed; <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_DeviceClipBounds">DeviceClipBounds</a> is already limited
@@ -1719,7 +1719,7 @@ calls <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_OnSav
 
   <h3 id="Egami_Drawing_InkCanvas_OnSetMatrix_System_Numerics_Matrix3x2_" data-uid="Egami.Drawing.InkCanvas.OnSetMatrix(System.Numerics.Matrix3x2)">
   OnSetMatrix(Matrix3x2)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L172"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/InkCanvas.cs/#L196"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Called whenever the transform changes, with the new transform (also <a class="xref" href="Egami.Drawing.Canvas.html#Egami_Drawing_Canvas_Matrix">Matrix</a>).</p>

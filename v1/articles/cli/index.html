@@ -116,8 +116,9 @@ Native AOT analyzers on, so it also publishes as a standalone native program (se
 <h2 id="inputs">Inputs</h2>
 <p>Inputs are files, globs or <code>-</code> for standard input. egami expands globs itself, so they work the same in bash, zsh, cmd and
 PowerShell: <code>*</code> and <code>?</code> match within a name, <code>[abc]</code> a set, and <code>**</code> any depth of folders. Quote them so the shell leaves them
-alone. A folder needs <code>--recursive</code>, and then means every image below it. Files come in sorted order, so <code>{index}</code> and the
-order of a batch never depend on the file system.</p>
+alone. A name that exists is taken as it is, brackets and all (<code>scan[1].png</code>). A folder needs <code>--recursive</code>, and then means
+every image below it. <code>**</code> and <code>--recursive</code> follow links to folders, and visit a folder reached twice only once. Files come
+in sorted order, so <code>{index}</code> and the order of a batch never depend on the file system.</p>
 <h2 id="outputs">Outputs</h2>
 <p><code>-o</code> names where to write:</p>
 <table>
@@ -134,7 +135,7 @@ order of a batch never depend on the file system.</p>
 </tr>
 <tr>
 <td><code>out/</code> or an existing folder</td>
-<td><code>out/&lt;name&gt;.&lt;ext&gt;</code>, keeping each input's name.</td>
+<td><code>out/&lt;name&gt;.&lt;ext&gt;</code>, keeping each input's name. A folder that ends in <code>/</code> may use the placeholders below (<code>web/{dir}/</code>).</td>
 </tr>
 <tr>
 <td><code>web/{dir}/{name}.webp</code></td>
@@ -154,8 +155,8 @@ only when complete.</p>
 written, such as <code>@2x.png</code>, has a wildcard or names an output (the value of <code>-o</code>) is taken as it stands. A call to the <code>mcp</code> server reads no such files.</p>
 <h2 id="formats-and-writer-settings">Formats and writer settings</h2>
 <p>The output format comes from the extension or <code>--format</code>. The common settings have flags: <code>--quality</code>, <code>--lossless</code>, <code>--effort</code>,
-<code>--bit-depth</code> and <code>--strip</code>, which leaves out EXIF, XMP, IPTC, text and resolution but keeps the color profile, so colors
-stay right (ImageMagick's <code>-strip</code> drops the profile too). A flag the format does not have is skipped with a warning. Every other writer
+<code>--bit-depth</code> and <code>--strip</code>, which leaves out EXIF, XMP, IPTC, text, resolution, map position and other TIFF tags but keeps
+the color profile, so colors stay right (ImageMagick's <code>-strip</code> drops the profile too). A flag the format does not have is skipped with a warning. Every other writer
 setting is <code>--set fmt.key=value</code>, where the keys are the format's <code>WriterOptions</code> properties in kebab case:</p>
 <pre><code class="lang-sh">egami formats png        # lists png.compression-level, png.filter, png.palette.max-colors, ...
 egami convert in.tif -o out.png --set png.compression-level=9 --set png.filter=paeth
@@ -237,7 +238,8 @@ egami convert loader.json --at 1s --slot brand=#0a7 -o poster.png
 </table>
 <p><code>--fit</code> says how a box is filled: <code>contain</code> (inside it, the default), <code>cover</code> (filled and cropped, with <code>--gravity</code> choosing what
 stays), <code>fill</code> (stretched) or <code>pad</code> (inside, then padded with <code>--background</code>). <code>--filter</code> picks the resampling kernel (<code>bicubic</code>,
-Catmull-Rom, by default, as in the library) and <code>--linear</code> blends in linear light.</p>
+Catmull-Rom, by default, as in the library) and <code>--linear</code> blends in linear light. With <code>cover</code> or <code>pad</code>, <code>^</code> changes nothing
+and <code>&lt;</code> leaves a picture that is already large enough as it is.</p>
 <h2 id="defaults">Defaults</h2>
 <p>Every command keeps the library's defaults, except <code>thumbnail</code>, which is the web-image shortcut: it turns the image upright from
 its EXIF orientation, shrinks it (never enlarges) to fit <code>--size</code> (256 by default), converts it to sRGB and leaves out
@@ -266,8 +268,11 @@ counts as part of the image, but one that is described in XMP may not be applied
 then every warning, such as <code>Metadata.SecondaryImagesKept</code>.</li>
 <li><code>--in-place</code> replaces the file in one step, so a failure leaves the original; a file with nothing to change is not touched.</li>
 <li><code>strip</code> and <code>copy</code> to another format, with a writer option such as <code>--quality</code>, or with <code>--reencode</code>, decode the image and
-write it again; a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) then asks for <code>--reencode</code>, since it loses quality.</li>
+write it again; a lossy format (JPEG, lossy WebP, AVIF, JPEG XL) or a block-compressed texture (DDS, KTX 2) then asks for
+<code>--reencode</code>, since it loses quality.</li>
 </ul>
+<p><code>compare</code> looks at every frame of an animation: the numbers are those of the frame that differs most, and images with
+different frame counts differ.</p>
 <h2 id="chaining-steps-with-run">Chaining steps with run</h2>
 <pre><code class="lang-sh">egami run in.jpg auto-orient + resize 1200x + sharpen 0.6 + save out.webp --quality 82
 egami run in.jpg save full.png + resize 256x256 + save thumb.webp
@@ -275,7 +280,8 @@ egami run &quot;photos/**/*.jpg&quot; grayscale + contrast 1.2 -o gray/{dir}/{na
 </code></pre>
 <p>Steps are separated by a bare <code>+</code>, which no shell treats specially. Each step's options follow its name: positional values fill
 the parameters in order, <code>--name value</code> sets one by name. <code>save</code> writes the image as it is at that point, and may come more than
-once; a plan without a save writes to <code>-o</code>. Writer flags outside a <code>save</code> apply to every save. <code>--dry-run</code> prints the steps and
+once; a plan without a save writes to <code>-o</code>. Writer flags outside a <code>save</code> apply to every save; <code>--strip</code> on one <code>save</code> is
+that save's alone. <code>--dry-run</code> prints the steps and
 the files each input would write.</p>
 <p>Every single command is turned into the same kind of plan, so <code>egami resize --size 800x</code> and <code>egami run resize 800x</code> give the
 same bytes. A plan of steps that can stream (crop, resize and the per-pixel color steps) runs through <code>Raster.Transcode</code>, a
@@ -436,7 +442,8 @@ and Type 1 and TeX fonts, below;
 every command takes many files, globs and folders with <code>--recursive</code> as the image commands do):</p>
 <ul>
 <li><code>font convert</code> writes fonts losslessly: WOFF2 by default, or WOFF, or a WOFF or WOFF2 file back to TTF, OTF or, for a
-collection, TTC, by <code>-o</code>'s extension or <code>--format</code>. A collection converts to WOFF2 or TTC only. <code>--no-transform</code> stores
+collection, TTC, by <code>-o</code>'s extension or <code>--format</code>. An <code>-o</code> file name
+that ends in no font extension (<code>out.fnt</code>, <code>out</code>) needs <code>--format</code>, here and in <code>font subset</code>. A collection converts to WOFF2 or TTC only. <code>--no-transform</code> stores
 WOFF2's glyf, loca and hmtx untransformed; <code>--metadata</code> stores an XML file as the WOFF or WOFF2 metadata block.
 <code>--loadable</code> makes a font load on Windows: it adds a Windows Unicode character map, Windows names, OS/2 and post tables where
 the font has none (Macintosh fonts often have none) and writes TTF, WOFF or WOFF2, from a TTF or a Macintosh <code>.dfont</code> or

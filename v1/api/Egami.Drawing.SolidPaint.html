@@ -313,10 +313,11 @@ every other canvas draws <a class="xref" href="Egami.Drawing.SolidPaint.html#Ega
 
   <h3 id="Egami_Drawing_SolidPaint_Color" data-uid="Egami.Drawing.SolidPaint.Color">
   Color
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Paint.cs/#L210"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.Drawing/Paint.cs/#L213"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets the color.</p>
+  <div class="markdown level1 summary"><p>Gets the color. Setting another red, green or blue on a paint with inks drops them, so an ink canvas prints the new color
+too; a change of alpha alone keeps them.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 

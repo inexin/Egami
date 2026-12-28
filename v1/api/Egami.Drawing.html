@@ -462,7 +462,8 @@ local space and then transformed, so a non-uniform scale gives an elliptical pen
     <dl class="jumplist">
       <dt><a class="xref" href="Egami.Drawing.SweepGradient.html">SweepGradient</a></dt>
       <dd><p>A gradient around a center, as Skia's sweep gradient and CSS's conic-gradient: t goes from 0 at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGradient_StartAngle">StartAngle</a> to 1
-at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGradient_EndAngle">EndAngle</a>, in degrees clockwise (on a y-down screen) from the positive x axis.</p>
+at <a class="xref" href="Egami.Drawing.SweepGradient.html#Egami_Drawing_SweepGradient_EndAngle">EndAngle</a>, in degrees clockwise (on a y-down screen) from the positive x axis. The range may reach past 0 or
+360, such as -90 to 270 for once around starting at the top; an angle outside it counts as it lies from 0 up to 360.</p>
 </dd>
     </dl>
     <dl class="jumplist">

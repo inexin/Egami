@@ -773,7 +773,8 @@ canvas.DrawAnnotation(new RectF(20, 150, 0, 0), Annotation.NamedDestination(&quo
 canvas.EndMarkedContent();
 </code></pre><h3 id="saving-drawings">Saving drawings</h3>
 <p><code>Picture.Save</code> writes Egami's own documented binary format, <a href="egdr-format.html">.egdr</a>, and <code>Picture.Load</code> reads it back as
-untrusted input, under the context's safety limits. Images are kept as PNG, text as its outlines. A drawing that holds C# code (a
+untrusted input, under the context's safety limits. Images are kept as PNG (a CMYK image as TIFF, so it keeps its inks;
+Egami.Drawing 1.7 and older cannot open such a file), text as its outlines. A drawing that holds C# code (a
 <code>CustomPaint</code>, or a layer's filter or soft mask) cannot be saved: <code>Save</code> throws and names the call.</p>
 <pre><code class="lang-csharp">// Keep a picture in Egami's own documented format, and load it later; a loaded file is untrusted, so the context's
 // safety limits apply.

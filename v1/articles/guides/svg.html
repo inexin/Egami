@@ -175,7 +175,9 @@ document.Draw(canvas, &quot;body&quot;, new RectF(200, 10, 48, 48));
 </code></pre>
 <p>Rendering follows resvg, the closest static SVG renderer, where SVG leaves a choice open, and is checked against resvg's
 test suite. Styles come from Egami.Css: style sheets in <code>style</code> elements (with media queries), the <code>style</code> attribute and
-presentation attributes, with selectors up to Selectors level 4.</p>
+presentation attributes, with selectors up to Selectors level 4. CSS sets the geometry properties (x, y, width, height, cx,
+cy, r, rx, ry and d) and <code>transform</code>, the root element's too; <code>pathLength</code> scales a shape's dash pattern and a textPath's
+<code>startOffset</code>; and a hidden shape draws no markers.</p>
 <p>Paint servers are linear and radial gradients, patterns and the mesh gradients Inkscape writes (<code>meshgradient</code>, SVG 2's
 draft): each patch is a Coons patch with a color at each corner, blended bilinearly or, with <code>type=&quot;bicubic&quot;</code>, smoothly
 across patches. Outside its patches a mesh paints nothing. A mesh that names another with <code>href</code> takes its rows and keeps
@@ -185,11 +187,14 @@ its own x and y, as Inkscape reads it.</p>
 fonts (bidi, ligatures, kerning, fallback for characters a font lacks), spaced by letter-spacing, word-spacing and
 textLength, anchored, put on a textPath or set vertically, and shifted to their baselines, as resvg lays text out. Each run
 of glyphs becomes an <code>SvgTextRun</code> drawn with <code>DrawGlyphRun</code>, so a PDF page or an SVG canvas keeps real text;
-<code>SvgRenderOptions.TextAsPaths</code> draws the outlines instead, for a plotter or a cutter.</p>
+<code>SvgRenderOptions.TextAsPaths</code> draws the outlines instead, for a plotter or a cutter. <code>direction</code> rtl sets the line's base
+direction, and text-anchor's start is then its right end; an element's <code>textLength</code> covers its descendants, one inside
+keeping its own; and <code>white-space</code> pre, pre-wrap or break-spaces keeps spaces, as <code>xml:space=&quot;preserve&quot;</code> does.</p>
 <p>Wrapped text from SVG 2 is laid out by Egami.Fonts' paragraph layout: <code>inline-size</code> fills lines of that length from the
 text's x and y, aligned by text-anchor, and <code>shape-inside</code> flows the text into shapes (less <code>shape-subtract</code> and its
 <code>shape-margin</code>, inside <code>shape-padding</code>), filling one shape after another as Inkscape's flowed text does. <code>white-space</code> keeps
-spaces and line breaks for pre, pre-wrap and pre-line.</p>
+spaces and line breaks for pre, pre-wrap and pre-line. Text in a shape follows the shape's <code>fill-rule</code> and draws its
+<code>text-decoration</code>.</p>
 <p>Fonts come from <code>SvgFontOptions</code>: the caller's collection first, then the document's <code>@font-face</code> rules (data URIs, or files
 the load options' resolver allows), then the fonts installed on the machine unless
 <code>UseSystemFonts</code> is off, then the serif family. A server that renders files it did not write should pass its own fonts and
