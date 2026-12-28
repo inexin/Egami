@@ -13,7 +13,7 @@ namespace Egami.Formats.Jxl;
 internal sealed record JxlBox(string Type, long Offset, long Size, long ContentSize, string? CompressedType = null);
 
 /// <summary>A problem a lenient read recovered from, such as a broken metadata box that was dropped.</summary>
-internal readonly record struct JxlProblem(string Id, string Message, long Offset);
+internal readonly record struct JxlProblem(string Id, string Message, long? Offset);
 
 /// <summary>
 /// Walks the box format of ISO/IEC 18181-2 and supplies the codestream from its jxlc box or jxlp boxes in order, so the
