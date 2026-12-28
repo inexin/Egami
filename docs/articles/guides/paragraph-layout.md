@@ -196,7 +196,7 @@ order. A run is glyphs (`Glyphs`, a `GlyphRun` already at its layout position), 
 [!code-csharp[](../../../tests/Egami.DocSamples/ParagraphLayout.cs#layout)]
 
 - Lines fill greedily, as browsers do: each takes the text up to the last break opportunity that fits. A taken soft hyphen
-  shows the `Hyphen` string, counted in the line's width. A piece too wide for any line overflows, or with `OverflowWrap`
+  shows the `Hyphen` string, counted in the line's width; one at the end of the text shows none. A piece too wide for any line overflows, or with `OverflowWrap`
   breaks between grapheme clusters.
 - Where a line breaks inside a shaped run at a point the shaper marks unsafe (an Arabic join, a contextual substitution),
   the pieces on each side are shaped again, so a line has the glyphs it would have on its own.
@@ -391,7 +391,8 @@ glyphs then decorations, to any `IGlyphOutlineSink`.
 Positions follow Chromium's `text-decoration` rules rather than the font's underline values: the thickness is a tenth of the
 font size, floored to whole pixels; the underline sits half a thickness below the baseline (or `UnderlineOffset` below it);
 the overline on the ascent; the line-through a third of the ascent up. Thicknesses, positions and skip-ink gaps equal
-Chromium's ink within half a pixel on sans and serif text. Vertical layouts have no decorations yet.
+Chromium's ink within half a pixel on sans and serif text. Decorations move with the style's `BaselineShift`. A dotted, dashed
+or wavy stretch is at most 1,048,576 dots, dashes or waves. Vertical layouts have no decorations yet.
 
 Like Chromium, lines are decorated up to the end of a line, spaces included; only the line break itself is left out. With
 `SkipTrailingSpaces`, a decoration leaves out the spaces at the end of a line, at a wrap or before a forced break, as word

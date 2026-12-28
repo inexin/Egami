@@ -30,7 +30,7 @@ internal static class HyphenationReader
 
     public static string Utf8(ReadOnlySpan<byte> data)
     {
-        if (data.StartsWith("\xEF\xBB\xBF"u8))
+        if (data.StartsWith("\uFEFF"u8))
         {
             data = data[3..];
         }
@@ -410,7 +410,7 @@ internal static class HyphenationReader
     // The first line of a libhyphen file, when it names a character set.
     private static string? CharsetName(ReadOnlySpan<byte> data)
     {
-        if (data.StartsWith("\xEF\xBB\xBF"u8))
+        if (data.StartsWith("\uFEFF"u8))
         {
             data = data[3..];
         }

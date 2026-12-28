@@ -82,7 +82,13 @@ internal sealed class WordGraph
 
     /// <summary>Builds the graph of <paramref name="words"/>: any order, duplicates allowed, none empty.</summary>
     /// <exception cref="ArgumentException">A word is empty or null, or the words use more than 255 distinct code units.</exception>
-    public static WordGraph Build(IEnumerable<string> words)
+    public static WordGraph Build(IEnumerable<string> words) => Build(words, null);
+
+    /// <summary>Builds the graph of this one's words and <paramref name="words"/>. This graph is walked node by node, not word
+    /// by word: a small graph can spell far more words than would fit in memory.</summary>
+    public WordGraph With(IEnumerable<string> words) => Build(words, this);
+
+    private static WordGraph Build(IEnumerable<string> words, WordGraph? old)
     {
         ArgumentNullException.ThrowIfNull(words);
         List<string> list = [];
@@ -106,6 +112,7 @@ internal sealed class WordGraph
             }
         }
 
+        old?.AddUnits(units);
         if (units.Count > 255)
         {
             throw new ArgumentException($"The words use {units.Count} distinct UTF-16 code units; a dictionary holds at most 255.", nameof(words));
@@ -139,7 +146,62 @@ internal sealed class WordGraph
             maxLength = Math.Max(maxLength, word.Length);
         }
 
-        return new WordGraph(builder.Finish(), alphabet, count, maxLength);
+        if (old is null || old._graph.Length == 0)
+        {
+            return new WordGraph(builder.Finish(), alphabet, count, maxLength);
+        }
+
+        byte[] symbolOf = new byte[old._alphabet.Length + 1];
+        for (int i = 0; i < old._alphabet.Length; i++)
+        {
+            symbolOf[i + 1] = (byte)(Math.Max(-1, Array.BinarySearch(alphabet, old._alphabet[i])) + 1);
+        }
+
+        (byte[] graph, long total, int longest) = builder.FinishWith(old, symbolOf);
+        return total <= int.MaxValue
+            ? new WordGraph(graph, alphabet, (int)total, longest)
+            : throw new ArgumentException("The words together number more than a dictionary counts.", nameof(words));
+    }
+
+    /// <summary>Adds the code units the graph's words use.</summary>
+    private void AddUnits(SortedSet<char> units)
+    {
+        List<(int Symbol, bool Final, int Target)> edges = [];
+        HashSet<int> seen = [];
+        Stack<int> nodes = new();
+        if (_graph.Length > 0)
+        {
+            nodes.Push(0);
+        }
+
+        while (nodes.TryPop(out int node))
+        {
+            edges.Clear();
+            Edges(node, edges);
+            foreach ((int symbol, _, int target) in edges)
+            {
+                units.Add(_alphabet[symbol - 1]);
+                if (target >= 0 && seen.Add(target))
+                {
+                    nodes.Push(target);
+                }
+            }
+        }
+    }
+
+    /// <summary>Adds a node's edges to <paramref name="edges"/>, a target of -1 being a node without edges.</summary>
+    internal void Edges(int node, List<(int Symbol, bool Final, int Target)> edges)
+    {
+        int pos = node;
+        uint v;
+        do
+        {
+            int label = _graph[pos++];
+            v = ReadVarint(_graph, ref pos);
+            uint t = v >> 2;
+            edges.Add((label, (v & 1) != 0, t == 0 ? -1 : pos + (int)t - 1));
+        }
+        while ((v & 2) == 0);
     }
 
     /// <summary>Gets whether <paramref name="data"/> starts like the file form.</summary>

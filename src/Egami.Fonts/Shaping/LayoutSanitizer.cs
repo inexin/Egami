@@ -242,43 +242,8 @@ internal sealed class LayoutSanitizer
         return true;
     }
 
-    private bool FeatureParams(int t, uint tag)
-    {
-        if (tag == Tag("size"))
-        {
-            if (!Struct(t, 10))
-            {
-                return false;
-            }
-
-            int designSize = U16(D, t), subfamilyId = U16(D, t + 2), nameId = U16(D, t + 4), rangeStart = U16(D, t + 6), rangeEnd = U16(D, t + 8);
-            if (designSize == 0)
-            {
-                return false;
-            }
-
-            if (subfamilyId == 0 && nameId == 0 && rangeStart == 0 && rangeEnd == 0)
-            {
-                return true;
-            }
-
-            return !(designSize < rangeStart || designSize > rangeEnd || nameId < 256 || nameId > 32767);
-        }
-
-        if ((tag & 0xFFFF0000) == (Tag("ss  ") & 0xFFFF0000))
-        {
-            return Struct(t, 4);
-        }
-
-        if ((tag & 0xFFFF0000) == (Tag("cv  ") & 0xFFFF0000))
-        {
-            return Struct(t, 14) && Struct(t + 12, 2) && Range(t + 14, (long)U16(D, t + 12) * 3);
-        }
-
-        return true;
-    }
-
-    private bool Feature(int t, uint tag) => Struct(t, 4) && Off16(t, t, p => FeatureParams(p, tag)) && Array16(t + 2, 2);
+    // A feature's parameters are not checked: shaping never reads them, and unsound ones must not cost the whole table.
+    private bool Feature(int t) => Struct(t, 4) && Array16(t + 2, 2);
 
     private static uint Tag(string s) => ShapeMapBuilder.Tag(s);
 
@@ -303,7 +268,7 @@ internal sealed class LayoutSanitizer
         }
 
         bool ok = Off16(0, 4, list => RecordArray(list, list, (record, _) => Off16(list, record + 4, Script))) &&
-            Off16(0, 6, list => RecordArray(list, list, (record, tag) => Off16(list, record + 4, f => Feature(f, tag)))) &&
+            Off16(0, 6, list => RecordArray(list, list, (record, _) => Off16(list, record + 4, Feature))) &&
             Off16(0, 8, list => Array16Of16(list, list, Lookup));
         if (!ok)
         {
@@ -758,7 +723,7 @@ internal sealed class LayoutSanitizer
         for (int i = 0; i < count; i++)
         {
             int record = t + 6 + (i * 6);
-            if (!Struct(record, 6) || !Off32(t, record + 2, f => Feature(f, 0)))
+            if (!Struct(record, 6) || !Off32(t, record + 2, Feature))
             {
                 return false;
             }

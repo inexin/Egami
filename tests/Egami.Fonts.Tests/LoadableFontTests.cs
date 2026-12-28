@@ -252,7 +252,7 @@ public class LoadableFontTests
     private static byte[] WithoutTable(byte[] font, string tag) => WithTable(font, tag, null);
 
     // Rebuilds an sfnt with one table replaced, or dropped when data is null: tables on 4-byte boundaries, checksums left at 0.
-    private static byte[] WithTable(byte[] font, string tag, byte[]? data)
+    internal static byte[] WithTable(byte[] font, string tag, byte[]? data)
     {
         int count = BinaryPrimitives.ReadUInt16BigEndian(font.AsSpan(4));
         var tables = new List<(string Tag, byte[] Data)>();

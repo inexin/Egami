@@ -83,15 +83,16 @@ public sealed class DecorationShape
                     Rectangle(sink, s.Left, Top + t + 1, s.Right, Top + (2 * t) + 1);
                     break;
                 case TextDecorationStyle.Dotted:
-                    for (float x = s.Left; x + t <= s.Right + 0.001f; x += 2 * t)
+                    for (int i = 0, n = Repeats(s.Right - s.Left - t + 0.001f, 2 * t); i < n; i++)
                     {
-                        Circle(sink, x + (t / 2), Top + (t / 2), t / 2);
+                        Circle(sink, s.Left + (i * 2 * t) + (t / 2), Top + (t / 2), t / 2);
                     }
 
                     break;
                 case TextDecorationStyle.Dashed:
-                    for (float x = s.Left; x < s.Right; x += 6 * t)
+                    for (int i = 0, n = Repeats(s.Right - s.Left, 6 * t); i < n; i++)
                     {
+                        float x = s.Left + (i * 6 * t);
                         Rectangle(sink, x, Top, Math.Min(x + (3 * t), s.Right), Top + t);
                     }
 
@@ -105,6 +106,14 @@ public sealed class DecorationShape
             }
         }
     }
+
+    /// <summary>The dots, dashes or arcs that start every <paramref name="period"/> along <paramref name="length"/>. They are
+    /// counted, since far from the origin adding a period to a single-precision x may not move it; no more than a million are
+    /// drawn.</summary>
+    private static int Repeats(float length, float period) =>
+        length >= 0 && period > 0 ? (int)Math.Min(MaxRepeats - 1, MathF.Floor(length / period)) + 1 : 0;
+
+    private const int MaxRepeats = 1 << 20;
 
     private static void Rectangle(IGlyphOutlineSink sink, float x0, float y0, float x1, float y1)
     {
@@ -142,8 +151,9 @@ public sealed class DecorationShape
         float half = 4 * amplitude / 2;
         List<Vector2> centre = [];
         bool up = true;
-        for (float x = x0; x < x1; x += half)
+        for (int i = 0, n = Repeats(x1 - x0, half); i < n && x0 + (i * half) < x1; i++)
         {
+            float x = x0 + (i * half);
             float next = Math.Min(x + half, x1);
             centre.Add(new Vector2(x, cy));
             centre.Add(new Vector2((x + next) / 2, cy + (up ? -amplitude * 2 : amplitude * 2) * ((next - x) / half)));
@@ -183,7 +193,9 @@ public sealed partial class TextLayout
     public IReadOnlyList<DecorationShape> Decorations => _decorations ??= ComputeDecorations();
 
     /// <summary>
-    /// Writes the whole layout as outlines: every glyph (color glyphs as their outlines) at its place, then the decorations.
+    /// Writes the whole layout as outlines: every glyph, ruby and emphasis marks included (color glyphs as their outlines), at
+    /// its place, then the decorations. Synthetic italic is applied; synthetic bold and <c>Font.Embolden</c> do not grow the
+    /// outlines.
     /// </summary>
     /// <param name="sink">Where the outlines go, in layout coordinates with y down.</param>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is null.</exception>
@@ -202,6 +214,14 @@ public sealed partial class TextLayout
                     AddGlyphs(glyphs, sink);
                 }
             }
+
+            foreach (LayoutRun run in line.AnnotationRuns)
+            {
+                if (run.Glyphs is GlyphRun glyphs)
+                {
+                    AddGlyphs(glyphs, sink);
+                }
+            }
         }
 
         foreach (DecorationShape shape in Decorations)
@@ -210,21 +230,26 @@ public sealed partial class TextLayout
         }
     }
 
-    /// <summary>Writes a glyph run's outlines, each glyph scaled from font units and placed (and turned, for sideways glyphs).</summary>
+    /// <summary>Writes a glyph run's outlines, each glyph scaled from font units and placed (and turned, for sideways glyphs),
+    /// from the face the font draws with and slanted for synthetic italic.</summary>
     private static void AddGlyphs(GlyphRun run, IGlyphOutlineSink sink)
     {
         Font font = run.Font;
+        Typeface face = font.EffectiveTypeface;
         float scale = font.Scale;
+        float skew = SkewOf(font) * scale;
         ReadOnlySpan<Vector2> positions = run.Positions;
         ReadOnlySpan<GlyphTransform> transforms = run.Transforms;
         for (int g = 0; g < run.Count; g++)
         {
             Matrix3x2 m = transforms.Length > 0
-                ? Matrix3x2.CreateScale(scale, -scale) * transforms[g].ToMatrix()
-                : new Matrix3x2(scale, 0, 0, -scale, positions[g].X, positions[g].Y);
-            font.Typeface.GetGlyphOutline(run.Glyphs[g], new TransformSink(sink, m));
+                ? new Matrix3x2(scale, 0, skew, -scale, 0, 0) * transforms[g].ToMatrix()
+                : new Matrix3x2(scale, 0, skew, -scale, positions[g].X, positions[g].Y);
+            face.GetGlyphOutline(run.Glyphs[g], new TransformSink(sink, m));
         }
     }
+
+    private static float SkewOf(Font font) => (font.AppliedSynthesis & FontSynthesis.Italic) != 0 ? Synthesis.Skew : 0;
 
     private DecorationShape[] ComputeDecorations()
     {
@@ -254,7 +279,7 @@ public sealed partial class TextLayout
             }
 
             // Stretches: visually adjacent clusters with the same decoration.
-            List<(TextDecoration Decoration, int Style, float Left, float Right, List<(Font Font, GlyphRun Run, int Glyph)> Glyphs)> stretches = [];
+            List<(TextDecoration Decoration, int Style, float Left, float Right, List<(Font Font, GlyphRun Run, int Glyph)> Glyphs, float Shift)> stretches = [];
             foreach (LayoutRun run in line.Runs)
             {
                 if (run.Glyphs is not GlyphRun glyphs)
@@ -265,7 +290,7 @@ public sealed partial class TextLayout
                     }
                     else
                     {
-                        stretches.Add((null!, -1, run.X, run.X, []));
+                        stretches.Add((null!, -1, run.X, run.X, [], 0));
                     }
 
                     continue;
@@ -282,7 +307,7 @@ public sealed partial class TextLayout
                     }
                     else
                     {
-                        stretches.Add((null!, -1, pen, pen, []));
+                        stretches.Add((null!, -1, pen, pen, [], 0));
                     }
 
                     pen += advance;
@@ -311,7 +336,9 @@ public sealed partial class TextLayout
                         continue;
                     }
 
-                    (float top, float thickness, float dilation) = Place(kind, d, fonts, line.Baseline);
+                    // Text all moved by one baseline shift takes its decorations along; a stretch of mixed shifts stays on the line's.
+                    float baseline = line.Baseline + (float.IsNaN(stretch.Shift) ? 0 : stretch.Shift);
+                    (float top, float thickness, float dilation) = Place(kind, d, fonts, baseline);
                     IReadOnlyList<DecorationSegment> segments = [new DecorationSegment(stretch.Left, stretch.Right)];
                     if (kind != TextDecorationLines.LineThrough && d.SkipInk == TextDecorationSkipInk.Auto)
                     {
@@ -341,8 +368,9 @@ public sealed partial class TextLayout
 
     /// <summary>Adds a decorated cluster or tab to the line's stretches: it extends the last stretch when it touches it with the
     /// same decoration and would be drawn the same way (see <see cref="DrawsAlike"/>), else starts a new one.</summary>
-    private void Extend(List<(TextDecoration Decoration, int Style, float Left, float Right, List<(Font Font, GlyphRun Run, int Glyph)> Glyphs)> stretches, TextDecoration d, int style, float left, float right, (Font, GlyphRun, int)? glyph)
+    private void Extend(List<(TextDecoration Decoration, int Style, float Left, float Right, List<(Font Font, GlyphRun Run, int Glyph)> Glyphs, float Shift)> stretches, TextDecoration d, int style, float left, float right, (Font, GlyphRun, int)? glyph)
     {
+        float shift = Paragraph.Styles[style].BaselineShift;
         if (stretches.Count > 0 && ReferenceEquals(stretches[^1].Decoration, d) && Math.Abs(stretches[^1].Right - left) < 0.01f && DrawsAlike(stretches[^1].Style, style, d))
         {
             var last = stretches[^1];
@@ -351,11 +379,11 @@ public sealed partial class TextLayout
                 last.Glyphs.Add(add);
             }
 
-            stretches[^1] = (last.Decoration, last.Style, last.Left, Math.Max(last.Right, right), last.Glyphs);
+            stretches[^1] = (last.Decoration, last.Style, last.Left, Math.Max(last.Right, right), last.Glyphs, last.Shift.Equals(shift) ? shift : float.NaN);
             return;
         }
 
-        stretches.Add((d, style, left, right, glyph is { } g ? [g] : []));
+        stretches.Add((d, style, left, right, glyph is { } g ? [g] : [], shift));
     }
 
     /// <summary>Whether a decoration is drawn alike in two styles: in the same color (the decoration's own, or the same text
@@ -409,12 +437,14 @@ public sealed partial class TextLayout
                 continue;
             }
 
-            InterceptSink sink = new(top, top + thickness);
+            // Synthetic bold and Font.Embolden grow the ink drawn past the outline.
+            float outset = font.Outset(font.Size, false);
+            InterceptSink sink = new(top - outset, top + thickness + outset);
             Vector2 p = run.Positions[g];
-            font.Typeface.GetGlyphOutline(run.Glyphs[g], new TransformSink(sink, new Matrix3x2(font.Scale, 0, 0, -font.Scale, p.X, p.Y)));
+            font.EffectiveTypeface.GetGlyphOutline(run.Glyphs[g], new TransformSink(sink, new Matrix3x2(font.Scale, 0, SkewOf(font) * font.Scale, -font.Scale, p.X, p.Y)));
             if (sink.Min <= sink.Max)
             {
-                gaps.Add((sink.Min - dilation, sink.Max + dilation));
+                gaps.Add((sink.Min - outset - dilation, sink.Max + outset + dilation));
             }
         }
 

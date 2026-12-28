@@ -19,7 +19,7 @@ internal static class EastAsianSpacing
     /// <summary>Whether a style asks for spacing at the edges of lines: trimming at a line's start or end, or dropping
     /// autospace at a line's end.</summary>
     public static bool AtEdges(ParagraphStyle style) =>
-        (style.SpacingTrim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst | TextSpacingTrim.TrimEnd | TextSpacingTrim.AllowEnd)) != 0
+        (style.SpacingTrim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst | TextSpacingTrim.TrimEnd | TextSpacingTrim.AllowEnd | TextSpacingTrim.TrimAdjacent)) != 0
         || style.Autospace != TextAutospace.None;
 
     /// <summary>
@@ -27,30 +27,45 @@ internal static class EastAsianSpacing
     /// autospace after each cluster in <paramref name="autospace"/> (null when autospace is off).
     /// </summary>
     public static void Apply(string text, ParagraphStyle style, ResolvedStyle[] styles, RichText rich, int[] runOf, ParagraphRun[] runs,
-        float[] advance, float[] spacing, float[] lead, float[]? autospace)
+        CombineTable? combine, float[] advance, float[] spacing, float[] lead, float[]? autospace)
     {
-        List<(int Start, int Cp, float Size)> clusters = [];
+        List<Cluster> clusters = [];
         foreach (TextSegment cluster in TextSegmenter.Graphemes(text))
         {
-            int cp = TextSegmenter.CodePointAt(text, cluster.Start, out _);
-            ParagraphRun run = runs[runOf[cluster.Start]];
-            float size = styles[rich.SpanAt(cluster.Start) + 1].Size;
-            clusters.Add((cluster.Start, run.Kind == RunKind.Text ? cp : -1, size));
+            int at = cluster.Start;
+            if (combine is not null && combine.UnitAt(at) is int unit and >= 0)
+            {
+                // A tate-chu-yoko unit is one upright ideograph: space before its first character or after its last, never
+                // inside, and neither a letter nor a digit to autospace.
+                if (clusters.Count > 0 && clusters[^1].Unit == unit)
+                {
+                    clusters[^1] = clusters[^1] with { Last = at, Advance = clusters[^1].Advance + advance[at] };
+                    continue;
+                }
+
+                clusters.Add(new(at, at, 0x4E00, styles[rich.SpanAt(at) + 1].Size, advance[at], true, unit));
+                continue;
+            }
+
+            int cp = TextSegmenter.CodePointAt(text, at, out _);
+            ParagraphRun run = runs[runOf[at]];
+            float size = styles[rich.SpanAt(at) + 1].Size;
+            clusters.Add(new(at, at, run.Kind == RunKind.Text ? cp : -1, size, advance[at], run.Upright, -1));
         }
 
         TextSpacingTrim trim = style.SpacingTrim;
         if ((trim & TextSpacingTrim.TrimAll) != 0)
         {
-            foreach ((int start, int cp, float size) in clusters)
+            foreach (Cluster c in clusters)
             {
-                float half = Half(cp, advance[start], size);
-                if (IsOpening(cp))
+                float half = Half(c.Cp, c.Advance, c.Size);
+                if (IsOpening(c.Cp))
                 {
-                    lead[start] -= half;
+                    lead[c.Start] -= half;
                 }
-                else if (IsClosing(cp))
+                else if (IsClosing(c.Cp))
                 {
-                    spacing[start] -= half;
+                    spacing[c.Last] -= half;
                 }
             }
         }
@@ -58,14 +73,14 @@ internal static class EastAsianSpacing
         {
             for (int i = 0; i < clusters.Count; i++)
             {
-                (int start, int cp, float size) = clusters[i];
-                if (IsOpening(cp) && i > 0 && OpensAfter(clusters[i - 1].Cp, clusters[i - 1].Size, size))
+                Cluster c = clusters[i];
+                if (IsOpening(c.Cp) && i > 0 && OpensAfter(clusters[i - 1].Cp, clusters[i - 1].Size, c.Size))
                 {
-                    lead[start] -= Half(cp, advance[start], size);
+                    lead[c.Start] -= Half(c.Cp, c.Advance, c.Size);
                 }
-                else if (IsClosing(cp) && i + 1 < clusters.Count && ClosesBefore(clusters[i + 1].Cp, clusters[i + 1].Size, size))
+                else if (IsClosing(c.Cp) && i + 1 < clusters.Count && ClosesBefore(clusters[i + 1].Cp, clusters[i + 1].Size, c.Size))
                 {
-                    spacing[start] -= Half(cp, advance[start], size);
+                    spacing[c.Last] -= Half(c.Cp, c.Advance, c.Size);
                 }
             }
         }
@@ -75,20 +90,21 @@ internal static class EastAsianSpacing
             TextAutospace kinds = style.Autospace;
             for (int i = 0; i + 1 < clusters.Count; i++)
             {
-                (int start, int cp, float size) = clusters[i];
-                int next = clusters[i + 1].Cp;
-                if ((IsIdeograph(cp) && SpacesFromIdeograph(next, kinds)) || (IsIdeograph(next) && SpacesFromIdeograph(cp, kinds)))
+                Cluster c = clusters[i];
+                Cluster next = clusters[i + 1];
+                if ((c.Unit < 0 && IsIdeograph(c.Cp) && !next.Upright && SpacesFromIdeograph(next.Cp, kinds))
+                    || (next.Unit < 0 && IsIdeograph(next.Cp) && !c.Upright && SpacesFromIdeograph(c.Cp, kinds)))
                 {
-                    float gap = style.AutospaceSize * Math.Max(size, clusters[i + 1].Size);
-                    spacing[start] += gap;
-                    autospace[start] = gap;
+                    float gap = style.AutospaceSize * Math.Max(c.Size, next.Size);
+                    spacing[c.Last] += gap;
+                    autospace[c.Last] = gap;
                 }
             }
         }
 
         if (style.CharacterStep is float step)
         {
-            Snap(clusters, step, advance, spacing, lead);
+            Snap(clusters, step, spacing, lead);
         }
     }
 
@@ -96,7 +112,7 @@ internal static class EastAsianSpacing
     /// Rounds each wide character's width, and each run of other characters' width as a whole, up to whole steps, the extra
     /// space half before and half after, as a word processor's character grid centres text in its cells.
     /// </summary>
-    private static void Snap(List<(int Start, int Cp, float Size)> clusters, float step, float[] advance, float[] spacing, float[] lead)
+    private static void Snap(List<Cluster> clusters, float step, float[] spacing, float[] lead)
     {
         int groupFirst = -1;
         float groupWidth = 0;
@@ -108,10 +124,10 @@ internal static class EastAsianSpacing
             bool narrow = !end && cp >= 0 && cp is not ('\t' or '\n' or '\r' or 0x2028 or 0x2029) && !IsWide(cp);
             if (narrow)
             {
-                int s = clusters[i].Start;
-                groupFirst = groupFirst < 0 ? s : groupFirst;
-                groupLast = s;
-                groupWidth += advance[s] + spacing[s] + lead[s];
+                Cluster c = clusters[i];
+                groupFirst = groupFirst < 0 ? c.Start : groupFirst;
+                groupLast = c.Last;
+                groupWidth += c.Advance + spacing[c.Last] + lead[c.Start];
                 continue;
             }
 
@@ -125,13 +141,17 @@ internal static class EastAsianSpacing
 
             if (!end && cp >= 0 && IsWide(cp))
             {
-                int s = clusters[i].Start;
-                float pad = Pad(advance[s] + spacing[s] + lead[s], step);
-                lead[s] += pad / 2;
-                spacing[s] += pad / 2;
+                Cluster c = clusters[i];
+                float pad = Pad(c.Advance + spacing[c.Last] + lead[c.Start], step);
+                lead[c.Start] += pad / 2;
+                spacing[c.Last] += pad / 2;
             }
         }
     }
+
+    /// <summary>A grapheme cluster, or a whole tate-chu-yoko unit: where it starts, where its last cluster starts, its first
+    /// code point (-1 outside text), size, advance, whether it stands upright in a vertical line, and its unit or -1.</summary>
+    private readonly record struct Cluster(int Start, int Last, int Cp, float Size, float Advance, bool Upright, int Unit);
 
     private static float Pad(float width, float step)
     {
@@ -147,6 +167,10 @@ internal static class EastAsianSpacing
     /// <summary>Half a punctuation mark's advance when its glyph is fullwidth (at least 0.9 em), else 0: proportional
     /// punctuation has no blank half to trim.</summary>
     public static float Half(int cp, float advance, float size) => advance >= 0.9f * size ? advance / 2 : 0;
+
+    /// <summary>Whether <paramref name="cp"/> is an opening mark <see cref="TextSpacingTrim.TrimAdjacent"/> trims after
+    /// <paramref name="previous"/>.</summary>
+    public static bool TrimsAfter(int previous, float previousSize, int cp, float size) => IsOpening(cp) && OpensAfter(previous, previousSize, size);
 
     /// <summary>Whether a fullwidth opening mark is set half-width after <paramref name="previous"/>.</summary>
     private static bool OpensAfter(int previous, float previousSize, float size) =>
