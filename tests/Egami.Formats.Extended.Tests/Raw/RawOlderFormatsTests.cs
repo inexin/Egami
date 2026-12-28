@@ -132,6 +132,29 @@ public class RawOlderFormatsTests
     }
 
     [Theory]
+    [InlineData("EPSON", false)]
+    [InlineData("SEIKO EPSON CORP.", true)]
+    [InlineData("Mamiya", false)]
+    [InlineData("Hasselblad", true)]
+    public void AnOrdinaryTiffFromTheseMakersStaysATiff(string make, bool namesItsSubfileType)
+    {
+        TiffBuilder.Ifd picture = new();
+        picture.Tags.AddRange([TiffTag.Long(256, 4), TiffTag.Long(257, 2), TiffTag.Short(258, 8, 8, 8), TiffTag.Short(259, 1),
+            TiffTag.Short(262, 2), TiffTag.Ascii(271, make), TiffTag.Short(277, 3), TiffTag.Long(278, 2)]);
+        if (namesItsSubfileType)
+        {
+            picture.Tags.Add(TiffTag.Long(254, 0));
+        }
+
+        picture.Units.Add([.. Enumerable.Range(0, 24).Select(i => (byte)(i * 10))]);
+        byte[] file = TiffBuilder.Write(picture);
+        Assert.Null(MakerParser.Detect(file));
+        using Raster<Rgb8> raster = Raster.Load<Rgb8>(file, Context);
+        Assert.Equal((4, 2), (raster.Width, raster.Height));
+        Assert.Equal(new Rgb8(30, 40, 50), raster.Row(0)[1]);
+    }
+
+    [Theory]
     [InlineData("Hasselblad X2D 100C", "X2D 100C")]
     [InlineData("Hasselblad CFV-50c", "CFV-50c")]
     [InlineData("Hasselblad H4D-40", "H4D-40")]

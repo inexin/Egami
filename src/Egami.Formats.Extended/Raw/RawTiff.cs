@@ -437,6 +437,10 @@ internal static class RawTags
     public const int FocalLength = 37386;
     public const int MakerNote = 37500;
     public const int CfaPatternExif = 41730;
+
+    /// <summary>Hasselblad's private tag in an FFF: the header of the 3FR it was made from.</summary>
+    public const int HasselbladRawHeader = 0xC51B;
+
     public const int LensMake = 42035;
     public const int LensModel = 42036;
     public const int DngVersion = 50706;
