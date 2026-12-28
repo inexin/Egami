@@ -26,6 +26,10 @@ Recompile code that uses these names. If you stored the numbers, convert them.
 - **Transparent OpenEXR files** ([#723](https://github.com/inexin/Egami/pull/723)). OpenEXR color is premultiplied by
   alpha. A load now divides color by alpha and a save multiplies it. Transparent files saved by 1.7 load differently. A pixel
   with alpha 0 is saved as black.
+- **Camera RAW lens corrections** ([#635](https://github.com/inexin/Egami/pull/635),
+  [#637](https://github.com/inexin/Egami/pull/637)). Files from Panasonic cameras, and from some Fujifilm, Sony and Nikon Z
+  bodies, are now corrected for the lens by default where they record how. Pixels change, and Fujifilm and Panasonic files
+  take longer to load. Set `RawReaderOptions.LensCorrections = false` to turn every lens correction off.
 - **Radiance saves** ([#716](https://github.com/inexin/Egami/pull/716)). A raster that is not linear is converted to linear
   light on save.
 - **Stricter limits** ([#715](https://github.com/inexin/Egami/pull/715) to
