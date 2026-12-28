@@ -6,6 +6,7 @@ using Egami.Operations;
 using Egami.Pixels;
 using Egami.Svg.Filters;
 using Egami.Svg.Reading;
+using Egami.Svg.Rendering;
 using Egami.Svg.Styling;
 using Egami.Svg.Values;
 
@@ -30,11 +31,14 @@ internal sealed partial class SvgResolver
     /// The filter of an element with these bounds. A list that cannot be read is ignored (the element draws unfiltered); a
     /// list whose references all name nothing usable sets <paramref name="hidden"/>, as resvg and browsers draw nothing then.
     /// </summary>
-    private SvgFilter? Filter(SvgElement element, IReadOnlyList<CssComponentValue> value, SvgStyle style, RectF bounds, in SvgContext context, ref bool hidden)
+    private SvgFilter? Filter(SvgElement element, SvgNode node, IReadOnlyList<CssComponentValue> value, SvgStyle style, RectF bounds, in SvgContext context, ref bool hidden)
     {
         List<SvgFilterGraph> graphs = [];
         bool invalidUrl = false;
         RectF? box = bounds.Width > 0 && bounds.Height > 0 ? bounds : null;
+
+        // What the list draws from its first blur() or drop-shadow() on: they reach past the box by their own lengths.
+        RectF? reach = null;
         foreach (CssComponentValue item in value)
         {
             if (item is CssTokenValue { Token.Kind: CssTokenKind.Whitespace })
@@ -82,6 +86,7 @@ internal sealed partial class SvgResolver
                 else
                 {
                     graphs.Add(graph);
+                    reach = reach is null ? null : graph.Region;
                 }
 
                 continue;
@@ -99,9 +104,21 @@ internal sealed partial class SvgResolver
             }
 
             // Filter functions have no region; resvg uses a generous one around the bounding box.
-            RectF region = SvgLimits.Clamp(largeRegion
+            RectF region = largeRegion
                 ? new RectF(b.X - (0.5f * b.Width), b.Y - (0.5f * b.Height), 2 * b.Width, 2 * b.Height)
-                : new RectF(b.X - (0.1f * b.Width), b.Y - (0.1f * b.Height), 1.2f * b.Width, 1.2f * b.Height));
+                : new RectF(b.X - (0.1f * b.Width), b.Y - (0.1f * b.Height), 1.2f * b.Width, 1.2f * b.Height);
+            if (primitive is SvgBlur blur)
+            {
+                RectF input = reach ?? SvgVisualBounds.Of(node) ?? b;
+                reach = input.Inflate(3 * blur.SigmaX, 3 * blur.SigmaY);
+            }
+            else if (primitive is SvgDropShadow shadow)
+            {
+                RectF input = reach ?? SvgVisualBounds.Of(node) ?? b;
+                reach = input.Union(input.Offset(new Vector2(shadow.Dx, shadow.Dy)).Inflate(3 * shadow.SigmaX, 3 * shadow.SigmaY));
+            }
+
+            region = SvgLimits.Clamp(reach is RectF r ? region.Union(r) : region);
             graphs.Add(new SvgFilterGraph(region, [primitive! with { Region = region }]));
         }
 

@@ -77,6 +77,7 @@ internal sealed partial class SvgResolver
         SvgTextTree tree = SvgTextTree.Build(element, _document, _referencedText ??= ReferencedText);
         Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles = new(ReferenceEqualityComparer.Instance) { [tree] = (style, context.Css!) };
         StyleTree(tree, styles);
+        tree.Process(node => PreservesSpace(node.Element!, styles[node].Css));
 
         int count = tree.CharCount();
         if (count == 0)
@@ -264,6 +265,28 @@ internal sealed partial class SvgResolver
 
         _copiedCharacters += text.Source.Length;
         return text;
+    }
+
+    /// <summary>
+    /// Whether white space is kept on an element: by the nearest of the white-space property and xml:space="preserve", the
+    /// property first where one element has both.
+    /// </summary>
+    private static bool PreservesSpace(SvgElement element, CssComputedStyle? css)
+    {
+        for (SvgElement? e = element; e is not null; e = e.Parent as SvgElement, css = css?.Parent)
+        {
+            if (css?.IsSetOnElement("white-space") == true)
+            {
+                return Keyword(css, "white-space") is "pre" or "pre-wrap" or "break-spaces";
+            }
+
+            if (e.Attributes.Get("space", SvgNamespaces.Xml) is string space)
+            {
+                return space == "preserve";
+            }
+        }
+
+        return false;
     }
 
     /// <summary>The computed styles of every element node of a text tree.</summary>
@@ -569,12 +592,6 @@ internal sealed partial class SvgResolver
             dominant = node.Parent is SvgTextTree p && styles.TryGetValue(p, out var ps) ? Keyword(ps.Css, "dominant-baseline") ?? "auto" : "auto";
         }
 
-        float? textLength = null;
-        if (Attr(element, "textLength") is string tl && SvgLength.TryParse(tl, out SvgLength length) && length.Value >= 0)
-        {
-            textLength = SvgLimits.Clamp(length.ToPixels(lengths, SvgAxis.Other));
-        }
-
         return new SvgTextSpan
         {
             Element = element,
@@ -588,12 +605,34 @@ internal sealed partial class SvgResolver
             BaselineShift = BaselineShifts(node, root, styles, context),
             LetterSpacing = Spacing(node, root, styles, "letter-spacing", context),
             WordSpacing = Spacing(node, root, styles, "word-spacing", context),
-            TextLength = textLength,
-            SpacingAndGlyphs = Attr(element, "lengthAdjust")?.Trim() == "spacingAndGlyphs",
+            Lengths = TextLengths(node, styles, context),
+            RightToLeft = Keyword(css, "direction") == "rtl",
             Underline = Decoration(node, root, styles, "underline"),
             Overline = Decoration(node, root, styles, "overline"),
             LineThrough = Decoration(node, root, styles, "line-through"),
         };
+    }
+
+    /// <summary>The most nested textLength attributes one character is fitted to, innermost first.</summary>
+    private const int MaxTextLengths = 32;
+
+    private static readonly List<SvgTextLength> s_noLengths = [];
+
+    /// <summary>The textLength of a node and of the elements around it, innermost first.</summary>
+    private List<SvgTextLength> TextLengths(SvgTextTree node, Dictionary<SvgTextTree, (SvgStyle Style, CssComputedStyle Css)> styles, in SvgContext context)
+    {
+        List<SvgTextLength>? result = null;
+        for (SvgTextTree? n = node; n is not null && !(result?.Count >= MaxTextLengths); n = n.Parent)
+        {
+            SvgElement element = n.Element!;
+            if (Attr(element, "textLength") is string text && SvgLength.TryParse(text, out SvgLength length) && length.Value >= 0)
+            {
+                float target = SvgLimits.Clamp(length.ToPixels(context.Lengths with { FontSize = styles[n].Style.FontSize }, SvgAxis.Other));
+                (result ??= []).Add(new SvgTextLength(element, n.Depth, target, Attr(element, "lengthAdjust")?.Trim() == "spacingAndGlyphs"));
+            }
+        }
+
+        return result ?? s_noLengths;
     }
 
     /// <summary>font-weight along the element's ancestors, bolder and lighter stepping as Chromium does (400 to 700, 400 to 200).</summary>
@@ -769,6 +808,7 @@ internal sealed partial class SvgResolver
     private SvgTextPathFlow? TextPath(SvgElement textPath, SvgStyle style, in SvgContext context)
     {
         Path? path = null;
+        SvgElement? shape = null;
         if (Attr(textPath, "path") is string d && Path.TryParseSvg(d, out Path? own))
         {
             path = own;
@@ -793,6 +833,7 @@ internal sealed partial class SvgResolver
                 {
                     Matrix3x2 m = ElementTransform(target, targetStyle, path.TightBounds, context.Lengths);
                     path = Placed(path, m);
+                    shape = target;
                 }
             }
         }
@@ -806,7 +847,9 @@ internal sealed partial class SvgResolver
         float offset = 0;
         if (Attr(textPath, "startOffset") is string so && SvgLength.TryParse(so, out SvgLength start))
         {
-            offset = start.IsPercent ? new PathMeasure(path).TotalLength * start.Value / 100 : start.ToPixels(context.Lengths with { FontSize = style.FontSize }, SvgAxis.Other);
+            offset = start.IsPercent
+                ? new PathMeasure(path).TotalLength * start.Value / 100
+                : start.ToPixels(context.Lengths with { FontSize = style.FontSize }, SvgAxis.Other) * (shape is null ? 1 : PathLengthScale(shape, path));
         }
 
         return new SvgTextPathFlow(path, offset);

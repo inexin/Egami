@@ -30,7 +30,7 @@ internal sealed class SvgTextTree
     public int Depth { get; }
 
     /// <summary>Gets a value indicating whether xml:space="preserve" applies here.</summary>
-    public bool Preserve { get; }
+    public bool Preserve { get; private set; }
 
     /// <summary>Gets or sets the characters of a <c>#text</c> node, after white space processing.</summary>
     public string Text { get; set; } = "";
@@ -44,19 +44,24 @@ internal sealed class SvgTextTree
     /// white-space property says (<paramref name="breaks"/>: pre, pre-wrap and break-spaces keep every space and line break,
     /// pre-line keeps line breaks and collapses spaces).
     /// </summary>
+    /// <remarks>Without <paramref name="breaks"/> the spaces between nodes stay until <see cref="Process"/>.</remarks>
     public static SvgTextTree Build(SvgElement text, SvgDocument document, Func<SvgElement, SvgElement, bool, (string Source, string Text)> referenced, string? breaks = null)
     {
         bool preserve = Space(text) ?? Ancestors(text).Select(Space).FirstOrDefault(s => s is not null) ?? false;
         SvgTextTree root = new(text, "text", null, 0, preserve);
         Add(root, text, document, referenced);
-        if (breaks is "pre" or "pre-wrap" or "break-spaces" or "pre-line")
+        if (breaks is "pre" or "pre-wrap" or "break-spaces")
         {
             foreach (SvgTextTree node in root.Descendants().Where(n => n.IsText))
             {
-                node.Text = Breaks(node.Source, breaks == "pre-line");
+                node.Text = Breaks(node.Source);
             }
         }
-        else
+        else if (breaks == "pre-line")
+        {
+            CollapseKeepingBreaks(root);
+        }
+        else if (breaks is not null)
         {
             Trim(root);
         }
@@ -64,37 +69,81 @@ internal sealed class SvgTextTree
         return root;
     }
 
+    /// <summary>
+    /// Processes the white space of unwrapped text once its styles are known: each element preserves it or not as
+    /// <paramref name="preserves"/> says, and the spaces that only separate markup go.
+    /// </summary>
+    public void Process(Func<SvgTextTree, bool> preserves)
+    {
+        Apply(this, preserves);
+        Trim(this);
+    }
+
+    private static void Apply(SvgTextTree element, Func<SvgTextTree, bool> preserves)
+    {
+        element.Preserve = preserves(element);
+        foreach (SvgTextTree node in element.Children)
+        {
+            if (!node.IsText)
+            {
+                Apply(node, preserves);
+            }
+            else if (node.Preserve != element.Preserve)
+            {
+                // Only a node whose white space is now read another way is processed again.
+                node.Preserve = element.Preserve;
+                node.Text = Collapse(node.Source, node.Preserve);
+            }
+        }
+    }
+
+    /// <summary>White space of pre-line: line breaks kept, runs of spaces and tabs one space across all nodes, none beside a break.</summary>
+    private static void CollapseKeepingBreaks(SvgTextTree root)
+    {
+        // The last character kept, and the node holding it.
+        char previous = '\n';
+        SvgTextTree? holder = null;
+        foreach (SvgTextTree node in root.Descendants().Where(n => n.IsText))
+        {
+            string s = Breaks(node.Source);
+            StringBuilder b = new(s.Length);
+            foreach (char c0 in s)
+            {
+                char c = c0 == '\t' ? ' ' : c0;
+                if (c == ' ' && previous is ' ' or '\n')
+                {
+                    continue;
+                }
+
+                if (c == '\n' && previous == ' ')
+                {
+                    if (b.Length > 0)
+                    {
+                        b.Length--;
+                    }
+                    else if (holder is not null)
+                    {
+                        holder.Text = holder.Text[..^1];
+                    }
+                }
+
+                b.Append(c);
+                previous = c;
+            }
+
+            node.Text = b.ToString();
+            if (b.Length > 0)
+            {
+                holder = node;
+            }
+        }
+    }
+
     /// <summary>Gets the characters as written, before white space processing.</summary>
     private string Source { get; init; } = "";
 
-    /// <summary>Line breaks kept as \n; with <paramref name="collapse"/> runs of spaces and tabs become one space and spaces at a break go.</summary>
-    private static string Breaks(string text, bool collapse)
-    {
-        string s = text.Replace("\r\n", "\n").Replace('\r', '\n');
-        if (!collapse)
-        {
-            return s;
-        }
-
-        StringBuilder b = new(s.Length);
-        foreach (char c0 in s)
-        {
-            char c = c0 == '\t' ? ' ' : c0;
-            if (c == ' ' && (b.Length == 0 || b[^1] is ' ' or '\n'))
-            {
-                continue;
-            }
-
-            if (c == '\n' && b.Length > 0 && b[^1] == ' ')
-            {
-                b.Length--;
-            }
-
-            b.Append(c);
-        }
-
-        return b.ToString();
-    }
+    /// <summary>Line breaks as \n.</summary>
+    private static string Breaks(string text) => text.Replace("\r\n", "\n").Replace('\r', '\n');
 
     /// <summary>The number of characters (Unicode scalar values) in a node and its descendants.</summary>
     public int CharCount()

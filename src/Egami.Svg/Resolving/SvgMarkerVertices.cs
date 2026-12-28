@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Numerics;
 
 using Egami.Drawing;
@@ -30,8 +31,11 @@ internal static class SvgMarkerVertices
 
     private readonly record struct Segment(Kind Kind, Vector2 P1, Vector2 P2, Vector2 P);
 
-    /// <summary>The vertices of one kind with their positions and auto angles in degrees.</summary>
-    public static List<(Vector2 Position, float Angle)> Vertices(Path path, SvgMarkerKind kind)
+    /// <summary>
+    /// The vertices of one kind with their positions and auto angles in degrees. <paramref name="joints"/> are the segments
+    /// that end inside an arc, which are not vertices.
+    /// </summary>
+    public static List<(Vector2 Position, float Angle)> Vertices(Path path, SvgMarkerKind kind, HashSet<int>? joints = null)
     {
         List<Segment> segments = Segments(path);
         List<(Vector2, float)> result = [];
@@ -52,7 +56,7 @@ internal static class SvgMarkerVertices
             case SvgMarkerKind.Middle:
                 for (int i = 1; i < segments.Count - 1; i++)
                 {
-                    if (segments[i].Kind != Kind.Close)
+                    if (segments[i].Kind != Kind.Close && joints?.Contains(i) != true)
                     {
                         result.Add((segments[i].P, Angle(segments, i)));
                     }
@@ -80,6 +84,169 @@ internal static class SvgMarkerVertices
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// The segments of a path built from path data that end inside an elliptical arc command: an arc is drawn as several
+    /// cubics, but the path's vertices are the ends of its commands (SVG 2 section 9.3). Walks the data's commands beside the
+    /// path's segments; <see langword="null"/> when no arc was cut.
+    /// </summary>
+    public static HashSet<int>? ArcJoints(string? data, Path path)
+    {
+        if (data is null || data.AsSpan().IndexOfAny('a', 'A') < 0)
+        {
+            return null;
+        }
+
+        HashSet<int>? joints = null;
+        ReadOnlySpan<PathVerb> verbs = path.Verbs;
+        ReadOnlySpan<Vector2> points = path.Points;
+        int verb = 0, point = 0, at = 0;
+        char command = '\0';
+        Vector2 current = default, start = default;
+        Span<float> args = stackalloc float[7];
+        while (verb < verbs.Length)
+        {
+            SkipSeparators(data, ref at);
+            if (at >= data.Length)
+            {
+                break;
+            }
+
+            if (char.IsAsciiLetter(data[at]))
+            {
+                command = data[at++];
+            }
+
+            char upper = char.ToUpperInvariant(command);
+            if (upper == 'Z')
+            {
+                if (verbs[verb] == PathVerb.Close)
+                {
+                    verb++;
+                    current = start;
+                }
+
+                command = '\0';
+                continue;
+            }
+
+            int count = upper switch
+            {
+                'M' or 'L' or 'T' => 2,
+                'H' or 'V' => 1,
+                'S' or 'Q' => 4,
+                'C' => 6,
+                'A' => 7,
+                _ => 0,
+            };
+            if (count == 0 || !ReadArguments(data, ref at, args[..count], upper == 'A'))
+            {
+                break;
+            }
+
+            // A command after a close starts a subpath of its own, which the path holds as a move.
+            if (upper != 'M' && verbs[verb] == PathVerb.Move)
+            {
+                point++;
+                verb++;
+            }
+
+            if (upper == 'A')
+            {
+                Vector2 end = new Vector2(args[5], args[6]) + (command == 'a' ? current : Vector2.Zero);
+                if (end == current)
+                {
+                    continue;
+                }
+
+                while (verb < verbs.Length && verbs[verb] is PathVerb.Line or PathVerb.Cubic)
+                {
+                    point += verbs[verb] == PathVerb.Cubic ? 3 : 1;
+                    current = points[point - 1];
+                    if (current == end)
+                    {
+                        verb++;
+                        break;
+                    }
+
+                    (joints ??= []).Add(verb++);
+                }
+
+                continue;
+            }
+
+            if (verb >= verbs.Length || verbs[verb] == PathVerb.Close)
+            {
+                continue;
+            }
+
+            point += verbs[verb] switch { PathVerb.Cubic => 3, PathVerb.Quad => 2, _ => 1 };
+            current = points[point - 1];
+            verb++;
+            if (upper == 'M')
+            {
+                start = current;
+                command = command == 'm' ? 'l' : 'L';
+            }
+        }
+
+        return joints;
+    }
+
+    private static void SkipSeparators(string data, ref int at)
+    {
+        while (at < data.Length && data[at] is ' ' or '\t' or '\n' or '\r' or '\f' or ',')
+        {
+            at++;
+        }
+    }
+
+    /// <summary>Reads a command's numbers as path data writes them: compact, an arc's two flags one digit each.</summary>
+    private static bool ReadArguments(string data, ref int at, Span<float> args, bool arc)
+    {
+        for (int i = 0; i < args.Length; i++)
+        {
+            SkipSeparators(data, ref at);
+            int from = at;
+            if (arc && i is 3 or 4)
+            {
+                if (at >= data.Length || data[at] is not ('0' or '1'))
+                {
+                    return false;
+                }
+
+                args[i] = data[at++] - '0';
+                continue;
+            }
+
+            if (at < data.Length && data[at] is '+' or '-')
+            {
+                at++;
+            }
+
+            bool point = false;
+            while (at < data.Length && (char.IsAsciiDigit(data[at]) || (data[at] == '.' && !point)))
+            {
+                point |= data[at++] == '.';
+            }
+
+            if (at + 1 < data.Length && data[at] is 'e' or 'E' && (char.IsAsciiDigit(data[at + 1]) || data[at + 1] is '+' or '-'))
+            {
+                at += 2;
+                while (at < data.Length && char.IsAsciiDigit(data[at]))
+                {
+                    at++;
+                }
+            }
+
+            if (!float.TryParse(data.AsSpan(from, at - from), NumberStyles.Float, CultureInfo.InvariantCulture, out args[i]))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static List<Segment> Segments(Path path)

@@ -92,8 +92,8 @@ internal sealed class SvgFonts
                 }
             }
             else if (value is CssFunction { Name: var name } local && name.Equals("local", StringComparison.OrdinalIgnoreCase) &&
-                local.Arguments.FirstOrDefault(a => a is CssTokenValue { Token.Kind: CssTokenKind.String or CssTokenKind.Ident }) is CssTokenValue { Token: var t } &&
-                Named(t.Value, default) is Typeface found)
+                CssFontFamilyList.TryParse(local.Arguments, out CssFontFamilyList? named) && named.Families.Count == 1 &&
+                Named(named.Families[0].Name, default) is Typeface found)
             {
                 return found;
             }
