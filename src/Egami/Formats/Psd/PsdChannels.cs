@@ -47,6 +47,7 @@ internal static class PsdChannels
                 throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), most, decoded);
             }
 
+            long held = 0; // A bit for each channel that has had its plane, from channel -3 up.
             foreach (PsdChannel channel in record.Channels)
             {
                 long available = Math.Max(0, end - input.Position);
@@ -69,6 +70,18 @@ internal static class PsdChannels
                     throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), Array.MaxLength, length);
                 }
 
+                // Beyond the layer and its mask, the real user mask and a channel given again are planes of their own to fill.
+                long bit = 1L << (channel.Id + 3);
+                if (channel.Id == -3 || (held & bit) != 0)
+                {
+                    decoded += (long)width * height;
+                    if (decoded > most)
+                    {
+                        throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), most, decoded);
+                    }
+                }
+
+                held |= bit;
                 long at = input.Position;
                 int compression = input.ReadUInt16BigEndian();
                 byte[] payload = ReadPayload(input, (int)(length - 2));
