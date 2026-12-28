@@ -126,8 +126,8 @@ public sealed class ContentLimitTests
     [InlineData("line-height:0", 0)]
     [InlineData("line-height:0.000001px", 0)]
     [InlineData("line-height:1.2", 2_000_000_000)]
-    public void FlowedTextWhoseLinesCannotAdvanceStops(string style, int y) => Within(20, () =>
-        Load($"<defs><rect id='r' y='{y}' width='100' height='100'/></defs><text style='shape-inside:url(#r);font-size:20px;{style}'>{Repeat("Hi ", 30)}</text>", 100));
+    public void FlowedTextWhoseLinesCannotAdvanceStops(string style, int y) => Within(20, () => Allocating(200 << 20, () =>
+        Load($"<defs><rect id='r' y='{y}' width='100' height='100'/></defs><text style='shape-inside:url(#r);font-size:20px;{style}'>{Repeat("Hi ", 30)}</text>", 100)));
 
     [Fact]
     public void AnImageInsideImagesIsLoadedOnce()

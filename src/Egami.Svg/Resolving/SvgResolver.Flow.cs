@@ -341,11 +341,11 @@ internal sealed partial class SvgResolver
 
             List<Vector2[]> polygons = Polygons(area, flatness);
             RectF box = area.TightBounds;
-            long corners = polygons.Sum(p => (long)p.Length) + 1;
+            long bandWork = polygons.Sum(p => (long)p.Length) + BandCost;
             for (float y = box.Top; !flow.IsComplete && y + lineHeight <= box.Bottom + slack;)
             {
                 // Each band samples every corner; a line height of nothing or next to it would make bands without end.
-                if ((_bandWork += corners) > MaxBandWork || !(y + lineHeight > y))
+                if ((_bandWork += bandWork) > MaxBandWork || !(y + lineHeight > y))
                 {
                     _report.Warn("Svg.BadStyle", "The line height is too small for the shape the text flows in; the rest of the text is not drawn.", element);
                     break;
@@ -471,8 +471,13 @@ internal sealed partial class SvgResolver
     private static float Length(CssComputedStyle? css, string name, in SvgLengthContext lengths) =>
         css is not null && css.TryGetValue(name, out IReadOnlyList<CssComponentValue>? v) && SvgStyleValues.TryLength(v, out SvgLength l) ? Math.Max(0, l.ToPixels(lengths, SvgAxis.Other)) : 0;
 
-    /// <summary>The most band and corner pairs flowing text in shapes visits in one load.</summary>
+    /// <summary>
+    /// The most work flowing text in shapes does in one load: each band counts its shape's corners and <see cref="BandCost"/>.
+    /// </summary>
     private const long MaxBandWork = 1 << 26;
+
+    /// <summary>A band's own work (its interval lists), counted in corners, so that bands of a shape with few corners are limited too.</summary>
+    private const int BandCost = 256;
 
     private long _bandWork;
 
