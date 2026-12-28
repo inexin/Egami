@@ -66,6 +66,11 @@ Recompile code that uses these names. If you stored the numbers, convert them.
   [#753](https://github.com/inexin/Egami/pull/753)). Lensfun lens corrections enlarge the picture to fill the frame. Clipped
   highlights rebuild to white. A mosaic that was cropped, resized, rotated or flipped saves to DNG as LinearRaw, with a
   warning.
+- **More limits and one fix in pixels** ([#776](https://github.com/inexin/Egami/pull/776)). A HEIF or HEIC image whose grid
+  cells, overlay layers or alpha images decode to more than four times `MaxPixels` throws `LimitExceededException`. Extreme
+  JPEG 2000 progression changes, JBIG2 symbol dictionaries, JPEG XL splines and PSD masks are refused. A region of a
+  subsampled color JPEG 2000 at a tile border now matches a full decode. A progressive AVIF with overlapping extents gives no
+  early header or preview.
 - **Icons** ([#751](https://github.com/inexin/Egami/pull/751)). PNG entries in ICO and ICNS hold the first frame only.
 - **PSD, PCX, XCF, Krita and PICT** ([#723](https://github.com/inexin/Egami/pull/723),
   [#754](https://github.com/inexin/Egami/pull/754)). An empty PSD mask that hides everything now hides its layer. PCX versions
