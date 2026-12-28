@@ -882,7 +882,7 @@ photo.Apply(ops =&gt; ops
 
   <h3 id="Egami_Operations_RasterOps_Bloom_System_Single_System_Single_System_Single_" data-uid="Egami.Operations.RasterOps.Bloom(System.Single,System.Single,System.Single)">
   Bloom(float, float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L173"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L182"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes bright areas glow, as a camera's bloom: the parts of each channel above <code class="paramref">threshold</code>, stretched to 0..1
@@ -2750,7 +2750,7 @@ sprite sheets, tiles and partial updates: no copy of the area is made.</p>
 
   <h3 id="Egami_Operations_RasterOps_DropShadow_System_Single_System_Single_System_Single_Egami_Pixels_Rgba8_Egami_Operations_DropShadowOptions_" data-uid="Egami.Operations.RasterOps.DropShadow(System.Single,System.Single,System.Single,Egami.Pixels.Rgba8,Egami.Operations.DropShadowOptions)">
   DropShadow(float, float, float, Rgba8, DropShadowOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L306"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L315"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Adds a drop shadow, as Skia's DropShadow image filter: the image's alpha, moved by (<code class="paramref">dx</code>,
@@ -4006,7 +4006,7 @@ not odd and 3 to 31, or the search radius is negative.</p>
 
   <h3 id="Egami_Operations_RasterOps_Kuwahara_System_Int32_System_Single_" data-uid="Egami.Operations.RasterOps.Kuwahara(System.Int32,System.Single)">
   Kuwahara(int, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L254"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L263"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Smooths while keeping edges, with the Kuwahara filter as ImageMagick's -kuwahara defines it: of the four (r + 1) squares that
@@ -4752,7 +4752,7 @@ using Raster wallpaper = photo.Derive(ops =&gt; ops.Tile(1920, 1080, source: new
 
   <h3 id="Egami_Operations_RasterOps_OilPaint_System_Int32_System_Int32_" data-uid="Egami.Operations.RasterOps.OilPaint(System.Int32,System.Int32)">
   OilPaint(int, int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L232"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L241"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes the image look painted, as ImageMagick's -paint does: around each pixel, in the (2r + 1) square, pixels are sorted into
@@ -4972,7 +4972,7 @@ and filling the new area with <code class="paramref">background</code>.</p>
 
   <h3 id="Egami_Operations_RasterOps_Pixelate_System_Int32_Egami_Point_" data-uid="Egami.Operations.RasterOps.Pixelate(System.Int32,Egami.Point)">
   Pixelate(int, Point)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L212"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L221"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Pixelates: the image is cut into square cells, and every pixel of a cell becomes the cell's average, taken on premultiplied
@@ -5202,7 +5202,7 @@ photo.Save("poster.png");</code></pre>
 arithmetic, color filters, blending a color, keying) reach nothing; blurs, convolutions, morphology, glows and drop shadows
 reach as far as their kernels and offsets (a large <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Blur_System_Single_Egami_Operations_ColorSpace_">Blur(float, ColorSpace)</a> run on a part comes out within two
 levels of the same part of the whole: its scaled-down blocks fall elsewhere; a small one on an opaque part of a partly transparent image within a level). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
-histogram step, a custom <a class="xref" href="Egami.Operations.IRasterOperation.html">IRasterOperation</a>) makes the whole chain's reach unknown.</p>
+histogram step, an error-diffusion dither, a wrapping offset, a custom <a class="xref" href="Egami.Operations.IRasterOperation.html">IRasterOperation</a>) makes the whole chain's reach unknown.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -5376,7 +5376,7 @@ photo.Apply(ops =&gt; ops.Remap(inks, DitherMode.FloydSteinberg), Ct);</code></p
 
   <div class="markdown level1 summary"><p>Resizes the image to <code class="paramref">width</code> × <code class="paramref">height</code>. Pass 0 for one dimension to keep the aspect ratio.
 Resizing to the current size changes nothing. A <a class="xref" href="Egami.Operations.RasterOps.html#Egami_Operations_RasterOps_Crop_Egami_Rect_">Crop(Rect)</a> just before a resize is merged into it, so only the
-crop rectangle is read.</p>
+crop rectangle is read, and a resize to the crop's own size copies it. Half and float rasters keep values outside 0..1.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -6115,7 +6115,7 @@ using Raster&lt;Rgba8&gt; readable = raster.Derive(o =&gt; o.HighContrast(graysc
 
   <h3 id="Egami_Operations_RasterOps_Spread_System_Single_System_UInt64_" data-uid="Egami.Operations.RasterOps.Spread(System.Single,System.UInt64)">
   Spread(float, ulong)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L278"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/RasterOps.Effects.cs/#L287"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Scatters pixels, as ImageMagick's -spread does: each pixel takes the value of a random pixel at most

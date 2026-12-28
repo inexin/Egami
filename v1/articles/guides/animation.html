@@ -170,7 +170,7 @@ background.Apply(ops =&gt; ops.DrawAnimation(sticker, new Point(10, 10), new Ani
 background.Save(&quot;with-sticker.gif&quot;);
 </code></pre>
 <p><code>DrawAnimation</code> cuts both timelines at every frame boundary of either (boundaries closer than 10 ms snap together, since GIF counts
-in hundredths), and each piece shows the base frame and the overlay frame of that moment, drawn as <code>DrawImage</code> draws with
+in hundredths; the piece then starts at the first of them and shows what starts at the last), and each piece shows the base frame and the overlay frame of that moment, drawn as <code>DrawImage</code> draws with
 <code>AnimationOverlayOptions.Blend</code> and <code>Opacity</code>, so an overlay at another speed keeps its speed. <code>Repeat</code> plays the overlay that many
 times (0 loops it for the base's whole length) from <code>Start</code>. A still base lasts as long as the overlay plays and takes its loop
 count. <code>AnimationTiming.ByIndex</code> pairs base frame i with overlay frame i instead, as ImageMagick's -layers Composite does. The

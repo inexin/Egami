@@ -173,7 +173,7 @@ using Raster loupe = photo.Derive(ops =&gt; ops.Warp(Warps.Magnifier(new Rect(38
 
   <h3 id="Egami_Operations_Warps_Arc_System_Single_System_Single_System_Nullable_System_Single__System_Nullable_System_Single__" data-uid="Egami.Operations.Warps.Arc(System.Single,System.Single,System.Nullable{System.Single},System.Nullable{System.Single})">
   Arc(float, float, float?, float?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L93"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L94"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Bends the image into an arc, ImageMagick's Arc distort: the source's width spans <code class="paramref">degrees</code> of a circle
@@ -345,12 +345,13 @@ r / (a·r³ + b·r² + c·r + d), r normalized as for <a class="xref" href="Egam
 
   <h3 id="Egami_Operations_Warps_DePolar_System_Single_System_Single_System_Nullable_System_Numerics_Vector2__System_Single_System_Nullable_System_Single__" data-uid="Egami.Operations.Warps.DePolar(System.Single,System.Single,System.Nullable{System.Numerics.Vector2},System.Single,System.Nullable{System.Single})">
   DePolar(float, float, Vector2?, float, float?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L79"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Unwraps a circle into a rectangle, ImageMagick's DePolar distort, the inverse of <a class="xref" href="Egami.Operations.Warps.html#Egami_Operations_Warps_Polar_System_Single_System_Single_System_Nullable_System_Numerics_Vector2__System_Single_System_Nullable_System_Single__">Polar(float, float, Vector2?, float, float?)</a>: output columns are
 angles and rows radii from <code class="paramref">minRadius</code> to <code class="paramref">maxRadius</code> around the center. The output is
-as tall as the radii's difference and as wide as their mean circumference, rounded up.</p>
+as tall as the radii's difference and as wide as half that difference times the angle in radians, both rounded up: a full
+circle is π times as wide as it is tall. Angles given in reverse order unwrap the other way, mirrored.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -404,7 +405,7 @@ as tall as the radii's difference and as wide as their mean circumference, round
 
   <h3 id="Egami_Operations_Warps_Implode_System_Single_" data-uid="Egami.Operations.Warps.Implode(System.Single)">
   Implode(float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L139"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L140"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Pulls the image toward its center, ImageMagick's -implode; a negative amount pushes it out (explodes). The size is kept.</p>
@@ -449,7 +450,7 @@ as tall as the radii's difference and as wide as their mean circumference, round
 
   <h3 id="Egami_Operations_Warps_Magnifier_Egami_Rect_System_Single_System_Single_" data-uid="Egami.Operations.Warps.Magnifier(Egami.Rect,System.Single,System.Single)">
   Magnifier(Rect, float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L173"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L174"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Magnifies the area <code class="paramref">lens</code> by <code class="paramref">zoom</code>, as Skia's magnifier filter does: the middle of the
@@ -562,7 +563,7 @@ circle, as ImageMagick's +distort sizes it.</p>
 
   <h3 id="Egami_Operations_Warps_Swirl_System_Single_System_Nullable_System_Numerics_Vector2__System_Nullable_System_Single__" data-uid="Egami.Operations.Warps.Swirl(System.Single,System.Nullable{System.Numerics.Vector2},System.Nullable{System.Single})">
   Swirl(float, Vector2?, float?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L128"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L129"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Swirls the image about its center, ImageMagick's -swirl: points turn by <code class="paramref">degrees</code> at the center, falling
@@ -614,7 +615,7 @@ to 0 at the radius with the square of the distance. The size is kept; points out
 
   <h3 id="Egami_Operations_Warps_Wave_System_Single_System_Single_" data-uid="Egami.Operations.Warps.Wave(System.Single,System.Single)">
   Wave(float, float)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L152"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/Warps.cs/#L153"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Shifts each column up or down along a sine wave, ImageMagick's -wave: column x moves down by

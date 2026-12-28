@@ -6,7 +6,7 @@
       <meta name="viewport" content="width=device-width, initial-scale=1.0">
       <meta name="title" content="Class CubeFile | Egami ">
       
-      <meta name="description" content="Reads and writes .cube LUT files: the Adobe Cube LUT Specification 1.0 (a 1D or a 3D table, with TITLE, DOMAIN_MIN and DOMAIN_MAX), and DaVinci Resolve&#39;s variant with a 1D shaper before the 3D table (LUT_1D_INPUT_RANGE and LUT_3D_INPUT_RANGE).">
+      <meta name="description" content="Reads and writes .cube LUT files: the Adobe Cube LUT Specification 1.0 (a 1D or a 3D table, with TITLE, DOMAIN_MIN and DOMAIN_MAX), and DaVinci Resolve&#39;s variant with a 1D shaper before the 3D table or a 1D table alone, with LUT_1D_INPUT_RANGE and LUT_3D_INPUT_RANGE.">
       <link rel="icon" href="../images/favicon.ico">
       <link rel="stylesheet" href="../public/docfx.min.css">
       <link rel="stylesheet" href="../public/main.css">
@@ -89,7 +89,7 @@
 
 
   <h1 id="Egami_Operations_CubeFile" data-uid="Egami.Operations.CubeFile" class="text-break">
-Class CubeFile  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L19"><i class="bi bi-code-slash"></i></a>
+Class CubeFile  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L20"><i class="bi bi-code-slash"></i></a>
   </h1>
 
   <div class="facts text-secondary">
@@ -98,7 +98,8 @@ Class CubeFile  <a class="header-action link-secondary" title="View source" href
   </div>
 
   <div class="markdown summary"><p>Reads and writes .cube LUT files: the Adobe Cube LUT Specification 1.0 (a 1D or a 3D table, with TITLE, DOMAIN_MIN and
-DOMAIN_MAX), and DaVinci Resolve's variant with a 1D shaper before the 3D table (LUT_1D_INPUT_RANGE and LUT_3D_INPUT_RANGE).</p>
+DOMAIN_MAX), and DaVinci Resolve's variant with a 1D shaper before the 3D table or a 1D table alone, with LUT_1D_INPUT_RANGE and
+LUT_3D_INPUT_RANGE.</p>
 </div>
   <div class="markdown conceptual"></div>
 
@@ -176,7 +177,7 @@ allocated. Anything else throws <a class="xref" href="Egami.CorruptDataException
 
   <h3 id="Egami_Operations_CubeFile_Read_System_IO_Stream_Egami_EgamiContext_" data-uid="Egami.Operations.CubeFile.Read(System.IO.Stream,Egami.EgamiContext)">
   Read(Stream, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L47"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L48"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads a .cube file from a stream, which is left open.</p>
@@ -230,7 +231,7 @@ allocated. Anything else throws <a class="xref" href="Egami.CorruptDataException
 
   <h3 id="Egami_Operations_CubeFile_Read_System_String_Egami_EgamiContext_" data-uid="Egami.Operations.CubeFile.Read(System.String,Egami.EgamiContext)">
   Read(string, EgamiContext?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L33"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L34"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Reads a .cube file. A 1D-only file becomes a table whose grid changes nothing, behind its 1D table as the shaper.</p>
@@ -284,7 +285,7 @@ allocated. Anything else throws <a class="xref" href="Egami.CorruptDataException
 
   <h3 id="Egami_Operations_CubeFile_Write_System_IO_Stream_Egami_Operations_Lut3D_System_String_" data-uid="Egami.Operations.CubeFile.Write(System.IO.Stream,Egami.Operations.Lut3D,System.String)">
   Write(Stream, Lut3D, string?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L85"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a table as a .cube file to a stream, which is left open.</p>
@@ -335,7 +336,7 @@ allocated. Anything else throws <a class="xref" href="Egami.CorruptDataException
 
   <h3 id="Egami_Operations_CubeFile_Write_System_String_Egami_Operations_Lut3D_System_String_" data-uid="Egami.Operations.CubeFile.Write(System.String,Egami.Operations.Lut3D,System.String)">
   Write(string, Lut3D, string?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L67"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L68"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Writes a table as a .cube file: a 3D table with nine significant digits, behind its shaper as a 1D table when it has one, or
@@ -387,7 +388,7 @@ an Adobe 1D-only file when the grid changes nothing. Reading the file back gives
 </article>
 
         <div class="contribution d-print-none">
-          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L19" class="edit-link">Edit this page</a>
+          <a href="https://github.com/inexin/Egami/blob/main/src/Egami/Operations/CubeFile.cs/#L20" class="edit-link">Edit this page</a>
         </div>
 
 

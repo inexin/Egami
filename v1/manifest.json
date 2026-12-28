@@ -15669,7 +15669,7 @@
       "Uid": null,
       "IsMRef": true,
       "Title": "Egami.Operations.CubeFile",
-      "Summary": "<p sourcefile=\"api/Egami.Operations.CubeFile.yml\" sourcestartlinenumber=\"1\">Reads and writes .cube LUT files: the Adobe Cube LUT Specification 1.0 (a 1D or a 3D table, with TITLE, DOMAIN_MIN and\nDOMAIN_MAX), and DaVinci Resolve's variant with a 1D shaper before the 3D table (LUT_1D_INPUT_RANGE and LUT_3D_INPUT_RANGE).</p>\n"
+      "Summary": "<p sourcefile=\"api/Egami.Operations.CubeFile.yml\" sourcestartlinenumber=\"1\">Reads and writes .cube LUT files: the Adobe Cube LUT Specification 1.0 (a 1D or a 3D table, with TITLE, DOMAIN_MIN and\nDOMAIN_MAX), and DaVinci Resolve's variant with a 1D shaper before the 3D table or a 1D table alone, with LUT_1D_INPUT_RANGE and\nLUT_3D_INPUT_RANGE.</p>\n"
     },
     {
       "type": "ManagedReference",

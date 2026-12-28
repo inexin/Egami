@@ -128,7 +128,9 @@ using Raster covered = photo.Derive(ops =&gt; ops.Cover(400, 400, Anchor.Top), C
 </tr>
 </tbody>
 </table>
-<p><code>Cover</code> reads only the part it keeps: nothing is cropped first.</p>
+<p><code>Cover</code> reads only the part it keeps: nothing is cropped first. A crop followed by a resize to the crop's own size copies it.</p>
+<p>Half and float rasters keep HDR values through a resize. Where the pixels read go past 0..1, the result may too, but a filter's
+overshoot never goes past their range.</p>
 <h2 id="filters-and-linear-light">Filters and linear light</h2>
 <pre><code class="lang-csharp">// Lanczos3 is sharper than the default Bicubic; Nearest keeps hard pixel edges (pixel art, masks).
 using Raster sharp = photo.Derive(ops =&gt; ops.Resize(200, 0, ResampleFilter.Lanczos3), Ct);

@@ -412,7 +412,7 @@ Console.WriteLine($"Chroma planes are {frame.U!.Width}×{frame.U.Height}");</cod
 
   <h3 id="Egami_YuvRaster_AutoOrient_Egami_Metadata_ImageOrientation_" data-uid="Egami.YuvRaster.AutoOrient(Egami.Metadata.ImageOrientation)">
   AutoOrient(ImageOrientation)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L53"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L55"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new raster turned and mirrored upright from a picture stored as <code class="paramref">orientation</code> says, as
@@ -1128,7 +1128,7 @@ using YuvRaster&lt;byte&gt; small = frame.Fit(1280, 720, enlarge: false, divisib
 
   <h3 id="Egami_YuvRaster_FlipHorizontal" data-uid="Egami.YuvRaster.FlipHorizontal">
   FlipHorizontal()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L32"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L34"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new raster mirrored left to right, plane by plane. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Rotate_System_Int32_">Rotate(int)</a> for chroma siting.</p>
@@ -1167,7 +1167,7 @@ using YuvRaster&lt;byte&gt; small = frame.Fit(1280, 720, enlarge: false, divisib
 
   <h3 id="Egami_YuvRaster_FlipVertical" data-uid="Egami.YuvRaster.FlipVertical">
   FlipVertical()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L37"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L39"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new raster mirrored top to bottom, plane by plane. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Rotate_System_Int32_">Rotate(int)</a> for chroma siting.</p>
@@ -1766,8 +1766,8 @@ planes.Save("copy.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new raster with every plane resized by <code class="paramref">filter</code>, as a <a class="xref" href="Egami.Pixels.Gray8.html">Gray8</a> or <a class="xref" href="Egami.Pixels.Gray16.html">Gray16</a>
-resize would, keeping the chroma format, siting and color. Samples are clamped to the bit depth, since some filters
-overshoot. Scaling planes before converting costs half as much at 4:2:0 as scaling RGB after.</p>
+resize would, keeping the chroma format, siting and color. Chroma is resampled so that each sample stays where the siting puts
+it on the luma, also at odd sizes. Samples are clamped to the bit depth, since some filters overshoot. Scaling planes before converting costs half as much at 4:2:0 as scaling RGB after.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -1902,14 +1902,16 @@ rgb.Apply(ops =&gt; ops.Rotate(30));</code></pre>
 
   <h3 id="Egami_YuvRaster_Rotate_System_Int32_" data-uid="Egami.YuvRaster.Rotate(System.Int32)">
   Rotate(int)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L27"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.Orientation.cs/#L29"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Returns a new raster turned clockwise by a multiple of 90°, plane by plane, with no conversion and no filtering of luma or
 alpha. A quarter turn swaps the width and height. 4:2:0, 4:4:4, 4:0:0 and 4:1:0 chroma turns exactly; 4:2:2 and 4:1:1
 chroma, subsampled across only, is turned and then resampled to the new raster's chroma size, since no chroma format
-subsamples down only. Chroma siting is kept as it is, so a picture with an odd width or height can shift its chroma by
-half a chroma sample.</p>
+subsamples down only. Chroma siting is kept as it is and the chroma samples are not filtered, so chroma can move
+against luma: by half a chroma sample along a mirrored axis where centered chroma has an odd width or height, or where
+co-sited chroma (<a class="xref" href="Egami.Pixels.ChromaSiting.html#Egami_Pixels_ChromaSiting_Left">Left</a> across, <a class="xref" href="Egami.Pixels.ChromaSiting.html#Egami_Pixels_ChromaSiting_TopLeft">TopLeft</a> both ways) has an even one, and
+by a quarter turn of <a class="xref" href="Egami.Pixels.ChromaSiting.html#Egami_Pixels_ChromaSiting_Left">Left</a> planes.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -1969,14 +1971,18 @@ using YuvRaster&lt;byte&gt; mirrored = frame.FlipHorizontal();</code></pre>
 
   <h3 id="Egami_YuvRaster_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_" data-uid="Egami.YuvRaster.Save(System.IO.Stream,Egami.Formats.FormatInfo,Egami.Formats.WriterOptions)">
   Save(Stream, FormatInfo, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L158"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L162"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes the picture in <code class="paramref">format</code>. JPEG encodes the planes straight, with no color conversion or chroma
 downsampling, when they are 8-bit BT.601 at full range (4:2:0, 4:2:2 and 4:4:4 keep their sampling, 4:0:0 is gray); other
 planes are converted to that first, 4:1:1 to 4:2:2 and 4:1:0 to 4:2:0. AVIF encodes planes of 8, 10 or 12 bits straight,
 their matrix, range and chroma siting written into the file, and alpha as an alpha item; AV1 has no 4:1:1 or 4:1:0, and codes
-the identity matrix at 4:4:4 only, so those (and 4:2:0 or 4:2:2 planes with the identity matrix) are saved from RGB. Planes
+the identity matrix at 4:4:4 only, so those (and 4:2:0 or 4:2:2 planes with the identity matrix) are saved from RGB.
+So are planes saved with AVIF options they cannot be written straight with: a <code>TargetSize</code>, a <code>Chroma</code> or
+<code>BitDepth</code> other than the planes', <code>Progressive</code>, <code>Layers</code> or <code>FilmGrainDenoise</code>. The writer then
+chooses the file's matrix, range and chroma siting, as for any raster, and the planes' samples are not kept exactly; the
+planes' chroma format and depth are kept unless the options name others. Planes
 wider or taller than 65536, the most one AV1 frame holds, are written as a grid. Other formats are saved from
 <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_ToRaster_Egami_YuvConvertOptions_">ToRaster(YuvConvertOptions?)</a>.</p>
 </div>
@@ -2035,7 +2041,7 @@ planes.Save("copy.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_YuvRaster_Save_System_IO_Stream_System_String_Egami_Formats_WriterOptions_" data-uid="Egami.YuvRaster.Save(System.IO.Stream,System.String,Egami.Formats.WriterOptions)">
   Save(Stream, string, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L230"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L250"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes the picture in the registered format with this name or file extension. See <a class="xref" href="Egami.YuvRaster.html#Egami_YuvRaster_Save_System_IO_Stream_Egami_Formats_FormatInfo_Egami_Formats_WriterOptions_">Save(Stream, FormatInfo, WriterOptions?)</a>.</p>
@@ -2092,7 +2098,7 @@ planes.Save("copy.jpg", new JpegWriterOptions { Quality = 90 });</code></pre>
 
   <h3 id="Egami_YuvRaster_Save_System_String_Egami_Formats_WriterOptions_" data-uid="Egami.YuvRaster.Save(System.String,Egami.Formats.WriterOptions)">
   Save(string, WriterOptions?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L248"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami/Yuv/YuvRaster.IO.cs/#L268"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Encodes the picture to a file, choosing the format from the extension. An existing file is replaced; if encoding fails,
