@@ -1,3 +1,5 @@
+using System.Diagnostics;
+using System.Globalization;
 using System.Numerics;
 using System.Text;
 
@@ -392,6 +394,31 @@ public class OcrTests
         LimitExceededException exceeded = await Assert.ThrowsAsync<LimitExceededException>(() => engine.RecognizeAsync(new OcrRequest(image), Ct));
 
         Assert.Equal("MaxBytes", exceeded.LimitName);
+    }
+
+    [Fact]
+    public async Task AStoppedProgramHasEndedWhenTheCallReturns()
+    {
+        SkipWithoutShell();
+        string folder = Directory.CreateTempSubdirectory("egami-ocr-test-").FullName;
+        try
+        {
+            string id = Path.Combine(folder, "id");
+            CommandOcrEngine engine = new(Shell($"echo $$ > '{id}'; exec yes"), new CommandOcrOptions { Read = new OcrReadOptions { MaxBytes = 1000 } });
+            using Raster<Rgba8> image = Raster.Create<Rgba8>(8, 8);
+
+            for (int run = 0; run < 20; run++)
+            {
+                await Assert.ThrowsAsync<LimitExceededException>(() => engine.RecognizeAsync(new OcrRequest(image), Ct));
+
+                int process = int.Parse(File.ReadAllText(id), CultureInfo.InvariantCulture);
+                Assert.Throws<ArgumentException>(() => Process.GetProcessById(process));
+            }
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
     }
 
     [Fact]
