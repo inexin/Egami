@@ -11,6 +11,9 @@ internal abstract class OdgItem
 {
     /// <summary>Gets or sets the layer the item is on (draw:layer), or null for the default layer.</summary>
     public string? Layer { get; set; }
+
+    /// <summary>Gets or sets a value indicating whether the item, or one in it, has a field a page fills in.</summary>
+    public bool HasFields { get; set; }
 }
 
 /// <summary>A group of items (draw:g, draw:a), drawn in order.</summary>
@@ -234,6 +237,34 @@ internal sealed class OdgParagraph
 /// the page puts in its own.
 /// </summary>
 internal sealed record OdgRun(string Text, OdgRunStyle Style, OdgField Field = OdgField.None, string? NumberFormat = null);
+
+/// <summary>What a page's fields show: its number, the number of pages and its name.</summary>
+internal sealed record OdgPageFields(int Number, int Count, string Name)
+{
+    /// <summary>The text a run shows on the page.</summary>
+    public string Value(OdgRun run) => run.Field switch
+    {
+        OdgField.PageNumber => OdgReader.Numeral(Number, run.NumberFormat ?? "1"),
+        OdgField.PageCount => OdgReader.Numeral(Count, run.NumberFormat ?? "1"),
+        OdgField.PageName when Name.Length > 0 => Name,
+        _ => run.Text,
+    };
+
+    /// <summary>The item with the page's values in its fields: a copy of what holds one, else the item itself.</summary>
+    public OdgItem Fill(OdgItem item)
+    {
+        if (item.HasFields && item is OdgGroup group)
+        {
+            OdgGroup copy = new() { Layer = group.Layer, Clip = group.Clip };
+            copy.Items.AddRange(group.Items.Select(Fill));
+            return copy;
+        }
+
+        return item.HasFields && item is OdgShape { Text: { } text } shape
+            ? shape.With(text.With([.. text.Paragraphs.Select(p => p.With([.. p.Runs.Select(r => r with { Text = Value(r) })]))]))
+            : item;
+    }
+}
 
 /// <summary>A field that shows something of the page.</summary>
 internal enum OdgField

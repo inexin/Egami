@@ -397,7 +397,7 @@ internal sealed partial class OdgReader
     }
 
     /// <summary>A list number in a style:num-format: 1, a, A, i or I.</summary>
-    private static string Numeral(int value, string format)
+    internal static string Numeral(int value, string format)
     {
         switch (format)
         {

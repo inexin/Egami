@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 using Egami.Drawing;
 using Egami.Operations;
@@ -30,8 +31,11 @@ internal static class SvgFilterRenderer
 
     private const int BytesPerPixel = 16;
 
-    /// <summary>The largest radius one dilate or erode takes.</summary>
-    private const int MaxRadius = 1000;
+    /// <summary>
+    /// The largest radius, and the longest row, feMorphology hands to the raster's dilate and erode; past either it runs its own
+    /// running extreme, whose time and memory do not grow with the radius.
+    /// </summary>
+    private const int MaxRadius = 1000, MaxRow = 1 << 16;
 
     public static void Draw(Canvas canvas, SvgFilter filter, Action<Canvas> content, SvgRenderOptions options, int depth)
     {
@@ -241,6 +245,51 @@ internal static class SvgFilterRenderer
             return new Plan(lastUse, work, most);
         }
     }
+
+    /// <summary>
+    /// A rectangle's dilation or erosion in place, per channel: along the rows and then down the columns, each pixel the largest
+    /// or smallest within the radius, the edge pixels repeating.
+    /// </summary>
+    private static void RunningExtremes(Span<Vector4> pixels, int width, int height, int rx, int ry, bool max)
+    {
+        Vector4[] suffix = new Vector4[Math.Max(rx > 0 ? width : 0, ry > 0 ? height : 0)];
+        for (int y = 0; rx > 0 && y < height; y++)
+        {
+            RunningExtreme(pixels[(y * width)..], 1, width, rx, max, suffix);
+        }
+
+        for (int x = 0; ry > 0 && x < width; x++)
+        {
+            RunningExtreme(pixels[x..], width, height, ry, max, suffix);
+        }
+    }
+
+    // Van Herk and Gil-Werman over one line: in segments as long as the window, the extremes from each pixel to its segment's
+    // end and from the segment's start to the window's last pixel give any window as the extreme of two.
+    private static void RunningExtreme(Span<Vector4> line, int stride, int count, int radius, bool max, Vector4[] suffix)
+    {
+        int window = (2 * radius) + 1;
+        for (int i = count - 1; i >= 0; i--)
+        {
+            Vector4 v = line[i * stride];
+            suffix[i] = i == count - 1 || (i + 1) % window == 0 ? v : Extreme(v, suffix[i + 1], max);
+        }
+
+        Vector4 prefix = default;
+        for (int i = 0, next = 0; i < count; i++)
+        {
+            // The window's pixels from i on are read before any of them is written.
+            int first = Math.Max(0, i - radius), last = Math.Min(count - 1, i + radius);
+            for (; next <= last; next++)
+            {
+                prefix = next % window == 0 ? line[next * stride] : Extreme(prefix, line[next * stride], max);
+            }
+
+            line[i * stride] = first / window != last / window ? Extreme(suffix[first], prefix, max) : first % window == 0 ? prefix : suffix[first];
+        }
+    }
+
+    private static Vector4 Extreme(Vector4 a, Vector4 b, bool max) => max ? Vector4.Max(a, b) : Vector4.Min(a, b);
 
     /// <summary>Runs operations on a raster wrapped around an array and copies the result back (an operation may replace the pixels).</summary>
     private static void Operate(Raster<RgbaF32> raster, RgbaF32[] pixels, Action<RasterOps> build)
@@ -502,22 +551,21 @@ internal static class SvgFilterRenderer
                 case SvgMorphology morphology:
                     {
                         RgbaF32[] pixels = Copy(morphology.In, linear);
-                        // A radius past the raster's side changes nothing more; a large one is applied in steps.
+                        // A radius past the raster's side changes nothing more.
                         int rx = (int)Math.Clamp(MathF.Round(morphology.RadiusX * frame.Sx), 0, W), ry = (int)Math.Clamp(MathF.Round(morphology.RadiusY * frame.Sy), 0, H);
                         if (rx <= 0 && ry <= 0)
                         {
                             return pixels;
                         }
 
-                        using Raster<RgbaF32> r = Wrap(pixels);
-                        while (rx > 0 || ry > 0)
+                        if (rx > MaxRadius || ry > MaxRadius || W > MaxRow)
                         {
-                            int stepX = Math.Min(rx, MaxRadius), stepY = Math.Min(ry, MaxRadius);
-                            Operate(r, pixels, ops => _ = morphology.Dilate ? ops.Dilate(stepX, stepY) : ops.Erode(stepX, stepY));
-                            rx -= stepX;
-                            ry -= stepY;
+                            RunningExtremes(MemoryMarshal.Cast<RgbaF32, Vector4>(pixels.AsSpan()), W, H, rx, ry, morphology.Dilate);
+                            return pixels;
                         }
 
+                        using Raster<RgbaF32> r = Wrap(pixels);
+                        Operate(r, pixels, ops => _ = morphology.Dilate ? ops.Dilate(rx, ry) : ops.Erode(rx, ry));
                         return pixels;
                     }
 
