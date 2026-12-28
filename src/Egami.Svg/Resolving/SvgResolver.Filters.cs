@@ -795,7 +795,7 @@ internal sealed partial class SvgResolver
                             return false;
                         }
 
-                        degrees = (float)angle.Degrees;
+                        degrees = Filtered(angle.Degrees);
                     }
 
                     primitive = new SvgColorMatrix(none, false, SvgFilterInput.Graphic, HueRotate(degrees));

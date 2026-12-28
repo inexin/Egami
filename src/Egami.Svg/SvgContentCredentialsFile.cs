@@ -70,7 +70,15 @@ internal sealed class SvgContentCredentialsFile
     internal (long Start, long Length)? ManifestText() =>
         Manifests.Count == 1 && !Manifests[0].SelfClosing ? (Manifests[0].ContentStart, Manifests[0].CloseStart - Manifests[0].ContentStart) : null;
 
-    private sealed record Open(string Name, int Start, int StartTagEnd, int Depth);
+    private sealed record Open(string Name, int Start, int StartTagEnd, int Depth)
+    {
+        /// <summary>Gets whether the element is a <c>metadata</c> element.</summary>
+        internal bool IsMetadata { get; } = LocalName(Name) == "metadata";
+    }
+
+    // What each open start tag declares, read once however many manifest elements ask: by where the tag starts, each prefix
+    // ("" for none) and whether it is bound to the C2PA namespace.
+    private Dictionary<int, Dictionary<string, bool>>? _declarations;
 
     private void Scan()
     {
@@ -203,17 +211,38 @@ internal sealed class SvgContentCredentialsFile
     /// <summary>Whether a prefix ("" for none) on a tag means the C2PA namespace, by its own declarations or those around it.</summary>
     private bool InC2pa(Span span, string prefix, List<Open> around)
     {
-        for (int i = around.Count; i >= 0; i--)
+        (bool toC2pa, bool elsewhere) = Binds(Encoding.UTF8.GetString(_bytes, span.Start, span.StartTagEnd - span.Start), prefix);
+        if (toC2pa || elsewhere)
         {
-            (int start, int end) = i == around.Count ? (span.Start, span.StartTagEnd) : (around[i].Start, around[i].StartTagEnd);
-            (bool toC2pa, bool elsewhere) = Binds(Encoding.UTF8.GetString(_bytes, start, end - start), prefix);
-            if (toC2pa || elsewhere)
+            return toC2pa;
+        }
+
+        for (int i = around.Count - 1; i >= 0; i--)
+        {
+            if (Declarations(around[i]).TryGetValue(prefix, out bool bound))
             {
-                return toC2pa;
+                return bound;
             }
         }
 
         return false;
+    }
+
+    private Dictionary<string, bool> Declarations(Open open)
+    {
+        _declarations ??= [];
+        if (!_declarations.TryGetValue(open.Start, out Dictionary<string, bool>? declared))
+        {
+            declared = new Dictionary<string, bool>(StringComparer.Ordinal);
+            foreach (Match match in Declaration.Matches(Encoding.UTF8.GetString(_bytes, open.Start, open.StartTagEnd - open.Start)))
+            {
+                declared.TryAdd(match.Groups[1].Value, Value(match) == Namespace);
+            }
+
+            _declarations.Add(open.Start, declared);
+        }
+
+        return declared;
     }
 
     private void Close(int depth, Span span, List<Open> around)
@@ -223,7 +252,7 @@ internal sealed class SvgContentCredentialsFile
         {
             Metadata = span;
         }
-        else if (depth == 2 && local == "manifest" && around.Count > 0 && LocalName(around[^1].Name) == "metadata")
+        else if (depth == 2 && local == "manifest" && around.Count > 0 && around[^1].IsMetadata)
         {
             string prefix = span.Name.Contains(':', StringComparison.Ordinal) ? span.Name[..span.Name.IndexOf(':', StringComparison.Ordinal)] : "";
             if (InC2pa(span, prefix, around))
@@ -287,13 +316,14 @@ internal sealed class SvgContentCredentialsFile
         {
             if (match.Groups[1].Value == prefix)
             {
-                string value = match.Groups[2].Success ? match.Groups[2].Value : match.Groups[3].Value;
-                return value == Namespace ? (true, false) : (false, true);
+                return Value(match) == Namespace ? (true, false) : (false, true);
             }
         }
 
         return (false, false);
     }
+
+    private static string Value(Match match) => match.Groups[2].Success ? match.Groups[2].Value : match.Groups[3].Value;
 
     private static readonly Regex Declaration = new(
         """\sxmlns(?::([^\s=]+))?\s*=\s*(?:"([^"]*)"|'([^']*)')""", RegexOptions.CultureInvariant | RegexOptions.NonBacktracking);

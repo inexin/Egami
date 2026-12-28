@@ -161,7 +161,7 @@ internal sealed partial class SvgResolver
             }
 
             Paint? paint = ResolvePaint(spec, style, opacity, bounds ?? RectF.Empty, null, ctx);
-            return paint is null || paint is SolidPaint || toContent.IsIdentity ? paint : paint with { LocalMatrix = paint.LocalMatrix * toContent };
+            return toContent.IsIdentity ? paint : InSpace(paint, toContent);
         }
 
         return new SvgContextPaint(Resolve(style.Fill, style.FillOpacity, context), Resolve(style.Stroke, style.StrokeOpacity, context));

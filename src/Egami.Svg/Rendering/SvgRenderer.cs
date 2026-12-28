@@ -263,7 +263,7 @@ internal static class SvgRenderer
 
         // A non-scaling stroke is drawn in device pixels: the path goes to the device, the paint keeps its user space.
         Matrix3x2 matrix = canvas.Matrix;
-        if (!SvgLimits.HasFiniteElements(paint.LocalMatrix * matrix) || !SvgLimits.IsSane(node.Bounds))
+        if (!SvgLimits.HasFiniteElements(paint.LocalMatrix * matrix) || !SvgLimits.IsSane(node.Bounds) || !StaysFinite(node.Path, matrix))
         {
             return;
         }
@@ -272,6 +272,21 @@ internal static class SvgRenderer
         canvas.ResetMatrix();
         canvas.StrokePath(node.Path.Transform(matrix), stroke, paint with { LocalMatrix = paint.LocalMatrix * matrix });
         canvas.RestoreToCount(count);
+    }
+
+    // Whether every point of a path, control points too, is still finite in device pixels.
+    private static bool StaysFinite(Path path, Matrix3x2 matrix)
+    {
+        foreach (Vector2 point in path.Points)
+        {
+            Vector2 device = Vector2.Transform(point, matrix);
+            if (!float.IsFinite(device.X) || !float.IsFinite(device.Y))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static void Markers(Canvas canvas, SvgPath node, SvgRenderOptions options, int depth)

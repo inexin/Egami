@@ -115,19 +115,16 @@ internal static partial class SvgTextLayout
             for (int r = _replaced.Count - 1; r >= 0; r--)
             {
                 (Cluster c, int next) = _replaced[r];
-                if (_covered[c.Index] == _span)
-                {
-                    Remove(c);
-                    continue;
-                }
-
+                // A cluster put in before may cover this one's start but not all its characters: what the shaping has from
+                // where that one ends still goes in.
+                bool covered = _covered[c.Index] == _span;
                 own.Clear();
-                for (int i = shaped.At(c.Index); i < shaped.Logical.Length && shaped.Logical[i].Index < next; i++)
+                for (int i = shaped.At(covered ? reached : c.Index); i < shaped.Logical.Length && shaped.Logical[i].Index < next; i++)
                 {
                     own.Add(shaped.Logical[i]);
                 }
 
-                if (own.Count == 0 && shaped.At(c.Index) is int after and > 0)
+                if (!covered && own.Count == 0 && shaped.At(c.Index) is int after and > 0)
                 {
                     // A cluster of the shaping that started before and covers this one.
                     own.Add(shaped.Logical[shaped.At(shaped.Logical[after - 1].Index)]);
@@ -135,6 +132,11 @@ internal static partial class SvgTextLayout
 
                 if (own.Count == 0)
                 {
+                    if (covered)
+                    {
+                        Remove(c);
+                    }
+
                     continue;
                 }
 

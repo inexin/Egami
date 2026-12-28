@@ -1,3 +1,4 @@
+using System.Collections;
 using System.Numerics;
 using System.Xml.Linq;
 
@@ -66,6 +67,7 @@ internal sealed partial class OdgReader
     private long _textCharacters;
     private int _elements;
     private int _depth;
+    private readonly Dictionary<IReadOnlyList<OdgItem>, FieldText> _masterFields = new(ReferenceEqualityComparer.Instance);
 
     private OdgReader(OdfPackage package, OdgReport report, EgamiContext context)
     {
@@ -212,13 +214,25 @@ internal sealed partial class OdgReader
         ReadShapes(page, OdgStyles.ContentScope, result.Items);
         if (_hasFields)
         {
-            PageFields fields = new((_report.Page ?? 0) + 1, pages, result.Name ?? "");
-            result.MasterItems = WithFields(result.MasterItems, fields);
-            IReadOnlyList<OdgItem> own = WithFields(result.Items, fields);
-            if (own != result.Items)
+            OdgPageFields fields = new((_report.Page ?? 0) + 1, pages, result.Name ?? "");
+            if (!_masterFields.TryGetValue(result.MasterItems, out FieldText? masterText))
             {
-                result.Items.Clear();
-                result.Items.AddRange(own);
+                _masterFields.Add(result.MasterItems, masterText = FieldTextOf(result.MasterItems));
+            }
+
+            TakeFieldText(masterText, fields);
+            TakeFieldText(FieldTextOf(result.Items), fields);
+
+            // The page's own items take its values now. A master page's are shared by its pages: each is filled when it is
+            // read, so that no page keeps a copy of the list.
+            if (masterText.Any)
+            {
+                result.MasterItems = new FilledItems(result.MasterItems, fields);
+            }
+
+            for (int i = 0; i < result.Items.Count; i++)
+            {
+                result.Items[i] = fields.Fill(result.Items[i]);
             }
         }
 
@@ -233,58 +247,91 @@ internal sealed partial class OdgReader
         return result;
     }
 
-    /// <summary>What a page's fields show: its number, the number of pages and its name.</summary>
-    private readonly record struct PageFields(int Number, int Count, string Name);
-
-    /// <summary>
-    /// The items with a page's numbers in their fields. A master page's items are read once and shared by its pages, so what
-    /// holds a field is copied for each page; the rest, and the list when nothing holds one, stays as it is.
-    /// </summary>
-    private IReadOnlyList<OdgItem> WithFields(IReadOnlyList<OdgItem> items, PageFields fields)
+    /// <summary>A master page's items as one page shows them: what holds a field is copied each time it is asked for.</summary>
+    private sealed class FilledItems(IReadOnlyList<OdgItem> items, OdgPageFields fields) : IReadOnlyList<OdgItem>
     {
-        List<OdgItem>? changed = null;
-        for (int i = 0; i < items.Count; i++)
-        {
-            OdgItem item = items[i];
-            OdgItem made = item;
-            if (item is OdgGroup group)
-            {
-                IReadOnlyList<OdgItem> inner = WithFields(group.Items, fields);
-                if (inner != group.Items)
-                {
-                    OdgGroup copy = new() { Layer = group.Layer, Clip = group.Clip };
-                    copy.Items.AddRange(inner);
-                    made = copy;
-                }
-            }
-            else if (item is OdgShape { Text: { } text } shape && text.Paragraphs.Exists(p => p.Runs.Exists(r => r.Field != OdgField.None)))
-            {
-                made = shape.With(text.With([.. text.Paragraphs.Select(p => p.With([.. p.Runs.Select(r => Filled(r, fields))]))]));
-            }
+        public int Count => items.Count;
 
-            if (made != item)
+        public OdgItem this[int index] => fields.Fill(items[index]);
+
+        public IEnumerator<OdgItem> GetEnumerator()
+        {
+            for (int i = 0; i < Count; i++)
             {
-                changed ??= [.. items];
-                changed[i] = made;
+                yield return this[i];
             }
         }
 
-        return changed ?? items;
+        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
     }
 
-    private OdgRun Filled(OdgRun run, PageFields fields)
+    /// <summary>
+    /// The text of items' shapes that hold a field, as much as a page shows of it: the characters that are the same on every
+    /// page, the runs that show a number, and the runs that show the page's name.
+    /// </summary>
+    private sealed class FieldText
     {
-        string value = run.Field switch
-        {
-            OdgField.PageNumber => Numeral(fields.Number, run.NumberFormat ?? "1"),
-            OdgField.PageCount => Numeral(fields.Count, run.NumberFormat ?? "1"),
-            OdgField.PageName when fields.Name.Length > 0 => fields.Name,
-            _ => run.Text,
-        };
+        public bool Any;
+        public long Characters;
+        public List<OdgRun> Numbers { get; } = [];
+        public long Names;
+        public long SavedNames;
+    }
 
-        // Each page keeps its own copy of the runs, so each counts.
-        TakeText(value.Length);
-        return run with { Text = value };
+    private static FieldText FieldTextOf(IReadOnlyList<OdgItem> items)
+    {
+        FieldText text = new();
+        text.Any = Gather(items, text);
+        return text;
+    }
+
+    // Adds up what the items' fields need and marks the items that hold one; returns whether any does.
+    private static bool Gather(IReadOnlyList<OdgItem> items, FieldText found)
+    {
+        bool any = false;
+        foreach (OdgItem item in items)
+        {
+            if (item is OdgGroup group)
+            {
+                group.HasFields = Gather(group.Items, found);
+                any |= group.HasFields;
+            }
+            else if (item is OdgShape { Text: { } text } && text.Paragraphs.Exists(p => p.Runs.Exists(r => r.Field != OdgField.None)))
+            {
+                item.HasFields = any = true;
+                foreach (OdgParagraph paragraph in text.Paragraphs)
+                {
+                    foreach (OdgRun run in paragraph.Runs)
+                    {
+                        if (run.Field is OdgField.PageNumber or OdgField.PageCount)
+                        {
+                            found.Numbers.Add(run);
+                        }
+                        else if (run.Field == OdgField.PageName)
+                        {
+                            found.Names++;
+                            found.SavedNames += run.Text.Length;
+                        }
+                        else
+                        {
+                            found.Characters += run.Text.Length;
+                        }
+                    }
+                }
+            }
+        }
+
+        return any;
+    }
+
+    // What every page shows counts for each, whether it keeps the copy or not.
+    private void TakeFieldText(FieldText text, OdgPageFields fields)
+    {
+        TakeText(text.Characters + (fields.Name.Length > 0 ? text.Names * fields.Name.Length : text.SavedNames));
+        foreach (OdgRun run in text.Numbers)
+        {
+            TakeText(fields.Value(run).Length);
+        }
     }
 
     /// <summary>Counts an element read, against the limit.</summary>
