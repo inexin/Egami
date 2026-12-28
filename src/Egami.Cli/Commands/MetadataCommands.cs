@@ -5,6 +5,8 @@ using Egami.Cli.Pipeline;
 using Egami.Cli.Steps;
 using Egami.Colors;
 using Egami.Formats;
+using Egami.Formats.Extended.Dds;
+using Egami.Formats.Extended.Ktx;
 using Egami.Formats.Jpeg;
 using Egami.Metadata;
 
@@ -332,8 +334,8 @@ internal static class MetadataCommands
 
         if (blocks.Contains("xmp"))
         {
+            // The packet alone: its parsed view is null for one that is not well-formed, and assigning null would empty it.
             to.Xmp = source.Xmp;
-            to.XmpData = source.XmpData;
         }
 
         if (blocks.Contains("iptc"))
@@ -373,6 +375,30 @@ internal static class MetadataCommands
         return blocks;
     }
 
+    // The block compression a DDS or KTX 2 file would be written with: the one --set names, else the source's own, which
+    // the writers keep. Null for other formats and for plain pixels.
+    private static string? BlockFormat(CliSession session, SaveSpec save, FormatInfo format, InputSource input)
+    {
+        if (format != DdsFormat.Info && format != Ktx2Format.Info)
+        {
+            return null;
+        }
+
+        if (!save.Settings.TryGetValue(WriterInfo.Normalize(format.Name) + ".format", out string? name))
+        {
+            using Raster image = input.Load(session, new ReaderOptions { Frames = ..1 });
+            name = image.Metadata.FormatDetails switch
+            {
+                DdsDetails dds => dds.FormatName,
+                KtxDetails ktx when format == Ktx2Format.Info => ktx.FormatName,
+                _ => null,
+            };
+        }
+
+        string[] blocks = ["BC", "ETC", "EAC", "ASTC", "UASTC"];
+        return name is not null && blocks.Any(prefix => name.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)) ? name : null;
+    }
+
     /// <summary>
     /// Refuses to write a lossy format again for a metadata edit, which would lose quality the user did not ask to lose, unless
     /// --reencode allows it (review R5).
@@ -386,10 +412,15 @@ internal static class MetadataCommands
 
         SaveSpec save = options.Save(result);
         (_, _, FormatInfo format) = Runner.Resolve(session, input, save, output, input.Probe(session).Format);
-        bool lossless = save.Common.TryGetValue("lossless", out string? value) && value == "true";
+        bool lossless = ValueParsers.IsOn(save.Common, "lossless");
         if (format == JpegFormat.Info || (!lossless && WriterInfo.Normalize(format.Name) is "webp" or "avif" or "jpegxl"))
         {
             throw new UsageException($"{input.File.Display}: writing {format.Name} again loses quality; add --reencode to allow it, or write a lossless format.");
+        }
+
+        if (BlockFormat(session, save, format, input) is { } block)
+        {
+            throw new UsageException($"{input.File.Display}: compressing {block} blocks again loses quality; add --reencode to allow it, or write a lossless format.");
         }
     }
 }

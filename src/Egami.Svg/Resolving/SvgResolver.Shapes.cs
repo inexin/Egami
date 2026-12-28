@@ -10,7 +10,7 @@ namespace Egami.Svg.Resolving;
 
 internal sealed partial class SvgResolver
 {
-    private Dictionary<(SvgLength[], SvgLength, SvgLengthContext), DashPattern?>? _dashes;
+    private Dictionary<(SvgLength[], SvgLength, SvgLengthContext, float), DashPattern?>? _dashes;
 
     /// <summary>A shape: its path, fill and stroke paints (paint servers resolved against its bounding box), stroke and markers.</summary>
     private SvgNode? Shape(SvgElement element, SvgStyle style, in SvgContext context)
@@ -51,7 +51,8 @@ internal sealed partial class SvgResolver
         Stroke? stroke = null;
         if (strokePaint is not null)
         {
-            stroke = StrokeOf(style, context.Lengths);
+            float scale = style.DashArray is null ? 1 : PathLengthScale(element, path);
+            stroke = StrokeOf(style, context.Lengths, scale);
             if (stroke is null)
             {
                 strokePaint = null;
@@ -80,8 +81,22 @@ internal sealed partial class SvgResolver
         return Decorate(node, element, style, context);
     }
 
+    /// <summary>
+    /// What distances given along an element's path are scaled by: its true length over its pathLength, or 1 without one.
+    /// </summary>
+    private float PathLengthScale(SvgElement element, Path path)
+    {
+        if (Attr(element, "pathLength") is not string text || !SvgLength.TryParse(text, out SvgLength given) || given.Unit != SvgUnit.None || !(given.Value > 0))
+        {
+            return 1;
+        }
+
+        float scale = new PathMeasure(path).TotalLength / given.Value;
+        return scale > 0 && SvgLimits.IsSane(scale) ? scale : 1;
+    }
+
     /// <summary>The stroke geometry, or null when the width is zero or the dashes draw nothing.</summary>
-    private Stroke? StrokeOf(SvgStyle style, in SvgLengthContext lengths)
+    private Stroke? StrokeOf(SvgStyle style, in SvgLengthContext lengths, float dashScale = 1)
     {
         float width = style.StrokeWidth.Value < 0 ? 0 : style.StrokeWidth.ToPixels(lengths, SvgAxis.Other);
         if (!(width > 0) || !SvgLimits.IsSane(width))
@@ -94,7 +109,7 @@ internal sealed partial class SvgResolver
             Cap = style.LineCap,
             Join = style.LineJoin,
             MiterLimit = Math.Min(style.MiterLimit, SvgLimits.MaxCoordinate),
-            Dash = style.DashArray is SvgLength[] array ? Dashes(array, style.DashOffset, lengths) : null,
+            Dash = style.DashArray is SvgLength[] array ? Dashes(array, style.DashOffset, lengths, dashScale) : null,
         };
     }
 
@@ -102,9 +117,9 @@ internal sealed partial class SvgResolver
     /// The dash pattern of a stroke-dasharray, made once for the shapes that inherit it: the array and offset as written and
     /// what their units resolve against.
     /// </summary>
-    private DashPattern? Dashes(SvgLength[] array, SvgLength offset, in SvgLengthContext lengths)
+    private DashPattern? Dashes(SvgLength[] array, SvgLength offset, in SvgLengthContext lengths, float scale)
     {
-        (SvgLength[], SvgLength, SvgLengthContext) key = (array, offset, lengths);
+        (SvgLength[], SvgLength, SvgLengthContext, float) key = (array, offset, lengths, scale);
         if ((_dashes ??= []).TryGetValue(key, out DashPattern? known))
         {
             return known;
@@ -115,7 +130,7 @@ internal sealed partial class SvgResolver
         float sum = 0;
         for (int i = 0; i < n; i++)
         {
-            intervals[i] = array[i % array.Length].ToPixels(lengths, SvgAxis.Other);
+            intervals[i] = array[i % array.Length].ToPixels(lengths, SvgAxis.Other) * scale;
             if (intervals[i] < 0 || !SvgLimits.IsSane(intervals[i]))
             {
                 intervals = [];
@@ -126,7 +141,7 @@ internal sealed partial class SvgResolver
         }
 
         // A pattern that sums to zero draws a solid line, as SVG says. An offset out of range counts as 0.
-        float phase = offset.ToPixels(lengths, SvgAxis.Other);
+        float phase = offset.ToPixels(lengths, SvgAxis.Other) * scale;
         return _dashes[key] = intervals.Length > 0 && sum > 0 && SvgLimits.IsSane(sum)
             ? new DashPattern(intervals, SvgLimits.IsSane(phase) ? phase : 0)
             : null;

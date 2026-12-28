@@ -119,12 +119,12 @@ internal static class GeoReport
         if (geo.Transform is { } t)
         {
             json.WriteStartObject("transform");
-            json.WriteNumber("originX", t.OriginX);
-            json.WriteNumber("originY", t.OriginY);
-            json.WriteNumber("pixelWidth", t.PixelWidth);
-            json.WriteNumber("pixelHeight", t.PixelHeight);
-            json.WriteNumber("rowRotation", t.RowRotation);
-            json.WriteNumber("columnRotation", t.ColumnRotation);
+            json.Number("originX", t.OriginX);
+            json.Number("originY", t.OriginY);
+            json.Number("pixelWidth", t.PixelWidth);
+            json.Number("pixelHeight", t.PixelHeight);
+            json.Number("rowRotation", t.RowRotation);
+            json.Number("columnRotation", t.ColumnRotation);
             json.WriteEndObject();
 
             // GDAL's six numbers in its order, from the image's top-left corner whatever the raster space, as gdalinfo shows them.
@@ -132,7 +132,7 @@ internal static class GeoReport
             json.WriteStartArray("geoTransform");
             foreach (double value in (ReadOnlySpan<double>)[origin.X, t.PixelWidth, t.RowRotation, origin.Y, t.ColumnRotation, t.PixelHeight])
             {
-                json.WriteNumberValue(value);
+                Value(json, value);
             }
 
             json.WriteEndArray();
@@ -148,12 +148,12 @@ internal static class GeoReport
         foreach (GeoTiePoint p in geo.TiePoints)
         {
             json.WriteStartObject();
-            json.WriteNumber("i", p.I);
-            json.WriteNumber("j", p.J);
-            json.WriteNumber("k", p.K);
-            json.WriteNumber("x", p.X);
-            json.WriteNumber("y", p.Y);
-            json.WriteNumber("z", p.Z);
+            json.Number("i", p.I);
+            json.Number("j", p.J);
+            json.Number("k", p.K);
+            json.Number("x", p.X);
+            json.Number("y", p.Y);
+            json.Number("z", p.Z);
             json.WriteEndObject();
         }
 
@@ -161,10 +161,10 @@ internal static class GeoReport
         if (geo.ModelBounds(width, height) is { } bounds)
         {
             json.WriteStartObject("bounds");
-            json.WriteNumber("minX", bounds.MinX);
-            json.WriteNumber("minY", bounds.MinY);
-            json.WriteNumber("maxX", bounds.MaxX);
-            json.WriteNumber("maxY", bounds.MaxY);
+            json.Number("minX", bounds.MinX);
+            json.Number("minY", bounds.MinY);
+            json.Number("maxX", bounds.MaxX);
+            json.Number("maxY", bounds.MaxY);
             json.WriteEndObject();
         }
         else
@@ -179,8 +179,8 @@ internal static class GeoReport
             {
                 GeoLatLong point = LatLong(geo, width, height, x, y)!.Value;
                 json.WriteStartObject(name);
-                json.WriteNumber("latitude", point.Latitude);
-                json.WriteNumber("longitude", point.Longitude);
+                json.Number("latitude", point.Latitude);
+                json.Number("longitude", point.Longitude);
                 json.WriteEndObject();
             }
 
@@ -235,7 +235,7 @@ internal static class GeoReport
                     {
                         foreach (double value in key.Doubles)
                         {
-                            json.WriteNumberValue(value);
+                            Value(json, value);
                         }
                     }
 
@@ -292,6 +292,19 @@ internal static class GeoReport
     }
 
     private static string Code(string kind, int code) => code == 32767 ? $"user-defined {kind}" : $"EPSG:{code.ToString(CultureInfo.InvariantCulture)}";
+
+    // JSON has no NaN or infinity, which a file may hold.
+    private static void Value(Utf8JsonWriter json, double value)
+    {
+        if (double.IsFinite(value))
+        {
+            json.WriteNumberValue(value);
+        }
+        else
+        {
+            json.WriteNullValue();
+        }
+    }
 
     private static GeoLatLong? LatLong(GeoReference geo, int width, int height, double x, double y) =>
         geo.PixelToModel(x * width, y * height) is { } model ? geo.ToLatLong(model) : null;

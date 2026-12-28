@@ -22,6 +22,25 @@ internal static class ColorGlyphDrawing
     public static bool IsColor(Font font, Typeface face, ushort glyph)
         => font.ColorGlyphs && (face.ColorFormats & ~ColorGlyphFormats.Svg) != 0 && face.HasColorGlyph(glyph);
 
+    /// <summary>Draws a blurred color glyph into an image, at no more than 1024 pixels a side, and the image onto the canvas.</summary>
+    private static void DrawAsImage(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, float sigma, Matrix3x2? glyphTransform)
+    {
+        // Room for a glyph that overhangs its em, and for the blur around it.
+        float size = font.Size, reach = 3 * sigma;
+        RectF area = RectF.FromEdges(origin.X - (0.5f * size) - reach, origin.Y - (1.5f * size) - reach, origin.X + (2 * size) + reach, origin.Y + (0.75f * size) + reach);
+        float scale = MathF.Min(2, 1024 / MathF.Max(area.Width, area.Height));
+        // Not disposed: the recorded call holds it.
+        Raster<PremulBgra8> image = Raster.Create<PremulBgra8>((int)MathF.Ceiling(area.Width * scale), (int)MathF.Ceiling(area.Height * scale));
+        using (RasterCanvas<PremulBgra8> pixels = image.CreateCanvas())
+        {
+            pixels.Scale(scale, scale);
+            pixels.Translate(-area.X, -area.Y);
+            Draw(pixels, font, face, glyph, origin, paint with { Blur = new MaskBlur(MathF.Min(sigma * scale, MaskBlur.MaxSigma)), BlendMode = BlendMode.SourceOver }, glyphTransform);
+        }
+
+        canvas.DrawImage(image, new RectF(area.X, area.Y, image.Width / scale, image.Height / scale), paint: new SolidPaint(Rgba8.Black) { BlendMode = paint.BlendMode });
+    }
+
     /// <summary>Draws a color glyph with its origin at a local point, at the font's size.</summary>
     public static void Draw(Canvas canvas, Font font, Typeface face, ColorGlyph glyph, Vector2 origin, Paint paint, Matrix3x2? glyphTransform = null)
     {
@@ -31,11 +50,31 @@ internal static class ColorGlyphDrawing
             return;
         }
 
-        int count = canvas.Save();
-        if (alpha < 1 || paint.BlendMode != BlendMode.SourceOver)
+        // The text's local coordinates, in which a paint that is not one color is given.
+        Matrix3x2 text = canvas.Matrix;
+        // A blurred paint blurs the finished glyph, and a text shadow is its shape in the shadow's color.
+        float sigma = paint.Blur is MaskBlur blur ? blur.Sigma : 0;
+        bool silhouette = paint is SolidPaint { Silhouette: true };
+
+        // A file holds no layer filter, so a picture being saved takes a blurred glyph as an image of it.
+        if (sigma > 0 && canvas is PictureRecorder { ExpandText: true })
         {
-            canvas.SaveLayer(new LayerOptions { Opacity = alpha, BlendMode = paint.BlendMode });
+            DrawAsImage(canvas, font, face, glyph, origin, paint, sigma, glyphTransform);
+            return;
         }
+
+        int count = canvas.Save();
+        if (alpha < 1 || paint.BlendMode != BlendMode.SourceOver || sigma > 0 || silhouette)
+        {
+            canvas.SaveLayer(new LayerOptions
+            {
+                Opacity = alpha,
+                BlendMode = paint.BlendMode,
+                Filter = sigma > 0 ? new Canvas.ShadowBlur(sigma).Apply : null,
+            });
+        }
+
+        int layered = canvas.Save();
 
         Apply(canvas, Matrix3x2.CreateTranslation(origin));
         if (glyphTransform is Matrix3x2 transform)
@@ -59,20 +98,29 @@ internal static class ColorGlyphDrawing
                     canvas.ClipRect(RectF.FromEdges(box.XMin, box.YMin, box.XMax, box.YMax));
                 }
 
-                paintGlyph.Paint.Accept(new Visitor(canvas, face, foreground, foregroundPaint));
+                paintGlyph.Paint.Accept(new Visitor(canvas, face, foreground, foregroundPaint, text));
                 break;
             case BitmapColorGlyph bitmap:
                 if (Decode(bitmap) is Raster<Rgba8> image)
                 {
-                    using (image)
+                    GlyphExtents b = bitmap.Bounds;
+                    var target = RectF.FromEdges(b.XMin * scale, -b.YMax * scale, b.XMax * scale, -b.YMin * scale);
+                    canvas.DrawImage(image, target, target.Width < image.Width ? s_shrinkSampling : s_growSampling);
+
+                    // A recording keeps the image it was given.
+                    if (canvas is not PictureRecorder)
                     {
-                        GlyphExtents b = bitmap.Bounds;
-                        var target = RectF.FromEdges(b.XMin * scale, -b.YMax * scale, b.XMax * scale, -b.YMin * scale);
-                        canvas.DrawImage(image, target, target.Width < image.Width ? s_shrinkSampling : s_growSampling);
+                        image.Dispose();
                     }
                 }
 
                 break;
+        }
+
+        if (silhouette)
+        {
+            canvas.RestoreToCount(layered);
+            canvas.DrawPaint(new SolidPaint(foreground) { BlendMode = BlendMode.SourceIn });
         }
 
         canvas.RestoreToCount(count);
@@ -186,8 +234,104 @@ internal static class ColorGlyphDrawing
 
     private static RgbaF32 Clamp(RgbaF32 c) => new(Math.Clamp(c.R, 0, 1), Math.Clamp(c.G, 0, 1), Math.Clamp(c.B, 0, 1), Math.Clamp(c.A, 0, 1));
 
+    // A circle of negative radius is not painted. A padded color line is cut where the radius passes zero; a repeating one is
+    // moved by whole periods to where the radius is positive. False when nothing is left to draw.
+    private static bool KeepPositiveRadii(ColorExtend extend, ref GradientStop[] stops, ref Vector2 c0, ref float r0, ref Vector2 c1, ref float r1)
+    {
+        double dr = (double)r1 - r0;
+        if (dr == 0)
+        {
+            return false;
+        }
+
+        double zero = -r0 / dr, from, to;
+        if (extend == ColorExtend.Pad)
+        {
+            (from, to) = dr > 0 ? (zero, zero < 1 ? 1 : zero + 1) : (zero > 0 ? 0 : zero - 1, zero);
+            stops = Cut(stops, extend, from, to)!;
+        }
+        else
+        {
+            double period = extend == ColorExtend.Reflect ? 2 : 1;
+            from = dr > 0 ? Math.Ceiling(zero / period) * period : Math.Floor((zero - 1) / period) * period;
+            to = from + 1;
+        }
+
+        // So far off that the circles' coordinates would lose their meaning.
+        if (!(Math.Abs(from) <= 1e6 && Math.Abs(to) <= 1e6))
+        {
+            return false;
+        }
+
+        Vector2 start = c0, move = c1 - c0;
+        double radius = r0;
+        (c0, c1) = (start + (move * (float)from), start + (move * (float)to));
+        (r0, r1) = ((float)Math.Max(0, radius + (dr * from)), (float)Math.Max(0, radius + (dr * to)));
+        return float.IsFinite(c0.LengthSquared()) && float.IsFinite(c1.LengthSquared()) && float.IsFinite(r0) && float.IsFinite(r1);
+    }
+
+    /// <summary>The most stops a color line is written out to.</summary>
+    private const int MaxCutStops = 4096;
+
+    /// <summary>
+    /// The colors of a line of stops from 0 to 1, extended as <paramref name="extend"/> says, between two positions on it, as stops
+    /// from 0 to 1; <see langword="null"/> when they would be more than <see cref="MaxCutStops"/>.
+    /// </summary>
+    private static GradientStop[]? Cut(GradientStop[] stops, ColorExtend extend, double from, double to)
+    {
+        double first = 0, last = 0;
+        if (extend != ColorExtend.Pad)
+        {
+            (first, last) = (Math.Floor(from), Math.Floor(to));
+            if (!((last - first + 1) * stops.Length <= MaxCutStops))
+            {
+                return null;
+            }
+        }
+
+        var line = new List<(double At, RgbaF32 Color)>();
+        for (int k = 0; k <= (int)(last - first); k++)
+        {
+            double period = first + k;
+            bool back = extend == ColorExtend.Reflect && period % 2 != 0;
+            for (int i = 0; i < stops.Length; i++)
+            {
+                GradientStop stop = stops[back ? stops.Length - 1 - i : i];
+                double at = period + (back ? 1 - stop.Offset : stop.Offset);
+                line.Add((line.Count > 0 ? Math.Max(at, line[^1].At) : at, stop.Color));
+            }
+        }
+
+        // At a hard edge the range starts with the later color and ends with the earlier one.
+        int after = line.FindLastIndex(s => s.At <= from), before = line.FindIndex(s => s.At >= to);
+        List<GradientStop> cut = [new(0, after < 0 ? line[0].Color : after == line.Count - 1 ? line[^1].Color : Between(line[after], line[after + 1], from))];
+        foreach ((double at, RgbaF32 color) in line)
+        {
+            if (at > from && at < to)
+            {
+                cut.Add(new GradientStop((float)((at - from) / (to - from)), color));
+            }
+        }
+
+        cut.Add(new(1, before < 0 ? line[^1].Color : before == 0 ? line[0].Color : Between(line[before - 1], line[before], to)));
+        return [.. cut];
+
+        // Premultiplied, as the gradient mixes them.
+        static RgbaF32 Between((double At, RgbaF32 Color) a, (double At, RgbaF32 Color) b, double at)
+        {
+            float u = (float)((at - a.At) / (b.At - a.At)), alpha = a.Color.A + ((b.Color.A - a.Color.A) * u);
+            if (!(alpha > 0))
+            {
+                return default;
+            }
+
+            float wa = a.Color.A * (1 - u) / alpha, wb = b.Color.A * u / alpha;
+            return new RgbaF32((a.Color.R * wa) + (b.Color.R * wb), (a.Color.G * wa) + (b.Color.G * wb), (a.Color.B * wa) + (b.Color.B * wb), alpha);
+        }
+    }
+
     /// <summary>Walks a paint graph, drawing each node with canvas calls in font units, y up.</summary>
-    private sealed class Visitor(Canvas canvas, Typeface face, RgbaF32 foreground, Paint? foregroundPaint) : IColorPaintVisitor
+    private sealed class Visitor(Canvas canvas, Typeface face, RgbaF32 foreground, Paint? foregroundPaint, Matrix3x2 text) : IColorPaintVisitor
     {
         public void VisitLayers(ColorLayersPaint paint)
         {
@@ -201,7 +345,11 @@ internal static class ColorGlyphDrawing
         {
             if (paint.Color.IsForeground && foregroundPaint is not null)
             {
+                // The paint keeps its place on the canvas; only the clip follows the paint graph.
+                int count = canvas.Save();
+                canvas.SetMatrix(text);
                 canvas.DrawPaint(foregroundPaint with { Opacity = Math.Clamp(paint.Color.Color.A, 0, 1) });
+                canvas.RestoreToCount(count);
                 return;
             }
 
@@ -234,6 +382,11 @@ internal static class ColorGlyphDrawing
             (GradientStop[] stops, float start, float end) = Normalize(paint.Line, foreground);
             Vector2 c0 = Vector2.Lerp(paint.Center0, paint.Center1, start), c1 = Vector2.Lerp(paint.Center0, paint.Center1, end);
             float r0 = paint.Radius0 + ((paint.Radius1 - paint.Radius0) * start), r1 = paint.Radius0 + ((paint.Radius1 - paint.Radius0) * end);
+            if ((r0 < 0 || r1 < 0) && !KeepPositiveRadii(paint.Line.Extend, ref stops, ref c0, ref r0, ref c1, ref r1))
+            {
+                return;
+            }
+
             canvas.DrawPaint(new ConicalGradient(c0, Math.Max(0, r0), c1, Math.Max(0, r1), stops) { Tile = Tile(paint.Line.Extend) });
         }
 
@@ -251,6 +404,14 @@ internal static class ColorGlyphDrawing
                 // Going clockwise: the same sweep counter-clockwise with the stops reversed.
                 (a0, a1) = (a1, a0);
                 stops = [.. stops.Reverse().Select(s => new GradientStop(1 - s.Offset, s.Color))];
+            }
+
+            // COLR samples a sweep from 0 up to 360 degrees only, where a SweepGradient's range may reach around: a line that
+            // passes either end is written out over the one turn.
+            if ((a0 < 0 || a1 > 360) && Cut(stops, paint.Line.Extend, -a0 / ((double)a1 - a0), (360.0 - a0) / ((double)a1 - a0)) is { } turn)
+            {
+                canvas.DrawPaint(new SweepGradient(paint.Center, 0, 360, turn));
+                return;
             }
 
             canvas.DrawPaint(new SweepGradient(paint.Center, a0, a1, stops) { Tile = Tile(paint.Line.Extend) });

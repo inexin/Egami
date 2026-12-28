@@ -5,6 +5,9 @@ namespace Egami.Operations.Resampling;
 /// <summary>The filter kernels, from their textbook definitions. Each takes a distance in source pixels at scale 1.</summary>
 internal static class ResampleKernels
 {
+    /// <summary>How far a computed distance may be from the true one; Box's half-open ends allow for it.</summary>
+    internal const double BoxTolerance = 1e-9;
+
     /// <summary>Returns how far from its center the kernel is non-zero, in source pixels at scale 1.</summary>
     internal static double Support(ResampleFilter filter)
     {
@@ -28,7 +31,8 @@ internal static class ResampleKernels
         {
             // Half-open, (−0.5, 0.5], so a source pixel exactly on the boundary between two outputs counts once, for the one on
             // its left, as ImageMagick and other libraries do.
-            return x > -0.5 && x <= 0.5 ? 1 : 0;
+            // A distance that is half a pixel but for rounding counts as exactly half, so no pixel is lost or counted twice.
+            return x > -0.5 + BoxTolerance && x <= 0.5 + BoxTolerance ? 1 : 0;
         }
 
         x = Math.Abs(x);
@@ -258,6 +262,9 @@ internal sealed class ResizeWeights : IDisposable
         }
     }
 
+    /// <summary>The most the rounded weights may miss their sum by, in 1.14 units, before the error is spread: half an 8-bit level.</summary>
+    private const int MaxRoundingError = 32;
+
     /// <summary>
     /// Rounds the weights to 1.14 fixed point so each output position sums to exactly <see cref="ResizeKernels.FixedOne"/> (the
     /// rounding error goes to the largest weight), laid out in interleaved tap pairs for <see cref="ResizeKernels.HorizontalFixed8"/>.
@@ -281,7 +288,24 @@ internal sealed class ResizeWeights : IDisposable
                 largest = Math.Abs(row[k]) > Math.Abs(row[largest]) ? k : largest;
             }
 
-            rounded[largest] += ResizeKernels.FixedOne - total;
+            if (Math.Abs(ResizeKernels.FixedOne - total) <= MaxRoundingError)
+            {
+                rounded[largest] += ResizeKernels.FixedOne - total;
+            }
+            else
+            {
+                // Many small weights: rounding the running sum instead keeps every stretch of taps within one unit of its share.
+                double running = 0;
+                int previous = 0;
+                for (int k = 0; k < row.Length; k++)
+                {
+                    running += row[k];
+                    int next = k == row.Length - 1 ? ResizeKernels.FixedOne : (int)Math.Round(running * ResizeKernels.FixedOne);
+                    rounded[k] = next - previous;
+                    previous = next;
+                }
+            }
+
             Span<short> target = table.AsSpan(i * groupStride * 16, groupStride * 16);
             for (int k = 0; k < row.Length; k++)
             {
@@ -351,12 +375,13 @@ internal sealed class ResizeWeights : IDisposable
         double support = ResampleKernels.Support(filter, stretch);
         int stride = Math.Min((int)Math.Ceiling(support * 2) + 1, high - low + 1);
         float[] weights = ArrayPool<float>.Shared.Rent(size * stride);
+        double tolerance = filter == ResampleFilter.Box ? ResampleKernels.BoxTolerance * stretch : 0;
         Span<double> buffer = stride <= 256 ? stackalloc double[stride] : new double[stride];
         for (int i = 0; i < size; i++)
         {
             double center = offset + ((i + 0.5) / scale) - 0.5;
-            int left = (int)Math.Ceiling(center - support);
-            int right = (int)Math.Floor(center + support);
+            int left = (int)Math.Ceiling(center - support - tolerance);
+            int right = (int)Math.Floor(center + support + tolerance);
             int start = Math.Clamp(left, low, high);
             int end = Math.Clamp(right, low, high);
             int n = end - start + 1;

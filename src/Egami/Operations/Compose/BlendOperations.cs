@@ -7,15 +7,19 @@ using Egami.Pixels;
 namespace Egami.Operations.Compose;
 
 /// <summary>Blends one constant color over every pixel with a <see cref="BlendMode"/>, in place.</summary>
-internal sealed class BlendColorOperation(Rgba8 color, BlendMode mode, float opacity, bool linear, Colors.LinearCurve? curve = null)
-    : IRasterOperation, ILinearLight, Scopes.IRunsOnViews
+internal sealed class BlendColorOperation(
+    Rgba8 color, BlendMode mode, float opacity, bool linear, Colors.LinearCurve? curve = null, Point origin = default)
+    : IRasterOperation, ILinearLight, Scopes.IRunsOnViews, Scopes.IAreaTranslatable
 {
     /// <summary>Gets the mode.</summary>
     internal BlendMode Mode => mode;
 
     public bool UsesLinearLight => linear;
 
-    public IRasterOperation WithCurve(Colors.LinearCurve curve) => new BlendColorOperation(color, mode, opacity, linear, curve);
+    public IRasterOperation WithCurve(Colors.LinearCurve curve) => new BlendColorOperation(color, mode, opacity, linear, curve, origin);
+
+    // Dissolve's pattern goes by image coordinates, so a view of an area says where it lies.
+    public IRasterOperation InArea(Rect area) => new BlendColorOperation(color, mode, opacity, linear, curve, new Point(origin.X + area.X, origin.Y + area.Y));
 
     public Size OutputSize(Size input)
     {
@@ -36,7 +40,7 @@ internal sealed class BlendColorOperation(Rgba8 color, BlendMode mode, float opa
         {
             for (int y = start; y < end; y++)
             {
-                rows.BlendSolid(color, input.Destination.Row(y), default, 0, y);
+                rows.BlendSolid(color, input.Destination.Row(y), default, origin.X, origin.Y + y);
             }
         });
     }

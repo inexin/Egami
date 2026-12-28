@@ -310,6 +310,8 @@ public abstract record class Gradient : Paint
     /// <summary>Returns the device-to-t mapping, or <see langword="null"/> when the gradient's geometry has no extent.</summary>
     internal abstract GradientGeometry? CreateGeometry(Matrix3x2 inverse);
 
+    internal bool IsInvertible(Matrix3x2 toDevice) => TryInverse(toDevice, out _);
+
     /// <summary>Returns the device-to-t mapping under a canvas transform, or <see langword="null"/> when there is none.</summary>
     internal GradientGeometry? CreateGeometryFor(Matrix3x2 toDevice) => TryInverse(toDevice, out Matrix3x2 inverse) ? CreateGeometry(inverse) : null;
 
@@ -509,7 +511,8 @@ public sealed record class ConicalGradient : Gradient
 
 /// <summary>
 /// A gradient around a center, as Skia's sweep gradient and CSS's conic-gradient: t goes from 0 at <see cref="StartAngle"/> to 1
-/// at <see cref="EndAngle"/>, in degrees clockwise (on a y-down screen) from the positive x axis.
+/// at <see cref="EndAngle"/>, in degrees clockwise (on a y-down screen) from the positive x axis. The range may reach past 0 or
+/// 360, such as -90 to 270 for once around starting at the top; an angle outside it counts as it lies from 0 up to 360.
 /// </summary>
 /// <example>
 /// <code language="csharp" source="../../tests/Egami.DocSamples/Paints.cs" region="gradients"/>

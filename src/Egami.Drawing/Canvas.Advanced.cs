@@ -9,6 +9,9 @@ public abstract partial class Canvas
 {
     private static readonly SamplingOptions FallbackSampling = new() { Filter = ResampleFilter.Nearest };
 
+    /// <summary>Gets the context whose limits the canvas's own working images keep to.</summary>
+    private protected virtual EgamiContext Context => EgamiContext.Default;
+
     /// <summary>
     /// Draws a bevel's light and shade over a path's area: lighter where the rim faces the light, darker where it faces away,
     /// nothing on the flat face inside. Fill the path first; the bevel goes on top, so it lights any fill. It is worked out in
@@ -85,14 +88,28 @@ public abstract partial class Canvas
 
         int x0 = (int)MathF.Floor(bounds.X) - 1, y0 = (int)MathF.Floor(bounds.Y) - 1;
         int w = (int)MathF.Ceiling(bounds.Right) + 1 - x0, h = (int)MathF.Ceiling(bounds.Bottom) + 1 - y0;
-        using Raster<RgbaF32> image = Raster.Create<RgbaF32>(w, h);
+
+        // The shape's raster, the paint's when there is one and BevelShading's five floats a pixel.
+        EgamiContext context = Context;
+        long pixels = (long)w * h, bytes = pixels * (fill is null ? 36 : 52);
+        if (pixels > context.Limits.MaxPixels)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxPixels), context.Limits.MaxPixels, pixels);
+        }
+
+        if (bytes > context.Limits.MaxTotalBytes)
+        {
+            throw new LimitExceededException(nameof(SafetyLimits.MaxTotalBytes), context.Limits.MaxTotalBytes, bytes);
+        }
+
+        using Raster<RgbaF32> image = Raster.Create<RgbaF32>(w, h, context);
         using (RasterCanvas<RgbaF32> mask = image.CreateCanvas())
         {
             mask.Translate(-x0, -y0);
             mask.FillPath(device, new RgbaF32(1, 1, 1, 1));
         }
 
-        using Raster<RgbaF32>? painted = fill is null ? null : Raster.Create<RgbaF32>(w, h);
+        using Raster<RgbaF32>? painted = fill is null ? null : Raster.Create<RgbaF32>(w, h, context);
         if (painted is not null)
         {
             // The paint is drawn in local coordinates, so gradients and images follow the transform as FillPath's do.

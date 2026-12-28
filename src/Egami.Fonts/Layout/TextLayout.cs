@@ -72,12 +72,13 @@ public sealed partial class TextLayout
     public float LastBaseline => Lines.Count == 0 ? 0 : Lines[^1].Baseline;
 
     /// <summary>Gets the union of the glyphs' ink (ruby included) and the placeholders' boxes, which may reach past the layout box.</summary>
-    public TextBounds InkBounds => _ink ??= ComputeInk();
+    public TextBounds InkBounds => (TextBounds)(_ink ??= ComputeInk());
 
     /// <summary>Gets one box per placeholder of the rich text, in order; an empty box for one hidden by a line limit.</summary>
     public IReadOnlyList<TextBounds> PlaceholderRects => _placeholders ??= ComputePlaceholders();
 
-    private TextBounds? _ink;
+    // Boxed, so another thread sees either nothing or the whole box.
+    private object? _ink;
     private TextBounds[]? _placeholders;
 
     /// <summary>Finds the line holding a UTF-16 index.</summary>
@@ -174,7 +175,11 @@ public sealed partial class TextLayout
             {
                 if (run.Kind == LayoutRunKind.Placeholder)
                 {
-                    boxes[run.Placeholder] = new TextBounds(run.X, run.BoxTop, run.X + run.Advance, run.BoxTop + Paragraph.RichText.Placeholders[run.Placeholder].Height);
+                    // In vertical lines the run's x runs down the line, and the box's top is its physical left.
+                    float height = Paragraph.RichText.Placeholders[run.Placeholder].Height;
+                    boxes[run.Placeholder] = Vertical
+                        ? new TextBounds(run.BoxTop, run.X, run.BoxTop + height, run.X + run.Advance)
+                        : new TextBounds(run.X, run.BoxTop, run.X + run.Advance, run.BoxTop + height);
                 }
             }
         }

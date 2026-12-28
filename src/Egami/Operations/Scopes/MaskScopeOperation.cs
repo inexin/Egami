@@ -21,6 +21,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     private readonly IReadOnlyList<IRasterOperation> _steps;
     private readonly MaskCoverage? _coverage;
     private SelfCopy _self;
+    private MaskCoverage? _ofCopy;
 
     internal MaskScopeOperation(Mask mask, IReadOnlyList<IRasterOperation> steps, MaskCoverage? coverage = null)
     {
@@ -32,6 +33,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     public void ReleaseBuffers()
     {
         _self.Release();
+        _ofCopy = null;
         foreach (IRasterOperation step in _steps)
         {
             (step as Geometry.IHoldsBuffers)?.ReleaseBuffers();
@@ -75,17 +77,28 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
         where TPixel : unmanaged, IPixelType<TPixel>
     {
         MaskCoverage coverage = _coverage ?? new MaskCoverage(_mask);
-        area = coverage.Bounds.Intersect(area);
-        if (area.IsEmpty || _steps.Count == 0)
+        if (_steps.Count == 0)
         {
             return;
         }
 
-        // Masking a raster with itself reads coverage from a copy, so the changes being mixed do not change the mask.
+        // Masking a raster with itself reads coverage from a copy, so the changes being mixed do not change the mask. The copy
+        // is taken as the step first runs, so earlier steps may have moved the box of non-zero coverage since the chain was planned.
         Raster read = _self.Read(coverage.Source, input);
         try
         {
-            MaskCoverage reading = ReferenceEquals(read, coverage.Source) ? coverage : coverage.From(read);
+            MaskCoverage reading = coverage;
+            if (!ReferenceEquals(read, coverage.Source))
+            {
+                reading = ReferenceEquals(_ofCopy?.Source, read) ? _ofCopy! : _ofCopy = coverage.Scanned(read);
+            }
+
+            area = reading.Bounds.Intersect(area);
+            if (area.IsEmpty)
+            {
+                return;
+            }
+
             if (_steps.Count == 1 && _steps[0] is IRunsOnViews and not FlipOperation and not IReadsWholeView { ReadsWholeView: true })
             {
                 Fused(input, area, reading);
@@ -105,7 +118,7 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
     private void Fused<TPixel>(OperationInput<TPixel> input, Rect area, MaskCoverage coverage)
         where TPixel : unmanaged, IPixelType<TPixel>
     {
-        IRasterOperation step = _steps[0];
+        IRasterOperation first = _steps[0];
         EgamiContext single = input.Context with { MaxParallelism = 1 };
         RowRunner.Run(area.Height, (long)area.Width * System.Runtime.CompilerServices.Unsafe.SizeOf<TPixel>(), input.Context.MaxParallelism, (start, end) =>
         {
@@ -118,7 +131,9 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
                     input.Destination.Row(area.Y + start + r).Slice(area.X, area.Width).CopyTo(original.AsSpan(r * area.Width, area.Width));
                 }
 
-                PixelPlane<TPixel> view = new(input.Destination, new Rect(area.X, area.Y + start, area.Width, rows));
+                Rect band = new(area.X, area.Y + start, area.Width, rows);
+                PixelPlane<TPixel> view = new(input.Destination, band);
+                IRasterOperation step = first is IAreaTranslatable translatable && translatable.InArea(band) is IRasterOperation moved ? moved : first;
                 step.Run(new OperationInput<TPixel>(view, view, single, input.FrameIndex, input.CancellationToken) { Memory = input.Memory });
                 Mixer<TPixel> mixer = new(coverage, area.Width);
                 try
@@ -282,7 +297,15 @@ internal sealed class MaskScopeOperation : IRasterOperation, IAreaStep, IScope, 
             try
             {
                 Span<TPixel> row = stored.AsSpan(0, n);
-                Converter.Store(r, row, opaque: false);
+                if (RowConverter<TPixel>.Floating)
+                {
+                    // Float types keep values outside 0..1 through a soft mask edge, as they do where coverage is full.
+                    Converter.StoreUnclamped(r, row);
+                }
+                else
+                {
+                    Converter.Store(r, row, opaque: false);
+                }
                 for (int i = 0; i < n; i++)
                 {
                     if (coverage[i] <= 0f)

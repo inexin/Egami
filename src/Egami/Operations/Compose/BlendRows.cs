@@ -84,7 +84,7 @@ internal readonly struct BlendRows<TPixel>
                 BlendKernels.Blend8(_mode, s, d, coverage, _opacity255, Bgr, straightSource: true, x: x, y: y);
                 if (!KeepsOpaque(_mode))
                 {
-                    Unpremultiply(d, destination);
+                    UnpremultiplyCovered(d, destination, coverage);
                 }
 
                 return;
@@ -96,7 +96,7 @@ internal readonly struct BlendRows<TPixel>
                 Span<uint> d = buffer.AsSpan(0, destination.Length);
                 Premultiply(destination, d);
                 BlendKernels.Blend8(_mode, s, d, coverage, _opacity255, Bgr, straightSource: true, x: x, y: y);
-                Unpremultiply(d, destination);
+                UnpremultiplyCovered(d, destination, coverage);
             }
             finally
             {
@@ -142,14 +142,28 @@ internal readonly struct BlendRows<TPixel>
                 SwapRedBlue(d);
             }
 
-            if (RowConverter<TPixel>.Floating)
+            // A pixel with no coverage is not written back: a round trip through premultiplied floats need not return it.
+            int start = 0;
+            int length = destination.Length;
+            while (coverage.IsEmpty || NextCovered(coverage, ref start, out length))
             {
-                // A float destination keeps values above 1.
-                _converter.StoreFloat(d, destination, 0);
-            }
-            else
-            {
-                _converter.Store(d, destination, opaque: false);
+                Span<float> part = d.Slice(start * 4, length * 4);
+                if (RowConverter<TPixel>.Floating)
+                {
+                    // A float destination keeps values above 1.
+                    _converter.StoreFloat(part, destination.Slice(start, length), 0);
+                }
+                else
+                {
+                    _converter.Store(part, destination.Slice(start, length), opaque: false);
+                }
+
+                if (coverage.IsEmpty)
+                {
+                    break;
+                }
+
+                start += length;
             }
         }
         finally
@@ -183,7 +197,7 @@ internal readonly struct BlendRows<TPixel>
                 Span<uint> d = buffer.AsSpan(0, destination.Length);
                 Premultiply(destination, d);
                 BlendKernels.Blend8(_mode, one, d, coverage, _opacity255, Bgr, x: x, y: y);
-                Unpremultiply(d, destination);
+                UnpremultiplyCovered(d, destination, coverage);
             }
             finally
             {
@@ -196,6 +210,37 @@ internal readonly struct BlendRows<TPixel>
         // A four-float source is a solid color to the float kernel.
         Span<RgbaF32> straight = [RgbaF32.FromRgba8(color)];
         BlendStraight(straight, destination, coverage, x, y);
+    }
+
+    /// <summary>Finds the next run of pixels with some coverage from <paramref name="start"/> on.</summary>
+    private static bool NextCovered(ReadOnlySpan<byte> coverage, ref int start, out int length)
+    {
+        int skip = coverage[start..].IndexOfAnyExcept((byte)0);
+        if (skip < 0)
+        {
+            length = 0;
+            return false;
+        }
+
+        start += skip;
+        int run = coverage[start..].IndexOf((byte)0);
+        length = run < 0 ? coverage.Length - start : run;
+        return true;
+    }
+
+    /// <summary>Divides back the covered pixels only, so an uncovered one keeps its stored value exactly.</summary>
+    private static void UnpremultiplyCovered(ReadOnlySpan<uint> source, Span<TPixel> destination, ReadOnlySpan<byte> coverage)
+    {
+        if (coverage.IsEmpty)
+        {
+            Unpremultiply(source, destination);
+            return;
+        }
+
+        for (int start = 0; NextCovered(coverage, ref start, out int length); start += length)
+        {
+            Unpremultiply(source.Slice(start, length), destination.Slice(start, length));
+        }
     }
 
     private static void SwapRedBlue(Span<float> pixels)

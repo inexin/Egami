@@ -405,7 +405,8 @@ internal static class OperationPipeline
         /// </summary>
         internal void UpdateMetadata(RasterMetadata metadata, Size input, EgamiContext? context = null, Colors.ColorModel? pixels = null)
         {
-            if (Steps.Count > 0)
+            // A measured step that found nothing to change changes no metadata either.
+            if (Steps.Any(step => step is not Geometry.KeepOperation))
             {
                 metadata.FormatDetails?.PixelsChanged();
                 if (ChangesGeometry(input))
@@ -427,7 +428,7 @@ internal static class OperationPipeline
                 {
                     updates.UpdateMetadata(metadata, input, Sizes[i]);
                 }
-                else
+                else if (Steps[i] is not Geometry.KeepOperation)
                 {
                     metadata.GainMap = null;
                     if (Sizes[i] != input)
@@ -543,6 +544,13 @@ internal static class OperationPipeline
                 {
                     planned[^1] = AsFilter(planned[^1]).Then(AsFilter(steps[i]));
                     continue;
+                }
+
+                // These leave the image upright in its metadata, so an AutoOrient after one of them does nothing, as it would in
+                // a chain of its own.
+                if (steps[i] is FlipOperation or RotateQuarterOperation or RotateOperation or TransformOperation)
+                {
+                    orientation = ImageOrientation.Normal;
                 }
 
                 planned.Add(steps[i]);

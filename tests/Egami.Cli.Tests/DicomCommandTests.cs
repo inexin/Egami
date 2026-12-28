@@ -154,6 +154,19 @@ public sealed class DicomCommandTests : IDisposable
     }
 
     /// <summary>Writes a DICOM file with patient, study and UID attributes and burned-in-text-prone SC pixels to <paramref name="name"/>.</summary>
+    [Fact]
+    public void AnOutputThatIsAnotherInputIsRefused()
+    {
+        string first = Scan("1.dcm");
+        File.Copy(_tool.PathOf(first), _tool.PathOf("2.dcm"));
+        byte[] before = File.ReadAllBytes(_tool.PathOf(first));
+
+        ToolRun run = _tool.Run("dicom", "anonymize", "1.dcm", "2.dcm", "-o", "{index}.dcm");
+
+        Assert.Equal(ExitCodes.Usage, run.Code);
+        Assert.Equal(before, File.ReadAllBytes(_tool.PathOf(first)));
+    }
+
     private string Scan(string name)
     {
         string png = _tool.Copy(Png);

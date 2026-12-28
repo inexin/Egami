@@ -444,7 +444,9 @@ public abstract record class PathEffect
             PathBuilder builder = new();
             foreach (ContourMeasure c in measure.Contours)
             {
-                for (double d = phase; d <= c.ExactLength; d += Advance)
+                // A closed contour's end is its start, which already has the first copy.
+                double length = c.ExactLength, limit = c.IsClosed ? length * (1 - 1e-9) : length;
+                for (double d = phase; d <= limit; d += Advance)
                 {
                     switch (Style)
                     {
@@ -478,8 +480,8 @@ public abstract record class PathEffect
             Segment.ReadContours(Shape, false, (segments, start, closed, closingLine) =>
             {
                 builder.MoveTo(Map(start));
-                int count = closingLine ? segments.Count - 1 : segments.Count;
-                for (int i = 0; i < count; i++)
+                // A closing line bends with the rest; Close then has nothing left to draw.
+                for (int i = 0; i < segments.Count; i++)
                 {
                     // Each piece is split in four so the bend follows the path; control points are mapped like points.
                     for (int k = 0; k < 4; k++)

@@ -94,6 +94,7 @@ internal sealed class TransformOperation(Func<Size, Homography> matrixFor, Trans
         RowConverter<TPixel> converter = new(settings.Curve);
         int width = destination.Width;
         TPixel fill = TPixel.FromRgba8(settings.Background);
+        RowRange range = settings.Taps == 1 ? default : converter.RangeOf(source);
         input.ForEachBand((start, end) =>
         {
             float[] rowBuffer = ArrayPool<float>.Shared.Rent(width * 4);
@@ -116,7 +117,7 @@ internal sealed class TransformOperation(Func<Size, Homography> matrixFor, Trans
                     if (!footprint.IsEwa)
                     {
                         sampler.KernelRow(u0, v0, g.M11, g.M12, row);
-                        converter.Store(row, destination.Row(y), opaque: false);
+                        converter.StoreResized(row, destination.Row(y), range);
                         continue;
                     }
 
@@ -126,7 +127,7 @@ internal sealed class TransformOperation(Func<Size, Homography> matrixFor, Trans
                         sum.CopyTo(row[(x * 4)..]);
                     }
 
-                    converter.Store(row, destination.Row(y), opaque: false);
+                    converter.StoreResized(row, destination.Row(y), range);
                 }
             }
             finally
@@ -148,6 +149,7 @@ internal sealed class TransformOperation(Func<Size, Homography> matrixFor, Trans
         PixelPlane<TPixel> destination = input.Destination;
         RowConverter<TPixel> converter = new(settings.Curve);
         int width = destination.Width;
+        RowRange range = converter.RangeOf(source);
         input.ForEachBand((start, end) =>
         {
             float[] rowBuffer = ArrayPool<float>.Shared.Rent(width * 4);
@@ -183,7 +185,7 @@ internal sealed class TransformOperation(Func<Size, Homography> matrixFor, Trans
                         sum.CopyTo(row[(x * 4)..]);
                     }
 
-                    converter.Store(row, destination.Row(y), opaque: false);
+                    converter.StoreResized(row, destination.Row(y), range);
                 }
             }
             finally

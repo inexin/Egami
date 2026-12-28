@@ -115,13 +115,20 @@ internal static class TextItemizer
                 scriptIndex++;
             }
 
-            // Control characters (tabs and the like) draw nothing: they end the run and give no glyph.
-            if (UnicodeData.GetGeneralCategory(TextSegmenter.CodePointAt(line, cluster.Start, out _)) == System.Globalization.UnicodeCategory.Control)
+            // Control characters (tabs and the like) draw nothing: they end the run and give no glyph. One that bidi does not
+            // ignore keeps its level, without glyphs, until the runs are ordered: it holds apart the runs on either side.
+            int cp = TextSegmenter.CodePointAt(line, cluster.Start, out _);
+            if (UnicodeData.GetGeneralCategory(cp) == System.Globalization.UnicodeCategory.Control)
             {
                 if (open)
                 {
                     runs.Add(current);
                     open = false;
+                }
+
+                if (!vertical && UnicodeData.BidiClassOf(cp) != BidiClass.BoundaryNeutral)
+                {
+                    runs.Add(new Run(cluster.Start, 0, levels[cluster.Start], default, -1, default));
                 }
 
                 continue;
@@ -157,10 +164,16 @@ internal static class TextItemizer
         }
 
         // Shape each run, then order the runs for display (UAX #9 rule L2).
-        List<(ShapedRun Shaped, int Level)> shaped = [];
+        List<(ShapedRun? Shaped, int Level)> shaped = [];
         float ascent = 0, descent = 0, lineHeight = 0;
         foreach (Run run in runs)
         {
+            if (run.Length == 0)
+            {
+                shaped.Add((null, run.Level));
+                continue;
+            }
+
             TextSpan? span = run.Span >= 0 ? spans[run.Span] : null;
             string? language = span?.Language ?? options.Language;
             List<FontFeature> features = [.. options.Features ?? []];
@@ -184,7 +197,15 @@ internal static class TextItemizer
         }
 
         ReorderRuns(shaped);
-        return new ShapedLine(lineStart, lineLength, paragraphLevel, [.. shaped.Select(s => s.Shaped)], ascent, descent, lineHeight);
+        ShapedRun[] ordered = [.. shaped.Where(s => s.Shaped is not null).Select(s => s.Shaped!)];
+        if (ordered.Length == 0)
+        {
+            // Nothing but controls: the line is as tall as an empty one.
+            FontExtents e = font.Extents;
+            (ascent, descent, lineHeight) = (e.Ascent, e.Descent, font.LineHeight);
+        }
+
+        return new ShapedLine(lineStart, lineLength, paragraphLevel, ordered, ascent, descent, lineHeight);
     }
 
     /// <summary>
@@ -278,7 +299,7 @@ internal static class TextItemizer
     }
 
     /// <summary>Reverses every sequence of runs at or above each odd level, highest first (rule L2).</summary>
-    private static void ReorderRuns(List<(ShapedRun Shaped, int Level)> runs)
+    private static void ReorderRuns(List<(ShapedRun? Shaped, int Level)> runs)
     {
         if (runs.Count < 2)
         {

@@ -36,13 +36,13 @@ internal sealed class MaskCoverage
         Bounds = _inverted || !scan ? Everywhere : Scan();
     }
 
-    private MaskCoverage(MaskCoverage other, Raster source)
+    private MaskCoverage(MaskCoverage other, Raster source, bool scan)
     {
         _source = source;
         _offset = other._offset;
         _channel = other._channel;
         _inverted = other._inverted;
-        Bounds = other.Bounds;
+        Bounds = scan && !_inverted ? Scan() : other.Bounds;
     }
 
     /// <summary>Gets the rectangle outside which coverage is 0, in the image's coordinates.</summary>
@@ -52,7 +52,10 @@ internal sealed class MaskCoverage
     internal Raster Source => _source;
 
     /// <summary>Returns the same coverage read from <paramref name="copy"/>, a snapshot of the source.</summary>
-    internal MaskCoverage From(Raster copy) => new(this, copy);
+    internal MaskCoverage From(Raster copy) => new(this, copy, scan: false);
+
+    /// <summary>Returns <see cref="From"/> with the box of non-zero coverage found in <paramref name="copy"/>.</summary>
+    internal MaskCoverage Scanned(Raster copy) => new(this, copy, scan: true);
 
     /// <summary>Writes the 8-bit coverage of image row <paramref name="y"/>, from column <paramref name="x"/>.</summary>
     internal void Row8(int y, int x, Span<byte> coverage)

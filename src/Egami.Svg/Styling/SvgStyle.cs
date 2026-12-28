@@ -122,10 +122,12 @@ internal sealed class SvgStyle
 
         Reader r = new(css, element, report);
 
-        // font-size first: em lengths below resolve against it.
+        // font-size first: em lengths below resolve against it. NaN marks the root: rem in its font size is the initial 16,
+        // and elsewhere on it its own.
+        bool root = float.IsNaN(rootFontSize);
         if (r.Own("font-size") is IReadOnlyList<CssComponentValue> fontSize)
         {
-            if (SvgStyleParsing.TryFontSize(fontSize, parent.FontSize, rootFontSize, dpi, out float size))
+            if (SvgStyleParsing.TryFontSize(fontSize, parent.FontSize, root ? 16 : rootFontSize, dpi, out float size))
             {
                 s.FontSize = size;
             }
@@ -135,6 +137,7 @@ internal sealed class SvgStyle
             }
         }
 
+        rootFontSize = root ? s.FontSize : rootFontSize;
         SvgLengthContext fonts = new(dpi, s.FontSize, rootFontSize, 100, 100, 100, 100);
         if (r.Own("color") is { } color)
         {

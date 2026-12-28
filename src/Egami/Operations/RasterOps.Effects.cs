@@ -143,7 +143,16 @@ public sealed partial class RasterOps
         float r = color.R / 255f, g = color.G / 255f, b = color.B / 255f;
         layer.ColorMatrix(new ColorMatrix([0, 0, 0, 0, r, 0, 0, 0, 0, g, 0, 0, 0, 0, b, 0, 0, 0, -1, 1]));
         layer.Offset((int)MathF.Round(dx), (int)MathF.Round(dy), EdgeMode.Transparent, new Rgba8(color.R, color.G, color.B, 255));
-        layer.Blur(sigma, ColorSpace.Encoded, BlurMethod.Fast);
+        RasterOps blur = new();
+        blur.Blur(sigma, ColorSpace.Encoded, BlurMethod.Fast);
+        foreach (IRasterOperation step in blur.Steps)
+        {
+            // Past the edges is the shadow's color too, not a repeat of the edge pixels.
+            layer.Add(step is FastBlurOperation fast
+                ? new OutsideColorOperation(fast, new Rgba8(color.R, color.G, color.B, 255), ByteBlur.ReducedFactor(sigma, linear: false))
+                : step);
+        }
+
         if (color.A < 255)
         {
             layer.Opacity(color.A / 255f);

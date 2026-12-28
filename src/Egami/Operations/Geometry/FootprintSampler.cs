@@ -120,6 +120,12 @@ internal sealed class SamplerSettings
         }
 
         double length = Math.Sqrt((ex * ex) + (ey * ey));
+        if (!(length > 0))
+        {
+            // The two scales differ by no more than a rounding step: a circle, whose axes may point anywhere.
+            (ex, ey, length) = (1, 0, 1);
+        }
+
         double s1 = Math.Clamp(Math.Sqrt(major), MinScale, MaxScale);
         double s2 = Math.Clamp(Math.Sqrt(minor), MinScale, MaxScale);
         return Footprint.Ewa(s1, s2, ex / length, ey / length, Support);

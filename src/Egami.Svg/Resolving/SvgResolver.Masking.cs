@@ -46,7 +46,9 @@ internal sealed partial class SvgResolver
         try
         {
             (SvgStyle clipStyle, CssComputedStyle clipCss) = OriginalStyle(clipPath);
-            Matrix3x2 transform = ElementTransform(clipPath, clipStyle, bounds, context.Lengths);
+            // The clipPath's own clip-path is in the space of its transform, not in the bounding box's units.
+            Matrix3x2 outer = ElementTransform(clipPath, clipStyle, bounds, context.Lengths);
+            Matrix3x2 units = Matrix3x2.Identity;
             if (Attr(clipPath, "clipPathUnits") == "objectBoundingBox")
             {
                 if (bounds.Width <= 0 || bounds.Height <= 0)
@@ -54,8 +56,10 @@ internal sealed partial class SvgResolver
                     return null;
                 }
 
-                transform = new Matrix3x2(bounds.Width, 0, 0, bounds.Height, bounds.X, bounds.Y) * transform;
+                units = new Matrix3x2(bounds.Width, 0, 0, bounds.Height, bounds.X, bounds.Y);
             }
+
+            Matrix3x2 transform = units * outer;
 
             SvgContext inner = new(clipStyle, clipCss, context.Lengths, context.Depth + 1, null, InClip: true);
             List<SvgNode> children = [];
@@ -99,7 +103,13 @@ internal sealed partial class SvgResolver
                 return Placed(single.Path, single.Transform * transform) is Path path ? new SvgClip(path) : null;
             }
 
-            SvgGroup content = new() { Children = children, Transform = transform, Bounds = Bounds(children), Clip = own };
+            SvgGroup content = new() { Children = children, Transform = transform, Bounds = Bounds(children) };
+            if (own is not null)
+            {
+                SvgGroup inUnits = content with { Transform = units };
+                content = new SvgGroup { Children = [inUnits], Transform = outer, Bounds = Transformed(inUnits), Clip = own };
+            }
+
             RectF area = Transformed(content);
             return SvgLimits.HasFiniteElements(transform) && SvgLimits.IsSane(area) ? new SvgClip(Path.Rect(area)) { Content = content } : null;
         }

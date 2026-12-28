@@ -55,6 +55,17 @@ internal sealed class OutputTemplate
     /// <summary>Gets a value indicating whether the template writes to standard output.</summary>
     public bool IsStdout => Text == "-";
 
+    /// <summary>
+    /// Whether the output names a folder to put files in: it ends in a separator, or is a folder that is there. A folder may
+    /// hold placeholders, which <see cref="FolderFor"/> fills in.
+    /// </summary>
+    public bool IsFolder(CliHostSession session) => !IsStdout && (Text.EndsWith('/') || Text.EndsWith('\\')
+        || (!HasPlaceholders && Directory.Exists(session.ResolvePath(string.Concat(_parts.Select(p => p.Literal))))));
+
+    /// <summary>The full path of the folder one input's file goes into, for an output that <see cref="IsFolder"/>.</summary>
+    public string FolderFor(CliHostSession session, InputFile input, string formatExtension) =>
+        session.ResolvePath(Resolve(input, formatExtension) is { Length: > 0 } folder ? folder : ".");
+
     /// <summary>Gets a value indicating whether the template has any placeholder.</summary>
     public bool HasPlaceholders => _parts.Any(p => p.Name is not null);
 

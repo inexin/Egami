@@ -88,14 +88,15 @@ internal class AdvanceTable
         if (paragraph is not null && lead is not null)
         {
             // East Asian spacing: punctuation trimmed where it meets more, autospace and the character grid.
-            EastAsianSpacing.Apply(s, paragraph, styles, text, RunOf, runs, advance, spacing, lead, autospace);
+            EastAsianSpacing.Apply(s, paragraph, styles, text, RunOf, runs, combine, advance, spacing, lead, autospace);
         }
 
         Spacing = spacing;
         Prefix = new float[n + 1];
+        _blocks = RunningSums.Blocks(n);
         for (int i = 0; i < n; i++)
         {
-            Prefix[i + 1] = Prefix[i] + advance[i] + spacing[i] + (lead is null ? 0 : lead[i]);
+            RunningSums.Add(Prefix, _blocks, i, advance[i] + spacing[i] + (lead is null ? 0 : lead[i]));
             TabsBefore[i + 1] = TabsBefore[i] + (s[i] == '\t' ? 1 : 0);
         }
 
@@ -142,8 +143,14 @@ internal class AdvanceTable
     /// <summary>A flag of <see cref="Unsafe"/>: the index is inside a glyph cluster.</summary>
     public const byte InsideCluster = 2;
 
-    /// <summary>The sum of advances and spacing before each index.</summary>
-    public float[] Prefix { get; }
+    /// <summary>The sum of advances and spacing before each index, from its block's start (see <see cref="RunningSums"/>).</summary>
+    private float[] Prefix { get; }
+
+    private readonly double[]? _blocks;
+
+    /// <summary>The advances and spacing of <c>[start, end)</c>.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public float Width(int start, int end) => RunningSums.Between(Prefix, _blocks, start, end);
 
     /// <summary>The glyph advance of the cluster starting at each index (0 inside clusters).</summary>
     public float[] Advance { get; }
@@ -364,7 +371,7 @@ internal sealed partial class LineBuilder
 
             if (over >= 0 && (auto.MaxConsecutiveLines == 0 || hyphenatedBefore < auto.MaxConsecutiveLines)
                 && (chosen < 0 || width - LineWidth(start, breaks[chosen]) > auto.Zone)
-                && Hyphenate(start, chosen >= 0 ? breaks[chosen].Index : start, breaks[over].Index, width, auto, shrinks && CanShrink(false), chosen >= 0 ? ContentEnd(start, breaks[chosen].Index) : -1, previousWidth) is int point)
+                && Hyphenate(start, chosen >= 0 ? breaks[chosen].Index : k > 0 ? breaks[k - 1].Index : 0, breaks[over].Index, width, auto, shrinks && CanShrink(false), chosen >= 0 ? ContentEnd(start, breaks[chosen].Index) : -1, previousWidth) is int point)
             {
                 return Hyphenated(start, point, true, hyphenatedBefore, auto, automatic: true);
             }
@@ -376,7 +383,7 @@ internal sealed partial class LineBuilder
         if (chosen >= 0)
         {
             end = breaks[chosen].Index;
-            hyphen = breaks[chosen].IsSoftHyphen && !breaks[chosen].IsMandatory;
+            hyphen = ShowsHyphen(breaks[chosen]);
             hard = breaks[chosen].IsMandatory && IsHardBreakAt(end - 1);
         }
         else
@@ -384,7 +391,7 @@ internal sealed partial class LineBuilder
             LineBreak first = breaks[k];
             end = first.Index;
             hard = first.IsMandatory && IsHardBreakAt(end - 1);
-            hyphen = first.IsSoftHyphen && !first.IsMandatory;
+            hyphen = ShowsHyphen(first);
             if (_paragraph.Style.LineBreaking.OverflowWrap != OverflowWrap.Normal)
             {
                 // overflow-wrap: the piece is too wide, so break it between grapheme clusters, at least one per line.
@@ -436,9 +443,21 @@ internal sealed partial class LineBuilder
     private float LineWidth(int start, LineBreak b)
     {
         int contentEnd = ContentEnd(start, b.Index);
-        return b.IsSoftHyphen && !b.IsMandatory
+        return ShowsHyphen(b)
             ? Measure(start, contentEnd) + HyphenWidth(b.Index) - EdgeTrim(start, contentEnd)
-            : Measure(start, contentEnd) - EdgeTrim(start, contentEnd) - EndTrim(start, contentEnd, TextSpacingTrim.AllowEnd) - HangingEnd(start, contentEnd);
+            : Measure(start, contentEnd) - EdgeTrim(start, contentEnd) - EndGiveUp(start, contentEnd);
+    }
+
+    /// <summary>Whether a line ending at a break shows a hyphen: a break at a soft hyphen that the text goes on after.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private bool ShowsHyphen(LineBreak b) => b.IsSoftHyphen && !b.IsMandatory && b.Index < _text.Length;
+
+    /// <summary>What a line's last mark takes off its width beyond <see cref="EdgeTrim"/>: all of a hanging mark that the
+    /// line's end has not trimmed already, else what <see cref="TextSpacingTrim.AllowEnd"/> may trim.</summary>
+    private float EndGiveUp(int start, int contentEnd)
+    {
+        float hung = HangingEnd(start, contentEnd);
+        return hung > 0 ? hung - EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd) : EndTrim(start, contentEnd, TextSpacingTrim.AllowEnd);
     }
 
     /// <summary>
@@ -457,20 +476,69 @@ internal sealed partial class LineBuilder
         return StartTrim(start, contentEnd) + EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd) + autospace;
     }
 
-    /// <summary>Half of the fullwidth opening punctuation that starts a line, when the line's start trims it.</summary>
+    /// <summary>Half of the fullwidth opening punctuation that starts a line, when the line's start trims it; negative, to
+    /// give the half back, when it was trimmed only against the mark that now ends the line before.</summary>
     private float StartTrim(int start, int contentEnd)
+    {
+        if (start >= contentEnd)
+        {
+            return 0;
+        }
+
+        // Asked for every break a line might end at, so worked out once a line.
+        if (start != _startTrimAt)
+        {
+            (_startTrimAt, _startTrim) = (start, TrimOfStart(start));
+        }
+
+        return _startTrim;
+    }
+
+    private int _startTrimAt = -1;
+    private float _startTrim;
+
+    private float TrimOfStart(int start)
     {
         TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
         bool first = start == 0 || IsHardBreakAt(start - 1);
         bool trims = (trim & (TextSpacingTrim.TrimStart | TextSpacingTrim.SpaceFirst)) != 0 && !(first && (trim & TextSpacingTrim.SpaceFirst) != 0);
-        if (!trims || start >= contentEnd || _m.LeadAt(start) < 0)
+        if ((!trims && (trim & TextSpacingTrim.TrimAdjacent) == 0) || _text[start] < '\u00A0' || InUnit(start))
         {
             return 0;
         }
 
         int cp = TextSegmenter.CodePointAt(_text, start, out _);
-        return EastAsianSpacing.IsOpening(cp) ? EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start)) : 0;
+        if (!EastAsianSpacing.IsOpening(cp))
+        {
+            return 0;
+        }
+
+        float half = EastAsianSpacing.Half(cp, _m.Advance[start], SizeAt(start));
+        if (TrimmedBefore(start))
+        {
+            return trims ? 0 : -half;
+        }
+
+        return !trims || _m.LeadAt(start) < 0 ? 0 : half;
     }
+
+    /// <summary>Whether the mark at <paramref name="start"/> was trimmed against the character before it
+    /// (<see cref="TextSpacingTrim.TrimAdjacent"/>).</summary>
+    private bool TrimmedBefore(int start)
+    {
+        TextSpacingTrim trim = _paragraph.Style.SpacingTrim;
+        if ((trim & TextSpacingTrim.TrimAdjacent) == 0 || (trim & TextSpacingTrim.TrimAll) != 0 || start <= 0)
+        {
+            return false;
+        }
+
+        int previous = ClusterBefore(start);
+        return EastAsianSpacing.TrimsAfter(
+            TextSegmenter.CodePointAt(_text, previous, out _), SizeAt(previous), TextSegmenter.CodePointAt(_text, start, out _), SizeAt(start));
+    }
+
+    /// <summary>Whether an index is inside a tate-chu-yoko unit, which spacing treats as one ideograph.</summary>
+    private bool InUnit(int index) => _paragraph.Combine is { } combine && combine.UnitAt(index) >= 0;
 
     /// <summary>Half of the fullwidth closing punctuation that ends a line's content, when <paramref name="flag"/> is on and
     /// nothing has trimmed it yet.</summary>
@@ -484,7 +552,7 @@ internal sealed partial class LineBuilder
 
         int i = ClusterBefore(contentEnd);
         int cp = TextSegmenter.CodePointAt(_text, i, out _);
-        if (i < start || !EastAsianSpacing.IsClosing(cp) || ((trim & TextSpacingTrim.TrimAdjacent) != 0 && TrimmedAfter(i)))
+        if (i < start || InUnit(i) || !EastAsianSpacing.IsClosing(cp) || ((trim & TextSpacingTrim.TrimAdjacent) != 0 && TrimmedAfter(i)))
         {
             return 0;
         }
@@ -535,7 +603,7 @@ internal sealed partial class LineBuilder
         }
 
         int i = contentEnd - 1;
-        if (char.IsLowSurrogate(_text[i]) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0)
+        if (char.IsLowSurrogate(_text[i]) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0 || InUnit(i))
         {
             return 0;
         }
@@ -668,7 +736,7 @@ internal sealed partial class LineBuilder
         {
             char c = _text[i];
             if (c < '\u00B7' || char.IsLowSurrogate(c) || (_m.Unsafe[i] & AdvanceTable.InsideCluster) != 0 || (i == last && lastKeeps)
-                || (set is not null && !set.Contains(c)))
+                || InUnit(i) || (set is not null && !set.Contains(c)))
             {
                 continue;
             }
@@ -817,18 +885,19 @@ internal sealed partial class LineBuilder
         {
             float[] widths = new float[_text.Length + 1];
             int[] counts = new int[_text.Length + 1];
+            double[]? blocks = RunningSums.Blocks(_text.Length);
             for (int i = 0; i < _text.Length; i++)
             {
                 char c = _text[i];
                 bool space = c == ' ' || (c > 0xFF && !char.IsLowSurrogate(c) && IsShrinkableSpace(TextSegmenter.CodePointAt(_text, i, out _)));
-                widths[i + 1] = widths[i] + (space ? _m.Advance[i] + _m.Spacing[i] : 0);
+                RunningSums.Add(widths, blocks, i, space ? _m.Advance[i] + _m.Spacing[i] : 0);
                 counts[i + 1] = counts[i] + (space ? 1 : 0);
             }
 
-            (state.Widths, state.Counts) = (widths, counts);
+            (state.Widths, state.WidthBlocks, state.Counts) = (widths, blocks, counts);
         }
 
-        return (state.Widths[end] - state.Widths[start], state.Counts![end] - state.Counts[start]);
+        return (RunningSums.Between(state.Widths!, state.WidthBlocks, start, end), state.Counts![end] - state.Counts[start]);
     }
 
     /// <summary>The word separators that shrink: all but the no-break space.</summary>
@@ -1024,6 +1093,9 @@ internal sealed partial class LineBuilder
         /// <summary>The running sum of the widths of shrinkable word spaces, made the first time it is needed.</summary>
         public float[]? Widths;
 
+        /// <summary>The blocks' starts of <see cref="Widths"/> (see <see cref="RunningSums"/>).</summary>
+        public double[]? WidthBlocks;
+
         /// <summary>The running count of shrinkable word spaces.</summary>
         public int[]? Counts;
     }
@@ -1039,6 +1111,9 @@ internal sealed partial class LineBuilder
 
         /// <summary>The running sum of word separators' stretch, for <see cref="LineFill.Optimal"/>.</summary>
         public float[]? Stretch;
+
+        /// <summary>The blocks' starts of <see cref="Stretch"/> (see <see cref="RunningSums"/>).</summary>
+        public double[]? StretchBlocks;
 
         /// <summary>The <see cref="LineFlow"/>'s plan for <see cref="LineFill.Optimal"/>.</summary>
         public OptimalPlan? Plan;
@@ -1101,7 +1176,13 @@ internal sealed partial class LineBuilder
                     float w = LineWidth(start, end);
                     if (w > room + Epsilon)
                     {
-                        // Longer lines from earlier starts only get wider; a single overflowing piece still has to go somewhere.
+                        // Longer lines from earlier starts only get wider; a single overflowing piece still has to go somewhere,
+                        // unless overflow-wrap breaks it, which greedy filling does.
+                        if (i == j - 1 && _paragraph.Style.LineBreaking.OverflowWrap != OverflowWrap.Normal)
+                        {
+                            return null;
+                        }
+
                         if (i < j - 1)
                         {
                             if (i > 0 && firstRoom > restRoom)
@@ -1145,7 +1226,7 @@ internal sealed partial class LineBuilder
         _width = Room(width, start);
         LineBreak b = _paragraph.Breaks[FirstBreakAfter(end - 1)];
         bool hard = b.Index == end && b.IsMandatory && IsHardBreakAt(end - 1);
-        bool hyphen = b.Index == end && b.IsSoftHyphen && !b.IsMandatory;
+        bool hyphen = b.Index == end && ShowsHyphen(b);
         return Build(start, end, hard, hyphen);
     }
 
@@ -1220,30 +1301,6 @@ internal sealed partial class LineBuilder
             return 0;
         }
 
-        float[] p = _m.Prefix;
-        float width;
-        if (_m.TabsBefore[end] == _m.TabsBefore[start])
-        {
-            width = p[end] - p[start];
-        }
-        else
-        {
-            float pen = 0;
-            float indent = IndentAt(start);
-            int cur = start;
-            for (int i = start; i < end; i++)
-            {
-                if (_text[i] == '\t')
-                {
-                    pen += p[i] - p[cur];
-                    pen += TabAdvance(pen, i, end, indent);
-                    cur = i + 1;
-                }
-            }
-
-            width = pen + p[end] - p[cur];
-        }
-
         // Pieces whose ends fall where shaping must be redone: replace their advances with the reshaped ones. Only the text
         // between an unsafe end and the nearest point the shaping marks safe changes, as HarfBuzz describes, so only that window
         // is shaped again, and lines through the same unsafe point share it.
@@ -1252,34 +1309,78 @@ internal sealed partial class LineBuilder
         ParagraphRun last = _paragraph.Runs[runOf[end - 1]];
         bool unsafeStart = first.Kind == RunKind.Text && start > first.Start && UnsafeAt(start);
         bool unsafeEnd = last.Kind == RunKind.Text && end < last.End && UnsafeAt(end);
+        float startCorrection = 0, endCorrection = 0;
         if (unsafeStart || unsafeEnd)
         {
             int startWindow = unsafeStart ? SafeAfter(start, first == last ? end : first.End) : start;
             int endWindow = unsafeEnd ? SafeBefore(end, first == last ? start : last.Start) : end;
             if (first == last && unsafeStart && unsafeEnd && endWindow <= startWindow)
             {
-                width += Correction(start, end);
+                startCorrection = Correction(start, end);
             }
             else
             {
                 if (unsafeStart)
                 {
-                    width += Correction(start, startWindow);
+                    startCorrection = Correction(start, startWindow);
                 }
 
                 if (unsafeEnd)
                 {
-                    width += Correction(endWindow, end);
+                    endCorrection = Correction(endWindow, end);
                 }
             }
         }
 
+        float width;
+        if (_m.TabsBefore[end] == _m.TabsBefore[start])
+        {
+            width = _m.Width(start, end) + startCorrection;
+        }
+        else
+        {
+            width = MeasureTabbed(start, end, startCorrection);
+        }
+
+        width += endCorrection;
         if (_ruby is not null)
         {
             width += _ruby.Extra(start, end);
         }
 
         return width;
+    }
+
+    // Measure's walk over the tabs: a tab's stop is found from the pen as the line is drawn, with what ruby and shaping again
+    // added before it. Its own method, so that lines without tabs do not pay for its locals.
+    private float MeasureTabbed(int start, int end, float startCorrection)
+    {
+        List<RubyBox>? boxes = null;
+        if (_ruby is not null)
+        {
+            _ruby.Boxes(start, end, boxes = []);
+        }
+
+        float pen = 0, added = startCorrection;
+        int box = 0;
+        float indent = IndentAt(start);
+        int cur = start;
+        for (int i = start; i < end; i++)
+        {
+            if (_text[i] == '\t')
+            {
+                pen += _m.Width(cur, i);
+                while (boxes is not null && box < boxes.Count && boxes[box].End <= i)
+                {
+                    added += Math.Max(0, boxes[box++].Extra);
+                }
+
+                pen += TabAdvance(pen + added, i, end, indent);
+                cur = i + 1;
+            }
+        }
+
+        return pen + _m.Width(cur, end) + startCorrection;
     }
 
     /// <summary>The first point after <paramref name="start"/>, and before <paramref name="limit"/>, where the paragraph's
@@ -1355,8 +1456,7 @@ internal sealed partial class LineBuilder
             end++;
         }
 
-        float[] p = _m.Prefix;
-        float segment = p[end] - p[tab + 1];
+        float segment = _m.Width(tab + 1, end);
         float before = stop.Alignment switch
         {
             TabAlignment.End => segment,
@@ -1374,11 +1474,11 @@ internal sealed partial class LineBuilder
         {
             if (_text[i] is '.' or ',' or '\u066B')
             {
-                return _m.Prefix[i] - _m.Prefix[start];
+                return _m.Width(start, i);
             }
         }
 
-        return _m.Prefix[end] - _m.Prefix[start];
+        return _m.Width(start, end);
     }
 
     private TabStop NextTabStop(float pen)
@@ -1487,16 +1587,17 @@ internal sealed partial class LineBuilder
         float pen = 0;
         AddSegment(pieces, boxes, rubies, start, end, levels, hyphen, ref pen, start, contentEnd, paragraphLevel, IndentAt(start));
         float content = Measure(start, contentEnd) + (hyphen ? HyphenWidth(end) : 0);
+        float trimmedMark = 0;
         if (Edges && contentEnd > start)
         {
-            content -= TrimEdges(pieces, start, contentEnd, hyphen ? 0 : EndTrim(start, contentEnd, TextSpacingTrim.AllowEnd), content);
+            content -= TrimEdges(pieces, start, contentEnd, hyphen ? 0 : EndTrim(start, contentEnd, TextSpacingTrim.AllowEnd), content, out trimmedMark);
         }
 
         if (!hyphen && HangingEnd(start, contentEnd) is > 0 and float hung
             && (_paragraph.Style.HangingPunctuation == HangingPunctuation.ForceEnd || content > _width + Epsilon))
         {
-            // The stop hangs past the line's end: alignment and justification leave it out.
-            content -= hung;
+            // The stop hangs past the line's end: alignment and justification leave it out, less what trimming took already.
+            content -= hung - trimmedMark;
         }
 
         Reorder(pieces);
@@ -1523,17 +1624,19 @@ internal sealed partial class LineBuilder
     /// punctuation <see cref="TextSpacingTrim.AllowEnd"/> trims when the line is otherwise too wide): moves the first glyph back
     /// and shortens the last. Returns how much narrower the line got.
     /// </summary>
-    private float TrimEdges(List<DraftRun> pieces, int start, int contentEnd, float optional, float content)
+    private float TrimEdges(List<DraftRun> pieces, int start, int contentEnd, float optional, float content, out float mark)
     {
         float head = StartTrim(start, contentEnd);
         int last = ClusterBefore(contentEnd);
-        float tail = EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd) + (_m.Autospace is { } a ? a[last] : 0);
+        mark = EndTrim(start, contentEnd, TextSpacingTrim.TrimEnd);
+        float tail = mark + (_m.Autospace is { } a ? a[last] : 0);
         if (optional > 0 && content - head - tail > _width + Epsilon)
         {
             tail += optional;
+            mark += optional;
         }
 
-        if (head > 0)
+        if (head != 0)
         {
             foreach (DraftRun piece in pieces)
             {
@@ -1543,7 +1646,16 @@ internal sealed partial class LineBuilder
                     continue;
                 }
 
-                piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + head } : piece.Offsets[g] with { X = piece.Offsets[g].X - head };
+                if ((piece.Level & 1) != 0)
+                {
+                    // Right to left the line starts at the cluster's right side, after its visually last glyph.
+                    g = Array.LastIndexOf(piece.Clusters, start);
+                }
+                else
+                {
+                    piece.Offsets[g] = piece.Upright ? piece.Offsets[g] with { Y = piece.Offsets[g].Y + head } : piece.Offsets[g] with { X = piece.Offsets[g].X - head };
+                }
+
                 piece.Advances[g] -= head;
                 piece.Advance -= head;
                 break;
@@ -1626,7 +1738,9 @@ internal sealed partial class LineBuilder
 
             cut &= j == pieceEnd;
             pieceEnd = j;
-            AddPieces(pieces, run, i, pieceEnd, level, ref pen, hyphen && pieceEnd == end && run.Kind == RunKind.Text ? HyphenGlyphs(end) : null, end, tabIndent, cutBefore, cut);
+            // A tab aligns the text up to the line's content end, as Measure has it, not the spaces that hang past it.
+            int lineEnd = run.Kind == RunKind.Tab && contentEnd >= 0 ? contentEnd : end;
+            AddPieces(pieces, run, i, pieceEnd, level, ref pen, hyphen && pieceEnd == end && run.Kind == RunKind.Text ? HyphenGlyphs(end) : null, lineEnd, tabIndent, cutBefore, cut);
             cutBefore = cut;
             i = pieceEnd;
             if (boxes is not null && nextBox < boxes.Count && i == boxes[nextBox].End)
@@ -1823,7 +1937,8 @@ internal sealed partial class LineBuilder
         int previous = rtl ? int.MaxValue : int.MinValue;
         bool monotone = true;
         ReadOnlySpan<int> bufferClusters = buffer.Clusters;
-        for (int g = 0; g < bufferClusters.Length; g++)
+        (int glyph, int glyphEnd) = GlyphRange(run, bufferClusters, start, end);
+        for (int g = glyph; g < glyphEnd; g++)
         {
             int c = bufferClusters[g];
             if (c >= start && c < end)
@@ -1843,6 +1958,61 @@ internal sealed partial class LineBuilder
         }
 
         pieces.Add(TextPiece(run, buffer, all, monotone, start, end, level, ref pen, hyphen, lineEnd));
+    }
+
+    /// <summary>The glyphs that may hold clusters of <c>[start, end)</c>: found by halving where clusters run one way, as they
+    /// do at the monotone cluster levels, so a line costs its own glyphs and not its run's.</summary>
+    private static (int Start, int End) GlyphRange(ParagraphRun run, ReadOnlySpan<int> clusters, int start, int end)
+    {
+        if (clusters.Length == 0 || run.Properties.ClusterLevel == ClusterLevel.Characters)
+        {
+            return (0, clusters.Length);
+        }
+
+        if (clusters[0] <= clusters[^1])
+        {
+            return (FirstAtLeast(clusters, start), FirstAtLeast(clusters, end));
+        }
+
+        return (FirstAtMost(clusters, end - 1), FirstAtMost(clusters, start - 1));
+
+        static int FirstAtLeast(ReadOnlySpan<int> clusters, int bound)
+        {
+            int lo = 0, hi = clusters.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) >>> 1;
+                if (clusters[mid] >= bound)
+                {
+                    hi = mid;
+                }
+                else
+                {
+                    lo = mid + 1;
+                }
+            }
+
+            return lo;
+        }
+
+        static int FirstAtMost(ReadOnlySpan<int> clusters, int bound)
+        {
+            int lo = 0, hi = clusters.Length;
+            while (lo < hi)
+            {
+                int mid = (lo + hi) >>> 1;
+                if (clusters[mid] <= bound)
+                {
+                    hi = mid;
+                }
+                else
+                {
+                    lo = mid + 1;
+                }
+            }
+
+            return lo;
+        }
     }
 
     /// <summary>Adds one piece per style range of a segment, <paramref name="cuts"/> apart, in logical order.</summary>
@@ -1992,7 +2162,21 @@ internal sealed partial class LineBuilder
             GlyphPosition p = positions[g];
             float along = (run.Upright ? -p.YAdvance : p.XAdvance) + extra;
             Vector2 offset = new(p.XOffset, p.YOffset);
-            if (_m.Lead is { } leads && leads[c] != 0 && !rtl && (o == 0 || bufferClusters[order[o - 1]] != c))
+            if (rtl)
+            {
+                // Right to left the spacing after a cluster lies left of all of it: its first glyph moves along the line with the
+                // rest, or a mark before its letter would stay behind. The space before the cluster lies right of its last glyph.
+                if (extra != 0)
+                {
+                    offset = run.Upright ? offset with { Y = offset.Y - extra } : offset with { X = offset.X + extra };
+                }
+
+                if (_m.Lead is { } after && after[c] != 0 && (o == n - 1 || bufferClusters[order[o + 1]] != c))
+                {
+                    along += after[c];
+                }
+            }
+            else if (_m.Lead is { } leads && leads[c] != 0 && (o == 0 || bufferClusters[order[o - 1]] != c))
             {
                 // The space before the cluster goes on its first glyph: the glyph moves along the line and its advance grows.
                 along += leads[c];
@@ -2242,6 +2426,13 @@ internal sealed partial class LineBuilder
     }
 
     /// <summary>The top of a placeholder's box on a line with the given top, baseline (moved by the style's shift) and bottom.</summary>
+    /// <summary>A placeholder's top, or in vertical lines its physical left.</summary>
+    private float PlaceholderBoxTop(Placeholder box, float top, float baseline, float thickness, float blockSize)
+    {
+        float boxTop = PlaceholderTop(box, top, baseline, top + thickness);
+        return Vertical ? ToPhysical(boxTop + box.Height, top, thickness, blockSize) : boxTop;
+    }
+
     private float PlaceholderTop(Placeholder box, float top, float baseline, float bottom) => box.Alignment switch
     {
         PlaceholderAlignment.Top => top,
@@ -2493,7 +2684,7 @@ internal sealed partial class LineBuilder
             };
             runs.Add(new LayoutRun(kind, piece.Start, piece.Length, piece.Level, piece.Style, x, pieceAdvance, glyphs, piece.Kind == RunKind.Placeholder ? piece.Placeholder : -1)
             {
-                BoxTop = piece.Kind == RunKind.Placeholder ? PlaceholderTop(_paragraph.RichText.Placeholders[piece.Placeholder], top, baseline + shift, top + lineAscent + lineDescent) : 0,
+                BoxTop = piece.Kind == RunKind.Placeholder ? PlaceholderBoxTop(_paragraph.RichText.Placeholders[piece.Placeholder], top, baseline + shift, lineAscent + lineDescent, blockSize) : 0,
             });
         }
 
@@ -2597,7 +2788,7 @@ internal sealed partial class LineBuilder
         for (int g = 0; g < n; g++)
         {
             // Crossing into a later grapheme cluster adds the gaps (and letter spacing inside the annotation) before it.
-            int cluster = firstCluster + ClusterIndex(e.Clusters, clusters[g]);
+            int cluster = firstCluster + segment.VisualCluster(ClusterIndex(e.Clusters, clusters[g]));
             while (k < cluster)
             {
                 pen += gaps[k + 1] + (k + 1 > firstCluster ? e.Spacing : 0);
@@ -2638,6 +2829,7 @@ internal sealed partial class LineBuilder
                 : new TextBounds(across - e.Descent, runStart, across + e.Ascent, pen);
         GlyphRun glyphs = new(segment.Font, ids, points, a.Text, clusters, transforms, advances)
         {
+            BidiLevel = segment.Level,
             Language = _paragraph.Styles[e.Style].Language,
         };
         return (new LayoutRun(LayoutRunKind.Ruby, a.Start, a.Length, level, e.Style, runStart, width, glyphs, annotation), bounds);
@@ -2979,9 +3171,8 @@ internal sealed partial class LineBuilder
                 bounds.Add(g);
             }
 
-            float[] prefix = _m.Prefix;
             int at = bounds.Count - 1;
-            while (at > 0 && (prefix[bounds[at]] - prefix[line.Start] > (2 * width) + 100 || Measure(line.Start, bounds[at]) + room > width + Epsilon))
+            while (at > 0 && (_m.Width(line.Start, bounds[at]) > (2 * width) + 100 || Measure(line.Start, bounds[at]) + room > width + Epsilon))
             {
                 at--;
             }
@@ -3196,10 +3387,9 @@ internal sealed partial class LineBuilder
         int from = floor;
         if (float.IsFinite(width))
         {
-            float[] prefix = _m.Prefix;
             float limit = (2 * width) + 100;
             from = end;
-            while (from > floor && prefix[end] - prefix[from] <= limit)
+            while (from > floor && _m.Width(from, end) <= limit)
             {
                 from--;
             }
@@ -3425,7 +3615,20 @@ internal sealed partial class LineBuilder
             if (opportunity && (cp != 0xA0 || stretchNoBreak) && !InsideRuby(draft, clusters[i].Cluster, clusters[i + 1].Cluster)
                 && !(_paragraph.Combine is { } combine && combine.Splits(clusters[i + 1].Cluster)))
             {
-                opportunities.Add((clusters[i].Piece, clusters[i].Glyph));
+                (_, DraftRun at, int glyph) = clusters[i];
+                (_, DraftRun after, int left) = clusters[i + 1];
+                if (!boundary && (at.Level & 1) != 0 && (after.Level & 1) != 0 && left >= 0)
+                {
+                    // Right to left the gap after a cluster is right of the next one: after that one's visually last glyph.
+                    while (left + 1 < after.Glyphs.Length && after.Clusters[left + 1] == after.Clusters[left])
+                    {
+                        left++;
+                    }
+
+                    (at, glyph) = (after, left);
+                }
+
+                opportunities.Add((at, glyph));
             }
 
             if (kashida)

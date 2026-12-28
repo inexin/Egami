@@ -38,6 +38,24 @@ public class FailedApplyTests
         AssertAlike(raster);
     }
 
+    [Fact]
+    public void AChainWithAFrameStepThatFailsLeavesTheRasterUsable()
+    {
+        using Raster<Rgba8> raster = Raster.Create(100, 100, new Rgba8(7, 7, 7, 255));
+        using (Raster<Rgba8> second = Raster.Create(100, 100, new Rgba8(9, 9, 9, 255)))
+        {
+            raster.Frames.Add(second.Frames[0]);
+            raster.Frames.Add(second.Frames[0]);
+        }
+
+        static void Chain(RasterOps ops) => ops.Resize(50, 50).Reverse().Add(new FailsOnItsSecondRun());
+        Assert.Throws<InvalidOperationException>(() => raster.Apply(Chain, TestContext.Current.CancellationToken));
+        AssertAlike(raster);
+        raster.Apply(o => o.Invert(), TestContext.Current.CancellationToken);
+        Assert.Throws<InvalidOperationException>(() => raster.Derive(Chain, TestContext.Current.CancellationToken));
+        AssertAlike(raster);
+    }
+
     private static void AssertAlike(Raster<Rgba8> raster)
     {
         foreach (Frame<Rgba8> frame in raster.Frames)

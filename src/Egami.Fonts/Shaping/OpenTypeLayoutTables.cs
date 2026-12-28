@@ -17,7 +17,7 @@ internal sealed class OpenTypeLayoutTables
     private OpenTypeLayoutTables(Typeface face)
     {
         // As HarfBuzz, a table that fails its structure check is ignored whole.
-        Gdef = Read(face, "GDEF", d => LayoutSanitizer.SanitizeGdef(d.Span), d => new GdefTable(d), GdefTable.Empty);
+        Gdef = GdefBlocklist.Holds(face) ? GdefTable.Empty : Read(face, "GDEF", d => LayoutSanitizer.SanitizeGdef(d.Span), d => new GdefTable(d), GdefTable.Empty);
         Gsub = Read(face, "GSUB", d => LayoutSanitizer.SanitizeLayout(d.Span, false), d => new LayoutTable(d, false), LayoutTable.EmptyGsub);
         Gpos = Read(face, "GPOS", d => LayoutSanitizer.SanitizeLayout(d.Span, true), d => new LayoutTable(d, true), LayoutTable.EmptyGpos);
         Kern = face.TryGetTable(new FontTag("kern"), out ReadOnlyMemory<byte> kern) ? new KernTable(kern) : KernTable.Empty;

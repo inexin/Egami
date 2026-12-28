@@ -66,7 +66,8 @@ public static class Warps
     /// <summary>
     /// Unwraps a circle into a rectangle, ImageMagick's DePolar distort, the inverse of <see cref="Polar"/>: output columns are
     /// angles and rows radii from <paramref name="minRadius"/> to <paramref name="maxRadius"/> around the center. The output is
-    /// as tall as the radii's difference and as wide as their mean circumference, rounded up.
+    /// as tall as the radii's difference and as wide as half that difference times the angle in radians, both rounded up: a full
+    /// circle is π times as wide as it is tall. Angles given in reverse order unwrap the other way, mirrored.
     /// </summary>
     /// <param name="maxRadius">The outer radius; 0 (the default) for the distance from the center to the nearest edge, −1 for the farthest corner.</param>
     /// <param name="minRadius">The inner radius, 0 or more and less than the outer.</param>
@@ -308,7 +309,7 @@ public static class Warps
             (_, _, double radius) = args.Resolve(input);
             if (depolar)
             {
-                return new Size(Dimension(Math.Ceiling((radius - args.MinRadius) * (args.To - args.From) * 0.5)), Dimension(Math.Ceiling(radius - args.MinRadius)));
+                return new Size(Dimension(Math.Ceiling((radius - args.MinRadius) * Math.Abs(args.To - args.From) * 0.5)), Dimension(Math.Ceiling(radius - args.MinRadius)));
             }
 
             return new Size(Dimension(Span(Origin(args.Center?.X), radius).Length), Dimension(Span(Origin(args.Center?.Y), radius).Length));
@@ -414,7 +415,10 @@ public static class Warps
                 Add((outer - thickness) * Math.Cos(a), (outer - thickness) * Math.Sin(a));
             }
 
-            for (double a = Math.Ceiling((center - (span / 2)) / (Math.PI / 2)) * (Math.PI / 2); a < center + (span / 2); a += Math.PI / 2)
+            // Past a few turns every axis point lies on the arc, and stepping through each turn would take for ever.
+            double from = span > 8 * Math.PI ? 0 : center - (span / 2);
+            double to = span > 8 * Math.PI ? 2 * Math.PI : center + (span / 2);
+            for (double a = Math.Ceiling(from / (Math.PI / 2)) * (Math.PI / 2); a < to; a += Math.PI / 2)
             {
                 Add(outer * Math.Cos(a), outer * Math.Sin(a));
             }

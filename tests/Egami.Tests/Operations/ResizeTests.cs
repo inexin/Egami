@@ -1,4 +1,7 @@
 using System.Buffers;
+using System.Numerics;
+
+using Egami.Formats.Png;
 
 using Egami.Operations;
 using Egami.Operations.Resampling;
@@ -46,6 +49,124 @@ public class ResizeTests
                 }
             }
         }
+    }
+
+    [Theory]
+    [InlineData(19, 14)]
+    [InlineData(11, 10)]
+    [InlineData(1080, 800)]
+    [InlineData(1200, 32)]
+    [InlineData(3264, 640)]
+    [InlineData(4000, 768)]
+    public void BoxCountsEverySourcePixelOnceWhenShrinking(int source, int size)
+    {
+        using ResizeWeights weights = ResizeWeights.Build(ResampleFilter.Box, size, 0, source, 0, source - 1);
+        int[] uses = new int[source];
+        for (int i = 0; i < size; i++)
+        {
+            ReadOnlySpan<float> row = weights.Row(i);
+            for (int k = 0; k < row.Length; k++)
+            {
+                uses[weights.First[i] + k] += row[k] > 0 ? 1 : 0;
+            }
+        }
+
+        Assert.All(uses, n => Assert.Equal(1, n));
+    }
+
+    [Theory]
+    [InlineData(6000)]
+    [InlineData(12000)]
+    [InlineData(40000)]
+    public void AHugeReductionOfOpaquePixelsStaysTheirAverage(int width)
+    {
+        using Raster<Rgba8> raster = Raster.Create(width, 1, new Rgba8(0, 0, 0, 255));
+        raster.Row(0)[(width / 2)..].Fill(new Rgba8(255, 255, 255, 255));
+        raster.Apply(o => o.Resize(1, 1, ResampleFilter.Box), Ct);
+        Assert.InRange(raster.Row(0)[0].R, 127, 128);
+    }
+
+    [Theory]
+    [InlineData(ResampleFilter.Bicubic)]
+    [InlineData(ResampleFilter.Lanczos3)]
+    public void FloatRastersKeepValuesAboveOne(ResampleFilter filter)
+    {
+        Vector4 light = new(4, 2, 0.5f, 1);
+        using Raster<RgbaF16> half = Raster.Create(64, 64, RgbaF16.FromScaled(light));
+        half.Apply(o => o.Resize(32, 32, filter), Ct);
+        Assert.InRange(half.Row(16)[16].ToScaled().X, 3.99f, 4.01f);
+        using Raster<PremulRgbaF32> premultiplied = Raster.Create(8, 8, new PremulRgbaF32(2, 1, 0.25f, 0.5f));
+        premultiplied.Apply(o => o.Resize(16, 16, filter), Ct);
+        Assert.InRange(premultiplied.Row(8)[8].R, 1.99f, 2.01f);
+        using Raster<RgbaF32> linear = Raster.Create(8, 8, new RgbaF32(4, 2, 0.5f, 1));
+        linear.Apply(o => o.Resize(4, 4, filter, ColorSpace.Linear), Ct);
+        Assert.True(linear.Row(2)[2].R > 3.9f);
+    }
+
+    [Fact]
+    public void ACropThatKeepsItsSizeThroughAResizeIsExact()
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(20, 20);
+        for (int y = 0; y < 20; y++)
+        {
+            for (int x = 0; x < 20; x++)
+            {
+                raster.Row(y)[x] = new Rgba8((byte)(x * 12), (byte)(y * 12), 9, (byte)(x % 3 == 0 ? 0 : 255));
+            }
+        }
+
+        using Raster<Rgba8> cropped = raster.Derive(o => o.Crop(2, 3, 10, 11), Ct);
+        using Raster<Rgba8> resized = raster.Derive(o => o.Crop(2, 3, 10, 11).Resize(10, 11, ResampleFilter.Mitchell), Ct);
+        using Raster<Rgba8> fitted = raster.Derive(o => o.Crop(2, 3, 10, 11).Fit(200, 200, ResampleFilter.Spline, enlarge: false), Ct);
+        AssertEqual(cropped, resized, 0);
+        AssertEqual(cropped, fitted, 0);
+    }
+
+    [Fact]
+    public void ATallReductionThatWouldOverflowTheRingIsSummedRowByRow()
+    {
+        using Raster<Gray8> raster = Raster.Create(4, 65535, new Gray8(100));
+        raster.Apply(o => o.Resize(8200, 1), Ct);
+        Assert.Equal(new Size(8200, 1), new Size(raster.Width, raster.Height));
+        Assert.Equal(new Gray8(100), raster.Row(0)[4100]);
+    }
+
+    [Theory]
+    [InlineData(ResampleFilter.Box)]
+    [InlineData(ResampleFilter.Lanczos3)]
+    [InlineData(ResampleFilter.Mitchell)]
+    public void SummingRowByRowGivesThePixelsOfTheRing(ResampleFilter filter)
+    {
+        using Raster<Rgba8> raster = Raster.Create<Rgba8>(37, 211);
+        Random random = new(5);
+        for (int y = 0; y < raster.Height; y++)
+        {
+            foreach (ref Rgba8 pixel in raster.Row(y))
+            {
+                pixel = new Rgba8((byte)random.Next(256), (byte)random.Next(256), (byte)random.Next(256), (byte)(y % 2 == 0 ? 255 : random.Next(256)));
+            }
+        }
+
+        ResizeOperation Summed() => new(ResizeKind.Stretch, 11, 23, filter, ColorSpace.Encoded) { RingLimit = 0 };
+        using Raster<Rgba8> ring = raster.Derive(o => o.Resize(11, 23, filter), Ct);
+        using Raster<Rgba8> summed = raster.Derive(o => o.Add(Summed()), Ct);
+        AssertEqual(ring, summed, 0);
+
+        // Streamed, both ways; the PNG decoder may reduce the picture first, so they are compared with each other.
+        using MemoryStream input = new();
+        raster.Save(input, PngFormat.Info);
+        Raster<Rgba8> Streamed(Action<RasterOps> build)
+        {
+            input.Position = 0;
+            using MemoryStream output = new();
+            Raster.Transcode(input, output, PngFormat.Info, build);
+            output.Position = 0;
+            return Raster.Load<Rgba8>(output);
+        }
+
+        using Raster<Rgba8> streamedRing = Streamed(o => o.Resize(11, 23, filter));
+        using Raster<Rgba8> streamedSum = Streamed(o => o.Add(Summed()));
+        AssertEqual(streamedRing, streamedSum, 0);
     }
 
     [Fact]

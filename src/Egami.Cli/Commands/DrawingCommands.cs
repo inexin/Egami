@@ -59,13 +59,14 @@ internal static class DrawingCommands
                     Opacity(result.GetValue(opacity)),
                     result.GetValue(width),
                     result.GetValue(shadow) is { } sh ? ValueParsers.ParseColor(sh) : null);
-                StepInfo step = new("text", "DrawImage", "Draws text.", [new OverloadInfo([])], static (_, _, _) => { })
+                // The layer is as large as the image, so it is freed as soon as it is drawn.
+                EditItem text = new("text", image =>
                 {
-                    Sized = (ops, _, imageSize) => ops.DrawImage(RenderText(draw, imageSize), default(Point), draw.Opacity),
-                    KeepsSize = true,
-                };
+                    using Raster<Rgba8> layer = RenderText(draw, new Size(image.Width, image.Height));
+                    image.Apply(ops => ops.DrawImage(layer, default(Point), draw.Opacity));
+                });
                 return new Plan(
-                    [.. ImageCommand.Leading(result, options), new StepItem(new BoundStep(step, 0, [], [new("text", caption)])), new SaveItem(options.Save(result))],
+                    [.. ImageCommand.Leading(result, options), text, new SaveItem(options.Save(result))],
                     options.Read(result));
             });
         });
@@ -182,7 +183,8 @@ internal static class DrawingCommands
             {
                 foreach (InputFile file in files)
                 {
-                    using Raster image = new InputSource(file).Load(session, new Formats.ReaderOptions { Frames = ..1 });
+                    // Tiles have no profile of their own, so every picture is brought to sRGB.
+                    using Raster image = new InputSource(file).Load(session, new Formats.ReaderOptions { Frames = ..1, ConvertColorTo = Colors.ColorProfile.Srgb });
                     using Raster fitted = image.Derive(ops => ops.Fit(cell.Width, cell.Height, enlarge: false));
                     Raster<Rgba8> tileImage = Raster.Create(cell.Width, cell.Height + labelHeight, paper, session.Context);
                     tileImage.Apply(ops => ops.DrawImage(fitted, new Point((cell.Width - fitted.Width) / 2, (cell.Height - fitted.Height) / 2)));

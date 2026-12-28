@@ -57,7 +57,99 @@ internal sealed class WordGraphBuilder
         }
 
         Minimize(0);
-        if (_root.Edges.Count == 0)
+        return Write(_root);
+    }
+
+    /// <summary>
+    /// Lays out the union of the words added and those of <paramref name="old"/>, whose symbols <paramref name="symbolOf"/>
+    /// maps to the union's: a state per pair of an old node and a state of the words added, made once each and minimised from
+    /// the ends of the words up. Returns the graph, its word count and its longest word's length.
+    /// </summary>
+    public (byte[] Graph, long Count, int MaxLength) FinishWith(WordGraph old, byte[] symbolOf)
+    {
+        if (_path.Count > 0)
+        {
+            Minimize(0);
+        }
+
+        Dictionary<State, State> register = new(StateComparer.Instance);
+        Dictionary<(int Node, bool Final, State? Added), State> made = [];
+        List<(int Symbol, bool Final, int Target)> edges = [];
+        Stack<(int Node, bool Final, State? Added)> pending = new();
+        (int, bool, State?) start = (0, false, _root);
+        pending.Push(start);
+        int nextId = 1;
+        while (pending.TryPeek(out (int Node, bool Final, State? Added) pair))
+        {
+            if (made.ContainsKey(pair))
+            {
+                pending.Pop();
+                continue;
+            }
+
+            // The pairs this one's edges lead to, both sides' edges in ascending symbol order.
+            edges.Clear();
+            if (pair.Node >= 0)
+            {
+                old.Edges(pair.Node, edges);
+            }
+
+            State state = new() { Final = pair.Final || (pair.Added?.Final ?? false), Words = 0 };
+            bool ready = true;
+            int a = 0, b = 0;
+            int addedCount = pair.Added?.Edges.Count ?? 0;
+            while (a < edges.Count || b < addedCount)
+            {
+                int left = a < edges.Count ? symbolOf[edges[a].Symbol] : int.MaxValue;
+                int right = b < addedCount ? pair.Added!.Edges[b].Symbol : int.MaxValue;
+                int symbol = Math.Min(left, right);
+                (int Node, bool Final, State? Added) next = (
+                    left == symbol ? edges[a].Target : -1,
+                    left == symbol && edges[a].Final,
+                    right == symbol ? pair.Added!.Edges[b].Target : null);
+                a += left == symbol ? 1 : 0;
+                b += right == symbol ? 1 : 0;
+                if (made.TryGetValue(next, out State? child))
+                {
+                    state.Edges.Add(((byte)symbol, child));
+                }
+                else
+                {
+                    pending.Push(next);
+                    ready = false;
+                }
+            }
+
+            if (!ready)
+            {
+                continue;
+            }
+
+            pending.Pop();
+            if (!register.TryGetValue(state, out State? same))
+            {
+                state.Id = nextId++;
+                state.Words = state.Final ? 1 : 0;
+                foreach ((_, State child) in state.Edges)
+                {
+                    state.Words = Math.Min(long.MaxValue / 512, state.Words + child.Words);
+                    state.Longest = Math.Max(state.Longest, child.Longest + 1);
+                }
+
+                register.Add(state, state);
+                same = state;
+            }
+
+            made.Add(pair, same);
+        }
+
+        State root = made[start];
+        return (Write(root), root.Words, root.Longest);
+    }
+
+    private static byte[] Write(State root)
+    {
+        if (root.Edges.Count == 0)
         {
             return [];
         }
@@ -66,8 +158,8 @@ internal sealed class WordGraphBuilder
         List<State> order = [];
         HashSet<State> seen = new(ReferenceEqualityComparer.Instance);
         Stack<(State State, int Edge)> stack = new();
-        stack.Push((_root, 0));
-        seen.Add(_root);
+        stack.Push((root, 0));
+        seen.Add(root);
         while (stack.Count > 0)
         {
             (State state, int edge) = stack.Pop();
@@ -151,6 +243,11 @@ internal sealed class WordGraphBuilder
         public bool Final { get; set; }
 
         public int Id { get; set; }
+
+        /// <summary>The words that end at or past the state and the longest of them, which <see cref="FinishWith"/> counts.</summary>
+        public long Words { get; set; }
+
+        public int Longest { get; set; }
     }
 
     /// <summary>Equal states: both final or not, and the same edges to the same registered states.</summary>

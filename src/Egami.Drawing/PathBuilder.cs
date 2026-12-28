@@ -227,6 +227,12 @@ public sealed class PathBuilder
             return LineTo(corner);
         }
 
+        // Lines that nearly run together are beyond what the float directions below can tell apart.
+        if (Math.Abs(cross) <= 1e-3 * la * lb)
+        {
+            return NarrowArcTo(corner, a, b, radius);
+        }
+
         double cos = Math.Clamp(((double)a.X * b.X + ((double)a.Y * b.Y)) / (la * lb), -1, 1);
         double half = Math.Acos(cos) / 2;
         double distance = radius / Math.Tan(half);
@@ -248,6 +254,31 @@ public sealed class PathBuilder
         }
 
         AppendArc(center, new Vector2(radius), 0, startAngle, sweep, t2);
+        return this;
+    }
+
+    // ArcTo in doubles, for lines at a very small angle to each other: along the same way (folding back) or almost straight on.
+    private PathBuilder NarrowArcTo(Vector2 corner, Vector2 a, Vector2 b, float radius)
+    {
+        double la = Math.Sqrt(((double)a.X * a.X) + ((double)a.Y * a.Y)), lb = Math.Sqrt(((double)b.X * b.X) + ((double)b.Y * b.Y));
+        double uax = a.X / la, uay = a.Y / la, ubx = b.X / lb, uby = b.Y / lb;
+        double cross = (uax * uby) - (uay * ubx), dot = (uax * ubx) + (uay * uby);
+        double half = Math.Atan2(Math.Abs(cross), dot) / 2, distance = radius / Math.Tan(half);
+
+        // The center lies a radius from the first line's touch point, at a right angle towards the second line.
+        double side = cross < 0 ? -1 : 1, nx = -uay * side, ny = uax * side;
+        double t1x = corner.X + (uax * distance), t1y = corner.Y + (uay * distance);
+        Vector2 t1 = new((float)t1x, (float)t1y), t2 = new((float)(corner.X + (ubx * distance)), (float)(corner.Y + (uby * distance)));
+        Vector2 center = new((float)(t1x + (nx * radius)), (float)(t1y + (ny * radius)));
+        if (!float.IsFinite(t1.X + t1.Y) || !float.IsFinite(t2.X + t2.Y) || !float.IsFinite(center.X + center.Y))
+        {
+            return LineTo(corner);
+        }
+
+        // The arc turns by what the two lines leave of a half turn, from the first touch point to the second.
+        double start = Math.Atan2(-ny, -nx), sweep = -side * (Math.PI - (2 * half));
+        LineTo(t1);
+        AppendArc(center, new Vector2(radius), 0, start, sweep, t2);
         return this;
     }
 

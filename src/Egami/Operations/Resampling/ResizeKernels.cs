@@ -105,6 +105,9 @@ internal static class ResizeKernels
     /// <summary>The fixed-point weight scale: weights are 1.14 integers, and each output position's weights sum to exactly this.</summary>
     internal const int FixedOne = 1 << 14;
 
+    /// <summary>The most taps the fixed-point pass takes: past it each weight is only a few units, and the float pass is used.</summary>
+    internal const int MaxFixedTaps = 1024;
+
     /// <summary>
     /// The horizontal pass for opaque 4-byte pixels, in fixed point: 16-bit weights times bytes into 32-bit sums, four taps per
     /// step. <paramref name="weights"/> holds, per output pixel, <paramref name="groupStride"/> groups of sixteen shorts: taps 0
@@ -335,6 +338,32 @@ internal static class ResizeKernels
             }
 
             destination[i] = sum;
+        }
+    }
+
+    /// <summary>
+    /// One tap of the vertical pass taken a row at a time: adds <paramref name="row"/> times <paramref name="weight"/> to
+    /// <paramref name="sum"/>, or writes it there for the first tap. The sums equal those of <see cref="Vertical"/>.
+    /// </summary>
+    internal static void Accumulate(ReadOnlySpan<float> row, Span<float> sum, float weight, bool first)
+    {
+        row = row[..sum.Length];
+        int i = 0;
+        if (Vector.IsHardwareAccelerated)
+        {
+            ReadOnlySpan<Vector<float>> rows = MemoryMarshal.Cast<float, Vector<float>>(row);
+            Span<Vector<float>> sums = MemoryMarshal.Cast<float, Vector<float>>(sum);
+            for (int v = 0; v < sums.Length; v++)
+            {
+                sums[v] = first ? rows[v] * weight : sums[v] + (rows[v] * weight);
+            }
+
+            i = sums.Length * Vector<float>.Count;
+        }
+
+        for (; i < sum.Length; i++)
+        {
+            sum[i] = first ? row[i] * weight : sum[i] + (row[i] * weight);
         }
     }
 

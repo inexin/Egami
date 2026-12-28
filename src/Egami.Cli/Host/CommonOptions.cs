@@ -328,8 +328,7 @@ internal sealed class ImageOptions
                 throw new UsageException("-o - writes one image to standard output; with several inputs give a folder or a template such as out/{name}.png.");
             }
 
-            bool folder = text.EndsWith('/') || text.EndsWith('\\') || (!template.HasPlaceholders && Directory.Exists(session.ResolvePath(text)));
-            if (!folder && !template.IsPerInput)
+            if (!template.IsFolder(session) && !template.IsPerInput)
             {
                 throw new UsageException($"{inputs.Count} inputs would all be written to '{text}'; give a folder or a template with {{name}}, such as out/{{name}}.png.");
             }

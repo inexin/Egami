@@ -71,6 +71,7 @@ internal sealed partial class SvgResolver
         }
 
         Vector2 intrinsic = view.Size;
+        _geometryStyle = (element, style.Css);
         float x = _geometry.Length(element, "x", context.Lengths, SvgAxis.X, 0);
         float y = _geometry.Length(element, "y", context.Lengths, SvgAxis.Y, 0);
         float? w = _geometry.Auto(element, "width", context.Lengths, SvgAxis.X);

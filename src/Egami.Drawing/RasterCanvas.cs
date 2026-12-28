@@ -28,7 +28,11 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     where TPixel : unmanaged, IPixelType<TPixel>
 {
     private readonly EgamiContext _context;
+
+    private protected override EgamiContext Context => _context;
     private readonly CoverageRasterizer _rasterizer;
+
+    private CoverageRasterizer? _exactRasterizer;
     private readonly EdgeList _edges = new();
     private readonly DrawTools _tools;
     private readonly Stack<ClipState> _clips = new();
@@ -121,6 +125,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
         _clip.Mask?.Dispose();
         _clip = new ClipState(default, null);
         _rasterizer.Dispose();
+        _exactRasterizer?.Dispose();
         _glyphStrip?.Dispose();
         _trace?.End();
         _trace = null;
@@ -129,6 +134,21 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
 
     /// <inheritdoc/>
     protected override void OnSave() => _clips.Push(_clip);
+
+    // Text is not affected by Antialiasing.GdiPlus, and its cached masks serve every canvas, so it takes the exact areas.
+    private CoverageRasterizer TextRasterizer => _rasterizer.GdiPlus
+        ? _exactRasterizer ??= new CoverageRasterizer(_context.Memory, _context.MaxParallelism)
+        : _rasterizer;
+
+    // Whether a pen whose mean device width is under a pixel is a pixel or more wide in some direction, as under a transform that
+    // scales the two axes very differently: then it draws as its outline, not as a faint hairline.
+    private static bool IsWideOneWay(Matrix3x2 m, float width, float mean)
+    {
+        double a = ((double)m.M11 * m.M11) + ((double)m.M12 * m.M12), b = ((double)m.M21 * m.M21) + ((double)m.M22 * m.M22);
+        double c = ((double)m.M11 * m.M21) + ((double)m.M12 * m.M22), half = (a - b) / 2;
+        double widest = width * Math.Sqrt(((a + b) / 2) + Math.Sqrt((half * half) + (c * c)));
+        return widest >= 1 && widest > mean * 1.0001;
+    }
 
     /// <inheritdoc/>
     protected override void OnRestore() => PopClip();
@@ -142,6 +162,23 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
     protected override void OnSaveLayer(LayerOptions options)
     {
         _clips.Push(_clip);
+        bool saved = false;
+        try
+        {
+            PushLayer(options);
+            saved = true;
+        }
+        finally
+        {
+            if (!saved)
+            {
+                _clip = _clips.Pop();
+            }
+        }
+    }
+
+    private void PushLayer(LayerOptions options)
+    {
         RasterTarget parent = _target;
         Rect? bounds = options.Bounds is RectF b ? DeviceRect(b) : null;
         Rect merge = _clip.Bounds.Intersect(parent.Area);
@@ -196,18 +233,18 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
                     layer.GroupAlpha = new float[area.Width * area.Height];
                 }
             }
+
+            if (options.Knockout)
+            {
+                RasterTarget first = layer.CreateLayer(area, _context);
+                first.CopyFrom(layer, area);
+                layer.KnockoutBackdrop = first;
+            }
         }
         catch
         {
             layer.Dispose();
             throw;
-        }
-
-        if (options.Knockout)
-        {
-            RasterTarget first = layer.CreateLayer(area, _context);
-            first.CopyFrom(layer, area);
-            layer.KnockoutBackdrop = first;
         }
 
         if (parent.KnockoutBackdrop is not null || parent.Shape is not null)
@@ -411,7 +448,7 @@ public sealed partial class RasterCanvas<TPixel> : Canvas
                 Path outline = Hairline.GdiPlusOutline(path.TransformForDrawing(m), Options.Tolerance, _edges.CurveLimit);
                 Flattener.Flatten(outline, Matrix3x2.Identity, Options.Tolerance, _edges);
             }
-            else if (!variable && (stroke.IsHairline || deviceWidth < 1))
+            else if (!variable && (stroke.IsHairline || (deviceWidth < 1 && !IsWideOneWay(m, stroke.Width, deviceWidth))))
             {
                 // A hairline is one device pixel wide whatever the transform; a thinner stroke draws as one, fainter by its width.
                 scale = stroke.IsHairline ? (byte)255 : (byte)Math.Clamp((int)MathF.Round(deviceWidth * 255), 0, 255);

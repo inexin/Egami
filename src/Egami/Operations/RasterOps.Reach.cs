@@ -13,7 +13,7 @@ public sealed partial class RasterOps
     /// arithmetic, color filters, blending a color, keying) reach nothing; blurs, convolutions, morphology, glows and drop shadows
     /// reach as far as their kernels and offsets (a large <see cref="Blur(float, ColorSpace)"/> run on a part comes out within two
     /// levels of the same part of the whole: its scaled-down blocks fall elsewhere; a small one on an opaque part of a partly transparent image within a level). A step whose reach is unbounded or unknown (a resize, a geometric transform, a
-    /// histogram step, a custom <see cref="IRasterOperation"/>) makes the whole chain's reach unknown.
+    /// histogram step, an error-diffusion dither, a wrapping offset, a custom <see cref="IRasterOperation"/>) makes the whole chain's reach unknown.
     /// </summary>
     /// <param name="build">Records the chain, as for <see cref="Raster.Apply"/>; it is recorded, not run.</param>
     /// <returns>The reach, or <see langword="null"/> when some step's reach is unknown.</returns>
@@ -39,11 +39,14 @@ public sealed partial class RasterOps
                 LayerEffectOperation effect => ReachOf(effect.Layer),
                 FastBlurOperation fast => new OperationReach(fast.ReadReach.X, fast.ReadReach.Y),
                 ConvolutionOperation convolution => convolution.ReadReach is (int X, int Y) c ? new OperationReach(c.X, c.Y) : null,
+                OffsetOperation { Edges: EdgeMode.Wrap } => null,
                 OffsetOperation offset => new OperationReach(Math.Abs(offset.Shift.X), Math.Abs(offset.Shift.Y)),
+                PosterizeOperation posterize => posterize.IsPointwise ? new OperationReach(0, 0) : null,
+                OutsideColorOperation outside => new OperationReach(outside.Blur.ReadReach.X, outside.Blur.ReadReach.Y),
                 Scopes.INeighbourhoodStep neighbourhood => neighbourhood.Reach is (int X, int Y) r ? new OperationReach(r.X, r.Y) : null,
                 ColorMatrixOperation or ArithmeticOperation or FilterOperation or BlendColorOperation or MakeTransparentOperation
                     or ChromaKeyOperation or DespillOperation
-                    or ReplaceColorOperation or LinearGrayscaleOperation or FlattenOperation or PosterizeOperation => new OperationReach(0, 0),
+                    or ReplaceColorOperation or LinearGrayscaleOperation or FlattenOperation => new OperationReach(0, 0),
                 _ => null,
             };
             if (reach is not OperationReach known)

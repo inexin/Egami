@@ -59,18 +59,43 @@ public class YuvOperationTests
     public void ResizeMatchesTheGrayResizeOfEachPlane(ResampleFilter filter)
     {
         using Raster<Rgb8> photo = Raster.Load<Rgb8>(Path.Combine(AppContext.BaseDirectory, "images", "jpeg", "duck-444.jpg"));
-        using YuvRaster<byte> yuv8 = YuvRaster.FromRaster(photo, ChromaFormat.Yuv420, YuvColor.Bt709Limited);
-        using YuvRaster<byte> small8 = yuv8.Resize(123, 77, filter);
-        Assert.Equal((123, 77), (small8.Width, small8.Height));
+        // Centered chroma at even sizes resizes as a plane of its own; co-sited chroma is shifted to stay on its luma.
+        using YuvRaster<byte> yuv8 = YuvRaster.FromRaster(photo, ChromaFormat.Yuv420, YuvColor.Jpeg);
+        using YuvRaster<byte> small8 = yuv8.Resize(124, 78, filter);
+        Assert.Equal((124, 78), (small8.Width, small8.Height));
         Assert.Equal((62, 39), (small8.U!.Width, small8.U.Height));
         Same<byte, Gray8>(yuv8.Y, small8.Y, filter, 255);
         Same<byte, Gray8>(yuv8.U!, small8.U, filter, 255);
 
         // 10-bit samples resize as Gray16 values and are clamped to 1023 where the filter overshoots.
-        using YuvRaster<ushort> yuv10 = YuvRaster.FromRaster(photo, ChromaFormat.Yuv420, 10, YuvColor.Bt2020Limited);
-        using YuvRaster<ushort> large10 = yuv10.Resize(500, 401, filter);
+        using YuvRaster<ushort> yuv10 = YuvRaster.FromRaster(photo, ChromaFormat.Yuv420, 10, new YuvColor(YuvMatrix.Bt2020Ncl, YuvRange.Limited, ChromaSiting.Center));
+        using YuvRaster<ushort> large10 = yuv10.Resize(500, 402, filter);
         Same<ushort, Gray16>(yuv10.Y, large10.Y, filter, 1023);
         Same<ushort, Gray16>(yuv10.V!, large10.V!, filter, 1023);
+    }
+
+    [Theory]
+    [InlineData(ChromaSiting.Left, 37)]
+    [InlineData(ChromaSiting.TopLeft, 37)]
+    public void ResizeKeepsCoSitedChromaOnItsLuma(ChromaSiting siting, int at10)
+    {
+        // U holds 16 times its column and V 16 times its row, so a sample shows where it was read from.
+        using YuvRaster<byte> source = YuvRaster.Create(16, 16, ChromaFormat.Yuv420, new YuvColor(YuvMatrix.Bt709, YuvRange.Limited, siting));
+        for (int y = 0; y < 8; y++)
+        {
+            for (int x = 0; x < 8; x++)
+            {
+                source.U!.Row(y)[x] = (byte)(16 * x);
+                source.V!.Row(y)[x] = (byte)(16 * y);
+            }
+        }
+
+        using YuvRaster<byte> large = source.Resize(64, 64, ResampleFilter.Bilinear);
+        Assert.InRange(large.U!.Row(10)[10], at10 - 1, at10);
+
+        // Down, Left chroma sits in the middle of its cell, TopLeft chroma on its first row.
+        int down = siting == ChromaSiting.TopLeft ? at10 : 34;
+        Assert.InRange(large.V!.Row(10)[10], down - 1, down + 1);
     }
 
     [Fact]

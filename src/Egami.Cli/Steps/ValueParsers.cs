@@ -61,6 +61,9 @@ internal static class ValueParsers
         };
     }
 
+    /// <summary>Whether an option is there and says yes, in any of the words <see cref="Bool"/> takes.</summary>
+    public static bool IsOn(IReadOnlyDictionary<string, string> options, string name) => options.TryGetValue(name, out string? text) && (bool)Bool(text);
+
     public static object Text(string text) => text;
 
     public static object IntList(string text)

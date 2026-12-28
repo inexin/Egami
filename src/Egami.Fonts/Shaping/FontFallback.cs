@@ -79,6 +79,10 @@ public sealed class SystemFontFallback : IFontFallbackResolver
     private readonly FontCollection _collection;
     private readonly ConcurrentDictionary<(int CodePoint, FontStyle Style), Typeface?> _byCodePoint = new();
     private readonly ConcurrentDictionary<(string Family, FontStyle Style), Typeface?> _families = new();
+    private readonly ConcurrentDictionary<(string Cluster, FontStyle Style), Typeface?> _byCluster = new();
+
+    // What is remembered for whole clusters is bounded: text can spell any number of them.
+    private const int MaxClusters = 4096;
 
     /// <summary>Initializes a resolver over a collection of fonts.</summary>
     /// <param name="collection">The fonts to resolve from.</param>
@@ -97,7 +101,7 @@ public sealed class SystemFontFallback : IFontFallbackResolver
     {
         foreach (string family in FamiliesFor(script, language, TextItemizer.WantsEmoji(cluster)))
         {
-            Typeface? face = _families.GetOrAdd((family, style), static (key, collection) => collection.MatchTypeface(key.Family, key.Style), _collection);
+            Typeface? face = _families.GetOrAdd((family, style), static (key, collection) => Loaded(collection, key.Family, key.Style), _collection);
             if (face is not null && TextItemizer.Maps(face, cluster))
             {
                 typeface = face;
@@ -108,29 +112,59 @@ public sealed class SystemFontFallback : IFontFallbackResolver
         // Any installed face that maps the cluster's first character and then the rest.
         int first = TextSegmenter.CodePointAt(cluster, 0, out _);
         Typeface? found = _byCodePoint.GetOrAdd((first, style), static (key, self) => self.Scan(key.CodePoint, key.Style), this);
-        if (found is not null && TextItemizer.Maps(found, cluster))
+        if (found is not null && !TextItemizer.Maps(found, cluster))
         {
-            typeface = found;
-            return true;
+            // That face lacks the rest: another may map all of it.
+            (string Cluster, FontStyle Style) key = (cluster.ToString(), style);
+            if (!_byCluster.TryGetValue(key, out found))
+            {
+                found = Scan(first, style, key.Cluster);
+                if (_byCluster.Count < MaxClusters)
+                {
+                    _byCluster.TryAdd(key, found);
+                }
+            }
         }
 
-        typeface = null;
-        return false;
+        typeface = found;
+        return found is not null;
     }
 
-    private Typeface? Scan(int codePoint, FontStyle style)
+    /// <summary>The first installed face that maps a code point, or all of <paramref name="cluster"/> when given. A face that
+    /// cannot be loaded, damaged or gone since it was indexed, is passed over.</summary>
+    private Typeface? Scan(int codePoint, FontStyle style, string? cluster = null)
     {
         foreach (FontFamily family in _collection.Families)
         {
-            Typeface face = family.Match(style).Typeface;
-            if (TextItemizer.MapsCodePoint(face, codePoint))
+            try
             {
-                return face;
+                Typeface face = family.Match(style).Typeface;
+                if (TextItemizer.MapsCodePoint(face, codePoint) && (cluster is null || TextItemizer.Maps(face, cluster)))
+                {
+                    return face;
+                }
+            }
+            catch (Exception e) when (IsBadFont(e))
+            {
             }
         }
 
         return null;
     }
+
+    private static Typeface? Loaded(FontCollection collection, string family, FontStyle style)
+    {
+        try
+        {
+            return collection.MatchTypeface(family, style);
+        }
+        catch (Exception e) when (IsBadFont(e))
+        {
+            return null;
+        }
+    }
+
+    private static bool IsBadFont(Exception e) => e is EgamiException or IOException or InvalidDataException or UnauthorizedAccessException;
 
     private static IEnumerable<string> FamiliesFor(Script script, string? language, bool emoji)
     {

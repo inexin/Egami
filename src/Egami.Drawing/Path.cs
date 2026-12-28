@@ -18,8 +18,9 @@ public sealed partial class Path
 {
     private readonly Vector2[] _points;
     private readonly PathVerb[] _verbs;
-    private RectF? _tightBounds;
-    private bool? _convex;
+    private RectF _tightBounds;
+    private volatile bool _hasTightBounds;
+    private int _convex;   // 0 not known yet, 1 convex, -1 not
     private Path[]? _contours;
 
     internal Path(Vector2[] points, PathVerb[] verbs, FillRule fillRule, bool checkFinite = true)
@@ -70,13 +71,40 @@ public sealed partial class Path
     public RectF Bounds { get; }
 
     /// <summary>Gets the exact bounds of the outline: curves are measured at their extremes, not their control points.</summary>
-    public RectF TightBounds => _tightBounds ??= ComputeTightBounds();
+    public RectF TightBounds
+    {
+        get
+        {
+            // The flag is set after the rectangle, so a thread that sees it sees all four numbers. Threads that race here write
+            // the same ones.
+            if (!_hasTightBounds)
+            {
+                _tightBounds = ComputeTightBounds();
+                _hasTightBounds = true;
+            }
+
+            return _tightBounds;
+        }
+    }
 
     /// <summary>
     /// Gets a value indicating whether the path is one convex contour: every turn goes the same way and it winds around once. A
     /// path that is a line, a point or empty counts as convex.
     /// </summary>
-    public bool IsConvex => _convex ??= ComputeConvex();
+    public bool IsConvex
+    {
+        get
+        {
+            // One field for both, so a thread never sees the answer half written.
+            int known = _convex;
+            if (known == 0)
+            {
+                _convex = known = ComputeConvex() ? 1 : -1;
+            }
+
+            return known > 0;
+        }
+    }
 
     /// <summary>Gets the contours, each as a path of its own with this path's fill rule.</summary>
     public IReadOnlyList<Path> Contours => _contours ??= SplitContours();

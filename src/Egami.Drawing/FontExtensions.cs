@@ -125,7 +125,7 @@ public static partial class FontExtensions
             {
                 if (run.Glyphs is GlyphRun glyphs && glyphs.Count > 0)
                 {
-                    builder.AddPath(glyphs.ToPath(origin));
+                    builder.AddPath(Clockwise(glyphs.ToPath(origin)));
                 }
             }
 
@@ -133,7 +133,7 @@ public static partial class FontExtensions
             {
                 if (run.Glyphs is GlyphRun glyphs && glyphs.Count > 0)
                 {
-                    builder.AddPath(glyphs.ToPath(origin));
+                    builder.AddPath(Clockwise(glyphs.ToPath(origin)));
                 }
             }
         }
@@ -144,6 +144,37 @@ public static partial class FontExtensions
         }
 
         return builder.ToPath();
+    }
+
+    // Glyphs wound as the decorations are, clockwise on screen, so that where a line crosses a letter the two windings add up
+    // instead of cancelling: CFF outlines run the other way round. The sign of the area, control points included, tells which
+    // way the outer contours run.
+    private static Path Clockwise(Path glyphs)
+    {
+        ReadOnlySpan<Vector2> points = glyphs.Points;
+        double area = 0;
+        Vector2 start = default, last = default;
+        int p = 0;
+        foreach (PathVerb verb in glyphs.Verbs)
+        {
+            int count = verb switch { PathVerb.Quad => 2, PathVerb.Cubic => 3, PathVerb.Close => 0, _ => 1 };
+            if (verb == PathVerb.Move)
+            {
+                area += Cross(last, start);
+                start = last = points[p++];
+                continue;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                area += Cross(last, points[p]);
+                last = points[p++];
+            }
+        }
+
+        return area + Cross(last, start) < 0 ? glyphs.Reverse() : glyphs;
+
+        static double Cross(Vector2 a, Vector2 b) => ((double)a.X * b.Y) - ((double)a.Y * b.X);
     }
 
     /// <summary>Gets a decoration line's outline, the layout's top-left corner at <paramref name="origin"/>.</summary>

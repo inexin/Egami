@@ -61,7 +61,10 @@ copy).
 From effort 5, 8-bit 4:2:0 images are converted with sharp RGB to YUV, as libavif does: luma and chroma are refined together so
 sharp colored edges keep their color. A `YuvRaster` is written as its planes are, at 8, 10 or 12 bits, with no conversion or
 chroma resampling; its matrix, range and chroma siting go into the file, and `Lossless` keeps every sample of the planes.
-AV1 codes the identity matrix at 4:4:4 only, so 4:2:0 and 4:2:2 planes with it are saved from RGB. Planes wider or taller than
+AV1 codes the identity matrix at 4:4:4 only, so 4:2:0 and 4:2:2 planes with it are saved from RGB. So are planes saved with
+`TargetSize`, another `Chroma` or `BitDepth` than the planes', `Progressive`, `Layers` or `FilmGrainDenoise`: the writer then
+chooses the file's matrix, range and chroma siting, and does not keep the planes' samples exactly. The planes' chroma format and
+depth are kept unless the options name others. `GridTileSize` applies to planes written straight too. Planes wider or taller than
 65536, the most one AV1 frame holds, are written as a grid.
 
 [!code-csharp[](../../../tests/Egami.DocSamples/Avif.cs#write-yuv)]

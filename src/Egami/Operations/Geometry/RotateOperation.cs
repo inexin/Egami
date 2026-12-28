@@ -48,6 +48,7 @@ internal sealed class RotateOperation(double degrees, ResampleFilter filter, Rgb
         RowConverter<TPixel> converter = new(curve: null);
         bool nearest = settings.Taps == 1;
         TPixel fill = TPixel.FromRgba8(background);
+        RowRange range = nearest ? default : converter.RangeOf(source);
 
         // Output pixel centers, relative to the output center, rotate back onto source positions relative to the source center.
         // Pixel i covers i..i+1, so its center is at i + 0.5; subtracting 0.5 gives positions where pixel i's center is i.
@@ -77,7 +78,7 @@ internal sealed class RotateOperation(double degrees, ResampleFilter filter, Rgb
                     }
 
                     sampler.KernelRow(u0, v0, _cos, -_sin, row);
-                    converter.Store(row, destination.Row(y), opaque: false);
+                    converter.StoreResized(row, destination.Row(y), range);
                 }
             }
             finally

@@ -67,11 +67,15 @@ public sealed partial class YuvRaster<TSample>
 
         ToneKernel kernel = ToneKernel.For(from, options, options.PeakFor(hdr), Color, BitDepth,
             HeadroomPlan.For(hdr?.AdaptiveToneMap, from, ColorProfile.Srgb, options));
-        YuvRaster<byte> result = YuvRaster<byte>.Allocate(Width, Height, ChromaFormat, 8, YuvColor.Bt709Limited, alpha: false, Metadata.Copy(), Context, ClearMode.None);
+        YuvRaster<byte> result = YuvRaster<byte>.Allocate(Width, Height, ChromaFormat, 8, YuvColor.Bt709Limited, HasAlpha, Metadata.Copy(), Context, ClearMode.None);
         try
         {
-            result.Metadata.CodePoints = new ColorCodePoints(1, 13, 1, true);
+            // The source's profile, tags and gain map describe the HDR picture, not this one.
             result.Metadata.Hdr = null;
+            result.Metadata.GainMap = null;
+            result.Metadata.SetColorProfile(ColorProfile.Srgb);
+            result.Metadata.CodePoints = new ColorCodePoints(1, 13, 1, true);
+            CopyAlpha(result);
             (int sx, int sy) = Subsampling(ChromaFormat);
             YuvPlane<TSample> u = U!, v = V!;
             RowRunner.Run(u.Height, (long)Width * sy * 8, Context.MaxParallelism, (start, end) =>
@@ -88,7 +92,7 @@ public sealed partial class YuvRaster<TSample>
                         Read(Y.Row(y0 + l), rows.AsSpan(l * Width, Width));
                         Upsample(u, y0 + l, t, cu);
                         Upsample(v, y0 + l, t, cv);
-                        kernel.Offsets(cu, cv, work, l * Width, sy * Width);
+                        kernel.Offsets(rows.AsSpan(l * Width, Width), cu, cv, work, l * Width, sy * Width);
                     }
 
                     kernel.Run(rows, work, lumaOut, lines, Width, sx, u.Width, result, y0, cy);
@@ -100,6 +104,26 @@ public sealed partial class YuvRaster<TSample>
         {
             result.Dispose();
             throw;
+        }
+    }
+
+    /// <summary>Scales the alpha plane, if there is one, to 8 bits.</summary>
+    private void CopyAlpha(YuvRaster<byte> result)
+    {
+        if (A is null)
+        {
+            return;
+        }
+
+        int max = (1 << BitDepth) - 1;
+        for (int y = 0; y < Height; y++)
+        {
+            Span<TSample> from = A.Row(y);
+            Span<byte> to = result.A!.Row(y);
+            for (int x = 0; x < to.Length; x++)
+            {
+                to[x] = (byte)(((YuvConvert.Sample(from, x, max) * 255) + (max / 2)) / max);
+            }
         }
     }
 
@@ -159,7 +183,7 @@ internal sealed unsafe class ToneKernel
     private readonly float[] _ratio = GC.AllocateArray<float>(Size + 1, pinned: true);
     private readonly float[] _encode = GC.AllocateArray<float>(Size + 1, pinned: true);
     private readonly float _m0, _m1, _m2, _m3, _m4, _m5, _m6, _m7, _m8, _o0, _o1, _o2;
-    private readonly bool _clip, _tone;
+    private readonly bool _clip, _tone, _identity;
     private readonly float _k0, _k1, _k2;
     private readonly float _yOff, _yScale, _cOff, _cScale, _kr, _kgb, _kgr, _kb;
     private readonly CompiledTransform? _curve;   // a file's curve takes the place of the tables after the matrix
@@ -198,6 +222,7 @@ internal sealed unsafe class ToneKernel
         _yScale = (float)(1 / (full ? (1 << bitDepth) - 1 : 219 * depth));
         _cOff = 1 << (bitDepth - 1);
         _cScale = (float)(1 / (full ? (1 << bitDepth) - 1 : 224 * depth));
+        _identity = color.Matrix == YuvMatrix.Identity;
         (double kr, double kb) = YuvCoefficients.Of(color.Matrix);
         double kg = 1 - kr - kb;
         (_kr, _kb) = ((float)(2 * (1 - kr)), (float)(2 * (1 - kb)));
@@ -223,10 +248,25 @@ internal sealed unsafe class ToneKernel
     /// <summary>
     /// Writes the chroma offsets of one luma row into <paramref name="work"/> at <paramref name="at"/>, in the planes of
     /// <paramref name="plane"/> floats that <see cref="Run"/> reads: R' = Y' + dv, G' = Y' - dg, B' = Y' + du. The chroma comes
-    /// upsampled, at 16 times the sample scale.
+    /// upsampled, at 16 times the sample scale. With the identity matrix the planes are G, B and R, each coded as luma is, so the
+    /// offsets are what takes the row in <paramref name="luma"/> to the other two.
     /// </summary>
-    public void Offsets(int[] cb, int[] cr, float[] work, int at, int plane)
+    public void Offsets(ReadOnlySpan<float> luma, int[] cb, int[] cr, float[] work, int at, int plane)
     {
+        if (_identity)
+        {
+            Span<float> blue = work.AsSpan(at, cb.Length), red = work.AsSpan(plane + at, cb.Length);
+            work.AsSpan((2 * plane) + at, cb.Length).Clear();
+            for (int x = 0; x < cb.Length; x++)
+            {
+                float g = (luma[x] - _yOff) * _yScale;
+                blue[x] = (((cb[x] / 16f) - _yOff) * _yScale) - g;
+                red[x] = (((cr[x] / 16f) - _yOff) * _yScale) - g;
+            }
+
+            return;
+        }
+
         float scale = _cScale / 16f, offset = _cOff * _cScale;
         Span<float> du = work.AsSpan(at, cb.Length), dv = work.AsSpan(plane + at, cb.Length), dg = work.AsSpan((2 * plane) + at, cb.Length);
         for (int x = 0; x < cb.Length; x++)

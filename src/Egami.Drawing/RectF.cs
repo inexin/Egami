@@ -57,7 +57,15 @@ public readonly record struct RectF(float X, float Y, float Width, float Height)
     /// <param name="right">The right edge.</param>
     /// <param name="bottom">The bottom edge.</param>
     /// <returns>The rectangle; empty when <paramref name="right"/> is not past <paramref name="left"/> or <paramref name="bottom"/> not below <paramref name="top"/>.</returns>
-    public static RectF FromEdges(float left, float top, float right, float bottom) => new(left, top, right - left, bottom - top);
+    public static RectF FromEdges(float left, float top, float right, float bottom) => new(left, top, Span(left, right), Span(top, bottom));
+
+    // The size from one edge to the other, rounded up so the rectangle reaches the far edge: from an edge far away, the float
+    // difference can end short of it.
+    private static float Span(float from, float to)
+    {
+        float size = to - from;
+        return from + size < to && float.IsFinite(size) ? MathF.BitIncrement(size) : size;
+    }
 
     /// <summary>Creates a rectangle from a corner and a size.</summary>
     /// <param name="position">The top-left corner.</param>

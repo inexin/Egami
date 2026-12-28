@@ -299,6 +299,20 @@ public sealed class SigningCommandTests : IDisposable
         Assert.Equal(2, inPlace.Code);
     }
 
+    [Theory]
+    [InlineData("scan.tif")]
+    [InlineData("{name}.{ext}")]
+    public void ASidecarDoesNotReplaceTheImage(string output)
+    {
+        string name = _tool.Copy("tiff/gray12-lzw.tif", "scan.tif");
+        byte[] before = File.ReadAllBytes(_tool.PathOf(name));
+
+        ToolRun run = Sign(name, "--sidecar", "-o", output, "--cert", SigningFiles.Chain, "--key", SigningFiles.Key);
+
+        Assert.Equal(ExitCodes.Usage, run.Code);
+        Assert.Equal(before, File.ReadAllBytes(_tool.PathOf(name)));
+    }
+
     [Fact]
     public void StandardInputToStandardOutput()
     {

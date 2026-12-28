@@ -91,6 +91,11 @@ internal sealed class SvgGeometry(SvgReport report)
         if (style is not null)
         {
             ReadOnlySpan<char> s = style.AsSpan().Trim();
+            if (s.Equals("none", StringComparison.OrdinalIgnoreCase))
+            {
+                return null;
+            }
+
             if (s.StartsWith("path(", StringComparison.OrdinalIgnoreCase) && s.EndsWith(")"))
             {
                 s = s[5..^1].Trim();
