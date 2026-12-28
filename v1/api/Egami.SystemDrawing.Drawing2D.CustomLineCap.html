@@ -360,10 +360,11 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_BaseInset" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.BaseInset">
   BaseInset
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L72"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets or sets how far the line stops short of its end, in pen widths.</p>
+  <div class="markdown level1 summary"><p>Gets or sets how far a line stops short of its end under a stroke path cap, in pen widths; as in GDI+, an
+<a class="xref" href="Egami.SystemDrawing.Drawing2D.AdjustableArrowCap.html">AdjustableArrowCap</a> ignores it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -392,7 +393,7 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_StrokeJoin" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.StrokeJoin">
   StrokeJoin
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L75"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L78"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets or sets how a stroke path's corners join.</p>
@@ -424,10 +425,10 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_WidthScale" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.WidthScale">
   WidthScale
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L78"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L81"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Gets or sets how much the pen width scales the cap; 1 by default.</p>
+  <div class="markdown level1 summary"><p>Gets or sets how much the cap is scaled on top of the pen width; 1 by default.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -460,7 +461,7 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_Clone" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.Clone">
   Clone()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L100"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L103"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>A copy.</p>
@@ -493,7 +494,7 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_Dispose" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.Dispose">
   Dispose()
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L103"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L106"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Releases the cap.</p>
@@ -520,7 +521,7 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_Dispose_System_Boolean_" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.Dispose(System.Boolean)">
   Dispose(bool)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L111"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L114"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Releases the cap.</p>
@@ -553,7 +554,7 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_GetStrokeCaps_Egami_SystemDrawing_Drawing2D_LineCap__Egami_SystemDrawing_Drawing2D_LineCap__" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.GetStrokeCaps(Egami.SystemDrawing.Drawing2D.LineCap@,Egami.SystemDrawing.Drawing2D.LineCap@)">
   GetStrokeCaps(out LineCap, out LineCap)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L92"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L95"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets the caps of a stroke path's ends.</p>
@@ -589,7 +590,7 @@ float[] pattern = dashed.DashPattern;  // 3, 1, 1, 1</code></pre>
 
   <h3 id="Egami_SystemDrawing_Drawing2D_CustomLineCap_SetStrokeCaps_Egami_SystemDrawing_Drawing2D_LineCap_Egami_SystemDrawing_Drawing2D_LineCap_" data-uid="Egami.SystemDrawing.Drawing2D.CustomLineCap.SetStrokeCaps(Egami.SystemDrawing.Drawing2D.LineCap,Egami.SystemDrawing.Drawing2D.LineCap)">
   SetStrokeCaps(LineCap, LineCap)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L83"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Drawing2D/CustomLineCap.cs/#L86"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Sets the caps of a stroke path's ends.</p>

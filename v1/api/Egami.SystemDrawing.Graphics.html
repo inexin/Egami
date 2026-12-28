@@ -250,7 +250,7 @@ using (Graphics exact = Graphics.FromImage(bitmap))
 
   <h3 id="Egami_SystemDrawing_Graphics_Canvas" data-uid="Egami.SystemDrawing.Graphics.Canvas">
   Canvas
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/EscapeHatches.cs/#L114"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/EscapeHatches.cs/#L128"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Gets an Egami canvas over the bitmap's own pixels, set to the graphics' current transform and clip, for drawing with
@@ -295,7 +295,8 @@ using Bitmap back = Bitmap.FromRaster(view);  // a copy, 32-bit ARGB</code></pre
   <h4 class="section">Exceptions</h4>
   <dl class="parameters">
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.invalidoperationexception">InvalidOperationException</a></dt>
-    <dd><p>The bitmap is not 32-bit ARGB or premultiplied ARGB.</p>
+    <dd><p>The bitmap is not 32-bit ARGB or premultiplied ARGB, or its rows cannot be
+viewed: they run bottom-up (a negative stride), or stride times height is over 2 GB.</p>
 </dd>
     <dt><a class="xref" href="https://learn.microsoft.com/dotnet/api/system.runtime.interopservices.externalexception">ExternalException</a></dt>
     <dd><p>The bitmap is locked, as for every other drawing call.</p>
@@ -999,7 +1000,7 @@ through the transform at this point and kept inside the clip at this point.</p>
 
   <h3 id="Egami_SystemDrawing_Graphics_BeginContainer_System_Drawing_Rectangle_System_Drawing_Rectangle_Egami_SystemDrawing_GraphicsUnit_" data-uid="Egami.SystemDrawing.Graphics.BeginContainer(System.Drawing.Rectangle,System.Drawing.Rectangle,Egami.SystemDrawing.GraphicsUnit)">
   BeginContainer(Rectangle, Rectangle, GraphicsUnit)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.cs/#L525"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.cs/#L527"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Starts a container that maps a source rectangle onto a destination rectangle.</p>
@@ -1044,7 +1045,7 @@ through the transform at this point and kept inside the clip at this point.</p>
 
   <h3 id="Egami_SystemDrawing_Graphics_BeginContainer_System_Drawing_RectangleF_System_Drawing_RectangleF_Egami_SystemDrawing_GraphicsUnit_" data-uid="Egami.SystemDrawing.Graphics.BeginContainer(System.Drawing.RectangleF,System.Drawing.RectangleF,Egami.SystemDrawing.GraphicsUnit)">
   BeginContainer(RectangleF, RectangleF, GraphicsUnit)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.cs/#L511"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.cs/#L513"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Starts a container that maps a source rectangle onto a destination rectangle.</p>
@@ -2992,10 +2993,11 @@ public void CopyFromScreen(int sourceX, int sourceY, int destinationX, int desti
 
   <h3 id="Egami_SystemDrawing_Graphics_DrawImage_Egami_SystemDrawing_Image_Egami_SystemDrawing_Imaging_Effects_Effect_" data-uid="Egami.SystemDrawing.Graphics.DrawImage(Egami.SystemDrawing.Image,Egami.SystemDrawing.Imaging.Effects.Effect)">
   DrawImage(Image, Effect)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.Extras.cs/#L61"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.Extras.cs/#L60"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Draws an image with an effect applied, at its physical size.</p>
+  <div class="markdown level1 summary"><p>Draws an image with an effect applied, at the origin, as many page units wide and high as it has pixels, as GDI+
+does; its resolution does not count.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -3028,10 +3030,11 @@ public void CopyFromScreen(int sourceX, int sourceY, int destinationX, int desti
 
   <h3 id="Egami_SystemDrawing_Graphics_DrawImage_Egami_SystemDrawing_Image_Egami_SystemDrawing_Imaging_Effects_Effect_System_Drawing_RectangleF_Egami_SystemDrawing_Drawing2D_Matrix_Egami_SystemDrawing_GraphicsUnit_Egami_SystemDrawing_Imaging_ImageAttributes_" data-uid="Egami.SystemDrawing.Graphics.DrawImage(Egami.SystemDrawing.Image,Egami.SystemDrawing.Imaging.Effects.Effect,System.Drawing.RectangleF,Egami.SystemDrawing.Drawing2D.Matrix,Egami.SystemDrawing.GraphicsUnit,Egami.SystemDrawing.Imaging.ImageAttributes)">
   DrawImage(Image, Effect, RectangleF, Matrix?, GraphicsUnit, ImageAttributes?)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.Extras.cs/#L77"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.Extras.cs/#L75"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Draws part of an image with an effect applied, through a transform.</p>
+  <div class="markdown level1 summary"><p>Draws part of an image with an effect applied, through a transform, as many page units wide and high as the part
+measures in its unit.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
@@ -6514,7 +6517,7 @@ Region[] quick = g.MeasureCharacterRanges("The quick brown fox", font, box, form
 
   <h3 id="Egami_SystemDrawing_Graphics_EndContainer_Egami_SystemDrawing_Drawing2D_GraphicsContainer_" data-uid="Egami.SystemDrawing.Graphics.EndContainer(Egami.SystemDrawing.Drawing2D.GraphicsContainer)">
   EndContainer(GraphicsContainer)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.cs/#L529"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Graphics.cs/#L531"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Ends a container, restoring the state from before it.</p>

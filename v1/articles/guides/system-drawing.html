@@ -207,7 +207,8 @@ as <code>Format48bppRgb</code>, icons and animated GIFs as <code>Format32bppArgb
 <p><code>Save</code> writes BMP, PNG, GIF, TIFF and JPEG, the encoders <code>ImageCodecInfo.GetImageEncoders</code> lists with GDI+'s class ids, MIME
 types and <code>ImageCodecFlags</code>. An <code>EncoderParameters</code> holds <code>EncoderParameter</code> settings, by <code>Encoder</code>: <code>Encoder.Quality</code> sets
 JPEG quality (75 by default), <code>Encoder.Compression</code> with an <code>EncoderValue</code> sets TIFF compression (LZW by default),
-<code>Encoder.ColorDepth</code> writes 1, 4 or 8-bit TIFF, and <code>Encoder.SaveFlag</code> with <code>SaveAdd</code> writes a multipage TIFF.
+<code>Encoder.ColorDepth</code> writes 1, 4 or 8-bit TIFF, and <code>Encoder.SaveFlag</code> with <code>SaveAdd</code> writes a multipage TIFF; the color depth
+of the first save holds for the pages added after it, and with CCITT compression a page that has colors is written with LZW.
 <code>EncoderParameterValueType</code> says what type a setting's values have. <code>GetEncoderParameterList</code> lists what each encoder takes,
 as GDI+ lists it.</p>
 <pre><code class="lang-csharp">// The encoders GDI+ lists, by MIME type, with encoder parameters for JPEG quality and TIFF compression.
@@ -235,6 +236,8 @@ with the default 8-bit palette.</p>
 JPEG's quantization tables (0x5090 and 0x5091), a PNG's gamma and pixel size, and a GIF's frame delays, loop count, global
 palette, background and transparent index and comment, each with its tag id, type and little-endian bytes. TIFF tags can share
 bytes of the file, so the values of a TIFF's tags together are limited to the file's size plus 16 MB; a tag past that is left out.</p>
+<p>Saving as JPEG or TIFF writes the EXIF tags the image holds, as GDI+ does, orientation and any camera and GPS data among them;
+a TIFF gets them in its first directory. To leave one out of the new file, take it off with <code>RemovePropertyItem</code> first.</p>
 <pre><code class="lang-csharp">// An animated GIF counts its frames in time; property items hold its delays (0x5100) and loop count (0x5101).
 using Image animation = Image.FromFile(System.IO.Path.Combine(Images, &quot;loop.gif&quot;));
 FrameDimension time = new(animation.FrameDimensionsList[0]);  // FrameDimension.Time
@@ -265,7 +268,8 @@ translucent copy onto a format without alpha keeps the premultiplied color.</p>
 bilinearly, and drawing blends (<code>CompositingMode.SourceOver</code>; <code>SourceCopy</code> replaces). <code>CompositingQuality</code> and <code>QualityMode</code>
 values are kept but blend the same way. Settings read back as GDI+ stores them:
 <code>SmoothingMode.HighQuality</code> reads as <code>AntiAlias</code>, <code>HighSpeed</code> and <code>Default</code> as <code>None</code>, <code>InterpolationMode.Low</code> as <code>Bilinear</code> and
-<code>High</code> as <code>HighQualityBicubic</code>. <code>PageUnit</code> and <code>PageScale</code> scale page coordinates at the bitmap's resolution; with
+<code>High</code> as <code>HighQualityBicubic</code>. <code>PageUnit</code> and <code>PageScale</code> scale page coordinates at the bitmap's resolution, each axis at its
+own; with
 <code>GraphicsUnit.Display</code>, the default, GDI+ ignores the page scale and so does the package.</p>
 <pre><code class="lang-csharp">// Draw on a bitmap as with System.Drawing: GDI+'s defaults are aliased shapes and whole-pixel centers.
 using Bitmap bitmap = new(80, 60);
@@ -421,7 +425,8 @@ g.FillPath(Egami.SystemDrawing.Brushes.Teal, path);
 g.SetClip(path);
 </code></pre><h3 id="images">Images</h3>
 <p><code>DrawImage(image, x, y)</code> and <code>DrawImageUnscaled</code> draw an image at its physical size: its pixels at its resolution, in page
-units at the bitmap's resolution. The other overloads stretch an image or part of it into a rectangle or a parallelogram, with
+units at the bitmap's resolution. <code>DrawImage</code> with an <code>Effect</code> does not: as in GDI+, the image, or the part of it, is as many
+page units wide and high as it measures in its pixels or source unit. The other overloads stretch an image or part of it into a rectangle or a parallelogram, with
 the source in any <code>GraphicsUnit</code>. As in GDI+, the edges fade where sampling reaches past the image, unless <code>ImageAttributes</code>
 sets a wrap mode; <code>ImageAttributes</code> also applies color matrices (with a <code>ColorMatrixFlag</code> for grays), gamma, thresholds, color
 keys, <code>ColorMap</code> remap tables (by <code>ColorMapType</code>) and <code>ColorChannelFlag</code> output channels, each for every <code>ColorAdjustType</code> or
@@ -485,7 +490,8 @@ measures the glyphs alone. In a rectangle, lines break after spaces and hyphens 
 line that fits takes the rest of its paragraph, cut by <code>StringTrimming</code> (at a character or word, with an ellipsis, or keeping a
 path's start and end); of the <code>StringFormatFlags</code>, <code>LineLimit</code> draws only whole lines, <code>NoClip</code> draws past the rectangle,
 <code>NoWrap</code> keeps one line per line break and <code>MeasureTrailingSpaces</code> counts trailing spaces. <code>Alignment</code> and <code>LineAlignment</code>
-place the lines, <code>DirectionVertical</code> turns them a quarter clockwise, tab stops default to every four ems, and <code>HotkeyPrefix</code> hides ampersands and underlines the marked letters. <code>MeasureCharacterRanges</code>
+place the lines, <code>DirectionVertical</code> turns them a quarter clockwise (the lines then follow one another left to right, and right
+to left with <code>DirectionRightToLeft</code>), tab stops default to every four ems, and <code>HotkeyPrefix</code> hides ampersands and underlines the marked letters. <code>MeasureCharacterRanges</code>
 returns whole-pixel regions placed by the glyphs' hinted advances at the device size, as GDI+ places them.
 <code>TextRenderingHint.SingleBitPerPixel</code> and <code>SingleBitPerPixelGridFit</code> draw aliased text, and <code>AntiAlias</code> and <code>AntiAliasGridFit</code>
 grayscale text. <code>ClearTypeGridFit</code> and <code>SystemDefault</code> (ClearType, as on a Windows desktop) draw a solid brush's text with
@@ -615,8 +621,8 @@ metafile.Save(png, ImageFormat.Png);
 order and exceptions, measured against System.Drawing with Windows' PDF printer.</p>
 <p>There are no real printers. A printer is a name your app gives a page writer (an Egami.Drawing <code>PageWriter</code>, such as a PDF
 writer) at startup, in <code>SystemDrawingOptions.Printers</code>. <code>AddPdf</code> names one &quot;Microsoft Print to PDF&quot;, with that printer's paper
-sizes, so code that prints to it works unchanged, and so does printing to a file whose name ends in <code>.pdf</code> (<code>PrintToFile</code> picks
-the writer by the file's extension). <code>Add</code> names any other, with its <code>PrinterCapabilities</code> and file extensions, and <code>Default</code>
+sizes, so code that prints to it works unchanged, and so does printing to a file whose name ends in <code>.pdf</code> (<code>PrintToFile</code> keeps
+the named printer when it writes that extension, and else picks the writer by it). <code>Add</code> names any other, with its <code>PrinterCapabilities</code> and file extensions, and <code>Default</code>
 names the printer code gets when it names none. Until the app sets one, printing to the default printer throws
 <code>InvalidPrinterException</code>, and so does naming a printer that is not there; the message says how to add one. No file is written
 that the app did not ask for.</p>
@@ -676,7 +682,8 @@ Image first = previews[0].Image;  // a Bitmap of 816 × 1056 pixels; PhysicalSiz
 </code></pre><h3 id="printing-to-images">Printing to images</h3>
 <p>System.Drawing has no printer that writes images; Egami has one. <code>AddImagePrinter</code> adds it under <code>PrinterRegistry.ImagePrinterName</code>
 (&quot;Egami Image Printer&quot;) or a name of the app's, and for files ending in .png, .jpg, .jpeg, .bmp, .tif, .tiff and .emf, so
-printing to such a file (<code>PrintToFile</code> with <code>PrintFileName</code>) writes that format, whatever printer the code names. Each page is
+printing to such a file (<code>PrintToFile</code> with <code>PrintFileName</code>) writes that format, whatever printer the code names, unless that
+printer writes the extension itself. Each page is
 an <code>ImagePageWriter</code> page: a PNG, JPEG, BMP or EMF per page, or one multi-page TIFF (Deflate, or CCITT Group 4 in black and
 white). A one-page print is the file itself; with more pages each per-page file is numbered (<code>invoice-1.png</code>,
 <code>invoice-2.png</code>). Printed to the printer rather than to a file, the pages go to a file named after the document, in
@@ -768,8 +775,10 @@ ImageAnimator.UpdateFrames(animation);
 <p><code>Bitmap.AsRaster</code> gives the bitmap's pixels as an Egami raster: a view of the same memory, no copy, for 32-bit ARGB and
 premultiplied ARGB, 24-bit RGB and the 16-bit formats, and an 8-bit RGBA copy for the others. <code>Bitmap.FromRaster</code> copies a raster
 into a bitmap of the matching format. <code>Graphics.Canvas</code> is an Egami canvas over a 32-bit bitmap, set to the graphics' transform
-and clip, so code can move to Egami's API one call at a time. <a href="system-drawing-migration.html">Migrating from System.Drawing to Egami</a>
-walks through the move step by step.</p>
+and clip, so code can move to Egami's API one call at a time. A bitmap over your own memory with bottom-up rows (a negative
+stride), or whose stride times height is over 2 GB, has no view: <code>AsRaster</code> gives a copy, so writes to it do not show in the
+bitmap, and <code>Graphics.Canvas</code> throws <code>InvalidOperationException</code>.
+<a href="system-drawing-migration.html">Migrating from System.Drawing to Egami</a> walks through the move step by step.</p>
 <pre><code class="lang-csharp">// Move to Egami's own API one call at a time: a bitmap's pixels as a raster (no copy for 32-bit ARGB), the graphics' canvas.
 using Bitmap bitmap = new(64, 48);
 Raster view = bitmap.AsRaster();  // Raster&lt;Bgra8&gt; over the bitmap's own pixels

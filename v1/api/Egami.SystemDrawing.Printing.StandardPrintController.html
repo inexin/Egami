@@ -209,7 +209,7 @@ document.Print();</code></pre>
 
   <h3 id="Egami_SystemDrawing_Printing_StandardPrintController_OnEndPage_Egami_SystemDrawing_Printing_PrintDocument_Egami_SystemDrawing_Printing_PrintPageEventArgs_" data-uid="Egami.SystemDrawing.Printing.StandardPrintController.OnEndPage(Egami.SystemDrawing.Printing.PrintDocument,Egami.SystemDrawing.Printing.PrintPageEventArgs)">
   OnEndPage(PrintDocument, PrintPageEventArgs)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L206"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L211"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Ends the page; a page that cancelled the print is dropped.</p>
@@ -245,7 +245,7 @@ document.Print();</code></pre>
 
   <h3 id="Egami_SystemDrawing_Printing_StandardPrintController_OnEndPrint_Egami_SystemDrawing_Printing_PrintDocument_Egami_SystemDrawing_Printing_PrintEventArgs_" data-uid="Egami.SystemDrawing.Printing.StandardPrintController.OnEndPrint(Egami.SystemDrawing.Printing.PrintDocument,Egami.SystemDrawing.Printing.PrintEventArgs)">
   OnEndPrint(PrintDocument, PrintEventArgs)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L221"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L226"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Ends the job: writes the last page and closes the writer, or aborts it when the print was cancelled.</p>
@@ -281,7 +281,7 @@ document.Print();</code></pre>
 
   <h3 id="Egami_SystemDrawing_Printing_StandardPrintController_OnStartPage_Egami_SystemDrawing_Printing_PrintDocument_Egami_SystemDrawing_Printing_PrintPageEventArgs_" data-uid="Egami.SystemDrawing.Printing.StandardPrintController.OnStartPage(Egami.SystemDrawing.Printing.PrintDocument,Egami.SystemDrawing.Printing.PrintPageEventArgs)">
   OnStartPage(PrintDocument, PrintPageEventArgs)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L184"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L189"><i class="bi bi-code-slash"></i></a>
   </h3>
 
   <div class="markdown level1 summary"><p>Makes the page's Graphics: vectors at the printer's resolution, in display units of 1/100 inch.</p>
@@ -323,10 +323,11 @@ document.Print();</code></pre>
 
   <h3 id="Egami_SystemDrawing_Printing_StandardPrintController_OnStartPrint_Egami_SystemDrawing_Printing_PrintDocument_Egami_SystemDrawing_Printing_PrintEventArgs_" data-uid="Egami.SystemDrawing.Printing.StandardPrintController.OnStartPrint(Egami.SystemDrawing.Printing.PrintDocument,Egami.SystemDrawing.Printing.PrintEventArgs)">
   OnStartPrint(PrintDocument, PrintEventArgs)
-  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L163"><i class="bi bi-code-slash"></i></a>
+  <a class="header-action link-secondary" title="View source" href="https://github.com/inexin/Egami/blob/main/src/Egami.SystemDrawing/Printing/PrintController.cs/#L166"><i class="bi bi-code-slash"></i></a>
   </h3>
 
-  <div class="markdown level1 summary"><p>Starts the job on the printer the settings name, or on the printer registered for the file they print to.</p>
+  <div class="markdown level1 summary"><p>Starts the job on the printer the settings name; printing to a file with an extension that printer does not write, on the
+printer registered for it.</p>
 </div>
   <div class="markdown level1 conceptual"></div>
 
