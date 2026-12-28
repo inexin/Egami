@@ -231,6 +231,12 @@ public sealed class CommandOcrEngine : IOcrEngine
             {
                 Stop(process);
             }
+
+            // A kill only asks for the end, and until it has come the program can still hold files in the run's folder open,
+            // which Windows then refuses to delete. HasExited and WaitForExitAsync are no help there: Windows gives a killed
+            // program its exit code, which they go by, before it has let go of its files. WaitForExit waits for the end itself.
+            // The limit keeps a program the system cannot end from holding the call for ever.
+            process.WaitForExit(TimeSpan.FromSeconds(10));
         }
     }
 
