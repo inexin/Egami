@@ -111,7 +111,10 @@ internal sealed class HevcCodec : IHeifCodec, IHevcSampleCodec
             strides[c] = width;
         }
 
-        return new HeifPlanes(sps.OutputWidth, sps.OutputHeight, sps.BitDepthLuma, sps.SubWidthC - 1, sps.SubHeightC - 1, planes == 1, samples, strides);
+        return new HeifPlanes(sps.OutputWidth, sps.OutputHeight, sps.BitDepthLuma, sps.SubWidthC - 1, sps.SubHeightC - 1, planes == 1, samples, strides)
+        {
+            CodedPixels = (long)sps.Width * sps.Height,
+        };
     }
 
     /// <summary>A track's samples through <see cref="HevcSequenceDecoder"/>, after its configuration's parameter sets.</summary>

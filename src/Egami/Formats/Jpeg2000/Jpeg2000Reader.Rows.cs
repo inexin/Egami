@@ -183,6 +183,13 @@ internal sealed partial class Jpeg2000Reader : IRowSourceReader
             }
 
             _yuv = _pixels.Model == J2kModel.Sycc && PlaneFormat(stream, _pixels) is (ChromaFormat format, _) && format != ChromaFormat.Yuv444;
+            if (_yuv && _window is J2kWindow crop)
+            {
+                // Upsampling reads the chroma sample after the region's last one, so the tile that holds it is decoded too. Four
+                // pixels reach it at every subsampling read as planes.
+                _window = crop with { X1 = crop.X1 + 4, Y1 = crop.Y1 + 4 };
+            }
+
             (_bandStarts, _bandRows) = Bands(stream, _reduce, !_yuv && Banded(stream, _reduce));
             (Access, long working) = Holding(stream, _pixels, options);
             if (working > input.Limits.MaxTotalBytes)

@@ -360,7 +360,8 @@ internal static class XzDecoder
 
         at += headerSize;
         int start = done;
-        int limit = uncompressedSize >= 0 ? (int)Math.Min(output.Length, start + uncompressedSize) : output.Length;
+        // The header may state any size: compared with the room left, never added to where the block starts.
+        int limit = uncompressedSize >= 0 && uncompressedSize < output.Length - start ? start + (int)uncompressedSize : output.Length;
         if (uncompressedSize > output.Length - start && !partial)
         {
             throw Corrupt($"A block holds {uncompressedSize} bytes, more than the {output.Length - start} the output has room for.");

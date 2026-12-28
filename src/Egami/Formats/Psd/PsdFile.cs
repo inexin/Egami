@@ -360,7 +360,8 @@ internal sealed class PsdFile
             }
 
             Span<byte> head = stackalloc byte[8];
-            PsdLayerRecord? patternUser = null; // The layer the pattern tables are kept with, found once.
+            PsdLayerRecord? patternUser = null; // The layer the pattern tables are kept with, searched for once.
+            int searched = -1; // The records there were then; a later Lr16 or Layr block may add some.
             long patternBytes = 0;
             while (input.Position + 12 <= end)
             {
@@ -385,9 +386,25 @@ internal sealed class PsdFile
                     }
                 }
                 else if (_layered && blockLength > 0
-                    && (head[4..].SequenceEqual("Patt"u8) || head[4..].SequenceEqual("Pat2"u8) || head[4..].SequenceEqual("Pat3"u8))
-                    && (patternUser ??= Records.Find(r => r.Has("PtFl") || r.Has("lfx2") || r.Has("lmfx") || r.Has("lfxs"))) is PsdLayerRecord user)
+                    && (head[4..].SequenceEqual("Patt"u8) || head[4..].SequenceEqual("Pat2"u8) || head[4..].SequenceEqual("Pat3"u8)))
                 {
+                    if (patternUser is null && searched != Records.Count)
+                    {
+                        searched = Records.Count;
+                        patternUser = Records.Find(r => r.Has("PtFl") || r.Has("lfx2") || r.Has("lmfx") || r.Has("lfxs"));
+                    }
+
+                    if (patternUser is not PsdLayerRecord user)
+                    {
+                        input.Skip(blockEnd - input.Position);
+                        if (blockLength % 2 == 1 && input.Position < end)
+                        {
+                            input.Skip(1);
+                        }
+
+                        continue;
+                    }
+
                     // The pattern tables (the layer section's global data) are kept with the first pattern fill layer's (or layer
                     // with effects') blocks, under PatternKeyPrefix and their key, where the flattener finds them.
                     patternBytes += blockLength;

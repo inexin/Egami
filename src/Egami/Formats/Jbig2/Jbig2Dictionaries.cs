@@ -62,6 +62,7 @@ internal static class Jbig2Dictionaries
 
         long height = 0;
         int decoded = 0;
+        long empty = 0;
         while (decoded < p.NewSymbols)
         {
             arith.CheckExhausted(bits);
@@ -119,6 +120,12 @@ internal static class Jbig2Dictionaries
             {
                 Collective(p, arith, bits!, newSymbols, widths, first, decoded, (int)totalWidth, (int)height, budget);
             }
+
+            // A class with no symbol gets nowhere, and arithmetic coding packs thousands of them into a byte.
+            if (decoded == first && ++empty > p.NewSymbols)
+            {
+                throw new InvalidDataException("A symbol dictionary has more empty height classes than symbols.");
+            }
         }
 
         // 6.5.10: export flags as alternating runs over the input symbols and the new ones.
@@ -126,12 +133,20 @@ internal static class Jbig2Dictionaries
         long index = 0;
         int flag = 0;
         int count = 0;
+        long zeros = 0;
         while (index < total)
         {
+            budget.ThrowIfCancellationRequested();
             long run = p.Huffman ? Jbig2HuffmanTable.Standard(1).DecodeInt(bits!) : arith.Iaex.DecodeInt(arith.Mq);
             if (run < 0 || index + run > total)
             {
                 throw new InvalidDataException("A symbol dictionary's export runs pass its symbols.");
+            }
+
+            // Runs of nothing only switch between exporting and not; more of them than symbols say nothing.
+            if (run == 0 && ++zeros > total + 1)
+            {
+                throw new InvalidDataException("A symbol dictionary has more empty export runs than symbols.");
             }
 
             if (flag != 0)

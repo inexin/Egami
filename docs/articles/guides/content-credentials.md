@@ -67,7 +67,8 @@ It checks:
 - the claim signature, the certificates, time stamps and revocation;
 - every assertion against the hash the claim holds of it, and the rules for manifests, actions, ingredients and references;
 - the file's bytes against the hard binding: a data hash, a general box hash, a BMFF hash with its Merkle trees, a
-  multi-asset hash, or a collection hash over files beside a sidecar;
+  multi-asset hash, or a collection hash over files beside a sidecar. A file that has its sidecar beside it must be one
+  of the files the collection lists, and a binding counts only when it matches the hash the claim holds of it;
 - the manifests of ingredients, back through the file's history, with redactions.
 
 `C2paVerification.State` is the specification's validation state:
