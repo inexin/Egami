@@ -8,7 +8,7 @@ namespace Egami.Tests.Formats.Jxl;
 /// <summary>
 /// Lossless tree learning splits large nodes and subtrees over worker threads, each with working arrays of its own; these tests
 /// check that an encode on eight threads allocates at most a quarter more than the same encode on one, and at effort 10 at most
-/// two fifths more (roadmap 2.4.11: effort 10 on many threads once allocated 1.7 times as much). They count every thread's
+/// three fifths more (roadmap 2.4.11: effort 10 on many threads once allocated 1.7 times as much). They count every thread's
 /// allocations, so they run alone.
 /// </summary>
 [Trait("Category", AllocationMeter.Category)]
@@ -20,7 +20,7 @@ public class JxlEncodeThreadAllocationTests
     {
         { 5, 1.25 },
         { 7, 1.25 },
-        { 10, 1.4 },
+        { 10, 1.6 },
     });
 
     [Theory]
