@@ -25,8 +25,8 @@ public class JxlDamagedInputTests
         using Raster linear = Raster.Load(file, options: new JxlReaderOptions { LinearOutput = true });
 
         Assert.True(loaded.Metadata.IccProfile.IsEmpty);
-        Assert.Contains(loaded.Metadata.Warnings, w => w.Id == "Jxl.IccProfileIgnored");
-        Assert.Contains(linear.Metadata.Warnings, w => w.Id == "Jxl.IccProfileIgnored");
+        Assert.Null(Assert.Single(loaded.Metadata.Warnings, w => w.Id == "Jxl.IccProfileIgnored").Offset);
+        Assert.Null(Assert.Single(linear.Metadata.Warnings, w => w.Id == "Jxl.IccProfileIgnored").Offset);
         using Raster<Rgb8> back = loaded.As<Rgb8>();
         Assert.InRange(back.GetPixel(3, 3).R, 195, 205);
     }

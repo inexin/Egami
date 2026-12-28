@@ -163,7 +163,7 @@ public class JxlReadingCheckTests
         using Raster<Rgb8> back = Load<Rgb8>(WithProfile(profile));
 
         Assert.Equal(profile, back.Metadata.IccProfile.ToArray());
-        Assert.Contains(back.Metadata.Warnings, w => w.Id == "Jxl.IccProfileUnusable");
+        Assert.Null(Assert.Single(back.Metadata.Warnings, w => w.Id == "Jxl.IccProfileUnusable").Offset);
         Assert.Equal(new Rgb8(200, 100, 50), back.GetPixel(3, 3));
     }
 

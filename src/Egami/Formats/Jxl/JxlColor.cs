@@ -651,7 +651,7 @@ internal sealed class JxlOutput
             const string Id = "Jxl.IccProfileUnusable";
             if (!file.Container.Problems.Exists(p => p.Id == Id))
             {
-                file.Container.Problems.Add(new JxlProblem(Id, $"The ICC profile cannot be used to convert colors ({e.Message}); it was kept as it is.", -1));
+                file.Container.Problems.Add(new JxlProblem(Id, $"The ICC profile cannot be used to convert colors ({e.Message}); it was kept as it is.", null));
             }
 
             own = JxlColor.Profile(c, null);
@@ -664,7 +664,7 @@ internal sealed class JxlOutput
             const string Id = "Jxl.IccProfileIgnored";
             if (!file.Container.Problems.Exists(p => p.Id == Id))
             {
-                file.Container.Problems.Add(new JxlProblem(Id, $"The ICC profile is {own.Model} but the image is {(gray ? "gray" : "RGB")}; it was ignored and the colors are read as the header describes them.", -1));
+                file.Container.Problems.Add(new JxlProblem(Id, $"The ICC profile is {own.Model} but the image is {(gray ? "gray" : "RGB")}; it was ignored and the colors are read as the header describes them.", null));
             }
 
             icc = null;
