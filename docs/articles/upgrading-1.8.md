@@ -112,6 +112,10 @@ Recompile code that uses these names. If you stored the numbers, convert them.
 - **OpenDocument, CorelDRAW and Lottie** ([#729](https://github.com/inexin/Egami/pull/729),
   [#739](https://github.com/inexin/Egami/pull/739), [#758](https://github.com/inexin/Egami/pull/758)). Several things draw
   closer to LibreOffice and CorelDRAW, such as automatic text color, arrowheads and stretched SVG pictures.
+- **More SVG and OpenDocument fixes** ([#775](https://github.com/inexin/Egami/pull/775)). SVG `Freeze` also writes an
+  animated `r`, `width`, `d` and similar into `style` where a style sheet or `style` attribute sets it. Letters that went
+  missing where ligatures of two fonts overlap are now drawn. `hue-rotate()` angles beyond 1e15 degrees either way are
+  clamped. Some content that threw `ArgumentException` now draws, without the stroke or paint it could not use.
 
 ## Barcodes, OCR and tracing
 
