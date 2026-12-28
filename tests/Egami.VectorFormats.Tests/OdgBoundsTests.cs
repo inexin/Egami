@@ -211,6 +211,50 @@ public class OdgBoundsTests
         Assert.Throws<LimitExceededException>(() => LoadSmall(OdgFiles.FlatPage($"<draw:rect svg:width=\"1cm\" svg:height=\"1cm\"><text:p>a{spaces}</text:p></draw:rect>")));
     }
 
+    private static string MasterField(int shapes, string field) =>
+        string.Concat(Enumerable.Repeat("<draw:rect svg:width=\"1cm\" svg:height=\"1cm\"/>", shapes))
+        + $"<draw:g><draw:rect svg:width=\"1cm\" svg:height=\"1cm\"><text:p>{field}</text:p></draw:rect></draw:g>";
+
+    private static string PagesOfTheMaster(int pages) =>
+        string.Concat(Enumerable.Repeat("<draw:page draw:master-page-name=\"Default\"/>", pages));
+
+    [Fact]
+    public void PagesShareTheirMasterPagesItemsWhereItHasAField()
+    {
+        static long Allocated(string field)
+        {
+            byte[] data = OdgFiles.Flat(PagesOfTheMaster(2000), masters: MasterField(5000, field));
+            long before = GC.GetAllocatedBytesForCurrentThread();
+            VectorDrawing.Load(data);
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+
+        long more = Allocated("<text:page-number>1</text:page-number>") - Allocated("1");
+
+        // A copy of the list for each page would be 80 MB.
+        Assert.True(more < 10_000_000, $"A field took {more:N0} bytes more.");
+    }
+
+    [Fact]
+    public void AMasterPagesFieldInAGroupShowsEachPagesNumber()
+    {
+        OdgDocument document = Read(OdgFiles.Flat(PagesOfTheMaster(3), masters: MasterField(1, "<text:page-number>9</text:page-number>")));
+
+        static string Said(OdgPage page) =>
+            ((OdgShape)((OdgGroup)page.MasterItems[1]).Items[0]).Text!.Paragraphs[0].Runs[0].Text;
+        Assert.Equal(["1", "2", "3"], document.Pages.Select(Said));
+        Assert.Same(document.Pages[0].MasterItems[0], document.Pages[2].MasterItems[0]);
+    }
+
+    [Fact]
+    public void TheTextAMasterPagesFieldShowsCountsForEveryPage()
+    {
+        string field = $"<text:page-number>1</text:page-number>{new string('a', 2000)}";
+        byte[] data = OdgFiles.Flat(PagesOfTheMaster(600), masters: MasterField(0, field));
+
+        Assert.Throws<LimitExceededException>(() => LoadSmall(data));
+    }
+
     [Fact]
     public void ThePropertiesOfAllStylesAreLimited()
     {

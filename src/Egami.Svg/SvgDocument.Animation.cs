@@ -163,7 +163,9 @@ public sealed partial class SvgDocument
                     if (SvgProperties.Geometry.TryGetValue(name, out string[]? owners) && owners.Contains(element.Name))
                     {
                         target.Attributes[name] = name == "d" ? PathData(value) : Pixels(pixels, element, name, value);
-                        if (IsMixed(name, value))
+
+                        // Where a style sheet or style attribute sets the property too, it wins over the attribute.
+                        if (IsMixed(name, value) || resolver.Styler.Cascaded(element).TryGetDeclaration(name, out _))
                         {
                             style.Append(name).Append(": ").Append(value).Append("; ");
                         }
