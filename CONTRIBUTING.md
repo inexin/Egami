@@ -72,6 +72,11 @@ checks. Dependabot's own commits need no sign-off, and its pull requests skip th
 hardware intrinsics turned off, PNG against libpng and the Native AOT smoke app. If your change touches SIMD or
 platform-specific code, run the tests with the intrinsics turned off before you open the pull request.
 
+Claude reviews each pull request that is ready, and again after each push. It reads every changed line for bugs and posts what holds
+up on a second look as comments on the code; fix a comment or answer it, and the next run resolves it. The "Claude review" check
+fails only when the review did not get through the whole change: run the job again. Its instructions are in `.github/claude-review`
+and come from `main`, so a change to them works from the next pull request on.
+
 The large third-party corpora (conformance suites and test vectors) are fetched into `.cache` by the `tools/make-*-references.py` scripts and never committed. A normal run skips them; set `EGAMI_CORPUS` to the codecs you are working on (`avif`, `exr`, `heic`, `htj2k`, `jbig2`, `jpeg2000`, `jxl`, `tiff`, `vp8`, comma-separated, or `all`) to check them too, for example `EGAMI_CORPUS=jxl dotnet test --filter FullyQualifiedName~Jxl`. The same switch takes a folder of `tests/images` (`avif`, `jpeg`, `pngsuite` and so on): the streaming tests that run over every file skip in a normal run and stream the files of the folders it names.
 
 Reference outputs in `tests/reference` come from the `tools/make-*-references.py` scripts, most of which run the reference

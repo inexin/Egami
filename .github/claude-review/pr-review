@@ -1,0 +1,336 @@
+#!/usr/bin/env python3
+"""Hands out a pull request's changes to the agents of the Claude review, keeps track of what they read, and posts the result.
+
+  pr-review parts            the parts the change is split into, with the files that no one has to read
+  pr-review next PART        the next unread page of a part: a diff with 20 lines around each change, ending with a code
+  pr-review done PART CODE   notes that this page was read in full
+  pr-review old PATH A B     lines A to B of a file as it was before the change
+  pr-review threads          Claude's open review threads on the pull request, one JSON object each
+  pr-review resolve ID       resolves one of them
+  pr-review finish BUGS      posts the summary comment; refused while a page is unread
+  pr-review finish BUGS --incomplete   the same, and the comment says what was not read
+  pr-review check FILE       the workflow's last step: what the run took, from Claude's log FILE, and an error if it did not finish
+
+The environment gives PR_REVIEW_DIR (a folder for its notes), PR_NUMBER and GITHUB_REPOSITORY. The checkout is GitHub's merge
+commit of the pull request, so the change is HEAD^1..HEAD. After a push, only what changed since the last finished review is
+handed out: the summary comment names the commit that review read.
+"""
+import fnmatch, hashlib, json, os, re, subprocess, sys
+
+PAGE_CHARS = 24000            # Claude Code cuts a command's output at 30,000 characters
+PIECE_LINES = 260             # a long hunk, such as a new file, is shown in pieces of this many lines
+PART_LINES = {"code": 450, "light": 1200}   # changed lines for one reader
+CONTEXT = 20
+SKIP = ["*.g.cs", "docs/agents/*", "docs/llms.txt", "*.lock.json", "*.svg", "*.csv", "*.tsv", "tests/*.json", "tests/*.txt", "tests/*.xml", "tests/*.html"]
+LIGHT = ["tests/*", "docs/*", "samples/*", "benchmarks/*", "*.md", "*/PublicAPI.*.txt", "*.csproj", "*.props", "*.slnx"]
+MARKER = re.compile(r"<!-- claude-review read=([0-9a-f]{40}) -->")
+
+STATE = os.environ.get("PR_REVIEW_DIR", "")
+
+
+def run(*args, check=True):
+    result = subprocess.run(args, capture_output=True)
+    if check and result.returncode:
+        sys.exit(f"{' '.join(args[:4])} failed: {result.stderr.decode(errors='replace').strip()}")
+    return result.stdout.decode("utf-8", "replace")
+
+
+def note(name, text=None):
+    path = os.path.join(STATE, name)
+    if text is not None:
+        with open(path, "a", encoding="utf-8") as file:
+            file.write(text)
+    return open(path, encoding="utf-8").read() if os.path.exists(path) else ""
+
+
+def head():
+    """The pull request's own newest commit: the second parent of GitHub's merge commit."""
+    return run("git", "rev-parse", "HEAD^2").strip()
+
+
+def summary_comment():
+    """The review's own summary comment from an earlier run: its id and the commit that was read then."""
+    if os.environ.get("PR_REVIEW_DRY"):
+        return None, os.environ.get("PR_REVIEW_READ")
+    repo, number = os.environ["GITHUB_REPOSITORY"], os.environ["PR_NUMBER"]
+    page = 1
+    while True:
+        comments = json.loads(run("gh", "api", f"repos/{repo}/issues/{number}/comments?per_page=100&page={page}"))
+        for comment in comments:
+            match = MARKER.search(comment["body"])
+            if match and comment["user"]["login"] == "claude[bot]":
+                return comment["id"], match[1]
+        if len(comments) < 100:
+            return None, None
+        page += 1
+
+
+def last_read():
+    """The commit the last finished review read, when it can be had. Looked up once for each run."""
+    if not os.path.exists(os.path.join(STATE, "last")):
+        _, commit = summary_comment()
+        if commit and subprocess.run(["git", "cat-file", "-e", commit], capture_output=True).returncode:
+            if subprocess.run(["git", "fetch", "-q", "--depth=1", "origin", commit], capture_output=True).returncode:
+                commit = None
+        note("last", commit or "none")
+    commit = note("last")
+    return None if commit == "none" else commit
+
+
+def matches(path, patterns):
+    return any(fnmatch.fnmatchcase(path, pattern) for pattern in patterns)
+
+
+def hunks(old, new, context, path=None):
+    """Yields (path, [(sign, new line number, text)]) for each hunk; a removed line has the number of the line after it."""
+    command = ["git", "-c", "core.quotepath=off", "diff", "--no-color", "--no-ext-diff", "-M", f"-U{context}", old, new]
+    name, lines, number = None, None, 0
+    for line in run(*command, "--", *([path] if path else [])).split("\n"):
+        if line.startswith("diff --git "):
+            if lines:
+                yield name, lines
+            name, lines = None, None
+        elif lines is None and line.startswith("+++ "):
+            name = line[6:].rstrip("\t") if line != "+++ /dev/null" else None
+        elif lines is None and line.startswith("--- ") and line != "--- /dev/null":
+            pass
+        elif name and (match := re.match(r"@@ -\d+(?:,\d+)? \+(\d+)(,0)?", line)):
+            if lines:
+                yield name, lines
+            lines, number = [], int(match[1]) + bool(match[2])   # an empty side names the line before it
+        elif lines is not None and line[:1] in ("+", "-", " "):
+            lines.append((line[0], number, line[1:].rstrip("\r")))
+            number += line[0] != "-"
+    if lines:
+        yield name, lines
+
+
+def pieces(skipped=None):
+    """Each piece of the change that has something unread: (kind, path, lines, new since the last review)."""
+    last = last_read()
+    fresh = {}
+    if last:
+        for path, lines in hunks(last, "HEAD", 0):
+            fresh.setdefault(path, set()).update((sign, number) for sign, number, _ in lines)
+    found = []
+    for path, lines in hunks("HEAD^1", "HEAD", CONTEXT):
+        if matches(path, SKIP):
+            if skipped is not None and path not in skipped:
+                skipped.append(path)
+            continue
+        new = fresh.get(path, set())
+        for start in range(0, len(lines), PIECE_LINES):
+            piece = lines[start:start + PIECE_LINES]
+            unread = [line for line in piece if line[0] != " " and (not last or line[:2] in new)]
+            if unread:
+                found.append(("light" if matches(path, LIGHT) else "code", path, piece, new if last else None))
+    if skipped is not None:
+        for line in run("git", "diff", "--numstat", "HEAD^1", "HEAD").splitlines():
+            if line.startswith("-\t-\t"):
+                skipped.append(line.split("\t")[2] + " (binary)")
+    return found
+
+
+def parts(skipped=None):
+    """Splits the change into parts, each for one reader. Returns {name: [pages]}, a page being a list of pieces."""
+    result = {}
+    everything = pieces(skipped)
+    for kind, limit in PART_LINES.items():
+        files = {}
+        for piece in everything:
+            if piece[0] == kind:
+                files.setdefault(piece[1], []).append(piece)
+        groups, size = [[]], 0
+        for path in sorted(files):
+            changed = sum(line[0] != " " for piece in files[path] for line in piece[2])
+            if size and size + changed > limit:
+                groups.append([])
+                size = 0
+            for piece in files[path]:
+                own = sum(line[0] != " " for line in piece[2])
+                if size and size + own > limit * 1.3:
+                    groups.append([])
+                    size = 0
+                groups[-1].append(piece)
+                size += own
+        for index, group in enumerate(filter(None, groups), 1):
+            pages, chars = [[]], 0
+            for piece in group:
+                length = len(render(piece))
+                if chars and chars + length > PAGE_CHARS:
+                    pages.append([])
+                    chars = 0
+                pages[-1].append(piece)
+                chars += length
+            result[f"{kind}-{index}"] = pages
+    return result
+
+
+def render(piece):
+    _, path, lines, new = piece
+    out = [f"=== {path}"]
+    for sign, number, text in lines:
+        mark = "*" if new and sign != " " and (sign, number) in new else " "
+        shown = text if len(text) <= 400 else text[:400] + " [... line cut]"
+        out.append(f"{mark}{sign}{'' if sign == '-' else number:>6} {shown}")
+    return "\n".join(out) + "\n\n"
+
+
+def code(part, index):
+    return hashlib.sha1(f"{part} {index} {run('git', 'rev-parse', 'HEAD')}".encode()).hexdigest()[:6]
+
+
+def unread(split):
+    done = set(note("done").split("\n"))
+    return {part: [i for i in range(len(pages)) if f"{part} {code(part, i)}" not in done] for part, pages in split.items()}
+
+
+def count(pages):
+    return sum(line[0] != " " for page in pages for piece in page for line in piece[2])
+
+
+def show_parts():
+    skipped = []
+    split = parts(skipped)
+    left = unread(split)
+    if last_read():
+        print(f"An earlier review read this pull request up to {last_read()[:9]}. Only what changed since then is handed out.\n")
+    if not split:
+        print("Nothing is left to read.")
+    for part, pages in split.items():
+        files = dict.fromkeys(piece[1] for page in pages for piece in page)
+        print(f"{part}: {count(pages)} changed lines in {len(pages)} pages, {len(left[part])} unread")
+        for path in files:
+            print(f"    {path}")
+    if skipped:
+        print(f"\nNot handed out (generated, data or binary): {', '.join(skipped[:40])}" + (" and more" if len(skipped) > 40 else ""))
+
+
+def pick(name):
+    split = parts()
+    if name not in split:
+        sys.exit(f"There is no part {name}. The parts are: {', '.join(split) or 'none'}")
+    return split
+
+
+def show_next(part):
+    split = pick(part)
+    left = unread(split)[part]
+    if not left:
+        print(f"{part} is FINISHED: every page is read.")
+        return
+    index = left[0]
+    print(f"{part}, page {index + 1} of {len(split[part])}" + (". Lines marked * are new since the last review." if last_read() else "") + "\n")
+    print("".join(render(piece) for piece in split[part][index]), end="")
+    print(f"End of the page. When you have read all of it: pr-review done {part} {code(part, index)}")
+
+
+def mark_done(part, given):
+    split = pick(part)
+    for index in range(len(split[part])):
+        if code(part, index) == given:
+            note("done", f"{part} {given}\n")
+            left = len(unread(split)[part])
+            print(f"Noted. {left} pages left: pr-review next {part}" if left else f"{part} is FINISHED: every page is read.")
+            return
+    sys.exit("That is not the code of a page of this part. It stands at the end of the page.")
+
+
+def old(path, first, last):
+    lines = run("git", "show", f"HEAD^1:{path}").split("\n")
+    for number, line in enumerate(lines[first - 1:last], first):
+        print(f"{number:>6} {line[:400]}")
+
+
+def threads():
+    owner, repo = os.environ["GITHUB_REPOSITORY"].split("/")
+    query = """query($owner:String!,$repo:String!,$pr:Int!){repository(owner:$owner,name:$repo){pullRequest(number:$pr){
+      reviewThreads(first:100){nodes{id isResolved comments(first:20){nodes{author{login} path line body}}}}}}}"""
+    data = json.loads(run("gh", "api", "graphql", "-f", f"query={query}", "-f", f"owner={owner}", "-f", f"repo={repo}",
+                          "-F", f"pr={os.environ['PR_NUMBER']}"))
+    for thread in data["data"]["repository"]["pullRequest"]["reviewThreads"]["nodes"]:
+        first, *replies = thread["comments"]["nodes"]
+        if not thread["isResolved"] and first["author"] and first["author"]["login"] == "claude":
+            yield {"id": thread["id"], "path": first["path"], "line": first["line"], "body": first["body"],
+                   "replies": [reply["body"] for reply in replies]}
+
+
+def resolve(thread):
+    if thread not in [found["id"] for found in threads()]:
+        sys.exit(f"{thread} is not an unresolved Claude thread on this pull request")
+    run("gh", "api", "graphql", "-f", "query=mutation($id:ID!){resolveReviewThread(input:{threadId:$id}){thread{isResolved}}}",
+        "-f", f"id={thread}")
+    print("resolved")
+
+
+def finish(bugs, incomplete):
+    split = parts()
+    left = {part: pages for part, pages in unread(split).items() if pages}
+    if left and not incomplete:
+        sys.exit("Not posted: these parts have unread pages: " + ", ".join(f"{part} ({len(pages)})" for part, pages in left.items())
+                 + ". Start a reader for each. Only if that fails: pr-review finish BUGS --incomplete")
+    read = sum(count([page for i, page in enumerate(pages) if i not in left.get(part, [])]) for part, pages in split.items())
+    total = sum(count(pages) for pages in split.values())
+    since = " since the last review" if last_read() else ""
+    found = {0: "No new bugs found.", 1: "1 bug found, in the comment on the code."}.get(bugs, f"{bugs} bugs found, in the comments on the code.")
+    lines = ["## Claude review", ""]
+    if left:
+        files = dict.fromkeys(piece[1] for part, pages in left.items() for i in pages for piece in split[part][i])
+        lines += [f"**This review did not complete.** It read {read:,} of {total:,} changed lines{since}. {found}", "",
+                  "Not read: " + ", ".join(f"`{path}`" for path in files)]
+    else:
+        lines += [f"{found} All {total:,} changed lines{since} were read, up to {head()[:9]}."]
+    seen = last_read() if left else head()
+    body = "\n".join(lines) + (f"\n\n<!-- claude-review read={seen} -->" if seen else "")
+    if os.environ.get("PR_REVIEW_DRY"):
+        print(body)
+    else:
+        repo = os.environ["GITHUB_REPOSITORY"]
+        comment, _ = summary_comment()
+        where = ["-X", "PATCH", f"repos/{repo}/issues/comments/{comment}"] if comment else \
+                ["-X", "POST", f"repos/{repo}/issues/{os.environ['PR_NUMBER']}/comments"]
+        run("gh", "api", *where, "-f", f"body={body}")
+        print("The summary comment is posted.")
+    note("finished", f"{'incomplete, ' if left else ''}{read} of {total} changed lines read, {bugs} bugs\n")
+
+
+def check(log):
+    """Prints what the run took and which commands it was refused; fails when the review did not read everything."""
+    result = {}
+    if os.path.exists(log):
+        with open(log, encoding="utf-8") as file:
+            result = next((entry for entry in reversed(json.load(file)) if entry.get("type") == "result"), {})
+    finished = note("finished").strip().split("\n")[-1]
+    lines = [f"Claude review: {finished or 'not finished'}"]
+    if result:
+        lines.append(f"Time: {result.get('duration_ms', 0) / 60000:.1f} minutes. Usage at list prices: ${result.get('total_cost_usd', 0):.2f}")
+        for model, usage in result.get("modelUsage", {}).items():
+            lines.append(f"- {model}: ${usage.get('costUSD', 0):.2f}, {usage.get('outputTokens', 0):,} tokens written")
+        for refused in result.get("permission_denials", []):
+            command = str(refused.get("tool_input", {}).get("command", "")).split("\n")[0][:120]
+            lines.append(f"- refused: {refused.get('tool_name')} {command}")
+    print("\n".join(lines))
+    if path := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(path, "a", encoding="utf-8") as file:
+            file.write("\n".join(lines) + "\n")
+    if not finished or finished.startswith("incomplete"):
+        sys.exit("::error::The Claude review did not read the whole change. Run this job again.")
+
+
+def main(args):
+    match args:
+        case ["parts"]: show_parts()
+        case ["next", part]: show_next(part)
+        case ["done", part, given]: mark_done(part, given)
+        case ["old", path, a, b] if a.isdigit() and b.isdigit(): old(path, int(a), int(b))
+        case ["threads"]:
+            found = [json.dumps(thread) for thread in threads()]
+            print("\n".join(found) or "No open threads.")
+        case ["resolve", thread]: resolve(thread)
+        case ["finish", bugs] if bugs.isdigit(): finish(int(bugs), False)
+        case ["finish", bugs, "--incomplete"] if bugs.isdigit(): finish(int(bugs), True)
+        case ["check", log]: check(log)
+        case _: sys.exit(__doc__)
+
+
+main(sys.argv[1:])
