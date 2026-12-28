@@ -192,6 +192,56 @@ public class Jbig2DamageTests
         Assert.Throws<LimitExceededException>(() => Raster.Load(file, context));
     }
 
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(101, false)]
+    public void ASymbolDictionaryHasNoMoreEmptyExportRunsThanSymbols(int zeros, bool decodes)
+    {
+        // One 1 x 1 symbol; export runs of nothing, then one of one.
+        string head = "0" + "10" + "111111" + "00000";
+        string runs = "00000" + string.Concat(Enumerable.Repeat(Run(0), zeros - 1)) + Run(1);
+        byte[] data = Dictionary(1, 1, [.. Bits(head + Pad(head.Length)), 0, .. Bits(runs)]);
+        byte[] file = Build(Page(8, 8), Segment(1, SymbolDictionary, data));
+
+        if (decodes)
+        {
+            Decoded(file, strict: true);
+        }
+        else
+        {
+            Exception e = Assert.ThrowsAny<Exception>(() => Decoded(file, strict: true));
+            Assert.Contains("empty export runs", e.Message);
+        }
+    }
+
+    [Fact]
+    public void ASymbolDictionaryHasNoMoreEmptyHeightClassesThanSymbols()
+    {
+        using MemoryStream output = new();
+        MqEncoder mq = new(output);
+        Jbig2IntegerEncoder height = new(), width = new(), export = new();
+        for (int i = 0; i < 100; i++)
+        {
+            height.Encode(mq, 0);
+            width.EncodeOob(mq);
+        }
+
+        height.Encode(mq, 1);
+        width.Encode(mq, 1);
+        Jbig2GenericEncoder.Encode(mq, new byte[Jbig2GenericEncoder.ContextCount], new byte[1], 1, 1, 1, typicalPrediction: false);
+        width.EncodeOob(mq);
+        export.Encode(mq, 0);
+        export.Encode(mq, 1);
+        mq.Flush();
+        byte[] at = [.. Jbig2GenericEncoder.NominalAt.ToArray().Select(a => (byte)a)];
+        byte[] data = [0, 0, .. at, .. BigEndian(1), .. BigEndian(1), .. output.ToArray()];
+        byte[] file = Build(Page(8, 8), Segment(1, SymbolDictionary, data));
+
+        Exception e = Assert.ThrowsAny<Exception>(() => Decoded(file, strict: true));
+
+        Assert.Contains("empty height classes", e.Message);
+    }
+
     private static ReaderOptions Strict => new() { Recovery = RecoveryMode.Strict };
 
     private static object Decoded(byte[] file, bool strict)
