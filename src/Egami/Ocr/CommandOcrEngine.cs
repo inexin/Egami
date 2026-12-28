@@ -229,8 +229,14 @@ public sealed class CommandOcrEngine : IOcrEngine
             // Whatever went wrong, the program does not outlive the call.
             if (!process.HasExited)
             {
-                await StopAndWaitAsync(process).ConfigureAwait(false);
+                Stop(process);
             }
+
+            // A kill only asks for the end, and until it has come the program can still hold files in the run's folder open,
+            // which Windows then refuses to delete. HasExited and WaitForExitAsync are no help there: Windows gives a killed
+            // program its exit code, which they go by, before it has let go of its files. WaitForExit waits for the end itself.
+            // The limit keeps a program the system cannot end from holding the call for ever.
+            process.WaitForExit(TimeSpan.FromSeconds(10));
         }
     }
 
@@ -294,24 +300,6 @@ public sealed class CommandOcrEngine : IOcrEngine
         catch (TimeoutException)
         {
             return null;
-        }
-    }
-
-    /// <summary>
-    /// Stops the program and waits until it has ended: a kill only asks for the end, and until it has come the program can still
-    /// hold files in the run's folder open, which Windows then refuses to delete.
-    /// </summary>
-    private static async Task StopAndWaitAsync(Process process)
-    {
-        Stop(process);
-        using CancellationTokenSource patience = new(TimeSpan.FromSeconds(10));
-        try
-        {
-            await process.WaitForExitAsync(patience.Token).ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            // A program the system cannot end must not hold the call for ever.
         }
     }
 
