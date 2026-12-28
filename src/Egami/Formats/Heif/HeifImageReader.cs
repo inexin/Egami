@@ -262,6 +262,8 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
         {
             HeifPlanes planes = codec.DecodeCell(file, cells[t], input, parallelism, ref scratch);
             grid.Add(t, lumaOnly ? planes.LumaOnly() : planes);
+            // A grid that cannot be assembled stops here, not after every other cell has decoded.
+            grid.Check(input);
         }
 
         int threads = input.Context.MaxParallelism;
@@ -877,6 +879,10 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
             {
                 decoded = Spend(decoded, (long)itemWidth * itemHeight);
                 layer = Cell(file, codec, item, input);
+                // A stream may hold a larger picture than its item states; what was decoded past that counts too.
+                long pixels = Math.Max((long)layer.Width * layer.Height, layer.CodedPixels);
+                long larger = Math.Max(0, pixels - ((long)itemWidth * itemHeight));
+                decoded = Spend(decoded, larger);
                 if (layer.BitDepth != file.BitDepth || layer.Monochrome != mono)
                 {
                     throw input.Corrupt(-1, "The overlay's layers differ in depth or in being monochrome.");
@@ -886,7 +892,7 @@ internal sealed partial class HeifImageReader(Func<FormatInfo> format, HeifDiagn
                 bool premultiplied = false;
                 if (file.LayerAlphas.TryGetValue(item.Id, out (HeifItem Item, bool Premultiplied) found))
                 {
-                    decoded = Spend(decoded, (long)itemWidth * itemHeight);
+                    decoded = Spend(decoded, ((long)itemWidth * itemHeight) + larger);
                     cover = LayerAlpha(file, codec, found.Item, layer, input);
                     premultiplied = found.Premultiplied;
                 }

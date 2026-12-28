@@ -39,6 +39,25 @@ public class HevcTrackLimitTests
     }
 
     [Fact]
+    public void AnItemsPlanesStateTheSizeOfTheCodedPicture()
+    {
+        // 10 x 10 is cut from a larger coded picture, which is what decoding it costs.
+        using Egami.Raster<Egami.Pixels.Gray8> source = Egami.Raster.Create<Egami.Pixels.Gray8>(10, 10);
+        using MemoryStream file = new();
+        source.Save(file, HeicFormat.Info, new HeicWriterOptions());
+        HeifFile heif = HeifFile.Parse(file.ToArray(), "HEIC");
+        using MemoryStream stream = new();
+        using EgamiInput input = new(stream, EgamiContext.Default, TestContext.Current.CancellationToken);
+
+        HeifItem item = heif.PrimaryItem!;
+        HeifProperty configuration = heif.Property(item, HeicFile.HvcC)!;
+        HeifPlanes planes = new HevcCodec().Decode(HevcConfig.Read(heif, configuration), heif.ItemData(item, input.Limits), input, 1);
+
+        Assert.Equal((10, 10), (planes.Width, planes.Height));
+        Assert.True(planes.CodedPixels > 100, $"{planes.CodedPixels} pixels stated.");
+    }
+
+    [Fact]
     public void ASampleAtTheEndOfTheOffsetRangeLiesPastTheFile()
     {
         HeifFile source = PanSequence();

@@ -172,6 +172,52 @@ public class HeifLimitTests
         Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AnOverlayCountsThePictureALayerDecodesTo(bool alpha)
+    {
+        // Two items in turn, each a 128 x 128 picture that states 1 x 1: what is decoded passes four times MaxPixels.
+        (byte[] data, byte[][] properties) = TestHeif.Coded(128, 128);
+        byte[] auxC = HeifWriter.AuxiliaryType(AvifProperties.AlphaUrn);
+        List<byte[]> all = [TestHeif.Size(1, 1), properties[1], properties[2], properties[3], auxC, TestHeif.Size(128, 128)];
+        byte[] overlay = [0, 0, .. new byte[8], .. TestHeif.U16(1), .. TestHeif.U16(1), .. new byte[4 * 12]];
+        List<TestHeif.Item> items = [new(1, "av01", data, [1, 2, 3]), new(2, "av01", data, [1, 2, 3]), new(3, "iovl", overlay, [1])];
+        List<(string, int, int[])> references = [("dimg", 3, [.. Enumerable.Range(0, 12).Select(i => (i % 2) + 1)])];
+        if (alpha)
+        {
+            items.Add(new(4, "av01", data, [6, 2, 3, 5]));
+            references.AddRange([("auxl", 4, [1]), ("auxl", 4, [2])]);
+        }
+
+        byte[] file = TestHeif.Build(items, all, 3, references);
+
+        LimitExceededException e = Assert.Throws<LimitExceededException>(() => Raster.Load(file, Limited(new SafetyLimits { MaxPixels = 128 * 128 })));
+        Assert.Equal(nameof(SafetyLimits.MaxPixels), e.LimitName);
+    }
+
+    [Theory]
+    [InlineData(64, "lies outside")]
+    [InlineData(128, "differ")]
+    public void AGridThatCannotBeAssembledStopsDecoding(int second, string message)
+    {
+        // Cells after the two that show the fault are damaged: decoding one of them would report that instead.
+        (byte[] data, byte[][] properties) = TestHeif.Coded(64, 64);
+        (byte[] other, byte[][] otherProperties) = TestHeif.Coded(second, second);
+        int width = second == 64 ? 64 : 512;
+        byte[] grid = TestHeif.Grid(1, 8, width, 64);
+        byte[] file = TestHeif.Build(
+            [
+                new(1, "av01", data, [1, 2, 3]), new(2, "av01", other, [4, 5, 6]), new(3, "av01", new byte[16], [1, 2, 3]),
+                new(4, "grid", grid, [7]),
+            ],
+            [properties[0], properties[1], properties[2], otherProperties[0], otherProperties[1], otherProperties[2], TestHeif.Size(width, 64)],
+            4, [("dimg", 4, [1, 2, 3, 3, 3, 3, 3, 3])]);
+
+        CorruptDataException e = Assert.Throws<CorruptDataException>(() => Raster.Load(file, Limited(new SafetyLimits())));
+        Assert.Contains(message, e.Message);
+    }
+
     private static byte[] Configuration() => TestHeif.Coded(64, 64).Properties[2];
 
     [Fact]
